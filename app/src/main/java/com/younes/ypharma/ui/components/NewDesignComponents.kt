@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
@@ -258,15 +259,18 @@ fun YpMedicineCard(
                             YpIcon(YpIcons.PriceTag, contentDescription = null, tint = priceGreen, size = 16.dp)
                             Spacer(Modifier.width(6.dp))
                             val cleanPrice = price.lineSequence().firstOrNull()?.trim() ?: price
-                            Text(
-                                text = cleanPrice.take(8),
-                                style = YpType.Price.copy(color = priceGreen, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = if (arabicView) "جنيه" else "EGP",
-                                style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    text = cleanPrice.take(8),
+                                    modifier = Modifier.alignByBaseline(),
+                                    style = YpType.Price.copy(color = priceGreen, fontSize = 19.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr)
+                                )
+                                Text(
+                                    text = if (arabicView) "جنيه" else "EGP",
+                                    modifier = Modifier.alignByBaseline(),
+                                    style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 12.sp)
+                                )
+                            }
                         }
                     }
                 }
