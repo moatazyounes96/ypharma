@@ -316,7 +316,8 @@ fun DetailScreen(
                                 }
                                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(f.priceNum, modifier = Modifier.alignBy(LastBaseline), style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Tajawal, textDirection = TextDirection.Ltr))
-                                    Box(Modifier.alignBy { it.measuredHeight - 9.dp.roundToPx() }.clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                    val px9 = androidx.compose.ui.platform.LocalDensity.current.run { 9.dp.roundToPx() }
+                                    Box(Modifier.alignBy { it.measuredHeight - px9 }.clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
                                         Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText).copy(fontFamily = YpFont.Tajawal))
                                     }
                                 }
