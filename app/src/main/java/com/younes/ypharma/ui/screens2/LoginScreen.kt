@@ -101,8 +101,8 @@ fun LoginScreen(
         }
         val pro = selectedPersona != UserPersona.PATIENT
         val phoneDigits = phone.filter { it.isDigit() }
-        // Phone is required for pharmacists and doctors, optional for patients; when given it must fit the chosen country.
-        if (selectedAuthMode == 1 && (pro || phoneDigits.isNotEmpty()) && !Countries.isValid(country, phoneDigits)) {
+        // Phone is required for every account type and must fit the chosen country.
+        if (selectedAuthMode == 1 && !Countries.isValid(country, phoneDigits)) {
             val n = Countries.lengthHint(country)
             message = if (arabic) "رقم الهاتف غير صحيح لـ ${country.nameAr}. المطلوب $n أرقام بدون رمز الدولة." else "Invalid phone number for ${country.nameEn}. Expected $n digits after +${country.dial}."; messageIsError = true; return
         }
@@ -118,7 +118,7 @@ fun LoginScreen(
                             "name_ar" to ((if (pro) NameTitle.AR + " " else "") + NameTitle.strip(nameAr).trim()),
                             "name_en" to ((if (pro) NameTitle.EN + " " else "") + NameTitle.strip(nameEn).trim())
                         )
-                        if (phoneDigits.isNotEmpty()) extra["phone"] = Countries.e164(country, phoneDigits)
+                        extra["phone"] = Countries.e164(country, phoneDigits)
                         if (pro) { extra["syndicate_number"] = syndicateNo.trim(); extra["practice_status"] = listOf("practicing", "student", "retired")[practiceStatus] }
                         AuthStore.register(identifier, password, confirmPassword, role, extra)
                     }
@@ -457,7 +457,7 @@ fun LoginScreen(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                (if (arabic) country.nameAr else country.nameEn) + (if (arabic) " · " else " · ") + (if (arabic) "${Countries.lengthHint(country)} أرقام بدون رمز الدولة" else "${Countries.lengthHint(country)} digits after +${country.dial}") + (if (selectedPersona == UserPersona.PATIENT) (if (arabic) " · اختياري" else " · optional") else ""),
+                                (if (arabic) country.nameAr else country.nameEn) + (if (arabic) " · " else " · ") + (if (arabic) "${Countries.lengthHint(country)} أرقام بدون رمز الدولة" else "${Countries.lengthHint(country)} digits after +${country.dial}"),
                                 color = theme.textSoft, fontSize = 11.sp, fontFamily = ff0
                             )
                         }
