@@ -115,7 +115,7 @@ class PriceFontShotTest {
             }
         }
     }
-    @Test fun en() { rule.setContent { YpharmaTheme { content(false)() } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("price-en.png") }
-    @Test fun ar() { rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { content(true)() } } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("price-ar.png") }
+    @Test fun en() { rule.setContent { YpharmaTheme { content(false)() } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-price-en.png") }
+    @Test fun ar() { rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { content(true)() } } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-price-ar.png") }
 }
 private fun androidx.compose.ui.Modifier.androidx_bg() = this.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFEEF2F7))
