@@ -460,7 +460,8 @@ fun LoginScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 (if (arabic) country.nameAr else country.nameEn) + (if (arabic) " · " else " · ") + (if (arabic) "${Countries.lengthHint(country)} أرقام بدون رمز الدولة" else "${Countries.lengthHint(country)} digits after +${country.dial}"),
-                                color = theme.textSoft, fontSize = 11.sp, fontFamily = ff0
+                                color = theme.textSoft, fontSize = 11.sp, fontFamily = ff0,
+                                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start
                             )
                         }
                         if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
