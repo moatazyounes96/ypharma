@@ -49,4 +49,3 @@ class SplashLoginShotArTest {
     @Test fun loginRosemary() = shot("ar-login-rosemary", 4) { LoginScreen(arabic = true) }
     @Test fun registerRosemary() = shot("ar-register-rosemary", 4) { LoginScreen(arabic = true, initialMode = 1) }
 }
-
