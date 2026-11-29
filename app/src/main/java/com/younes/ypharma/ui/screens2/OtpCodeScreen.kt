@@ -58,6 +58,7 @@ fun OtpCodeScreen(
     var cooldown by remember { mutableStateOf(60) }
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
+    androidx.activity.compose.BackHandler { onBack() }
 
     LaunchedEffect(cooldown) {
         if (cooldown > 0) { delay(1000); cooldown -= 1 }
