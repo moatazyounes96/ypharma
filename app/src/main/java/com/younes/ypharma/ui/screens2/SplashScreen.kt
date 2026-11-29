@@ -28,12 +28,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import com.younes.ypharma.R
 import com.younes.ypharma.ui.theme.YpFont
 
 private val SplashNavy = Color(0xFF071332)
 private val SplashMint = Color(0xFFA8FFCD)
 private val SplashGold = Color(0xFFE8B83C)
+
+// English splash only: Parisienne (script) for the plant name line, Crimson Text (classic serif) for
+// the description. Both are SIL OFL 1.1, see /licenses. Arabic keeps Cairo.
+private val SplashScript = FontFamily(Font(R.font.parisienne_regular, FontWeight.Normal))
+private val SplashArScript = FontFamily(Font(R.font.arefruqaa_regular, FontWeight.Normal))
+private val SplashArSerif = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal))
+private val SplashSerif = FontFamily(Font(R.font.crimsontext_regular, FontWeight.Normal))
 
 /**
  * Splash: full-bleed medicinal-plant photo (rotates each launch), the ypharma logo, the plant's
@@ -94,21 +103,23 @@ fun SplashScreen(
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            OneLineFit(
                 if (arabic) plant.titleAr else plant.titleEn,
                 color = Color.White,
-                fontSize = if (arabic) 20.sp else 21.sp,
+                maxSize = if (arabic) 26f else 28f,
+                minSize = 12f,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
-                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
-                fontWeight = if (arabic) FontWeight.W600 else FontWeight.W400,
-                fontStyle = FontStyle.Normal,
-                textAlign = TextAlign.Center
+                fontFamily = if (arabic) SplashArScript else SplashScript,
+                fontWeight = FontWeight.Normal
             )
             Spacer(Modifier.height(10.dp))
-            Text(
+            OneLineFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,
-                color = Color(0xFFD7E0E8), fontSize = 15.sp, lineHeight = 22.sp,
-                textAlign = TextAlign.Center
+                color = Color(0xFFD7E0E8),
+                maxSize = if (arabic) 18f else 17f,
+                minSize = 8f,
+                fontFamily = if (arabic) SplashArSerif else SplashSerif,
+                fontWeight = FontWeight.Normal
             )
             Spacer(Modifier.height(26.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -132,5 +143,40 @@ fun SplashScreen(
                 fontFamily = YpFont.Quicksand
             )
         }
+    }
+}
+
+
+/** Single line that shrinks (down to minSize) until it fits the available width; never wraps. */
+@Composable
+private fun OneLineFit(
+    text: String, color: Color, maxSize: Float, minSize: Float,
+    fontFamily: FontFamily?, fontWeight: FontWeight
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val maxW = (constraints.maxWidth * 0.92f).toInt() // margin: script swashes overhang the measured width
+        var s = maxSize
+        while (s > minSize) {
+            val w = measurer.measure(
+                text,
+                androidx.compose.ui.text.TextStyle(fontSize = s.sp, fontFamily = fontFamily, fontWeight = fontWeight),
+                maxLines = 1, softWrap = false
+            ).size.width
+            if (w <= maxW) break
+            s -= 0.5f
+        }
+        Text(
+            text,
+            color = color,
+            fontSize = s.sp,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight,
+            fontStyle = FontStyle.Normal,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
