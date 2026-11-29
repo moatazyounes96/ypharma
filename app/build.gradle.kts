@@ -1,0 +1,130 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    kotlin("android")
+    kotlin("plugin.compose")
+    kotlin("plugin.serialization") version "2.0.20"
+    id("com.google.devtools.ksp")
+    id("io.github.takahirom.roborazzi")
+}
+
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+/**
+ * Endpoints and publishable keys come from local.properties (preferred) or the environment.
+ *
+ * There are deliberately NO literal fallbacks. The values previously committed here shipped inside
+ * every APK and in this repo's history, so they must be treated as public: rotate them in the
+ * Supabase dashboard before the next release. See local.properties.example.
+ */
+fun requiredProperty(name: String, vararg aliases: String): String {
+    for (key in listOf(name) + aliases) {
+        localProperties.getProperty(key)?.takeIf { it.isNotBlank() }?.let { return it }
+        System.getenv(key)?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    throw GradleException(
+        "Missing build property '$name'. Copy local.properties.example to local.properties and " +
+            "fill it in, or export $name as an environment variable."
+    )
+}
+
+val supabasePrimaryUrl: String = requiredProperty("SUPABASE_PRIMARY_URL", "SUPABASE_URL")
+val supabasePrimaryAnonKey: String = requiredProperty("SUPABASE_PRIMARY_ANON_KEY", "SUPABASE_ANON_KEY")
+val supabaseSecondaryUrl: String = requiredProperty("SUPABASE_SECONDARY_URL")
+val supabaseSecondaryAnonKey: String = requiredProperty("SUPABASE_SECONDARY_ANON_KEY")
+val authUrl: String = requiredProperty("AUTH_URL")
+val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
+
+android {
+    namespace = "com.younes.ypharma"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.ypharma.app"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 49
+        versionName = "0.1.49"
+        // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
+        if (!project.hasProperty("universalApk")) {
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
+
+        buildConfigField("String", "SUPABASE_PRIMARY_URL", "\"$supabasePrimaryUrl\"")
+        buildConfigField("String", "SUPABASE_PRIMARY_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
+        buildConfigField("String", "SUPABASE_SECONDARY_URL", "\"$supabaseSecondaryUrl\"")
+        buildConfigField("String", "SUPABASE_SECONDARY_ANON_KEY", "\"$supabaseSecondaryAnonKey\"")
+        buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
+        buildConfigField("String", "AUTH_PUBLISHABLE_KEY", "\"$authPublishableKey\"")
+        buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    testOptions { unitTests.isIncludeAndroidResources = true }
+    tasks.withType<Test>().configureEach { maxHeapSize = "768m"; maxParallelForks = 1 }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+// Room schema export: every schema version is written to app/schemas and must be committed,
+// so a migration can be reviewed and tested before it ships.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
+    implementation(composeBom)
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.5")
+    implementation("androidx.navigation:navigation-compose:2.8.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.sqlite:sqlite:2.4.0")
+    implementation("net.zetetic:sqlcipher-android:4.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Room Database for Reminders
+    val roomVersion = "2.6.1"
+    implementation("androidx.room:room-runtime:$roomVersion")
+    implementation("androidx.room:room-ktx:$roomVersion")
+    ksp("androidx.room:room-compiler:$roomVersion")
+
+    // WorkManager for background scheduled tasks
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.test:core:1.6.1")
+    // F18: in-memory Room database for the RemindersRepository tests (same version as the runtime).
+    testImplementation("androidx.room:room-testing:$roomVersion")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+}
+
+// Unit tests declare no Room/KSP-annotated symbols; skip KSP on test sources (memory on small CI boxes).
+tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
+    enabled = false
+}

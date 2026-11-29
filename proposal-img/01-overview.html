@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;width:1000px;margin:0;padding:26px 30px;background:#ffffff;color:#14181d}
+h1{font-size:27px;margin:0 0 4px 0;color:#0b3d2e}
+.sub{font-size:14px;color:#67707a;margin-bottom:18px}
+h2{font-size:18px;margin:22px 0 8px 0;color:#0b3d2e;border-bottom:2px solid #0b3d2e;padding-bottom:5px}
+p{font-size:14px;line-height:1.5;margin:6px 0}
+.box{border:1px solid #dfe4e8;border-left:5px solid #0b3d2e;border-radius:6px;padding:12px 14px;margin:10px 0;background:#f8faf9}
+.rule{border:1px solid #e2e7ea;border-radius:6px;padding:9px 12px;margin:7px 0;background:#fbfcfc}
+.n{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:#0b3d2e;color:#fff;font-size:12px;font-weight:bold;margin-right:8px}
+.t{font-size:14px;font-weight:bold;color:#14181d}
+.d{font-size:13px;color:#4a5460;margin-top:3px;margin-left:30px}
+table{border-collapse:collapse;width:100%;margin-top:8px}
+td{font-size:13.5px;padding:7px 8px;border-bottom:1px solid #e8ecee;vertical-align:top}
+td.k{color:#67707a;width:230px}
+</style></head><body>
+<h1>ypharma — Icon Redesign Proposal</h1>
+<div class="sub">Part 1 of 6 &nbsp;|&nbsp; proposal only: no app source file was changed, nothing was built</div>
+
+<div class="box">
+<p><span class="t">What this is</span></p>
+<p>Every icon in the app, with the exact function it serves, its current drawing, and a smoother redraw in the <b>same design language</b>. Each icon is matched to the function it actually performs before anything is implemented.</p>
+</div>
+
+<h2>Scope</h2>
+<table>
+<tr><td class="k">Icon set</td><td>76 vals in <b>YpIcons.kt</b> (73 unique glyphs + 3 aliases), in 5 sections: standard UI 35, dosage forms 8, EDA categories 8, roles 7, specification icons 18</td></tr>
+<tr><td class="k">Vector assets</td><td>ic_launcher_foreground, ic_launcher_background, ic_launcher.xml, ic_launcher_round.xml, brand wordmark, splash wordmark</td></tr>
+<tr><td class="k">Design sources</td><td>ypharma-icon-light.svg, ypharma-icon-dark.svg</td></tr>
+</table>
+
+<h2>Design language — kept exactly</h2>
+<table>
+<tr><td class="k">Style</td><td>outline line-art, no fills</td></tr>
+<tr><td class="k">Stroke weight</td><td>1.8</td></tr>
+<tr><td class="k">Grid</td><td>24 x 24 dp, viewport 24 x 24</td></tr>
+<tr><td class="k">Line caps and joins</td><td>round</td></tr>
+<tr><td class="k">Colour</td><td>black, tinted at the call site</td></tr>
+<tr><td class="k">Paths</td><td>one path per icon</td></tr>
+</table>
+
+<h2>The 7 smoothing rules (the only kinds of change proposed)</h2>
+
+<div class="rule"><span class="n">1</span><span class="t">One stroke weight</span>
+<div class="d">Scan is the only glyph at 1.9, set it to 1.8. Calculator and Fingerprint pass 1.8 explicitly, drop the redundant argument.</div></div>
+
+<div class="rule"><span class="n">2</span><span class="t">One optical safe area (3 to 21)</span>
+<div class="d">Sachet runs 2 to 22 and looks 10% larger than its neighbours. Doctor's chest-piece touches the edge.</div></div>
+
+<div class="rule"><span class="n">3</span><span class="t">One corner radius per family</span>
+<div class="d">Rounded rects currently mix 1, 1.5, 1.6, 1.8, 2, 2.6, 3 and 4. Normalise to r2 for containers, r1 only for 3-unit-wide details.</div></div>
+
+<div class="rule"><span class="n">4</span><span class="t">Circles become real circles</span>
+<div class="d">Replace the almost-closed arc trick with two half-arcs: same result, no hairline seam at small sizes.</div></div>
+
+<div class="rule"><span class="n">5</span><span class="t">Dots become one canonical token</span>
+<div class="d">The dot is written two different ways in 10 glyphs. Standardise on one form, placed on an optically centred coordinate.</div></div>
+
+<div class="rule"><span class="n">6</span><span class="t">Symmetric curves</span>
+<div class="d">Mirror control points about x12 where the shape should be symmetric: Eye, EyeOff, Route, FormLotion, FormChewable, Gear, Community.</div></div>
+
+<div class="rule"><span class="n">7</span><span class="t">Even stroke spacing</span>
+<div class="d">Fingerprint, Menu, Calculator, Chart, Pesticides: repeated parallel strokes get an equal spacing value.</div></div>
+
+</body></html>

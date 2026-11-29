@@ -1,0 +1,513 @@
+package com.younes.ypharma.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.theme.YpFont
+import com.younes.ypharma.ui.theme.YpRadius
+import com.younes.ypharma.ui.theme.YpSpace
+import com.younes.ypharma.ui.theme.YpStroke
+import com.younes.ypharma.ui.theme.YpType
+import com.younes.ypharma.ui.theme.ar
+
+private val NoIndication = null
+
+/** Brand wordmark: delegates to the approved gradient wordmark in YpLogo.kt
+ *  (navy 'y' + emerald 'pharma' + underline bar with bandage end-mark). */
+@Composable
+fun YpWordmark(sizeSp: Float, onNavy: Boolean, modifier: Modifier = Modifier) {
+    YpWordmark(sizeSp = sizeSp, onNavy = onNavy, onDark = false,
+        showTagline = false, arabic = false, modifier = modifier)
+}
+
+/** Navy header. Home variant: padding 28/20/26, bottom radius 28. Standard: 24/16. */
+/** Shot-test hook: when set, replaces the zero status-bar inset of Robolectric with the design inset. */
+val YpTestStatusBarInset = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.unit.Dp?> { null }
+
+@Composable
+fun YpHeader(home: Boolean = false, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = if (home) YpRadius.HomeHeaderBottom else 0.dp,
+                bottomEnd = if (home) YpRadius.HomeHeaderBottom else 0.dp))
+            .background(YpColor.NavyFill)
+            .then(YpTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
+            .padding(
+                start = if (home) YpSpace.S20 else YpSpace.S16,
+                end = if (home) YpSpace.S20 else YpSpace.S16,
+                top = if (home) 28.dp else 24.dp,
+                bottom = if (home) 26.dp else YpSpace.S16,
+            ),
+        content = content
+    )
+}
+
+/** 44x44 radius 12 navy-2 back button with white chevron (points right in RTL via auto-mirror). */
+@Composable
+fun YpBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(YpStroke.TouchMin)
+            .clip(RoundedCornerShape(YpRadius.SmallButton))
+            .background(YpColor.Navy2)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
+            contentDescription = "Back", tint = Color.White, size = 22.dp)
+    }
+}
+
+/** Header icon button (bookmark etc.) same chrome as back button. */
+@Composable
+fun YpHeaderIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(YpStroke.TouchMin)
+            .clip(RoundedCornerShape(YpRadius.SmallButton))
+            .background(YpColor.Navy2)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        YpIcon(icon, contentDescription = contentDescription, tint = Color.White, size = 22.dp)
+    }
+}
+
+/** Language pill (Home header): single language option toggle pill (not both side-by-side) */
+@Composable
+fun YpLanguagePill(enActive: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(YpRadius.Pill))
+            .background(Color.White.copy(alpha = 0.18f))
+            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(YpRadius.Pill))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (enActive) "ع" else "EN",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = if (enActive) YpFont.Cairo else YpFont.Quicksand
+        )
+    }
+}
+
+/** SearchField home variant: h54 r16 white + scan button 54x54 r16 mint. */
+@Composable
+fun YpSearchFieldHome(value: String, placeholder: String, onValueChange: (String) -> Unit,
+                      onScan: () -> Unit = {}, modifier: Modifier = Modifier, onActivate: () -> Unit = {}) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(YpRadius.SearchHome))
+            .background(if (theme.isDark) theme.bgCard else YpColor.Surface)
+            .clickable(onClick = onActivate)
+            .padding(horizontal = YpSpace.S16),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        YpIcon(YpIcons.Search, contentDescription = null, tint = theme.accent, size = 22.dp)
+        Spacer(Modifier.width(YpSpace.S10))
+        Text(if (value.isEmpty()) placeholder else value,
+            style = YpType.BodyStrong.copy(color = if (value.isEmpty()) theme.textMuted else theme.textMain),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Compact SearchField (Search screen): h48 r14, text 16/600, clear icon 18 muted. */
+@Composable
+fun YpSearchFieldCompact(value: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(YpRadius.Card))
+            .background(YpColor.Surface)
+            .padding(horizontal = YpSpace.S14),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        YpIcon(YpIcons.Search, contentDescription = null, tint = YpColor.Navy, size = 22.dp)
+        Spacer(Modifier.width(YpSpace.S10))
+        Text(value, style = YpType.BodyStrong16.copy(color = YpColor.Text),
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(YpStroke.TouchMin).clickable(onClick = onClear), contentAlignment = Alignment.Center) {
+            YpIcon(YpIcons.Close, contentDescription = "Clear", tint = YpColor.TextMuted, size = 18.dp)
+        }
+    }
+}
+
+/** FilterChip on navy (spec 3). */
+@Composable
+fun YpFilterChip(label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(YpRadius.Pill)
+    Box(
+        modifier
+            .defaultMinSize(minHeight = YpStroke.TouchMin)
+            .clip(shape)
+            .background(if (active) YpColor.Mint else YpColor.Navy2)
+            .then(if (active) Modifier else Modifier.border(1.dp, YpColor.NavyBorder, shape))
+            .clickable(onClick = onClick)
+            .padding(horizontal = YpSpace.S16, vertical = YpSpace.S10),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = YpType.Secondary.copy(
+            fontWeight = if (active) FontWeight.W700 else FontWeight.W600,
+            color = if (active) YpColor.Navy else Color.White))
+    }
+}
+
+/** SegmentedControl (spec 3): container r14 h48 pad4 gap4, selected r11 14px 700. */
+@Composable
+fun YpSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit,
+                onNavy: Boolean, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(YpRadius.Card))
+            .background(if (onNavy) YpColor.Navy2 else YpColor.Bg)
+            .padding(YpSpace.S4),
+        horizontalArrangement = Arrangement.spacedBy(YpSpace.S4)
+    ) {
+        options.forEachIndexed { i, opt ->
+            val sel = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(YpRadius.SegmentInner))
+                    .background(if (sel) (if (onNavy) YpColor.Mint else YpColor.NavyFill) else Color.Transparent)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(opt, style = YpType.Body.copy(fontWeight = FontWeight.W700,
+                    color = when {
+                        sel && onNavy -> YpColor.Navy
+                        sel -> Color.White
+                        onNavy -> Color.White
+                        else -> YpColor.TextMuted
+                    }), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** Drug-detail tabs on navy (spec 3). */
+@Composable
+fun YpDetailTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit,
+                 arabic: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.Bottom) {
+        tabs.forEachIndexed { i, t ->
+            val sel = i == selected
+            Column(
+                Modifier
+                    .defaultMinSize(minHeight = YpStroke.TouchMin)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = if (arabic) YpSpace.S14 else YpSpace.S12),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(t, style = YpType.Body.copy(
+                    fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
+                    fontWeight = if (sel) FontWeight.W700 else FontWeight.W600,
+                    color = if (sel) Color.White else YpColor.TextOnNavyMuted))
+                Spacer(Modifier.height(YpSpace.S6))
+                Box(Modifier.width(24.dp).height(3.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(if (sel) YpColor.Mint else Color.Transparent))
+            }
+        }
+    }
+}
+
+/** White card: 1px border, r14, padding 12/14 (spec 3). No shadows anywhere. */
+@Composable
+fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(YpRadius.Card))
+            .background(YpColor.Surface)
+            .border(YpStroke.CardBorder, borderColor, RoundedCornerShape(YpRadius.Card))
+            .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
+        content = content
+    )
+}
+
+enum class YpChipKind(val bg: Color, val fg: Color) {
+    Rx(YpColor.MintTint, YpColor.MintText),
+    Otc(YpColor.InfoTint, YpColor.Info),
+    Absolute(YpColor.DangerTint, YpColor.Danger),
+    Precaution(YpColor.WarningTint, YpColor.Warning),
+    Equivalent(YpColor.MintTint, YpColor.MintText),
+    Major(YpColor.DangerTint, YpColor.Danger),
+    Moderate(YpColor.WarningTint, YpColor.Warning),
+    NoneListed(YpColor.MintTint, YpColor.MintDark),
+    Neutral(YpColor.Bg, YpColor.TextMuted),
+    Verified(YpColor.MintTint, YpColor.MintText),
+}
+
+/** Chip: r8, padding 3x8 small, 11px 700 (spec 3). */
+@Composable
+fun YpChip(text: String, kind: YpChipKind, modifier: Modifier = Modifier) {
+    Text(text, style = YpType.Chip.copy(color = kind.fg),
+        modifier = modifier
+            .clip(RoundedCornerShape(YpRadius.Chip))
+            .background(kind.bg)
+            .padding(horizontal = YpSpace.S8, vertical = 3.dp))
+}
+
+/** ToolCard (home): min-h64 r14 pad 10/12, icon tile 36x36 r10, EN 14/600 + AR Cairo 12 muted. */
+enum class ToolTint(val bg: Color, val fg: Color) {
+    Green(YpColor.MintTint, YpColor.MintText),
+    Amber(YpColor.WarningTint, YpColor.Warning),
+    Red(YpColor.DangerTint, YpColor.Danger),
+    Blue(YpColor.InfoTint, YpColor.Info),
+}
+
+@Composable
+fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: ToolTint,
+               titleEn: String, titleAr: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+               arabic: Boolean = false) {
+    Row(
+        modifier
+            .defaultMinSize(minHeight = 64.dp)
+            .clip(RoundedCornerShape(YpRadius.Card))
+            .background(YpColor.Surface)
+            .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
+            .clickable(onClick = onClick)
+            .padding(vertical = YpSpace.S10, horizontal = YpSpace.S12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(YpRadius.Tile)).background(tint.bg),
+            contentAlignment = Alignment.Center) {
+            YpIcon(icon, contentDescription = null, tint = tint.fg, size = 20.dp)
+        }
+        Column {
+            if (arabic) {
+                Text(titleAr, style = YpType.Body.ar().copy(fontWeight = FontWeight.W600, color = YpColor.Text),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(titleEn, style = YpType.Body.copy(fontWeight = FontWeight.W600, color = YpColor.Text),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(titleAr, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** ListRow (recent): min-h56 r14 pad 8/14, name 14/600, AR+ingredient 12 muted Cairo, trailing chip. */
+@Composable
+fun YpListRow(name: String, subLine: String, chip: YpChipKind?, chipText: String?,
+              onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clip(RoundedCornerShape(YpRadius.Card))
+            .background(YpColor.Surface)
+            .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
+            .clickable(onClick = onClick)
+            .padding(vertical = YpSpace.S8, horizontal = YpSpace.S14),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = YpType.Body.copy(fontWeight = FontWeight.W600, color = YpColor.Text),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subLine, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (chip != null && chipText != null) {
+            Spacer(Modifier.width(YpSpace.S10))
+            YpChip(chipText, chip)
+        }
+    }
+}
+
+/** BottomNav (spec 3): h68 white, 1px top border, 5 items, icon 22, label 11/600,
+ *  active mint-text + 3px mint inset indicator on TOP edge. */
+data class YpNavItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, val labelEn: String, val labelAr: String, val id: String)
+
+val YpNavItems = listOf(
+    YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
+    YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
+    YpNavItem(YpIcons.Community, "talk", "talk", "community"),
+    YpNavItem(YpIcons.User, "Account", "حسابي", "more")
+)
+
+@Composable
+fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
+        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
+            YpNavItems.filter { it.id != "offers" }.forEach { item ->
+                val active = item.id == activeId
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(item.id) },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.width(28.dp).height(3.dp)
+                        .clip(RoundedCornerShape(bottomStart = 1.5.dp, bottomEnd = 1.5.dp))
+                        .background(if (active) theme.accent else Color.Transparent))
+                    Spacer(Modifier.height(YpSpace.S6))
+                    YpIcon(item.icon, contentDescription = null,
+                        tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                    Spacer(Modifier.height(YpSpace.S2))
+                    Text(if (arabic) item.labelAr else item.labelEn,
+                        style = YpType.NavLabel.copy(
+                            fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
+                            color = if (active) theme.accent else theme.textMuted))
+                }
+            }
+        }
+    }
+}
+
+
+/** VerificationStatus (spec 3/5): 8px dot + 11px/600 muted text. */
+enum class VerificationKind(val dot: Color) {
+    NoSource(YpColor.NoSource),
+    MachineExtracted(YpColor.Gold),
+    Reviewed(YpColor.Mint),
+    VerifiedByPharmacist(YpColor.Navy),
+}
+
+@Composable
+fun YpVerificationStatus(kind: VerificationKind, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(kind.dot))
+        Spacer(Modifier.width(YpSpace.S6))
+        Text(text, style = YpType.NavLabel.copy(color = YpColor.TextMuted))
+    }
+}
+
+/** Toggle (spec 3): 46x28 r14, knob 22 white; off BorderStrong, on mint. Row min-h44. */
+@Composable
+fun YpToggle(checked: Boolean, onChange: (Boolean) -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(width = 46.dp, height = 28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (checked) YpColor.Mint else YpColor.BorderStrong)
+            .clickable { onChange(!checked) },
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(YpColor.Surface))
+    }
+}
+
+/** Full-width mint button: h48 r14 (h52 for LASA primary via height param). */
+@Composable
+fun YpMintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+                 height: Dp = 48.dp, fontSizeSp: Float = 16f, arabic: Boolean = false) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(com.younes.ypharma.ui.theme.YpShape.button)
+            .background(YpColor.Mint)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = YpType.BodyStrong16.copy(fontSize = fontSizeSp.sp,
+            fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
+            fontWeight = FontWeight.W700, color = YpColor.Navy))
+    }
+}
+
+/** Outlined secondary button: h48, 1px border-strong, r14. */
+@Composable
+fun YpOutlineButton2(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(com.younes.ypharma.ui.theme.YpShape.button)
+            .background(YpColor.Surface)
+            .border(YpStroke.CardBorder, YpColor.BorderStrong, com.younes.ypharma.ui.theme.YpShape.button)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, style = YpType.BodyStrong16.copy(fontWeight = FontWeight.W600, color = YpColor.Text))
+    }
+}
+
+/** Banner container with tinted bg/border + optional leading icon. */
+@Composable
+fun YpBanner(bg: Color, borderColor: Color?, textColor: Color,
+             icon: androidx.compose.ui.graphics.vector.ImageVector? = null, iconTint: Color = textColor,
+             radius: Dp = YpRadius.SmallButton, modifier: Modifier = Modifier,
+             content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(radius)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, shape) else Modifier)
+            .padding(YpSpace.S12),
+        verticalAlignment = Alignment.Top
+    ) {
+        if (icon != null) {
+            YpIcon(icon, contentDescription = null, tint = iconTint, size = 20.dp)
+            Spacer(Modifier.width(YpSpace.S10))
+        }
+        Column(Modifier.weight(1f), content = content)
+    }
+}
+
+
+/** Dashed 1px border (reference 03 note card). Compose has no built-in dashed border. */
+fun Modifier.ypDashedBorder(color: Color, radius: Dp, dash: Float = 6f, gap: Float = 5f): Modifier =
+    this.drawBehind {
+        val r = androidx.compose.ui.geometry.CornerRadius(radius.toPx())
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(dash, gap), 0f)
+        )
+        drawRoundRect(color = color, cornerRadius = r, style = stroke)
+    }

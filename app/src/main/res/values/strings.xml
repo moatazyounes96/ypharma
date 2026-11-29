@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ypharma</string>
+
+    <!-- Medical Disclaimer -->
+    <string name="medical_disclaimer">This app is for reminders only and is not a substitute for professional medical or pharmaceutical advice.</string>
+    <string name="medical_disclaimer_title">Medical Disclaimer</string>
+
+    <!-- Navigation & Titles -->
+    <string name="title_today_doses">Today\'s Doses</string>
+    <string name="title_add_plan">Add Medication</string>
+    <string name="title_edit_plan">Edit Medication</string>
+    <string name="btn_edit">Edit</string>
+    <string name="title_medication_plans">Medication Plans</string>
+    <string name="title_adherence_history">Adherence History</string>
+    <string name="title_reminder_settings">Reminder Settings</string>
+    <string name="title_battery_guide">Battery Optimization</string>
+    <string name="title_remind_me">Remind me of this medicine</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_doses_name">Medication Doses</string>
+    <string name="channel_doses_desc">Urgent high-priority alarms for scheduled doses</string>
+    <string name="channel_refill_name">Stock &amp; Refill</string>
+    <string name="channel_refill_desc">Alerts when medication supply is running low</string>
+    <string name="channel_summary_name">Daily Summary</string>
+    <string name="channel_summary_desc">Recap of daily doses and adherence statistics</string>
+
+    <!-- Notification Actions -->
+    <string name="action_take">Taken</string>
+    <string name="action_snooze">Snooze (10m)</string>
+    <string name="action_snooze_5">Snooze 5m</string>
+    <string name="action_snooze_15">Snooze 15m</string>
+    <string name="action_skip">Skip</string>
+    <string name="notification_dose_due">Time for your dose</string>
+    <string name="notification_multiple_doses">Multiple doses scheduled now</string>
+    <string name="notification_refill_warning">Refill required: %1$s is running low (%2$s remaining)</string>
+
+    <!-- Dose Statuses -->
+    <string name="status_pending">Upcoming</string>
+    <string name="status_taken">Taken</string>
+    <string name="status_skipped">Skipped</string>
+    <string name="status_snoozed">Snoozed</string>
+    <string name="status_missed">Missed</string>
+
+    <!-- Form Fields & Placeholders -->
+    <string name="label_medicine_name">Medication Name</string>
+    <string name="hint_search_medicine">Search catalog or enter custom name...</string>
+    <string name="label_strength">Strength (optional)</string>
+    <string name="hint_strength">e.g. 500 mg, 10 mg/ml</string>
+    <string name="label_dosage_form">Dosage Form</string>
+    <string name="label_dose_amount">Dose Amount</string>
+    <string name="label_dose_unit">Unit</string>
+    <string name="label_instructions">Meal Instructions</string>
+    <string name="label_schedule_type">Schedule Type</string>
+    <string name="label_start_date">Start Date</string>
+    <string name="label_duration">Duration</string>
+    <string name="label_ongoing">Continuous (No end date)</string>
+    <string name="label_days_count">Duration in days</string>
+    <string name="label_notes">Notes (optional)</string>
+    <string name="label_profile">Profile</string>
+    <string name="label_stock_tracking">Track remaining stock</string>
+    <string name="label_remaining_stock">Available stock units</string>
+    <string name="label_refill_threshold">Alert when stock falls below</string>
+
+    <!-- Dosage Forms -->
+    <string name="form_tablet">Tablet / Capsule</string>
+    <string name="form_syrup">Syrup / Liquid</string>
+    <string name="form_injection">Injection / Vial</string>
+    <string name="form_drops">Eye / Ear Drops</string>
+    <string name="form_cream">Cream / Ointment</string>
+    <string name="form_inhaler">Inhaler / Spray</string>
+    <string name="form_sachet">Sachet / Powder</string>
+    <string name="form_other">Other</string>
+
+    <!-- Meal Instructions -->
+    <string name="instruction_before_meal">Before meals</string>
+    <string name="instruction_after_meal">After meals</string>
+    <string name="instruction_with_meal">With meals</string>
+    <string name="instruction_irrelevant">Anytime / Irrelevant</string>
+
+    <!-- Schedule Types -->
+    <string name="schedule_fixed_times">Fixed times daily</string>
+    <string name="schedule_every_n_hours">Every N hours</string>
+    <string name="schedule_specific_weekdays">Specific days of week</string>
+    <string name="schedule_as_needed">As needed (PRN)</string>
+    <string name="label_interval_hours">Interval (Hours)</string>
+    <string name="label_first_dose_time">First dose time</string>
+
+    <!-- Time of Day Slots -->
+    <string name="slot_morning">Morning</string>
+    <string name="slot_noon">Afternoon</string>
+    <string name="slot_evening">Evening</string>
+    <string name="slot_night">Night</string>
+
+    <!-- Drug Interaction Warnings (DDInter) -->
+    <string name="ddinter_warning_title">Potential Drug Interaction Detected</string>
+    <string name="ddinter_source_tag">DDInter Database (Machine-extracted)</string>
+    <string name="ddinter_notice_prefix">Interaction between %1$s and %2$s:</string>
+
+    <!-- Adherence & Export -->
+    <string name="label_overall_adherence">Overall Adherence</string>
+    <string name="label_doses_taken">Taken</string>
+    <string name="label_doses_missed">Missed</string>
+    <string name="label_doses_skipped">Skipped</string>
+    <string name="action_export_pdf">Export Physician Report (PDF)</string>
+    <string name="confirm_export_title">Confirm Report Export</string>
+    <string name="confirm_export_message">This report contains your medication schedule and adherence records for review with your healthcare provider. Continue?</string>
+    <string name="btn_export">Export &amp; Share</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_save">Save Plan</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_duplicate">Duplicate</string>
+
+    <!-- Settings & Battery -->
+    <string name="setting_snooze_duration">Default Snooze Duration</string>
+    <string name="setting_meal_times">Default Meal Times</string>
+    <string name="setting_breakfast">Breakfast</string>
+    <string name="setting_lunch">Lunch</string>
+    <string name="setting_dinner">Dinner</string>
+    <string name="setting_bedtime">Bedtime</string>
+    <string name="setting_battery_exempt">Battery Optimization Exemption</string>
+    <string name="setting_battery_desc">Allow background alarms to sound on time</string>
+    <string name="setting_backup_restore">Backup &amp; Restore</string>
+    <string name="setting_backup_desc">Encrypted local file (No cloud transmission)</string>
+
+    <!-- Profiles -->
+    <string name="profile_self">Myself</string>
+    <string name="profile_mother">Mother</string>
+    <string name="profile_child">Child</string>
+    <string name="action_add_profile">Add Profile</string>
+</resources>

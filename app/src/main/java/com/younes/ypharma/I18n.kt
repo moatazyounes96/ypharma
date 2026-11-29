@@ -1,0 +1,203 @@
+package com.younes.ypharma
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.text.NumberFormat
+import java.util.Locale
+
+enum class AppLanguage(val raw: String) {
+    ENGLISH("english"), ARABIC("arabic"), BOTH("both");
+    val isRTL: Boolean get() = this == ARABIC
+    companion object {
+        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.raw == raw } ?: BOTH
+    }
+}
+
+private val Context.dataStore by preferencesDataStore(name = "yp_settings")
+
+object AppSettings {
+    var language by mutableStateOf(AppLanguage.BOTH)
+    var arabicIndicNumerals by mutableStateOf(false)
+    var showUnverified by mutableStateOf(true)
+
+    private var store: android.content.SharedPreferences? = null
+
+    fun init(context: Context) {
+        val d = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
+        store = d
+        language = AppLanguage.from(d.getString("yp_language", AppLanguage.BOTH.raw))
+        arabicIndicNumerals = d.getBoolean("yp_arabic_indic", false)
+        // Frozen spec 4.11: "Show unverified content" default OFF.
+        showUnverified = if (d.contains("yp_show_unverified")) d.getBoolean("yp_show_unverified", false) else false
+    }
+
+    fun updateLanguage(l: AppLanguage) { language = l; store?.edit()?.putString("yp_language", l.raw)?.apply() }
+    fun updateArabicIndic(v: Boolean) { arabicIndicNumerals = v; store?.edit()?.putBoolean("yp_arabic_indic", v)?.apply() }
+    fun updateShowUnverified(v: Boolean) { showUnverified = v; store?.edit()?.putBoolean("yp_show_unverified", v)?.apply() }
+
+    fun num(value: Double, maxFraction: Int = 1): String {
+        val f = NumberFormat.getNumberInstance(
+            if (arabicIndicNumerals && language != AppLanguage.ENGLISH) Locale("ar", "EG") else Locale.US
+        )
+        f.maximumFractionDigits = maxFraction
+        f.minimumFractionDigits = 0
+        return f.format(value)
+    }
+    fun num(value: Int): String = num(value.toDouble(), 0)
+}
+
+object L10n {
+    fun t(key: String, lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> en[key] ?: key
+        AppLanguage.ARABIC -> ar[key] ?: en[key] ?: key
+        AppLanguage.BOTH -> {
+            val e = en[key] ?: key
+            val a = ar[key]
+            if (a != null && a != e) "$e · $a" else e
+        }
+    }
+
+    fun pair(key: String, lang: AppLanguage): Pair<String, String?> = when (lang) {
+        AppLanguage.ENGLISH -> (en[key] ?: key) to null
+        AppLanguage.ARABIC -> (ar[key] ?: en[key] ?: key) to null
+        AppLanguage.BOTH -> (en[key] ?: key) to ar[key]
+    }
+
+    val en: Map<String, String> = mapOf(
+        "tab_search" to "Search", "tab_dose" to "Dose", "tab_interact" to "Interact", "tab_offers" to "Offers", "tab_more" to "More",
+        "home_title" to "What are you dispensing?",
+        "search_placeholder" to "Brand, generic or Arabic name",
+        "quick_tools" to "QUICK TOOLS", "recent" to "RECENT",
+        "tool_dose" to "Dose calc", "tool_interactions" to "Interactions", "tool_lasa" to "LASA alerts",
+        "tool_alternatives" to "Alternatives", "tool_controlled" to "Controlled", "tool_storage" to "Storage",
+        "chip_all" to "All", "chip_brand" to "Brand", "chip_ingredient" to "Active ingredient", "chip_company" to "Company",
+        "section_ingredient" to "ACTIVE INGREDIENT", "section_products" to "PRODUCTS",
+        "search_footer" to "Search matches brand, generic and Arabic names in one index, including machine transliterations. Provisional and machine-generated entries are tagged.",
+        "tab_overview" to "Overview", "tab_dosing" to "Dosing", "tab_safety" to "Safety", "tab_interactions" to "Interactions", "tab_storage" to "Storage",
+        "view_offers" to "View offers for this item",
+        "no_equivalents" to "No verified equivalents. Same-ingredient / same-strength / same-form matching is not validated yet, so nothing is listed as interchangeable.",
+        "dose_title" to "Dose calculator",
+        "dose_off_title" to "Calculator is off",
+        "dose_off_body" to "There are no reviewed dosing rules in the catalog. This calculator runs only on reviewed rules, shows the calculation steps and enforces the daily maximum. Until a reviewed rule exists, it stays off.",
+        "interact_title" to "Interaction checker",
+        "add" to "Add", "pairs_checked" to "PAIRS CHECKED",
+        "none_listed" to "NONE LISTED",
+        "none_listed_body" to "No interaction found in our sources. This does not prove the pair is safe.",
+        "ddinter_notice" to "DDInter severity category only. Machine-extracted, NOT reviewed by a pharmacist. No mechanism or recommendation text. Absence of a row does not mean no interaction.",
+        "lasa_title" to "Look-alike, sound-alike",
+        "lasa_sub" to "Two items with similar names",
+        "you_searched" to "YOU SEARCHED", "easily_confused" to "EASILY CONFUSED WITH",
+        "lasa_candidate_notice" to "Candidate pair from name similarity only. Not confirmed against any safe-practice list. Not a clinical judgement.",
+        "checked_right" to "I checked, this is the right item",
+        "compare_both" to "Compare both drugs",
+        "offers_title" to "Discount offers",
+        "offers_notice" to "Partial snapshot, 30-31 Oct 2026. Prices are shown as displayed by the source: no currency, and dates carry no year.",
+        "offers_footer" to "Store names appear as shortened by the source.",
+        "offers_zero_note" to "offers with price 0 are excluded from this list.",
+        "all_governorates" to "All governorates", "highest_discount" to "Highest discount",
+        "more_title" to "Language and data",
+        "language" to "LANGUAGE", "arabic_indic" to "Arabic-Indic numerals (١٢٣)",
+        "verification_status" to "VERIFICATION STATUS",
+        "vs_no_source" to "No source", "vs_machine" to "Machine-extracted", "vs_reviewed" to "Reviewed", "vs_verified" to "Verified by pharmacist",
+        "vs_hidden" to "hidden", "vs_warning" to "shown with warning", "vs_shown" to "shown",
+        "show_unverified" to "Show unverified content",
+        "sources" to "SOURCES", "update" to "Update",
+        "update_alert_title" to "Online catalog",
+        "update_alert_body" to "The catalog is served from the server. The only data kept on this device is the names list, which refreshes weekly so search suggestions and product picking work offline.",
+        "licensing_title" to "DATA LICENCE",
+        "controlled_title" to "Controlled / legal schedules",
+        "storage_title" to "Storage conditions",
+        "no_source_body" to "No official source is loaded for this, so nothing is shown instead of guessing.",
+        "barcode_unavailable" to "Barcode scanning is not available yet: the catalog has no barcode source.",
+        "alternatives_title" to "Alternatives",
+        "same_class_note" to "Other items in the same class can replace a missing item only with prescriber approval. Doses are not equal.",
+        "check_interactions" to "Check in the interaction checker",
+        "candidate_ingredients" to "CANDIDATE INGREDIENTS (unconfirmed match)",
+        "ingredient_binding_note" to "No confirmed ingredient binding for this item. Interactions are checked by ingredient, so no result is shown here instead of guessing.",
+        "provisional" to "Provisional", "unverified_external" to "Unverified external",
+        "machine_extracted" to "Machine-extracted", "machine_transliteration" to "Machine transliteration",
+        "reviewed" to "Reviewed", "candidate" to "Candidate",
+        "displayed" to "Displayed",
+        "bookmark_saved" to "Saved", "no_results" to "No matches in the catalog.",
+        "ingredient_ar_missing" to "Arabic name: missing (no official source)",
+        "status_legend_note" to "Content with no source is hidden. Machine-extracted content shows a warning unless you turn off unverified content."
+    )
+
+    val ar: Map<String, String> = mapOf(
+        "tab_search" to "بحث", "tab_dose" to "الجرعة", "tab_interact" to "التداخل", "tab_offers" to "العروض", "tab_more" to "المزيد",
+        "home_title" to "ماذا تصرف اليوم؟",
+        "search_placeholder" to "اسم براند أو مادة أو بالعربي",
+        "quick_tools" to "أدوات سريعة", "recent" to "الأخيرة",
+        "tool_dose" to "حاسبة الجرعات", "tool_interactions" to "التداخلات", "tool_lasa" to "تنبيه التشابه",
+        "tool_alternatives" to "البدائل", "tool_controlled" to "الجداول القانونية", "tool_storage" to "التخزين",
+        "chip_all" to "الكل", "chip_brand" to "براند", "chip_ingredient" to "المادة الفعالة", "chip_company" to "الشركة",
+        "section_ingredient" to "المادة الفعالة", "section_products" to "المنتجات",
+        "search_footer" to "البحث يطابق البراند والمادة والأسماء العربية في فهرس واحد، ويشمل التحويل الصوتي الآلي. الإدخالات المؤقتة والمولّدة آليًا موسومة.",
+        "tab_overview" to "نظرة عامة", "tab_dosing" to "الجرعات", "tab_safety" to "السلامة", "tab_interactions" to "التداخلات", "tab_storage" to "التخزين",
+        "view_offers" to "عرض عروض هذا الصنف",
+        "no_equivalents" to "لا توجد بدائل موثّقة. مطابقة نفس المادة والتركيز والشكل لم تُراجع بعد، لذلك لا يُعرض أي شيء كقابل للتبديل.",
+        "dose_title" to "حاسبة جرعات الأطفال",
+        "dose_off_title" to "الحاسبة متوقفة",
+        "dose_off_body" to "لا توجد قواعد جرعات مراجعة في الفهرس. تعمل هذه الحاسبة فقط بقواعد مراجعة، وتعرض خطوات الحساب وتفرض الحد الأقصى اليومي. حتى توجد قاعدة مراجعة تبقى متوقفة.",
+        "interact_title" to "فحص التداخلات الدوائية",
+        "add" to "أضف", "pairs_checked" to "زوج تم فحصه",
+        "none_listed" to "لا يوجد مسجل",
+        "none_listed_body" to "لم يُعثر على تداخل في مصادرنا. هذا لا يثبت أن الزوج آمن.",
+        "ddinter_notice" to "تصنيف شدة DDInter فقط. مستخرج آليًا ولم يراجعه صيدلي. لا يوجد نص آلية أو توصية. غياب الصف لا يعني عدم وجود تداخل.",
+        "lasa_title" to "تنبيه: دواءان متشابهان في الاسم",
+        "lasa_sub" to "صنفان متشابهان في الاسم",
+        "you_searched" to "بحثت عن", "easily_confused" to "يُخلط بسهولة مع",
+        "lasa_candidate_notice" to "زوج مرشّح من تشابه الأسماء فقط. غير مؤكد على أي قائمة ممارسات آمنة. ليس حكمًا إكلينيكيًا.",
+        "checked_right" to "راجعت، هذا هو الصنف الصحيح",
+        "compare_both" to "قارن الدواءين",
+        "offers_title" to "عروض الخصم",
+        "offers_notice" to "لقطة جزئية، 30-31 أكتوبر 2026. الأسعار كما عرضها المصدر: بلا عملة، والتواريخ بلا سنة.",
+        "offers_footer" to "أسماء الصيدليات تظهر كما اختصرها المصدر.",
+        "offers_zero_note" to "عروض بسعر 0 مستبعدة من هذه القائمة.",
+        "all_governorates" to "كل المحافظات", "highest_discount" to "أعلى خصم",
+        "more_title" to "اللغة والبيانات",
+        "language" to "اللغة", "arabic_indic" to "الأرقام العربية المشرقية (١٢٣)",
+        "verification_status" to "حالة التحقق",
+        "vs_no_source" to "لا مصدر", "vs_machine" to "مستخرج آليًا", "vs_reviewed" to "مراجَع", "vs_verified" to "موثّق بصيدلي",
+        "vs_hidden" to "مخفي", "vs_warning" to "يظهر بتحذير", "vs_shown" to "يظهر",
+        "show_unverified" to "إظهار المحتوى غير المراجَع",
+        "sources" to "المصادر", "update" to "تحديث",
+        "update_alert_title" to "الفهرس أونلاين",
+        "update_alert_body" to "الفهرس يُقدَّم من السيرفر. البيانات الوحيدة المحفوظة على هذا الجهاز هي قائمة الأسماء، وتتحدث أسبوعيًا حتى يعمل الاقتراح واختيار الصنف بدون إنترنت.",
+        "licensing_title" to "ترخيص البيانات",
+        "controlled_title" to "الجداول القانونية",
+        "storage_title" to "شروط التخزين",
+        "no_source_body" to "لا يوجد مصدر رسمي محمّل لهذا، فلا يُعرض شيء بدل التخمين.",
+        "barcode_unavailable" to "مسح الباركود غير متاح بعد: لا يوجد مصدر باركود في الفهرس.",
+        "alternatives_title" to "البدائل",
+        "same_class_note" to "أصناف أخرى من نفس العائلة لا تحل محل صنف ناقص إلا بموافقة الطبيب. الجرعات ليست متساوية.",
+        "check_interactions" to "افحص في مدقق التداخلات",
+        "candidate_ingredients" to "مواد فعالة مرشّحة (مطابقة غير مؤكدة)",
+        "ingredient_binding_note" to "لا يوجد ربط مؤكد بمادة فعالة لهذا الصنف. التداخلات تُفحص بالمادة الفعالة، لذلك لا يُعرض شيء هنا بدل التخمين.",
+        "provisional" to "مؤقت", "unverified_external" to "خارجي غير موثّق",
+        "machine_extracted" to "مستخرج آليًا", "machine_transliteration" to "تحويل صوتي آلي",
+        "reviewed" to "مراجَع", "candidate" to "مرشّح",
+        "displayed" to "تاريخ العرض",
+        "bookmark_saved" to "محفوظ", "no_results" to "لا نتائج في الفهرس.",
+        "ingredient_ar_missing" to "الاسم العربي: غير متوفر (لا مصدر رسمي)",
+        "status_legend_note" to "المحتوى بلا مصدر مخفي. المحتوى المستخرج آليًا يظهر بتحذير ما لم توقف المحتوى غير المراجَع."
+    )
+}
+
+object I18n {
+    private val indic = charArrayOf('\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669')
+    /** Converts western digits to Arabic-Indic digits when [arabic] is true. */
+    fun formatNumerals(text: String, arabic: Boolean): String =
+        if (!arabic) text else buildString { text.forEach { c -> append(if (c in '0'..'9') indic[c - '0'] else c) } }
+}

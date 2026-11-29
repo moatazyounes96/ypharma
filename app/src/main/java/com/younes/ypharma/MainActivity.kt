@@ -1,0 +1,442 @@
+package com.younes.ypharma
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.younes.ypharma.reminders.alarm.DailyDoseWindowWorker
+import com.younes.ypharma.reminders.notification.NotificationHelper
+import com.younes.ypharma.reminders.ui.AddEditPlanScreen
+import com.younes.ypharma.reminders.ui.AdherenceHistoryScreen
+import com.younes.ypharma.reminders.ui.BatteryOptimizationGuideScreen
+import com.younes.ypharma.reminders.ui.PlansListScreen
+import com.younes.ypharma.reminders.ui.ReminderSettingsScreen
+import com.younes.ypharma.reminders.ui.TodayDosesScreen
+import com.younes.ypharma.ui.screens2.AlternativesScreen as AlternativesScreen2
+import com.younes.ypharma.ui.screens2.CommunityScreen as CommunityScreen2
+import com.younes.ypharma.ui.screens2.DetailScreen as DetailScreen2
+import com.younes.ypharma.ui.screens2.DoseScreen as DoseScreen2
+import com.younes.ypharma.ui.screens2.HomeScreen as HomeScreen2
+import com.younes.ypharma.ui.screens2.InteractionsScreen as InteractionsScreen2
+import com.younes.ypharma.ui.screens2.LoginScreen
+import com.younes.ypharma.ui.screens2.OffersScreen as OffersScreen2
+import com.younes.ypharma.ui.screens2.ProfileScreen as ProfileScreen2
+import com.younes.ypharma.ui.screens2.SearchScreen as SearchScreen2
+import com.younes.ypharma.ui.screens2.SettingsScreen as SettingsScreen2
+import com.younes.ypharma.ui.screens2.SplashScreen as SplashScreen2
+import kotlinx.coroutines.delay
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AppSettings.init(this)
+        com.younes.ypharma.ui.screens2.SplashPlants.pick(this)
+        Recents.init(this)
+        com.younes.ypharma.data.UserTierManager.init(this)
+        com.younes.ypharma.data.AuthStore.init(this)
+        NotificationHelper.createNotificationChannels(this)
+        DailyDoseWindowWorker.enqueuePeriodicWork(this)
+        com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
+        setContent { AppRoot() }
+    }
+}
+
+@Composable
+fun AppRoot() {
+    val lang = AppSettings.language
+    val dir = if (lang == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
+    // stringResource() reads the system locale; make it follow the in-app language instead.
+    val baseCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext) }
+    val localeCtx = remember(lang, baseCtx) {
+        val loc = when (lang) {
+            AppLanguage.ARABIC -> java.util.Locale("ar")
+            AppLanguage.ENGLISH -> java.util.Locale.ENGLISH
+            else -> null
+        }
+        if (loc == null) baseCtx else {
+            val cfg = android.content.res.Configuration(baseCtx.resources.configuration)
+            cfg.setLocale(loc)
+            object : android.content.ContextWrapper(baseCtx) {
+                private val res = baseCtx.createConfigurationContext(cfg).resources
+                override fun getResources(): android.content.res.Resources = res
+            }
+        }
+    }
+    CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalContext provides localeCtx,
+        androidx.compose.ui.platform.LocalConfiguration provides localeCtx.resources.configuration,
+        LocalLayoutDirection provides dir,
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.younes.ypharma.ui.theme.YpFont.defaultFor(lang))
+    ) {
+        com.younes.ypharma.ui.theme.YpharmaTheme {
+            AppNav(lang)
+        }
+    }
+}
+
+@Composable
+fun AppNav(lang: AppLanguage) {
+    val nav: NavHostController = rememberNavController()
+
+    Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
+        Box(Modifier.padding(padding)) {
+            NavHost(navController = nav, startDestination = "splash") {
+                composable("splash") {
+                    SplashScreen2(arabic = lang == AppLanguage.ARABIC)
+                    LaunchedEffect(Unit) {
+                        delay(2400)
+                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null) "home" else "login") { popUpTo("splash") { inclusive = true } }
+                    }
+                }
+
+                composable("login") {
+                    LoginScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onLoginSuccess = {
+                            nav.navigate("home") { popUpTo("login") { inclusive = true } }
+                        },
+                        onContinueAsGuest = {
+                            nav.navigate("home") { popUpTo("login") { inclusive = true } }
+                        },
+                        onToggleLanguage = {
+                            AppSettings.updateLanguage(
+                                if (lang == AppLanguage.ARABIC) AppLanguage.ENGLISH else AppLanguage.ARABIC
+                            )
+                        }
+                    )
+                }
+
+                composable("home") {
+                    HomeScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        recents = Recents.recents,
+                        onOpenSearch = { nav.navigate("search?q=") },
+                        onScan = { nav.navigate("search?q=") },
+                        onSelectCategory = { cat -> nav.navigate("search?category=$cat") },
+                        onTool = { tool ->
+                            when (tool) {
+                                "dose" -> nav.navigate("dose") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                "interact" -> nav.navigate("interactions") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                "offers" -> nav.navigate("home") { launchSingleTop = true }
+                                "alternatives" -> nav.navigate("alternatives")
+                                "storage" -> nav.navigate("storage")
+                                "lasa" -> nav.navigate("lasa")
+                                else -> nav.navigate("dose")
+                            }
+                        },
+                        onOpenHit = { hit ->
+                            nav.navigate("search?q=${Uri.encode(hit.name)}")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        onCycleLanguage = {
+                            AppSettings.updateLanguage(
+                                when (lang) {
+                                    AppLanguage.ENGLISH -> AppLanguage.ARABIC
+                                    AppLanguage.ARABIC -> AppLanguage.BOTH
+                                    AppLanguage.BOTH -> AppLanguage.ENGLISH
+                                }
+                            )
+                        }
+                    )
+                }
+
+                composable("dose") {
+                    TodayDosesScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onAddPlan = { nav.navigate("add_reminder") },
+                        onOpenPlansList = { nav.navigate("plans_list") },
+                        onOpenAdherence = { nav.navigate("adherence_history") },
+                        onOpenSettings = { nav.navigate("reminder_settings") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("reminders") {
+                    TodayDosesScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onAddPlan = { nav.navigate("add_reminder") },
+                        onOpenPlansList = { nav.navigate("plans_list") },
+                        onOpenAdherence = { nav.navigate("adherence_history") },
+                        onOpenSettings = { nav.navigate("reminder_settings") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                // F1: the reminder flow carries the package's real DDInter ingredient ids (comma
+                // separated), never the cloud row_no that used to be passed here as "drugId".
+                // planId != null enables edit mode for an existing medication plan.
+                composable(
+                    "add_reminder?planId={planId}&ingredientIds={ingredientIds}&drugName={drugName}",
+                    arguments = listOf(
+                        navArgument("planId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("ingredientIds") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("drugName") { type = NavType.StringType; nullable = true; defaultValue = null }
+                    )
+                ) { entry ->
+                    val planId = entry.arguments?.getString("planId")?.toLongOrNull()?.takeIf { it > 0L }
+                    val ingredientIds = entry.arguments?.getString("ingredientIds")
+                        ?.split(',')
+                        ?.mapNotNull { it.trim().toLongOrNull() }
+                        ?.takeIf { it.isNotEmpty() }
+                    val drugName = entry.arguments?.getString("drugName")
+                    AddEditPlanScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        editingPlanId = planId,
+                        initialIngredientIds = ingredientIds,
+                        initialDrugName = drugName,
+                        onBack = { nav.popBackStack() },
+                        onPlanSaved = { nav.popBackStack() }
+                    )
+                }
+
+                composable("plans_list") {
+                    PlansListScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onAddPlan = { nav.navigate("add_reminder") },
+                        onEditPlan = { planId -> nav.navigate("add_reminder?planId=$planId") }
+                    )
+                }
+
+                composable("adherence_history") {
+                    AdherenceHistoryScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
+                composable("reminder_settings") {
+                    ReminderSettingsScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenBatteryGuide = { nav.navigate("battery_guide") }
+                    )
+                }
+
+                composable("battery_guide") {
+                    BatteryOptimizationGuideScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
+                composable("interactions") {
+                    InteractionsScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("offers") {
+                    // Offers UI is hidden (prices/offers work cancelled); keep route safe for old deep links.
+                    LaunchedEffect(Unit) { nav.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } }
+                }
+
+                composable("community") {
+                    CommunityScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenProfile = { nav.navigate("profile") },
+                        onOpenDrugDetail = { drugCode ->
+                            nav.navigate("search/$drugCode")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("profile") {
+                    ProfileScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenSettings = { nav.navigate("more") },
+                        onOpenDrugDetail = { drugCode ->
+                            nav.navigate("search/$drugCode")
+                        },
+                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } }
+                    )
+                }
+
+                composable("more") {
+                    SettingsScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenProfile = { nav.navigate("profile") },
+                        onOpenCommunity = { nav.navigate("community") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable(
+                    "search?q={q}&category={category}",
+                    arguments = listOf(
+                        navArgument("q") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null }
+                    )
+                ) { entry ->
+                    val q = entry.arguments?.getString("q") ?: ""
+                    val cat = entry.arguments?.getString("category")
+                    SearchScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        initialQuery = q,
+                        initialCategory = cat,
+                        onBack = { nav.popBackStack() },
+                        onOpenDetail = { category, rowNo, sourceDb ->
+                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                // Short route for search with query only
+                composable("search/{q}") { entry ->
+                    val q = Uri.decode(entry.arguments?.getString("q") ?: "")
+                    SearchScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        initialQuery = q,
+                        initialCategory = null,
+                        onBack = { nav.popBackStack() },
+                        onOpenDetail = { category, rowNo, sourceDb ->
+                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                        },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("lasa") {
+                    com.younes.ypharma.ui.screens2.LasaPageScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("storage") {
+                    com.younes.ypharma.ui.screens2.StorageScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) { "interact" -> "interactions"; "search" -> "home"; else -> id }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("alternatives") {
+                    AlternativesScreen2(
+                        wired = true,
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable(
+                    "detail/{category}/{rowNo}?sourceDb={sourceDb}",
+                    arguments = listOf(
+                        navArgument("category") { type = NavType.StringType },
+                        navArgument("rowNo") { type = NavType.LongType }
+                    )
+                ) { entry ->
+                    val cat = entry.arguments?.getString("category") ?: "drugs"
+                    val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
+                    DetailScreen2(
+                        category = cat,
+                        rowNo = rowNo,
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onAlternatives = { nav.navigate("alternatives") },
+                        onDose = { nav.navigate("dose") },
+                        onSafety = { nav.navigate("interactions") },
+                        onRemindMe = { ingredientIds, drugName ->
+                            val ids = ingredientIds?.joinToString(",").orEmpty()
+                            nav.navigate("add_reminder?ingredientIds=$ids&drugName=${Uri.encode(drugName)}")
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,136 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.R
+import com.younes.ypharma.ui.theme.YpFont
+
+private val SplashNavy = Color(0xFF071332)
+private val SplashMint = Color(0xFFA8FFCD)
+private val SplashGold = Color(0xFFE8B83C)
+
+/**
+ * Splash: full-bleed medicinal-plant photo (rotates each launch), the ypharma logo, the plant's
+ * name and a one-line fact, a progress bar and the "from younes" signature.
+ * [progressOverride] is only for screenshot tests.
+ */
+@Composable
+fun SplashScreen(
+    arabic: Boolean = true,
+    plantIndex: Int = SplashPlants.current,
+    durationMs: Int = 2200,
+    progressOverride: Float? = null
+) {
+    val plant = SplashPlants.all[plantIndex.mod(SplashPlants.all.size)]
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { anim.animateTo(1f, tween(durationMs, easing = LinearOutSlowInEasing)) }
+    val progress = progressOverride ?: anim.value
+
+    Box(Modifier.fillMaxSize().background(SplashNavy)) {
+        PlantPhoto(plant)
+        // dark navy fade: top and bottom, photo shows through the middle
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.00f to SplashNavy.copy(alpha = 0.93f),
+                    0.36f to Color.Transparent,
+                    0.64f to Color.Transparent,
+                    0.84f to SplashNavy.copy(alpha = 0.94f),
+                    1.00f to SplashNavy.copy(alpha = 0.94f)
+                )
+            )
+        )
+        // soft glow behind the logo so flowers never cut through the letters
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        0f to SplashNavy.copy(alpha = 0.85f), 1f to Color.Transparent,
+                        center = Offset(size.width / 2f, size.height * 0.435f),
+                        radius = size.width * 0.62f
+                    )
+                )
+            }
+        )
+        // logo (his vector artwork), centred a little above the middle
+        Image(
+            painter = painterResource(R.drawable.ypharma_logo_splash),
+            contentDescription = "ypharma",
+            modifier = Modifier
+                .align(BiasAlignment(0f, -0.13f))
+                .fillMaxWidth(0.75f)
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 43.dp)
+                .padding(bottom = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                if (arabic) plant.titleAr else plant.titleEn,
+                color = Color.White,
+                fontSize = if (arabic) 20.sp else 21.sp,
+                // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
+                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
+                fontWeight = if (arabic) FontWeight.W600 else FontWeight.W400,
+                fontStyle = FontStyle.Normal,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (arabic) plant.bodyAr else plant.bodyEn,
+                color = Color(0xFFD7E0E8), fontSize = 15.sp, lineHeight = 22.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(26.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    if (arabic) "جارٍ تجهيز التذكيرات والإعدادات..." else "Preparing reminders and settings...",
+                    color = SplashMint, fontSize = 13.sp
+                )
+                Text("${(progress * 100).toInt()}%", color = SplashMint, fontSize = 13.sp, fontWeight = FontWeight.W700)
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(SplashMint))
+            }
+            Spacer(Modifier.height(30.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color(0xFFC8D0DE), fontSize = 13.sp)) { append("from ") }
+                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("you") }
+                    withStyle(SpanStyle(color = SplashGold, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("nes") }
+                },
+                fontFamily = YpFont.Quicksand
+            )
+        }
+    }
+}

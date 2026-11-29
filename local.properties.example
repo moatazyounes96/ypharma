@@ -1,0 +1,16 @@
+# Copy this file to local.properties (never committed) and fill in the real values.
+# The build fails with a clear message when any of these is missing, because the values
+# that used to be hard-coded in app/build.gradle.kts shipped in every APK and are public.
+#
+# ROTATE the Supabase anon/publishable keys before the next release: the old ones are still
+# readable in this repository's history.
+
+SUPABASE_PRIMARY_URL=https://<primary-project-ref>.supabase.co
+SUPABASE_PRIMARY_ANON_KEY=<rotated primary anon key>
+SUPABASE_SECONDARY_URL=https://<secondary-project-ref>.supabase.co
+SUPABASE_SECONDARY_ANON_KEY=<rotated secondary anon key>
+AUTH_URL=https://<auth-project-ref>.supabase.co
+AUTH_PUBLISHABLE_KEY=<rotated auth publishable key>
+
+# Required by the Android Gradle plugin as well:
+sdk.dir=/path/to/Android/sdk

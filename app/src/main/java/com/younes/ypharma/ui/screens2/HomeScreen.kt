@@ -1,0 +1,207 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppSettings
+import com.younes.ypharma.SearchHit
+import com.younes.ypharma.data.CategoryInfo
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.ui.components.*
+import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.launch
+
+/**
+ * Redesigned Home Screen
+ * - Search entry with clear placeholder and scan shortcut
+ * - Category browsing reflecting the cloud database (EDA categories + live row counts)
+ * - Recent / Saved search items
+ * - Quick tools with honest source states
+ */
+@Composable
+fun HomeScreen(
+    arabic: Boolean = false,
+    recents: List<SearchHit>? = null,
+    onOpenSearch: () -> Unit = {},
+    onScan: () -> Unit = {},
+    onSelectCategory: (String) -> Unit = {},
+    onTool: (String) -> Unit = {},
+    onOpenHit: (SearchHit) -> Unit = {},
+    onSelectTab: (String) -> Unit = {},
+    onCycleLanguage: () -> Unit = {}
+) {
+    val scope = rememberCoroutineScope()
+    var categories by remember { mutableStateOf(CloudCatalogRepository.knownCategories) }
+
+    // Fetch live counts on load
+    LaunchedEffect(Unit) {
+        scope.launch {
+            val updated = categories.map { cat ->
+                val count = CloudCatalogRepository.fetchCategoryCount(cat.id)
+                cat.copy(count = count)
+            }
+            categories = updated
+        }
+    }
+
+    val theme = LocalAppTheme.current
+
+    Column(Modifier.fillMaxSize().background(theme.bgPage)) {
+        YpHeader(home = true) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left: Spacer for perfect center symmetry (removed standalone y icon as requested)
+                Spacer(Modifier.width(64.dp))
+
+                // Center: Wordmark ypharma horizontally centered
+                Box(
+                    Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    YpWordmark(sizeSp = 24f, onNavy = true)
+                }
+
+                // Right: Single language option toggle pill (not both side-by-side)
+                Box(
+                    Modifier.width(64.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    YpLanguagePill(enActive = !arabic, onClick = onCycleLanguage)
+                }
+            }
+            Spacer(Modifier.height(YpSpace.S18))
+            Text(
+                text = if (arabic) "عن ماذا تبحث؟" else "What are you looking for?",
+                style = if (arabic) YpType.ScreenTitle.ar().copy(fontWeight = FontWeight.W700, color = Color.White)
+                else YpType.ScreenTitle.copy(fontWeight = FontWeight.W700, color = Color.White)
+            )
+            Spacer(Modifier.height(YpSpace.S16))
+            YpSearchFieldHome(
+                value = "",
+                placeholder = if (arabic) "اسم الدواء، المادة الفعالة، أو الاسم التجاري..."
+                else "Trade name, active substance or Arabic name...",
+                onValueChange = {},
+                onScan = onScan,
+                onActivate = onOpenSearch
+            )
+        }
+
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = YpSpace.ScreenPadding)
+        ) {
+            Spacer(Modifier.height(YpSpace.S16))
+
+            // CATEGORIES SECTION
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (arabic) "الأقسام المعتمدة (EDA)" else "OFFICIAL EDA CATEGORIES",
+                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
+                )
+                Text(
+                    text = if (arabic) "قاعدة البيانات السحابية" else "Cloud database",
+                    style = if (arabic) YpType.Caption.ar().copy(color = YpColor.MintText)
+                    else YpType.Caption.copy(color = YpColor.MintText)
+                )
+            }
+            Spacer(Modifier.height(YpSpace.S10))
+
+            // 2x2 Grid for categories
+            categories.chunked(2).forEach { rowList ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)
+                ) {
+                    rowList.forEach { cat ->
+                        YpCategoryGridCard(
+                            category = cat,
+                            arabic = arabic,
+                            onClick = { onSelectCategory(cat.id) },
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                    if (rowList.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(YpSpace.S10))
+            }
+
+            Spacer(Modifier.height(YpSpace.S10))
+
+            // RECENT / SAVED ITEMS SECTION
+            if (arabic && !recents.isNullOrEmpty()) {
+                // Recents saved before Arabic names were stored: look the Arabic name up once and keep it.
+                LaunchedEffect(recents.map { it.id }) {
+                    recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
+                        val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                        val n = (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                        if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
+                    }
+                }
+            }
+            if (!recents.isNullOrEmpty()) {
+                Text(
+                    text = if (arabic) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
+                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
+                )
+                Spacer(Modifier.height(YpSpace.S8))
+                recents.forEach { hit ->
+                    val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
+                    val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
+                    YpListRow(if (arabic && !hit.nameAr.isNullOrBlank()) hit.nameAr else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
+                    Spacer(Modifier.height(YpSpace.S8))
+                }
+                Spacer(Modifier.height(YpSpace.S10))
+            }
+
+            // CLINICAL QUICK TOOLS
+            Text(
+                text = if (arabic) "الأدوات السريعة" else "QUICK TOOLS",
+                style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
+            )
+            Spacer(Modifier.height(YpSpace.S8))
+            val tools = listOf(
+                Triple("Dose calc", "حاسبة الجرعات", Triple(YpIcons.Calculator, ToolTint.Green, "dose")),
+                Triple("Interactions", "التداخلات", Triple(YpIcons.Interactions, ToolTint.Green, "interact")),
+                // LASA alerts, Controlled schedules and Storage have no screen of their own yet, so they are not listed.
+                Triple("Alternatives", "البدائل", Triple(YpIcons.SwapArrows, ToolTint.Green, "alternatives")),
+                Triple("Look-alike names", "تنبيه التشابه", Triple(YpIcons.WarningTriangle, ToolTint.Green, "lasa")),
+                Triple("Storage", "التخزين", Triple(YpIcons.Thermometer, ToolTint.Green, "storage")),
+            )
+            tools.chunked(2).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)) {
+                    rowItems.forEach { (en, ar, meta) ->
+                        YpToolCard(meta.first, meta.second, en, ar, { onTool(meta.third) }, Modifier.weight(1f).fillMaxHeight(), arabic = arabic)
+                    }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(YpSpace.S10))
+            }
+
+            Spacer(Modifier.height(YpSpace.S14))
+        }
+
+        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+    }
+}

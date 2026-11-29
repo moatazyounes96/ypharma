@@ -1,0 +1,625 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ui.theme.AppThemeState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.DetailSectionItem
+import com.younes.ypharma.data.PackageDetail
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.ui.components.*
+import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.launch
+
+/** Palette taken from the approved HTML mockup (light), with dark counterparts. */
+/** Test hook: when set, the screen shows this record instead of loading from the network. */
+internal var DetailPreviewOverride: PackageDetail? = null
+
+/**
+ * The family every text style on this screen uses. The screen has its own AR/EN toggle that is
+ * independent of the app language, so the family is provided per-view: Cairo for the Arabic view,
+ * Quicksand for the English view. Both are the only two families the app ships.
+ */
+private val LocalDetailFont = compositionLocalOf { YpFont.Quicksand }
+
+private object DC {
+    val dark get() = AppThemeState.isDark
+    val Page get() = if (dark) Color(0xFF000000) else Color(0xFFF4F7FA)
+    val Card get() = if (dark) Color(0xFF0E0F12) else Color.White
+    val Navy = Color(0xFF0B2545)
+    val Ink get() = if (dark) Color(0xFFF5F6F8) else Color(0xFF0B2545)
+    val Muted get() = if (dark) Color(0xFF9AA3B5) else Color(0xFF51627A)
+    val Border get() = if (dark) Color(0xFF23262D) else Color(0xFFE1E8F0)
+    val Soft get() = if (dark) Color(0xFF1B1D23) else Color(0xFFEEF2F7)
+    val Mint = Color(0xFF2FD0A7)
+    val MintTint get() = if (dark) Color(0xFF0F2E27) else Color(0xFFE3F7F1)
+    val MintDark get() = if (dark) Color(0xFF2FD0A7) else Color(0xFF0B7A62)
+    val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
+    val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
+    val Btn = Color(0xFF0B2545)
+}
+
+@Composable
+private fun st(size: Float, w: FontWeight = FontWeight.Normal, color: Color, spacing: Float = 0f, lh: Float? = null) =
+    TextStyle(fontFamily = LocalDetailFont.current, fontSize = size.sp, fontWeight = w, color = color,
+        letterSpacing = spacing.sp, lineHeight = (lh ?: (size * 1.3f)).sp, textDirection = TextDirection.Content)
+
+/** Facts pulled from the leaflet text blobs. Nothing here is invented: a null means the data has no such value. */
+private class DrugFacts(
+    val form: String?, val route: String?, val manufacturer: String?, val origin: String?,
+    val license: String?, val regNo: String?, val priceNum: String?, val priceCur: String?
+)
+
+private fun bulletLines(s: String?): List<String> =
+    s.orEmpty().lines().map { it.trim().trimStart('•', '-', '–', ' ').trim() }.filter { it.isNotBlank() }
+
+private fun kvMap(lines: List<String>): Map<String, String> {
+    val m = LinkedHashMap<String, String>()
+    for (l in lines) {
+        val i = l.indexOf(':')
+        if (i in 1..40) { val k = l.substring(0, i).trim().lowercase(); val v = l.substring(i + 1).trim(); if (v.isNotBlank()) m.putIfAbsent(k, v) }
+    }
+    return m
+}
+
+/** A real manufacturer line is short, has no page/date/address text. Anything else is leaflet noise and is hidden. */
+private fun looksLikeCompany(t: String): Boolean {
+    val x = t.trim()
+    if (x.length !in 2..60) return false
+    if (x.count { it.isDigit() } > 3) return false
+    if (Regex("(?i)(page|صفحة|boulevard|road|street|تاريخ|date of|revision|مراجعة|\\b(19|20)\\d\\d\\b|سبتمبر|يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|أكتوبر|نوفمبر|ديسمبر|january|february|march|april|june|july|august|september|october|november|december)").containsMatchIn(x)) return false
+    if (x.endsWith(".") && x.split(" ").size > 6) return false
+    return true
+}
+
+/** Arabic trade name from the leaflet name blob (first Arabic line that is short, or the Arabic words leading the last line). Null when none. */
+internal fun arabicTradeName(nameStrengthAr: String?): String? {
+    val lines = nameStrengthAr.orEmpty().lines().map { it.trim().trimStart('•', '-', '–', ' ').trim() }.filter { it.isNotBlank() }
+    val ar = Regex("[\\u0600-\\u06FF]")
+    val bad = Regex("^(يحتوي|كل|سواغ|تحتوي|يتم|المحلول|حجم|احسب|الجرعة)")
+    lines.firstOrNull { ar.containsMatchIn(it) && it.length <= 30 && it.none { c -> c.isDigit() } && it.split(" ").size <= 3 && !bad.containsMatchIn(it) }?.let { return it }
+    val last = lines.lastOrNull() ?: return null
+    if (!ar.containsMatchIn(last) || bad.containsMatchIn(last)) return null
+    val words = last.split(" ").takeWhile { w -> w.none { it.isDigit() } && w != "مجم" && w != "ملجم" && w != "جم" && w != "مسحوق" && w != "أقراص" && w != "قرص" && w != "كبسولات" && w != "شراب" && w != "حقن" && w != "كريم" && w != "محلول" }
+    val name = words.take(3).joinToString(" ").trim()
+    return name.takeIf { it.length in 2..30 && ar.containsMatchIn(it) }
+}
+
+private fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
+    val fm = bulletLines(if (ar) (p.formManufacturerAr ?: p.formManufacturerEn) else p.formManufacturerEn)
+    val kv = kvMap(fm)
+    fun key(vararg names: String) = names.firstNotNullOfOrNull { n -> kv[n.lowercase()] }
+    val hasKv = kv.isNotEmpty() && key("dosage form", "الشكل الصيدلاني") != null
+    var form = key("dosage form", "الشكل الصيدلاني")
+    var route = key("route", "طريقة الاستخدام", "طريقة الإعطاء")
+    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")
+    if (!hasKv && fm.isNotEmpty()) {
+        val plain = fm.filter { !it.contains(':') }
+        if (form == null && plain.isNotEmpty() && plain[0].length <= 40) form = plain[0]
+        if (route == null && plain.size >= 3 && plain[1].length <= 32) route = plain[1]
+        if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last())) manu = plain.last()
+    }
+    val origin = key("marketing type", "نوع التداول")
+    val license = key("license status", "حالة الترخيص")
+    val regNo = p.productId?.takeIf { it.isNotBlank() } ?: key("registration no", "رقم التسجيل")
+    val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
+        .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+    val num = priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    val cur = if (num != null) (if (ar) "جنيه" else "EGP") else null
+    val shortForm = com.younes.ypharma.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
+    val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
+    // Arabic view never mixes languages: fields with no Arabic source are hidden, not shown in English
+    val formOut = (shortForm ?: form)?.takeIf { !ar || hasArLetters(it) }
+    val routeOut = route?.takeIf { !ar || hasArLetters(it) }
+    return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur)
+}
+
+private fun Modifier.pullUp(amount: Dp) = layout { m, c ->
+    val p = m.measure(c); val a = amount.roundToPx()
+    layout(p.width, (p.height - a).coerceAtLeast(0)) { p.place(0, -a) }
+}
+
+@Composable
+private fun IconTile(icon: ImageVector, size: Dp, radius: Dp, bg: Color, tint: Color, iconSize: Dp = 20.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(radius)).background(bg), contentAlignment = Alignment.Center) {
+        YpIcon(icon, null, tint, size = iconSize)
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, top: Dp) {
+    Text(text, style = st(12f, FontWeight.SemiBold, DC.Muted, 0.9f).copy(textDirection = TextDirection.Content),
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = top, bottom = 10.dp))
+}
+
+@Composable
+private fun CardBox(modifier: Modifier = Modifier, padding: PaddingValues, content: @Composable () -> Unit) {
+    Box(modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(DC.Card)
+        .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(padding)) { content() }
+}
+
+@Composable
+fun DetailScreen(
+    sourceDb: String? = null,
+    category: String,
+    rowNo: Long,
+    arabic: Boolean = false,
+    saved: Boolean = false,
+    onBack: () -> Unit = {},
+    onToggleSaved: () -> Unit = {},
+    onRemindMe: (Long?, String) -> Unit = { _, _ -> },
+    onAlternatives: () -> Unit = {},
+    onDose: () -> Unit = {},
+    onSafety: () -> Unit = {}
+) {
+    val scope = rememberCoroutineScope()
+    var isArabicView by remember { mutableStateOf(arabic) }
+    var detailState by remember { mutableStateOf<Resource<PackageDetail>>(Resource.Loading) }
+
+    var chargedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var quotaBlocked by remember { mutableStateOf(false) }
+    val quotaMsg = if (isArabicView) "خلص حد البحث اليومي المجاني (٢٠). جرّب بكرة أو رقّي خطتك."
+        else "Daily free search limit (20) reached. Try again tomorrow or upgrade."
+
+    fun loadData() {
+        DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
+        if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
+        scope.launch {
+            detailState = Resource.Loading
+            detailState = CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
+        }
+    }
+
+    LaunchedEffect(category, rowNo, sourceDb) {
+        val key = "$sourceDb/$category/$rowNo"
+        if (chargedKey != key) {
+            if (!com.younes.ypharma.data.UserTierManager.consumeSearch()) { quotaBlocked = true } else { chargedKey = key; quotaBlocked = false }
+        }
+        loadData()
+    }
+
+    val ar = isArabicView
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand
+    ) {
+        Column(Modifier.fillMaxSize().background(DC.Page).verticalScroll(rememberScrollState())) {
+            val pkg = (detailState as? Resource.Success)?.data
+            val detailPkgName = pkg?.tradeNameEn
+            val facts = pkg?.let { extractFacts(it, ar) }
+            val hasPrice = facts?.priceNum != null
+
+            // ===== HEADER =====
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+                    .background(DC.Navy).statusBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (hasPrice) 80.dp else 28.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                        YpIcon(if (ar) YpIcons.ChevronRight else YpIcons.ChevronLeft, if (ar) "رجوع" else "Back", Color.White, size = 22.dp)
+                    }
+                    Text(if (ar) "تفاصيل الدواء" else "Drug details", style = st(17f, FontWeight.SemiBold, Color.White),
+                        modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp))
+                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(DC.Mint).clickable { isArabicView = !isArabicView }.padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center) {
+                        Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
+                    }
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable {
+                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: "", category, "")
+                        com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
+                    }, contentAlignment = Alignment.Center) {
+                        val isSavedNow = com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
+                        YpIcon(YpIcons.Bookmark, if (ar) "حفظ الدواء" else "Save drug", if (isSavedNow || saved) DC.Mint else Color.White, size = 22.dp)
+                    }
+                }
+                if (pkg != null && facts != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val (catEn, catAr) = when (pkg.category.lowercase()) {
+                                "drugs" -> "DRUG" to "دواء"
+                                "cosmetics" -> "COSMETIC" to "مستحضر تجميل"
+                                "biological" -> "BIOLOGICAL" to "منتج حيوي"
+                                else -> pkg.category.uppercase() to pkg.category
+                            }
+                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(DC.Mint.copy(alpha = 0.18f)).padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                YpIcon(YpIcons.Pill, null, DC.Mint, size = 14.dp)
+                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, DC.Mint, if (ar) 0f else 1f))
+                            }
+                            val fr = listOfNotNull(facts.form, facts.route).joinToString(" · ")
+                            if (fr.isNotBlank()) {
+                                Box(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text(fr, style = st(12f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        val titleText = (if (ar) (pkg.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(pkg.nameStrengthAr)) else null) ?: pkg.tradeNameEn.trim().ifBlank { "—" }
+                        Text(titleText,
+                            style = st(36f, FontWeight.SemiBold, Color.White, if (ar) 0f else -0.36f, 39.6f).copy(textDirection = TextDirection.Content))
+                        if (!facts.manufacturer.isNullOrBlank()) {
+                            Text(facts.manufacturer, style = st(15f, FontWeight.Normal, Color.White.copy(alpha = 0.78f)))
+                        }
+                    }
+                }
+            }
+
+            when (val state = detailState) {
+                is Resource.Loading -> Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(4) { YpSearchItemSkeleton() }
+                }
+                is Resource.Error -> Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
+                    .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
+                    Text(state.message, style = st(13f, FontWeight.Normal, DC.Muted))
+                    Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                        Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, Color.White))
+                    }
+                }
+                is Resource.Success -> {
+                    val p = state.data
+                    val f = facts!!
+
+                    // ===== PRICE CARD (hidden when the data has no price) =====
+                    if (f.priceNum != null) {
+                        Row(
+                            Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()
+                                .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
+                                .clip(RoundedCornerShape(24.dp)).background(DC.Card).padding(20.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(if (ar) "السعر الرسمي" else "OFFICIAL PRICE", style = st(12f, FontWeight.SemiBold, DC.Muted, if (ar) 0f else 0.96f))
+                                    if (!f.regNo.isNullOrBlank()) {
+                                        Row(Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(15.dp)).background(DC.Soft).padding(horizontal = 12.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            YpIcon(YpIcons.Check, null, DC.Ink, size = 14.dp)
+                                            Text("EDA #${f.regNo}", style = st(13f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(f.priceNum, style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Quicksand, textDirection = TextDirection.Ltr))
+                                    Box(Modifier.padding(bottom = 7.dp).clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== REMIND ME =====
+                    Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
+                        .clickable { onRemindMe(p.rowNo, p.tradeNameEn) }, contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            YpIcon(YpIcons.DoseClock, null, Color.White, size = 20.dp)
+                            Text(if (ar) "ذكّرني بهذا الدواء" else "Remind me of this medicine", style = st(16f, FontWeight.SemiBold, Color.White))
+                        }
+                    }
+
+                    // ===== ACTION TILES =====
+                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf(
+                            Triple(YpIcons.SwapArrows, if (ar) "البدائل" else "Alternatives", onAlternatives),
+                            Triple(YpIcons.Tablet, if (ar) "الجرعة" else "Dosage", onDose),
+                            Triple(YpIcons.WarningTriangle, if (ar) "الأمان" else "Safety", onSafety)
+                        ).forEach { (ic, label, act) ->
+                            Column(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
+                                .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = act),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
+                                IconTile(ic, 36.dp, 12.dp, DC.MintTint, DC.MintDark, 20.dp)
+                                Text(label, style = st(13f, FontWeight.SemiBold, DC.Ink), maxLines = 1)
+                            }
+                        }
+                    }
+
+                    // ===== OVERVIEW (only cells that have data) =====
+                    val cells = listOfNotNull(
+                        f.form?.let { Triple(com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.icon ?: YpIcons.Pill, if (ar) "الشكل الدوائي" else "Form", it) },
+                        f.route?.let { Triple(YpIcons.Route, if (ar) "طريقة الاستخدام" else "Route", it) },
+                        f.origin?.let { Triple(YpIcons.Package, if (ar) "نوع التداول" else "Marketing", it) }
+                    )
+                    if (cells.isNotEmpty()) {
+                        SectionTitle(if (ar) "نظرة عامة" else "OVERVIEW", 28.dp)
+                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
+                            Column {
+                                cells.chunked(2).forEachIndexed { ri, row ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        row.forEach { (ic, lab, v) ->
+                                            Column(Modifier.weight(1f)) {
+                                                Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                    IconTile(ic, 40.dp, 14.dp, DC.MintTint, DC.MintDark, 20.dp)
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(lab, style = st(12f, FontWeight.Normal, DC.Muted))
+                                                        Text(v, style = st(15f, FontWeight.SemiBold, DC.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                    }
+                                                }
+                                                if (ri < (cells.size - 1) / 2) Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
+                                            }
+                                        }
+                                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== MANUFACTURER =====
+                    if (!f.manufacturer.isNullOrBlank()) {
+                        SectionTitle(if (ar) "الشركة المصنعة" else "MANUFACTURER", 24.dp)
+                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(f.manufacturer, style = st(16f, FontWeight.SemiBold, DC.Ink, 0f, 20.8f))
+                                    if (!f.origin.isNullOrBlank()) Text(f.origin, style = st(13f, FontWeight.Normal, DC.Muted))
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== REGISTRATION =====
+                    if (!f.regNo.isNullOrBlank()) {
+                        SectionTitle(if (ar) "التسجيل" else "REGISTRATION", 24.dp)
+                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                IconTile(YpIcons.Check, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.", style = st(12f, FontWeight.Normal, DC.Muted))
+                                    Text("#${f.regNo}", style = st(17f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr))
+                                }
+                                if (!f.license.isNullOrBlank()) {
+                                    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(DC.MintTint).padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        YpIcon(YpIcons.Check, null, DC.MintDark, size = 14.dp)
+                                        Text(f.license, style = st(13f, FontWeight.Bold, DC.MintDark))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
+                    val sections = remember(p) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent } }
+                    if (sections.isNotEmpty()) {
+                        SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
+                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            sections.forEach { sec -> LeafletAccordion(sec, ar) }
+                        }
+                    }
+                    if (category == "drugs") DrugCommunitySection(rowNo, ar)
+                    Spacer(Modifier.height(40.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
+    val scope = rememberCoroutineScope()
+    val drugId = "DR" + (1000000L + rowNo)
+    val revision = remember(rowNo) {
+        java.security.MessageDigest.getInstance("SHA-256").digest("ypharma-app-drug:$rowNo".toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+    var count by remember { mutableStateOf(0) }
+    var avg by remember { mutableStateOf<Double?>(null) }
+    var myRating by remember { mutableStateOf(0) }
+    var posts by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
+    var threadId by remember { mutableStateOf<String?>(null) }
+    var replies by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var composeOpen by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var text by remember { mutableStateOf("") }
+    var reload by remember { mutableStateOf(0) }
+    fun errText(code: String?) = when (code) {
+        "AUTH_REQUIRED" -> if (ar) "سجّل الدخول أولاً" else "Sign in first"
+        "REVISION_CLOSED", "INVALID_DRUG_REF" -> if (ar) "غير متاح لهذا الدواء بعد" else "Not available for this drug yet"
+        null -> null
+        else -> (if (ar) "تعذر التنفيذ: " else "Failed: ") + code
+    }
+    LaunchedEffect(drugId, reload) {
+        val r = com.younes.ypharma.data.CommunityApi.ratingSummary(drugId, revision)
+        if (r.ok) {
+            count = r.data?.optInt("rating_count") ?: 0
+            avg = if (r.data?.isNull("average_rating") == false) r.data?.optDouble("average_rating") else null
+        }
+        val f = com.younes.ypharma.data.CommunityApi.feed("drug", drugId)
+        if (f.ok) {
+            val arr = com.younes.ypharma.data.CommunityApi.items(f)
+            posts = (0 until minOf(arr.length(), 5)).map { i ->
+                val o = arr.getJSONObject(i)
+                Triple(o.optString("first_name"), o.optString("title"), o.optString("body"))
+            }
+            // The drug thread is the newest published post for this drug; its replies are the same comments the community tab shows.
+            threadId = if (arr.length() > 0) arr.getJSONObject(0).optString("id").ifBlank { null } else null
+            val tid = threadId
+            replies = if (tid == null) emptyList() else {
+                val pr = com.younes.ypharma.data.CommunityApi.post(tid)
+                val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments") ?: pr.data?.optJSONArray("comments")
+                if (pr.ok && ca != null) (0 until ca.length()).map { k -> ca.getJSONObject(k).let { it.optString("first_name") to it.optString("body") } } else emptyList()
+            }
+        } else if (f.error != "AUTH_REQUIRED") msg = errText(f.error)
+    }
+    SectionTitle(if (ar) "تقييم الدواء" else "RATING", 24.dp)
+    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
+                else (if (ar) "المتوسط ${"%.1f".format(avg ?: 0.0)} من 5 (${count} تقييم)" else "${"%.1f".format(avg ?: 0.0)} / 5 (${count} ratings)"),
+                style = st(14f, FontWeight.SemiBold, DC.Ink)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (n in 1..5) Text(
+                    "★", fontSize = 32.sp, color = if (n <= myRating) DC.Mint else DC.Muted,
+                    modifier = Modifier.clickable {
+                        scope.launch {
+                            val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, n)
+                            if (r.ok) {
+                                val oldAvg = avg ?: 0.0; val oldCount = count
+                                if (myRating == 0) { avg = (oldAvg * oldCount + n) / (oldCount + 1); count = oldCount + 1 }
+                                else if (oldCount > 0) { avg = (oldAvg * oldCount - myRating + n) / oldCount }
+                                myRating = n; msg = null; reload++
+                            } else msg = errText(r.error)
+                        }
+                    }
+                )
+            }
+            Text(if (ar) "اضغط على نجمة لتقييم الدواء" else "Tap a star to rate this drug", style = st(12f, FontWeight.Normal, DC.Muted))
+        }
+    }
+    SectionTitle(if (ar) "تعليقات talk" else "TALK COMMENTS", 24.dp)
+    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (posts.isEmpty()) Text(if (ar) "لا توجد تعليقات بعد" else "No comments yet", style = st(13f, FontWeight.Normal, DC.Muted))
+            posts.forEach { (who, title, body) ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(who, style = st(12f, FontWeight.Bold, DC.MintDark))
+                    Text(body.ifBlank { title }, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 20f))
+                }
+            }
+            replies.forEach { (who, body) ->
+                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(who, style = st(12f, FontWeight.Bold, DC.MintDark))
+                    Text(body, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 20f))
+                }
+            }
+            OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 2,
+                placeholder = { Text(if (ar) "اكتب تعليقك على الدواء" else "Write a comment about this drug") })
+            Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DC.Mint, contentColor = DC.Navy), onClick = {
+                val t = text.trim()
+                if (t.isEmpty()) return@Button
+                scope.launch {
+                    val tid = threadId
+                    val r = if (tid != null) com.younes.ypharma.data.CommunityApi.comment(tid, t)
+                            else com.younes.ypharma.data.CommunityApi.createPost("newcatalog_drug", drugId, "opinion", t.take(80), t, if (ar) "ar" else "en")
+                    if (r.ok) { text = ""; msg = null; reload++ } else msg = errText(r.error)
+                }
+            }) { Text(if (ar) "نشر التعليق" else "Post comment") }
+        }
+    }
+    Button(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DC.Navy, contentColor = Color.White),
+        onClick = { composeOpen = true }
+    ) { Text(if (ar) "اكتب تجربة عن هذا الدواء في talk" else "Write an experience about this drug") }
+    if (composeOpen) {
+        var pt by remember { mutableStateOf("") }
+        var pb by remember { mutableStateOf("") }
+        var perr by remember { mutableStateOf<String?>(null) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { composeOpen = false },
+            title = { Text(if (ar) "اكتب تجربة" else "Write an experience") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(pt, { pt = it }, label = { Text(if (ar) "العنوان" else "Title") }, singleLine = true)
+                    OutlinedTextField(pb, { pb = it }, label = { Text(if (ar) "النص" else "Text") }, minLines = 3)
+                    perr?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (pt.isBlank() || pb.isBlank()) { perr = if (ar) "اكتب العنوان والنص" else "Enter a title and text"; return@TextButton }
+                    scope.launch {
+                        val r = com.younes.ypharma.data.CommunityApi.createPost("newcatalog_drug", drugId, "experience", pt.trim(), pb.trim(), if (ar) "ar" else "en")
+                        if (r.ok) { composeOpen = false; msg = if (ar) "تم الإرسال، المنشور قيد المراجعة" else "Sent. The post is pending review."; reload++ } else perr = errText(r.error)
+                    }
+                }) { Text(if (ar) "نشر" else "Post") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { composeOpen = false }) { Text(if (ar) "إلغاء" else "Cancel") } }
+        )
+    }
+    msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+}
+
+@Composable
+private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean) {
+    val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
+    if (content.isNullOrBlank()) return
+    var open by rememberSaveable(sec.key) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.Card)
+            .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).animateContentSize()
+    ) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (ar) sec.labelAr else sec.labelEn, style = st(15f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.weight(1f))
+            YpIcon(YpIcons.ChevronDown, null, DC.Muted, size = 20.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+        }
+        if (open) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                val lines = content.lines().filter { it.isNotBlank() && !isPlaceholderLine(cleanLeafletLine(it)) }
+                lines.forEach { raw ->
+                    val srcNum = leafletNumber(raw)
+                    val clean = cleanLeafletLine(raw)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
+                            if (srcNum != null) {
+                                val num = if (ar && AppSettings.arabicIndicNumerals) com.younes.ypharma.I18n.formatNumerals(srcNum, true) else srcNum
+                                Text(num, style = st(10f, FontWeight.Bold, DC.MintDark))
+                            } else Box(Modifier.size(6.dp).clip(CircleShape).background(DC.Muted))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(clean, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 22f), modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Leaflet text arrives with its own "1-", "2." or bullet prefixes; the app draws its own numbered badge, so strip them. */
+internal fun cleanLeafletLine(raw: String): String {
+    var t = raw.trim()
+    t = t.replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
+    t = t.replace(Regex("^[0-9\\u0660-\\u0669]{1,3}\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*"), "")
+    return t.trim()
+}
+
+internal fun isPlaceholderLine(t: String): Boolean {
+    val n = t.trim().trim('/', '.', '-', ' ')
+    return n.matches(Regex("(?i)^(غير مذكور( في النشرة)?(\\s*/\\s*not stated)?|not stated|not mentioned)$"))
+}
+
+/** The number the source data itself gives this line ("1-", "2."), as Western digits, or null when the line is not numbered in the data. */
+internal fun leafletNumber(raw: String): String? {
+    val t = raw.trim().replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
+    val m = Regex("^([0-9\\u0660-\\u0669]{1,3})\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*\\S").find(t) ?: return null
+    return m.groupValues[1].map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }.joinToString("")
+}

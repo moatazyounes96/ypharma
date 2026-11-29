@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{font-family:"Helvetica Neue",Arial,sans-serif;background:#fff;color:#14181d;margin:0;padding:22px 24px 18px;}
+h1{font-size:19px;margin:0 0 5px;letter-spacing:-.2px;}
+.note{font-size:11px;line-height:1.45;color:#5b6470;margin:0 0 14px;max-width:1180px;}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+.cell{border:1px solid #e3e7ec;border-radius:8px;padding:9px 11px 8px;break-inside:avoid;}
+.nm{font-size:12px;font-weight:700;}
+.fn{font-size:10px;color:#5b6470;margin-top:1px;line-height:1.3;}
+.tag{display:inline-block;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#6a3d8f;background:#f3ecfa;border-radius:3px;padding:1px 4px;margin-left:5px;vertical-align:1px;}
+.glyphs{display:flex;gap:16px;margin-top:6px;}
+.g svg{display:block;}
+.lbl{font-size:9px;color:#7b8492;letter-spacing:.07em;text-transform:uppercase;margin-top:2px;text-align:center;}
+.mt{font-size:9px;margin-top:5px;color:#2a6b3f;line-height:1.3;}
+.mt.bad{color:#a8331f;}
+</style></head><body>
+<h1>ypharma — icon redesign proposal, part 5 of 8</h1>
+<p class="note">Section 3 EDA Category Glyphs, rows 1–8. <b>Left glyph</b> = the real current icon, pathData copied verbatim from YpIcons.kt. <b>Right glyph</b> = rendered preview of the proposed redraw (approximation for review, not a final asset). Unchanged language: 1.8 stroke, 24×24 grid, round caps and joins, no fills, one path per glyph. Faint guides are the 24 grid.</p>
+<div class="grid">
+
+<div class="cell"><div class="nm">HumanMedicines</div><div class="fn">EDA category: human medicines (default)</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l5,5 a4.2,4.2 0 0 1 -6,6 l-5,-5 Z M7.5,13.5 L12.5,8.5 M16,16 m-4.5,0 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 M12,16 h8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.5,4.5 0 0 1 6,-6 l5,5 a4.5,4.5 0 0 1 -6,6 l-5,-5 Z M7.5,13.5 L12.5,8.5 M16,11.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 Z M12,16 h8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">Drugs<span class="tag">alias</span></div><div class="fn">EDA category: drugs — alias of HumanMedicines (identical pathData)</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l5,5 a4.2,4.2 0 0 1 -6,6 l-5,-5 Z M7.5,13.5 L12.5,8.5 M16,16 m-4.5,0 a4.5,4.5 0 1 0 9,0 a4.5,4.5 0 1 0 -9,0 M12,16 h8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.5,4.5 0 0 1 6,-6 l5,5 a4.5,4.5 0 0 1 -6,6 l-5,-5 Z M7.5,13.5 L12.5,8.5 M16,11.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 Z M12,16 h8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok (alias)</div></div>
+
+<div class="cell"><div class="nm">Biological</div><div class="fn">EDA category: biologicals/vaccines</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,3 Q12,7.5 17,12 Q12,16.5 7,21 M17,3 Q12,7.5 7,12 Q12,16.5 17,21 M9,6 h6 M10.5,9 h3 M10.5,15 h3 M9,18 h6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,3 Q12,7.5 17,12 Q12,16.5 7,21 M17,3 Q12,7.5 7,12 Q12,16.5 17,21 M9,6 h6 M9,9 h6 M9,12 h6 M9,15 h6 M9,18 h6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">Dna<span class="tag">alias</span></div><div class="fn">EDA category: biologicals — alias of Biological (identical pathData)</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,3 Q12,7.5 17,12 Q12,16.5 7,21 M17,3 Q12,7.5 7,12 Q12,16.5 17,21 M9,6 h6 M10.5,9 h3 M10.5,15 h3 M9,18 h6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,3 Q12,7.5 17,12 Q12,16.5 7,21 M17,3 Q12,7.5 7,12 Q12,16.5 17,21 M9,6 h6 M9,9 h6 M9,12 h6 M9,15 h6 M9,18 h6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok (alias)</div></div>
+
+<div class="cell"><div class="nm">Cosmetics</div><div class="fn">EDA category: cosmetics</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,14 a1,1 0 0 1 1,-1 h6 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-6 a1,1 0 0 1 -1,-1 Z M8,13 v-3 h6 v3 M8.5,10 v-4.5 a1.5,1.5 0 0 1 1.5,-1.5 h0.5 l3.5,4 v2 Z M18.5,2 l0.7,1.5 1.5,0.7 -1.5,0.7 -0.7,1.5 -0.7,-1.5 -1.5,-0.7 1.5,-0.7 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M7,14 a1,1 0 0 1 1,-1 h6 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-6 a1,1 0 0 1 -1,-1 Z M9,9 h6 a1.5,1.5 0 0 1 0,3 H9 a1.5,1.5 0 0 1 0,-3 Z M18.5,2.4 L19.1,3.4 L20.1,4 L19.1,4.6 L18.5,5.6 L17.9,4.6 L16.9,4 L17.9,3.4 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt bad">match: mismatch: lid reads as two stacked boxes</div></div>
+
+<div class="cell"><div class="nm">Pesticides</div><div class="fn">EDA category: pesticides</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M5.5,10 a1.5,1.5 0 0 1 1.5,-1.5 h5 a1.5,1.5 0 0 1 1.5,1.5 v9.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5 a1.5,1.5 0 0 1 -1.5,-1.5 Z M7,8.5 v-1.5 a1,1 0 0 1 1,-1 h3 a1,1 0 0 1 1,1 v1.5 M8,6 v-2 h3 v2 M11,5 h2 M15,3.5 l3,-1.5 M15.5,5 h4 M15,6.5 l3,1.5 M9.5,13.5 c1.5,0 2,1.5 2,2.5 -1.5,0 -2,-1.5 -2,-2.5 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M5.5,10 a1.5,1.5 0 0 1 1.5,-1.5 h5 a1.5,1.5 0 0 1 1.5,1.5 v9.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5 a1.5,1.5 0 0 1 -1.5,-1.5 Z M7,8.5 v-1.5 a1,1 0 0 1 1,-1 h3 a1,1 0 0 1 1,1 v1.5 M8,6 v-2 h3 v2 M11,5 h2 M15.5,3.5 h0.01 M17,5 h0.01 M15.5,6.5 h0.01 M9.5,13.5 A2.5,2.5 0 0 1 11.5,16 A2.5,2.5 0 0 1 9.5,13.5 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt bad">match: mismatch: spray lines read as a fan</div></div>
+
+<div class="cell"><div class="nm">Biocides<span class="tag">alias</span></div><div class="fn">EDA category: biocides — alias of Pesticides (identical pathData)</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M5.5,10 a1.5,1.5 0 0 1 1.5,-1.5 h5 a1.5,1.5 0 0 1 1.5,1.5 v9.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5 a1.5,1.5 0 0 1 -1.5,-1.5 Z M7,8.5 v-1.5 a1,1 0 0 1 1,-1 h3 a1,1 0 0 1 1,1 v1.5 M8,6 v-2 h3 v2 M11,5 h2 M15,3.5 l3,-1.5 M15.5,5 h4 M15,6.5 l3,1.5 M9.5,13.5 c1.5,0 2,1.5 2,2.5 -1.5,0 -2,-1.5 -2,-2.5 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M5.5,10 a1.5,1.5 0 0 1 1.5,-1.5 h5 a1.5,1.5 0 0 1 1.5,1.5 v9.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5 a1.5,1.5 0 0 1 -1.5,-1.5 Z M7,8.5 v-1.5 a1,1 0 0 1 1,-1 h3 a1,1 0 0 1 1,1 v1.5 M8,6 v-2 h3 v2 M11,5 h2 M15.5,3.5 h0.01 M17,5 h0.01 M15.5,6.5 h0.01 M9.5,13.5 A2.5,2.5 0 0 1 11.5,16 A2.5,2.5 0 0 1 9.5,13.5 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok (alias)</div></div>
+
+<div class="cell"><div class="nm">Disinfectant</div><div class="fn">EDA category: disinfectants</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,10 a2,2 0 0 1 2,-2 h8 a2,2 0 0 1 2,2 v8.5 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 Z M9,8 v-2 h4 v2 M11,6 v-2.5 M8,3.5 h6 M8,3.5 v1.5 M11,12 v4 M9,14 h4" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,10 a2,2 0 0 1 2,-2 h8 a2,2 0 0 1 2,2 v8.5 a2,2 0 0 1 -2,2 h-8 a2,2 0 0 1 -2,-2 Z M9,8 v-2 h4 v2 M11,6 v-2.5 M8.5,3.5 h5 a1,1 0 0 1 1,1 v0.5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-0.5 a1,1 0 0 1 1,-1 Z M12,12 v4 M10,14 h4" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+</div></body></html>

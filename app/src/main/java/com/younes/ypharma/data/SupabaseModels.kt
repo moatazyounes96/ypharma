@@ -1,0 +1,166 @@
+package com.younes.ypharma.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/**
+ * Projection model from public.search_idx (denormalized search & card display)
+ * Primary Key: (category, row_no) + sourceDb identifier for sharded routing.
+ */
+@Serializable
+data class SearchIdxRow(
+    @SerialName("category") val category: String,
+    @SerialName("row_no") val rowNo: Long,
+    @SerialName("product_id") val productId: String? = null,
+    @SerialName("trade_name_en") val tradeNameEn: String,
+    // Filled in from packages.trade_name_ar after the search (not a search_idx column)
+    @SerialName("trade_name_ar") val tradeNameAr: String? = null,
+    @SerialName("s_en") val sEn: String? = null,
+    @SerialName("s_ar") val sAr: String? = null,
+    @SerialName("subtitle") val subtitle: String? = null,
+    @SerialName("price") val price: String? = null,
+    // Short dosage form, filled in from packages.dosage_form_short_* after the search (not a search_idx column yet)
+    @SerialName("dosage_form_short_ar") val shortFormAr: String? = null,
+    @SerialName("dosage_form_short_en") val shortFormEn: String? = null,
+    // Tracks which physical database cluster holds this particular item's full package record
+    val sourceDb: String = "primary"
+) {
+    val id: String get() = "$sourceDb-$category-$rowNo"
+}
+
+/**
+ * Category metadata and live count aggregated across shards
+ */
+data class CategoryInfo(
+    val id: String,
+    val nameEn: String,
+    val nameAr: String,
+    val count: Long,
+    val iconName: String
+)
+
+/**
+ * Section item representing a mapped field in packages
+ */
+data class DetailSectionItem(
+    val key: String,
+    val labelEn: String,
+    val labelAr: String,
+    val contentEn: String?,
+    val contentAr: String?
+) {
+    val hasContent: Boolean get() = !contentEn.isNullOrBlank() || !contentAr.isNullOrBlank()
+}
+
+/**
+ * Full registered package row from public.packages (41 columns introspected from schema)
+ * Primary Key: (category, row_no)
+ */
+@Serializable
+data class PackageDetail(
+    @SerialName("category") val category: String,
+    @SerialName("row_no") val rowNo: Long,
+    @SerialName("product_id") val productId: String? = null,
+    @SerialName("trade_name_en") val tradeNameEn: String,
+    @SerialName("trade_name_ar") val tradeNameAr: String? = null,
+
+    @SerialName("name_strength_en") val nameStrengthEn: String? = null,
+    @SerialName("name_strength_ar") val nameStrengthAr: String? = null,
+
+    @SerialName("form_manufacturer_en") val formManufacturerEn: String? = null,
+    @SerialName("form_manufacturer_ar") val formManufacturerAr: String? = null,
+    @SerialName("dosage_form_short_en") val dosageFormShortEn: String? = null,
+    @SerialName("dosage_form_short_ar") val dosageFormShortAr: String? = null,
+
+    @SerialName("indications_en") val indicationsEn: String? = null,
+    @SerialName("indications_ar") val indicationsAr: String? = null,
+
+    @SerialName("dosage_en") val dosageEn: String? = null,
+    @SerialName("dosage_ar") val dosageAr: String? = null,
+
+    @SerialName("contraindications_en") val contraindicationsEn: String? = null,
+    @SerialName("contraindications_ar") val contraindicationsAr: String? = null,
+
+    @SerialName("warnings_en") val warningsEn: String? = null,
+    @SerialName("warnings_ar") val warningsAr: String? = null,
+
+    @SerialName("adverse_effects_en") val adverseEffectsEn: String? = null,
+    @SerialName("adverse_effects_ar") val adverseEffectsAr: String? = null,
+
+    @SerialName("interactions_en") val interactionsEn: String? = null,
+    @SerialName("interactions_ar") val interactionsAr: String? = null,
+
+    @SerialName("pregnancy_lactation_en") val pregnancyLactationEn: String? = null,
+    @SerialName("pregnancy_lactation_ar") val pregnancyLactationAr: String? = null,
+
+    @SerialName("overdose_en") val overdoseEn: String? = null,
+    @SerialName("overdose_ar") val overdoseAr: String? = null,
+
+    @SerialName("storage_shelf_life_en") val storageShelfLifeEn: String? = null,
+    @SerialName("storage_shelf_life_ar") val storageShelfLifeAr: String? = null,
+
+    @SerialName("driving_machines_en") val drivingMachinesEn: String? = null,
+    @SerialName("driving_machines_ar") val drivingMachinesAr: String? = null,
+
+    @SerialName("pharmacology_en") val pharmacologyEn: String? = null,
+    @SerialName("pharmacology_ar") val pharmacologyAr: String? = null,
+
+    @SerialName("packs_price_en") val packsPriceEn: String? = null,
+    @SerialName("packs_price_ar") val packsPriceAr: String? = null,
+
+    @SerialName("atc_en") val atcEn: String? = null,
+    @SerialName("atc_ar") val atcAr: String? = null,
+
+    @SerialName("uploaded_at") val uploadedAt: String? = null,
+    @SerialName("text_approval") val textApproval: String? = null,
+    @SerialName("text_approval_note") val textApprovalNote: String? = null,
+    @SerialName("fill_sources") val fillSources: String? = null,
+    @SerialName("generated_id") val generatedId: String? = null,
+    @SerialName("basic_completeness") val basicCompleteness: String? = null,
+    @SerialName("basic_completeness_note") val basicCompletenessNote: String? = null,
+
+    // F1: real DDInter ingredient ids for this package (packages.ingredient_ids, bigint[]).
+    // Resolved at the cloud boundary so nothing downstream ever uses row_no as an ingredient id.
+    // Null/empty means the row carries no mapping yet - callers must treat that as "unknown",
+    // never as a fallback to row_no.
+    @SerialName("ingredient_ids") val ingredientIds: List<Long>? = null,
+
+    val sourceDb: String? = null
+) {
+    fun buildClinicalSections(): List<DetailSectionItem> {
+        val list = mutableListOf<DetailSectionItem>()
+
+        fun addIfPresent(key: String, enLabel: String, arLabel: String, enVal: String?, arVal: String?) {
+            if (!enVal.isNullOrBlank() || !arVal.isNullOrBlank()) {
+                list.add(DetailSectionItem(key, enLabel, arLabel, enVal?.trim(), arVal?.trim()))
+            }
+        }
+
+        addIfPresent("composition", "Composition & Strength", "التركيب والتركيز", nameStrengthEn, nameStrengthAr)
+        addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
+        addIfPresent("indications", "Indications", "دواعي الاستعمال", indicationsEn, indicationsAr)
+        addIfPresent("dosage", "Dosage & Administration", "الجرعة وطريقة الاستعمال", dosageEn, dosageAr)
+        addIfPresent("contraindications", "Contraindications", "موانع الاستعمال", contraindicationsEn, contraindicationsAr)
+        addIfPresent("warnings", "Warnings & Precautions", "التحذيرات والاحتياطات", warningsEn, warningsAr)
+        addIfPresent("adverse_effects", "Adverse Effects", "الآثار الجانبية", adverseEffectsEn, adverseEffectsAr)
+        addIfPresent("interactions", "Drug Interactions", "التداخلات الدوائية", interactionsEn, interactionsAr)
+        addIfPresent("pregnancy_lactation", "Pregnancy & Lactation", "الحمل والرضاعة", pregnancyLactationEn, pregnancyLactationAr)
+        addIfPresent("overdose", "Overdose Management", "الجرعة الزائدة وعلاجها", overdoseEn, overdoseAr)
+        addIfPresent("storage", "Storage & Shelf Life", "الحفظ ومدة الصلاحية", storageShelfLifeEn, storageShelfLifeAr)
+        addIfPresent("driving", "Driving & Using Machines", "القيادة واستخدام الآلات", drivingMachinesEn, drivingMachinesAr)
+        addIfPresent("pharmacology", "Pharmacological Properties", "الخواص الدوائية والفارماكولوجية", pharmacologyEn, pharmacologyAr)
+        addIfPresent("packs_price", "Packaging & Price", "العبوة والسعر الرسمي", packsPriceEn, packsPriceAr)
+        addIfPresent("atc", "ATC Classification", "التصنيف التشريحي العلاجي الكيميائي (ATC)", atcEn, atcAr)
+
+        if (!productId.isNullOrBlank()) {
+            addIfPresent("product_id", "EDA Product Registration ID", "رقم التسجيل بهيئة الدواء (EDA)", productId, productId)
+        }
+        if (!textApproval.isNullOrBlank() || !textApprovalNote.isNullOrBlank()) {
+            val noteEn = listOfNotNull(textApproval?.let { "Status: $it" }, textApprovalNote).joinToString("\n")
+            val noteAr = listOfNotNull(textApproval?.let { "الحالة: $it" }, textApprovalNote).joinToString("\n")
+            addIfPresent("eda_audit", "EDA Data Review & Audit", "اعتماد ومراجعة هيئة الدواء", noteEn, noteAr)
+        }
+
+        return list
+    }
+}

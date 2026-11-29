@@ -1,0 +1,119 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;width:1000px;margin:0;padding:26px 30px;background:#fff;color:#14181d}
+h1{font-size:24px;margin:0 0 2px 0;color:#0b3d2e}
+h2{font-size:18px;margin:20px 0 10px 0;color:#0b3d2e;border-bottom:2px solid #0b3d2e;padding-bottom:5px}
+.sub{font-size:13px;color:#67707a;margin-bottom:12px}
+.card{border:1px solid #e2e7ea;border-radius:7px;padding:10px 13px;margin:8px 0;background:#fcfdfd}
+.hd{font-size:15px;font-weight:bold}
+.hd .num{color:#0b3d2e}
+.fn{font-size:12.5px;color:#67707a;margin:2px 0 6px 0}
+.line{font-size:13.5px;line-height:1.45;margin:3px 0}
+.lbl{font-weight:bold;color:#0b3d2e}
+.warn{font-size:12.5px;color:#9a4a00;margin-top:5px}
+.ok{color:#0b6b4f}
+</style></head><body>
+<h1>ypharma — Icon Proposal, part 5 of 6</h1>
+<div class="sub">User roles and app personas (icons 52 to 58) and specification icons (icons 59 to 68)</div>
+
+<h2>Section 4 — User roles and app personas</h2>
+
+<div class="card"><div class="hd"><span class="num">52.</span> User</div>
+<div class="fn">Bottom nav Account; role PATIENT — LoginScreen</div>
+<div class="line"><span class="lbl">Now:</span> head is a real circle, but the two shoulder cubics are not mirrored, so the right shoulder is 0.8 wider.</div>
+<div class="line"><span class="lbl">Proposed:</span> single symmetric half-circle shoulder arc, which also closes the open ends.</div>
+<div class="warn">shoulders asymmetric</div></div>
+
+<div class="card"><div class="hd"><span class="num">53.</span> Doctor</div>
+<div class="fn">Role DOCTOR — LoginScreen</div>
+<div class="line"><span class="lbl">Now:</span> bottom-heavy, the chest-piece occupies y17 to y21 so the glyph touches the grid edge and looks clipped at 24dp.</div>
+<div class="line"><span class="lbl">Proposed:</span> raise the whole lower assembly by 1.5, chest-piece r2 at (19, 19.5), ear tips in to x4.5 to 8 and x16 to 19.5.</div>
+<div class="warn">touches grid edge</div></div>
+
+<div class="card"><div class="hd"><span class="num">54.</span> Pharmacist</div>
+<div class="fn">Role PHARMACIST — LoginScreen</div>
+<div class="line"><span class="lbl">Now:</span> body centre is y14 but the cross centre is y13, so the cross sits 1 unit high; top corners r1 against bottom r3.</div>
+<div class="line"><span class="lbl">Proposed:</span> cross centred on (12, 14), bottom corners to r2.</div>
+<div class="warn">cross off-centre</div></div>
+
+<div class="card"><div class="hd"><span class="num">55.</span> DoseClock</div>
+<div class="fn">Bottom nav Reminders; remind me — DetailScreen</div>
+<div class="line"><span class="lbl">Proposed:</span> circle to two half-arcs at r8.5 to match the other round icons; hour hand set to exactly one third of the minute hand, elbow filleted.</div>
+<div class="warn ok">seam only</div></div>
+
+<div class="card"><div class="hd"><span class="num">56.</span> History</div>
+<div class="fn">UNUSED — the adherence history screen uses ArrowLeft and PdfDoc</div>
+<div class="line"><span class="lbl">Now:</span> near-duplicate of DoseClock, two clock glyphs in one set.</div>
+<div class="line"><span class="lbl">Proposed:</span> if kept, radius to 8.5 with filleted arrow head; otherwise delete in favour of DoseClock.</div>
+<div class="warn">dead and duplicate</div></div>
+
+<div class="card"><div class="hd"><span class="num">57.</span> PdfDoc</div>
+<div class="fn">Export PDF report — AdherenceHistoryScreen</div>
+<div class="line"><span class="lbl">Proposed:</span> corners r2 and a true 45-degree fold, same treatment as Calculator so the two document glyphs match.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">58.</span> Medicines</div>
+<div class="fn">UNUSED — near-duplicate of HumanMedicines</div>
+<div class="line"><span class="lbl">Now:</span> a capsule with a meaningless r3 dot, and HumanMedicines already covers the meaning.</div>
+<div class="line"><span class="lbl">Proposed:</span> delete; if kept, the dot must become a scored tablet to mean anything.</div>
+<div class="warn">dead and meaningless</div></div>
+
+<h2>Section 5 — Specification and pharma detail icons</h2>
+
+<div class="card"><div class="hd"><span class="num">59.</span> Package</div>
+<div class="fn">Pack size and origin row — DetailScreen; pack icon fallback</div>
+<div class="line"><span class="lbl">Proposed:</span> r0.8 fillets at the six outer vertices, and align the tape line to the edge midpoint.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">60.</span> Route</div>
+<div class="fn">Route of administration, oral fallback — DetailScreen</div>
+<div class="line"><span class="lbl">Now:</span> the two halves of the upper lip are not mirrored, so the mouth is lopsided.</div>
+<div class="line"><span class="lbl">Proposed:</span> rebuild symmetric about x12, upper and lower lip as exact mirrors, lip line as one symmetric cubic.</div>
+<div class="warn">asymmetric, and it only means oral</div></div>
+
+<div class="card"><div class="hd"><span class="num">61.</span> FormFcTablet</div>
+<div class="fn">Film-coated tablets — FormKind.FC_TABLET</div>
+<div class="line"><span class="lbl">Proposed:</span> both circles to half-arc pairs; score line extended so it reads as a score, not a dash.</div>
+<div class="warn ok">seam only</div></div>
+
+<div class="card"><div class="hd"><span class="num">62.</span> FormChewable</div>
+<div class="fn">Chewable tablets — FormKind.CHEWABLE</div>
+<div class="line"><span class="lbl">Now:</span> the zigzag ends at x16.1 so its centre is x11.3 against the circle's x12, a visible 0.7 left shift.</div>
+<div class="line"><span class="lbl">Proposed:</span> rebuild six peaks spanning x6.5 to x17.5 so the span is centred, circle as half-arcs.</div>
+<div class="warn">zigzag off-centre</div></div>
+
+<div class="card"><div class="hd"><span class="num">63.</span> FormOdt</div>
+<div class="fn">Orally disintegrating tablets — FormKind.ODT</div>
+<div class="line"><span class="lbl">Now:</span> five dots at three unrelated heights with no pattern.</div>
+<div class="line"><span class="lbl">Proposed:</span> a symmetric 3 plus 2 scatter, all dots on the canonical token.</div>
+<div class="warn">dot scatter arbitrary</div></div>
+
+<div class="card"><div class="hd"><span class="num">64.</span> FormExtended</div>
+<div class="fn">Extended-release tablets — FormKind.EXTENDED</div>
+<div class="line"><span class="lbl">Now:</span> the arrowhead sits on top of the shaft end.</div>
+<div class="line"><span class="lbl">Proposed:</span> shorten the shaft so the arrowhead has clear space, apex unchanged.</div>
+<div class="warn">arrowhead collides</div></div>
+
+<div class="card"><div class="hd"><span class="num">65.</span> FormSuspension</div>
+<div class="fn">Suspension — FormKind.SUSPENSION</div>
+<div class="line"><span class="lbl">Now:</span> same bottle shape as SyrupBottle with the hard shoulders; the wave has uneven half-periods and two dots at unrelated heights.</div>
+<div class="line"><span class="lbl">Proposed:</span> a3 shoulders, wave as two full even periods, dots on a settled sediment line.</div>
+<div class="warn">wave and dots uneven</div></div>
+
+<div class="card"><div class="hd"><span class="num">66.</span> FormSolution</div>
+<div class="fn">Solution — FormKind.SOLUTION</div>
+<div class="line"><span class="lbl">Now:</span> the two flask walls are not mirrored, so the flask is asymmetric.</div>
+<div class="line"><span class="lbl">Proposed:</span> rebuild symmetric about x12 with rounded bottom corners and a centred liquid line.</div>
+<div class="warn">flask asymmetric</div></div>
+
+<div class="card"><div class="hd"><span class="num">67.</span> FormOintment</div>
+<div class="fn">Ointment — FormKind.OINTMENT</div>
+<div class="line"><span class="lbl">Now:</span> body top corners are sharp while the bottom two are r2; the label line is very short.</div>
+<div class="line"><span class="lbl">Proposed:</span> r1 at the top two corners, label line to x9 to 15.</div>
+<div class="warn">top corners sharp</div></div>
+
+<div class="card"><div class="hd"><span class="num">68.</span> FormGel</div>
+<div class="fn">Gel — FormKind.GEL</div>
+<div class="line"><span class="lbl">Proposed:</span> rect corners to r2, and apply the same symmetric teardrop fix as Drops, scaled to a r2.6 bulb.</div>
+<div class="warn">cusped drop; r1 corners</div></div>
+
+</body></html>

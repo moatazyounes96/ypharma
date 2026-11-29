@@ -1,0 +1,653 @@
+package com.younes.ypharma.ui.screens2
+
+import kotlinx.coroutines.sync.withLock
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import com.younes.ypharma.ui.components.YpIcons
+import com.younes.ypharma.ui.theme.*
+
+enum class CommunityTab(val titleEn: String, val titleAr: String) {
+    LATEST("Latest", "الأحدث"),
+    MOST_INTERACTIVE("Most interactive", "الأكثر تفاعلاً"),
+    FOLLOWING("Following", "المتابَعون"),
+    MY_POSTS("My posts", "منشوراتي"),
+    SAVED("Saved", "المحفوظات")
+}
+
+data class CommunityPost(
+    val id: String,
+    val authorNameEn: String,
+    val authorNameAr: String,
+    val authorRoleEn: String,
+    val authorRoleAr: String,
+    val isVerified: Boolean,
+    val timeAgoEn: String,
+    val timeAgoAr: String,
+    val statusEn: String,
+    val statusAr: String,
+    val drugCode: String?,
+    val drugName: String?,
+    val titleEn: String,
+    val titleAr: String,
+    val contentEn: String,
+    val contentAr: String,
+    val likesCount: Int,
+    val dislikesCount: Int,
+    val commentsCount: Int,
+    val tags: List<String>,
+    val myVote: Int = 0,
+    val saved: Boolean = false
+)
+
+@Composable
+fun CommunityScreen(
+    arabic: Boolean = false,
+    onBack: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    onOpenDrugDetail: (String) -> Unit = {},
+    onSelectTab: (String) -> Unit = {}
+) {
+    val theme = LocalAppTheme.current
+    var selectedTab by remember { mutableStateOf(CommunityTab.LATEST) }
+    val scope = rememberCoroutineScope()
+    var live by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    var loadMsg by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableStateOf(0) }
+    var composeOpen by remember { mutableStateOf(false) }
+    var commentFor by remember { mutableStateOf<CommunityPost?>(null) }
+    var reportFor by remember { mutableStateOf<CommunityPost?>(null) }
+    val feedScope = when (selectedTab) {
+        CommunityTab.FOLLOWING -> "followed"; CommunityTab.MY_POSTS -> "mine"; CommunityTab.SAVED -> "saved"; else -> "all"
+    }
+    var drugFilter by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val effScope = if (drugFilter != null) "drug" else feedScope
+    val effDrug = drugFilter?.first ?: ""
+    val cacheKey = if (drugFilter != null) "drug:" + effDrug else feedScope
+    var cursor by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var loadingMore by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    fun parsePosts(arr: org.json.JSONArray) = parseCommunityPosts(arr)
+    LaunchedEffect(cacheKey, reload) {
+        loadMsg = null
+        // Show the cached page at once, then refresh in the background.
+        val cached = FeedCache[cacheKey]
+        if (cached != null) { live = cached.first; cursor = cached.second; loading = false } else { live = emptyList(); loading = true }
+        val r = com.younes.ypharma.data.CommunityApi.feed(effScope, effDrug)
+        if (!r.ok) {
+            if (cached == null) live = emptyList()
+            loadMsg = if (r.error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض talk" else "Sign in to see talk")
+                      else (if (arabic) "تعذر تحميل المنشورات" else "Could not load posts")
+        } else {
+            val out = parsePosts(com.younes.ypharma.data.CommunityApi.items(r))
+            live = out
+            cursor = r.data?.optJSONObject("data")?.let { if (it.isNull("cursor")) null else it.optString("cursor") }
+            FeedCache[cacheKey] = out to cursor
+        }
+        loading = false
+    }
+    // Infinite scroll: load the next page when the last items come into view.
+    LaunchedEffect(listState, cacheKey) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
+            val c = cursor
+            if (c != null && !loadingMore && !loading && live.isNotEmpty() && last >= live.size - 3) {
+                loadingMore = true
+                val r = com.younes.ypharma.data.CommunityApi.feed(effScope, effDrug, c)
+                if (r.ok) {
+                    val more = parsePosts(com.younes.ypharma.data.CommunityApi.items(r))
+                    live = live + more.filter { m -> live.none { it.id == m.id } }
+                    cursor = r.data?.optJSONObject("data")?.let { if (it.isNull("cursor")) null else it.optString("cursor") }
+                    FeedCache[cacheKey] = live to cursor
+                }
+                loadingMore = false
+            }
+        }
+    }
+    @Suppress("UNUSED_VARIABLE") val sampleHidden = 0
+
+    // Sample initial community post representing clinical interaction discussion
+    val samplePosts = remember {
+        listOf(
+            CommunityPost(
+                id = "post-1",
+                authorNameEn = "Dr. Moataz",
+                authorNameAr = "د. معتز",
+                authorRoleEn = "Clinical Pharmacist",
+                authorRoleAr = "صيدلي إكلينيكي",
+                isVerified = true,
+                timeAgoEn = "2 hours ago",
+                timeAgoAr = "منذ ساعتين",
+                statusEn = "PUBLISHED",
+                statusAr = "منشور",
+                drugCode = "DR16764",
+                drugName = "TIMOPTOLOL 0.5% EYE DROPS",
+                titleEn = "Clinical note on Timoptolol with systemic beta-blockers",
+                titleAr = "ملاحظة سريرية حول استخدام تيموبتولول مع حاصرات بيتا الجهازية",
+                contentEn = "Ophthalmic beta-blockers may have additive systemic effects on intraocular pressure and cardiovascular conduction. Advise patients to perform nasolacrimal occlusion for 2 minutes after instillation to minimize systemic absorption.",
+                contentAr = "حاصرات بيتا الموضعية للعين قد تسبب تأثيرات جهازية مضاعفة على ضغط الدم ومعدل ضربات القلب. يُنصح بالضغط على الزاوية الأنفية للعين لمدة دقيقتين لتقليل الامتصاص الجهازي.",
+                likesCount = 14,
+                dislikesCount = 0,
+                commentsCount = 5,
+                tags = listOf("Glaucoma", "Ophthalmology", "EDA-2026")
+            )
+        )
+    }
+
+    if (composeOpen) {
+        var title by remember { mutableStateOf("") }
+        var body by remember { mutableStateOf("") }
+        var drugQuery by remember { mutableStateOf("") }
+        var picked by remember { mutableStateOf<com.younes.ypharma.data.SearchIdxRow?>(null) }
+        var hits by remember { mutableStateOf<List<com.younes.ypharma.data.SearchIdxRow>>(emptyList()) }
+        var err by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { composeOpen = false },
+            title = { Text(if (arabic) "اكتب تجربة" else "Write an experience") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(drugQuery, { q ->
+                        drugQuery = q; picked = null
+                        if (q.trim().length >= 2) scope.launch {
+                            kotlinx.coroutines.delay(250)
+                            if (q != drugQuery) return@launch
+                            val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(q.trim(), limit = 6) } catch (_: Exception) { null }
+                            hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
+                        } else hits = emptyList()
+                    }, label = { Text(if (arabic) "اسم الدواء" else "Drug name") }, singleLine = true)
+                    if (picked == null) hits.forEach { h ->
+                        Text(if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn, modifier = Modifier.fillMaxWidth().clickable { picked = h; drugQuery = if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn; hits = emptyList() }.padding(vertical = 8.dp), fontSize = 14.sp)
+                    }
+                    OutlinedTextField(title, { title = it }, label = { Text(if (arabic) "العنوان" else "Title") }, singleLine = true)
+                    OutlinedTextField(body, { body = it }, label = { Text(if (arabic) "النص" else "Text") }, minLines = 3)
+                    err?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pk = picked
+                    if (pk == null || pk.category != "drugs") { err = if (arabic) "اختر الدواء من القائمة" else "Pick the drug from the list"; return@TextButton }
+                    val d = "DR" + (1000000L + pk.rowNo)
+                    val cat = "newcatalog_drug"
+                    scope.launch {
+                        val r = com.younes.ypharma.data.CommunityApi.createPost(cat, d.uppercase(), "experience", title.trim(), body.trim(), if (arabic) "ar" else "en")
+                        if (r.ok) { composeOpen = false; reload++ } else err = if (r.error == "INVALID_DRUG_REF") (if (arabic) "هذا الدواء غير متاح للنشر بعد" else "This drug is not available for posts yet") else (if (arabic) "تعذر النشر: " else "Could not post: ") + (r.error ?: "")
+                    }
+                }) { Text(if (arabic) "نشر" else "Post") }
+            },
+            dismissButton = { TextButton(onClick = { composeOpen = false }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+    commentFor?.let { cp ->
+        var text by remember { mutableStateOf("") }
+        var err by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { commentFor = null },
+            title = { Text(if (arabic) "أضف تعليقاً" else "Add a comment") },
+            text = { Column { OutlinedTextField(text, { text = it }, minLines = 2); err?.let { Text(it, color = Color.Red, fontSize = 12.sp) } } },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val r = com.younes.ypharma.data.CommunityApi.comment(cp.id, text.trim())
+                        if (r.ok) { commentFor = null; reload++ } else err = r.error
+                    }
+                }) { Text(if (arabic) "إرسال" else "Send") }
+            },
+            dismissButton = { TextButton(onClick = { commentFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+    reportFor?.let { rp ->
+        AlertDialog(
+            onDismissRequest = { reportFor = null },
+            title = { Text(if (arabic) "الإبلاغ عن المنشور" else "Report this post") },
+            text = { Text(if (arabic) "سيراجع فريق الإدارة المنشور." else "The moderation team will review this post.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { com.younes.ypharma.data.CommunityApi.report(rp.id, "other", ""); reportFor = null }
+                }) { Text(if (arabic) "إبلاغ" else "Report") }
+            },
+            dismissButton = { TextButton(onClick = { reportFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+
+    Scaffold(
+        floatingActionButton = {
+            androidx.compose.material3.ExtendedFloatingActionButton(
+                onClick = { composeOpen = true },
+                containerColor = theme.accent,
+                contentColor = Color(0xFF06281F),
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Text(if (arabic) "اكتب تجربة +" else "Write experience +", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        bottomBar = {
+            com.younes.ypharma.ui.components.YpBottomNav(
+                activeId = "community",
+                onSelect = onSelectTab,
+                arabic = arabic
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(theme.bgPage)
+                .padding(padding)
+        ) {
+            // TOP BAR
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(theme.bgSurface)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(theme.bgPage)
+                                .clickable { onBack() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, theme.textMain)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = if (arabic) "talk" else "talk",
+                            style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = theme.textMain
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("search") }, contentAlignment = Alignment.Center) {
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Search, 18.dp, theme.textMain)
+                        }
+                        // User Avatar clickable to Profile
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(theme.accent, YpColor.Navy)
+                                    )
+                                )
+                                .clickable { onOpenProfile() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "M",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // TABS ROW
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(theme.bgSurface)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(CommunityTab.values()) { tab ->
+                    val isSelected = selectedTab == tab
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (isSelected) theme.accent else theme.bgSurface)
+                            .border(1.dp, if (isSelected) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
+                            .clickable { selectedTab = tab }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (arabic) tab.titleAr else tab.titleEn,
+                            color = if (isSelected) Color(0xFF06281F) else theme.textMain,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(1.dp).fillMaxWidth().background(theme.borderCard))
+
+            drugFilter?.let { df ->
+                Row(Modifier.fillMaxWidth().background(theme.accentTint).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text((if (arabic) "منشورات: " else "Posts about: ") + df.second, color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(if (arabic) "إلغاء الفلتر ✕" else "Clear filter ✕", color = theme.textMuted, fontSize = 12.sp, modifier = Modifier.clickable { drugFilter = null })
+                }
+            }
+            // FEED CONTENT
+            if (true) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Fake sample post hidden: the live community feed is not wired in the app yet.
+                    val feed = live
+                    if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
+                    else if (feed.isEmpty()) item {
+                        Text(
+                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet"),
+                            color = theme.textMuted,
+                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                    items(feed) { post ->
+                        CommunityPostCard(
+                            post = post,
+                            arabic = arabic,
+                            onOpenDrug = { post.drugCode?.let { c -> drugFilter = c to (DrugNameCache[c] ?: (if (arabic) "الدواء" else "Drug")) } },
+                            myVote = post.myVote, saved = post.saved,
+                            onVote = { v -> scope.launch { com.younes.ypharma.data.CommunityApi.vote("post", post.id, v); reload++ } },
+                            onSave = { want -> scope.launch { com.younes.ypharma.data.CommunityApi.save(post.id, want); reload++ } },
+                            onComment = { commentFor = post },
+                            onReport = { reportFor = post }
+                        )
+                    }
+
+                    if (loadingMore) item { SkeletonCard() }
+                    item {
+                        // Footer
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (arabic) "younes · talk" else "younes · talk",
+                                color = YpColor.TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Empty state for Following / Saved / My posts when empty
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(YpColor.MintTint),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chat, 32.dp, androidx.compose.ui.graphics.Color.Unspecified)
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = if (arabic) "لا توجد منشورات حالياً في هذا القسم" else "No posts yet in this feed",
+                            fontWeight = FontWeight.SemiBold,
+                            color = YpColor.Navy,
+                            fontSize = 15.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (arabic) "شارك أول منشور أو تجربة سريرية مع الزملاء" else "Share your first clinical case or discussion with peers",
+                            color = YpColor.TextMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<CommunityPost>, String?>>()
+private val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+@Composable
+fun CommunityPostCard(
+    post: CommunityPost,
+    arabic: Boolean,
+    onOpenDrug: () -> Unit,
+    onVote: (Int) -> Unit = {},
+    onComment: () -> Unit = {},
+    onReport: () -> Unit = {},
+    onSave: (Boolean) -> Unit = {},
+    myVote: Int = 0,
+    saved: Boolean = false
+) {
+    val theme = LocalAppTheme.current
+    val cardScope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+    var threadComments by remember { mutableStateOf<List<ThreadComment>>(emptyList()) }
+    var threadLoading by remember { mutableStateOf(false) }
+    var replyText by remember { mutableStateOf("") }
+    var replyErr by remember { mutableStateOf<String?>(null) }
+    var extraComments by remember { mutableStateOf(0) }
+    suspend fun loadThread() {
+        threadLoading = true
+        val pr = com.younes.ypharma.data.CommunityApi.post(post.id)
+        val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments")
+        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), it.optString("first_name"), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote")) } }
+        threadLoading = false
+    }
+    val shape = RoundedCornerShape(18.dp)
+    val name = (if (arabic) post.authorNameAr else post.authorNameEn).ifBlank { if (arabic) "مستخدم" else "User" }
+    val roleLabel = when (post.authorRoleEn.lowercase()) {
+        "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
+        "doctor" -> if (arabic) "طبيب" else "Doctor"
+        "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
+        "patient", "user", "" -> if (arabic) "مريض" else "Patient"
+        else -> (if (arabic) post.authorRoleAr else post.authorRoleEn).ifBlank { if (arabic) "مريض" else "Patient" }
+    }
+    val drugLabel by produceState<String?>(initialValue = DrugNameCache[(post.drugCode ?: "") + (if (arabic) "#ar" else "")], post.drugCode, arabic) {
+        val code = post.drugCode
+        if (value == null && code != null && code.startsWith("DR")) {
+            val row = code.drop(2).toLongOrNull()?.minus(1000000L)
+            if (row != null && row > 0) {
+                val key = code + (if (arabic) "#ar" else "")
+                // One lookup at a time with retries: the catalog client throttles bursts, and every card asks at once.
+                drugLookupLock.withLock {
+                    var tries = 0
+                    while (value == null && tries < 5) {
+                        DrugNameCache[key]?.let { value = it; return@withLock }
+                        val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail("drugs", row, null) } catch (_: Exception) { null }
+                        val d = (res as? com.younes.ypharma.data.Resource.Success)?.data
+                        val n = (if (arabic) d?.tradeNameAr?.takeIf { it.isNotBlank() } else null) ?: d?.tradeNameEn
+                        if (!n.isNullOrBlank()) { DrugNameCache[key] = n; value = n }
+                        else { tries++; kotlinx.coroutines.delay(450) }
+                    }
+                }
+            }
+        }
+    }
+    val body = (if (arabic) post.contentAr else post.contentEn).ifBlank { if (arabic) post.titleAr else post.titleEn }
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides (if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(shape).background(theme.bgSurface).border(1.dp, theme.borderCard, shape).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(30.dp).clip(CircleShape).background(theme.accentTint), contentAlignment = Alignment.Center) {
+                    Text(name.take(1).uppercase(), color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Column(Modifier.weight(1f)) {
+                    val headline = androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(name) }
+                        if (post.drugCode != null) {
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " يحكي عن " else " on ") }
+                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.accent)) {
+                                append(drugLabel ?: post.drugName ?: (if (arabic) "دواء (كتالوج قديم)" else "Drug (legacy catalog)"))
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(headline, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f, fill = false).then(if (post.drugCode != null) Modifier.clickable { onOpenDrug() } else Modifier))
+                        if (post.isVerified) com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 14.dp, theme.accent)
+                    }
+                    Text(roleLabel + " · " + (if (arabic) post.timeAgoAr else post.timeAgoEn), fontSize = 11.sp, color = theme.textMuted)
+                }
+                var savedLocal by remember(saved) { mutableStateOf(saved) }
+                Box(Modifier.size(30.dp).clip(CircleShape).clickable { savedLocal = !savedLocal; onSave(savedLocal) }, contentAlignment = Alignment.Center) {
+                    com.younes.ypharma.ui.components.YpGlyph(
+                        com.younes.ypharma.ui.components.YpIcons.Bookmark, 22.dp,
+                        if (savedLocal) theme.accent else theme.textMuted
+                    )
+                }
+            }
+            if (post.statusEn == "PENDING") Text(if (arabic) "قيد المراجعة" else "Pending review", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = theme.accent)
+            Text(body, fontSize = 14.sp, lineHeight = 19.sp, color = theme.textMain)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // like (active = filled accent circle)
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(if (myVote == 1) theme.accent else Color.Transparent).clickable { onVote(1) },
+                    contentAlignment = Alignment.Center
+                ) { com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 16.dp, if (myVote == 1) Color(0xFF06281F) else theme.textMuted) }
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(if (myVote == -1) theme.textMuted else Color.Transparent).clickable { onVote(-1) },
+                    contentAlignment = Alignment.Center
+                ) { com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ThumbDown, 16.dp, if (myVote == -1) Color.White else theme.textMuted) }
+                Row(Modifier.clickable { expanded = !expanded; if (expanded) cardScope.launch { loadThread() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chat, 17.dp, Color.Unspecified)
+                    Text("${post.commentsCount + extraComments}", fontSize = 12.sp, color = theme.textMuted, maxLines = 1, softWrap = false)
+                }
+                Text("${post.likesCount}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.textMain, maxLines = 1, softWrap = false)
+                Spacer(Modifier.weight(1f))
+                com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.AlertCircle, 20.dp, theme.textMuted, Modifier.clickable { onReport() })
+            }
+            if (expanded) {
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (threadLoading) Text(if (arabic) "جارٍ التحميل..." else "Loading...", fontSize = 12.sp, color = theme.textMuted)
+                    else if (threadComments.isEmpty()) Text(if (arabic) "لا توجد تعليقات بعد" else "No comments yet", fontSize = 12.sp, color = theme.textMuted)
+                    threadComments.forEach { tc ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgPage).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(tc.who.ifBlank { if (arabic) "مستخدم" else "User" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent)
+                            Text(tc.body, fontSize = 13.sp, color = theme.textMain)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                fun castVote(v: Int) {
+                                    if (tc.id.isBlank()) return
+                                    val newV = if (tc.myVote == v) 0 else v
+                                    val before = threadComments
+                                    threadComments = threadComments.map { x -> if (x.id == tc.id) x.copy(score = x.score - x.myVote + newV, myVote = newV) else x }
+                                    cardScope.launch {
+                                        val r = com.younes.ypharma.data.CommunityApi.vote("comment", tc.id, if (newV == 0) null else newV)
+                                        if (!r.ok) threadComments = before
+                                    }
+                                }
+                                Box(Modifier.size(30.dp).clip(CircleShape).background(if (tc.myVote == 1) theme.accent else Color.Transparent).clickable { castVote(1) }, contentAlignment = Alignment.Center) {
+                                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 14.dp, if (tc.myVote == 1) Color(0xFF06281F) else theme.textMuted)
+                                }
+                                Text("${tc.score}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.textMain, maxLines = 1, softWrap = false)
+                                Box(Modifier.size(30.dp).clip(CircleShape).background(if (tc.myVote == -1) theme.textMuted else Color.Transparent).clickable { castVote(-1) }, contentAlignment = Alignment.Center) {
+                                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ThumbDown, 14.dp, if (tc.myVote == -1) Color.White else theme.textMuted)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(replyText, { replyText = it }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 4,
+                        placeholder = { Text(if (arabic) "اكتب تعليقًا" else "Write a comment") })
+                    replyErr?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                    Button(onClick = {
+                        val t = replyText.trim()
+                        if (t.isEmpty()) return@Button
+                        cardScope.launch {
+                            val r = com.younes.ypharma.data.CommunityApi.comment(post.id, t)
+                            if (r.ok) { replyText = ""; replyErr = null; extraComments += 1; loadThread() }
+                            else replyErr = (if (arabic) "تعذر الإرسال: " else "Failed: ") + (r.error ?: "?")
+                        }
+                    }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = Color(0xFF06281F))) { Text(if (arabic) "إرسال" else "Send") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonCard() {
+    val theme = LocalAppTheme.current
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sk")
+    val a by t.animateFloat(initialValue = 0.35f, targetValue = 0.8f, animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+    val c = theme.textMuted.copy(alpha = 0.18f * a)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(theme.bgSurface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(c))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.width(120.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(c))
+                Box(Modifier.width(80.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c))
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c))
+        Box(Modifier.fillMaxWidth(0.7f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(c))
+        Box(Modifier.width(90.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(c))
+    }
+}
+
+internal data class ThreadComment(val id: String, val who: String, val body: String, val score: Int, val myVote: Int)
+
+private val drugLookupLock = kotlinx.coroutines.sync.Mutex()
+
+internal fun parseCommunityPosts(arr: org.json.JSONArray): List<CommunityPost> {
+    val out = ArrayList<CommunityPost>()
+    for (k in 0 until arr.length()) {
+        val o = arr.getJSONObject(k)
+        val ago = (com.younes.ypharma.data.CommunityApi.nowSec() - o.optLong("created_at")).coerceAtLeast(0)
+        val en = when { ago < 60 -> "just now"; ago < 3600 -> "${ago / 60}m ago"; ago < 86400 -> "${ago / 3600}h ago"; else -> "${ago / 86400}d ago" }
+        val arT = when { ago < 60 -> "الآن"; ago < 3600 -> "منذ ${ago / 60} د"; ago < 86400 -> "منذ ${ago / 3600} س"; else -> "منذ ${ago / 86400} ي" }
+        val role = o.optString("role")
+        val name = o.optString("first_name")
+        out.add(CommunityPost(
+            id = o.getString("id"), authorNameEn = name, authorNameAr = name, authorRoleEn = role, authorRoleAr = role,
+            isVerified = o.optBoolean("verified"), timeAgoEn = en, timeAgoAr = arT,
+            statusEn = o.optString("status").uppercase(), statusAr = if (o.optString("status") == "pending") "قيد المراجعة" else o.optString("status"),
+            drugCode = o.optString("drug_id").ifBlank { null }, drugName = null,
+            titleEn = o.optString("title"), titleAr = o.optString("title"),
+            contentEn = o.optString("body"), contentAr = o.optString("body"),
+            likesCount = o.optInt("vote_score"), dislikesCount = 0, commentsCount = o.optInt("comment_count"),
+            tags = emptyList(),
+            myVote = if (o.isNull("my_vote")) 0 else o.optInt("my_vote"), saved = o.optBoolean("saved")
+        ))
+    }
+    return out
+}

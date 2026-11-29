@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;width:1000px;margin:0;padding:26px 30px;background:#fff;color:#14181d}
+h1{font-size:24px;margin:0 0 2px 0;color:#0b3d2e}
+h2{font-size:18px;margin:20px 0 10px 0;color:#0b3d2e;border-bottom:2px solid #0b3d2e;padding-bottom:5px}
+.sub{font-size:13px;color:#67707a;margin-bottom:12px}
+.card{border:1px solid #e2e7ea;border-radius:7px;padding:10px 13px;margin:8px 0;background:#fcfdfd}
+.hd{font-size:15px;font-weight:bold}
+.hd .num{color:#0b3d2e}
+.fn{font-size:12.5px;color:#67707a;margin:2px 0 6px 0}
+.line{font-size:13.5px;line-height:1.45;margin:3px 0}
+.lbl{font-weight:bold;color:#0b3d2e}
+.warn{font-size:12.5px;color:#9a4a00;margin-top:5px}
+.ok{color:#0b6b4f}
+</style></head><body>
+<h1>ypharma — Icon Proposal, part 4 of 6</h1>
+<div class="sub">Dosage forms (icons 36 to 43) and EDA / pharma categories (icons 44 to 51)</div>
+
+<h2>Section 2 — Dynamic dosage forms</h2>
+
+<div class="card"><div class="hd"><span class="num">36.</span> Pill</div>
+<div class="fn">Capsule and tablet; plan form picker (16dp), empty state (32dp), detail fallback</div>
+<div class="line"><span class="lbl">Proposed:</span> keep the 45-degree capsule, end radii to r4.5 so it is a true stadium, divider exactly at the long-axis midpoint.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">37.</span> Syringe</div>
+<div class="fn">Injection, and the route icon for IV, IM and SC</div>
+<div class="line"><span class="lbl">Now:</span> barrel is a 45-degree parallelogram with 1-unit diagonal ends, so at 16dp it reads as a blob.</div>
+<div class="line"><span class="lbl">Proposed:</span> barrel as a rounded 45-degree rect, plunger flange as a 3-unit cross-bar, single needle with r0.6 tip, one graduation.</div>
+<div class="warn">unreadable at 16dp</div></div>
+
+<div class="card"><div class="hd"><span class="num">38.</span> Ampoule</div>
+<div class="fn">Ampoule and vial; pack icon and resolver</div>
+<div class="line"><span class="lbl">Proposed:</span> shoulder chamfers replaced with a2.5 arcs so the neck flows into the body; fill line to x9.5 to 14.5.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">39.</span> Tube</div>
+<div class="fn">Cream, ointment and gel; topical route icon</div>
+<div class="line"><span class="lbl">Now:</span> hard trapezoid with four sharp corners.</div>
+<div class="line"><span class="lbl">Proposed:</span> bottom corners r1.5, shoulder corners r1, crimp line to x8.5 to 15.5.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">40.</span> SyrupBottle</div>
+<div class="fn">Syrup and liquids; pack icon</div>
+<div class="line"><span class="lbl">Proposed:</span> a3 shoulders instead of straight chamfers; the plus arms to a clean 3x3 centred at (12,13).</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">41.</span> Drops</div>
+<div class="fn">Eye and ear drops; otic route icon</div>
+<div class="line"><span class="lbl">Now:</span> both cubics meet at the apex as a cusp.</div>
+<div class="line"><span class="lbl">Proposed:</span> single symmetric teardrop with a smooth apex and r5 bulb; highlight arc to r2.2.</div>
+<div class="warn">cusped apex</div></div>
+
+<div class="card"><div class="hd"><span class="num">42.</span> Inhaler</div>
+<div class="fn">Inhaler and spray; inhalation route icon</div>
+<div class="line"><span class="lbl">Now:</span> a hard 90-degree notch where the canister meets the mouthpiece.</div>
+<div class="line"><span class="lbl">Proposed:</span> a2 fillet at the step, canister top corners r1.5, mouthpiece to x8.5 to 11.5.</div>
+<div class="warn">hard notch</div></div>
+
+<div class="card"><div class="hd"><span class="num">43.</span> Sachet</div>
+<div class="fn">Sachet and effervescent; pack icon and resolver</div>
+<div class="line"><span class="lbl">Now:</span> runs y2 to y22, the only glyph using the full 24 height, so it looks 10% larger than every neighbour.</div>
+<div class="line"><span class="lbl">Proposed:</span> move to y3 to y21, rules to y7.5 and y16.5, keep r2 corners.</div>
+<div class="warn">breaks the safe area</div></div>
+
+<h2>Section 3 — EDA and pharma category icons</h2>
+
+<div class="card"><div class="hd"><span class="num">44.</span> HumanMedicines</div>
+<div class="fn">Human medicines category chip — SearchScreen, RedesignedComponents</div>
+<div class="line"><span class="lbl">Now:</span> the tablet score line starts 4 units left of the tablet's own edge, so it overshoots into the capsule; capsule and tablet use two different radii.</div>
+<div class="line"><span class="lbl">Proposed:</span> both at r4.2, score line kept inside the tablet only, capsule divider at the exact midpoint.</div>
+<div class="warn">score line overshoots</div></div>
+
+<div class="card"><div class="hd"><span class="num">45.</span> Drugs</div>
+<div class="fn">Alias of HumanMedicines — no call site</div>
+<div class="line"><span class="lbl">Proposed:</span> inherits icon 44; recommend deleting the alias.</div>
+<div class="warn">dead alias</div></div>
+
+<div class="card"><div class="hd"><span class="num">46.</span> Biological</div>
+<div class="fn">Biologicals and vaccines chip</div>
+<div class="line"><span class="lbl">Now:</span> four rungs at uneven heights, the two middle ones only half the width of the outer ones.</div>
+<div class="line"><span class="lbl">Proposed:</span> five rungs at even pitch with widths following the strand separation at each height, all centred on x12.</div>
+<div class="warn">rungs uneven</div></div>
+
+<div class="card"><div class="hd"><span class="num">47.</span> Dna</div>
+<div class="fn">Alias of Biological — no call site</div>
+<div class="line"><span class="lbl">Proposed:</span> inherits icon 46; recommend deleting the alias.</div>
+<div class="warn">dead alias</div></div>
+
+<div class="card"><div class="hd"><span class="num">48.</span> Cosmetics</div>
+<div class="fn">Cosmetics chip — SearchScreen, RedesignedComponents</div>
+<div class="line"><span class="lbl">Now:</span> three stacked parts with three different radii, and the sparkle sits above the safe area at y2.</div>
+<div class="line"><span class="lbl">Proposed:</span> unify to r1, move the sparkle to (18.5, 4) and shrink it so it stays inside the safe area.</div>
+<div class="warn">sparkle outside safe area</div></div>
+
+<div class="card"><div class="hd"><span class="num">49.</span> Pesticides</div>
+<div class="fn">Pesticides and biocides chip</div>
+<div class="line"><span class="lbl">Now:</span> the three spray lines are different lengths with an uneven fan; the leaf is a two-cubic sliver.</div>
+<div class="line"><span class="lbl">Proposed:</span> equal-length sprays fanned at -30, 0 and +30 degrees, corners r2, leaf as a single arc pair.</div>
+<div class="warn">spray fan uneven</div></div>
+
+<div class="card"><div class="hd"><span class="num">50.</span> Biocides</div>
+<div class="fn">Alias of Pesticides — no call site</div>
+<div class="line"><span class="lbl">Proposed:</span> inherits icon 49; recommend deleting the alias.</div>
+<div class="warn">dead alias</div></div>
+
+<div class="card"><div class="hd"><span class="num">51.</span> Disinfectant</div>
+<div class="fn">Disinfectants chip</div>
+<div class="line"><span class="lbl">Now:</span> the bottle is centred on x12 but the cross sits at x11 and the pump head at x11; plus a stray r0.8 circle floating outside the bottle at (6,6).</div>
+<div class="line"><span class="lbl">Proposed:</span> centre the cross and pump head on x12 and delete the stray dot.</div>
+<div class="warn">off-centre; stray dot</div></div>
+
+</body></html>

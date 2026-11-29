@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ypharma</string>
+
+    <!-- Medical Disclaimer -->
+    <string name="medical_disclaimer">التطبيق للتذكير فقط ولا يغني عن استشارة الطبيب أو الصيدلي.</string>
+    <string name="medical_disclaimer_title">إخلاء مسؤولية طبي</string>
+
+    <!-- Navigation & Titles -->
+    <string name="title_today_doses">جرعات اليوم</string>
+    <string name="title_add_plan">إضافة خطة دواء</string>
+    <string name="title_edit_plan">تعديل خطة دواء</string>
+    <string name="btn_edit">تعديل</string>
+    <string name="title_medication_plans">خطط الأدوية</string>
+    <string name="title_adherence_history">سجل الالتزام الدوائي</string>
+    <string name="title_reminder_settings">إعدادات التنبيهات</string>
+    <string name="title_battery_guide">تحسين البطارية والخلفية</string>
+    <string name="title_remind_me">ذكّرني بهذا الدواء</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_doses_name">مواعيد الجرعات الدوائية</string>
+    <string name="channel_doses_desc">تنبيهات عالية الأولوية لمواعيد تناول الأدوية المجدولة</string>
+    <string name="channel_refill_name">المخزون وإعادة الصرف</string>
+    <string name="channel_refill_desc">تنبيهات عند اقتراب نفاد كمية الدواء المتبقية</string>
+    <string name="channel_summary_name">الملخص اليومي للجرعات</string>
+    <string name="channel_summary_desc">ملخص يومي للجرعات المتناولة والفائتة ونسبة الالتزام</string>
+
+    <!-- Notification Actions -->
+    <string name="action_take">تم أخذها</string>
+    <string name="action_snooze">تأجيل (١٠ د)</string>
+    <string name="action_snooze_5">تأجيل ٥ د</string>
+    <string name="action_snooze_15">تأجيل ١٥ د</string>
+    <string name="action_skip">تخطي</string>
+    <string name="notification_dose_due">حان موعد جرعتك الدوائية</string>
+    <string name="notification_multiple_doses">مجموعة جرعات مجدولة في هذا الوقت</string>
+    <string name="notification_refill_warning">تنبيه إعادة صرف: أوشك مخزون %1$s على النفاد (متبقي %2$s)</string>
+
+    <!-- Dose Statuses -->
+    <string name="status_pending">قادمة</string>
+    <string name="status_taken">تم التناول</string>
+    <string name="status_skipped">تم التخطي</string>
+    <string name="status_snoozed">مؤجلة</string>
+    <string name="status_missed">فائتة</string>
+
+    <!-- Form Fields & Placeholders -->
+    <string name="label_medicine_name">اسم الدواء</string>
+    <string name="hint_search_medicine">ابحث في الكتالوج أو اكتب اسماً يدوياً...</string>
+    <string name="label_strength">التركيز (اختياري)</string>
+    <string name="hint_strength">مثال: 500 mg، 10 mg/ml</string>
+    <string name="label_dosage_form">الشكل الصيدلي</string>
+    <string name="label_dose_amount">مقدار الجرعة</string>
+    <string name="label_dose_unit">الوحدة</string>
+    <string name="label_instructions">تعليمات التناول مع الوجبات</string>
+    <string name="label_schedule_type">نوع الجدول الزمني</string>
+    <string name="label_start_date">تاريخ البدء</string>
+    <string name="label_duration">المدة الزمنية</string>
+    <string name="label_ongoing">علاج مستمر (بدون تاريخ انتهاء)</string>
+    <string name="label_days_count">المدة بعدد الأيام</string>
+    <string name="label_notes">ملاحظات إضافية (اختياري)</string>
+    <string name="label_profile">الملف الشخصي</string>
+    <string name="label_stock_tracking">تتبع المخزون المتبقي</string>
+    <string name="label_remaining_stock">الوحدات المتوفرة حالياً</string>
+    <string name="label_refill_threshold">التنبيه عند وصول المخزون إلى</string>
+
+    <!-- Dosage Forms -->
+    <string name="form_tablet">قرص / كبسولة</string>
+    <string name="form_syrup">شراب / معلق سائل</string>
+    <string name="form_injection">حقنة / فيال</string>
+    <string name="form_drops">قطرة عين / أذن</string>
+    <string name="form_cream">مرهم / كريم</string>
+    <string name="form_inhaler">بخاخ / مستنشق</string>
+    <string name="form_sachet">فوار / كيس بودرة</string>
+    <string name="form_other">شكل آخر</string>
+
+    <!-- Meal Instructions -->
+    <string name="instruction_before_meal">قبل الأكل</string>
+    <string name="instruction_after_meal">بعد الأكل</string>
+    <string name="instruction_with_meal">مع الأكل</string>
+    <string name="instruction_irrelevant">في أي وقت / لا يهم</string>
+
+    <!-- Schedule Types -->
+    <string name="schedule_fixed_times">مواعيد يومية ثابتة</string>
+    <string name="schedule_every_n_hours">كل عدد ساعات محدد</string>
+    <string name="schedule_specific_weekdays">أيام محددة في الأسبوع</string>
+    <string name="schedule_as_needed">عند اللزوم (PRN)</string>
+    <string name="label_interval_hours">الفاصل الزمني (ساعات)</string>
+    <string name="label_first_dose_time">موعد أول جرعة</string>
+
+    <!-- Time of Day Slots -->
+    <string name="slot_morning">الصباح</string>
+    <string name="slot_noon">الظهيرة</string>
+    <string name="slot_evening">المساء</string>
+    <string name="slot_night">الليل</string>
+
+    <!-- Drug Interaction Warnings (DDInter) -->
+    <string name="ddinter_warning_title">تنبيه: تداخل دوائي محتمل</string>
+    <string name="ddinter_source_tag">مرجع DDInter (استخراج آلي موثق)</string>
+    <string name="ddinter_notice_prefix">تداخل مرصود بين %1$s و%2$s:</string>
+
+    <!-- Adherence & Export -->
+    <string name="label_overall_adherence">نسبة الالتزام العامة</string>
+    <string name="label_doses_taken">تم أخذها</string>
+    <string name="label_doses_missed">فائتة</string>
+    <string name="label_doses_skipped">تم تخطيها</string>
+    <string name="action_export_pdf">تصدير تقرير للطبيب (PDF)</string>
+    <string name="confirm_export_title">تأكيد تصدير التقرير</string>
+    <string name="confirm_export_message">يحتوي هذا التقرير على جدول أدويتك وسجل التزامك لمشاركته مع طبيبك أو الصيدلي المتابع. هل تريد المتابعة؟</string>
+    <string name="btn_export">تصدير ومشاركة</string>
+    <string name="btn_cancel">إلغاء</string>
+    <string name="btn_save">حفظ الخطة</string>
+    <string name="btn_delete">حذف</string>
+    <string name="btn_duplicate">تكرار الخطة</string>
+
+    <!-- Settings & Battery -->
+    <string name="setting_snooze_duration">مدة التأجيل الافتراضية</string>
+    <string name="setting_meal_times">مواعيد الوجبات الافتراضية</string>
+    <string name="setting_breakfast">الفطور</string>
+    <string name="setting_lunch">الغداء</string>
+    <string name="setting_dinner">العشاء</string>
+    <string name="setting_bedtime">النوم</string>
+    <string name="setting_battery_exempt">استثناء من تحسين البطارية</string>
+    <string name="setting_battery_desc">السماح للتنبيهات بالعمل بدقة ودون إيقاف في الخلفية</string>
+    <string name="setting_backup_restore">النسخ الاحتياطي والاسترجاع</string>
+    <string name="setting_backup_desc">ملف محلي مشفر ومحمي (لا يُرفع لأي خادم سحابي)</string>
+
+    <!-- Profiles -->
+    <string name="profile_self">أنا</string>
+    <string name="profile_mother">أمي</string>
+    <string name="profile_child">طفل</string>
+    <string name="action_add_profile">إضافة ملف شخصي</string>
+</resources>

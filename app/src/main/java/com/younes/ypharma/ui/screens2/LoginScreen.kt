@@ -1,0 +1,596 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.data.AuthStore
+import com.younes.ypharma.ui.components.YpHeroLogo
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
+import com.younes.ypharma.ui.theme.LocalAppTheme
+import com.younes.ypharma.ui.theme.GlassDarkPalette
+import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.theme.YpFont
+
+enum class UserPersona(val labelAr: String, val labelEn: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    PATIENT("مستخدم", "User", YpIcons.User),
+    PHARMACIST("صيدلي", "Pharmacist", YpIcons.Pharmacist),
+    DOCTOR("طبيب", "Doctor", YpIcons.Doctor)
+}
+
+@Composable
+fun LoginScreen(
+    arabic: Boolean = true,
+    onLoginSuccess: () -> Unit = {},
+    onContinueAsGuest: () -> Unit = {},
+    onToggleLanguage: () -> Unit = {},
+    initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
+) {
+    var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
+    var identifier by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var rememberMe by remember { mutableStateOf(true) }
+    var selectedAuthMode by remember { mutableStateOf(initialMode) } // 0 = Sign in, 1 = Register
+    var confirmPassword by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var nameAr by remember { mutableStateOf("") }
+    var nameEn by remember { mutableStateOf("") }
+    var syndicateNo by remember { mutableStateOf("") }
+    var practiceStatus by remember { mutableStateOf(0) } // 0 practicing, 1 student, 2 retired
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageIsError by remember { mutableStateOf(true) }
+
+    fun errText(r: AuthStore.Result): String = when (r) {
+        AuthStore.Result.EMPTY_ID -> if (arabic) "أدخل بريدك الإلكتروني." else "Enter your email."
+        AuthStore.Result.BAD_ID -> if (arabic) "اكتب بريدًا إلكترونيًا صحيحًا مثل name@example.com." else "Enter a valid email like name@example.com."
+        AuthStore.Result.SHORT_PASSWORD -> if (selectedAuthMode == 1) { if (arabic) "كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام." else "Password must be at least 8 characters with letters and numbers." } else { if (arabic) "أدخل كلمة المرور." else "Enter your password." }
+        AuthStore.Result.MISMATCH -> if (arabic) "كلمتا المرور غير متطابقتين." else "The two passwords don't match."
+        AuthStore.Result.EXISTS -> if (arabic) "هذا البريد مسجل بالفعل. سجّل الدخول بدلًا من ذلك." else "An account with this email already exists. Sign in instead."
+        AuthStore.Result.NOT_FOUND -> if (arabic) "لا يوجد حساب بهذه البيانات." else "No account found."
+        AuthStore.Result.WRONG_PASSWORD -> if (arabic) "البريد أو كلمة المرور غير صحيحة." else "Wrong email or password."
+        AuthStore.Result.OK -> ""
+        AuthStore.Result.CONFIRM_EMAIL -> if (arabic) "أرسلنا رسالة تأكيد إلى بريدك. افتح الرابط فيها ثم سجّل الدخول." else "We sent a confirmation email. Open the link in it, then sign in."
+        AuthStore.Result.UNCONFIRMED -> if (arabic) "لم يتم تأكيد البريد بعد. افتح رسالة التأكيد في بريدك أولًا." else "Email not confirmed yet. Open the confirmation email first."
+        AuthStore.Result.NETWORK -> if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
+        AuthStore.Result.RATE_LIMIT -> if (arabic) "محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى." else "Too many attempts. Wait a minute and try again."
+        AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset link to your email."
+    }
+    val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    fun submit() {
+        if (busy) return
+        message = null; messageIsError = true
+        val role = selectedPersona.name.lowercase()
+        if (selectedAuthMode == 1 && (nameAr.trim().isEmpty() || nameEn.trim().isEmpty())) {
+            message = if (arabic) "اكتب اسمك بالعربي والإنجليزي." else "Enter your name in both Arabic and English."; messageIsError = true; return
+        }
+        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT && (phone.trim().length < 8 || syndicateNo.trim().isEmpty())) {
+            message = if (arabic) "اكتب رقم الهاتف ورقم القيد." else "Enter your phone number and syndicate registration number."; messageIsError = true; return
+        }
+        busy = true
+        scope.launch {
+            val r = if (selectedAuthMode == 0) AuthStore.login(identifier, password)
+                    else AuthStore.register(identifier, password, confirmPassword, role, mapOf("name_ar" to nameAr.trim(), "name_en" to nameEn.trim()) + if (selectedPersona == UserPersona.PATIENT) emptyMap() else mapOf("phone" to phone.trim(), "syndicate_number" to syndicateNo.trim(), "practice_status" to listOf("practicing","student","retired")[practiceStatus]))
+            busy = false
+            when (r) {
+                AuthStore.Result.OK -> {
+                    val act = ctx as? android.app.Activity
+                    val rt = AuthStore.refreshToken
+                    if (selectedAuthMode == 0 && act != null && rt != null && com.younes.ypharma.data.BiometricVault.supported &&
+                        true) {
+                        com.younes.ypharma.data.BiometricVault.enroll(act,
+                            if (arabic) "فعّل الدخول بالبصمة" else "Enable biometric sign-in",
+                            if (arabic) "لاحقًا" else "Not now",
+                            AuthStore.normalize(identifier), rt) { onLoginSuccess() }
+                    } else onLoginSuccess()
+                }
+                AuthStore.Result.CONFIRM_EMAIL -> { messageIsError = false; message = errText(r) }
+                else -> message = errText(r)
+            }
+        }
+    }
+    fun resetPassword() {
+        if (busy) return
+        busy = true; message = null
+        scope.launch {
+            val r = AuthStore.recover(identifier)
+            busy = false
+            messageIsError = r != AuthStore.Result.RESET_SENT
+            message = errText(r)
+        }
+    }
+
+    // Sign-in / register sit on the same plant photo as the splash, so the page is always dark.
+    val photoTheme = remember {
+        GlassDarkPalette.copy(
+            bgPage = Color(0xFF071332),
+            bgSurface = Color(0xCC0A1838),
+            bgCard = Color(0xB3081330),
+            borderCard = Color(0x40FFFFFF),
+            textMain = Color(0xFFF8FAFC),
+            textMuted = Color(0xFFCBD5E1),
+            textSoft = Color(0xFFA9B8D0),
+            accent = Color(0xFF4FD39C),
+            ambientBrush = null
+        )
+    }
+    val theme = photoTheme
+    CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF071332))) {
+        PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            0.0f to Color(0xFF071332).copy(alpha = 0.78f),
+            0.5f to Color(0xFF071332).copy(alpha = 0.58f),
+            1.0f to Color(0xFF071332).copy(alpha = 0.90f))))
+        // TOP LANGUAGE SWITCHER PILL
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .zIndex(10f)
+                .padding(top = 40.dp, end = 20.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(theme.bgCard)
+                .border(1.dp, theme.borderCard, RoundedCornerShape(20.dp))
+                .clickable { onToggleLanguage() }
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Text(
+                text = if (arabic) "EN" else "ع",
+                color = theme.accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                fontFamily = if (arabic) YpFont.Quicksand else YpFont.Cairo
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(top = 56.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            // HERO BRAND LOGO (y Logo + ypharma wordmark)
+            YpHeroLogo(
+                onDark = theme.isDark,
+                arabic = arabic
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Role selection only when creating an account; sign-in is unified.
+            if (selectedAuthMode == 1) {
+            // 1. PERSONA ROLE SELECTOR (Patient / Pharmacist / Doctor)
+            Text(
+                text = if (arabic) "اختر صفتك للدخول:" else "Select your role:",
+                color = theme.textMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(theme.bgSurface)
+                    .border(1.dp, theme.borderCard, RoundedCornerShape(14.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                UserPersona.values().forEach { persona ->
+                    val isSelected = selectedPersona == persona
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) theme.accent else Color.Transparent)
+                            .clickable { selectedPersona = persona }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            YpIcon(
+                                icon = persona.icon,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else theme.textMuted,
+                                size = 16.dp
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (arabic) persona.labelAr else persona.labelEn,
+                                color = if (isSelected) Color.White else theme.textMain,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            }
+
+            // AUTH CARD
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = theme.bgCard),
+                border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(theme.borderCard)),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (theme.isGlass) 0.dp else 4.dp)
+            ) {
+                Column(modifier = Modifier.padding(22.dp)) {
+                    // TAB SELECTOR (Sign in / Register)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(theme.bgSurface)
+                            .padding(4.dp)
+                    ) {
+                        listOf(
+                            (if (arabic) "تسجيل الدخول" else "Sign In"),
+                            (if (arabic) "إنشاء حساب جديد" else "Create Account")
+                        ).forEachIndexed { index, title ->
+                            val isActive = selectedAuthMode == index
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(if (isActive) theme.accent else Color.Transparent)
+                                    .clickable { selectedAuthMode = index; message = null }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    color = if (isActive) Color.White else theme.textMuted,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // INPUT 1: Dynamic by Persona
+                    val idLabel = when (selectedPersona) {
+                        UserPersona.PATIENT -> if (arabic) "البريد الإلكتروني" else "Email"
+                        UserPersona.PHARMACIST -> if (arabic) "البريد الإلكتروني" else "Email"
+                        UserPersona.DOCTOR -> if (arabic) "البريد الإلكتروني" else "Email"
+                    }
+                    val idPlaceholder = when (selectedPersona) {
+                        UserPersona.PATIENT -> "name@example.com"
+                        UserPersona.PHARMACIST -> "name@example.com"
+                        UserPersona.DOCTOR -> "name@example.com"
+                    }
+
+                    Text(
+                        text = idLabel,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = theme.textMain,
+                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = identifier,
+                        onValueChange = { identifier = it },
+                        placeholder = {
+                            Text(
+                                text = idPlaceholder,
+                                fontSize = 12.sp,
+                                color = theme.textSoft
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = theme.accent,
+                            unfocusedBorderColor = theme.borderCard,
+                            focusedTextColor = theme.textMain,
+                            unfocusedTextColor = theme.textMain
+                        ),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next)
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // INPUT 2: Password
+                    Text(
+                        text = if (arabic) "كلمة المرور" else "Password",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = theme.textMain,
+                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        placeholder = {
+                            Text(
+                                text = if (arabic) "أدخل كلمة المرور" else "Enter your password",
+                                fontSize = 12.sp,
+                                color = theme.textSoft
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                com.younes.ypharma.ui.components.YpGlyph(if (passwordVisible) com.younes.ypharma.ui.components.YpIcons.EyeOff else com.younes.ypharma.ui.components.YpIcons.Eye, 20.dp, androidx.compose.ui.graphics.Color(0xFF5A6F68))
+                            }
+                        },
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = theme.accent,
+                            unfocusedBorderColor = theme.borderCard,
+                            focusedTextColor = theme.textMain,
+                            unfocusedTextColor = theme.textMain
+                        ),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    if (selectedAuthMode == 1) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = if (arabic) "تأكيد كلمة المرور" else "Confirm password",
+                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain,
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = { confirmPassword = it },
+                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard,
+                                focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain
+                            ),
+                            singleLine = true
+                        )
+                        if (selectedAuthMode == 1) {
+                            val ff0 = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            val fc0 = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "الاسم بالعربي" else "Name in Arabic", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(value = nameAr, onValueChange = { nameAr = it.take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "الاسم بالإنجليزي" else "Name in English", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(value = nameEn, onValueChange = { nameEn = it.take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true)
+                        }
+                        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
+                            val ff = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            val fc = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "رقم الهاتف" else "Phone number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(16) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "رقم القيد بالنقابة" else "Syndicate registration number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(value = syndicateNo, onValueChange = { syndicateNo = it.take(30) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "الحالة" else "Status", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(if (arabic) "ممارس" else "Practicing", if (arabic) "طالب" else "Student", if (arabic) "متقاعد" else "Retired").forEachIndexed { i, t ->
+                                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (practiceStatus == i) theme.accent else theme.bgCard).border(1.dp, theme.borderCard, RoundedCornerShape(20.dp)).clickable { practiceStatus = i }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                        Text(t, fontSize = 12.sp, fontFamily = ff, fontWeight = FontWeight.Bold, color = if (practiceStatus == i) Color.White else theme.textMain)
+                                    }
+                                }
+                            }
+                        }
+                        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = if (arabic) "حسابات الأطباء والصيادلة تُفعّل كحساب مستخدم أولًا، ثم تُوثّق صفتك المهنية بعد مراجعة الإدارة لرقم القيد أو الترخيص."
+                                else "Doctor and pharmacist accounts start as a standard account. Your professional role is activated after the admin team verifies your license or syndicate ID.",
+                                color = theme.textMuted, fontSize = 11.sp,
+                                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            )
+                        }
+                    }
+
+                    // REMEMBER ME & FORGOT PASSWORD ROW
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { rememberMe = !rememberMe }
+                        ) {
+                            Checkbox(
+                                checked = rememberMe,
+                                onCheckedChange = { rememberMe = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = theme.accent
+                                )
+                            )
+                            Text(
+                                text = if (arabic) "تذكر الحساب" else "Remember me",
+                                fontSize = 12.sp,
+                                color = theme.textMuted,
+                                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            )
+                        }
+
+                        Text(
+                            text = if (arabic) "نسيت كلمة المرور؟" else "Forgot password?",
+                            fontSize = 12.sp,
+                            color = theme.accent,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { resetPassword() },
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // PRIMARY SIGN IN BUTTON
+                    if (message != null) {
+                        Text(
+                            text = message!!,
+                            color = if (messageIsError) Color(0xFFFF9B9B) else theme.textMuted,
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                    Button(
+                        onClick = { submit() },
+                        enabled = !busy,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = com.younes.ypharma.ui.theme.YpShape.button,
+                        colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
+                    ) {
+                        Text(
+                            text = if (selectedAuthMode == 0) {
+                                if (arabic) "دخول لمنصة ypharma" else "Sign In to ypharma"
+                            } else {
+                                if (arabic) "إنشاء وتفعيل الحساب" else "Create Account"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color.White,
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // BIOMETRIC QUICK LOGIN BUTTON WITH SVG ICON
+                    OutlinedButton(
+                        onClick = {
+                            messageIsError = true
+                            val act = ctx as? android.app.Activity
+                            if (act == null || !com.younes.ypharma.data.BiometricVault.supported) {
+                                message = if (arabic) "جهازك لا يدعم الدخول بالبصمة." else "This device doesn't support biometric sign-in."
+                            } else if (!com.younes.ypharma.data.BiometricVault.isEnabled(act)) {
+                                message = if (arabic) "سجّل الدخول بكلمة المرور مرة واحدة وفعّل البصمة، وبعدها تدخل بها." else "Sign in once with your password and enable biometrics. After that you can use your fingerprint."
+                            } else {
+                                com.younes.ypharma.data.BiometricVault.unlock(act,
+                                    if (arabic) "الدخول بالبصمة" else "Biometric sign-in",
+                                    if (arabic) "إلغاء" else "Cancel") { cred ->
+                                    if (cred == null) {
+                                        message = if (arabic) "تعذر التحقق بالبصمة. استخدم كلمة المرور." else "Biometric check failed. Use your password."
+                                    } else {
+                                        busy = true
+                                        scope.launch {
+                                            val r = AuthStore.loginWithRefresh(cred.first, cred.second)
+                                            busy = false
+                                            if (r == AuthStore.Result.OK) {
+                                                AuthStore.refreshToken?.let { com.younes.ypharma.data.BiometricVault.update(act, cred.first, it) }
+                                                onLoginSuccess()
+                                            } else {
+                                                com.younes.ypharma.data.BiometricVault.disable(act)
+                                                message = if (arabic) "انتهت الجلسة. سجّل الدخول بكلمة المرور مرة أخرى." else "Session expired. Sign in with your password again."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = theme.textMain)
+                    ) {
+                        YpIcon(YpIcons.Fingerprint, contentDescription = null, tint = theme.accent, size = 18.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (arabic) "دخول سريع بالبصمة الحيوية" else "Biometric Quick Sign In",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // CONTINUE AS GUEST BUTTON
+            TextButton(
+                onClick = onContinueAsGuest,
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (arabic) "تصفح كضيف بدون تسجيل دخول ←" else "Continue as Guest / Offline Browse →",
+                    color = theme.accent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // DISCLAIMER & PRIVACY NOTE
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (arabic) "التطبيق للتذكير فقط ولا يغني عن استشارة الطبيب أو الصيدلي"
+                    else "For medication reminder only. Consult your physician or pharmacist.",
+                    color = theme.textSoft,
+                    fontSize = 11.sp,
+                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                )
+                Text(
+                    text = if (arabic) "بياناتك الصحية مشفرة ومحفوظة محلياً 100% على جهازك"
+                    else "All clinical records are 100% locally encrypted on your device.",
+                    color = theme.textSoft,
+                    fontSize = 10.sp,
+                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                )
+            }
+        }
+    }
+    }
+}

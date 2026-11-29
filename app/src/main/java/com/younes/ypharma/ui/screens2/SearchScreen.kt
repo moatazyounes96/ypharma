@@ -1,0 +1,385 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppSettings
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.data.UserTierManager
+import com.younes.ypharma.ui.components.*
+import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * Medicine Catalog Search Screen matching design reference (Pages 1 & 3):
+ * - Top header with count badge and instant language toggle button
+ * - Clean white search field with clear and scan action icons
+ * - Filter pills (All, Tablet, Syrup, Injection, etc.)
+ * - Rich medicine cards with active ingredients, form, route, pack size, price in EGP
+ * - Complete separation of Arabic and English with dynamic toggle
+ */
+// Test hook for JVM screenshot rendering: when set, doSearch() returns these rows instead of hitting the network.
+internal var SearchPreviewOverride: List<SearchIdxRow>? = null
+
+@Composable
+fun SearchScreen(
+    arabic: Boolean = false,
+    initialQuery: String = "",
+    initialCategory: String? = null,
+    onBack: () -> Unit = {},
+    onOpenDetail: (category: String, rowNo: Long, sourceDb: String) -> Unit = { _, _, _ -> },
+    onSelectTab: (String) -> Unit = {}
+) {
+    val scope = rememberCoroutineScope()
+    val theme = LocalAppTheme.current
+    var isArabicView by remember { mutableStateOf(arabic) }
+    var text by remember { mutableStateOf(initialQuery) }
+    var selectedFilter by remember { mutableStateOf("All") }
+    var selectedCategory by remember { mutableStateOf<String?>(initialCategory ?: "drugs") }
+
+    var searchState by remember { mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Success(emptyList())) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    var quotaExceeded by remember { mutableStateOf(false) }
+
+    fun doSearch() {
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
+            val q = text.trim()
+            if (q.length < 2 && selectedCategory == null && selectedFilter == "All") {
+                searchState = Resource.Success(emptyList())
+                return@launch
+            }
+
+            if (!UserTierManager.consumeSearch()) {
+                quotaExceeded = true
+                return@launch
+            }
+            quotaExceeded = false
+
+            searchState = Resource.Loading
+            val mappedCat = when (selectedCategory) {
+                "pesticides", "disinfectants" -> "biocides"
+                else -> selectedCategory
+            }
+            searchState = CloudCatalogRepository.search(q, category = mappedCat)
+        }
+    }
+
+    LaunchedEffect(text, selectedCategory, selectedFilter) {
+        if (text.trim().isNotEmpty() || selectedCategory != null) {
+            delay(280)
+            doSearch()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(theme.bgPage)) {
+        // TOP NAVY BAR WITH FULL "ypharma" WORDMARK & LANGUAGE TOGGLE
+        CatalogTopBar(
+            title = "ypharma",
+            arabic = isArabicView,
+            onBack = onBack,
+            onToggleLanguage = {
+                isArabicView = !isArabicView
+                AppSettings.updateLanguage(if (isArabicView) com.younes.ypharma.AppLanguage.ARABIC else com.younes.ypharma.AppLanguage.ENGLISH)
+            }
+        )
+
+        // HEADER SEARCH & FILTER AREA
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(if (theme.isDark) theme.bgSurface else YpColor.NavyFill)
+                .padding(horizontal = YpSpace.ScreenPadding, vertical = 10.dp)
+        ) {
+            // SEARCH INPUT FIELD (Clean search field without barcode scanner)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(YpRadius.Input))
+                    .background(if (theme.isDark) theme.bgCard else Color.White)
+                    .padding(horizontal = YpSpace.S14),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                YpIcon(YpIcons.Search, contentDescription = null, tint = theme.accent, size = 20.dp)
+                Spacer(Modifier.width(YpSpace.S8))
+                Box(Modifier.weight(1f)) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = if (isArabicView) "ابحث بالاسم التجاري أو المادة الفعالة..." else "Search trade name or active substance...",
+                            style = if (isArabicView) YpType.Body.ar().copy(color = theme.textMuted)
+                            else YpType.Body.copy(color = theme.textMuted)
+                        )
+                    }
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        singleLine = true,
+                        textStyle = if (isArabicView) YpType.BodyStrong.ar().copy(color = theme.textMain)
+                        else YpType.BodyStrong.copy(color = theme.textMain),
+                        cursorBrush = SolidColor(theme.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (text.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(theme.borderCard)
+                            .clickable { text = "" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        YpIcon(YpIcons.Close, contentDescription = "Clear", tint = theme.textMain, size = 12.dp)
+                    }
+                }
+            }
+
+            // Instant suggestions from the encrypted on-device name list
+            var picked by remember { mutableStateOf("") }
+            val suggestions = remember(text, isArabicView) { if (text.isBlank() || text == picked) emptyList() else com.younes.ypharma.data.NameIndex.suggest(text, isArabicView) }
+            if (suggestions.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(YpRadius.Input)).background(if (theme.isDark) theme.bgCard else Color.White)
+                ) {
+                    suggestions.forEach { sg ->
+                        val label = if (isArabicView) (sg.ar ?: sg.en) else sg.en
+                        Row(
+                            Modifier.fillMaxWidth().clickable { picked = label; text = label; doSearch() }.padding(horizontal = YpSpace.S14, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            YpIcon(YpIcons.Search, contentDescription = null, tint = theme.textMuted, size = 14.dp)
+                            Spacer(Modifier.width(YpSpace.S10))
+                            Text(label, style = (if (isArabicView) YpType.Body.ar() else YpType.Body).copy(color = theme.textMain), maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(YpSpace.S12))
+
+            // 1. PRIMARY CATEGORY CHIPS (Drugs / Biological / Cosmetics / Biocides) DIRECTLY UNDER SEARCH
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)
+            ) {
+                val catList = listOf(
+                    CatItem("drugs", "أدوية بشرية", "Human Medicines", YpIcons.HumanMedicines),
+                    CatItem("biological", "مستحضرات حيوية", "Biologicals", YpIcons.Biological),
+                    CatItem("cosmetics", "مستحضرات تجميل", "Cosmetics", YpIcons.Cosmetics),
+                    CatItem("pesticides", "مبيدات", "Pesticides", YpIcons.Pesticides),
+                    CatItem("disinfectants", "مطهرات", "Disinfectants", YpIcons.Disinfectant)
+                )
+
+                catList.forEach { (catId, arLabel, enLabel, icon) ->
+                    val isSelected = selectedCategory == catId
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(YpRadius.Pill))
+                            .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .clickable {
+                                selectedCategory = if (isSelected) null else catId
+                                doSearch()
+                            }
+                            .padding(horizontal = YpSpace.S12, vertical = 6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            YpIcon(
+                                icon = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else Color(0xFFCFEBDC),
+                                size = 14.dp
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isArabicView) arLabel else enLabel,
+                                style = if (isArabicView) YpType.Caption.ar().copy(
+                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    fontWeight = FontWeight.Bold
+                                ) else YpType.Caption.copy(
+                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(YpSpace.S8))
+        }
+
+        // RESULTS LIST
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = YpSpace.ScreenPadding)
+        ) {
+            if (quotaExceeded) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = YpSpace.S24),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    YpHonestStateCard(
+                        title = if (isArabicView) "نفد رصيد الاستعلامات اليومي" else "Daily Search Limit Reached",
+                        message = if (isArabicView) "لقد استنفدت 20 استعلاماً المخصصة لحسابك اليوم. يتجدد الرصيد غداً."
+                        else "You have reached your 20 free searches today. Quota resets tomorrow.",
+                        arabic = isArabicView,
+                        actionLabel = if (isArabicView) "الإعدادات" else "Settings",
+                        onAction = { onSelectTab("more") },
+                        isWarning = true
+                    )
+                }
+            } else {
+                when (val state = searchState) {
+                    is Resource.Loading -> {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = YpSpace.S14),
+                            verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
+                        ) {
+                            repeat(4) {
+                                YpSearchItemSkeleton()
+                            }
+                        }
+                    }
+
+                    is Resource.Error -> {
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = YpSpace.S24),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            YpHonestStateCard(
+                                title = if (isArabicView) "تعذر جلب البيانات" else "Unable to load catalog",
+                                message = state.message,
+                                arabic = isArabicView,
+                                actionLabel = if (isArabicView) "إعادة المحاولة" else "Retry",
+                                onAction = { doSearch() },
+                                isWarning = true
+                            )
+                        }
+                    }
+
+                    is Resource.Success -> {
+                        val hits = state.data
+                        if (hits.isEmpty()) {
+                            // Online-only catalog: there is no on-device database any more, so an
+                            // empty result is simply "nothing matched" - never a missing-file state.
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(top = YpSpace.S24),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                YpHonestStateCard(
+                                    title = if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog",
+                                    message = if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
+                                    else "Type medicine name or active substance above to browse registered drugs.",
+                                    arabic = isArabicView,
+                                    icon = YpIcons.Search
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
+                                verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
+                            ) {
+                                items(hits, key = { it.id }) { item ->
+                                    // Parse fields cleanly for the reference card layout
+                                    val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
+                                    val activeIng = if (isArabicView) {
+                                        item.sAr?.lineSequence()
+                                            ?.firstOrNull { it.contains("يحتوي") || it.contains("مجم") }
+                                            ?.let { cleanLeafletLine(it) }
+                                            ?.replace(Regex("^يحتوي\\s+(كل\\s+\\S+\\s+)?(على\\s+)?"), "")
+                                            ?.trim()
+                                            ?.takeIf { l -> hasArLetters(l) && l.length <= 90 }
+                                    } else {
+                                        item.sEn?.lineSequence()?.firstOrNull { it.contains("mg", ignoreCase = true) || it.contains("contains", ignoreCase = true) }
+                                            ?.replace("each", "", ignoreCase = true)?.let { cleanLeafletLine(it) }
+                                            ?: item.tradeNameEn
+                                    }
+
+                                    val arName = item.tradeNameAr?.trim()?.takeIf { l -> l.isNotEmpty() && hasArLetters(l) } ?: item.sAr?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }
+                                        ?.takeIf { l -> l.length in 2..30 && l.none { it.isDigit() } && hasArLetters(l) }
+
+                                    val subtitleParts = item.subtitle?.split("|")?.map { it.trim() } ?: emptyList()
+                                    val shortForm = com.younes.ypharma.ui.components.DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
+                                    val form = if (isArabicView) {
+                                        shortForm ?: subtitleParts.getOrNull(0)?.let { com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.ar }
+                                    } else {
+                                        shortForm ?: subtitleParts.getOrNull(0)?.let { cleanLeafletLine(it) }
+                                    }
+                                    val route = if (isArabicView) {
+                                        com.younes.ypharma.ui.components.DosageForms.routeAr(subtitleParts.getOrNull(1))
+                                    } else {
+                                        subtitleParts.getOrNull(1)?.let { cleanLeafletLine(it) }
+                                    }
+
+                                    YpMedicineCard(
+                                        tradeNameEn = item.tradeNameEn,
+                                        tradeNameAr = if (isArabicView) arName else null,
+                                        category = item.category,
+                                        manufacturer = null,
+                                        activeIngredient = activeIng,
+                                        strength = null,
+                                        packSize = null,
+                                        form = form,
+                                        route = route,
+                                        price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() },
+                                        arabicView = isArabicView,
+                                        onClick = {
+                                            com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
+                                            onOpenDetail(item.category, item.rowNo, item.sourceDb)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        YpBottomNav(activeId = "search", arabic = isArabicView, onSelect = onSelectTab)
+    }
+}
+
+private data class CatItem(val id: String, val ar: String, val en: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)

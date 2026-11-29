@@ -1,0 +1,155 @@
+# Place this file at .github/workflows/android.yml in the repository.
+# (The workspace tool policy refuses writes under .github/ from Mission runs, so it ships here.)
+name: Android build
+
+# Manual runs from the Actions tab, plus every push to the main branches.
+on:
+  workflow_dispatch:
+    inputs:
+      universal_apk:
+        description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
+        type: boolean
+        default: false
+  push:
+    branches: [ main, master ]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # The build reads these six values from local.properties and fails loudly if one is
+      # missing. They are NOT committed; they come from repository secrets.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            echo "Add them in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: |
+          if [ -f gradlew ]; then chmod +x gradlew; else
+            echo "::error::gradlew not found. Commit the Gradle wrapper (run 'gradle wrapper' once)."
+            exit 1
+          fi
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Assemble release APK (unsigned)
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Sign the release APK (only when the keystore secret exists)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: leaving the release APK unsigned."
+            exit 0
+          fi
+          if [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Keystore secret present but password/alias secrets are missing."
+            exit 1
+          fi
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          if [ ! -f "$unsigned" ]; then
+            echo "::error::$unsigned not found; did assembleRelease change its output name?"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > release.jks
+          build_tools="$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          "$build_tools/zipalign" -f -p 4 "$unsigned" app-release-aligned.apk
+          "$build_tools/apksigner" sign \
+            --ks release.jks \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out app-release-signed.apk \
+            app-release-aligned.apk
+          "$build_tools/apksigner" verify --print-certs app-release-signed.apk
+          rm -f release.jks
+
+      - name: Optional x86_64 emulator APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.universal_apk }}
+        run: ./gradlew assembleDebug -PuniversalApk --stacktrace
+
+      # Room schema export: commit what this produces so a future migration is reviewable.
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ypharma-apks
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app-release-signed.apk
+
+      - name: Upload Room schemas
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: warn
+          name: room-schemas
+          path: app/schemas/
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: reports
+          if-no-files-found: warn
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*.html

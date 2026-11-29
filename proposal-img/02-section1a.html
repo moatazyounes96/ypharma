@@ -1,0 +1,119 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;width:1000px;margin:0;padding:26px 30px;background:#fff;color:#14181d}
+h1{font-size:24px;margin:0 0 2px 0;color:#0b3d2e}
+h2{font-size:18px;margin:18px 0 10px 0;color:#0b3d2e;border-bottom:2px solid #0b3d2e;padding-bottom:5px}
+.sub{font-size:13px;color:#67707a;margin-bottom:12px}
+.card{border:1px solid #e2e7ea;border-radius:7px;padding:10px 13px;margin:8px 0;background:#fcfdfd}
+.hd{font-size:15px;font-weight:bold}
+.hd .num{color:#0b3d2e}
+.fn{font-size:12.5px;color:#67707a;margin:2px 0 6px 0}
+.line{font-size:13.5px;line-height:1.45;margin:3px 0}
+.lbl{font-weight:bold;color:#0b3d2e}
+.warn{font-size:12.5px;color:#9a4a00;margin-top:5px}
+.ok{color:#0b6b4f}
+</style></head><body>
+<h1>ypharma — Icon Proposal, part 2 of 6</h1>
+<div class="sub">Section 1 — Standard UI glyphs (icons 1 to 18 of 35)</div>
+
+<div class="card"><div class="hd"><span class="num">1.</span> Gear</div>
+<div class="fn">Settings — TodayDosesScreen, ProfileScreen</div>
+<div class="line"><span class="lbl">Now:</span> 8-tooth cog from arcs that do not close symmetrically, so one flank is thinner.</div>
+<div class="line"><span class="lbl">Proposed:</span> exact 8-fold symmetry, teeth every 45 degrees, outer radius 8.6, tooth root 7.0, hub r2.8, rounded tooth caps.</div>
+<div class="warn">lopsided contour</div></div>
+
+<div class="card"><div class="hd"><span class="num">2.</span> Camera</div>
+<div class="fn">Change avatar — ProfileScreen</div>
+<div class="line"><span class="lbl">Now:</span> body corners 1, viewfinder bump reads as a step, lens r3.6 sits low.</div>
+<div class="line"><span class="lbl">Proposed:</span> body corners r2, bump narrowed to x7.5 to 16.5 with r1.2 shoulders so it reads as a prism, lens r3.4 centred.</div>
+<div class="warn ok">shape is right, smoothing only</div></div>
+
+<div class="card"><div class="hd"><span class="num">3.</span> Eye</div>
+<div class="fn">Password reveal — LoginScreen; ophthalmic route in DosageFormVisualizer</div>
+<div class="line"><span class="lbl">Now:</span> the two lids are not mirrors of each other, kink at the centre.</div>
+<div class="line"><span class="lbl">Proposed:</span> both lids as mirrored cubics about y12, pupil r3 unchanged.</div>
+<div class="warn">lids asymmetric</div></div>
+
+<div class="card"><div class="hd"><span class="num">4.</span> EyeOff</div>
+<div class="fn">Password hidden — LoginScreen</div>
+<div class="line"><span class="lbl">Proposed:</span> inherits the mirrored lids; slash shortened to 4.5 to 19.5 and set to exactly 45 degrees so its caps stay inside the almond.</div>
+<div class="warn">inherits icon 3</div></div>
+
+<div class="card"><div class="hd"><span class="num">5.</span> Clipboard</div>
+<div class="fn">Plans empty state (40dp); plans action — TodayDosesScreen</div>
+<div class="line"><span class="lbl">Now:</span> tab r1 and body r1.5, rules of unequal offset, bottom at y21.</div>
+<div class="line"><span class="lbl">Proposed:</span> tab r1, body r2, rules at equal start with the short one exactly 2 units shorter, bottom to y20.5.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">6.</span> Chart</div>
+<div class="fn">Adherence and stats — TodayDosesScreen</div>
+<div class="line"><span class="lbl">Now:</span> bars at x8, 12.5, 17 give a 4-unit left margin and a 7-unit right margin.</div>
+<div class="line"><span class="lbl">Proposed:</span> bars at x8, x12, x16 with even 4-unit pitch, axis x4 to 20.</div>
+<div class="warn">plot not centred</div></div>
+
+<div class="card"><div class="hd"><span class="num">7.</span> Chat</div>
+<div class="fn">Comment count (17dp); empty state (32dp) — CommunityScreen</div>
+<div class="line"><span class="lbl">Now:</span> bubble r1.5, tail is a straight notch with two sharp corners.</div>
+<div class="line"><span class="lbl">Proposed:</span> bubble r2, tail filleted where it meets the body, apex kept at (5.5, 20).</div>
+<div class="warn">sharp tail notch</div></div>
+
+<div class="card"><div class="hd"><span class="num">8.</span> ArrowOut</div>
+<div class="fn">UNUSED — no call site anywhere</div>
+<div class="line"><span class="lbl">Proposed:</span> rebalance shaft to 9,15 to 18,6; recommend deleting the val.</div>
+<div class="warn">dead glyph</div></div>
+
+<div class="card"><div class="hd"><span class="num">9.</span> ArrowLeft</div>
+<div class="fn">Back button, LTR — 10 screens</div>
+<div class="line"><span class="lbl">Proposed:</span> already clean; shaft to x4.5 to 19.5 and both head legs at exactly 45 degrees and equal length.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">10.</span> ArrowRight</div>
+<div class="fn">Back button, RTL — same 10 screens</div>
+<div class="line"><span class="lbl">Proposed:</span> mirror of the refined ArrowLeft about x12.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">11.</span> Thumb</div>
+<div class="fn">Up-vote and down-vote (rotated 180) — CommunityScreen</div>
+<div class="line"><span class="lbl">Now:</span> knuckle and wrist arcs use different radii, so the palm has a 0.3 skew. Thumbs-down is this glyph rotated.</div>
+<div class="line"><span class="lbl">Proposed:</span> matched r2 radii, palm line to y9.5, and a real separate ThumbDown val instead of a rotation.</div>
+<div class="warn">thumbs-down is a rotated thumbs-up</div></div>
+
+<div class="card"><div class="hd"><span class="num">12.</span> Bell</div>
+<div class="fn">UNUSED — reminders use DoseClock</div>
+<div class="line"><span class="lbl">Proposed:</span> fillet the two skirt corners so the bell has no sharp spikes; clapper to x10.5 to 13.5. Either wire it into the Reminders tab or delete.</div>
+<div class="warn">dead glyph</div></div>
+
+<div class="card"><div class="hd"><span class="num">13.</span> Search</div>
+<div class="fn">Search fields — Components, SearchScreen, CommunityScreen; bottom nav Medicines</div>
+<div class="line"><span class="lbl">Now:</span> lens is drawn with a near-zero closing arc, which can leave a hairline seam.</div>
+<div class="line"><span class="lbl">Proposed:</span> lens as two half-arcs, handle from 16.15,16.15 to 19.9,19.9 so its cap stays inside the grid.</div>
+<div class="warn">seam-prone closing arc</div></div>
+
+<div class="card"><div class="hd"><span class="num">14.</span> Calculator</div>
+<div class="fn">Dose calculator — DoseScreen, HomeScreen, ComponentGallery</div>
+<div class="line"><span class="lbl">Proposed:</span> corners r2, fold to a true 45 degrees, drop the redundant 1.8 argument.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">15.</span> Interactions</div>
+<div class="fn">Drug-interaction checker — HomeScreen, InteractionsScreen</div>
+<div class="line"><span class="lbl">Now:</span> two full circles overlap, so the lens is drawn twice at full weight.</div>
+<div class="line"><span class="lbl">Proposed:</span> keep the Venn reading, r5.6 with centres 9.4 and 14.6, right circle drawn as an arc stopping at the intersections.</div>
+<div class="warn">doubled stroke in the lens</div></div>
+
+<div class="card"><div class="hd"><span class="num">16.</span> PriceTag</div>
+<div class="fn">Offers screen; price chip (16dp)</div>
+<div class="line"><span class="lbl">Now:</span> body corner r2 against a r2.6 tip, hole dot off the 45-degree diagonal.</div>
+<div class="line"><span class="lbl">Proposed:</span> r2 body with r2.4 tip, hole dot to 8.6,8.6 so it sits on the diagonal.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">17.</span> Menu</div>
+<div class="fn">UNUSED</div>
+<div class="line"><span class="lbl">Proposed:</span> spacing is already even, no redraw needed; recommend deletion.</div>
+<div class="warn">dead glyph</div></div>
+
+<div class="card"><div class="hd"><span class="num">18.</span> Community</div>
+<div class="fn">Bottom nav Talk — Components</div>
+<div class="line"><span class="lbl">Now:</span> the back person is two thin slivers that read as stray lines at 24dp.</div>
+<div class="line"><span class="lbl">Proposed:</span> redraw as a proper half-head arc plus one shoulder arc; front person shoulders to r3.2 to match.</div>
+<div class="warn">back figure reads as slivers</div></div>
+
+</body></html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ypharma">
+  <rect width="512" height="512" rx="120" fill="#0B2545"/>
+  <g transform="translate(-10,10)" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+    <!-- y -->
+    <path d="M100 180 V260 A40 40 0 0 0 180 260 M180 180 V330 Q180 372 128 372"/>
+    <!-- o -->
+    <circle cx="262" cy="240" r="60"/>
+    <!-- u -->
+    <path d="M352 180 V260 A40 40 0 0 0 432 260 M432 180 V300"/>
+  </g>
+  <!-- mint bar -->
+  <rect x="195" y="326" width="226" height="12" rx="3" fill="#4ECBA5"/>
+</svg>

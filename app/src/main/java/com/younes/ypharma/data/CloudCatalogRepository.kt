@@ -1,0 +1,452 @@
+package com.younes.ypharma.data
+
+import com.younes.ypharma.BuildConfig
+import com.younes.ypharma.security.AntiScrapingGuard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
+
+sealed class Resource<out T> {
+    data object Loading : Resource<Nothing>()
+    data class Success<out T>(val data: T) : Resource<T>()
+    data class Error(val message: String, val isOffline: Boolean = false) : Resource<Nothing>()
+}
+
+data class EndpointConfig(
+    val id: String,
+    val name: String,
+    val baseUrl: String,
+    val anonKey: String
+)
+
+/**
+ * Sharded Complementary Databases Repository:
+ *
+ * Each database holds a disjoint subset of items (partitioned by catalog slice).
+ * - Database 1 (db1): "eda-drugs-b" (https://ymygbewxutoxxksdtxpo.supabase.co)
+ * - Database 2 (db2): (https://zzksryycvywtdduhbgwb.supabase.co)
+ *
+ * Operations:
+ * 1. Search queries are broadcasted to both shards in parallel.
+ * 2. Every item remembers its origin `sourceDb` ("db1" or "db2").
+ * 3. Detail queries for a package are dispatched directly to its home database shard.
+ * 4. Category totals sum the counts from both partitions.
+ */
+object CloudCatalogRepository {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .build()
+
+    val db1 = EndpointConfig(
+        id = "db1",
+        name = "EDA Shard 1 (eda-drugs-b)",
+        baseUrl = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/'),
+        anonKey = BuildConfig.SUPABASE_PRIMARY_ANON_KEY
+    )
+
+    val db2 = EndpointConfig(
+        id = "db2",
+        name = "EDA Shard 2",
+        baseUrl = BuildConfig.SUPABASE_SECONDARY_URL.trimEnd('/'),
+        anonKey = BuildConfig.SUPABASE_SECONDARY_ANON_KEY
+    )
+
+    val allShards = listOf(db1, db2)
+
+    val knownCategories = listOf(
+        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 6466, "pill"),
+        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 48999, "sparkles"),
+        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 1047, "shield"),
+        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 599, "dna")
+    )
+
+    /** F13: a category is a fixed enum on the server; anything else is a bug or an injection attempt. */
+    fun isKnownCategory(category: String): Boolean = knownCategories.any { it.id == category }
+
+    /** F13: every category that reaches a PostgREST filter is percent-encoded, never interpolated raw. */
+    private fun encodeCategory(category: String): String =
+        URLEncoder.encode(category, StandardCharsets.UTF_8.toString())
+
+    private fun newRequestBuilder(endpoint: EndpointConfig, path: String): Request.Builder {
+        val url = "${endpoint.baseUrl}/rest/v1/$path"
+        val builder = Request.Builder()
+            .url(url)
+            .addHeader("apikey", endpoint.anonKey)
+            .addHeader("Authorization", "Bearer ${endpoint.anonKey}")
+            .addHeader("Accept", "application/json")
+
+        AntiScrapingGuard.getClientSignatureHeaders().forEach { (k, v) ->
+            builder.addHeader(k, v)
+        }
+
+        return builder
+    }
+
+    private fun queryShardSearch(
+        endpoint: EndpointConfig,
+        queryParts: String
+    ): Result<List<SearchIdxRow>> = runCatching {
+        val request = newRequestBuilder(endpoint, "search_idx?$queryParts").get().build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("${endpoint.name} search failed (HTTP ${response.code}).")
+            }
+            val body = response.body?.string()
+                ?: throw IOException("${endpoint.name} returned an empty response.")
+            val rows = json.decodeFromString<List<SearchIdxRow>>(body)
+            // Tag each row with its home database shard.
+            rows.map { it.copy(sourceDb = endpoint.id) }
+        }
+    }
+
+    /**
+     * Searches both database shards concurrently and unifies their distinct items
+     */
+    suspend fun search(
+        query: String,
+        category: String? = null,
+        limit: Int = 25,
+        offset: Int = 0
+    ): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
+        val safeLimit = limit.coerceAtMost(AntiScrapingGuard.MAX_PAGE_SIZE)
+
+        val guardCheck = AntiScrapingGuard.validateRequest(safeLimit)
+        if (guardCheck.isFailure) {
+            return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
+        }
+
+        val q = query.trim()
+        if (q.length < 2 && category.isNullOrBlank()) {
+            return@withContext Resource.Success(emptyList())
+        }
+
+        // F13: reject an unknown category instead of sending it to the server.
+        if (!category.isNullOrBlank() && !isKnownCategory(category)) {
+            return@withContext Resource.Error("Unknown catalog category.")
+        }
+
+        val encodedQuery = URLEncoder.encode("*$q*", StandardCharsets.UTF_8.toString())
+        val filterParam = if (q.isNotEmpty()) {
+            "or=(trade_name_en.ilike.$encodedQuery,s_en.ilike.$encodedQuery,s_ar.ilike.$encodedQuery)"
+        } else ""
+
+        val categoryParam = if (!category.isNullOrBlank()) {
+            "category=eq.${encodeCategory(category)}"
+        } else ""
+
+        val queryParts = listOfNotNull(
+            filterParam.takeIf { it.isNotEmpty() },
+            categoryParam.takeIf { it.isNotEmpty() },
+            "order=row_no.asc",
+            "limit=$safeLimit",
+            "offset=$offset"
+        ).joinToString("&")
+
+        // Fan out search across shards. A failed shard must not look like a genuine empty result.
+        val deferred1 = async { queryShardSearch(db1, queryParts) }
+        val deferred2 = async { queryShardSearch(db2, queryParts) }
+
+        // Second pool: names that START with the query (so close matches are not cut off by row order)
+        val prefEnc = URLEncoder.encode("$q*", StandardCharsets.UTF_8.toString())
+        val prefParts = listOfNotNull(
+            if (q.isNotEmpty()) "trade_name_en=ilike.$prefEnc" else null,
+            categoryParam.takeIf { it.isNotEmpty() },
+            "order=row_no.asc", "limit=$safeLimit", "offset=$offset"
+        ).joinToString("&")
+        val p1 = async { if (q.isNotEmpty()) queryShardSearch(db1, prefParts) else Result.success(emptyList()) }
+        val p2 = async { if (q.isNotEmpty()) queryShardSearch(db2, prefParts) else Result.success(emptyList()) }
+
+        val result1 = deferred1.await()
+        val result2 = deferred2.await()
+        if (result1.isFailure || result2.isFailure) {
+            val reasons = listOfNotNull(result1.exceptionOrNull()?.message, result2.exceptionOrNull()?.message)
+            return@withContext Resource.Error(
+                reasons.joinToString(" ").ifBlank { "The medicine catalog is temporarily unavailable. Please retry." },
+                isOffline = reasons.any { it.contains("failed to connect", true) || it.contains("timeout", true) || it.contains("unable to resolve", true) }
+            )
+        }
+        val items1 = result1.getOrThrow()
+        val items2 = result2.getOrThrow()
+        // Prefix lookup improves ranking, but the main shard result above remains authoritative.
+        val pref = p1.await().getOrDefault(emptyList()) + p2.await().getOrDefault(emptyList())
+
+        val ql = q.lowercase()
+        fun score(n: String): Int {
+            val x = n.lowercase().trim()
+            return when {
+                x == ql -> 0
+                x.startsWith(ql) -> 1
+                x.split(' ', '-', '/', '(').any { it.startsWith(ql) } -> 2
+                x.contains(ql) -> 3
+                else -> 4
+            }
+        }
+        // Combine distinct items from both databases, best match first
+        val combined = (pref + items1 + items2).filter { it.tradeNameEn.isNotBlank() }
+            .distinctBy { "${it.sourceDb}-${it.category}-${it.rowNo}" }
+            .sortedWith(compareBy({ if (q.isEmpty()) 0 else score(it.tradeNameEn) }, { if (q.isEmpty()) 0 else it.tradeNameEn.length }))
+            .take(safeLimit)
+        Resource.Success(withShortForms(combined))
+    }
+
+    /** One batched read per shard and category of packages.dosage_form_short_*; rows keep null when it is empty. */
+    private suspend fun withShortForms(rows: List<SearchIdxRow>): List<SearchIdxRow> = withContext(Dispatchers.IO) {
+        if (rows.isEmpty()) return@withContext rows
+        val found = HashMap<String, Triple<String?, String?, String?>>()
+        val foundAr = HashMap<String, String>()
+        rows.groupBy { it.sourceDb to it.category }.map { (k, list) ->
+            async {
+                try {
+                    val ep = if (k.first == db1.id) db1 else db2
+                    val ids = list.joinToString(",") { it.rowNo.toString() }
+                    val req = newRequestBuilder(ep, "packages?category=eq.${encodeCategory(k.second)}&row_no=in.($ids)&select=row_no,trade_name_ar,dosage_form_short_ar,dosage_form_short_en,packs_price_en,packs_price_ar").get().build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                            for (i in 0 until arr.length()) {
+                                val o = arr.getJSONObject(i)
+                                val ar = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() && it != "null" }
+                                val en = o.optString("dosage_form_short_en").takeIf { it.isNotBlank() && it != "null" }
+                                // search_idx.price is a truncated packaging blob, never a reliable price;
+                                // the real price lives only in packages.packs_price_* (same source as the details page).
+                                val priceEn = o.optString("packs_price_en").takeIf { it.isNotBlank() && it != "null" }
+                                val priceAr = o.optString("packs_price_ar").takeIf { it.isNotBlank() && it != "null" }
+                                val price = extractOfficialPrice(priceEn) ?: extractOfficialPrice(priceAr)
+                                o.optString("trade_name_ar").takeIf { it.isNotBlank() && it != "null" }?.let { n ->
+                                    synchronized(foundAr) { foundAr["${k.first}-${k.second}-${o.optLong("row_no")}"] = n }
+                                }
+                                synchronized(found) { found["${k.first}-${k.second}-${o.optLong("row_no")}"] = Triple(ar, en, price) }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+        }.forEach { it.await() }
+        rows.map { r ->
+            found["${r.sourceDb}-${r.category}-${r.rowNo}"]?.let { (ar, en, price) ->
+                r.copy(shortFormAr = ar, shortFormEn = en, price = price, tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"])
+            } ?: r.copy(price = null)
+        }
+    }
+
+    private val priceLineRegex = Regex("^(?:\\d+\\s*[-–.)]\\s*)?[-•–]?\\s*(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE)
+    private val priceExtractRegex = Regex(
+        "^(?:\\d+\\s*[-–.)]\\s*)?[-•–]?\\s*(?:price|السعر)\\s*[:：]\\s*[^0-9]*([0-9]+(?:[.,][0-9]+)?)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** First official price in a packs_price blob, as a plain number string (e.g. "2960.00"); null when the data has none. */
+    internal fun extractOfficialPrice(blob: String?): String? {
+        if (blob.isNullOrBlank()) return null
+        val line = blob.lineSequence().map { it.trim().trimStart('•', '-', ' ').trim() }
+            .firstOrNull { priceLineRegex.containsMatchIn(it) } ?: return null
+        return priceExtractRegex.find(line)?.groupValues?.get(1)
+    }
+
+    /**
+     * Sum counts from all database partitions
+     */
+    suspend fun fetchCategoryCount(category: String): Long = withContext(Dispatchers.IO) {
+        if (!isKnownCategory(category)) return@withContext 0L
+        var total = 0L
+        for (shard in allShards) {
+            try {
+                val path = "search_idx?category=eq.${encodeCategory(category)}&limit=1"
+                val request = newRequestBuilder(shard, path)
+                    .addHeader("Prefer", "count=exact")
+                    .addHeader("Range", "0-0")
+                    .get()
+                    .build()
+
+                httpClient.newCall(request).execute().use { response ->
+                    val contentRange = response.header("Content-Range")
+                    if (!contentRange.isNullOrBlank() && contentRange.contains("/")) {
+                        val countStr = contentRange.substringAfterLast("/")
+                        val c = countStr.toLongOrNull() ?: 0L
+                        total += c
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        if (total > 0) total else knownCategories.firstOrNull { it.id == category }?.count ?: 0L
+    }
+
+    /**
+     * Fetches package details directly from the item's home shard, or falls back to searching both.
+     *
+     * F1: the row is returned with its real `ingredient_ids` (packages.ingredient_ids, bigint[]).
+     * The query has no explicit `select`, so the column arrives with the rest of the row as soon as
+     * the cloud schema has it; when it is absent the field stays null and callers must treat the
+     * interaction check as unavailable instead of substituting row_no.
+     */
+    suspend fun fetchPackageDetail(
+        category: String,
+        rowNo: Long,
+        preferredSourceDb: String? = null
+    ): Resource<PackageDetail> = withContext(Dispatchers.IO) {
+        val guardCheck = AntiScrapingGuard.validateRequest(1)
+        if (guardCheck.isFailure) {
+            return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
+        }
+
+        // F13: never build a filter from an unvalidated category.
+        if (!isKnownCategory(category)) {
+            return@withContext Resource.Error("Unknown catalog category.")
+        }
+
+        // Determine order of shards: check home shard first if known
+        val targetShards = if (preferredSourceDb != null) {
+            allShards.sortedByDescending { it.id == preferredSourceDb }
+        } else {
+            allShards
+        }
+
+        var lastError: String? = null
+        var isOffline = false
+
+        for (shard in targetShards) {
+            try {
+                val path = "packages?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&limit=1"
+                val request = newRequestBuilder(shard, path).get().build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string().orEmpty()
+                        val items = json.decodeFromString<List<PackageDetail>>(body)
+                        val item = items.firstOrNull()
+                        if (item != null) {
+                            return@withContext Resource.Success(item.copy(sourceDb = shard.id))
+                        }
+                    } else {
+                        lastError = "${shard.name}: HTTP ${response.code}"
+                    }
+                }
+            } catch (e: IOException) {
+                isOffline = true
+                lastError = "${shard.name}: Offline/timeout."
+            } catch (e: Exception) {
+                lastError = "${shard.name}: ${e.localizedMessage}"
+            }
+        }
+
+        Resource.Error(lastError ?: "Product record not found in registered shards.", isOffline = isOffline)
+    }
+
+    data class StorageHit(val name: String, val nameAr: String?, val storageEn: String?, val storageAr: String?, val key: String)
+
+    /** Storage conditions from packages.storage_shelf_life_*; optional filter keywords match the English text. */
+    suspend fun searchStorage(query: String, patterns: List<String>, limit: Int = 30): List<StorageHit> = withContext(Dispatchers.IO) {
+        // F12: this path used to bypass the guard entirely.
+        val guardCheck = AntiScrapingGuard.validateBulkRequest(limit)
+        if (guardCheck.isFailure) return@withContext emptyList()
+
+        val q = query.trim()
+        val parts = ArrayList<String>()
+        parts += "select=category,row_no,trade_name_en,trade_name_ar,storage_shelf_life_en,storage_shelf_life_ar"
+        parts += "storage_shelf_life_en=not.is.null"
+        if (q.length >= 2) parts += "trade_name_en=ilike." + URLEncoder.encode("$q*", StandardCharsets.UTF_8.toString())
+        if (patterns.isNotEmpty()) parts += "or=(" + patterns.joinToString(",") { "storage_shelf_life_en.ilike." + URLEncoder.encode("*$it*", StandardCharsets.UTF_8.toString()) } + ")"
+        parts += "order=row_no.asc"
+        parts += "limit=$limit"
+        val qs = parts.joinToString("&")
+        val out = ArrayList<StorageHit>()
+        for (shard in allShards) {
+            try {
+                val req = newRequestBuilder(shard, "packages?$qs").get().build()
+                httpClient.newCall(req).execute().use { r ->
+                    if (r.isSuccessful) {
+                        val arr = org.json.JSONArray(r.body?.string().orEmpty())
+                        for (i in 0 until arr.length()) {
+                            val o = arr.getJSONObject(i)
+                            fun sv(k: String) = if (o.isNull(k)) null else o.getString(k).trim().ifBlank { null }
+                            out += StorageHit(sv("trade_name_en") ?: continue, sv("trade_name_ar"), sv("storage_shelf_life_en"), sv("storage_shelf_life_ar"), "${shard.id}-${o.optString("category")}-${o.optLong("row_no")}")
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        out.distinctBy { it.key }.take(limit)
+    }
+
+    data class LasaCand(val name: String, val nameAr: String?, val ingredient: String?, val key: String)
+
+    /** Candidate drug names starting with the same letters (human medicines only); similarity is scored on the device. */
+    suspend fun lasaCandidates(prefix: String, limit: Int = 600): List<LasaCand> = withContext(Dispatchers.IO) {
+        val p = prefix.trim()
+        if (p.length < 2) return@withContext emptyList()
+        // F12: this path used to bypass the guard entirely.
+        val guardCheck = AntiScrapingGuard.validateBulkRequest(limit)
+        if (guardCheck.isFailure) return@withContext emptyList()
+
+        val enc = URLEncoder.encode("$p*", StandardCharsets.UTF_8.toString())
+        val qs = "select=category,row_no,trade_name_en,trade_name_ar,active_ingredient_en&category=eq.drugs&trade_name_en=ilike.$enc&order=row_no.asc&limit=$limit"
+        val out = ArrayList<LasaCand>()
+        for (shard in allShards) {
+            try {
+                val req = newRequestBuilder(shard, "packages?$qs").get().build()
+                httpClient.newCall(req).execute().use { r ->
+                    if (r.isSuccessful) {
+                        val arr = org.json.JSONArray(r.body?.string().orEmpty())
+                        for (i in 0 until arr.length()) {
+                            val o = arr.getJSONObject(i)
+                            fun sv(k: String) = if (o.isNull(k)) null else o.getString(k).trim().ifBlank { null }
+                            out += LasaCand(sv("trade_name_en") ?: continue, sv("trade_name_ar"), sv("active_ingredient_en"), "${shard.id}-${o.optLong("row_no")}")
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        out
+    }
+
+    /** Every product name (English and Arabic) from both shards, paged, for the on-device suggestion list. */
+    suspend fun fetchAllNames(): List<NameIndex.Entry> = withContext(Dispatchers.IO) {
+        val out = ArrayList<NameIndex.Entry>(70000)
+        for (shard in allShards) {
+            var offset = 0
+            while (true) {
+                // F12: the name-index pager used to bypass the guard entirely; each page is now
+                // charged to the documented bulk budget.
+                val guardCheck = AntiScrapingGuard.validateBulkRequest(1000)
+                if (guardCheck.isFailure) {
+                    throw IOException(guardCheck.exceptionOrNull()?.message ?: "name list page throttled")
+                }
+                var page: org.json.JSONArray? = null
+                for (attempt in 0 until 3) {
+                    try {
+                        val req = newRequestBuilder(shard, "packages?select=category,row_no,trade_name_en,trade_name_ar&order=category,row_no&limit=1000&offset=$offset").get().build()
+                        httpClient.newCall(req).execute().use { r -> if (r.isSuccessful) page = org.json.JSONArray(r.body?.string().orEmpty()) }
+                    } catch (_: Exception) {}
+                    if (page != null) break
+                    kotlinx.coroutines.delay(1000)
+                }
+                val arr = page ?: throw java.io.IOException("name list page failed")
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val en = if (o.isNull("trade_name_en")) "" else o.getString("trade_name_en").trim()
+                    if (en.isEmpty()) continue
+                    val ar = if (o.isNull("trade_name_ar")) null else o.getString("trade_name_ar").trim().ifBlank { null }
+                    out += NameIndex.Entry(en, ar, o.optString("category"), o.optLong("row_no"), shard.id)
+                }
+                if (arr.length() < 1000) break
+                offset += 1000
+                kotlinx.coroutines.delay(150)
+            }
+        }
+        out
+    }
+}

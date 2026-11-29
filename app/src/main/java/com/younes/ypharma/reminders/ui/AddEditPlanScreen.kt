@@ -1,0 +1,754 @@
+package com.younes.ypharma.reminders.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.R
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.reminders.data.*
+import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun AddEditPlanScreen(
+    arabic: Boolean = false,
+    // Non-null means edit an existing plan (loaded from Room on first composition).
+    editingPlanId: Long? = null,
+    // F1: real DDInter ingredient ids of the chosen package (never the cloud row_no).
+    initialIngredientIds: List<Long>? = null,
+    initialDrugName: String? = null,
+    onBack: () -> Unit = {},
+    onPlanSaved: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val repository = remember { RemindersRepository.getInstance(context) }
+    val scope = rememberCoroutineScope()
+    val isEditing = editingPlanId != null && editingPlanId > 0L
+
+    var customName by remember { mutableStateOf(initialDrugName ?: "") }
+    var selectedIngredientIds by remember { mutableStateOf(initialIngredientIds) }
+    var strengthText by remember { mutableStateOf("") }
+    var selectedForm by remember { mutableStateOf(DosageForm.TABLET) }
+    var doseAmount by remember { mutableStateOf("1.0") }
+    var doseUnit by remember { mutableStateOf(if (arabic) "قرص" else "Tablet") }
+    var mealInstruction by remember { mutableStateOf(MealInstruction.IRRELEVANT) }
+    var scheduleType by remember { mutableStateOf(ScheduleType.FIXED_TIMES) }
+
+    // Times for fixed schedule
+    var scheduledTimes by remember { mutableStateOf(listOf("08:00", "20:00")) }
+    var intervalHours by remember { mutableStateOf("8") }
+    var weekdaysMask by remember { mutableStateOf(127) } // All days by default (binary 1111111)
+
+    // Stock tracking
+    var enableStock by remember { mutableStateOf(false) }
+    var remainingStock by remember { mutableStateOf("20") }
+    var refillThreshold by remember { mutableStateOf("5") }
+
+    // Preserve identity / metadata when editing so we do not reset startDate or createdAt.
+    var loadedStartDate by remember { mutableStateOf(System.currentTimeMillis()) }
+    var loadedCreatedAt by remember { mutableStateOf(System.currentTimeMillis()) }
+    var loadedIsActive by remember { mutableStateOf(true) }
+    var loadedProfileId by remember { mutableStateOf(1L) }
+    var loadedNotes by remember { mutableStateOf<String?>(null) }
+    var loadedEndDate by remember { mutableStateOf<Long?>(null) }
+    var loadedDurationDays by remember { mutableStateOf<Int?>(null) }
+    var planLoaded by remember { mutableStateOf(!isEditing) }
+
+    // Search autocomplete (cloud catalog only — offline Db removed)
+    var isSearching by remember { mutableStateOf(false) }
+    var cloudHits by remember { mutableStateOf<List<com.younes.ypharma.data.SearchIdxRow>>(emptyList()) }
+    var resolvingHit by remember { mutableStateOf(false) }
+
+    // DDInter Drug-Drug interaction warnings. F1: a failed check is a state of its own, not an empty list.
+    var interactionCheck by remember { mutableStateOf<InteractionCheck?>(null) }
+
+    // Load existing plan when editing.
+    LaunchedEffect(editingPlanId) {
+        val id = editingPlanId ?: return@LaunchedEffect
+        if (id <= 0L) return@LaunchedEffect
+        val details = withContext(Dispatchers.IO) { repository.getPlanWithDetails(id) }
+        if (details != null) {
+            val plan = details.plan
+            customName = plan.customName
+            selectedIngredientIds = plan.ingredientIds
+            strengthText = plan.strengthText.orEmpty()
+            selectedForm = plan.form
+            doseAmount = plan.doseAmount.toString()
+            doseUnit = plan.doseUnit
+            mealInstruction = plan.instructions
+            scheduleType = plan.scheduleType
+            scheduledTimes = details.times.map { it.timeOfDay }.ifEmpty { listOf("08:00", "20:00") }
+            intervalHours = (plan.intervalHours ?: 8).toString()
+            weekdaysMask = plan.weekdaysMask ?: 127
+            loadedStartDate = plan.startDate
+            loadedCreatedAt = plan.createdAt
+            loadedIsActive = plan.isActive
+            loadedProfileId = plan.profileId
+            loadedNotes = plan.notes
+            loadedEndDate = plan.endDate
+            loadedDurationDays = plan.durationDays
+            val stock = details.stock
+            if (stock != null) {
+                enableStock = true
+                remainingStock = stock.remainingUnits.toString()
+                refillThreshold = stock.refillThreshold.toString()
+            }
+            planLoaded = true
+        } else {
+            planLoaded = true
+        }
+    }
+
+    // Auto check interactions when drug is selected
+    LaunchedEffect(selectedIngredientIds) {
+        interactionCheck = if (selectedIngredientIds != null) {
+            repository.checkPotentialInteractions(selectedIngredientIds)
+        } else {
+            null
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(YpColor.Surface)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(YpColor.Surface)
+                            .clickable { onBack() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(if (isEditing) R.string.title_edit_plan else R.string.title_add_plan),
+                        style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YpColor.Navy
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(YpColor.Bg)
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. NON-NEGOTIABLE MEDICAL DISCLAIMER BANNER
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(YpColor.GoldTint)
+                    .border(1.dp, YpColor.Gold, RoundedCornerShape(12.dp))
+                    .padding(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.WarningTriangle, 20.dp, androidx.compose.ui.graphics.Color(0xFFD98A00))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.medical_disclaimer_title),
+                            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = YpColor.GoldText
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.medical_disclaimer),
+                            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+
+                            fontSize = 11.sp,
+                            color = YpColor.GoldText,
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+            }
+
+            // 2. MEDICINE NAME & SEARCH FROM CORE DB
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.label_medicine_name),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = YpColor.Navy
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = customName,
+                        onValueChange = { query ->
+                            customName = query
+                            selectedIngredientIds = null
+                            if (query.trim().length >= 2) {
+                                scope.launch {
+                                    kotlinx.coroutines.delay(250)
+                                    if (query != customName) return@launch
+                                    val res = try {
+                                        com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
+                                    } catch (_: Exception) { null }
+                                    val hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
+                                    cloudHits = hits
+                                    isSearching = hits.isNotEmpty()
+                                }
+                            } else {
+                                cloudHits = emptyList()
+                                isSearching = false
+                            }
+                        },
+                        placeholder = { Text(stringResource(R.string.hint_search_medicine), fontSize = 13.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        singleLine = true
+                    )
+
+                    // Autocomplete drop results from Core DB
+                    if (isSearching && cloudHits.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(YpColor.Surface)
+                                .padding(4.dp)
+                        ) {
+                            cloudHits.forEach { hit ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            customName = if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn
+                                            isSearching = false
+                                            cloudHits = emptyList()
+                                            // Resolve real DDInter ingredient ids from the package row
+                                            // (search_idx does not carry ingredient_ids).
+                                            scope.launch {
+                                                resolvingHit = true
+                                                try {
+                                                    val res = CloudCatalogRepository.fetchPackageDetail(
+                                                        category = hit.category,
+                                                        rowNo = hit.rowNo,
+                                                        preferredSourceDb = hit.sourceDb
+                                                    )
+                                                    if (res is Resource.Success) {
+                                                        selectedIngredientIds = res.data.ingredientIds
+                                                        if (strengthText.isBlank()) {
+                                                            val s = if (arabic) res.data.nameStrengthAr else res.data.nameStrengthEn
+                                                            if (!s.isNullOrBlank()) strengthText = s.trim()
+                                                        }
+                                                    } else {
+                                                        selectedIngredientIds = null
+                                                    }
+                                                } catch (_: Exception) {
+                                                    selectedIngredientIds = null
+                                                } finally {
+                                                    resolvingHit = false
+                                                }
+                                            }
+                                        }
+                                        .padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Pill, 16.dp, androidx.compose.ui.graphics.Color.Unspecified)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Column {
+                                        Text(if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy)
+                                        Text(
+                                            if (arabic) hit.sAr?.lineSequence()?.map { it.trim() }?.firstOrNull { l -> l.any { it in '\u0600'..'\u06FF' } } ?: ""
+                                            else hit.subtitle ?: hit.sEn ?: "",
+                                            fontSize = 10.sp, color = YpColor.TextMuted
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.label_strength),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = YpColor.Navy
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = strengthText,
+                        onValueChange = { strengthText = it },
+                        placeholder = { Text(stringResource(R.string.hint_strength), fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        singleLine = true
+                    )
+                }
+            }
+
+            // 3. DDInter DRUG-DRUG INTERACTION WARNING (IF FOUND)
+            val foundInteractions = (interactionCheck as? InteractionCheck.Ok)?.rows.orEmpty()
+            if (foundInteractions.isNotEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFEF4444)))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.WarningTriangle, 20.dp, androidx.compose.ui.graphics.Color(0xFFD98A00))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.ddinter_warning_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = Color(0xFF991B1B)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.ddinter_source_tag),
+                            fontSize = 10.sp,
+                            color = Color(0xFFB91C1C),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        foundInteractions.forEach { interaction ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(YpColor.Surface)
+                                    .padding(10.dp)
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${interaction.ingredientA} ↔ ${interaction.ingredientB}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = YpColor.Navy
+                                        )
+                                        Text(
+                                            text = interaction.severity.uppercase(),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp,
+                                            color = Color(0xFFDC2626)
+                                        )
+                                    }
+                                    if (interaction.notice.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = interaction.notice,
+                                            fontSize = 11.sp,
+                                            color = YpColor.TextMuted,
+                                            lineHeight = 15.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3b. F1: the check itself failed - say so instead of showing nothing.
+            val failedCheck = interactionCheck as? InteractionCheck.Failed
+            if (failedCheck != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = YpColor.GoldTint),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(YpColor.Gold))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.WarningTriangle, 20.dp, androidx.compose.ui.graphics.Color(0xFFD98A00))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (arabic) "تعذر فحص التداخلات الدوائية" else "Interaction check unavailable",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = YpColor.GoldText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (arabic) "لم يتم التحقق من تداخلات هذا الدواء مع أدويتك الحالية. راجع الصيدلي قبل الاستخدام."
+                            else "This medicine was not checked against your current medicines. Ask your pharmacist before use.",
+                            fontSize = 11.sp,
+                            color = YpColor.GoldText,
+                            lineHeight = 15.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = failedCheck.reason,
+                            fontSize = 10.sp,
+                            color = YpColor.TextMuted
+                        )
+                    }
+                }
+            }
+
+            // 4. DOSAGE FORM & INSTRUCTIONS
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.label_dosage_form),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = YpColor.Navy
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Form Chips
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DosageForm.values().forEach { form ->
+                            val isSelected = selectedForm == form
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) YpColor.Mint else YpColor.Surface)
+                                    .clickable { selectedForm = form }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = form.label(arabic),
+                                    color = if (isSelected) Color.White else YpColor.Navy,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Dose Amount & Unit Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.label_dose_amount), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedTextField(
+                                value = doseAmount,
+                                onValueChange = { doseAmount = it },
+                                shape = RoundedCornerShape(10.dp),
+                                singleLine = true
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.label_dose_unit), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedTextField(
+                                value = doseUnit,
+                                onValueChange = { doseUnit = it },
+                                shape = RoundedCornerShape(10.dp),
+                                singleLine = true
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Meal Instructions
+                    Text(
+                        text = stringResource(R.string.label_instructions),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = YpColor.Navy
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            MealInstruction.BEFORE_MEAL to stringResource(R.string.instruction_before_meal),
+                            MealInstruction.AFTER_MEAL to stringResource(R.string.instruction_after_meal),
+                            MealInstruction.WITH_MEAL to stringResource(R.string.instruction_with_meal),
+                            MealInstruction.IRRELEVANT to stringResource(R.string.instruction_irrelevant)
+                        ).chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { (inst, label) ->
+                            val active = mealInstruction == inst
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (active) YpColor.NavyFill else YpColor.Surface)
+                                    .border(1.dp, YpColor.BorderStrong, RoundedCornerShape(10.dp))
+                                    .clickable { mealInstruction = inst }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    color = if (active) Color.White else YpColor.Navy,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        } } }
+                    }
+                }
+            }
+
+            // 5. SCHEDULE TYPE & TIMES
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.label_schedule_type),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = YpColor.Navy
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            ScheduleType.FIXED_TIMES to (if (arabic) "يومياً" else "Daily"),
+                            ScheduleType.EVERY_N_HOURS to (if (arabic) "كل X ساعة" else "Every N h"),
+                            ScheduleType.SPECIFIC_WEEKDAYS to (if (arabic) "أيام محددة" else "Weekdays"),
+                            ScheduleType.AS_NEEDED to (if (arabic) "عند اللزوم" else "PRN")
+                        ).forEach { (st, label) ->
+                            val active = scheduleType == st
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) YpColor.Mint else YpColor.Surface)
+                                    .clickable { scheduleType = st }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    color = if (active) Color.White else YpColor.Navy,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Detailed schedule config based on type
+                    when (scheduleType) {
+                        ScheduleType.FIXED_TIMES -> {
+                            Text(if (arabic) "مواعيد الجرعات (HH:mm)" else "Dose Times (HH:mm)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                scheduledTimes.forEachIndexed { index, timeStr ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(YpColor.MintTint)
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(timeStr, color = YpColor.MintDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        ScheduleType.EVERY_N_HOURS -> {
+                            Text(stringResource(R.string.label_interval_hours), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedTextField(
+                                value = intervalHours,
+                                onValueChange = { intervalHours = it },
+                                shape = RoundedCornerShape(10.dp),
+                                singleLine = true
+                            )
+                        }
+                        ScheduleType.SPECIFIC_WEEKDAYS -> {
+                            Text(if (arabic) "أيام الأسبوع النشطة" else "Active Days of Week", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(if (arabic) "السبت · الأحد · الإثنين · الثلاثاء · الأربعاء · الخميس · الجمعة" else "Mon, Tue, Wed, Thu, Fri, Sat, Sun", fontSize = 11.sp, color = YpColor.TextMuted)
+                        }
+                        ScheduleType.AS_NEEDED -> {
+                            Text(
+                                text = if (arabic) "تُسجل الجرعة يدوياً فور أخذها ولا تُجدول مواعيد تنبيه مسبقة."
+                                else "Doses are logged manually when taken with no pre-scheduled alarms.",
+                                fontSize = 11.sp,
+                                color = YpColor.TextMuted
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. STOCK TRACKER TOGGLE
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(stringResource(R.string.label_stock_tracking), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = YpColor.Navy)
+                            Text(stringResource(R.string.channel_refill_desc), fontSize = 11.sp, color = YpColor.TextMuted)
+                        }
+                        Switch(
+                            checked = enableStock,
+                            onCheckedChange = { enableStock = it },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = YpColor.Mint)
+                        )
+                    }
+
+                    if (enableStock) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.label_remaining_stock), fontSize = 11.sp)
+                                OutlinedTextField(value = remainingStock, onValueChange = { remainingStock = it }, singleLine = true)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.label_refill_threshold), fontSize = 11.sp)
+                                OutlinedTextField(value = refillThreshold, onValueChange = { refillThreshold = it }, singleLine = true)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. SAVE BUTTON
+            Button(
+                onClick = {
+                    if (customName.isBlank()) return@Button
+                    if (isEditing && !planLoaded) return@Button
+                    scope.launch {
+                        val amount = doseAmount.toDoubleOrNull() ?: 1.0
+                        val interval = intervalHours.toIntOrNull() ?: 8
+                        val plan = MedicationPlan(
+                            id = editingPlanId?.takeIf { it > 0L } ?: 0L,
+                            ingredientIds = selectedIngredientIds,
+                            customName = customName.trim(),
+                            strengthText = strengthText.takeIf { it.isNotBlank() },
+                            form = selectedForm,
+                            doseAmount = amount,
+                            doseUnit = doseUnit.trim(),
+                            instructions = mealInstruction,
+                            startDate = if (isEditing) loadedStartDate else System.currentTimeMillis(),
+                            endDate = loadedEndDate,
+                            durationDays = loadedDurationDays,
+                            scheduleType = scheduleType,
+                            intervalHours = interval,
+                            weekdaysMask = weekdaysMask,
+                            notes = loadedNotes,
+                            profileId = loadedProfileId,
+                            isActive = loadedIsActive,
+                            createdAt = if (isEditing) loadedCreatedAt else System.currentTimeMillis()
+                        )
+
+                        val stock = if (enableStock) {
+                            StockTracker(
+                                planId = plan.id,
+                                remainingUnits = remainingStock.toDoubleOrNull() ?: 20.0,
+                                refillThreshold = refillThreshold.toDoubleOrNull() ?: 5.0,
+                                unitName = doseUnit.trim()
+                            )
+                        } else null
+
+                        val planId = repository.savePlan(plan, scheduledTimes, stock)
+
+                        // Schedule the alarms for the (re)generated window
+                        val now = System.currentTimeMillis()
+                        val twoDaysAhead = now + (48 * 3600000L)
+                        val db = RemindersDatabase.getInstance(context)
+                        val upcoming = db.doseEventDao().getEventsBetweenDirect(now, twoDaysAhead)
+                        for (item in upcoming) {
+                            if (item.event.planId == planId && item.event.effectiveAt() > now) {
+                                com.younes.ypharma.reminders.alarm.AlarmScheduler.scheduleDoseAlarm(
+                                    context, item.event.id, item.event.effectiveAt()
+                                )
+                            }
+                        }
+
+                        onPlanSaved()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+            ) {
+                Text(
+                    text = stringResource(R.string.btn_save),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}

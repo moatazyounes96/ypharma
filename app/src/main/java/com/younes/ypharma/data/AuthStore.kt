@@ -1,0 +1,223 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.younes.ypharma.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/**
+ * Real accounts through the project's Supabase Auth (the same identity system the community API and the
+ * admin portal already validate). Passwords never touch the device store; only the session tokens do.
+ * A professional role chosen at sign-up is only a REQUEST (stored as metadata); the verified role is set
+ * server-side by an admin, so isVerified() reflects user.app_metadata and never the client's own wish.
+ *
+ * The access and refresh tokens are held in a Keystore-encrypted store (SecureStore); the remaining
+ * fields are not secrets and stay in plain preferences.
+ */
+object AuthStore {
+    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT }
+
+    /** Transport seam so tests can run without a network. */
+    interface Backend {
+        /** returns HTTP status and JSON body */
+        fun post(path: String, json: JSONObject, bearer: String? = null): Pair<Int, JSONObject>
+    }
+
+    private val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+
+    var backend: Backend = object : Backend {
+        override fun post(path: String, json: JSONObject, bearer: String?): Pair<Int, JSONObject> {
+            val req = Request.Builder().url(BuildConfig.AUTH_URL + path)
+                .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                .header("Authorization", "Bearer " + (bearer ?: BuildConfig.AUTH_PUBLISHABLE_KEY))
+                .post(json.toString().toRequestBody("application/json".toMediaType())).build()
+            client.newCall(req).execute().use { r ->
+                val txt = r.body?.string().orEmpty()
+                val obj = try { JSONObject(if (txt.isBlank()) "{}" else txt) } catch (e: Exception) { JSONObject() }
+                return r.code to obj
+            }
+        }
+    }
+
+    private const val PREFS = "yp_auth"
+    private lateinit var prefs: SharedPreferences
+    private lateinit var tokens: SecureStore
+    fun init(context: Context) {
+        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        tokens = SecureStore(context, PREFS)
+    }
+    private fun ready() = ::prefs.isInitialized && ::tokens.isInitialized
+
+    fun normalize(id: String): String = id.trim().lowercase()
+
+    fun idError(id: String): Result? {
+        val n = normalize(id)
+        if (n.isEmpty()) return Result.EMPTY_ID
+        return if (Regex("^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$").matches(n)) null else Result.BAD_ID
+    }
+
+    fun passwordOk(p: String) = p.length >= 8 && p.any { it.isDigit() } && p.any { it.isLetter() }
+
+    /** Signed-in email, or null. */
+    val signedInId: String? get() = if (ready() && tokens.getString("access") != null) prefs.getString("email", null) else null
+    val accessToken: String? get() = if (ready()) tokens.getString("access") else null
+    fun requestedRole(): String = if (ready()) prefs.getString("role", "patient") ?: "patient" else "patient"
+
+    /**
+     * F8: this used to be `= false`, hardcoded, while the profile and settings screens drew a
+     * "verified" badge from it. It now reports what the server actually put in user.app_metadata
+     * (captured at sign-in / refresh). An account the server has not marked verified is not verified,
+     * and a signed-out device is not verified either.
+     */
+    fun isVerified(): Boolean = ready() && signedInId != null && prefs.getBoolean("verified", false)
+
+    /** The server's own claim, from user.app_metadata (verified flag or a verified/admin role). */
+    private fun verifiedFrom(body: JSONObject): Boolean {
+        val meta = body.optJSONObject("user")?.optJSONObject("app_metadata") ?: return false
+        if (meta.optBoolean("verified", false)) return true
+        val role = meta.optString("role").lowercase()
+        return role == "verified" || role == "admin"
+    }
+
+    private fun saveNames(ar: String?, en: String?) {
+        if (!ready()) return
+        prefs.edit().putString("name_ar", ar.orEmpty()).putString("name_en", en.orEmpty()).apply()
+    }
+    /** Name in the app language, falling back to the other one when empty; null if neither is stored. */
+    fun displayName(arabic: Boolean): String? {
+        if (!ready()) return null
+        val ar = prefs.getString("name_ar", "").orEmpty(); val en = prefs.getString("name_en", "").orEmpty()
+        return (if (arabic) ar.ifBlank { en } else en.ifBlank { ar }).ifBlank { null }
+    }
+    private fun saveSession(email: String, body: JSONObject, role: String?) {
+        if (!ready()) return
+        tokens.putString("access", body.optString("access_token"))
+        tokens.putString("refresh", body.optString("refresh_token"))
+        prefs.edit().putString("email", email).apply()
+        if (role != null) prefs.edit().putString("role", role).apply()
+        // F8: the verification state comes from the server's app_metadata, never from the client.
+        prefs.edit().putBoolean("verified", verifiedFrom(body)).apply()
+    }
+
+    /**
+     * F8: this used to collapse every 400/401/422 into WRONG_PASSWORD, so a validation error, an
+     * expired session and a wrong password all told the user "wrong password". Each condition is
+     * now mapped to its own result, and NOT_FOUND is actually reachable.
+     */
+    private fun mapError(code: Int, body: JSONObject): Result {
+        val errorCode = body.optString("error_code").lowercase()
+        val msg = (body.optString("msg") + " " + body.optString("error_description") + " " + errorCode + " " + body.optString("message")).lowercase()
+        return when {
+            code == 429 || "rate" in msg && "limit" in msg -> Result.RATE_LIMIT
+            "not confirmed" in msg || "email_not_confirmed" in msg -> Result.UNCONFIRMED
+            "already" in msg || "user_already_exists" in msg -> Result.EXISTS
+            "weak" in msg || "password" in msg && "should be" in msg -> Result.SHORT_PASSWORD
+            // Only a real credential rejection is a wrong password.
+            errorCode == "invalid_credentials" || "invalid_credentials" in msg || "invalid login credentials" in msg -> Result.WRONG_PASSWORD
+            errorCode == "user_not_found" || "user not found" in msg || "no user" in msg -> Result.NOT_FOUND
+            code == 422 -> Result.VALIDATION
+            code == 401 -> Result.SESSION_EXPIRED
+            code == 400 -> Result.VALIDATION
+            else -> Result.NETWORK
+        }
+    }
+
+    suspend fun register(id: String, password: String, confirm: String, role: String, extra: Map<String, String> = emptyMap()): Result {
+        idError(id)?.let { return it }
+        if (!passwordOk(password)) return Result.SHORT_PASSWORD
+        if (password != confirm) return Result.MISMATCH
+        val email = normalize(id)
+        return try {
+            withContext(Dispatchers.IO) {
+                val data = JSONObject().put("requested_role", role)
+                extra.forEach { (k, v) -> if (v.isNotEmpty()) data.put(k, v) }
+                val (code, body) = backend.post("/auth/v1/signup", JSONObject().put("email", email).put("password", password).put("data", data))
+                if (code in 200..299) {
+                    // Existing confirmed address: Supabase answers 200 with an empty identities list.
+                    val ids = body.optJSONArray("identities") ?: body.optJSONObject("user")?.optJSONArray("identities")
+                    if (ids != null && ids.length() == 0) return@withContext Result.EXISTS
+                    if (body.optString("access_token").isNotEmpty()) { saveSession(email, body, role); saveNames(extra["name_ar"], extra["name_en"]); Result.OK }
+                    else Result.CONFIRM_EMAIL
+                } else mapError(code, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    suspend fun login(id: String, password: String): Result {
+        idError(id)?.let { return it }
+        if (password.isEmpty()) return Result.SHORT_PASSWORD
+        val email = normalize(id)
+        return try {
+            withContext(Dispatchers.IO) {
+                val (code, body) = backend.post("/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password))
+                if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
+                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
+                    saveSession(email, body, role)
+                    val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
+                    saveNames(um?.optString("name_ar"), um?.optString("name_en")); Result.OK
+                } else mapError(code, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    val refreshToken: String? get() = if (ready()) tokens.getString("refresh") else null
+
+    /** Exchange a stored refresh token for a fresh session (biometric quick sign-in). */
+    suspend fun loginWithRefresh(email: String, refresh: String): Result {
+        return try {
+            withContext(Dispatchers.IO) {
+                val (code, body) = backend.post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh))
+                if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
+                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
+                    saveSession(email, body, role); Result.OK
+                } else mapError(code, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Silent refresh of an expired access token using the stored refresh token. */
+    suspend fun refreshSession(): Boolean {
+        val r = refreshToken ?: return false
+        val email = if (ready()) prefs.getString("email", null) else null
+        if (email == null || r.isBlank()) return false
+        return loginWithRefresh(email, r) == Result.OK
+    }
+
+    suspend fun recover(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val (code, body) = backend.post("/auth/v1/recover", JSONObject().put("email", normalize(id)))
+                if (code in 200..299) Result.RESET_SENT else mapError(code, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /**
+     * Clears the local session and asks the server to invalidate the refresh token.
+     * The revoke is best-effort: a network failure must never block sign-out on the device.
+     */
+    fun signOut() {
+        if (!ready()) return
+        val refresh = tokens.getString("refresh")
+        val access = tokens.getString("access")
+        tokens.clear()
+        prefs.edit().clear().apply()
+        if (!refresh.isNullOrBlank()) {
+            Thread {
+                try {
+                    backend.post("/auth/v1/logout", JSONObject().put("refresh_token", refresh), bearer = access)
+                } catch (e: Exception) {
+                    // Offline or already-invalidated: the device session is gone either way.
+                }
+            }.start()
+        }
+    }
+}

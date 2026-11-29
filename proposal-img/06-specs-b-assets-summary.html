@@ -1,0 +1,97 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font-family:Helvetica,Arial,sans-serif;width:1000px;margin:0;padding:26px 30px;background:#fff;color:#14181d}
+h1{font-size:24px;margin:0 0 2px 0;color:#0b3d2e}
+h2{font-size:18px;margin:20px 0 10px 0;color:#0b3d2e;border-bottom:2px solid #0b3d2e;padding-bottom:5px}
+.sub{font-size:13px;color:#67707a;margin-bottom:12px}
+.card{border:1px solid #e2e7ea;border-radius:7px;padding:10px 13px;margin:8px 0;background:#fcfdfd}
+.hd{font-size:15px;font-weight:bold}
+.hd .num{color:#0b3d2e}
+.fn{font-size:12.5px;color:#67707a;margin:2px 0 6px 0}
+.line{font-size:13.5px;line-height:1.45;margin:3px 0}
+.lbl{font-weight:bold;color:#0b3d2e}
+.warn{font-size:12.5px;color:#9a4a00;margin-top:5px}
+.ok{color:#0b6b4f}
+.sum{border:1px solid #dfe4e8;border-left:5px solid #0b3d2e;border-radius:6px;padding:12px 15px;margin:10px 0;background:#f8faf9}
+.sum p{font-size:13.5px;line-height:1.5;margin:5px 0}
+</style></head><body>
+<h1>ypharma — Icon Proposal, part 6 of 6</h1>
+<div class="sub">Specification icons (69 to 76), launcher and brand assets, and the summary</div>
+
+<div class="card"><div class="hd"><span class="num">69.</span> FormLotion</div>
+<div class="fn">Lotion — FormKind.LOTION</div>
+<div class="line"><span class="lbl">Now:</span> the body is centred on x12.5 but the pump arm goes left to x8.5, so the glyph leans.</div>
+<div class="line"><span class="lbl">Proposed:</span> rebuild centred on x12, body x8.5 to 15.5, pump stem straight up, arm to the left, r2 corners.</div>
+<div class="warn">asymmetric</div></div>
+
+<div class="card"><div class="hd"><span class="num">70.</span> FormSuppository</div>
+<div class="fn">Suppository — FormKind.SUPPOSITORY</div>
+<div class="line"><span class="lbl">Now:</span> a horizontal capsule with a line, visually identical to Pill at 16dp.</div>
+<div class="line"><span class="lbl">Proposed:</span> redraw as a vertical torpedo with a base line, so it is distinguishable at a glance.</div>
+<div class="warn">does not match its function</div></div>
+
+<div class="card"><div class="hd"><span class="num">71.</span> FormPowder</div>
+<div class="fn">Powder — FormKind.POWDER</div>
+<div class="line"><span class="lbl">Now:</span> the baseline runs the full 3 to 21 width, the only rule of its kind in the form set; the mound cubics are not mirrored.</div>
+<div class="line"><span class="lbl">Proposed:</span> baseline to x4.5 to 19.5, mound mirrored, dots on the canonical token.</div>
+<div class="warn">baseline unique to this glyph</div></div>
+
+<div class="card"><div class="hd"><span class="num">72.</span> FormPatch</div>
+<div class="fn">Patch — FormKind.PATCH</div>
+<div class="line"><span class="lbl">Now:</span> two nested rectangles that read as a picture frame, not a patch.</div>
+<div class="line"><span class="lbl">Proposed:</span> rounded rect with a dotted adhesive border and a small reservoir circle, still outline only.</div>
+<div class="warn">does not match its function</div></div>
+
+<div class="card"><div class="hd"><span class="num">73.</span> Tablet</div>
+<div class="fn">Tablets — FormKind.TABLET</div>
+<div class="line"><span class="lbl">Proposed:</span> circle to half-arc pair; the full score line is already correct length.</div>
+<div class="warn ok">seam only</div></div>
+
+<div class="card"><div class="hd"><span class="num">74.</span> Strength</div>
+<div class="fn">Dosage and concentration — DetailScreen</div>
+<div class="line"><span class="lbl">Now:</span> a lightning bolt, which reads as energy or power, not dose strength.</div>
+<div class="line"><span class="lbl">Proposed:</span> redraw as a gauge: circle with a vertical stem and a cross-bar, so it reads as amount.</div>
+<div class="warn">does not match its function</div></div>
+
+<div class="card"><div class="hd"><span class="num">75.</span> Company</div>
+<div class="fn">Manufacturer — NewDesignComponents (15dp), DetailScreen</div>
+<div class="line"><span class="lbl">Now:</span> sharp saw-tooth roof peaks, and the ground line is wider than the building.</div>
+<div class="line"><span class="lbl">Proposed:</span> r0.8 fillets at the three peaks, ground line shortened to the building footprint.</div>
+<div class="warn ok">shape is right</div></div>
+
+<div class="card"><div class="hd"><span class="num">76.</span> Molecule</div>
+<div class="fn">Active ingredient — NewDesignComponents</div>
+<div class="line"><span class="lbl">Now:</span> an Erlenmeyer flask, which means laboratory, not active ingredient; its walls are also asymmetric.</div>
+<div class="line"><span class="lbl">Proposed:</span> redraw as three circles joined by bonds, the standard ingredient mark, same stroke and language.</div>
+<div class="warn">does not match its function</div></div>
+
+<h2>Launcher and brand assets</h2>
+
+<div class="card"><div class="hd">Launcher foreground</div>
+<div class="fn">Adaptive-icon foreground</div>
+<div class="line"><span class="lbl">Now:</span> three white strokes on a white background, so the mark is invisible; and it sits high on the 108 canvas, outside the safe zone.</div>
+<div class="line"><span class="lbl">Proposed:</span> recolour to the brand mint and dark, and re-centre the group so its optical centre lands on the canvas centre.</div></div>
+
+<div class="card"><div class="hd">Adaptive icon and round variant</div>
+<div class="fn">Launcher entries</div>
+<div class="line"><span class="lbl">Now:</span> both point at a mipmap foreground that does not exist, which breaks the build.</div>
+<div class="line"><span class="lbl">Proposed:</span> point them at the drawable foreground that does exist.</div></div>
+
+<div class="card"><div class="hd">Brand and splash wordmarks</div>
+<div class="fn">In-app logo and splash</div>
+<div class="line"><span class="lbl">Proposed:</span> not icons, no smoothing proposed; flagged for their intrinsic size.</div></div>
+
+<div class="card"><div class="hd">Design source SVGs (light and dark)</div>
+<div class="fn">Design sources for the launcher</div>
+<div class="line"><span class="lbl">Now:</span> a letter with gradients, pattern fills and drop shadows, and they do not match the shipped monogram or the app's outline language.</div>
+<div class="line"><span class="lbl">Proposed:</span> pick one mark. Recommended: the outline monogram, redrawn flat with no gradients or shadows.</div></div>
+
+<h2>Summary</h2>
+<div class="sum">
+<p><b>76 icons covered</b>, every one with a function, its current drawing and a concrete smoother spec. Plus 6 vector assets and 2 design sources.</p>
+<p><b>Design language unchanged:</b> outline only, 1.8 stroke, 24 x 24, round caps and joins, no fills.</p>
+<p><b>Need a shape change, not just smoothing (7):</b> FormSuppository, FormPatch, Strength, Molecule, Route, Thumb, Medicines.</p>
+<p><b>Dead glyphs (14 of 76):</b> ArrowOut, Bell, Menu, Scan, Globe, Info, Padlock, History, Medicines, Plus, Minus, and the aliases Drugs, Dna, Biocides.</p>
+<p><b>Nothing is implemented yet.</b> The redraw starts only after this proposal is approved.</p>
+</div>
+
+</body></html>

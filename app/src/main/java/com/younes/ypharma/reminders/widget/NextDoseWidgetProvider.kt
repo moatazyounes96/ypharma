@@ -1,0 +1,93 @@
+package com.younes.ypharma.reminders.widget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import com.younes.ypharma.MainActivity
+import com.younes.ypharma.R
+import com.younes.ypharma.reminders.data.RemindersDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class NextDoseWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        for (appWidgetId in appWidgetIds) {
+            updateAppWidget(context, appWidgetManager, appWidgetId)
+        }
+    }
+
+    companion object {
+        /**
+         * F6: the widget only refreshed on its own periodic update, so after taking, skipping or
+         * snoozing a dose it kept showing the dose that was just handled. Every dose state change
+         * now calls this to redraw all placed widgets immediately.
+         */
+        fun refresh(context: Context) {
+            try {
+                val manager = AppWidgetManager.getInstance(context) ?: return
+                val ids = manager.getAppWidgetIds(ComponentName(context, NextDoseWidgetProvider::class.java))
+                if (ids == null || ids.isEmpty()) return
+                for (id in ids) updateAppWidget(context, manager, id)
+            } catch (_: Exception) {}
+        }
+
+        fun updateAppWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
+            val views = RemoteViews(context.packageName, R.layout.next_dose_widget_layout)
+
+            // Intent to open app directly into reminders screen
+            val intent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("route", "reminders")
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    val db = RemindersDatabase.getInstance(context)
+                    val nextEvent = db.doseEventDao().getNextUpcomingEvent(System.currentTimeMillis()).firstOrNull()
+
+                    if (nextEvent != null) {
+                        val timeStr = SimpleDateFormat("hh:mm a", Locale.getDefault())
+                            .format(Date(nextEvent.event.effectiveAt()))
+                        val drugText = nextEvent.plan.customName
+                        val detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
+
+                        views.setTextViewText(R.id.widget_time, timeStr)
+                        views.setTextViewText(R.id.widget_drug_name, drugText)
+                        views.setTextViewText(R.id.widget_details, detailText)
+                    } else {
+                        views.setTextViewText(R.id.widget_time, "--:--")
+                        views.setTextViewText(R.id.widget_drug_name, "لا توجد جرعات قادمة")
+                        views.setTextViewText(R.id.widget_details, "ypharma")
+                    }
+
+                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                } catch (_: Exception) {}
+            }
+        }
+    }
+}

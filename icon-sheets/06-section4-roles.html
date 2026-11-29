@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{font-family:"Helvetica Neue",Arial,sans-serif;background:#fff;color:#14181d;margin:0;padding:22px 24px 18px;}
+h1{font-size:19px;margin:0 0 5px;letter-spacing:-.2px;}
+.note{font-size:11px;line-height:1.45;color:#5b6470;margin:0 0 14px;max-width:1180px;}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+.cell{border:1px solid #e3e7ec;border-radius:8px;padding:9px 11px 8px;break-inside:avoid;}
+.nm{font-size:12px;font-weight:700;}
+.fn{font-size:10px;color:#5b6470;margin-top:1px;line-height:1.3;}
+.glyphs{display:flex;gap:16px;margin-top:6px;}
+.g svg{display:block;}
+.lbl{font-size:9px;color:#7b8492;letter-spacing:.07em;text-transform:uppercase;margin-top:2px;text-align:center;}
+.mt{font-size:9px;margin-top:5px;color:#2a6b3f;line-height:1.3;}
+.mt.bad{color:#a8331f;}
+</style></head><body>
+<h1>ypharma — icon redesign proposal, part 6 of 8</h1>
+<p class="note">Section 4 Role and Navigation Glyphs, rows 1–7. <b>Left glyph</b> = the real current icon, pathData copied verbatim from YpIcons.kt. <b>Right glyph</b> = rendered preview of the proposed redraw (approximation for review, not a final asset). Unchanged language: 1.8 stroke, 24×24 grid, round caps and joins, no fills, one path per glyph. Faint guides are the 24 grid.</p>
+<div class="grid">
+
+<div class="cell"><div class="nm">User</div><div class="fn">Profile; account</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,12 a4,4 0 1 0 0,-8 a4,4 0 0 0 0,8 Z M5,20 c0,-3.8 3.1,-7 7,-7 c3.9,0 7,3.2 7,7" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,12 a4,4 0 1 0 0,-8 a4,4 0 0 0 0,8 Z M5,20 A7,7 0 0 1 19,20" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">Doctor</div><div class="fn">Role: doctor</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,4 v5 a6,6 0 0 0 12,0 v-5 M4,4 h4 M16,4 h4 M12,15 v3 a3,3 0 0 0 3,3 h1 M19,21 a2,2 0 1 0 0,-4 a2,2 0 0 0 0,4" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,4 v5 a6,6 0 0 0 12,0 v-5 M4,4 A2.5,2.5 0 0 1 6.5,6.5 M16,4 A2.5,2.5 0 0 0 13.5,6.5 M12,15 A3,3 0 0 0 15,18 h1 M19,21 a2,2 0 1 0 0,-4 a2,2 0 0 0 0,4" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">Pharmacist</div><div class="fn">Role: pharmacist</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M8,3 h8 M12,3 v4 M5,7 h14 a1,1 0 0 1 1,1 v10 a3,3 0 0 1 -3,3 h-10 a3,3 0 0 1 -3,-3 v-10 a1,1 0 0 1 1,-1 Z M9,13 h6 M12,10 v6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M8,3 h8 M12,3 v4 M5,7 h14 a1,1 0 0 1 1,1 v5 A7.5,7.5 0 0 1 5,13 V8 a1,1 0 0 1 1,-1 Z M9.5,16.5 L14.5,11.5" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">DoseClock</div><div class="fn">Reminders; dose time</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,12 m-8,0 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 M12,7 v5 l3,2" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,4 a8,8 0 1 1 0,16 a8,8 0 1 1 0,-16 Z M12,7 V12 L15,14" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok (seam only)</div></div>
+
+<div class="cell"><div class="nm">History</div><div class="fn">History; recently viewed</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,8 v4 l3,3 M3.05,13 A9,9 0 1 0 6,5.3 L3,8 M3,3 v5 h5" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M12,8 V12 L15,15 M3.05,13 A9,9 0 1 0 6,5.3 L3,8 M3,3 V6 A2,2 0 0 0 5,8 H8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">PdfDoc</div><div class="fn">PDF export; leaflet</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,3 h8 l5,5 v12 a1.5,1.5 0 0 1 -1.5,1.5 h-11.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-15.5 a1.5,1.5 0 0 1 1.5,-1.5 Z M14,3 v5 h5 M8,12 h4 M8,15 h8 M8,18 h6" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M6,3.5 h8 a2,2 0 0 1 2,2 v2.5 h1 a2,2 0 0 1 2,2 v10.5 a1.5,1.5 0 0 1 -1.5,1.5 h-11.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-15.5 a1.5,1.5 0 0 1 1.5,-1.5 Z M8,12 h8 M8,15 h8 M8,18 h8" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+<div class="cell"><div class="nm">Medicines</div><div class="fn">Bottom nav Medicines; drug list</div>
+<div class="glyphs">
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l9,9 a4.2,4.2 0 0 1 -6,6 l-9,-9 Z M8,14 L14,8 M16,16 m-3,0 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">current</div></div>
+<div class="g"><svg width="76" height="76" viewBox="0 0 24 24"><path d="M0,6 H24 M0,12 H24 M0,18 H24 M6,0 V24 M12,0 V24 M18,0 V24" fill="none" stroke="#eef1f4" stroke-width="0.25"/><rect x="0.12" y="0.12" width="23.76" height="23.76" fill="none" stroke="#eef1f4" stroke-width="0.25"/><path d="M4.5,10.5 a4.5,4.5 0 0 1 6,-6 l9,9 a4.5,4.5 0 0 1 -6,6 l-9,-9 Z M8,14 L14,8 M16,13 a3,3 0 1 1 0,6 a3,3 0 1 1 0,-6 Z" fill="none" stroke="#14181d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="lbl">proposed</div></div>
+</div><div class="mt">match: ok</div></div>
+
+</div></body></html>
