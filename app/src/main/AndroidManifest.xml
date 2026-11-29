@@ -33,6 +33,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Password-recovery link from Supabase: ypharma://auth/reset#access_token=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ypharma" android:host="auth" android:pathPrefix="/reset" />
+            </intent-filter>
         </activity>
 
         <!-- Broadcast Receiver for AlarmManager triggers -->

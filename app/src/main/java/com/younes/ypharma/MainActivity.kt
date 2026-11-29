@@ -1,5 +1,6 @@
 package com.younes.ypharma
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -34,6 +35,7 @@ import com.younes.ypharma.ui.screens2.InteractionsScreen as InteractionsScreen2
 import com.younes.ypharma.ui.screens2.LoginScreen
 import com.younes.ypharma.ui.screens2.OffersScreen as OffersScreen2
 import com.younes.ypharma.ui.screens2.ProfileScreen as ProfileScreen2
+import com.younes.ypharma.ui.screens2.ResetPasswordScreen
 import com.younes.ypharma.ui.screens2.SearchScreen as SearchScreen2
 import com.younes.ypharma.ui.screens2.SettingsScreen as SettingsScreen2
 import com.younes.ypharma.ui.screens2.SplashScreen as SplashScreen2
@@ -47,12 +49,41 @@ class MainActivity : ComponentActivity() {
         Recents.init(this)
         com.younes.ypharma.data.UserTierManager.init(this)
         com.younes.ypharma.data.AuthStore.init(this)
+        handleRecoveryIntent(intent)
         NotificationHelper.createNotificationChannels(this)
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
         setContent { AppRoot() }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleRecoveryIntent(intent)
+    }
+
+    /**
+     * The recovery email comes back as ypharma://auth/reset#access_token=...&refresh_token=...&type=recovery.
+     * Keep that session and let AppNav show the set-new-password screen.
+     */
+    private fun handleRecoveryIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (!"ypharma".equals(data.scheme, ignoreCase = true)) return
+        if (!"auth".equals(data.host, ignoreCase = true)) return
+        val raw = data.fragment ?: data.encodedQuery ?: return
+        val params = raw.split('&').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) null else part.substring(0, i) to Uri.decode(part.substring(i + 1))
+        }.toMap()
+        val access = params["access_token"] ?: return
+        if (params["type"] != null && params["type"] != "recovery") return
+        com.younes.ypharma.data.AuthStore.startRecovery(access, params["refresh_token"])
+        RecoveryPending.value = true
+    }
 }
+
+/** True while a recovery link is open and the new password has not been set. */
+private val RecoveryPending = mutableStateOf(false)
 
 @Composable
 fun AppRoot() {
@@ -90,6 +121,14 @@ fun AppRoot() {
 
 @Composable
 fun AppNav(lang: AppLanguage) {
+    if (RecoveryPending.value) {
+        ResetPasswordScreen(
+            arabic = lang == AppLanguage.ARABIC,
+            onDone = { RecoveryPending.value = false },
+            onCancel = { RecoveryPending.value = false }
+        )
+        return
+    }
     val nav: NavHostController = rememberNavController()
 
     Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->

@@ -194,8 +194,56 @@ object AuthStore {
         idError(id)?.let { return it }
         return try {
             withContext(Dispatchers.IO) {
-                val (code, body) = backend.post("/auth/v1/recover", JSONObject().put("email", normalize(id)))
+                val payload = JSONObject().put("email", normalize(id))
+                // Without redirect_to, Supabase sends the user to the project's Site URL (its default
+                // is localhost), which is the broken link the reset email used to carry.
+                if (RECOVERY_REDIRECT.isNotBlank()) payload.put("redirect_to", RECOVERY_REDIRECT)
+                val (code, body) = backend.post("/auth/v1/recover", payload)
                 if (code in 200..299) Result.RESET_SENT else mapError(code, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Deep link the recovery email comes back to. It must also be listed in Supabase > URL Configuration. */
+    const val RECOVERY_REDIRECT = "ypharma://auth/reset"
+    private const val PENDING_RECOVERY = "recovery_pending"
+
+    /** True while a recovery link has been opened and the new password has not been set yet. */
+    fun hasPendingRecovery(): Boolean = ready() && prefs.getBoolean(PENDING_RECOVERY, false)
+
+    /** Keeps the session the recovery link carried, so the new password can be set with it. */
+    fun startRecovery(access: String?, refresh: String?) {
+        if (!ready() || access.isNullOrBlank()) return
+        tokens.putString("recovery_access", access)
+        tokens.putString("recovery_refresh", refresh.orEmpty())
+        prefs.edit().putBoolean(PENDING_RECOVERY, true).apply()
+    }
+
+    fun cancelRecovery() {
+        if (!ready()) return
+        tokens.putString("recovery_access", "")
+        tokens.putString("recovery_refresh", "")
+        prefs.edit().putBoolean(PENDING_RECOVERY, false).apply()
+    }
+
+    /** Sets the new password with the recovery token (PUT /auth/v1/user), then clears the pending state. */
+    suspend fun completeRecovery(newPassword: String): Result {
+        if (!ready()) return Result.NETWORK
+        if (!passwordOk(newPassword)) return Result.SHORT_PASSWORD
+        val token = tokens.getString("recovery_access").orEmpty()
+        if (token.isBlank()) return Result.SESSION_EXPIRED
+        return try {
+            withContext(Dispatchers.IO) {
+                val req = Request.Builder().url(BuildConfig.AUTH_URL.trimEnd('/') + "/auth/v1/user")
+                    .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer " + token)
+                    .put(JSONObject().put("password", newPassword).toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { r ->
+                    val txt = r.body?.string().orEmpty()
+                    val body = try { JSONObject(if (txt.isBlank()) "{}" else txt) } catch (e: Exception) { JSONObject() }
+                    if (r.code in 200..299) { cancelRecovery(); Result.OK } else mapError(r.code, body)
+                }
             }
         } catch (e: Exception) { Result.NETWORK }
     }
