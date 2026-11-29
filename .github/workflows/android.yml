@@ -86,13 +86,35 @@ jobs:
           fi
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee -a gradle-build.log
 
       - name: Assemble release APK (unsigned)
-        run: ./gradlew assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace 2>&1 | tee -a gradle-build.log
+
+      # Surfaces compiler/test errors on the run page: step logs get truncated, the summary does not.
+      - name: Show build errors in the job summary
+        if: failure()
+        run: |
+          set +e
+          {
+            echo "### Build errors"
+            echo '```'
+            grep -E "^e: |^w: .*error|error:|Unresolved reference|Execution failed|What went wrong|Caused by|^FAILED|FAILURE:" -A2 gradle-build.log 2>/dev/null | head -250
+            echo '```'
+            echo "### Last 40 log lines"
+            echo '```'
+            tail -n 40 gradle-build.log 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sign the release APK (only when the keystore secret exists)
         env:
