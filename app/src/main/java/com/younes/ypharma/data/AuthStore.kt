@@ -122,6 +122,7 @@ object AuthStore {
             // Only a real credential rejection is a wrong password.
             errorCode == "invalid_credentials" || "invalid_credentials" in msg || "invalid login credentials" in msg -> Result.WRONG_PASSWORD
             errorCode == "user_not_found" || "user not found" in msg || "no user" in msg -> Result.NOT_FOUND
+            errorCode == "otp_expired" || "expired" in msg || "token has" in msg || code == 403 -> Result.VALIDATION
             code == 422 -> Result.VALIDATION
             code == 401 -> Result.SESSION_EXPIRED
             code == 400 -> Result.VALIDATION
