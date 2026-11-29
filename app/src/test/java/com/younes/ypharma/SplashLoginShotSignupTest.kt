@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 // TEMP render test for the sign-up PR. Remove before merge.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w390dp-h1250dp-port-xxhdpi-keyshidden-nonav")
+@Config(qualifiers = "w390dp-h1520dp-port-xxhdpi-keyshidden-nonav")
 class SplashLoginShotSignupEnTest {
     @get:Rule val rule = createComposeRule()
     @Test fun pharmacist() {
@@ -43,7 +43,7 @@ class SplashLoginShotSignupEnTest {
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "ar-ldrtl-w390dp-h1250dp-port-xxhdpi-keyshidden-nonav")
+@Config(qualifiers = "ar-ldrtl-w390dp-h1520dp-port-xxhdpi-keyshidden-nonav")
 class SplashLoginShotSignupArTest {
     @get:Rule val rule = createComposeRule()
     @Test fun pharmacist() {
