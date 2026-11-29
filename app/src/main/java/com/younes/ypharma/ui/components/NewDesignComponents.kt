@@ -265,7 +265,7 @@ fun YpMedicineCard(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = if (arabicView) "جنيه" else "EGP",
-                                style = YpType.Caption.copy(color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             )
                         }
                     }
@@ -403,3 +403,4 @@ fun YpMedicineCard(
         }
     }
 }
+
