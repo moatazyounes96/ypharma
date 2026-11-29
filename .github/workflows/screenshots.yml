@@ -72,7 +72,7 @@ jobs:
       - name: Render screens (Robolectric + Roborazzi)
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest -Proborazzi.test.record=true --tests '*SplashLoginShot*' --tests '*CountriesTest*' --stacktrace 2>&1 | tee shots.log | tail -40
+          ./gradlew testDebugUnitTest -Proborazzi.test.record=true --tests '*SplashLoginShot*' --tests '*CountriesTest*' --tests '*PriceFontShot*' --stacktrace 2>&1 | tee shots.log | tail -40
       - name: Publish screenshots to the screenshots branch
         run: |
           set -euo pipefail
