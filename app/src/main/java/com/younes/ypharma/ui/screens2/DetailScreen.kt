@@ -178,7 +178,7 @@ fun DetailScreen(
     saved: Boolean = false,
     onBack: () -> Unit = {},
     onToggleSaved: () -> Unit = {},
-    onRemindMe: (Long?, String) -> Unit = { _, _ -> },
+    onRemindMe: (List<Long>?, String) -> Unit = { _, _ -> },
     onAlternatives: () -> Unit = {},
     onDose: () -> Unit = {},
     onSafety: () -> Unit = {}
@@ -325,7 +325,7 @@ fun DetailScreen(
 
                     // ===== REMIND ME =====
                     Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
-                        .clickable { onRemindMe(p.rowNo, p.tradeNameEn) }, contentAlignment = Alignment.Center) {
+                        .clickable { onRemindMe(p.ingredientIds, p.tradeNameEn) }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             YpIcon(YpIcons.DoseClock, null, Color.White, size = 20.dp)
                             Text(if (ar) "ذكّرني بهذا الدواء" else "Remind me of this medicine", style = st(16f, FontWeight.SemiBold, Color.White))
