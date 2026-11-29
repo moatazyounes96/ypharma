@@ -81,9 +81,9 @@ jobs:
           find app -name '*-ltr.png' -o -name '*-rtl.png' -o -name 'vr-*.png' | grep -v '/res/' | while read f; do cp "$f" /tmp/out/ || true; done
           ls /tmp/out | wc -l
           git config user.name ci; git config user.email ci@example.com
-          git checkout --orphan screenshots
+          git checkout --orphan screenshots-icons-v3
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/out/*.png . 
           git add *.png
           git commit -m "screenshots for ${GITHUB_SHA}"
-          git push -f origin screenshots
+          git push -f origin screenshots-icons-v3
