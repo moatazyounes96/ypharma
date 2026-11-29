@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M5,5 L5,13.5 C5,17.2 7.8,20 11.5,20 C14.1,20 16.2,18.5 17.2,16.2 L19,12.2 C19.5,11.1 18.8,10 17.6,10 L14.5,10 L14.5,5.5 C14.5,4.1 13.4,3 12,3 C10.6,3 9.5,4.1 9.5,5.5 L9.5,13 L8,13 L8,5 Z" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Single-colour y silhouette for the status bar. -->
+    <group android:scaleX="0.02202" android:scaleY="-0.02202"
+        android:translateX="6.087" android:translateY="14.510">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M130 -271Q96.666 -271 73.166 -253.5Q49.666 -236 49.666 -203Q49.666 -182 63.5 -165.166Q77.333 -148.333 99.333 -148Q122.666 -147 133.5 -162.833Q144.333 -178.666 144.333 -195.666Q144.333 -198.666 144.333 -202.0Q144.333 -205.333 143.333 -209.333Q146 -210.666 152.333 -210.333Q163.333 -209.333 176.166 -198.166Q189 -187 199.666 -167Q212 -144.666 227.166 -105.833Q242.333 -67 259.666 -16L103 312.333Q76.333 368.333 65.833 399.833Q55.333 431.333 51.666 449.333L4.333 447.333V500H225.333V458.666H222.666Q182.333 455.333 178.5 428.333Q174.666 401.333 196.666 354L307.333 112Q326 163.333 345.333 223.166Q364.666 283 386 345.666Q392.666 364.666 400.5 386.166Q408.333 407.666 416.666 425.833Q425 444 432.666 451L367.666 447.333V500H531.666V458.666Q496.666 447 477.5 415.0Q458.333 383 440.333 334L315.333 -17.666Q286 -100.666 261.0 -157.166Q236 -213.666 205.666 -242.333Q175.333 -271 130 -271Z" />
+    </group>
 </vector>
