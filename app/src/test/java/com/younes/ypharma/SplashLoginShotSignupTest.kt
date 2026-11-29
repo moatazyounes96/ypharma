@@ -39,6 +39,11 @@ class SplashLoginShotSignupEnTest {
         rule.setContent { YpharmaTheme { OtpCodeScreen(arabic = false, email = "name@example.com", onVerified = {}, onBack = {}) } }
         rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-su-en-otp.png")
     }
+    @Test fun reset() {
+        SplashPlants.current = 1
+        rule.setContent { YpharmaTheme { ResetPasswordScreen(arabic = false) } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-su-en-reset.png")
+    }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -61,5 +66,10 @@ class SplashLoginShotSignupArTest {
         SplashPlants.current = 4
         rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { OtpCodeScreen(arabic = true, email = "name@example.com", onVerified = {}, onBack = {}) } } }
         rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-su-ar-otp.png")
+    }
+    @Test fun reset() {
+        SplashPlants.current = 4
+        rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { ResetPasswordScreen(arabic = true) } } }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("sl-su-ar-reset.png")
     }
 }
