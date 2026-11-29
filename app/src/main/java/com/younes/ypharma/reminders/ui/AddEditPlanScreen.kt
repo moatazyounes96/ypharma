@@ -379,7 +379,9 @@ fun AddEditPlanScreen(
                                             color = YpColor.Navy
                                         )
                                         Text(
-                                            text = interaction.severity.uppercase(),
+                                            text = if (interaction.severity.equals("Unknown", true))
+                                                (if (arabic) "الخطورة غير معروفة" else "SEVERITY UNKNOWN")
+                                            else interaction.severity.uppercase(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp,
                                             color = Color(0xFFDC2626)

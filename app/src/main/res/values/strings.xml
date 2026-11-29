@@ -94,7 +94,7 @@
 
     <!-- Drug Interaction Warnings (DDInter) -->
     <string name="ddinter_warning_title">Potential Drug Interaction Detected</string>
-    <string name="ddinter_source_tag">DDInter Database (Machine-extracted)</string>
+    <string name="ddinter_source_tag">DDInter 2.0, CC BY-NC-SA 4.0 (machine-extracted, not pharmacist-reviewed)</string>
     <string name="ddinter_notice_prefix">Interaction between %1$s and %2$s:</string>
 
     <!-- Adherence & Export -->

@@ -35,11 +35,8 @@ class RemindersRepository(
      * [InteractionCheck.Failed], which the UI shows as "the check could not run" - never as
      * "no interactions found". Wire a cloud lookup here when one exists.
      */
-    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { _ ->
-        throw IllegalStateException(
-            "Interaction data source is not available: the app is online-only and no " +
-                "interaction service is wired yet."
-        )
+    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { ids ->
+        com.younes.ypharma.data.CloudCatalogRepository.checkInteractions(ids)
     }
 ) {
     private val planDao = db.medicationPlanDao()
@@ -288,8 +285,14 @@ class RemindersRepository(
         if (activeIds.isEmpty()) return@withContext InteractionCheck.Ok(emptyList())
 
         val allIds = (activeIds + newIngredientIds).distinct()
+        // A current medicine with no known ids cannot be checked. If nothing was found, say the
+        // check is incomplete rather than reporting "no interactions".
+        val unchecked = activePlans.any { it.plan.ingredientIds.isNullOrEmpty() }
         try {
-            InteractionCheck.Ok(interactionLookup(allIds))
+            val rows = interactionLookup(allIds)
+            if (rows.isEmpty() && unchecked) {
+                InteractionCheck.Failed("Some of your current medicines could not be matched, so they were not checked.")
+            } else InteractionCheck.Ok(rows)
         } catch (e: Exception) {
             InteractionCheck.Failed(e.localizedMessage ?: "Interaction data source unavailable.")
         }

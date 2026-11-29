@@ -94,7 +94,7 @@
 
     <!-- Drug Interaction Warnings (DDInter) -->
     <string name="ddinter_warning_title">تنبيه: تداخل دوائي محتمل</string>
-    <string name="ddinter_source_tag">مرجع DDInter (استخراج آلي موثق)</string>
+    <string name="ddinter_source_tag">مرجع DDInter 2.0 (CC BY-NC-SA 4.0)، استخراج آلي ولم يراجعه صيدلي</string>
     <string name="ddinter_notice_prefix">تداخل مرصود بين %1$s و%2$s:</string>
 
     <!-- Adherence & Export -->
