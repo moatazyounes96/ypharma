@@ -40,6 +40,8 @@ private val SplashGold = Color(0xFFE8B83C)
 // English splash only: Parisienne (script) for the plant name line, Crimson Text (classic serif) for
 // the description. Both are SIL OFL 1.1, see /licenses. Arabic keeps Cairo.
 private val SplashScript = FontFamily(Font(R.font.parisienne_regular, FontWeight.Normal))
+private val SplashArScript = FontFamily(Font(R.font.arefruqaa_regular, FontWeight.Normal))
+private val SplashArSerif = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal))
 private val SplashSerif = FontFamily(Font(R.font.crimsontext_regular, FontWeight.Normal))
 
 /**
@@ -104,19 +106,19 @@ fun SplashScreen(
             OneLineFit(
                 if (arabic) plant.titleAr else plant.titleEn,
                 color = Color.White,
-                maxSize = if (arabic) 20f else 28f,
+                maxSize = if (arabic) 26f else 28f,
                 minSize = 12f,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
-                fontFamily = if (arabic) YpFont.Cairo else SplashScript,
-                fontWeight = if (arabic) FontWeight.W600 else FontWeight.Normal
+                fontFamily = if (arabic) SplashArScript else SplashScript,
+                fontWeight = FontWeight.Normal
             )
             Spacer(Modifier.height(10.dp))
             OneLineFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,
                 color = Color(0xFFD7E0E8),
-                maxSize = if (arabic) 15f else 17f,
+                maxSize = if (arabic) 18f else 17f,
                 minSize = 8f,
-                fontFamily = if (arabic) null else SplashSerif,
+                fontFamily = if (arabic) SplashArSerif else SplashSerif,
                 fontWeight = FontWeight.Normal
             )
             Spacer(Modifier.height(26.dp))
