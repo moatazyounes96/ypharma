@@ -171,7 +171,7 @@ fun LoginScreen(
         OtpCodeScreen(
             arabic = arabic, email = otp,
             onVerified = { onLoginSuccess() },
-            onBack = { otpEmail = null; selectedAuthMode = 0 }
+            onBack = { otpEmail = null } // back to the form it came from (sign-up), so the email can be corrected
         )
     } else
     CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
@@ -562,6 +562,17 @@ fun LoginScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+
+                    if (selectedAuthMode == 1) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (arabic) "لديك حساب بالفعل؟" else "Already have an account?", color = theme.textMuted, fontSize = 12.sp, fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (arabic) "سجّل الدخول" else "Sign in", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
+                                modifier = Modifier.clickable { selectedAuthMode = 0; message = null })
+                        }
+                    }
 
                     // BIOMETRIC QUICK LOGIN BUTTON WITH SVG ICON
                     OutlinedButton(
