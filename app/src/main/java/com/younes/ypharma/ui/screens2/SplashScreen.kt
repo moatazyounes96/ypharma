@@ -28,12 +28,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import com.younes.ypharma.R
 import com.younes.ypharma.ui.theme.YpFont
 
 private val SplashNavy = Color(0xFF071332)
 private val SplashMint = Color(0xFFA8FFCD)
 private val SplashGold = Color(0xFFE8B83C)
+
+// English splash only: Parisienne (script) for the plant name line, Crimson Text (classic serif) for
+// the description. Both are SIL OFL 1.1, see /licenses. Arabic keeps Cairo.
+private val SplashScript = FontFamily(Font(R.font.parisienne_regular, FontWeight.Normal))
+private val SplashSerif = FontFamily(Font(R.font.crimsontext_regular, FontWeight.Normal))
 
 /**
  * Splash: full-bleed medicinal-plant photo (rotates each launch), the ypharma logo, the plant's
@@ -97,17 +104,20 @@ fun SplashScreen(
             Text(
                 if (arabic) plant.titleAr else plant.titleEn,
                 color = Color.White,
-                fontSize = if (arabic) 20.sp else 21.sp,
+                fontSize = if (arabic) 20.sp else 28.sp,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
-                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
-                fontWeight = if (arabic) FontWeight.W600 else FontWeight.W400,
+                fontFamily = if (arabic) YpFont.Cairo else SplashScript,
+                fontWeight = if (arabic) FontWeight.W600 else FontWeight.Normal,
                 fontStyle = FontStyle.Normal,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 if (arabic) plant.bodyAr else plant.bodyEn,
-                color = Color(0xFFD7E0E8), fontSize = 15.sp, lineHeight = 22.sp,
+                color = Color(0xFFD7E0E8),
+                fontSize = if (arabic) 15.sp else 17.sp,
+                lineHeight = if (arabic) 22.sp else 23.sp,
+                fontFamily = if (arabic) null else SplashSerif,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(26.dp))
