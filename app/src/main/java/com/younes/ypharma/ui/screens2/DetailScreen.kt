@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -313,9 +314,9 @@ fun DetailScreen(
                                         }
                                     }
                                 }
-                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(f.priceNum, style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Tajawal, textDirection = TextDirection.Ltr))
-                                    Box(Modifier.padding(bottom = 7.dp).clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(f.priceNum, modifier = Modifier.alignBy(LastBaseline), style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Tajawal, textDirection = TextDirection.Ltr))
+                                    Box(Modifier.alignBy { it.measuredHeight - 9.dp.roundToPx() }.clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
                                         Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText).copy(fontFamily = YpFont.Tajawal))
                                     }
                                 }
