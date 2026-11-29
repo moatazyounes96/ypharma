@@ -101,24 +101,23 @@ fun SplashScreen(
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
+            OneLineFit(
                 if (arabic) plant.titleAr else plant.titleEn,
                 color = Color.White,
-                fontSize = if (arabic) 20.sp else 28.sp,
+                maxSize = if (arabic) 20f else 28f,
+                minSize = 12f,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
                 fontFamily = if (arabic) YpFont.Cairo else SplashScript,
-                fontWeight = if (arabic) FontWeight.W600 else FontWeight.Normal,
-                fontStyle = FontStyle.Normal,
-                textAlign = TextAlign.Center
+                fontWeight = if (arabic) FontWeight.W600 else FontWeight.Normal
             )
             Spacer(Modifier.height(10.dp))
-            Text(
+            OneLineFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,
                 color = Color(0xFFD7E0E8),
-                fontSize = if (arabic) 15.sp else 17.sp,
-                lineHeight = if (arabic) 22.sp else 23.sp,
+                maxSize = if (arabic) 15f else 17f,
+                minSize = 8f,
                 fontFamily = if (arabic) null else SplashSerif,
-                textAlign = TextAlign.Center
+                fontWeight = FontWeight.Normal
             )
             Spacer(Modifier.height(26.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -143,4 +142,27 @@ fun SplashScreen(
             )
         }
     }
+}
+
+
+/** Single line that shrinks (down to minSize) until it fits the available width; never wraps. */
+@Composable
+private fun OneLineFit(
+    text: String, color: Color, maxSize: Float, minSize: Float,
+    fontFamily: FontFamily?, fontWeight: FontWeight
+) {
+    var size by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(maxSize) }
+    Text(
+        text,
+        color = color,
+        fontSize = size.sp,
+        fontFamily = fontFamily,
+        fontWeight = fontWeight,
+        fontStyle = FontStyle.Normal,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.fillMaxWidth(),
+        onTextLayout = { r -> if (r.hasVisualOverflow && size > minSize) size = (size - 0.5f).coerceAtLeast(minSize) }
+    )
 }
