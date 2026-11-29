@@ -84,6 +84,13 @@ fun LoginScreen(
     fun submit() {
         if (busy) return
         message = null; messageIsError = true
+        // A password mismatch is the first thing to tell the user about: it is the error they can fix
+        // without scrolling back through the form, and it used to be reported only after the name,
+        // phone and syndicate checks had all passed.
+        if (selectedAuthMode == 1 && password != confirmPassword) {
+            message = if (arabic) "كلمتا المرور غير متطابقتين." else "The two passwords don't match."
+            messageIsError = true; return
+        }
         val role = selectedPersona.name.lowercase()
         if (selectedAuthMode == 1 && (nameAr.trim().isEmpty() || nameEn.trim().isEmpty())) {
             message = if (arabic) "اكتب اسمك بالعربي والإنجليزي." else "Enter your name in both Arabic and English."; messageIsError = true; return
