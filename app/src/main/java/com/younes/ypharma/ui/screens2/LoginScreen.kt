@@ -439,9 +439,10 @@ fun LoginScreen(
                             Text(if (arabic) "رقم الهاتف" else "Phone number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
                             Spacer(modifier = Modifier.height(6.dp))
                             var countryMenu by remember { mutableStateOf(false) }
+                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box {
-                                    Box(Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, theme.borderCard, RoundedCornerShape(12.dp)).clickable { countryMenu = true }.padding(horizontal = 12.dp, vertical = 16.dp)) {
+                                    Box(Modifier.height(56.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, theme.borderCard, RoundedCornerShape(12.dp)).clickable { countryMenu = true }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                         Text("+${country.dial} ▾", color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = YpFont.Quicksand)
                                     }
                                     DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
@@ -453,7 +454,8 @@ fun LoginScreen(
                                         }
                                     }
                                 }
-                                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(15) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontSize = 15.sp, color = theme.textMain), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                            }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
