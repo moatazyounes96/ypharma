@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/out
           find app -name '*.png' -path '*roborazzi*' -newer shots.log -o -name '*.png' -path '*roborazzi*' | sort -u | while read f; do cp "$f" /tmp/out/; done
-          find app -name '*-ltr.png' -o -name '*-rtl.png' -o -name 'vr-*.png' | grep -v '/res/' | while read f; do cp "$f" /tmp/out/ || true; done
+          find app -name '*-ltr.png' -o -name '*-rtl.png' -o -name 'vr-*.png' -o -name 'sl-*.png' | grep -v '/res/' | while read f; do cp "$f" /tmp/out/ || true; done
           ls /tmp/out | wc -l
           git config user.name ci; git config user.email ci@example.com
           git checkout --orphan splash-shots-before
