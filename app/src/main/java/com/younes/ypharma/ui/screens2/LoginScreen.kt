@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +58,9 @@ fun LoginScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var country by remember { mutableStateOf(Countries.default) }
-    var otpEmail by remember { mutableStateOf<String?>(null) }
+    var otpEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    var otpRecovery by rememberSaveable { mutableStateOf(false) }
+    var resetStage by rememberSaveable { mutableStateOf(false) }
     var nameAr by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
     var syndicateNo by remember { mutableStateOf("") }
@@ -75,10 +78,10 @@ fun LoginScreen(
         AuthStore.Result.WRONG_PASSWORD -> if (arabic) "البريد أو كلمة المرور غير صحيحة." else "Wrong email or password."
         AuthStore.Result.OK -> ""
         AuthStore.Result.CONFIRM_EMAIL -> if (arabic) "أرسلنا كود التأكيد إلى بريدك. اكتبه لتفعيل حسابك." else "We sent a confirmation code to your email. Enter it to activate your account."
-        AuthStore.Result.UNCONFIRMED -> if (arabic) "لم يتم تأكيد البريد بعد. أنشئ الحساب مرة أخرى لإرسال كود جديد." else "Email not confirmed yet. Create the account again to get a new code."
+        AuthStore.Result.UNCONFIRMED -> if (arabic) "لم يتم تأكيد البريد بعد. أرسلنا كودًا جديدًا إلى بريدك." else "Email not confirmed yet. We sent a new code to your email."
         AuthStore.Result.NETWORK -> if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
         AuthStore.Result.RATE_LIMIT -> if (arabic) "محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى." else "Too many attempts. Wait a minute and try again."
-        AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset link to your email."
+        AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا كود إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset code to your email."
         AuthStore.Result.VALIDATION -> if (arabic) "راجع البيانات اللي كتبتها." else "Check the details you entered."
         AuthStore.Result.SESSION_EXPIRED -> if (arabic) "انتهت الجلسة. سجّل الدخول مرة أخرى." else "Your session expired. Sign in again."
     }
@@ -135,7 +138,14 @@ fun LoginScreen(
                             AuthStore.normalize(identifier), rt) { onLoginSuccess() }
                     } else onLoginSuccess()
                 }
-                AuthStore.Result.CONFIRM_EMAIL -> { message = null; otpEmail = AuthStore.normalize(identifier) }
+                AuthStore.Result.CONFIRM_EMAIL -> { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) }
+                AuthStore.Result.UNCONFIRMED -> {
+                    // Signed up earlier but never entered the code: send a new one and open the code page.
+                    if (selectedAuthMode == 0) {
+                        val rs = AuthStore.resendSignupCode(identifier)
+                        if (rs == AuthStore.Result.OK) { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) } else message = errText(rs)
+                    } else message = errText(r)
+                }
                 else -> message = errText(r)
             }
         }
@@ -146,8 +156,8 @@ fun LoginScreen(
         scope.launch {
             val r = AuthStore.recover(identifier)
             busy = false
-            messageIsError = r != AuthStore.Result.RESET_SENT
-            message = errText(r)
+            if (r == AuthStore.Result.RESET_SENT) { message = null; otpRecovery = true; otpEmail = AuthStore.normalize(identifier) }
+            else { messageIsError = true; message = errText(r) }
         }
     }
 
@@ -168,10 +178,22 @@ fun LoginScreen(
     val theme = photoTheme
     val otp = otpEmail
     if (otp != null) {
-        OtpCodeScreen(
-            arabic = arabic, email = otp,
-            onVerified = { onLoginSuccess() },
-            onBack = { otpEmail = null } // back to the form it came from (sign-up), so the email can be corrected
+        if (resetStage) {
+            ResetPasswordScreen(
+                arabic = arabic,
+                onDone = {
+                    resetStage = false; otpEmail = null; otpRecovery = false
+                    selectedAuthMode = 0; password = ""
+                    messageIsError = false
+                    message = if (arabic) "تم تغيير كلمة المرور. سجّل الدخول بها الآن." else "Password changed. Sign in with it now."
+                },
+                onCancel = { resetStage = false; otpEmail = null; otpRecovery = false }
+            )
+        } else OtpCodeScreen(
+            arabic = arabic, email = otp, recovery = otpRecovery,
+            onVerified = { if (otpRecovery) resetStage = true else onLoginSuccess() },
+            // back to the form it came from (sign-up or sign-in), so the email can be corrected
+            onBack = { otpEmail = null; otpRecovery = false }
         )
     } else
     CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
@@ -518,7 +540,7 @@ fun LoginScreen(
                             )
                         }
 
-                        Text(
+                        if (selectedAuthMode == 0) Text(
                             text = if (arabic) "نسيت كلمة المرور؟" else "Forgot password?",
                             fontSize = 12.sp,
                             color = theme.accent,
