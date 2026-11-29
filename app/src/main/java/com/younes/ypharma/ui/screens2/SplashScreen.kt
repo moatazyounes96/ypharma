@@ -151,11 +151,11 @@ private fun OneLineFit(
     text: String, color: Color, maxSize: Float, minSize: Float,
     fontFamily: FontFamily?, fontWeight: FontWeight
 ) {
-    var size by androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(maxSize) }
+    val sizeState = androidx.compose.runtime.remember(text) { androidx.compose.runtime.mutableStateOf(maxSize) }
     Text(
         text,
         color = color,
-        fontSize = size.sp,
+        fontSize = sizeState.value.sp,
         fontFamily = fontFamily,
         fontWeight = fontWeight,
         fontStyle = FontStyle.Normal,
@@ -163,6 +163,6 @@ private fun OneLineFit(
         maxLines = 1,
         softWrap = false,
         modifier = Modifier.fillMaxWidth(),
-        onTextLayout = { r -> if (r.hasVisualOverflow && size > minSize) size = (size - 0.5f).coerceAtLeast(minSize) }
+        onTextLayout = { r -> if (r.hasVisualOverflow && sizeState.value > minSize) sizeState.value = (sizeState.value - 0.5f).coerceAtLeast(minSize) }
     )
 }
