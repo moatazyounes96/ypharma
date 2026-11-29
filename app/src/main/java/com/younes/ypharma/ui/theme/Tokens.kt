@@ -141,6 +141,13 @@ object YpFont {
         Font(R.font.quicksand_bold, FontWeight.W700),
     )
 
+    /** Price family (search badge and details price card): Tajawal Bold, free OFL, Latin and Arabic-Indic digits. */
+    val Tajawal = FontFamily(
+        Font(R.font.tajawal_bold, FontWeight.W500),
+        Font(R.font.tajawal_bold, FontWeight.W600),
+        Font(R.font.tajawal_bold, FontWeight.W700),
+    )
+
     /** Arabic-facing alias, kept for the existing `if (arabic) YpFont.Arabic else YpFont.Quicksand` call sites. */
     val Arabic = Cairo
 
@@ -167,7 +174,7 @@ object YpType {
         fontSize = 22.sp, lineHeight = 28.sp, textDirection = TextDirection.Content)
     val DrugName = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
         fontSize = 20.sp, lineHeight = 26.sp, textDirection = TextDirection.Content)
-    val Price = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
+    val Price = TextStyle(fontFamily = YpFont.Tajawal, fontWeight = FontWeight.Bold,
         fontSize = 24.sp, lineHeight = 28.sp, textDirection = TextDirection.Content)
     val SectionLabel = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
         fontSize = 12.sp, letterSpacing = 0.05.em, textDirection = TextDirection.Content)
@@ -192,3 +199,4 @@ object YpType {
     val SheetTitle = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
         fontSize = 18.sp, lineHeight = 24.sp, textDirection = TextDirection.Content)
 }
+
