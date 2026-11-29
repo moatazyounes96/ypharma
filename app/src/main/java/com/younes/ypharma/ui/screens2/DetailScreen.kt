@@ -314,9 +314,9 @@ fun DetailScreen(
                                     }
                                 }
                                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(f.priceNum, style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Quicksand, textDirection = TextDirection.Ltr))
+                                    Text(f.priceNum, style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Tajawal, textDirection = TextDirection.Ltr))
                                     Box(Modifier.padding(bottom = 7.dp).clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText))
+                                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText).copy(fontFamily = YpFont.Tajawal))
                                     }
                                 }
                             }
