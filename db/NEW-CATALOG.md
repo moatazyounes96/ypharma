@@ -11,3 +11,7 @@ The two old shard projects (eda-drugs-a, eda-drugs-b) were replaced by one proje
 ## App config
 
 Point both `SUPABASE_PRIMARY_URL` and `SUPABASE_SECONDARY_URL` at the new project, and both anon key secrets at its publishable key. The app detects the same URL and queries it once.
+
+## Full leaflet sections (project `ypharma-drugs-details`)
+
+The long sections (dosage, warnings, adverse effects, interactions, pregnancy and lactation, overdose, pharmacology, EN and AR) live in a second project to stay under the free 500 MB limit. Texts are deduplicated into `leaflet_text` and referenced from `product_sections`; the anon-readable view `package_details` returns them per `row_no` (= `products.seq`). The app reads it when `DETAILS_URL` and `DETAILS_ANON_KEY` are set (optional repo secrets). See `db/details_schema.sql` and `db/details_views.sql`.
