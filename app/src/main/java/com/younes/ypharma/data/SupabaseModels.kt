@@ -111,6 +111,19 @@ data class PackageDetail(
     @SerialName("atc_en") val atcEn: String? = null,
     @SerialName("atc_ar") val atcAr: String? = null,
 
+    // Standardized form/route (product_form_route via packages) and EDA registration fields
+    @SerialName("dosage_form_std") val dosageFormStd: String? = null,
+    @SerialName("dosage_form_std_ar") val dosageFormStdAr: String? = null,
+    @SerialName("route_std") val routeStd: String? = null,
+    @SerialName("route_std_ar") val routeStdAr: String? = null,
+    @SerialName("registration_no") val registrationNo: String? = null,
+    @SerialName("registration_type") val registrationType: String? = null,
+    @SerialName("marketing_type") val marketingType: String? = null,
+    @SerialName("license_status") val licenseStatus: String? = null,
+    @SerialName("pricing_status") val pricingStatus: String? = null,
+    @SerialName("shelf_life_months") val shelfLifeMonths: Double? = null,
+    @SerialName("legacy_storage_shelf_life_en") val legacyStorageShelfLifeEn: String? = null,
+
     @SerialName("uploaded_at") val uploadedAt: String? = null,
     @SerialName("text_approval") val textApproval: String? = null,
     @SerialName("text_approval_note") val textApprovalNote: String? = null,
@@ -138,6 +151,8 @@ data class PackageDetail(
 
         addIfPresent("composition", "Composition & Strength", "التركيب والتركيز", nameStrengthEn, nameStrengthAr)
         addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
+        addIfPresent("std_form", "Standardized Form", "الشكل الموحد", dosageFormStd, dosageFormStdAr)
+        addIfPresent("route", "Route of Administration", "طريق الاستعمال", routeStd, routeStdAr)
         addIfPresent("indications", "Indications", "دواعي الاستعمال", indicationsEn, indicationsAr)
         addIfPresent("dosage", "Dosage & Administration", "الجرعة وطريقة الاستعمال", dosageEn, dosageAr)
         addIfPresent("contraindications", "Contraindications", "موانع الاستعمال", contraindicationsEn, contraindicationsAr)
@@ -146,11 +161,36 @@ data class PackageDetail(
         addIfPresent("interactions", "Drug Interactions", "التداخلات الدوائية", interactionsEn, interactionsAr)
         addIfPresent("pregnancy_lactation", "Pregnancy & Lactation", "الحمل والرضاعة", pregnancyLactationEn, pregnancyLactationAr)
         addIfPresent("overdose", "Overdose Management", "الجرعة الزائدة وعلاجها", overdoseEn, overdoseAr)
-        addIfPresent("storage", "Storage & Shelf Life", "الحفظ ومدة الصلاحية", storageShelfLifeEn, storageShelfLifeAr)
+        val storageEnFull = listOfNotNull(
+            storageShelfLifeEn?.trim()?.takeIf { it.isNotBlank() },
+            shelfLifeMonths?.let { "Shelf life: ${if (it % 1.0 == 0.0) it.toLong() else it} months" },
+            legacyStorageShelfLifeEn?.trim()?.takeIf { it.isNotBlank() }?.let { "Leaflet shelf life: $it" }
+        ).joinToString("\n").ifBlank { null }
+        val storageArFull = listOfNotNull(
+            storageShelfLifeAr?.trim()?.takeIf { it.isNotBlank() },
+            shelfLifeMonths?.let { "مدة الصلاحية: ${if (it % 1.0 == 0.0) it.toLong() else it} شهر" }
+        ).joinToString("\n").ifBlank { null }
+        addIfPresent("storage", "Storage & Shelf Life", "الحفظ ومدة الصلاحية", storageEnFull, storageArFull)
         addIfPresent("driving", "Driving & Using Machines", "القيادة واستخدام الآلات", drivingMachinesEn, drivingMachinesAr)
         addIfPresent("pharmacology", "Pharmacological Properties", "الخواص الدوائية والفارماكولوجية", pharmacologyEn, pharmacologyAr)
         addIfPresent("packs_price", "Packaging & Price", "العبوة والسعر الرسمي", packsPriceEn, packsPriceAr)
         addIfPresent("atc", "ATC Classification", "التصنيف التشريحي العلاجي الكيميائي (ATC)", atcEn, atcAr)
+
+        val regLinesEn = listOfNotNull(
+            registrationNo?.let { "Registration No: $it" },
+            registrationType?.let { "Type: $it" },
+            marketingType?.let { "Marketing: $it" },
+            licenseStatus?.let { "License: $it" },
+            pricingStatus?.let { "Pricing: $it" }
+        ).joinToString("\n").ifBlank { null }
+        val regLinesAr = listOfNotNull(
+            registrationNo?.let { "رقم التسجيل: $it" },
+            registrationType?.let { "نوع التسجيل: $it" },
+            marketingType?.let { "التسويق: $it" },
+            licenseStatus?.let { "الترخيص: $it" },
+            pricingStatus?.let { "التسعير: $it" }
+        ).joinToString("\n").ifBlank { null }
+        addIfPresent("eda_registration", "EDA Registration", "التسجيل بهيئة الدواء", regLinesEn, regLinesAr)
 
         if (!productId.isNullOrBlank()) {
             addIfPresent("product_id", "EDA Product Registration ID", "رقم التسجيل بهيئة الدواء (EDA)", productId, productId)
