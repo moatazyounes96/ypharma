@@ -70,13 +70,16 @@ object CloudCatalogRepository {
         anonKey = BuildConfig.SUPABASE_SECONDARY_ANON_KEY
     )
 
-    val allShards = listOf(db1, db2)
+    /** True when both configured URLs point at the same Supabase project (the single-project layout). Then db2 is skipped so nothing is queried or listed twice. */
+    val singleProject: Boolean = db1.baseUrl == db2.baseUrl
+
+    val allShards = if (singleProject) listOf(db1) else listOf(db1, db2)
 
     val knownCategories = listOf(
-        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 6466, "pill"),
-        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 48999, "sparkles"),
-        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 1047, "shield"),
-        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 599, "dna")
+        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 27731, "pill"),
+        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 52051, "sparkles"),
+        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 1121, "shield"),
+        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 818, "dna")
     )
 
     /** F13: a category is a fixed enum on the server; anything else is a bug or an injection attempt. */
@@ -163,7 +166,7 @@ object CloudCatalogRepository {
 
         // Fan out search across shards. A failed shard must not look like a genuine empty result.
         val deferred1 = async { queryShardSearch(db1, queryParts) }
-        val deferred2 = async { queryShardSearch(db2, queryParts) }
+        val deferred2 = async { if (singleProject) Result.success(emptyList()) else queryShardSearch(db2, queryParts) }
 
         // Second pool: names that START with the query (so close matches are not cut off by row order)
         val prefEnc = URLEncoder.encode("$q*", StandardCharsets.UTF_8.toString())
@@ -173,7 +176,7 @@ object CloudCatalogRepository {
             "order=row_no.asc", "limit=$safeLimit", "offset=$offset"
         ).joinToString("&")
         val p1 = async { if (q.isNotEmpty()) queryShardSearch(db1, prefParts) else Result.success(emptyList()) }
-        val p2 = async { if (q.isNotEmpty()) queryShardSearch(db2, prefParts) else Result.success(emptyList()) }
+        val p2 = async { if (q.isNotEmpty() && !singleProject) queryShardSearch(db2, prefParts) else Result.success(emptyList()) }
 
         val result1 = deferred1.await()
         val result2 = deferred2.await()
@@ -216,7 +219,7 @@ object CloudCatalogRepository {
         rows.groupBy { it.sourceDb to it.category }.map { (k, list) ->
             async {
                 try {
-                    val ep = if (k.first == db1.id) db1 else db2
+                    val ep = if (k.first == db1.id || singleProject) db1 else db2
                     val ids = list.joinToString(",") { it.rowNo.toString() }
                     val req = newRequestBuilder(ep, "packages?category=eq.${encodeCategory(k.second)}&row_no=in.($ids)&select=row_no,trade_name_ar,dosage_form_short_ar,dosage_form_short_en,packs_price_en,packs_price_ar").get().build()
                     httpClient.newCall(req).execute().use { resp ->
