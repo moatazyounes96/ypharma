@@ -9,6 +9,9 @@ SUPABASE_PRIMARY_URL=https://<primary-project-ref>.supabase.co
 SUPABASE_PRIMARY_ANON_KEY=<rotated primary anon key>
 SUPABASE_SECONDARY_URL=https://<secondary-project-ref>.supabase.co
 SUPABASE_SECONDARY_ANON_KEY=<rotated secondary anon key>
+# Optional: project with the full leaflet sections (view package_details)
+DETAILS_URL=https://<details-project-ref>.supabase.co
+DETAILS_ANON_KEY=<details publishable key>
 AUTH_URL=https://<auth-project-ref>.supabase.co
 AUTH_PUBLISHABLE_KEY=<rotated auth publishable key>
 

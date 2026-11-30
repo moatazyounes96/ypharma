@@ -38,6 +38,15 @@ val supabasePrimaryUrl: String = requiredProperty("SUPABASE_PRIMARY_URL", "SUPAB
 val supabasePrimaryAnonKey: String = requiredProperty("SUPABASE_PRIMARY_ANON_KEY", "SUPABASE_ANON_KEY")
 val supabaseSecondaryUrl: String = requiredProperty("SUPABASE_SECONDARY_URL")
 val supabaseSecondaryAnonKey: String = requiredProperty("SUPABASE_SECONDARY_ANON_KEY")
+/** Optional: the details project that holds the full leaflet sections. Empty means the app shows only the core catalog fields. */
+fun optionalProperty(name: String): String {
+    localProperties.getProperty(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    System.getenv(name)?.takeIf { it.isNotBlank() }?.let { return it }
+    return ""
+}
+// Public by design (publishable key, read-only view). Overridable through local.properties or the environment.
+val detailsUrl: String = optionalProperty("DETAILS_URL").ifBlank { "https://yslcjecgtqsrbyvxklie.supabase.co" }
+val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_publishable_HsXyOQBdVGrXlQ_My-EpQA_UenKrUOe" }
 val authUrl: String = requiredProperty("AUTH_URL")
 val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
 
@@ -60,6 +69,8 @@ android {
         buildConfigField("String", "SUPABASE_PRIMARY_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
         buildConfigField("String", "SUPABASE_SECONDARY_URL", "\"$supabaseSecondaryUrl\"")
         buildConfigField("String", "SUPABASE_SECONDARY_ANON_KEY", "\"$supabaseSecondaryAnonKey\"")
+        buildConfigField("String", "DETAILS_URL", "\"$detailsUrl\"")
+        buildConfigField("String", "DETAILS_ANON_KEY", "\"$detailsAnonKey\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
         buildConfigField("String", "AUTH_PUBLISHABLE_KEY", "\"$authPublishableKey\"")
         buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")

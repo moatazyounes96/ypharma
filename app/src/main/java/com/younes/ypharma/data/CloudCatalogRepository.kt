@@ -336,7 +336,7 @@ object CloudCatalogRepository {
                         val items = json.decodeFromString<List<PackageDetail>>(body)
                         val item = items.firstOrNull()
                         if (item != null) {
-                            return@withContext Resource.Success(item.copy(sourceDb = shard.id))
+                            return@withContext Resource.Success(withLeaflet(item.copy(sourceDb = shard.id)))
                         }
                     } else {
                         lastError = "${shard.name}: HTTP ${response.code}"
@@ -351,6 +351,38 @@ object CloudCatalogRepository {
         }
 
         Resource.Error(lastError ?: "Product record not found in registered shards.", isOffline = isOffline)
+    }
+
+    /**
+     * Full leaflet sections live in a second Supabase project (view package_details, keyed by the same row_no).
+     * Best effort: when DETAILS_URL is not configured or the read fails, the core record is returned unchanged.
+     */
+    private fun withLeaflet(item: PackageDetail): PackageDetail {
+        val base = BuildConfig.DETAILS_URL.trimEnd('/')
+        if (base.isBlank() || BuildConfig.DETAILS_ANON_KEY.isBlank()) return item
+        return try {
+            val req = Request.Builder()
+                .url("$base/rest/v1/package_details?row_no=eq.${item.rowNo}&limit=1")
+                .addHeader("apikey", BuildConfig.DETAILS_ANON_KEY)
+                .addHeader("Authorization", "Bearer ${BuildConfig.DETAILS_ANON_KEY}")
+                .addHeader("Accept", "application/json")
+                .get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return item
+                val arr = JSONArray(resp.body?.string().orEmpty())
+                val o = arr.optJSONObject(0) ?: return item
+                fun f(k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
+                item.copy(
+                    dosageEn = f("dosage_en") ?: item.dosageEn, dosageAr = f("dosage_ar") ?: item.dosageAr,
+                    warningsEn = f("warnings_en") ?: item.warningsEn, warningsAr = f("warnings_ar") ?: item.warningsAr,
+                    adverseEffectsEn = f("adverse_effects_en") ?: item.adverseEffectsEn, adverseEffectsAr = f("adverse_effects_ar") ?: item.adverseEffectsAr,
+                    interactionsEn = f("interactions_en") ?: item.interactionsEn, interactionsAr = f("interactions_ar") ?: item.interactionsAr,
+                    pregnancyLactationEn = f("pregnancy_lactation_en") ?: item.pregnancyLactationEn, pregnancyLactationAr = f("pregnancy_lactation_ar") ?: item.pregnancyLactationAr,
+                    overdoseEn = f("overdose_en") ?: item.overdoseEn, overdoseAr = f("overdose_ar") ?: item.overdoseAr,
+                    pharmacologyEn = f("pharmacology_en") ?: item.pharmacologyEn, pharmacologyAr = f("pharmacology_ar") ?: item.pharmacologyAr
+                )
+            }
+        } catch (e: Exception) { item }
     }
 
     data class StorageHit(val name: String, val nameAr: String?, val storageEn: String?, val storageAr: String?, val key: String)

@@ -24,6 +24,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ErrorReporter
+import com.younes.ypharma.ReportErrorDialog
+import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
@@ -279,6 +282,12 @@ fun SearchScreen(
                     }
 
                     is Resource.Error -> {
+                        var showReport by remember { mutableStateOf(false) }
+                        val reportContext = androidx.compose.ui.platform.LocalContext.current
+                        LaunchedEffect(state.message) {
+                            ErrorReporter.currentScreen = "search"
+                            ErrorReporter.enqueue(reportContext, "search", "", "", "auto-error")
+                        }
                         Column(
                             Modifier
                                 .fillMaxSize()
@@ -287,11 +296,33 @@ fun SearchScreen(
                         ) {
                             YpHonestStateCard(
                                 title = if (isArabicView) "تعذر جلب البيانات" else "Unable to load catalog",
-                                message = state.message,
+                                message = dbFailureMessage(isArabicView),
                                 arabic = isArabicView,
                                 actionLabel = if (isArabicView) "إعادة المحاولة" else "Retry",
                                 onAction = { doSearch() },
                                 isWarning = true
+                            )
+                            Box(
+                                Modifier
+                                    .padding(top = YpSpace.S12)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { showReport = true }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    if (isArabicView) "الإبلاغ عن الخطأ" else "Report error",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = YpColor.NavyFill
+                                )
+                            }
+                        }
+                        if (showReport) {
+                            ReportErrorDialog(
+                                arabic = isArabicView,
+                                screen = "search",
+                                error = state.message,
+                                onDismiss = { showReport = false }
                             )
                         }
                     }

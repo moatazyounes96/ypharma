@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ErrorReporter
+import com.younes.ypharma.ReportErrorDialog
+import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.ui.theme.AppThemeState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.younes.ypharma.data.CloudCatalogRepository
@@ -282,13 +285,27 @@ fun DetailScreen(
                 is Resource.Loading -> Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     repeat(4) { YpSearchItemSkeleton() }
                 }
-                is Resource.Error -> Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
-                    .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
-                    Text(state.message, style = st(13f, FontWeight.Normal, DC.Muted))
-                    Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                        Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, Color.White))
+                is Resource.Error -> {
+                    var showReport by remember { mutableStateOf(false) }
+                        val reportContext = androidx.compose.ui.platform.LocalContext.current
+                        LaunchedEffect(state.message) {
+                            ErrorReporter.currentScreen = "detail"
+                            ErrorReporter.enqueue(reportContext, "detail", "", "", "auto-error")
+                        }
+                    Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
+                        .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
+                        Text(dbFailureMessage(ar), style = st(13f, FontWeight.Normal, DC.Muted))
+                        Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                            Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, Color.White))
+                        }
+                        Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showReport = true }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                            Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Btn))
+                        }
+                    }
+                    if (showReport) {
+                        ReportErrorDialog(arabic = ar, screen = "detail", error = state.message, onDismiss = { showReport = false })
                     }
                 }
                 is Resource.Success -> {

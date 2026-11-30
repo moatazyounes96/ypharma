@@ -53,7 +53,21 @@ class MainActivity : ComponentActivity() {
         NotificationHelper.createNotificationChannels(this)
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
+        ErrorReporter.installCrashCapture(applicationContext)
+        ErrorReporter.flushPending(applicationContext)
+        registerNetworkFlush()
         setContent { AppRoot() }
+    }
+
+    private fun registerNetworkFlush() {
+        try {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    ErrorReporter.flushPending(applicationContext)
+                }
+            })
+        } catch (_: Exception) { }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -130,6 +144,14 @@ fun AppNav(lang: AppLanguage) {
         return
     }
     val nav: NavHostController = rememberNavController()
+    DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            ErrorReporter.currentScreen = destination.route?.substringBefore("/")?.substringBefore("?") ?: "app"
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
+
 
     Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
         Box(Modifier.padding(padding)) {
