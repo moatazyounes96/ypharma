@@ -144,6 +144,14 @@ fun AppNav(lang: AppLanguage) {
         return
     }
     val nav: NavHostController = rememberNavController()
+    DisposableEffect(nav) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            ErrorReporter.currentScreen = destination.route?.substringBefore("/")?.substringBefore("?") ?: "app"
+        }
+        nav.addOnDestinationChangedListener(listener)
+        onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
+
 
     Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
         Box(Modifier.padding(padding)) {

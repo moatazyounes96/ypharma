@@ -39,78 +39,73 @@ import java.util.TimeZone
 object ErrorReporter {
     private const val PREFS = "error_reports_queue"
     private const val KEY = "queue"
-    private const val ENDPOINT = "https://ypharma.kineticegypt.com/api/report_error.php"
+    private const val ENDPOINT = "https://ypharma.kineticegypt.com/1-report_error.php"
     private const val TOKEN = "66660758a24c8e1d8669794b0b9e10b2" // anti-spam token, not a credential
     private const val MAX_QUEUED = 50
     private const val MAX_COMMENT = 2000
 
-    @Volatile private var flushing = false
+    private val lock = Any()
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var installed = false
+    @Volatile var currentScreen: String = "app"
 
     fun enqueue(ctx: Context, screen: String, comment: String, error: String, source: String = "user") {
         val appCtx = ctx.applicationContext
+        // No exception messages, URLs, account details, search text or stack traces.
         val report = JSONObject()
+            .put("id", java.util.UUID.randomUUID().toString())
             .put("app_version", appVersion(appCtx))
             .put("time", isoNow())
-            .put("screen", screen)
-            .put("comment", comment.take(MAX_COMMENT))
+            .put("screen", screen.take(80))
+            .put("comment", if (source == "user") comment.take(MAX_COMMENT) else "")
             .put("device", deviceInfo())
             .put("source", source)
-            .put("error", error.take(1000))
-        synchronized(this) {
+            .put("error", if (source == "auto-crash") "uncaught_exception" else "database_connection_failed")
+        synchronized(lock) {
             val arr = load(appCtx)
-            // skip if an identical report (same screen + error) is already queued
-            for (i in 0 until arr.length()) {
-                val r = arr.optJSONObject(i) ?: continue
-                if (r.optString("screen") == screen && r.optString("error") == error.take(1000)) return
-            }
             arr.put(report)
             while (arr.length() > MAX_QUEUED) arr.remove(0)
             save(appCtx, arr)
         }
-        flushPending(appCtx)
+        if (source != "auto-crash") flushPending(appCtx)
     }
 
-    /** Automatic crash capture: queues a report for any uncaught exception, then chains. */
     fun installCrashCapture(ctx: Context) {
+        synchronized(lock) {
+            if (installed) return
+            installed = true
+        }
         val appCtx = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                enqueue(
-                    appCtx,
-                    screen = "crash",
-                    comment = "",
-                    error = "${thread.name}: ${throwable.javaClass.simpleName}: ${throwable.message}",
-                    source = "auto-crash"
-                )
-            } catch (_: Exception) { }
-            previous?.uncaughtException(thread, throwable)
+            try { enqueue(appCtx, currentScreen, "", "", "auto-crash") } catch (_: Exception) { }
+            if (previous != null) previous.uncaughtException(thread, throwable)
+            else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
         }
     }
 
-    /** Try to deliver every queued report. Safe to call often; no-op while offline. */
     fun flushPending(ctx: Context) {
         val appCtx = ctx.applicationContext
-        if (flushing) return
-        Thread {
-            synchronized(this) {
-                if (flushing) return@Thread
-                flushing = true
-            }
-            try {
-                val arr = load(appCtx)
-                if (arr.length() == 0) return@Thread
-                val remaining = JSONArray()
-                var changed = false
-                for (i in 0 until arr.length()) {
-                    val ok = try { deliver(arr.getJSONObject(i)) } catch (_: Exception) { false }
-                    if (ok) changed = true else remaining.put(arr.getJSONObject(i))
+        executor.execute {
+            val snapshot = synchronized(lock) { load(appCtx) }
+            for (i in 0 until snapshot.length()) {
+                val report = snapshot.getJSONObject(i)
+                val ok = try { deliver(report) } catch (_: Exception) { false }
+                if (!ok) break
+                synchronized(lock) {
+                    val current = load(appCtx)
+                    val keep = JSONArray()
+                    for (j in 0 until current.length()) {
+                        val row = current.getJSONObject(j)
+                        if (row.optString("id") != report.optString("id")) keep.put(row)
+                    }
+                    save(appCtx, keep)
                 }
-                if (changed) synchronized(this) { save(appCtx, remaining) }
-            } finally {
-                flushing = false
             }
-        }.start()
+        }
     }
 
     private fun deliver(report: JSONObject): Boolean {
@@ -125,17 +120,15 @@ object ErrorReporter {
         return try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             conn.responseCode in 200..299
-        } finally {
-            conn.disconnect()
-        }
+        } finally { conn.disconnect() }
     }
 
     private fun load(ctx: Context): JSONArray = try {
-        JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
+        JSONArray(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]")
     } catch (_: Exception) { JSONArray() }
 
     private fun save(ctx: Context, arr: JSONArray) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).commit()
     }
 
     private fun appVersion(ctx: Context): String = try {

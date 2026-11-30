@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ErrorReporter
 import com.younes.ypharma.ReportErrorDialog
 import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.data.CloudCatalogRepository
@@ -282,6 +283,11 @@ fun SearchScreen(
 
                     is Resource.Error -> {
                         var showReport by remember { mutableStateOf(false) }
+                        val reportContext = androidx.compose.ui.platform.LocalContext.current
+                        LaunchedEffect(state.message) {
+                            ErrorReporter.currentScreen = "search"
+                            ErrorReporter.enqueue(reportContext, "search", "", "", "auto-error")
+                        }
                         Column(
                             Modifier
                                 .fillMaxSize()

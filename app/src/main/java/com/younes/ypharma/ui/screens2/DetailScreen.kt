@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ErrorReporter
 import com.younes.ypharma.ReportErrorDialog
 import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -286,6 +287,11 @@ fun DetailScreen(
                 }
                 is Resource.Error -> {
                     var showReport by remember { mutableStateOf(false) }
+                        val reportContext = androidx.compose.ui.platform.LocalContext.current
+                        LaunchedEffect(state.message) {
+                            ErrorReporter.currentScreen = "detail"
+                            ErrorReporter.enqueue(reportContext, "detail", "", "", "auto-error")
+                        }
                     Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
                         .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
