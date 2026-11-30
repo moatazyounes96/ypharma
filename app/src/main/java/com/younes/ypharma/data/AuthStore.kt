@@ -122,6 +122,7 @@ object AuthStore {
             // Only a real credential rejection is a wrong password.
             errorCode == "invalid_credentials" || "invalid_credentials" in msg || "invalid login credentials" in msg -> Result.WRONG_PASSWORD
             errorCode == "user_not_found" || "user not found" in msg || "no user" in msg -> Result.NOT_FOUND
+            errorCode == "otp_expired" || "expired" in msg || "token has" in msg || code == 403 -> Result.VALIDATION
             code == 422 -> Result.VALIDATION
             code == 401 -> Result.SESSION_EXPIRED
             code == 400 -> Result.VALIDATION
@@ -188,6 +189,45 @@ object AuthStore {
         val email = if (ready()) prefs.getString("email", null) else null
         if (email == null || r.isBlank()) return false
         return loginWithRefresh(email, r) == Result.OK
+    }
+
+    /**
+     * Verifies the code from the email (POST /auth/v1/verify). type = "signup" confirms a new account and
+     * stores the session it returns; type = "recovery" keeps the returned session as the pending
+     * recovery session so the new password can be set with it (see completeRecovery).
+     */
+    suspend fun verifyOtp(id: String, code: String, type: String): Result {
+        idError(id)?.let { return it }
+        val token = code.trim()
+        if (token.length < 6) return Result.VALIDATION
+        val email = normalize(id)
+        return try {
+            withContext(Dispatchers.IO) {
+                val (status, body) = backend.post("/auth/v1/verify", JSONObject().put("type", type).put("email", email).put("token", token))
+                if (status in 200..299 && body.optString("access_token").isNotEmpty()) {
+                    if (type == "recovery") {
+                        startRecovery(body.optString("access_token"), body.optString("refresh_token"))
+                    } else {
+                        val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
+                        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() }
+                        saveSession(email, body, role)
+                        saveNames(um?.optString("name_ar"), um?.optString("name_en"))
+                    }
+                    Result.OK
+                } else if (status in 200..299) Result.VALIDATION else mapError(status, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Sends a fresh sign-up confirmation code (POST /auth/v1/resend). */
+    suspend fun resendSignupCode(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val (status, body) = backend.post("/auth/v1/resend", JSONObject().put("type", "signup").put("email", normalize(id)))
+                if (status in 200..299) Result.OK else mapError(status, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
     }
 
     suspend fun recover(id: String): Result {
@@ -269,3 +309,4 @@ object AuthStore {
         }
     }
 }
+

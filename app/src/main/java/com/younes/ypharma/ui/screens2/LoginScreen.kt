@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.AuthStore
+import com.younes.ypharma.data.Countries
+import com.younes.ypharma.data.NameTitle
 import com.younes.ypharma.ui.components.YpHeroLogo
 import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
@@ -54,6 +57,10 @@ fun LoginScreen(
     var selectedAuthMode by remember { mutableStateOf(initialMode) } // 0 = Sign in, 1 = Register
     var confirmPassword by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var country by remember { mutableStateOf(Countries.default) }
+    var otpEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    var otpRecovery by rememberSaveable { mutableStateOf(false) }
+    var resetStage by rememberSaveable { mutableStateOf(false) }
     var nameAr by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
     var syndicateNo by remember { mutableStateOf("") }
@@ -70,11 +77,11 @@ fun LoginScreen(
         AuthStore.Result.NOT_FOUND -> if (arabic) "لا يوجد حساب بهذه البيانات." else "No account found."
         AuthStore.Result.WRONG_PASSWORD -> if (arabic) "البريد أو كلمة المرور غير صحيحة." else "Wrong email or password."
         AuthStore.Result.OK -> ""
-        AuthStore.Result.CONFIRM_EMAIL -> if (arabic) "أرسلنا رسالة تأكيد إلى بريدك. افتح الرابط فيها ثم سجّل الدخول." else "We sent a confirmation email. Open the link in it, then sign in."
-        AuthStore.Result.UNCONFIRMED -> if (arabic) "لم يتم تأكيد البريد بعد. افتح رسالة التأكيد في بريدك أولًا." else "Email not confirmed yet. Open the confirmation email first."
+        AuthStore.Result.CONFIRM_EMAIL -> if (arabic) "أرسلنا كود التأكيد إلى بريدك. اكتبه لتفعيل حسابك." else "We sent a confirmation code to your email. Enter it to activate your account."
+        AuthStore.Result.UNCONFIRMED -> if (arabic) "لم يتم تأكيد البريد بعد. أرسلنا كودًا جديدًا إلى بريدك." else "Email not confirmed yet. We sent a new code to your email."
         AuthStore.Result.NETWORK -> if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
         AuthStore.Result.RATE_LIMIT -> if (arabic) "محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى." else "Too many attempts. Wait a minute and try again."
-        AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset link to your email."
+        AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا كود إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset code to your email."
         AuthStore.Result.VALIDATION -> if (arabic) "راجع البيانات اللي كتبتها." else "Check the details you entered."
         AuthStore.Result.SESSION_EXPIRED -> if (arabic) "انتهت الجلسة. سجّل الدخول مرة أخرى." else "Your session expired. Sign in again."
     }
@@ -95,13 +102,29 @@ fun LoginScreen(
         if (selectedAuthMode == 1 && (nameAr.trim().isEmpty() || nameEn.trim().isEmpty())) {
             message = if (arabic) "اكتب اسمك بالعربي والإنجليزي." else "Enter your name in both Arabic and English."; messageIsError = true; return
         }
-        if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT && (phone.trim().length < 8 || syndicateNo.trim().isEmpty())) {
-            message = if (arabic) "اكتب رقم الهاتف ورقم القيد." else "Enter your phone number and syndicate registration number."; messageIsError = true; return
+        val pro = selectedPersona != UserPersona.PATIENT
+        val phoneDigits = phone.filter { it.isDigit() }
+        // Phone is required for every account type and must fit the chosen country.
+        if (selectedAuthMode == 1 && !Countries.isValid(country, phoneDigits)) {
+            val n = Countries.lengthHint(country)
+            message = if (arabic) "رقم الهاتف غير صحيح لـ ${country.nameAr}. المطلوب $n أرقام بدون رمز الدولة." else "Invalid phone number for ${country.nameEn}. Expected $n digits after +${country.dial}."; messageIsError = true; return
+        }
+        if (selectedAuthMode == 1 && pro && syndicateNo.trim().isEmpty()) {
+            message = if (arabic) "اكتب رقم القيد." else "Enter your syndicate registration number."; messageIsError = true; return
         }
         busy = true
         scope.launch {
             val r = if (selectedAuthMode == 0) AuthStore.login(identifier, password)
-                    else AuthStore.register(identifier, password, confirmPassword, role, mapOf("name_ar" to nameAr.trim(), "name_en" to nameEn.trim()) + if (selectedPersona == UserPersona.PATIENT) emptyMap() else mapOf("phone" to phone.trim(), "syndicate_number" to syndicateNo.trim(), "practice_status" to listOf("practicing","student","retired")[practiceStatus]))
+                    else {
+                        // Pharmacists and doctors get a fixed title in front of the name (never typed by the user).
+                        val extra = mutableMapOf(
+                            "name_ar" to ((if (pro) NameTitle.AR + " " else "") + NameTitle.strip(nameAr).trim()),
+                            "name_en" to ((if (pro) NameTitle.EN + " " else "") + NameTitle.strip(nameEn).trim())
+                        )
+                        extra["phone"] = Countries.e164(country, phoneDigits)
+                        if (pro) { extra["syndicate_number"] = syndicateNo.trim(); extra["practice_status"] = listOf("practicing", "student", "retired")[practiceStatus] }
+                        AuthStore.register(identifier, password, confirmPassword, role, extra)
+                    }
             busy = false
             when (r) {
                 AuthStore.Result.OK -> {
@@ -115,7 +138,14 @@ fun LoginScreen(
                             AuthStore.normalize(identifier), rt) { onLoginSuccess() }
                     } else onLoginSuccess()
                 }
-                AuthStore.Result.CONFIRM_EMAIL -> { messageIsError = false; message = errText(r) }
+                AuthStore.Result.CONFIRM_EMAIL -> { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) }
+                AuthStore.Result.UNCONFIRMED -> {
+                    // Signed up earlier but never entered the code: send a new one and open the code page.
+                    if (selectedAuthMode == 0) {
+                        val rs = AuthStore.resendSignupCode(identifier)
+                        if (rs == AuthStore.Result.OK) { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) } else message = errText(rs)
+                    } else message = errText(r)
+                }
                 else -> message = errText(r)
             }
         }
@@ -126,8 +156,8 @@ fun LoginScreen(
         scope.launch {
             val r = AuthStore.recover(identifier)
             busy = false
-            messageIsError = r != AuthStore.Result.RESET_SENT
-            message = errText(r)
+            if (r == AuthStore.Result.RESET_SENT) { message = null; otpRecovery = true; otpEmail = AuthStore.normalize(identifier) }
+            else { messageIsError = true; message = errText(r) }
         }
     }
 
@@ -146,6 +176,26 @@ fun LoginScreen(
         )
     }
     val theme = photoTheme
+    val otp = otpEmail
+    if (otp != null) {
+        if (resetStage) {
+            ResetPasswordScreen(
+                arabic = arabic,
+                onDone = {
+                    resetStage = false; otpEmail = null; otpRecovery = false
+                    selectedAuthMode = 0; password = ""
+                    messageIsError = false
+                    message = if (arabic) "تم تغيير كلمة المرور. سجّل الدخول بها الآن." else "Password changed. Sign in with it now."
+                },
+                onCancel = { resetStage = false; otpEmail = null; otpRecovery = false }
+            )
+        } else OtpCodeScreen(
+            arabic = arabic, email = otp, recovery = otpRecovery,
+            onVerified = { if (otpRecovery) resetStage = true else onLoginSuccess() },
+            // back to the form it came from (sign-up or sign-in), so the email can be corrected
+            onBack = { otpEmail = null; otpRecovery = false }
+        )
+    } else
     CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF071332))) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
@@ -401,19 +451,44 @@ fun LoginScreen(
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(if (arabic) "الاسم بالعربي" else "Name in Arabic", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
                             Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(value = nameAr, onValueChange = { nameAr = it.take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true)
+                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) { OutlinedTextField(value = nameAr, onValueChange = { nameAr = NameTitle.strip(it).take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, leadingIcon = if (selectedPersona != UserPersona.PATIENT) ({ Text("\u2067" + NameTitle.AR + "\u2069", color = theme.accent, fontWeight = FontWeight.Bold, fontFamily = YpFont.Cairo, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp)) }) else null) }
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(if (arabic) "الاسم بالإنجليزي" else "Name in English", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
                             Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(value = nameEn, onValueChange = { nameEn = it.take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true)
+                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) { OutlinedTextField(value = nameEn, onValueChange = { nameEn = NameTitle.strip(it).take(60) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, leadingIcon = if (selectedPersona != UserPersona.PATIENT) ({ Text("\u2066" + NameTitle.EN + "\u2069", color = theme.accent, fontWeight = FontWeight.Bold, fontFamily = YpFont.Quicksand, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 4.dp)) }) else null) }
+                            // Phone: country picker (dial code applies by default, changeable) + number, checked against the country's length.
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "رقم الهاتف" else "Phone number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff0)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            var countryMenu by remember { mutableStateOf(false) }
+                            CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box {
+                                    Box(Modifier.height(56.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, theme.borderCard, RoundedCornerShape(12.dp)).clickable { countryMenu = true }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                                        Text("+${country.dial} ▾", color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = YpFont.Quicksand)
+                                    }
+                                    DropdownMenu(expanded = countryMenu, onDismissRequest = { countryMenu = false }) {
+                                        Countries.all.forEach { c ->
+                                            DropdownMenuItem(
+                                                text = { Text((if (arabic) c.nameAr else c.nameEn) + "  +" + c.dial, fontFamily = ff0) },
+                                                onClick = { country = c; countryMenu = false }
+                                            )
+                                        }
+                                    }
+                                }
+                                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontSize = 15.sp, color = theme.textMain), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                            }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                (if (arabic) country.nameAr else country.nameEn) + (if (arabic) " · " else " · ") + (if (arabic) "${Countries.lengthHint(country)} أرقام بدون رمز الدولة" else "${Countries.lengthHint(country)} digits after +${country.dial}"),
+                                color = theme.textSoft, fontSize = 11.sp, fontFamily = ff0,
+                                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start
+                            )
                         }
                         if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
                             val ff = if (arabic) YpFont.Cairo else YpFont.Quicksand
                             val fc = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(if (arabic) "رقم الهاتف" else "Phone number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            OutlinedTextField(value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c == '+' }.take(16) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fc, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(if (arabic) "رقم القيد بالنقابة" else "Syndicate registration number", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ff)
                             Spacer(modifier = Modifier.height(6.dp))
@@ -465,7 +540,7 @@ fun LoginScreen(
                             )
                         }
 
-                        Text(
+                        if (selectedAuthMode == 0) Text(
                             text = if (arabic) "نسيت كلمة المرور؟" else "Forgot password?",
                             fontSize = 12.sp,
                             color = theme.accent,
@@ -510,6 +585,17 @@ fun LoginScreen(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
+
+                    if (selectedAuthMode == 1) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (arabic) "لديك حساب بالفعل؟" else "Already have an account?", color = theme.textMuted, fontSize = 12.sp, fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (arabic) "سجّل الدخول" else "Sign in", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
+                                modifier = Modifier.clickable { selectedAuthMode = 0; message = null })
+                        }
+                    }
 
                     // BIOMETRIC QUICK LOGIN BUTTON WITH SVG ICON
                     OutlinedButton(
@@ -603,3 +689,4 @@ fun LoginScreen(
     }
     }
 }
+
