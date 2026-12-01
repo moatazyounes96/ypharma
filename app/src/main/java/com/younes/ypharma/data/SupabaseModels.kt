@@ -22,6 +22,9 @@ data class SearchIdxRow(
     // Short dosage form, filled in from packages.dosage_form_short_* after the search (not a search_idx column yet)
     @SerialName("dosage_form_short_ar") val shortFormAr: String? = null,
     @SerialName("dosage_form_short_en") val shortFormEn: String? = null,
+    // Active substance names, filled in from packages.active_ingredient_* after the search (search_idx has only strengths)
+    @SerialName("active_ingredient_en") val ingredientEn: String? = null,
+    @SerialName("active_ingredient_ar") val ingredientAr: String? = null,
     // Tracks which physical database cluster holds this particular item's full package record
     val sourceDb: String = "primary"
 ) {

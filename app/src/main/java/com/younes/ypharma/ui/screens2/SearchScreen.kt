@@ -355,18 +355,25 @@ fun SearchScreen(
                                 items(hits, key = { it.id }) { item ->
                                     // Parse fields cleanly for the reference card layout
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
+                                    // Substance names come from packages.active_ingredient_* (enriched); the older
+                                    // s_en/s_ar strength text is only a fallback.
                                     val activeIng = if (isArabicView) {
-                                        item.sAr?.lineSequence()
-                                            ?.firstOrNull { it.contains("يحتوي") || it.contains("مجم") }
-                                            ?.let { cleanLeafletLine(it) }
-                                            ?.replace(Regex("^يحتوي\\s+(كل\\s+\\S+\\s+)?(على\\s+)?"), "")
-                                            ?.trim()
-                                            ?.takeIf { l -> hasArLetters(l) && l.length <= 90 }
+                                        item.ingredientAr?.takeIf { it.isNotBlank() }
+                                            ?: item.sAr?.lineSequence()
+                                                ?.firstOrNull { it.contains("يحتوي") || it.contains("مجم") }
+                                                ?.let { cleanLeafletLine(it) }
+                                                ?.replace(Regex("^يحتوي\\s+(كل\\s+\\S+\\s+)?(على\\s+)?"), "")
+                                                ?.trim()
+                                                ?.takeIf { l -> hasArLetters(l) && l.length <= 90 }
                                     } else {
-                                        item.sEn?.lineSequence()?.firstOrNull { it.contains("mg", ignoreCase = true) || it.contains("contains", ignoreCase = true) }
-                                            ?.replace("each", "", ignoreCase = true)?.let { cleanLeafletLine(it) }
-                                            ?: item.tradeNameEn
+                                        item.ingredientEn?.takeIf { it.isNotBlank() }
+                                            ?: item.sEn?.lineSequence()?.firstOrNull { it.contains("mg", ignoreCase = true) || it.contains("contains", ignoreCase = true) }
+                                                ?.replace("each", "", ignoreCase = true)?.let { cleanLeafletLine(it) }
+                                                ?: item.tradeNameEn
                                     }
+                                    // The strength line (e.g. "5 mg + 12.5 mg") shows under the substance name.
+                                    val strengthStr = (if (isArabicView) item.sAr else item.sEn)
+                                        ?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() && it.any { c -> c.isDigit() } }
 
                                     val arName = item.tradeNameAr?.trim()?.takeIf { l -> l.isNotEmpty() && hasArLetters(l) } ?: item.sAr?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }
                                         ?.takeIf { l -> l.length in 2..30 && l.none { it.isDigit() } && hasArLetters(l) }
@@ -390,7 +397,7 @@ fun SearchScreen(
                                         category = item.category,
                                         manufacturer = null,
                                         activeIngredient = activeIng,
-                                        strength = null,
+                                        strength = strengthStr,
                                         packSize = null,
                                         form = form,
                                         route = route,

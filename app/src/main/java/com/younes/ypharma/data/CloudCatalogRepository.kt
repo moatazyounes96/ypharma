@@ -214,14 +214,15 @@ object CloudCatalogRepository {
     /** One batched read per shard and category of packages.dosage_form_short_*; rows keep null when it is empty. */
     private suspend fun withShortForms(rows: List<SearchIdxRow>): List<SearchIdxRow> = withContext(Dispatchers.IO) {
         if (rows.isEmpty()) return@withContext rows
-        val found = HashMap<String, Triple<String?, String?, String?>>()
+        data class Pkg(val formAr: String?, val formEn: String?, val price: String?, val ingEn: String?, val ingAr: String?)
+        val found = HashMap<String, Pkg>()
         val foundAr = HashMap<String, String>()
         rows.groupBy { it.sourceDb to it.category }.map { (k, list) ->
             async {
                 try {
                     val ep = if (k.first == db1.id || singleProject) db1 else db2
                     val ids = list.joinToString(",") { it.rowNo.toString() }
-                    val req = newRequestBuilder(ep, "packages?category=eq.${encodeCategory(k.second)}&row_no=in.($ids)&select=row_no,trade_name_ar,dosage_form_short_ar,dosage_form_short_en,packs_price_en,packs_price_ar").get().build()
+                    val req = newRequestBuilder(ep, "packages?category=eq.${encodeCategory(k.second)}&row_no=in.($ids)&select=row_no,trade_name_ar,dosage_form_short_ar,dosage_form_short_en,packs_price_en,packs_price_ar,active_ingredient_en,active_ingredient_ar").get().build()
                     httpClient.newCall(req).execute().use { resp ->
                         if (resp.isSuccessful) {
                             val arr = org.json.JSONArray(resp.body?.string().orEmpty())
@@ -229,15 +230,17 @@ object CloudCatalogRepository {
                                 val o = arr.getJSONObject(i)
                                 val ar = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() && it != "null" }
                                 val en = o.optString("dosage_form_short_en").takeIf { it.isNotBlank() && it != "null" }
-                                // search_idx.price is a truncated packaging blob, never a reliable price;
-                                // the real price lives only in packages.packs_price_* (same source as the details page).
+                                // packs_price_* in the migrated data is a plain EGP number; extractOfficialPrice
+                                // also still accepts the older "price: X" blob shape.
                                 val priceEn = o.optString("packs_price_en").takeIf { it.isNotBlank() && it != "null" }
                                 val priceAr = o.optString("packs_price_ar").takeIf { it.isNotBlank() && it != "null" }
                                 val price = extractOfficialPrice(priceEn) ?: extractOfficialPrice(priceAr)
+                                val ingEn = o.optString("active_ingredient_en").takeIf { it.isNotBlank() && it != "null" }
+                                val ingAr = o.optString("active_ingredient_ar").takeIf { it.isNotBlank() && it != "null" }
                                 o.optString("trade_name_ar").takeIf { it.isNotBlank() && it != "null" }?.let { n ->
                                     synchronized(foundAr) { foundAr["${k.first}-${k.second}-${o.optLong("row_no")}"] = n }
                                 }
-                                synchronized(found) { found["${k.first}-${k.second}-${o.optLong("row_no")}"] = Triple(ar, en, price) }
+                                synchronized(found) { found["${k.first}-${k.second}-${o.optLong("row_no")}"] = Pkg(ar, en, price, ingEn, ingAr) }
                             }
                         }
                     }
@@ -245,9 +248,11 @@ object CloudCatalogRepository {
             }
         }.forEach { it.await() }
         rows.map { r ->
-            found["${r.sourceDb}-${r.category}-${r.rowNo}"]?.let { (ar, en, price) ->
-                r.copy(shortFormAr = ar, shortFormEn = en, price = price, tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"])
-            } ?: r.copy(price = null)
+            found["${r.sourceDb}-${r.category}-${r.rowNo}"]?.let { p ->
+                r.copy(shortFormAr = p.formAr, shortFormEn = p.formEn, price = p.price ?: extractOfficialPrice(r.price),
+                    ingredientEn = p.ingEn, ingredientAr = p.ingAr,
+                    tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"])
+            } ?: r.copy(price = extractOfficialPrice(r.price))
         }
     }
 
@@ -257,9 +262,12 @@ object CloudCatalogRepository {
         RegexOption.IGNORE_CASE,
     )
 
-    /** First official price in a packs_price blob, as a plain number string (e.g. "2960.00"); null when the data has none. */
+    /** First official price in a packs_price value, as a plain number string (e.g. "2960.00"); null when the data has none. */
     internal fun extractOfficialPrice(blob: String?): String? {
         if (blob.isNullOrBlank()) return null
+        val t = blob.trim()
+        // Migrated shape: the whole value is already a plain EGP number.
+        if (t.matches(Regex("^[0-9]+(?:[.,][0-9]+)?$"))) return t
         val line = blob.lineSequence().map { it.trim().trimStart('•', '-', ' ').trim() }
             .firstOrNull { priceLineRegex.containsMatchIn(it) } ?: return null
         return priceExtractRegex.find(line)?.groupValues?.get(1)
