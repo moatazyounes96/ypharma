@@ -449,8 +449,9 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(if (active) YpColor.NavyFill else YpColor.Surface)
+                                        .border(1.dp, if (active) YpColor.NavyFill else YpColor.Navy.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
                                         .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -481,11 +482,18 @@ fun SettingsScreen(
                         ) {
                             ButtonShape.values().forEach { shape ->
                                 val active = buttonShape == shape
+                                // Each tile previews the corner shape it selects, so what you tap is what you get.
+                                val tileShape = when (shape) {
+                                    ButtonShape.PILL -> RoundedCornerShape(50)
+                                    ButtonShape.ROUNDED -> RoundedCornerShape(14.dp)
+                                    else -> RoundedCornerShape(6.dp)
+                                }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(tileShape)
                                         .background(if (active) YpColor.Mint else YpColor.Surface)
+                                        .border(1.dp, if (active) YpColor.Mint else YpColor.Navy.copy(alpha = 0.14f), tileShape)
                                         .clickable { buttonShape = shape; com.younes.ypharma.ui.theme.AppThemeState.setShape(shape.ordinal) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
