@@ -434,7 +434,7 @@ fun DetailScreen(
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
-                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) }
+                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -656,7 +656,6 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
     msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }
 
-@Composable
 /**
  * True when the section carries something beyond the summary-card facts. Sections about the
  * form, route, manufacturer, ingredients, strength or price whose every line is already shown
@@ -685,6 +684,7 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     }
 }
 
+@Composable
 private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
