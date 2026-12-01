@@ -86,12 +86,12 @@ fun ProfileScreen(
         }
         val m = com.younes.ypharma.data.CommunityApi.feed("mine")
         if (m.ok) {
-            myPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(m))
+            myPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(m), arabic)
             myPostsMore = m.data?.optJSONObject("data")?.let { !it.isNull("cursor") } ?: false
         }
         myPostsLoaded = m.ok
         val sv = com.younes.ypharma.data.CommunityApi.feed("saved")
-        if (sv.ok) savedPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(sv))
+        if (sv.ok) savedPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(sv), arabic)
         savedLoaded = sv.ok
     }
 

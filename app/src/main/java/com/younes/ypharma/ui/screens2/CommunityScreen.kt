@@ -89,7 +89,7 @@ fun CommunityScreen(
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    fun parsePosts(arr: org.json.JSONArray) = parseCommunityPosts(arr)
+    fun parsePosts(arr: org.json.JSONArray) = parseCommunityPosts(arr, arabic)
     LaunchedEffect(cacheKey, reload) {
         loadMsg = null
         // Show the cached page at once, then refresh in the background.
@@ -649,7 +649,7 @@ internal data class ThreadComment(val id: String, val who: String, val body: Str
 
 private val drugLookupLock = kotlinx.coroutines.sync.Mutex()
 
-internal fun parseCommunityPosts(arr: org.json.JSONArray): List<CommunityPost> {
+internal fun parseCommunityPosts(arr: org.json.JSONArray, arabic: Boolean = false): List<CommunityPost> {
     val out = ArrayList<CommunityPost>()
     for (k in 0 until arr.length()) {
         val o = arr.getJSONObject(k)

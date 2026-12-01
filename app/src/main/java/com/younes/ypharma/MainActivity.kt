@@ -40,6 +40,7 @@ import com.younes.ypharma.ui.screens2.SearchScreen as SearchScreen2
 import com.younes.ypharma.ui.screens2.SettingsScreen as SettingsScreen2
 import com.younes.ypharma.ui.screens2.SplashScreen as SplashScreen2
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -166,7 +167,7 @@ fun AppNav(lang: AppLanguage) {
             try {
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { t ->
-                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                             try { com.younes.ypharma.data.CommunityApi.savePushToken(t) } catch (_: Throwable) { }
                         }
                     }
