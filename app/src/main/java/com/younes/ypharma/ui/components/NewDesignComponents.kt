@@ -14,6 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -167,257 +169,133 @@ fun YpMedicineCard(
 
     val th = com.younes.ypharma.ui.theme.LocalAppTheme.current
     val dk = th.isDark
-    val cardBg = if (dk) Color(0xFF111111) else YpColor.Surface
-    val cardBorder = if (dk) Color(0xFF2E2E2E) else Color(0xFFD5E2DC)
-    val textDark = if (dk) Color(0xFFF5F5F5) else Color(0xFF0F2A24)
-    val textMutedGreen = if (dk) Color(0xFFB4BDB9) else Color(0xFF5A6F68)
-    val priceGreen = if (dk) Color(0xFF6EE7B7) else Color(0xFF0B6F4C)
-    val priceBadgeBg = if (dk) Color(0xFF16261F) else Color(0xFFE3F4EB)
-    val avatarBg = if (dk) Color(0xFF2A2214) else Color(0xFFFFF0D2)
-    val avatarTint = if (dk) Color(0xFFFFB454) else Color(0xFFB45F00)
-    val ingBoxBg = if (dk) Color(0xFF181818) else Color(0xFFF2F8F5)
-    val ingBoxBorder = if (dk) Color(0xFF2A2A2A) else Color(0xFFDDEBE4)
-    val ingIconBg = Color(0xFF0E8F63)
-    val ingIconAltBg = if (dk) Color(0xFF1F4034) else Color(0xFFBFE6D2)
-    val dividerColor = if (dk) Color(0xFF2E2E2E) else Color(0xFFCBDAD3)
-    val boxIconColor = if (dk) Color(0xFF7FB2FF) else Color(0xFF2457A6)
-    val oralIconColor = if (dk) Color(0xFFFF8FB1) else Color(0xFFA52A55)
+    // Palette from Moa's card design "A - المقترح" (light + dark).
+    val cardBg = if (dk) Color(0xFF172038) else Color(0xFFFFFFFF)
+    val cardBorder = if (dk) Color(0xFF2A3657) else Color(0xFFDFEAE6)
+    val textMain = if (dk) Color(0xFFF2F6FC) else Color(0xFF1D2A4E)
+    val textMuted = if (dk) Color(0xFFA9B6CF) else Color(0xFF5A667D)
+    val avatarBg = if (dk) Color(0xFF352D1B) else Color(0xFFFBF2D9)
+    val avatarRing = if (dk) Color(0xFF564722) else Color(0xFFF0E0B0)
+    val avatarTint = if (dk) Color(0xFFF2CF73) else Color(0xFF8A5A12)
+    val chipBg = if (dk) Color(0xFF163D33) else Color(0xFFE4F4EC)
+    val chipText = if (dk) Color(0xFF7FE0B2) else Color(0xFF12613F)
+    val priceColor = if (dk) Color(0xFF5FD6A0) else Color(0xFF137A4F)
+    val dashColor = if (dk) Color(0xFF3A486B) else Color(0xFFCFDDD8)
+    val footBg = if (dk) Color(0xFF131B30) else Color(0xFFF5FAF8)
+    val footLine = if (dk) Color(0xFF27324F) else Color(0xFFE6F0EC)
+    val pillBg = if (dk) Color(0xFF1E2945) else Color(0xFFFFFFFF)
+    val pillBorder = if (dk) Color(0xFF324066) else Color(0xFFD7E8E1)
+    val footIcon = if (dk) Color(0xFF5FD6A0) else Color(0xFF137A4F)
     fun noNum(x: String?) = x?.let { com.younes.ypharma.ui.screens2.cleanLeafletLine(it) }?.takeIf { it.isNotBlank() }
-    val formC = noNum(form); val routeC = noNum(route); val packC = noNum(packSize)
+    val formC = noNum(form); val routeC = noNum(route)
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val cardShape = RoundedCornerShape(22.dp)
 
-    Box(
+    Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .then(
+                if (dk) Modifier else Modifier.shadow(6.dp, cardShape, clip = false, ambientColor = Color(0x151D2A4E), spotColor = Color(0x2B1D2A4E))
+            )
+            .clip(cardShape)
             .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+            .border(1.dp, cardBorder, cardShape)
             .clickable(onClick = onClick)
-            .padding(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // ═══ 1. Header Row: Avatar + Titles + Price Tag Badge ═══
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    // Avatar Box (44x44dp, #FFF0D2, icon #B45F00)
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(avatarBg),
-                        contentAlignment = Alignment.Center
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(avatarBg).border(1.dp, avatarRing, RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
+            ) { YpIcon(visual.icon, contentDescription = null, tint = avatarTint, size = 28.dp) }
+
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val primaryName = if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else (tradeNameAr ?: tradeNameEn)
+                Text(
+                    text = primaryName,
+                    style = (if (arabicView) YpType.DrugName.ar() else YpType.DrugName).copy(
+                        color = textMain, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                        lineHeight = if (arabicView) 28.sp else 22.sp
+                    ),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                val sub = listOfNotNull(formC, routeC).joinToString(" · ")
+                if (!strength.isNullOrBlank() || sub.isNotEmpty()) Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    if (!strength.isNullOrBlank()) Box(
+                        Modifier.widthIn(max = 120.dp).clip(RoundedCornerShape(20.dp)).background(chipBg).padding(horizontal = 8.dp, vertical = 1.dp)
                     ) {
-                        YpIcon(visual.icon, contentDescription = null, tint = avatarTint, size = 24.dp)
-                    }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column(Modifier.weight(1f)) {
-                        // Primary Arabic name (20sp Bold, #0F2A24) with the total strength in a chip
-                        // beside it (Moa, msg 44607449); the name keeps all width left by the capped chip.
-                        val primaryName = if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else (tradeNameAr ?: tradeNameEn)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = primaryName,
-                                style = (if (arabicView) YpType.DrugName.ar() else YpType.DrugName).copy(
-                                    color = textDark,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    lineHeight = 30.sp
-                                ),
-                                modifier = Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                            if (!strength.isNullOrBlank()) {
-                                Box(
-                                    Modifier
-                                        .widthIn(max = 120.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(priceBadgeBg)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = strength,
-                                        style = YpType.Caption.copy(
-                                            color = priceGreen,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            textDirection = TextDirection.Ltr
-                                        ),
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        // English name below it (11sp SemiBold, #5A6F68) - English view only; Arabic cards stay fully Arabic
-                        val englishSub = tradeNameEn.uppercase()
-                        if (!arabicView) Text(
-                            text = englishSub,
-                            style = YpType.Caption.copy(
-                                color = textMutedGreen,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.12.sp
-                            ),
-                            maxLines = 1
+                        Text(
+                            text = strength,
+                            style = YpType.Caption.copy(color = chipText, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 18.sp, textDirection = TextDirection.Ltr),
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
-                }
-
-                Spacer(Modifier.width(8.dp))
-
-                // Price Tag Badge (#E3F4EB, text #0B6F4C)
-                if (!price.isNullOrBlank()) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(priceBadgeBg)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            YpIcon(YpIcons.PriceTag, contentDescription = null, tint = priceGreen, size = 16.dp)
-                            Spacer(Modifier.width(6.dp))
-                            val cleanPrice = price.lineSequence().firstOrNull()?.trim() ?: price
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    text = cleanPrice.take(8),
-                                    modifier = Modifier.alignByBaseline(),
-                                    style = YpType.Price.copy(color = priceGreen, fontSize = 19.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr)
-                                )
-                                Text(
-                                    text = if (arabicView) "جنيه" else "EGP",
-                                    modifier = Modifier.alignByBaseline(),
-                                    style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 12.sp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ═══ 2. Active Ingredients Row (Arabic only + Lab Flask Icon) ═══
-            if (ingredientsList.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ingredientsList.forEachIndexed { index, ing ->
-                        val isAlt = (index % 2 == 1)
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ingBoxBg)
-                                .border(1.dp, ingBoxBorder, RoundedCornerShape(14.dp))
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isAlt) ingIconAltBg else ingIconBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    YpIcon(
-                                        YpIcons.Molecule,
-                                        contentDescription = null,
-                                        tint = if (isAlt) priceGreen else Color.White,
-                                        size = 17.dp
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = noNum(ing) ?: ing,
-                                        style = YpType.Caption.copy(
-                                            color = textDark,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
-                                        ),
-                                        maxLines = 1
-                                    )
-
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ═══ 3. Specs Details Row (Dashed top divider + 3 Items) ═══
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-            ) {
-                Column {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(dividerColor)
+                    if (sub.isNotEmpty()) Text(
+                        text = sub,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = (if (arabicView) YpType.Caption.ar() else YpType.Caption).copy(color = textMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 18.sp),
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 1. Pack Size (Blue 3D Box Icon)
-                        if (packC != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                            YpIcon(DosageFormVisualizer.packIcon(packSize), contentDescription = null, tint = boxIconColor, size = 17.dp)
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = packC ?: "",
-                                style = YpType.Caption.copy(color = textDark, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1
-                            )
-                        }
-
-                        // 2. Dosage Form (Amber Scored Tablet Icon)
-                        if (formC != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                            YpIcon(DosageFormVisualizer.resolve(form, category).icon, contentDescription = null, tint = avatarTint, size = 17.dp)
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = formC ?: "",
-                                style = YpType.Caption.copy(color = textDark, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1
-                            )
-                        }
-
-                        // 3. Administration Route (Ruby Oral Lips Icon)
-                        if (routeC != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                            YpIcon(DosageFormVisualizer.routeIcon(route), contentDescription = null, tint = oralIconColor, size = 17.dp)
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = routeC ?: "",
-                                style = YpType.Caption.copy(color = textDark, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1
-                            )
-                        }
-                    }
                 }
             }
 
-            // ═══ 4. Manufacturer Row (Factory Icon + Arabic Name Only) ═══
-            if (!manufacturer.isNullOrBlank() && !manufacturer.contains("EDA", ignoreCase = true)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    YpIcon(YpIcons.Company, contentDescription = null, tint = textMutedGreen, size = 15.dp)
-                    Spacer(Modifier.width(6.dp))
+            if (!price.isNullOrBlank()) {
+                val cleanPrice = (price.lineSequence().firstOrNull()?.trim() ?: price).take(8)
+                Column(
+                    Modifier
+                        .fillMaxHeight()
+                        .drawBehind {
+                            val x = if (rtl) size.width else 0f
+                            drawLine(dashColor, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), strokeWidth = 1.dp.toPx(),
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+                        }
+                        .padding(start = 12.dp)
+                        .defaultMinSize(minWidth = 36.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
                     Text(
-                        text = manufacturer,
-                        style = YpType.Caption.copy(color = textMutedGreen, fontWeight = FontWeight.Medium, fontSize = 12.sp),
+                        text = cleanPrice,
+                        style = YpType.Price.copy(color = priceColor, fontSize = 26.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
                         maxLines = 1
                     )
+                    Text(
+                        text = if (arabicView) "جنيه" else "EGP",
+                        style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = textMuted, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 1.sp)
+                    )
+                }
+            }
+        }
+
+        if (ingredientsList.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(footLine))
+            Row(
+                Modifier.fillMaxWidth().background(footBg).padding(horizontal = 14.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                YpIcon(YpIcons.Molecule, contentDescription = null, tint = footIcon, size = 16.dp)
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ingredientsList.forEach { ing ->
+                        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(pillBg).border(1.dp, pillBorder, RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 1.dp)) {
+                            Text(
+                                text = noNum(ing) ?: ing,
+                                style = YpType.Caption.copy(color = textMain, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 18.sp),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }
