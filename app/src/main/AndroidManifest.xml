@@ -44,6 +44,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Pushes sent with a notification payload while the app is closed are drawn by the system:
+             without these it falls back to the colored launcher icon, which Android renders as a gray square. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/ypharma_notification_accent" />
+
         <service
             android:name=".data.PushService"
             android:exported="false">
