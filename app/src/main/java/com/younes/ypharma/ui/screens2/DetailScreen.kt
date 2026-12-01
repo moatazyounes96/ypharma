@@ -110,6 +110,10 @@ private fun kvMap(lines: List<String>): Map<String, String> {
 private val FORM_WORDS = Regex("(?i)\\b(form|tablet|capsule|caplet|syrup|suspension|powder|cream|ointment|solution|drops?|injection|ampoule|vial|suppositor|gel|lotion|spray|inhaler|patch|emulsion|granule|sachet|effervescent|foam|shampoo|soap|mouthwash|lozenge|implant|infusion|serum)\\b|أقراص|اقراص|كبسول|شراب|مسحوق|بودرة|كريم|مرهم|محلول|نقط|حقن|لبوس|تحاميل|جل|بخاخ|رذاذ|شامبو|معلق")
 private fun looksLikeFormText(t: String): Boolean = FORM_WORDS.containsMatchIn(t)
 
+/** A scraped label with no company after it ("License Holder &", "Applicant:"): never a manufacturer (Tribatens, Moa msg 44843088). */
+private val LABEL_ONLY = Regex("(?i)^\\s*(license ?holder|licen[cs]e owner|marketing authori[sz]ation holder|manufacturer|applicant|مقدم الطلب|صاحب الترخيص|الشركة المصنعة)?\\s*[&:,;\\-/.]*\\s*$")
+private fun isLabelOnly(t: String): Boolean = LABEL_ONLY.matches(t)
+
 /** A real manufacturer line is short, has no page/date/address text. Anything else is leaflet noise and is hidden. */
 private fun looksLikeCompany(t: String): Boolean {
     val x = t.trim()
@@ -140,12 +144,12 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val hasKv = kv.isNotEmpty() && key("dosage form", "الشكل الصيدلاني") != null
     var form = key("dosage form", "الشكل الصيدلاني")
     var route = key("route", "طريقة الاستخدام", "طريقة الإعطاء")
-    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")
+    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")?.takeIf { !isLabelOnly(it) }
     if (!hasKv && fm.isNotEmpty()) {
         val plain = fm.filter { !it.contains(':') }
         if (form == null && plain.isNotEmpty() && plain[0].length <= 40) form = plain[0]
         if (route == null && plain.size >= 3 && plain[1].length <= 32) route = plain[1]
-        if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last()) && !looksLikeFormText(plain.last())) manu = plain.last()
+        if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last()) && !looksLikeFormText(plain.last()) && !isLabelOnly(plain.last())) manu = plain.last()
     }
     // Current catalog exposes form / manufacturer on one line, not three leaflet bullets. The " / "
     // tail is only a company when it is not form text: 421 catalog rows carry a form phrase there
@@ -154,7 +158,7 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val slashParts = fm.firstOrNull()?.split(" / ")
     if (manu == null && slashParts != null && slashParts.size >= 2) {
         val tail = slashParts.drop(1).joinToString(" / ").trim()
-        if (tail.isNotBlank() && !looksLikeFormText(tail)) manu = tail
+        if (tail.isNotBlank() && !looksLikeFormText(tail) && !isLabelOnly(tail)) manu = tail
     }
     val origin = p.marketingType ?: key("marketing type", "نوع التداول")
     val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
