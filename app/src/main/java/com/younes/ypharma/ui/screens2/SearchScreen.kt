@@ -371,11 +371,9 @@ fun SearchScreen(
                                                 ?.replace("each", "", ignoreCase = true)?.let { cleanLeafletLine(it) }
                                                 ?: item.tradeNameEn
                                     }
-                                    // Total strength only (Moa, msg 44615936): the first "+" token of the blob
-                                    // ("1 gm", "312.5 mg/5 ml"); the full breakdown stays on the detail page.
-                                    val strengthStr = (if (isArabicView) item.sAr else item.sEn)
-                                        ?.lineSequence()?.firstOrNull()?.split('+')?.firstOrNull()?.trim()
-                                        ?.takeIf { it.isNotEmpty() && it.any { c -> c.isDigit() || c == '%' } }
+                                    // Total strength only (Moa, msg 44615936); the full breakdown stays on
+                                    // the detail page. totalStrength lives in DetailScreen.kt (same package).
+                                    val strengthStr = totalStrength(if (isArabicView) item.sAr else item.sEn)
 
                                     val arName = item.tradeNameAr?.trim()?.takeIf { l -> l.isNotEmpty() && hasArLetters(l) } ?: item.sAr?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }
                                         ?.takeIf { l -> l.length in 2..30 && l.none { it.isDigit() } && hasArLetters(l) }

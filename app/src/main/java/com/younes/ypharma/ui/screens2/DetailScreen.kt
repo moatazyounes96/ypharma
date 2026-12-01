@@ -171,6 +171,32 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur)
 }
 
+/**
+ * Total strength for the name chips (Moa, msg 44615936). The strength blob is " + "-joined and
+ * heterogeneous: a single token is already the total ("1 gm"); a per-dose token is the total
+ * ("312.5 mg/5 ml"); the common 4-token salt chain (base + heavier salt + base + heavier salt,
+ * same unit, salt 3-50% heavier, e.g. "875 mg + 1004.43 mg + 125 mg + 148.91 mg") totals to
+ * tokens 1+3 ("875 mg + 125 mg"). Everything else falls back to the first token.
+ */
+internal fun totalStrength(raw: String?): String? {
+    val firstLine = raw.orEmpty().lineSequence().firstOrNull()?.trim()?.trimStart('\u2022', '-', '\u2013', ' ').orEmpty()
+    val toks = firstLine.split('+').map { it.trim() }.filter { it.isNotEmpty() }
+    if (toks.isEmpty()) return null
+    val numRe = Regex("(\\d+(?:\\.\\d+)?)")
+    val unitRe = Regex("(?i)(mg|mcg|gm|g|ml|%|iu|meq|mmol|unit)\\b")
+    fun numOf(t: String) = numRe.find(t)?.groupValues?.get(1)?.toDoubleOrNull()
+    fun unitOf(t: String) = unitRe.find(t)?.groupValues?.get(1)?.lowercase()
+    var total = toks[0]
+    if (toks.size == 4) {
+        val u = toks.map(::unitOf); val n = toks.map(::numOf)
+        if (u.all { it != null && it == u[0] } && n.all { it != null } && n[0]!! > 0 && n[2]!! > 0) {
+            val r1 = n[1]!! / n[0]!!; val r2 = n[3]!! / n[2]!!
+            if (r1 in 1.03..1.5 && r2 in 1.03..1.5) total = toks[0] + " + " + toks[2]
+        }
+    }
+    return total.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+}
+
 /** Price with two decimals, the way Moa's card shows it ("8.00"). */
 internal fun priceDisplay(num: String?): String? =
     num?.toBigDecimalOrNull()?.setScale(2)?.toPlainString() ?: num
@@ -491,12 +517,9 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                 val nameSp = if (titleText.length > 14) 16f else 20f
                 val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
                     else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
-                // Total strength only (Moa, msg 44615936): the first "+" token of the strength blob is the
-                // per-unit total ("1 gm", "312.5 mg/5 ml"); the full breakdown stays in the leaflet's
+                // Total strength only (Moa, msg 44615936); the full breakdown stays in the leaflet's
                 // Composition & Strength section.
-                val strengthText = p.nameStrengthEn.orEmpty().lineSequence().firstOrNull()
-                    ?.split('+')?.firstOrNull()?.trim()?.trimStart('\u2022', '-', '\u2013', ' ')
-                    ?.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+                val strengthText = totalStrength(p.nameStrengthEn)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // The name keeps all width left by the capped chip, so it never disappears
                     // behind a long strength (Moa, msg 44615075).
