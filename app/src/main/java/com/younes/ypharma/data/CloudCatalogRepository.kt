@@ -208,7 +208,7 @@ object CloudCatalogRepository {
             .distinctBy { "${it.sourceDb}-${it.category}-${it.rowNo}" }
             .sortedWith(compareBy({ if (q.isEmpty()) 0 else score(it.tradeNameEn) }, { if (q.isEmpty()) 0 else it.tradeNameEn.length }))
             .take(safeLimit)
-        Resource.Success(withShortForms(combined))
+        Resource.Success(SearchDedupe.group(withShortForms(combined)))
     }
 
     /** One batched read per shard and category of packages.dosage_form_short_*; rows keep null when it is empty. */
