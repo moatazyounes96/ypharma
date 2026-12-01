@@ -138,15 +138,6 @@ fun CatalogFilterChip(
  *   • Category icons for Cosmetics, Biocides, and Biologicals
  */
 @Composable
-/** Card price text: "101.0" -> "101", "3500" -> "3,500"; non-numeric input is shown as-is. */
-private fun formatCardPrice(p: String): String {
-    val t = p.trim()
-    val n = t.toDoubleOrNull() ?: return t
-    val whole = n.toLong()
-    return if (n == whole.toDouble()) String.format(java.util.Locale.US, "%,d", whole)
-    else String.format(java.util.Locale.US, "%,.2f", n).trimEnd('0').trimEnd('.')
-}
-
 fun YpMedicineCard(
     tradeNameEn: String,
     tradeNameAr: String?,
@@ -256,37 +247,30 @@ fun YpMedicineCard(
 
                 Spacer(Modifier.width(8.dp))
 
-                // Price badge: solid mint pill, white Quicksand/Cairo digits, grouped thousands (Moa, msg 43839370)
+                // Price Tag Badge (#E3F4EB, text #0B6F4C)
                 if (!price.isNullOrBlank()) {
-                    val cleanPrice = formatCardPrice(price.lineSequence().firstOrNull()?.trim() ?: price)
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(priceGreen)
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(priceBadgeBg)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = cleanPrice,
-                                modifier = Modifier.alignByBaseline(),
-                                style = YpType.Price.copy(
-                                    fontFamily = if (arabicView) YpFont.Cairo else YpFont.Quicksand,
-                                    color = Color.White, fontSize = 16.sp, lineHeight = 16.sp,
-                                    fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            YpIcon(YpIcons.PriceTag, contentDescription = null, tint = priceGreen, size = 16.dp)
+                            Spacer(Modifier.width(6.dp))
+                            val cleanPrice = price.lineSequence().firstOrNull()?.trim() ?: price
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    text = cleanPrice.take(8),
+                                    modifier = Modifier.alignByBaseline(),
+                                    style = YpType.Price.copy(color = priceGreen, fontSize = 19.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr)
                                 )
-                            )
-                            Text(
-                                text = if (arabicView) "جنيه" else "EGP",
-                                modifier = Modifier.alignByBaseline(),
-                                style = YpType.Caption.copy(
-                                    fontFamily = if (arabicView) YpFont.Cairo else YpFont.Quicksand,
-                                    color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp, lineHeight = 11.sp
+                                Text(
+                                    text = if (arabicView) "جنيه" else "EGP",
+                                    modifier = Modifier.alignByBaseline(),
+                                    style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = priceGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 12.sp)
                                 )
-                            )
+                            }
                         }
                     }
                 }
