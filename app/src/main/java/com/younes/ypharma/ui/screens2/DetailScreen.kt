@@ -106,6 +106,10 @@ private fun kvMap(lines: List<String>): Map<String, String> {
     return m
 }
 
+/** Dosage-form words (EN+AR): a blob tail containing these is form text, never a company name. */
+private val FORM_WORDS = Regex("(?i)\\b(form|tablet|capsule|caplet|syrup|suspension|powder|cream|ointment|solution|drops?|injection|ampoule|vial|suppositor|gel|lotion|spray|inhaler|patch|emulsion|granule|sachet|effervescent|foam|shampoo|soap|mouthwash|lozenge|implant|infusion|serum)\\b|أقراص|اقراص|كبسول|شراب|مسحوق|بودرة|كريم|مرهم|محلول|نقط|حقن|لبوس|تحاميل|جل|بخاخ|رذاذ|شامبو|معلق")
+private fun looksLikeFormText(t: String): Boolean = FORM_WORDS.containsMatchIn(t)
+
 /** A real manufacturer line is short, has no page/date/address text. Anything else is leaflet noise and is hidden. */
 private fun looksLikeCompany(t: String): Boolean {
     val x = t.trim()
@@ -141,11 +145,17 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
         val plain = fm.filter { !it.contains(':') }
         if (form == null && plain.isNotEmpty() && plain[0].length <= 40) form = plain[0]
         if (route == null && plain.size >= 3 && plain[1].length <= 32) route = plain[1]
-        if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last())) manu = plain.last()
+        if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last()) && !looksLikeFormText(plain.last())) manu = plain.last()
     }
-    // Current catalog exposes form / manufacturer on one line, not three leaflet bullets.
+    // Current catalog exposes form / manufacturer on one line, not three leaflet bullets. The " / "
+    // tail is only a company when it is not form text: 421 catalog rows carry a form phrase there
+    // (e.g. "Film-coated tablet / Pharmaceutical FORM Powder For Oral Suspension"), which showed up
+    // as the manufacturer (Moa's screenshot, msg 44582838).
     val slashParts = fm.firstOrNull()?.split(" / ")
-    if (manu == null && slashParts != null && slashParts.size >= 2) manu = slashParts.drop(1).joinToString(" / ").trim().takeIf { it.isNotBlank() }
+    if (manu == null && slashParts != null && slashParts.size >= 2) {
+        val tail = slashParts.drop(1).joinToString(" / ").trim()
+        if (tail.isNotBlank() && !looksLikeFormText(tail)) manu = tail
+    }
     val origin = p.marketingType ?: key("marketing type", "نوع التداول")
     val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
     val regNo = p.registrationDisplay(ar)
@@ -481,14 +491,20 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                 val nameSp = if (titleText.length > 14) 16f else 20f
                 val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
                     else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
-                val strengthText = rows.mapNotNull { it.second?.trim()?.takeIf { d -> d.isNotEmpty() } }
-                    .distinct().joinToString(" + ").takeIf { it.isNotBlank() }
+                // Total strength only (Moa, msg 44615936): the first "+" token of the strength blob is the
+                // per-unit total ("1 gm", "312.5 mg/5 ml"); the full breakdown stays in the leaflet's
+                // Composition & Strength section.
+                val strengthText = p.nameStrengthEn.orEmpty().lineSequence().firstOrNull()
+                    ?.split('+')?.firstOrNull()?.trim()?.trimStart('\u2022', '-', '\u2013', ' ')
+                    ?.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The name keeps all width left by the capped chip, so it never disappears
+                    // behind a long strength (Moa, msg 44615075).
                     Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content),
                         modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (strengthText != null) {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            Text(strengthText, style = st(12.5f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                        Box(Modifier.widthIn(max = 140.dp).clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                            Text(strengthText, style = st(12.5f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -515,8 +531,9 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                         Text(name, style = st(15f, FontWeight.Bold, DC.Ink).copy(textDirection = TextDirection.Content),
                             modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
                         if (!dose.isNullOrBlank()) {
-                            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                                Text(dose, style = st(13f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                            // Capped so a long salt-equivalent chain can't push the ingredient name away.
+                            Box(Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                Text(dose, style = st(13f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

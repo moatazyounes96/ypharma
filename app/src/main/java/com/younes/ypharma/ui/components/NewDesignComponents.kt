@@ -216,19 +216,44 @@ fun YpMedicineCard(
                     Spacer(Modifier.width(12.dp))
 
                     Column(Modifier.weight(1f)) {
-                        // Primary Arabic name (20sp Bold, #0F2A24)
+                        // Primary Arabic name (20sp Bold, #0F2A24) with the total strength in a chip
+                        // beside it (Moa, msg 44607449); the name keeps all width left by the capped chip.
                         val primaryName = if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else (tradeNameAr ?: tradeNameEn)
-                        Text(
-                            text = primaryName,
-                            style = (if (arabicView) YpType.DrugName.ar() else YpType.DrugName).copy(
-                                color = textDark,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                lineHeight = 30.sp
-                            ),
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = primaryName,
+                                style = (if (arabicView) YpType.DrugName.ar() else YpType.DrugName).copy(
+                                    color = textDark,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    lineHeight = 30.sp
+                                ),
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                            if (!strength.isNullOrBlank()) {
+                                Box(
+                                    Modifier
+                                        .widthIn(max = 120.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(priceBadgeBg)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = strength,
+                                        style = YpType.Caption.copy(
+                                            color = priceGreen,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            textDirection = TextDirection.Ltr
+                                        ),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
 
                         // English name below it (11sp SemiBold, #5A6F68) - English view only; Arabic cards stay fully Arabic
                         val englishSub = tradeNameEn.uppercase()
@@ -320,16 +345,7 @@ fun YpMedicineCard(
                                         ),
                                         maxLines = 1
                                     )
-                                    if (!strength.isNullOrBlank()) {
-                                        Text(
-                                            text = strength,
-                                            style = YpType.Caption.copy(
-                                                color = priceGreen,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp
-                                            )
-                                        )
-                                    }
+
                                 }
                             }
                         }
