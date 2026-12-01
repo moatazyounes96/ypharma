@@ -51,6 +51,14 @@ val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_
 val authUrl: String = requiredProperty("AUTH_URL")
 val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
 
+// Fixed signing identity injected by CI (Moa, msg 44162888): every CI build signs debug and
+// release with the same keystore, so a new APK updates in place instead of needing an uninstall.
+// Local builds without the env vars keep the standard debug key.
+val ciKeystoreFile: String? = System.getenv("YPHARMA_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+// versionCode must grow with every build: CI uses 1000 + run number (29 already shipped as 49,
+// so the base keeps every future code above it). Local builds stay at the floor.
+val ciRunNumber: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+
 android {
     namespace = "com.younes.ypharma"
     compileSdk = 34
@@ -59,8 +67,8 @@ android {
         applicationId = "com.ypharma.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 49
-        versionName = "0.1.49"
+        versionCode = 1000 + (ciRunNumber ?: 49)
+        versionName = "1.0.${ciRunNumber ?: 49}"
         // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
         if (!project.hasProperty("universalApk")) {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -76,6 +84,20 @@ android {
         buildConfigField("String", "AUTH_PUBLISHABLE_KEY", "\"$authPublishableKey\"")
         buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
+    }
+    signingConfigs {
+        create("fixed") {
+            storeFile = ciKeystoreFile?.let { file(it) }
+            storePassword = System.getenv("YPHARMA_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("YPHARMA_KEY_ALIAS")
+            keyPassword = System.getenv("YPHARMA_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        debug {
+            if (ciKeystoreFile != null) signingConfig = signingConfigs.getByName("fixed")
+        }
+        // release stays unsigned here; the CI workflow signs it with apksigner from the same keystore.
     }
     buildFeatures {
         compose = true

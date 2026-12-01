@@ -2,6 +2,7 @@ package com.younes.ypharma.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Projection model from public.search_idx (denormalized search & card display)
@@ -73,6 +74,11 @@ data class PackageDetail(
     @SerialName("active_ingredient_en") val activeIngredientEn: String? = null,
     @SerialName("active_ingredient_ar") val activeIngredientAr: String? = null,
     @SerialName("ingredients_summary_en") val ingredientsSummaryEn: String? = null,
+
+    /** Per-section provenance from the details project's package_section_sources (round-2 fills):
+     *  section key (e.g. "warnings_en") -> (scope "substance"|"product", source name). Filled by
+     *  the repository's leaflet fetch; never serialized. */
+    @Transient val sectionSources: Map<String, Pair<String, String>> = emptyMap(),
     @SerialName("ingredients_summary_ar") val ingredientsSummaryAr: String? = null,
     @SerialName("price_egp") val priceEgp: Double? = null,
     @SerialName("form_manufacturer_en") val formManufacturerEn: String? = null,

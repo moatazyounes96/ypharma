@@ -438,7 +438,7 @@ fun DetailScreen(
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            sections.forEach { sec -> LeafletAccordion(sec, ar) }
+                            sections.forEach { sec -> LeafletAccordion(sec, ar, p.sectionSources) }
                         }
                     }
                     if (category == "drugs") DrugCommunitySection(rowNo, ar)
@@ -473,9 +473,11 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
-                val nameStyle = if (ar) st(20f, FontWeight.Bold, DC.Ink)
-                    else st(20f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
-                Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // One line only (Moa, msg 44219554): shrink long names, ellipsize as a last resort.
+                val nameSp = if (titleText.length > 14) 16f else 20f
+                val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
+                    else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
+                Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
                 if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -536,13 +538,16 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
         if (tiles.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 tiles.forEach { tile ->
-                    Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(DC.Card)
-                        .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        IconTile(tile.icon, 44.dp, 14.dp, tile.bg, tile.tint, 26.dp)
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    // Icon sits as a same-size watermark behind the text instead of eating half the tile,
+                    // and the value wraps in full (Moa, msg 44219554).
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(DC.Card)
+                        .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).padding(14.dp)) {
+                        YpIcon(tile.icon, null, tile.tint.copy(alpha = 0.13f), size = 58.dp,
+                            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 8.dp))
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(tile.label, style = st(12f, FontWeight.Normal, DC.Muted))
-                            Text(tile.value, style = st(15f, FontWeight.Bold, DC.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(tile.value, style = st(15f, FontWeight.Bold, DC.Ink).copy(textDirection = TextDirection.Content),
+                                maxLines = 3, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -685,17 +690,37 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
 }
 
 @Composable
-private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean) {
+private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<String, Pair<String, String>> = emptyMap()) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
     var open by rememberSaveable(sec.key) { mutableStateOf(false) }
+    // Provenance of this section's text: substance-level monograph vs product-specific (Moa, msg 44152656).
+    val src = sources["${sec.key}_${if (ar) "ar" else "en"}"] ?: sources["${sec.key}_${if (ar) "en" else "ar"}"]
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.Card)
             .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).animateContentSize()
     ) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (ar) sec.labelAr else sec.labelEn, style = st(15f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (ar) sec.labelAr else sec.labelEn, style = st(15f, FontWeight.SemiBold, DC.Ink))
+                if (src != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val substance = src.first == "substance"
+                        Box(Modifier.clip(RoundedCornerShape(8.dp))
+                            .background(if (substance) DC.MintTint else DC.PeriTint)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)) {
+                            Text(
+                                if (substance) (if (ar) "عن المادة الفعالة" else "Active substance info")
+                                else (if (ar) "عن الدوا" else "Product info"),
+                                style = st(10.5f, FontWeight.Bold, if (substance) DC.MintDark else DC.Peri), maxLines = 1)
+                        }
+                        if (src.second.isNotBlank()) {
+                            Text(src.second, style = st(10.5f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
             YpIcon(YpIcons.ChevronDown, null, DC.Muted, size = 20.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         if (open) {

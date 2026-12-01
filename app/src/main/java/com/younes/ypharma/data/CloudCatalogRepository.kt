@@ -365,6 +365,32 @@ object CloudCatalogRepository {
      * Full leaflet sections live in a second Supabase project (view package_details, keyed by the same row_no).
      * Best effort: when DETAILS_URL is not configured or the read fails, the core record is returned unchanged.
      */
+    /** Section provenance tags (scope + source) from package_section_sources; best effort. */
+    private fun fetchSectionSources(base: String, rowNo: Long): Map<String, Pair<String, String>> {
+        if (base.isBlank() || BuildConfig.DETAILS_ANON_KEY.isBlank()) return emptyMap()
+        return try {
+            val req = Request.Builder()
+                .url("$base/rest/v1/package_section_sources?row_no=eq.${rowNo}&select=field,scope,source")
+                .addHeader("apikey", BuildConfig.DETAILS_ANON_KEY)
+                .addHeader("Authorization", "Bearer ${BuildConfig.DETAILS_ANON_KEY}")
+                .addHeader("Accept", "application/json")
+                .get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyMap()
+                val arr = JSONArray(resp.body?.string().orEmpty())
+                val out = HashMap<String, Pair<String, String>>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val field = o.optString("field").takeIf { it.isNotBlank() } ?: continue
+                    val scope = o.optString("scope").takeIf { it == "substance" || it == "product" } ?: continue
+                    val source = o.optString("source").trim()
+                    out.putIfAbsent(field, scope to source)
+                }
+                out
+            }
+        } catch (e: Exception) { emptyMap() }
+    }
+
     private fun withLeaflet(item: PackageDetail): PackageDetail {
         val base = BuildConfig.DETAILS_URL.trimEnd('/')
         if (base.isBlank() || BuildConfig.DETAILS_ANON_KEY.isBlank()) return item
@@ -387,7 +413,8 @@ object CloudCatalogRepository {
                     interactionsEn = f("interactions_en") ?: item.interactionsEn, interactionsAr = f("interactions_ar") ?: item.interactionsAr,
                     pregnancyLactationEn = f("pregnancy_lactation_en") ?: item.pregnancyLactationEn, pregnancyLactationAr = f("pregnancy_lactation_ar") ?: item.pregnancyLactationAr,
                     overdoseEn = f("overdose_en") ?: item.overdoseEn, overdoseAr = f("overdose_ar") ?: item.overdoseAr,
-                    pharmacologyEn = f("pharmacology_en") ?: item.pharmacologyEn, pharmacologyAr = f("pharmacology_ar") ?: item.pharmacologyAr
+                    pharmacologyEn = f("pharmacology_en") ?: item.pharmacologyEn, pharmacologyAr = f("pharmacology_ar") ?: item.pharmacologyAr,
+                    sectionSources = fetchSectionSources(base, item.rowNo)
                 )
             }
         } catch (e: Exception) { item }
