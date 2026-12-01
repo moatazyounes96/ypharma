@@ -578,20 +578,23 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
         }
         }
         // ---- price box: at the right end of the card's top edge, one third over the header
-        // and two thirds over the card (Moa, msgs 44304698/44306286; flips to the left in Arabic RTL) ----
+        // and two thirds over the card (Moa, msgs 44304698/44306286; flips to the left in Arabic RTL).
+        // Light gold block, Moa's pick from the color mockup (msg 44647765). ----
         if (f.priceNum != null) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
-                // Green accent bar peeks below the navy block (Moa's design).
+                // Gold accent bar peeks below the block (same accent-bar design, new color).
                 Box {
-                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.Green))
+                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.GoldIcon))
                     Row(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Navy).padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Cream)
+                            .border(1.5.dp, DC.GoldIcon.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(priceDisplay(f.priceNum) ?: f.priceNum,
-                            style = st(26f, FontWeight.ExtraBold, Color.White, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
+                            style = st(26f, FontWeight.ExtraBold, DC.Navy, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
                             modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
-                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.PriceMint).copy(textDirection = TextDirection.Ltr),
+                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldIcon).copy(textDirection = TextDirection.Ltr),
                             modifier = Modifier.alignByBaseline(), maxLines = 1)
                     }
                 }
