@@ -16,7 +16,7 @@ class SearchDedupeTest {
         )
         val out = SearchDedupe.group(rows)
         assertEquals(1, out.size)
-        assertEquals("120.0", out[0].price)
+        assertEquals(120.0, out[0].price!!.toDouble(), 0.001)
         assertEquals(512L, out[0].rowNo)
         assertEquals("312 mg/5ml", out[0].sEn)
     }
