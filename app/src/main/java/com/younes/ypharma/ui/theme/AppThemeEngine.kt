@@ -239,7 +239,9 @@ fun YpharmaTheme(
             ) == 0f
         } catch (_: Exception) { false }
     }
-    val phase = rememberBackgroundPhase(animate = bgs != 2 && !reduceMotion)
+    // Under Robolectric/UI tests an endless frame loop keeps the app from ever being idle.
+    val underTest = remember { android.os.Build.FINGERPRINT.orEmpty().contains("robolectric", ignoreCase = true) }
+    val phase = rememberBackgroundPhase(animate = bgs != 2 && !reduceMotion && !underTest)
     // Exactly two families: Cairo for Arabic, Quicksand for Latin. The Material typography follows
     // the in-app language so every stock component inherits the right one.
     val base = androidx.compose.material3.Typography()
