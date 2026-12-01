@@ -461,41 +461,39 @@ fun DetailScreen(
 private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
     val rows = ingredientRows(p, ar)
     val packText = packLineText(p, ar)
-    Column(
-        Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()
-            .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
-            .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // ---- top row: capsule tile, name + subtitle, navy price block ----
+    Box(Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
+                .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+        // Room for the price box that straddles the top edge (Moa's pick, msg 44299475).
+        if (f.priceNum != null) Spacer(Modifier.height(18.dp))
+        // ---- capsule tile + one-line name + subtitle ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconTile(YpIcons.Pill, 52.dp, 18.dp, DC.Cream, DC.GoldIcon, 28.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
                 // One line only (Moa, msg 44219554): shrink long names, ellipsize as a last resort.
+                // The drug's own strength sits in a small chip beside the name (Moa, msgs 44314518/44314931).
                 val nameSp = if (titleText.length > 14) 16f else 20f
                 val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
                     else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
-                Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
-                if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            if (f.priceNum != null) {
-                // Green accent bar peeks below the navy block (Moa's design).
-                Box {
-                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.Green))
-                    Row(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Navy).padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(priceDisplay(f.priceNum) ?: f.priceNum,
-                            style = st(26f, FontWeight.ExtraBold, Color.White, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
-                            modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
-                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.PriceMint).copy(textDirection = TextDirection.Ltr),
-                            modifier = Modifier.alignByBaseline(), maxLines = 1)
+                val strengthText = rows.mapNotNull { it.second?.trim()?.takeIf { d -> d.isNotEmpty() } }
+                    .distinct().joinToString(" + ").takeIf { it.isNotBlank() }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content),
+                        modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (strengthText != null) {
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                            Text(strengthText, style = st(12.5f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                        }
                     }
                 }
+                val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
+                if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -559,6 +557,27 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
                 Text((if (ar) "العبوة: " else "Pack: ") + packText, style = st(13f, FontWeight.Normal, DC.Muted))
+            }
+        }
+        }
+        // ---- price box: at the right end of the card's top edge, one third over the header
+        // and two thirds over the card (Moa, msgs 44304698/44306286; flips to the left in Arabic RTL) ----
+        if (f.priceNum != null) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
+                // Green accent bar peeks below the navy block (Moa's design).
+                Box {
+                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.Green))
+                    Row(
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Navy).padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(priceDisplay(f.priceNum) ?: f.priceNum,
+                            style = st(26f, FontWeight.ExtraBold, Color.White, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
+                            modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
+                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.PriceMint).copy(textDirection = TextDirection.Ltr),
+                            modifier = Modifier.alignByBaseline(), maxLines = 1)
+                    }
+                }
             }
         }
     }
