@@ -78,6 +78,28 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
           } > local.properties
 
+      # One fixed signing identity for every build, so APK updates install over the old version
+      # (Moa, msg 44162888; .github change approved in msg 44278480). Skipped when the secrets are absent.
+      - name: Decode the fixed signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: debug APK keeps the per-run debug key."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixed.jks"
+          {
+            echo "YPHARMA_KEYSTORE_FILE=$RUNNER_TEMP/fixed.jks"
+            echo "YPHARMA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "YPHARMA_KEY_ALIAS=$KEY_ALIAS"
+            echo "YPHARMA_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Make the Gradle wrapper executable
         run: |
           if [ -f gradlew ]; then chmod +x gradlew; else
