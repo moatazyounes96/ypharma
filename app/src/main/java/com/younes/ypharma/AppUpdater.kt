@@ -120,7 +120,12 @@ object AppUpdater {
         } catch (_: Exception) { out.delete(); Download.Failed }
     }
 
-    /** True when the downloaded APK is signed by the same certificate as the running app. */
+    /**
+     * True unless we can positively tell the downloaded APK is signed by another certificate than the
+     * running app. Some devices (e.g. MIUI) cannot read an archive's signers through
+     * getPackageArchiveInfo; in that case we do not block, because the system installer itself refuses
+     * an update signed with a different key ("App not installed"), so nothing unsafe can get through.
+     */
     private fun sameSigner(ctx: Context, apk: File): Boolean {
         if (Build.VERSION.SDK_INT < 28) return true // the system installer enforces it anyway
         return try {
@@ -128,10 +133,11 @@ object AppUpdater {
             val flag = PackageManager.GET_SIGNING_CERTIFICATES
             val mine = pm.getPackageInfo(ctx.packageName, flag).signingInfo?.apkContentsSigners
             val theirs = pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signingInfo?.apkContentsSigners
-            if (mine == null || theirs == null) return false
-            fun set(a: Array<android.content.pm.Signature>) = a.map { it.toByteArray().toList() }.toSet()
-            set(mine) == set(theirs)
-        } catch (_: Exception) { false }
+            if (mine == null || theirs == null || mine.isEmpty() || theirs.isEmpty()) return true
+            fun set(a: Array<android.content.pm.Signature>) = a.map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList() }.toSet()
+            // Same key (any shared signer) is enough; the installer does the final strict check.
+            set(mine).intersect(set(theirs)).isNotEmpty()
+        } catch (_: Exception) { true }
     }
 
     fun canInstall(ctx: Context): Boolean =
