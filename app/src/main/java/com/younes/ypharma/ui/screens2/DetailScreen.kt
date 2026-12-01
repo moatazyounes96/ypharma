@@ -213,19 +213,52 @@ internal fun priceDisplay(num: String?): String? =
  * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
  */
 internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, String?>> {
-    val namesBlob = (if (ar) p.activeIngredientAr ?: p.activeIngredientEn else p.activeIngredientEn ?: p.activeIngredientAr)
-        ?.trim()?.takeIf { it.isNotBlank() } ?: return emptyList()
-    val names = namesBlob.split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
-    val doseParts = p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
+    val enNames = splitIngredients(p.activeIngredientEn)
+    val arNames = splitIngredients(p.activeIngredientAr)
+    val names = (if (ar) arNames.ifEmpty { enNames } else enNames.ifEmpty { arNames })
+    if (names.isEmpty()) return emptyList()
+    val doses = strengthParts(p)
+    val loc = { d: String -> if (ar) localizeDose(d) else d }
+    return when {
+        // One ingredient: the whole strength belongs to it.
+        names.size == 1 -> listOf(names[0] to doses.takeIf { it.isNotEmpty() }?.joinToString(" + ") { loc(it) })
+        // Pair only when unambiguous. The pairing is decided on the English lists (names and strengths
+        // come from the same source). The Arabic list is paired only when it has the same count.
+        enNames.size == doses.size && doses.isNotEmpty() && names.size == enNames.size ->
+            names.mapIndexed { i, n -> n to loc(doses[i]) }
+        else -> names.map { it to null }
+    }
+}
+
+/** Strengths that could not be paired with an ingredient (shown as their own line), else null. */
+internal fun unpairedStrengthLine(p: PackageDetail, ar: Boolean): String? {
+    val rows = ingredientRows(p, ar)
+    if (rows.size < 2 || rows.any { it.second != null }) return null
+    val doses = strengthParts(p)
+    if (doses.isEmpty()) return null
+    return doses.joinToString(" · ") { if (ar) localizeDose(it) else it }
+}
+
+private fun splitIngredients(blob: String?): List<String> =
+    blob?.trim().orEmpty().split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
+
+private fun strengthParts(p: PackageDetail): List<String> =
+    p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
         .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
         .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
-    val doseOf = { i: Int -> doseParts.getOrNull(i) }
-    return if (names.size > 1 && doseParts.size == names.size) {
-        names.mapIndexed { i, n -> n to doseOf(i) }
-    } else {
-        val dose = doseParts.takeIf { it.isNotEmpty() }?.joinToString(" + ")
-        listOf(namesBlob to dose)
+
+/** English strength text shown in Arabic digits and unit words. Numbers are never changed. */
+internal fun localizeDose(d: String): String {
+    var r = d
+    val units = listOf(
+        "mcg" to "ميكروجرام", "µg" to "ميكروجرام", "mg" to "مجم", "ml" to "مل",
+        "iu" to "وحدة دولية", "g" to "جم", "l" to "لتر"
+    )
+    for ((en, arU) in units) {
+        r = Regex("(?<=[0-9.,\\s/])" + Regex.escape(en) + "(?![A-Za-z])", RegexOption.IGNORE_CASE).replace(r, arU)
     }
+    r = r.replace("%", "٪")
+    return r.map { if (it in '0'..'9') ('\u0660' + (it - '0')) else it }.joinToString("")
 }
 
 /**
@@ -555,15 +588,20 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DC.Card).padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         IconTile(YpIcons.Molecule, 40.dp, 12.dp, DC.Green, Color.White, 22.dp)
-                        Text(name, style = st(15f, FontWeight.Bold, DC.Ink).copy(textDirection = TextDirection.Content),
-                            modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        if (!dose.isNullOrBlank()) {
-                            // Capped so a long salt-equivalent chain can't push the ingredient name away.
-                            Box(Modifier.widthIn(max = 170.dp).clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                                Text(dose, style = st(13f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            // Dose on top as plain bold text, the name gets the full width and wraps.
+                            if (!dose.isNullOrBlank()) {
+                                Text(dose, style = st(15f, FontWeight.ExtraBold, DC.Ink).copy(textDirection = TextDirection.Content))
                             }
+                            Text(name, style = st(if (dose.isNullOrBlank()) 15f else 14f, if (dose.isNullOrBlank()) FontWeight.Bold else FontWeight.Medium, DC.Ink)
+                                .copy(textDirection = TextDirection.Content))
                         }
                     }
+                }
+                val unpaired = unpairedStrengthLine(p, ar)
+                if (unpaired != null) {
+                    Text((if (ar) "التركيز في البيانات: " else "Strength in the data: ") + unpaired,
+                        style = st(12.5f, FontWeight.Medium, DC.Muted).copy(textDirection = TextDirection.Content))
                 }
             }
         }
