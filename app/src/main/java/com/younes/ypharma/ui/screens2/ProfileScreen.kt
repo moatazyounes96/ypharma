@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.*
 
@@ -25,15 +26,27 @@ fun ProfileScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenVerification: () -> Unit = {},
     onOpenDrugDetail: (String) -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onEditAccount: () -> Unit = {}
 ) {
     val email = com.younes.ypharma.data.AuthStore.signedInId
     val isGuest = email == null
-    val displayName = com.younes.ypharma.data.AuthStore.displayName(arabic) ?: email?.substringBefore('@')?.replaceFirstChar { it.uppercase() } ?: (if (arabic) "ضيف" else "Guest")
     val reqRole = com.younes.ypharma.data.AuthStore.requestedRole()
+    val rawName = com.younes.ypharma.data.AuthStore.displayName(arabic) ?: email?.substringBefore('@')?.replaceFirstChar { it.uppercase() } ?: (if (arabic) "ضيف" else "Guest")
+    val proRole = reqRole in listOf("pharmacist", "doctor", "dentist")
+    val displayName = if (proRole) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " + rawName else rawName
     val verified = com.younes.ypharma.data.AuthStore.isVerified()
     var selectedTab by remember { mutableStateOf(0) } // 0: My posts, 1: Saved
+    var avatarBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(email) {
+        if (email != null) {
+            val r = com.younes.ypharma.data.CommunityApi.myAccount()
+            val path = r.data?.optString("avatar_path")?.takeIf { r.ok && it.isNotBlank() && it != "null" }
+            if (path != null) com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let { avatarBmp = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
+    }
 
     val myPost = remember {
         CommunityPost(
@@ -156,7 +169,9 @@ fun ProfileScreen(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
+                            val bmp = avatarBmp
+                            if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            else Text(
                                 text = displayName.take(1).uppercase(),
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
@@ -168,10 +183,12 @@ fun ProfileScreen(
                                 .size(28.dp)
                                 .clip(CircleShape)
                                 .background(YpColor.Mint)
-                                .border(2.dp, Color.White, CircleShape),
+                                .border(2.dp, Color.White, CircleShape)
+                                .clickable { if (email != null) onEditAccount() },
                             contentAlignment = Alignment.Center
                         ) {
-                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Camera, 16.dp, Color.White)
+                            // Photo comes from files only (Edit account); this is an upload shortcut, not a camera.
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Plus, 16.dp, Color.White)
                         }
                     }
 
@@ -255,32 +272,37 @@ fun ProfileScreen(
 
                     androidx.compose.material3.OutlinedButton(
                         onClick = {
-                            if (email != null) com.younes.ypharma.data.AuthStore.signOut()
-                            onSignOut()
+                            // Signed in: edit the account (sign-out now lives at the bottom of Settings).
+                            if (email != null) onEditAccount() else onSignOut()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (email != null) (if (arabic) "تسجيل الخروج" else "Sign out")
+                            if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
                             else (if (arabic) "تسجيل الدخول" else "Sign in"),
                             color = YpColor.Navy, fontWeight = FontWeight.SemiBold
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (email != null) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onOpenVerification() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (verified) (if (arabic) "الحساب موثّق" else "Account verified")
+                                else (if (arabic) "توثيق الحساب" else "Verify your account"),
+                                color = YpColor.Navy, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
 
                     // ACTION BUTTONS: Edit profile & Settings
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = { /* Edit profile */ },
-                            modifier = Modifier.weight(1f),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button,
-                            colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
-                        ) {
-                            Text(if (arabic) "تعديل الملف" else "Edit profile", fontSize = 13.sp)
-                        }
                         OutlinedButton(
                             onClick = { onOpenSettings() },
                             modifier = Modifier.weight(1f),

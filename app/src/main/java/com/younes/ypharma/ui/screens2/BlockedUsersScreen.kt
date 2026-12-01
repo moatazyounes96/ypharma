@@ -1,0 +1,62 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.data.CommunityApi
+import com.younes.ypharma.ui.theme.YpColor
+import kotlinx.coroutines.launch
+
+/** Users the signed-in person blocked in Talk, with unblock. Names are first names only. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf(false) }
+    suspend fun load() {
+        loading = true
+        val r = CommunityApi.blockedList()
+        error = !r.ok
+        val a = CommunityApi.items(r)
+        items = (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("user_id") to o.optString("first_name").ifBlank { if (arabic) "مستخدم" else "User" } } }
+        loading = false
+    }
+    LaunchedEffect(Unit) { load() }
+    Scaffold(
+        containerColor = YpColor.Bg,
+        topBar = {
+            TopAppBar(
+                title = { Text(if (arabic) "المستخدمون المحظورون" else "Blocked users", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = YpColor.Bg)
+            )
+        }
+    ) { pad ->
+        Box(Modifier.padding(pad).padding(16.dp).fillMaxSize()) {
+            when {
+                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                error -> Text(if (arabic) "تعذر التحميل." else "Could not load.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
+                items.isEmpty() -> Text(if (arabic) "لا يوجد مستخدمون محظورون." else "You have not blocked anyone.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(items) { (id, name) ->
+                        Row(Modifier.fillMaxWidth().background(YpColor.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(name, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = { scope.launch { CommunityApi.unblock(id); load() } }) { Text(if (arabic) "إلغاء الحظر" else "Unblock") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

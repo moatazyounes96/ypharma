@@ -61,6 +61,7 @@ fun LoginScreen(
     var otpEmail by rememberSaveable { mutableStateOf<String?>(null) }
     var otpRecovery by rememberSaveable { mutableStateOf(false) }
     var resetStage by rememberSaveable { mutableStateOf(false) }
+    var forgotStage by rememberSaveable { mutableStateOf(false) }
     var nameAr by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
     var syndicateNo by remember { mutableStateOf("") }
@@ -84,6 +85,7 @@ fun LoginScreen(
         AuthStore.Result.RESET_SENT -> if (arabic) "أرسلنا كود إعادة تعيين كلمة المرور إلى بريدك." else "We sent a password reset code to your email."
         AuthStore.Result.VALIDATION -> if (arabic) "راجع البيانات اللي كتبتها." else "Check the details you entered."
         AuthStore.Result.SESSION_EXPIRED -> if (arabic) "انتهت الجلسة. سجّل الدخول مرة أخرى." else "Your session expired. Sign in again."
+        AuthStore.Result.NOT_REGISTERED -> if (arabic) "هذا البريد غير مسجل لدينا." else "This email is not registered with us."
     }
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -118,8 +120,8 @@ fun LoginScreen(
                     else {
                         // Pharmacists and doctors get a fixed title in front of the name (never typed by the user).
                         val extra = mutableMapOf(
-                            "name_ar" to ((if (pro) NameTitle.AR + " " else "") + NameTitle.strip(nameAr).trim()),
-                            "name_en" to ((if (pro) NameTitle.EN + " " else "") + NameTitle.strip(nameEn).trim())
+                            "name_ar" to NameTitle.strip(nameAr).trim(),
+                            "name_en" to NameTitle.strip(nameEn).trim()
                         )
                         extra["phone"] = Countries.e164(country, phoneDigits)
                         if (pro) { extra["syndicate_number"] = syndicateNo.trim(); extra["practice_status"] = listOf("practicing", "student", "retired")[practiceStatus] }
@@ -150,14 +152,24 @@ fun LoginScreen(
             }
         }
     }
+    /** Checks the email is registered, then sends the reset code. Returns an error text, or null when the code page opened. */
+    suspend fun sendResetCode(email: String): String? {
+        val reg = AuthStore.emailRegistered(email)
+        if (reg != AuthStore.Result.OK) return errText(reg)
+        val r = AuthStore.recover(email)
+        if (r != AuthStore.Result.RESET_SENT) return errText(r)
+        forgotStage = false; otpRecovery = true; otpEmail = AuthStore.normalize(email)
+        return null
+    }
     fun resetPassword() {
         if (busy) return
+        // No email typed yet: open the page that asks for it instead of showing an error.
+        if (identifier.isBlank()) { message = null; forgotStage = true; return }
         busy = true; message = null
         scope.launch {
-            val r = AuthStore.recover(identifier)
+            val err = sendResetCode(identifier)
             busy = false
-            if (r == AuthStore.Result.RESET_SENT) { message = null; otpRecovery = true; otpEmail = AuthStore.normalize(identifier) }
-            else { messageIsError = true; message = errText(r) }
+            if (err != null) { messageIsError = true; message = err }
         }
     }
 
@@ -177,7 +189,13 @@ fun LoginScreen(
     }
     val theme = photoTheme
     val otp = otpEmail
-    if (otp != null) {
+    if (forgotStage && otp == null) {
+        ForgotEmailScreen(
+            arabic = arabic, initialEmail = identifier,
+            onSubmit = { em -> identifier = em; sendResetCode(em) },
+            onBack = { forgotStage = false }
+        )
+    } else if (otp != null) {
         if (resetStage) {
             ResetPasswordScreen(
                 arabic = arabic,

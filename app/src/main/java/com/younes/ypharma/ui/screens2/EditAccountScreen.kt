@@ -1,0 +1,255 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.data.AuthStore
+import com.younes.ypharma.data.CommunityApi
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import android.provider.OpenableColumns
+import org.json.JSONObject
+import com.younes.ypharma.ui.theme.YpColor
+import kotlinx.coroutines.launch
+
+/**
+ * Edit account: names, phone, email and password, each saved on its own. Role and syndicate number are not
+ * editable here: they are tied to verification and are changed by the admin team.
+ */
+@Composable
+fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVerification: () -> Unit = {}) {
+    val scope = rememberCoroutineScope()
+    var nameAr by remember { mutableStateOf(AuthStore.savedNameAr()) }
+    var nameEn by remember { mutableStateOf(AuthStore.savedNameEn()) }
+    var phone by remember { mutableStateOf(AuthStore.savedPhone()) }
+    var email by remember { mutableStateOf(AuthStore.signedInId.orEmpty()) }
+    var pw by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var show by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var ok by remember { mutableStateOf(true) }
+    val ctx = LocalContext.current
+    var role by remember { mutableStateOf(AuthStore.requestedRole()) }
+    var syndicate by remember { mutableStateOf("") }
+    var practice by remember { mutableStateOf("practicing") }
+    var vstatus by remember { mutableStateOf("none") }
+    var avatar by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var needsVerify by remember { mutableStateOf(false) }
+    val locked = vstatus == "approved"
+    suspend fun loadAvatar(path: String?) {
+        if (path.isNullOrBlank()) return
+        val b = CommunityApi.avatarBytes(path) ?: return
+        avatar = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)
+    }
+    LaunchedEffect(Unit) {
+        val r = CommunityApi.myAccount()
+        val d: JSONObject? = r.data
+        if (r.ok && d != null) {
+            role = d.optString("role", role).ifBlank { role }
+            syndicate = d.optString("syndicate_number")
+            practice = d.optString("practice_status", "practicing").ifBlank { "practicing" }
+            vstatus = d.optString("verification_status", "none")
+            loadAvatar(d.optString("avatar_path").takeIf { it != "null" })
+        }
+    }
+    // Files only: the system document picker, no camera capture.
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val mime = ctx.contentResolver.getType(uri).orEmpty()
+            var size = 0L
+            ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) { val si = c.getColumnIndex(OpenableColumns.SIZE); if (si >= 0) size = c.getLong(si) }
+            }
+            when {
+                mime !in CommunityApi.AVATAR_TYPES -> { ok = false; msg = if (arabic) "نوع الملف غير مدعوم. استخدم JPG أو PNG أو WebP." else "Unsupported file type. Use JPG, PNG or WebP." }
+                size <= 0L || size > CommunityApi.MAX_AVATAR_BYTES -> { ok = false; msg = if (arabic) "الصورة أكبر من 5 ميجابايت." else "The image is over 5 MB." }
+                else -> if (!busy) {
+                    busy = true; msg = null
+                    scope.launch {
+                        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+                        val up = if (bytes == null) null else CommunityApi.uploadAvatar(bytes, mime)
+                        busy = false
+                        if (up != null && up.ok) {
+                            avatar = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes!!.size)
+                            ok = true; msg = if (arabic) "تم تحديث الصورة الشخصية." else "Profile photo updated."
+                        } else { ok = false; msg = if (arabic) "تعذر رفع الصورة. حاول مرة أخرى." else "Couldn't upload the photo. Try again." }
+                    }
+                }
+            }
+        }
+    }
+    fun t(ar: String, en: String) = if (arabic) ar else en
+
+    fun report(r: AuthStore.Result, success: String) {
+        ok = r == AuthStore.Result.OK
+        msg = when (r) {
+            AuthStore.Result.OK -> success
+            AuthStore.Result.BAD_ID, AuthStore.Result.EMPTY_ID -> t("اكتب بريدًا إلكترونيًا صحيحًا.", "Enter a valid email.")
+            AuthStore.Result.SHORT_PASSWORD -> t("كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام.", "Use at least 8 characters with letters and numbers.")
+            AuthStore.Result.EXISTS -> t("هذا البريد مستخدم بالفعل.", "This email is already in use.")
+            AuthStore.Result.SESSION_EXPIRED -> t("انتهت الجلسة. سجّل الدخول مرة أخرى.", "Your session expired. Sign in again.")
+            AuthStore.Result.VALIDATION -> t("راجع البيانات اللي كتبتها.", "Check the details you entered.")
+            AuthStore.Result.RATE_LIMIT -> t("محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.", "Too many attempts. Wait a minute and try again.")
+            else -> t("تعذر الاتصال بالخادم. حاول مرة أخرى.", "Couldn't reach the server. Try again.")
+        }
+    }
+    fun run(success: String, block: suspend () -> AuthStore.Result) {
+        if (busy) return
+        busy = true; msg = null
+        scope.launch { val r = block(); busy = false; report(r, success) }
+    }
+
+    @Composable
+    fun field(label: String, value: String, onChange: (String) -> Unit, type: KeyboardType = KeyboardType.Text, secret: Boolean = false) {
+        Text(label, color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        OutlinedTextField(
+            value = value, onValueChange = { onChange(it); msg = null }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+            visualTransformation = if (secret && !show) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = type)
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+
+    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+        Row(
+            Modifier.fillMaxWidth().background(YpColor.Surface).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(YpColor.Bg).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                com.younes.ypharma.ui.components.YpGlyph(
+                    if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
+            }
+            Text(t("تعديل الحساب", "Edit account"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = YpColor.Navy)
+            Spacer(Modifier.size(36.dp))
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(96.dp).clip(CircleShape).background(YpColor.MintTint), contentAlignment = Alignment.Center) {
+                    val bmp = avatar
+                    if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Text((nameEn.ifBlank { nameAr }).take(1).uppercase(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }, enabled = !busy
+                ) { Text(t("رفع صورة من الملفات", "Upload a photo from files")) }
+                Text(t("JPG أو PNG أو WebP، حتى 5 ميجابايت.", "JPG, PNG or WebP, up to 5 MB."), color = YpColor.TextMuted, fontSize = 11.sp)
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(t("البيانات الشخصية", "Personal details"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            field(t("الاسم بالعربي", "Name (Arabic)"), nameAr, { nameAr = it })
+            field(t("الاسم بالإنجليزي", "Name (English)"), nameEn, { nameEn = it })
+            field(t("رقم الهاتف", "Phone"), phone, { phone = it }, KeyboardType.Phone)
+            Button(
+                onClick = { run(t("تم حفظ البيانات.", "Details saved.")) { AuthStore.updateAccount(nameAr, nameEn, phone) } },
+                enabled = !busy && (nameAr.isNotBlank() || nameEn.isNotBlank()), modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+            ) { Text(t("حفظ البيانات", "Save details")) }
+
+            Spacer(Modifier.height(22.dp))
+            Text(t("الدور والنقابة", "Role and syndicate"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            if (locked) {
+                Text(t("حسابك موثّق، فالدور ورقم النقابة مقفولين. للتغيير تواصل مع الإدارة.", "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them."),
+                    color = YpColor.TextMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+            }
+            val roles = listOf("patient" to t("مستخدم", "User"), "pharmacist" to t("صيدلي", "Pharmacist"), "doctor" to t("طبيب", "Doctor"), "dentist" to t("طبيب أسنان", "Dentist"))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                roles.forEach { (k, label) -> FilterChip(selected = role == k, onClick = { if (!locked) { role = k; needsVerify = false } }, enabled = !locked, label = { Text(label) }) }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (role != "patient") {
+                field(t("رقم القيد بالنقابة", "Syndicate registration number"), syndicate, { if (!locked) syndicate = it })
+                val prs = listOf("practicing" to t("ممارس", "Practicing"), "student" to t("طالب", "Student"), "retired" to t("متقاعد", "Retired"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    prs.forEach { (k, label) -> FilterChip(selected = practice == k, onClick = { if (!locked) practice = k }, enabled = !locked, label = { Text(label) }) }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            if (!locked) {
+                Button(
+                    onClick = {
+                        if (busy) return@Button
+                        busy = true; msg = null
+                        scope.launch {
+                            val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
+                            busy = false
+                            if (r.ok) { AuthStore.saveRole(role); ok = true; needsVerify = role != "patient"
+                                msg = if (needsVerify) t("تم الحفظ. قدّم طلب توثيق جديد لتفعيل الدور.", "Saved. Submit a new verification request to confirm the role.") else t("تم الحفظ.", "Saved.") }
+                            else { ok = false; msg = when {
+                                r.error?.contains("LOCKED_VERIFIED") == true -> t("الحساب موثّق، لا يمكن التعديل.", "The account is verified and cannot be edited.")
+                                r.error?.contains("INVALID_INPUT") == true -> t("راجع البيانات. رقم القيد مطلوب للأدوار المهنية.", "Check the details. A syndicate number is required for professional roles.")
+                                else -> t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.") } }
+                        }
+                    },
+                    enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                ) { Text(t("حفظ الدور والنقابة", "Save role and syndicate")) }
+                if (needsVerify) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onOpenVerification, modifier = Modifier.fillMaxWidth()) { Text(t("تقديم طلب توثيق جديد", "Submit a new verification request")) }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+            Text(t("البريد الإلكتروني", "Email"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            field(t("البريد الإلكتروني", "Email"), email, { email = it }, KeyboardType.Email)
+            Text(t("هنبعت رابط تأكيد للبريد الجديد، ويتغير بعد ما تأكده.", "We'll send a confirmation link to the new email. It changes once you confirm."),
+                color = YpColor.TextMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { run(t("أرسلنا رابط التأكيد إلى البريد الجديد.", "We sent a confirmation link to the new email.")) { AuthStore.changeEmail(email) } },
+                enabled = !busy && email.isNotBlank() && AuthStore.normalize(email) != AuthStore.signedInId, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+            ) { Text(t("تغيير البريد", "Change email")) }
+
+            Spacer(Modifier.height(22.dp))
+            Text(t("كلمة المرور", "Password"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
+            Spacer(Modifier.height(10.dp))
+            field(t("كلمة المرور الجديدة", "New password"), pw, { pw = it }, KeyboardType.Password, true)
+            field(t("تأكيد كلمة المرور", "Confirm password"), pw2, { pw2 = it }, KeyboardType.Password, true)
+            TextButton(onClick = { show = !show }) { Text(if (show) t("إخفاء", "Hide") else t("إظهار", "Show"), color = YpColor.MintDark) }
+            Button(
+                onClick = {
+                    if (pw != pw2) { ok = false; msg = t("كلمتا المرور غير متطابقتين.", "The two passwords don't match.") }
+                    else run(t("تم تغيير كلمة المرور.", "Password changed.")) { AuthStore.changePassword(pw).also { if (it == AuthStore.Result.OK) { pw = ""; pw2 = "" } } }
+                },
+                enabled = !busy && pw.isNotEmpty() && pw2.isNotEmpty(), modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+            ) { Text(t("تغيير كلمة المرور", "Change password")) }
+
+            if (msg != null) {
+                Spacer(Modifier.height(14.dp))
+                Text(msg!!, color = if (ok) YpColor.MintDark else Color(0xFFDC2626), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(30.dp))
+        }
+    }
+}

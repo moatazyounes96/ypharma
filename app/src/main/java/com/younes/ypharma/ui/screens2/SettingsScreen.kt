@@ -54,6 +54,10 @@ fun SettingsScreen(
     onBack: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onOpenCommunity: () -> Unit = {},
+    onOpenVerification: () -> Unit = {},
+    onOpenBlocked: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onSelectTab: (String) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -847,6 +851,30 @@ fun SettingsScreen(
                                 fontSize = 13.sp
                             )
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onOpenVerification() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "توثيق الحساب >" else "Verify your account >", color = YpColor.Navy, fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onOpenBlocked() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "المستخدمون المحظورون >" else "Blocked users >", color = YpColor.Navy, fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onOpenNotifications() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "الإشعارات >" else "Notifications >", color = YpColor.Navy, fontSize = 13.sp)
+                        }
                     }
                 }
 
@@ -921,6 +949,20 @@ fun SettingsScreen(
                     color = YpColor.TextMuted,
                     modifier = Modifier.padding(top = 16.dp)
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                // Last option: sign out (Moa, msg 43692632)
+                if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+                    OutlinedButton(
+                        onClick = {
+                            com.younes.ypharma.data.AuthStore.signOut()
+                            onSignOut()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = com.younes.ypharma.ui.theme.YpShape.button
+                    ) {
+                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = Color(0xFFDC2626), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }

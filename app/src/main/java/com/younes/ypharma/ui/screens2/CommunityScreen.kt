@@ -218,16 +218,37 @@ fun CommunityScreen(
         )
     }
     reportFor?.let { rp ->
+        var resultMsg by remember(rp.id) { mutableStateOf<String?>(null) }
+        var confirmBlock by remember(rp.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { reportFor = null },
-            title = { Text(if (arabic) "الإبلاغ عن المنشور" else "Report this post") },
-            text = { Text(if (arabic) "سيراجع فريق الإدارة المنشور." else "The moderation team will review this post.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch { com.younes.ypharma.data.CommunityApi.report(rp.id, "other", ""); reportFor = null }
-                }) { Text(if (arabic) "إبلاغ" else "Report") }
+            title = { Text(if (confirmBlock) (if (arabic) "حظر هذا المستخدم؟" else "Block this user?") else (if (arabic) "خيارات المنشور" else "Post options")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (confirmBlock) {
+                        Text(if (arabic) "لن ترى منشوراته ولن يرى منشوراتك أو يعلّق عليها. يمكنك إلغاء الحظر من الإعدادات." else "You will not see their posts and they cannot see or comment on yours. You can unblock in Settings.")
+                    } else {
+                        Text(if (arabic) "سيراجع فريق الإدارة البلاغ." else "The moderation team reviews every report.")
+                        TextButton(onClick = {
+                            scope.launch { val r = com.younes.ypharma.data.CommunityApi.report(rp.id, "other", ""); resultMsg = if (r.ok) (if (arabic) "تم إرسال بلاغ المنشور." else "Post reported.") else (if (arabic) "تعذر الإبلاغ." else "Could not report.") }
+                        }) { Text(if (arabic) "الإبلاغ عن المنشور" else "Report this post") }
+                        TextButton(onClick = {
+                            scope.launch { val r = com.younes.ypharma.data.CommunityApi.authorAction("report_author", postId = rp.id, reason = "other"); resultMsg = if (r.ok) (if (arabic) "تم الإبلاغ عن الحساب." else "Profile reported.") else (if (arabic) "تعذر الإبلاغ." else "Could not report.") }
+                        }) { Text(if (arabic) "الإبلاغ عن الحساب" else "Report this profile") }
+                        TextButton(onClick = { confirmBlock = true }) { Text(if (arabic) "حظر المستخدم" else "Block this user") }
+                    }
+                    resultMsg?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                }
             },
-            dismissButton = { TextButton(onClick = { reportFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+            confirmButton = {
+                if (confirmBlock) TextButton(onClick = {
+                    scope.launch {
+                        val r = com.younes.ypharma.data.CommunityApi.authorAction("block_author", postId = rp.id)
+                        if (r.ok) { live = live.filter { it.id != rp.id }; reportFor = null } else { resultMsg = if (arabic) "تعذر الحظر." else "Could not block."; confirmBlock = false }
+                    }
+                }) { Text(if (arabic) "حظر" else "Block") }
+            },
+            dismissButton = { TextButton(onClick = { if (confirmBlock) confirmBlock = false else reportFor = null }) { Text(if (confirmBlock) (if (arabic) "إلغاء" else "Cancel") else (if (arabic) "إغلاق" else "Close")) } }
         )
     }
 
@@ -468,7 +489,7 @@ fun CommunityPostCard(
         threadLoading = true
         val pr = com.younes.ypharma.data.CommunityApi.post(post.id)
         val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments")
-        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), it.optString("first_name"), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote")) } }
+        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + it.optString("first_name"), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote")) } }
         threadLoading = false
     }
     val shape = RoundedCornerShape(18.dp)
@@ -636,7 +657,8 @@ internal fun parseCommunityPosts(arr: org.json.JSONArray): List<CommunityPost> {
         val en = when { ago < 60 -> "just now"; ago < 3600 -> "${ago / 60}m ago"; ago < 86400 -> "${ago / 3600}h ago"; else -> "${ago / 86400}d ago" }
         val arT = when { ago < 60 -> "الآن"; ago < 3600 -> "منذ ${ago / 60} د"; ago < 86400 -> "منذ ${ago / 3600} س"; else -> "منذ ${ago / 86400} ي" }
         val role = o.optString("role")
-        val name = o.optString("first_name")
+        val pro = role in listOf("pharmacist", "doctor", "dentist")
+        val name = (if (pro) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + o.optString("first_name")
         out.add(CommunityPost(
             id = o.getString("id"), authorNameEn = name, authorNameAr = name, authorRoleEn = role, authorRoleAr = role,
             isVerified = o.optBoolean("verified"), timeAgoEn = en, timeAgoAr = arT,

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LastBaseline
@@ -80,7 +81,7 @@ private fun st(size: Float, w: FontWeight = FontWeight.Normal, color: Color, spa
         letterSpacing = spacing.sp, lineHeight = (lh ?: (size * 1.3f)).sp, textDirection = TextDirection.Content)
 
 /** Facts pulled from the leaflet text blobs. Nothing here is invented: a null means the data has no such value. */
-private class DrugFacts(
+internal class DrugFacts(
     val form: String?, val route: String?, val manufacturer: String?, val origin: String?,
     val license: String?, val regNo: String?, val priceNum: String?, val priceCur: String?
 )
@@ -120,7 +121,7 @@ internal fun arabicTradeName(nameStrengthAr: String?): String? {
     return name.takeIf { it.length in 2..30 && ar.containsMatchIn(it) }
 }
 
-private fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
+internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val fm = bulletLines(if (ar) (p.formManufacturerAr ?: p.formManufacturerEn) else p.formManufacturerEn)
     val kv = kvMap(fm)
     fun key(vararg names: String) = names.firstNotNullOfOrNull { n -> kv[n.lowercase()] }
@@ -134,18 +135,21 @@ private fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
         if (route == null && plain.size >= 3 && plain[1].length <= 32) route = plain[1]
         if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last())) manu = plain.last()
     }
-    val origin = key("marketing type", "نوع التداول")
-    val license = key("license status", "حالة الترخيص")
-    val regNo = p.productId?.takeIf { it.isNotBlank() } ?: key("registration no", "رقم التسجيل")
+    // Current catalog exposes form / manufacturer on one line, not three leaflet bullets.
+    val slashParts = fm.firstOrNull()?.split(" / ")
+    if (manu == null && slashParts != null && slashParts.size >= 2) manu = slashParts.drop(1).joinToString(" / ").trim().takeIf { it.isNotBlank() }
+    val origin = p.marketingType ?: key("marketing type", "نوع التداول")
+    val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
+    val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-    val num = priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    val num = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
     val cur = if (num != null) (if (ar) "جنيه" else "EGP") else null
     val shortForm = com.younes.ypharma.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
     // Arabic view never mixes languages: fields with no Arabic source are hidden, not shown in English
-    val formOut = (shortForm ?: form)?.takeIf { !ar || hasArLetters(it) }
-    val routeOut = route?.takeIf { !ar || hasArLetters(it) }
+    val formOut = (if (ar) p.dosageFormStdAr?.takeIf { it.isNotBlank() } else p.dosageFormStd?.takeIf { it.isNotBlank() }) ?: (shortForm ?: form)?.takeIf { !ar || hasArLetters(it) }
+    val routeOut = (if (ar) p.routeStdAr?.takeIf { it.isNotBlank() } ?: p.routeStd else p.routeStd)?.takeIf { it.isNotBlank() } ?: route?.takeIf { !ar || hasArLetters(it) }
     return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur)
 }
 
@@ -274,6 +278,8 @@ fun DetailScreen(
                         val titleText = (if (ar) (pkg.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(pkg.nameStrengthAr)) else null) ?: pkg.tradeNameEn.trim().ifBlank { "—" }
                         Text(titleText,
                             style = st(36f, FontWeight.SemiBold, Color.White, if (ar) 0f else -0.36f, 39.6f).copy(textDirection = TextDirection.Content))
+                        val ingredientText = if (ar) pkg.activeIngredientAr ?: pkg.activeIngredientEn else pkg.activeIngredientEn ?: pkg.activeIngredientAr
+                        if (!ingredientText.isNullOrBlank()) Text(ingredientText, style = st(14f, FontWeight.Normal, Color.White.copy(alpha = 0.85f)))
                         if (!facts.manufacturer.isNullOrBlank()) {
                             Text(facts.manufacturer, style = st(15f, FontWeight.Normal, Color.White.copy(alpha = 0.78f)))
                         }
@@ -327,7 +333,7 @@ fun DetailScreen(
                                         Row(Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(15.dp)).background(DC.Soft).padding(horizontal = 12.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             YpIcon(YpIcons.Check, null, DC.Ink, size = 14.dp)
-                                            Text("EDA #${f.regNo}", style = st(13f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                                            Text(f.regNo.orEmpty(), style = st(13f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }
@@ -403,7 +409,14 @@ fun DetailScreen(
                         SectionTitle(if (ar) "الشركة المصنعة" else "MANUFACTURER", 24.dp)
                         CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
+                                val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                                val logo = remember(f.manufacturer) { com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) }
+                                if (logo != null) {
+                                    androidx.compose.foundation.Image(
+                                        bitmap = logo.asImageBitmap(), contentDescription = f.manufacturer,
+                                        modifier = Modifier.size(width = 72.dp, height = 48.dp),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                } else IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(f.manufacturer, style = st(16f, FontWeight.SemiBold, DC.Ink, 0f, 20.8f))
                                     if (!f.origin.isNullOrBlank()) Text(f.origin, style = st(13f, FontWeight.Normal, DC.Muted))
@@ -420,7 +433,7 @@ fun DetailScreen(
                                 IconTile(YpIcons.Check, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.", style = st(12f, FontWeight.Normal, DC.Muted))
-                                    Text("#${f.regNo}", style = st(17f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr))
+                                    Text(f.regNo.orEmpty(), style = st(17f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr))
                                 }
                                 if (!f.license.isNullOrBlank()) {
                                     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(DC.MintTint).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -459,43 +472,39 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
     var count by remember { mutableStateOf(0) }
     var avg by remember { mutableStateOf<Double?>(null) }
     var myRating by remember { mutableStateOf(0) }
-    var posts by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
-    var threadId by remember { mutableStateOf<String?>(null) }
-    var replies by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var composeOpen by remember { mutableStateOf(false) }
+    var comments by remember { mutableStateOf<List<Triple<Int, String, String>>>(emptyList()) }
     var msg by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
     fun errText(code: String?) = when (code) {
-        "AUTH_REQUIRED" -> if (ar) "سجّل الدخول أولاً" else "Sign in first"
+        "AUTH_REQUIRED", "UNAUTHORIZED", "INVALID_TOKEN" -> if (ar) "سجّل الدخول لتقييم المعلومات وإضافة تعليق" else "Sign in to rate the information and add a comment"
+        "AUTH_UNAVAILABLE", "SERVICE_UNAVAILABLE" -> if (ar) "خدمة التقييم والتعليقات غير متاحة مؤقتًا. حاول لاحقًا." else "Ratings and comments are temporarily unavailable. Try again later."
         "REVISION_CLOSED", "INVALID_DRUG_REF" -> if (ar) "غير متاح لهذا الدواء بعد" else "Not available for this drug yet"
         null -> null
         else -> (if (ar) "تعذر التنفيذ: " else "Failed: ") + code
     }
-    LaunchedEffect(drugId, reload) {
+    val signedIn = !com.younes.ypharma.data.AuthStore.accessToken.isNullOrBlank()
+    LaunchedEffect(drugId, reload, signedIn) {
+        if (!signedIn) {
+            msg = errText("AUTH_REQUIRED")
+            return@LaunchedEffect
+        }
         val r = com.younes.ypharma.data.CommunityApi.ratingSummary(drugId, revision)
         if (r.ok) {
             count = r.data?.optInt("rating_count") ?: 0
             avg = if (r.data?.isNull("average_rating") == false) r.data?.optDouble("average_rating") else null
         }
-        val f = com.younes.ypharma.data.CommunityApi.feed("drug", drugId)
-        if (f.ok) {
-            val arr = com.younes.ypharma.data.CommunityApi.items(f)
-            posts = (0 until minOf(arr.length(), 5)).map { i ->
+        if (r.ok) {
+            myRating = r.data?.optInt("my_rating", 0) ?: 0
+            val arr = r.data?.optJSONArray("comments")
+            comments = if (arr == null) emptyList() else (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                Triple(o.optString("first_name"), o.optString("title"), o.optString("body"))
+                Triple(o.optInt("rating"), o.optString("body"), o.optString("status"))
             }
-            // The drug thread is the newest published post for this drug; its replies are the same comments the community tab shows.
-            threadId = if (arr.length() > 0) arr.getJSONObject(0).optString("id").ifBlank { null } else null
-            val tid = threadId
-            replies = if (tid == null) emptyList() else {
-                val pr = com.younes.ypharma.data.CommunityApi.post(tid)
-                val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments") ?: pr.data?.optJSONArray("comments")
-                if (pr.ok && ca != null) (0 until ca.length()).map { k -> ca.getJSONObject(k).let { it.optString("first_name") to it.optString("body") } } else emptyList()
-            }
-        } else if (f.error != "AUTH_REQUIRED") msg = errText(f.error)
+            msg = null
+        } else msg = errText(r.error)
     }
-    SectionTitle(if (ar) "تقييم الدواء" else "RATING", 24.dp)
+    SectionTitle(if (ar) "تقييم المعلومات المذكورة للدواء" else "RATING OF THE INFORMATION STATED FOR THE DRUG", 24.dp)
     CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -507,6 +516,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
                 for (n in 1..5) Text(
                     "★", fontSize = 32.sp, color = if (n <= myRating) DC.Mint else DC.Muted,
                     modifier = Modifier.clickable {
+                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
                         scope.launch {
                             val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, n)
                             if (r.ok) {
@@ -519,69 +529,32 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
                     }
                 )
             }
-            Text(if (ar) "اضغط على نجمة لتقييم الدواء" else "Tap a star to rate this drug", style = st(12f, FontWeight.Normal, DC.Muted))
+            Text(if (ar) "اضغط على نجمة لتقييم المعلومات" else "Tap a star to rate the information", style = st(12f, FontWeight.Normal, DC.Muted))
         }
     }
-    SectionTitle(if (ar) "تعليقات talk" else "TALK COMMENTS", 24.dp)
+    SectionTitle(if (ar) "تعليقات على تقييم المعلومات" else "INFORMATION RATING COMMENTS", 24.dp)
     CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (posts.isEmpty()) Text(if (ar) "لا توجد تعليقات بعد" else "No comments yet", style = st(13f, FontWeight.Normal, DC.Muted))
-            posts.forEach { (who, title, body) ->
+            if (comments.isEmpty()) Text(if (ar) "لا توجد تعليقات على التقييم بعد" else "No rating comments yet", style = st(13f, FontWeight.Normal, DC.Muted))
+            comments.forEach { (rating, body, status) ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(who, style = st(12f, FontWeight.Bold, DC.MintDark))
-                    Text(body.ifBlank { title }, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 20f))
-                }
-            }
-            replies.forEach { (who, body) ->
-                Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(who, style = st(12f, FontWeight.Bold, DC.MintDark))
+                    Text("★ $rating / 5", style = st(12f, FontWeight.Bold, DC.MintDark))
                     Text(body, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 20f))
+                    if (status == "pending") Text(if (ar) "قيد المراجعة" else "Pending review", style = st(12f, FontWeight.Normal, DC.Muted))
                 }
             }
             OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 2,
                 placeholder = { Text(if (ar) "اكتب تعليقك على الدواء" else "Write a comment about this drug") })
             Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DC.Mint, contentColor = DC.Navy), onClick = {
                 val t = text.trim()
+                if (myRating == 0) { msg = if (ar) "قيّم المعلومات أولاً لإضافة تعليق" else "Rate the information first to add a comment"; return@Button }
                 if (t.isEmpty()) return@Button
                 scope.launch {
-                    val tid = threadId
-                    val r = if (tid != null) com.younes.ypharma.data.CommunityApi.comment(tid, t)
-                            else com.younes.ypharma.data.CommunityApi.createPost("newcatalog_drug", drugId, "opinion", t.take(80), t, if (ar) "ar" else "en")
+                    val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, myRating, t)
                     if (r.ok) { text = ""; msg = null; reload++ } else msg = errText(r.error)
                 }
-            }) { Text(if (ar) "نشر التعليق" else "Post comment") }
+            }, enabled = myRating > 0) { Text(if (ar) "إضافة تعليق مع التقييم (اختياري)" else "Add a comment with your rating (optional)") }
         }
-    }
-    Button(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DC.Navy, contentColor = Color.White),
-        onClick = { composeOpen = true }
-    ) { Text(if (ar) "اكتب تجربة عن هذا الدواء في talk" else "Write an experience about this drug") }
-    if (composeOpen) {
-        var pt by remember { mutableStateOf("") }
-        var pb by remember { mutableStateOf("") }
-        var perr by remember { mutableStateOf<String?>(null) }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { composeOpen = false },
-            title = { Text(if (ar) "اكتب تجربة" else "Write an experience") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(pt, { pt = it }, label = { Text(if (ar) "العنوان" else "Title") }, singleLine = true)
-                    OutlinedTextField(pb, { pb = it }, label = { Text(if (ar) "النص" else "Text") }, minLines = 3)
-                    perr?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    if (pt.isBlank() || pb.isBlank()) { perr = if (ar) "اكتب العنوان والنص" else "Enter a title and text"; return@TextButton }
-                    scope.launch {
-                        val r = com.younes.ypharma.data.CommunityApi.createPost("newcatalog_drug", drugId, "experience", pt.trim(), pb.trim(), if (ar) "ar" else "en")
-                        if (r.ok) { composeOpen = false; msg = if (ar) "تم الإرسال، المنشور قيد المراجعة" else "Sent. The post is pending review."; reload++ } else perr = errText(r.error)
-                    }
-                }) { Text(if (ar) "نشر" else "Post") }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { composeOpen = false }) { Text(if (ar) "إلغاء" else "Cancel") } }
-        )
     }
     msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }

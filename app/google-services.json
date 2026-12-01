@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "345015049348",
+    "project_id": "ypharma",
+    "storage_bucket": "ypharma.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:345015049348:android:d0b1f971e2264c0869b6d1",
+        "android_client_info": {
+          "package_name": "com.ypharma.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC92_bydTD4LhvIp6d-u3K_mEGUD3-va5Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

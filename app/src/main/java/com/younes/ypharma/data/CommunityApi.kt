@@ -1,5 +1,6 @@
 package com.younes.ypharma.data
 
+import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -9,55 +10,21 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * Client for the live kineticegypt community and ratings API (server code already deployed and enabled).
+ * Client for the community and ratings backend, now Supabase RPC on the users project (talk_action, talk_rate, talk_rating_summary).
  * Every call needs the signed-in user's Supabase access token. Nothing here is invented: errors come back as codes.
  */
 object CommunityApi {
-    private const val BASE = "https://ypharma.kineticegypt.com"
-
     /** Server time minus device time, in ms, learned from the HTTP Date header, so relative times do not depend on the phone clock. */
     @Volatile var clockSkewMs: Long = 0L
     fun nowSec(): Long = (System.currentTimeMillis() + clockSkewMs) / 1000
 
     class ApiResult(val ok: Boolean, val status: Int, val data: JSONObject?, val error: String?)
 
-    private suspend fun call(path: String, method: String, body: JSONObject, idempotencyKey: String? = null): ApiResult {
-        val first = callOnce(path, method, body, idempotencyKey)
-        // Expired or missing access token: refresh once with the stored refresh token, then retry.
-        if (!first.ok && (first.status == 401 || first.error == "AUTH_REQUIRED" || first.error == "UNAUTHORIZED" || first.error == "INVALID_TOKEN")) {
-            if (AuthStore.refreshSession()) return callOnce(path, method, body, idempotencyKey)
-        }
-        return first
+    private suspend fun action(action: String, payload: JSONObject, key: String? = null): ApiResult {
+        val body = JSONObject().put("p_action", action).put("p_payload", payload)
+        if (key != null) body.put("p_key", key)
+        return rpc("talk_action", body)
     }
-
-    private suspend fun callOnce(path: String, method: String, body: JSONObject, idempotencyKey: String? = null): ApiResult =
-        withContext(Dispatchers.IO) {
-            val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
-            try {
-                val c = URL(BASE + path).openConnection() as HttpURLConnection
-                c.requestMethod = method
-                c.connectTimeout = 10000; c.readTimeout = 15000
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("Authorization", "Bearer $token")
-                if (idempotencyKey != null) c.setRequestProperty("Idempotency-Key", idempotencyKey)
-                c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                val code = c.responseCode
-                c.getHeaderFieldDate("Date", 0L).takeIf { it > 0 }?.let { clockSkewMs = it - System.currentTimeMillis() }
-                val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val json = try { JSONObject(text) } catch (_: Throwable) { null }
-                if (code in 200..299) ApiResult(true, code, json, null)
-                else {
-                    val err = json?.optJSONObject("error")?.optString("code") ?: json?.optString("error")?.takeIf { it.isNotBlank() } ?: "HTTP_$code"
-                    ApiResult(false, code, json, err)
-                }
-            } catch (e: Throwable) {
-                ApiResult(false, 0, null, "NETWORK")
-            }
-        }
-
-    private suspend fun action(action: String, payload: JSONObject, key: String? = null) =
-        call("/15-community-api.php", "POST", JSONObject().put("action", action).put("payload", payload), key)
 
     /** scope: all | drug | mine | saved | followed | combined. cursor is "" for the first page. */
     suspend fun feed(scope: String = "all", drugId: String = "", cursor: String = "") =
@@ -86,11 +53,155 @@ object CommunityApi {
     suspend fun deletePost(id: String, expectedVersion: Int) = action("delete_post", JSONObject().put("id", id).put("expected_version", expectedVersion))
 
     /** Ratings: summary (POST) and the user's own rating (PUT 1..5). Revision is the 64-hex id registered server side. */
-    suspend fun ratingSummary(drugId: String, revision: String) =
-        call("/8-ratings-api.php", "POST", JSONObject().put("drug_id", drugId).put("information_revision", revision))
+    /** Ratings now run on Supabase (users project) through security-definer RPCs, not the PHP endpoint. */
+    private suspend fun rpc(name: String, body: JSONObject): ApiResult {
+        val first = rpcOnce(name, body)
+        if (!first.ok && (first.status == 401 || first.error == "AUTH_REQUIRED")) {
+            if (AuthStore.refreshSession()) return rpcOnce(name, body)
+        }
+        return first
+    }
 
-    suspend fun rate(drugId: String, revision: String, rating: Int) =
-        call("/8-ratings-api.php", "PUT", JSONObject().put("drug_id", drugId).put("information_revision", revision).put("rating", rating))
+    private suspend fun rpcOnce(name: String, body: JSONObject): ApiResult = withContext(Dispatchers.IO) {
+        val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        try {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/" + name).openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 15000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(text) } catch (_: Throwable) { null }
+            if (code in 200..299) ApiResult(true, code, json, null)
+            else ApiResult(false, code, json, json?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP_$code")
+        } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
+    }
+
+    suspend fun ratingSummary(drugId: String, revision: String) =
+        rpc("talk_rating_summary", JSONObject().put("p_drug", drugId).put("p_rev", revision))
+
+    /** Rating with an optional comment, stored together in one transaction on the server (comment needs a rating). */
+    suspend fun rate(drugId: String, revision: String, rating: Int, comment: String? = null): ApiResult {
+        val body = JSONObject().put("p_drug", drugId).put("p_rev", revision).put("p_rating", rating)
+        comment?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("p_comment", it) }
+        return rpc("talk_rate", body)
+    }
 
     fun items(r: ApiResult): JSONArray = r.data?.optJSONObject("data")?.optJSONArray("items") ?: JSONArray()
+
+    // ---- Author actions (content-keyed: the app never sees another user's id) ----
+    /** action: block_author | unblock_author | report_author. Give postId or commentId. reason: spam|abuse|misinformation|privacy|other. */
+    suspend fun authorAction(action: String, postId: String? = null, commentId: String? = null, reason: String = "other", note: String = ""): ApiResult {
+        val p = JSONObject()
+        if (commentId != null) p.put("comment_id", commentId) else p.put("post_id", postId ?: "")
+        if (action == "report_author") p.put("reason", reason).put("note", note)
+        return rpc("talk_author_action", JSONObject().put("p_action", action).put("p_payload", p))
+    }
+
+    /** Users the signed-in user blocked: items of {user_id, first_name, created_at}. */
+    suspend fun blockedList() = action("blocked_list", JSONObject())
+    suspend fun unblock(userId: String) = action("unblock", JSONObject().put("user_id", userId))
+
+    // ---- Professional verification ----
+    /** status: none|pending|under_review|verified|rejected (as stored), note, docs, submitted_at, decision_reason. */
+    suspend fun myVerification() = rpc("my_verification", JSONObject())
+
+    /** Reports this device and app version; server keeps one row per user (user_devices). Silent on failure. */
+    suspend fun reportDevice(model: String, os: String, appVersion: String) =
+        rpc("report_device", JSONObject().put("p_model", model).put("p_os", os).put("p_app", appVersion))
+
+    /** Private notifications for the signed-in user: {unread: n, items: [{id,title,body,created_at,read_at}]}. */
+    suspend fun myNotifications() = rpc("my_notifications", JSONObject())
+
+    suspend fun markNotificationRead(id: String) = rpc("mark_notification_read", JSONObject().put("p_id", id))
+
+    /** Saves this device's FCM registration token so the panel can push private notifications. */
+    suspend fun savePushToken(token: String) =
+        rpc("save_push_token", JSONObject().put("p_token", token).put("p_platform", "android"))
+
+    suspend fun requestVerification(paths: List<String>, note: String): ApiResult {
+        val docs = JSONArray(); paths.forEach { docs.put(JSONObject().put("path", it)) }
+        val body = JSONObject().put("p_docs", docs)
+        if (note.isNotBlank()) body.put("p_note", note.trim())
+        return rpc("request_verification", body)
+    }
+
+    private fun userIdFromToken(): String? = try {
+        val part = AuthStore.accessToken?.split('.')?.getOrNull(1) ?: return null
+        val json = String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP), Charsets.UTF_8)
+        JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
+    } catch (_: Throwable) { null }
+
+    const val MAX_DOC_BYTES = 5 * 1024 * 1024
+    const val MAX_DOCS = 5
+    val DOC_TYPES = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "application/pdf" to "pdf")
+
+    /** Uploads one file to the private verification-docs bucket under <uid>/. Returns the storage path in data.path. */
+    suspend fun uploadVerificationDoc(bytes: ByteArray, mime: String): ApiResult = withContext(Dispatchers.IO) {
+        val ext = DOC_TYPES[mime] ?: return@withContext ApiResult(false, 0, null, "BAD_TYPE")
+        if (bytes.isEmpty() || bytes.size > MAX_DOC_BYTES) return@withContext ApiResult(false, 0, null, "TOO_LARGE")
+        val uid = userIdFromToken() ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        val token = AuthStore.accessToken ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        val path = "$uid/${UUID.randomUUID()}.$ext"
+        try {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/verification-docs/" + path).openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+            c.setRequestProperty("Content-Type", mime)
+            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            if (code in 200..299) ApiResult(true, code, JSONObject().put("path", path), null)
+            else ApiResult(false, code, null, "HTTP_$code")
+        } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
+    }
+
+    // ---- Account: role/syndicate (locked once verified) and profile photo ----
+    /** {role, avatar_path, syndicate_number, practice_status, verification_status: none|pending|approved|rejected...} */
+    suspend fun myAccount() = rpc("my_account", JSONObject())
+
+    /** Refused with LOCKED_VERIFIED by the server when the account is verified. */
+    suspend fun updateMyProfessional(role: String, syndicate: String, practice: String) =
+        rpc("update_my_professional", JSONObject().put("p_role", role).put("p_syndicate", syndicate).put("p_practice", practice))
+
+    suspend fun setMyAvatar(path: String) = rpc("set_my_avatar", JSONObject().put("p_path", path))
+
+    const val MAX_AVATAR_BYTES = 5 * 1024 * 1024
+    val AVATAR_TYPES = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp")
+
+    /** Uploads a picked image file to the private avatars bucket under <uid>/, then records it on the profile. */
+    suspend fun uploadAvatar(bytes: ByteArray, mime: String): ApiResult = withContext(Dispatchers.IO) {
+        val ext = AVATAR_TYPES[mime] ?: return@withContext ApiResult(false, 0, null, "BAD_TYPE")
+        if (bytes.isEmpty() || bytes.size > MAX_AVATAR_BYTES) return@withContext ApiResult(false, 0, null, "TOO_LARGE")
+        val uid = userIdFromToken() ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        val token = AuthStore.accessToken ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        val path = "$uid/${UUID.randomUUID()}.$ext"
+        try {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/avatars/" + path).openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 60000; c.doOutput = true
+            c.setRequestProperty("Content-Type", mime)
+            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            if (code !in 200..299) return@withContext ApiResult(false, code, null, "HTTP_$code")
+        } catch (e: Throwable) { return@withContext ApiResult(false, 0, null, "NETWORK") }
+        setMyAvatar(path).let { if (it.ok) ApiResult(true, 200, JSONObject().put("path", path), null) else it }
+    }
+
+    /** Downloads the signed-in user's avatar (private bucket, own token). Null on any failure. */
+    suspend fun avatarBytes(path: String): ByteArray? = withContext(Dispatchers.IO) {
+        val token = AuthStore.accessToken ?: return@withContext null
+        try {
+            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/storage/v1/object/authenticated/avatars/" + path).openConnection() as HttpURLConnection
+            c.connectTimeout = 10000; c.readTimeout = 20000
+            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+            c.setRequestProperty("Authorization", "Bearer $token")
+            if (c.responseCode in 200..299) c.inputStream.use { it.readBytes() } else null
+        } catch (e: Throwable) { null }
+    }
 }

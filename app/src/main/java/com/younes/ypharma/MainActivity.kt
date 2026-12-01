@@ -152,6 +152,28 @@ fun AppNav(lang: AppLanguage) {
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
 
+    // Report this device and app version to the users project once per app start (feeds the panel user file).
+    LaunchedEffect(Unit) {
+        if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+            try {
+                com.younes.ypharma.data.CommunityApi.reportDevice(
+                    android.os.Build.MODEL ?: "",
+                    "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})",
+                    com.younes.ypharma.BuildConfig.VERSION_NAME
+                )
+            } catch (_: Throwable) { }
+            // Save the current FCM token too; PushService.onNewToken covers rotations.
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { t ->
+                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            try { com.younes.ypharma.data.CommunityApi.savePushToken(t) } catch (_: Throwable) { }
+                        }
+                    }
+            } catch (_: Throwable) { }
+        }
+    }
+
 
     Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
         Box(Modifier.padding(padding)) {
@@ -357,15 +379,33 @@ fun AppNav(lang: AppLanguage) {
                     )
                 }
 
+                composable("verification") {
+                    com.younes.ypharma.ui.screens2.VerificationScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("blocked_users") {
+                    com.younes.ypharma.ui.screens2.BlockedUsersScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("notifications") {
+                    com.younes.ypharma.ui.screens2.NotificationsScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("edit_account") {
+                    com.younes.ypharma.ui.screens2.EditAccountScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() }, onOpenVerification = { nav.navigate("verification") })
+                }
+
                 composable("profile") {
                     ProfileScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenSettings = { nav.navigate("more") },
+                        onOpenVerification = { nav.navigate("verification") },
                         onOpenDrugDetail = { drugCode ->
                             nav.navigate("search/$drugCode")
                         },
-                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } }
+                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
+                        onEditAccount = { nav.navigate("edit_account") }
                     )
                 }
 
@@ -375,6 +415,10 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
                         onOpenCommunity = { nav.navigate("community") },
+                        onOpenVerification = { nav.navigate("verification") },
+                        onOpenBlocked = { nav.navigate("blocked_users") },
+                        onOpenNotifications = { nav.navigate("notifications") },
+                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"

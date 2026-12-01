@@ -43,6 +43,14 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".data.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- Broadcast Receiver for AlarmManager triggers -->
         <receiver
             android:name=".reminders.alarm.AlarmReceiver"

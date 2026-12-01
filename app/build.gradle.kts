@@ -7,6 +7,7 @@ plugins {
     kotlin("plugin.serialization") version "2.0.20"
     id("com.google.devtools.ksp")
     id("io.github.takahirom.roborazzi")
+    id("com.google.gms.google-services")
 }
 
 val localProperties = Properties().apply {
@@ -121,6 +122,10 @@ dependencies {
 
     // WorkManager for background scheduled tasks
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Firebase Cloud Messaging: private notifications pushed from the admin panel
+    implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
+    implementation("com.google.firebase:firebase-messaging-ktx")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")

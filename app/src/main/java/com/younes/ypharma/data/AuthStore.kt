@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
  * fields are not secrets and stay in plain preferences.
  */
 object AuthStore {
-    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT }
+    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT, NOT_REGISTERED }
 
     /** Transport seam so tests can run without a network. */
     interface Backend {
@@ -164,7 +164,7 @@ object AuthStore {
                     val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
                     saveSession(email, body, role)
                     val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-                    saveNames(um?.optString("name_ar"), um?.optString("name_en")); Result.OK
+                    saveNames(um?.optString("name_ar"), um?.optString("name_en")); savePhone(um?.optString("phone")); Result.OK
                 } else mapError(code, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -287,6 +287,87 @@ object AuthStore {
                     if (r.code in 200..299) { cancelRecovery(); Result.OK } else mapError(r.code, body)
                 }
             }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+
+    // ---- Account editing (Moa, msg 43692632) ----
+    private fun savePhone(ph: String?) { if (ready() && !ph.isNullOrBlank()) prefs.edit().putString("phone", ph).apply() }
+    fun saveRole(r: String) { if (ready()) prefs.edit().putString("role", r).apply() }
+    fun savedPhone(): String = if (ready()) prefs.getString("phone", "").orEmpty() else ""
+    fun savedNameAr(): String = if (ready()) prefs.getString("name_ar", "").orEmpty() else ""
+    fun savedNameEn(): String = if (ready()) prefs.getString("name_en", "").orEmpty() else ""
+
+    /** Asks the server whether an account exists for this email (anon RPC email_registered). OK = registered. */
+    suspend fun emailRegistered(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val req = Request.Builder().url(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/email_registered")
+                    .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
+                    .post(JSONObject().put("p_email", normalize(id)).toString().toRequestBody("application/json".toMediaType())).build()
+                client.newCall(req).execute().use { r ->
+                    val txt = r.body?.string().orEmpty().trim()
+                    when {
+                        r.code == 429 -> Result.RATE_LIMIT
+                        r.code !in 200..299 -> Result.NETWORK
+                        txt == "true" -> Result.OK
+                        txt == "false" -> Result.NOT_REGISTERED
+                        else -> Result.NETWORK
+                    }
+                }
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Authenticated call that retries once after a silent token refresh. Returns HTTP code and body. */
+    private suspend fun authed(method: String, path: String, json: JSONObject): Pair<Int, JSONObject> {
+        suspend fun once(): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
+            val token = accessToken.orEmpty()
+            val b = json.toString().toRequestBody("application/json".toMediaType())
+            val rb = Request.Builder().url(BuildConfig.AUTH_URL.trimEnd('/') + path)
+                .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY).header("Authorization", "Bearer $token")
+            val req = if (method == "PUT") rb.put(b).build() else rb.post(b).build()
+            client.newCall(req).execute().use { r ->
+                val txt = r.body?.string().orEmpty()
+                r.code to (try { JSONObject(if (txt.isBlank() || !txt.trimStart().startsWith("{")) "{}" else txt) } catch (e: Exception) { JSONObject() })
+            }
+        }
+        var res = once()
+        if (res.first == 401 && refreshSession()) res = once()
+        return res
+    }
+
+    /** Names (Arabic / English) and phone, through the update_my_account RPC (also updates the profile row). */
+    suspend fun updateAccount(nameAr: String, nameEn: String, phone: String): Result {
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        if (nameAr.isBlank() && nameEn.isBlank()) return Result.VALIDATION
+        return try {
+            val ar = NameTitle.strip(nameAr).trim(); val en = NameTitle.strip(nameEn).trim()
+            val (code, body) = authed("POST", "/rest/v1/rpc/update_my_account",
+                JSONObject().put("p_name_ar", ar).put("p_name_en", en).put("p_phone", phone.trim()))
+            if (code in 200..299) { saveNames(ar, en); savePhone(phone.trim()); Result.OK }
+            else if (code == 400) Result.VALIDATION else mapError(code, body)
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Email change goes through Supabase, which sends a confirmation link to the new address. OK = request accepted. */
+    suspend fun changeEmail(newEmail: String): Result {
+        idError(newEmail)?.let { return it }
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        return try {
+            val (code, body) = authed("PUT", "/auth/v1/user", JSONObject().put("email", normalize(newEmail)))
+            if (code in 200..299) Result.OK else mapError(code, body)
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    suspend fun changePassword(newPassword: String): Result {
+        if (!passwordOk(newPassword)) return Result.SHORT_PASSWORD
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        return try {
+            val (code, body) = authed("PUT", "/auth/v1/user", JSONObject().put("password", newPassword))
+            if (code in 200..299) Result.OK else mapError(code, body)
         } catch (e: Exception) { Result.NETWORK }
     }
 

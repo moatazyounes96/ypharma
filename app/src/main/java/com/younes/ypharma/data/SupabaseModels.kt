@@ -67,6 +67,11 @@ data class PackageDetail(
     @SerialName("name_strength_en") val nameStrengthEn: String? = null,
     @SerialName("name_strength_ar") val nameStrengthAr: String? = null,
 
+    @SerialName("active_ingredient_en") val activeIngredientEn: String? = null,
+    @SerialName("active_ingredient_ar") val activeIngredientAr: String? = null,
+    @SerialName("ingredients_summary_en") val ingredientsSummaryEn: String? = null,
+    @SerialName("ingredients_summary_ar") val ingredientsSummaryAr: String? = null,
+    @SerialName("price_egp") val priceEgp: Double? = null,
     @SerialName("form_manufacturer_en") val formManufacturerEn: String? = null,
     @SerialName("form_manufacturer_ar") val formManufacturerAr: String? = null,
     @SerialName("dosage_form_short_en") val dosageFormShortEn: String? = null,
@@ -140,6 +145,13 @@ data class PackageDetail(
 
     val sourceDb: String? = null
 ) {
+    fun registrationDisplay(ar: Boolean): String? {
+        val n = registrationNo?.trim()?.takeIf { it.isNotEmpty() }
+        return if (productId?.startsWith("NEDA", ignoreCase = true) == true || n?.startsWith("NEDA", ignoreCase = true) == true) {
+            if (ar) "غير مسجل بهيئة الدواء" else "Not registered with EDA"
+        } else n
+    }
+
     fun buildClinicalSections(): List<DetailSectionItem> {
         val list = mutableListOf<DetailSectionItem>()
 
@@ -149,6 +161,7 @@ data class PackageDetail(
             }
         }
 
+        addIfPresent("active_ingredients", "Active Ingredients", "المواد الفعالة", activeIngredientEn ?: ingredientsSummaryEn, activeIngredientAr ?: ingredientsSummaryAr)
         addIfPresent("composition", "Composition & Strength", "التركيب والتركيز", nameStrengthEn, nameStrengthAr)
         addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
         addIfPresent("std_form", "Standardized Form", "الشكل الموحد", dosageFormStd, dosageFormStdAr)
@@ -177,14 +190,14 @@ data class PackageDetail(
         addIfPresent("atc", "ATC Classification", "التصنيف التشريحي العلاجي الكيميائي (ATC)", atcEn, atcAr)
 
         val regLinesEn = listOfNotNull(
-            registrationNo?.let { "Registration No: $it" },
+            registrationDisplay(false)?.let { "Registration No: $it" },
             registrationType?.let { "Type: $it" },
             marketingType?.let { "Marketing: $it" },
             licenseStatus?.let { "License: $it" },
             pricingStatus?.let { "Pricing: $it" }
         ).joinToString("\n").ifBlank { null }
         val regLinesAr = listOfNotNull(
-            registrationNo?.let { "رقم التسجيل: $it" },
+            registrationDisplay(true)?.let { "رقم التسجيل: $it" },
             registrationType?.let { "نوع التسجيل: $it" },
             marketingType?.let { "التسويق: $it" },
             licenseStatus?.let { "الترخيص: $it" },
@@ -193,7 +206,7 @@ data class PackageDetail(
         addIfPresent("eda_registration", "EDA Registration", "التسجيل بهيئة الدواء", regLinesEn, regLinesAr)
 
         if (!productId.isNullOrBlank()) {
-            addIfPresent("product_id", "EDA Product Registration ID", "رقم التسجيل بهيئة الدواء (EDA)", productId, productId)
+            addIfPresent("product_id", "Internal Catalog ID", "معرّف السجل الداخلي", productId, productId)
         }
         if (!textApproval.isNullOrBlank() || !textApprovalNote.isNullOrBlank()) {
             val noteEn = listOfNotNull(textApproval?.let { "Status: $it" }, textApprovalNote).joinToString("\n")
