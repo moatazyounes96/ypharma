@@ -577,17 +577,21 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
                 val lines = content.lines().filter { it.isNotBlank() && !isPlaceholderLine(cleanLeafletLine(it)) }
+                // A single-line section is one statement, not a list: no bullet dot or number badge (Moa, msg 43848861).
+                val single = lines.size == 1
                 lines.forEach { raw ->
                     val srcNum = leafletNumber(raw)
                     val clean = cleanLeafletLine(raw)
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
-                            if (srcNum != null) {
-                                val num = if (ar && AppSettings.arabicIndicNumerals) com.younes.ypharma.I18n.formatNumerals(srcNum, true) else srcNum
-                                Text(num, style = st(10f, FontWeight.Bold, DC.MintDark))
-                            } else Box(Modifier.size(6.dp).clip(CircleShape).background(DC.Muted))
+                        if (!single) {
+                            Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
+                                if (srcNum != null) {
+                                    val num = if (ar && AppSettings.arabicIndicNumerals) com.younes.ypharma.I18n.formatNumerals(srcNum, true) else srcNum
+                                    Text(num, style = st(10f, FontWeight.Bold, DC.MintDark))
+                                } else Box(Modifier.size(6.dp).clip(CircleShape).background(DC.Muted))
+                            }
+                            Spacer(Modifier.width(10.dp))
                         }
-                        Spacer(Modifier.width(10.dp))
                         Text(clean, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 22f), modifier = Modifier.weight(1f))
                     }
                 }
