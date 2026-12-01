@@ -65,11 +65,22 @@ object NameTitle {
     const val AR = "د."
     const val EN = "Dr."
 
-    /** Drops a title the user typed themselves, so the fixed prefix is never doubled. */
+    private val PREFIXES = listOf("د.", "Dr.", "Dr", "د")
+
+    /** Drops every leading title (any case, repeated like "dr.dr."), so the fixed prefix is never doubled. */
     fun strip(s: String): String {
-        val t = s.trimStart()
-        for (p in listOf("د. ", "د.", "Dr. ", "Dr.", "dr. ", "dr.", "DR. ", "DR.", "Dr ", "dr ")) {
-            if (t.startsWith(p)) return t.removePrefix(p).trimStart()
+        var t = s.trimStart()
+        var changed = true
+        while (changed) {
+            changed = false
+            for (p in PREFIXES) {
+                if (t.startsWith(p, ignoreCase = true)) {
+                    val rest = t.substring(p.length)
+                    // "Dr" / "د" alone only count as a title when followed by a dot or a space, never inside a name.
+                    val ok = p.endsWith(".") || rest.isEmpty() || rest[0] == ' ' || rest[0] == '.'
+                    if (ok) { t = rest.trimStart(' ', '.').trimStart(); changed = true; break }
+                }
+            }
         }
         return t
     }

@@ -39,8 +39,7 @@ import java.util.TimeZone
 object ErrorReporter {
     private const val PREFS = "error_reports_queue"
     private const val KEY = "queue"
-    private const val ENDPOINT = "https://ypharma.kineticegypt.com/1-report_error.php"
-    private const val TOKEN = "66660758a24c8e1d8669794b0b9e10b2" // anti-spam token, not a credential
+    private val ENDPOINT = BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/submit_error_report"
     private const val MAX_QUEUED = 50
     private const val MAX_COMMENT = 2000
 
@@ -109,13 +108,21 @@ object ErrorReporter {
     }
 
     private fun deliver(report: JSONObject): Boolean {
-        val body = JSONObject(report.toString()).put("token", TOKEN).toString()
+        val body = JSONObject()
+            .put("p_app_version", report.optString("app_version"))
+            .put("p_screen", report.optString("screen"))
+            .put("p_kind", report.optString("source", "user"))
+            .put("p_device", report.optString("device"))
+            .put("p_comment", report.optString("comment"))
+            .toString()
         val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 8000
             readTimeout = 8000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+            setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
         }
         return try {
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }

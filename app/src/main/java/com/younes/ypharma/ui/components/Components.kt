@@ -372,7 +372,7 @@ val YpNavItems = listOf(
     YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
     YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
     YpNavItem(YpIcons.Community, "talk", "talk", "community"),
-    YpNavItem(YpIcons.User, "Account", "حسابي", "more")
+    YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
 @Composable

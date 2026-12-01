@@ -489,7 +489,7 @@ fun CommunityPostCard(
         threadLoading = true
         val pr = com.younes.ypharma.data.CommunityApi.post(post.id)
         val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments")
-        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + it.optString("first_name"), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote")) } }
+        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + com.younes.ypharma.data.NameTitle.strip(it.optString("first_name")), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote")) } }
         threadLoading = false
     }
     val shape = RoundedCornerShape(18.dp)
@@ -658,7 +658,7 @@ internal fun parseCommunityPosts(arr: org.json.JSONArray, arabic: Boolean = fals
         val arT = when { ago < 60 -> "الآن"; ago < 3600 -> "منذ ${ago / 60} د"; ago < 86400 -> "منذ ${ago / 3600} س"; else -> "منذ ${ago / 86400} ي" }
         val role = o.optString("role")
         val pro = role in listOf("pharmacist", "doctor", "dentist")
-        val name = (if (pro) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + o.optString("first_name")
+        val name = (if (pro) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + com.younes.ypharma.data.NameTitle.strip(o.optString("first_name"))
         out.add(CommunityPost(
             id = o.getString("id"), authorNameEn = name, authorNameAr = name, authorRoleEn = role, authorRoleAr = role,
             isVerified = o.optBoolean("verified"), timeAgoEn = en, timeAgoAr = arT,

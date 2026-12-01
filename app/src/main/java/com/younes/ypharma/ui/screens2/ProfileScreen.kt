@@ -36,7 +36,7 @@ fun ProfileScreen(
     val reqRole = com.younes.ypharma.data.AuthStore.requestedRole()
     val rawName = com.younes.ypharma.data.AuthStore.displayName(arabic) ?: email?.substringBefore('@')?.replaceFirstChar { it.uppercase() } ?: (if (arabic) "ضيف" else "Guest")
     val proRole = reqRole in listOf("pharmacist", "doctor", "dentist")
-    val displayName = if (proRole) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " + rawName else rawName
+    val displayName = if (proRole) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " + com.younes.ypharma.data.NameTitle.strip(rawName) else rawName
     val verified = com.younes.ypharma.data.AuthStore.isVerified()
     var selectedTab by remember { mutableStateOf(0) } // 0: My posts, 1: Saved
     var avatarBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
