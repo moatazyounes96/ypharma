@@ -188,16 +188,26 @@ fun YpIcon(icon: ImageVector, contentDescription: String?, tint: Color, modifier
  */
 object DosageFormVisualizer {
 
-    /** Route-of-administration icon chosen from the actual text. */
+    /** Route-of-administration icon chosen from the actual text — Moa's route icon set (YpRouteIcons). */
     fun routeIcon(text: String?): ImageVector {
         val t = (text ?: "").lowercase()
         return when {
-            t.contains("i.v") || t.contains("i.m") || t.contains("intraven") || t.contains("intramus") || t.contains("subcut") || t.contains("inject") || t.contains("وريد") || t.contains("عضل") || t.contains("حقن") || t.contains("تحت الجلد") -> YpIcons.Syringe
-            t.contains("ophth") || t.contains("eye") || t.contains("عين") -> YpIcons.Eye
-            t.contains("inhal") || t.contains("nasal") || t.contains("استنشاق") || t.contains("أنف") || t.contains("انف") -> YpIcons.Inhaler
-            t.contains("topical") || t.contains("derm") || t.contains("cutan") || t.contains("extern") || t.contains("موضع") || t.contains("جلد") -> YpIcons.Tube
-            t.contains("otic") || t.contains("ear") || t.contains("أذن") || t.contains("اذن") -> YpIcons.Drops
-            t.contains("rectal") || t.contains("vagin") || t.contains("شرج") || t.contains("مهبل") -> YpIcons.FormSuppository
+            t.contains("sublingual") || t.contains("تحت اللسان") -> YpRouteIcons.Sublingual
+            t.contains("buccal") || t.contains("شدقي") -> YpRouteIcons.Buccal
+            t.contains("intradermal") || t.contains("داخل الجلد") || t.contains("i.d") -> YpRouteIcons.Id
+            t.contains("transdermal") || t.contains("لصقة") -> YpRouteIcons.Transdermal
+            t.contains("i.v") || t.contains("intraven") || t.contains("وريد") -> YpRouteIcons.Iv
+            t.contains("i.m") || t.contains("intramus") || t.contains("عضل") -> YpRouteIcons.Im
+            t.contains("subcut") || t.contains("تحت الجلد") -> YpRouteIcons.Sc
+            t.contains("inject") || t.contains("حقن") -> YpRouteIcons.Iv
+            t.contains("ophth") || t.contains("eye") || t.contains("عين") -> YpRouteIcons.Ophthalmic
+            t.contains("otic") || t.contains("ear") || t.contains("أذن") || t.contains("اذن") -> YpRouteIcons.Otic
+            t.contains("nasal") || t.contains("أنف") || t.contains("انف") -> YpRouteIcons.Nasal
+            t.contains("inhal") || t.contains("استنشاق") -> YpRouteIcons.Inhalation
+            t.contains("topical") || t.contains("derm") || t.contains("cutan") || t.contains("extern") || t.contains("موضع") || t.contains("جلد") -> YpRouteIcons.Topical
+            t.contains("rectal") || t.contains("شرج") -> YpRouteIcons.Rectal
+            t.contains("vagin") || t.contains("مهبل") -> YpRouteIcons.Vaginal
+            t.contains("oral") || t.contains("فموي") || t.contains("فم") -> YpRouteIcons.Oral
             else -> YpIcons.Route
         }
     }

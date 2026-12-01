@@ -148,6 +148,14 @@ object YpFont {
         Font(R.font.tajawal_bold, FontWeight.W700),
     )
 
+    /** Display face from Moa's medicine-card design (Unbounded ExtraBold), used for the card's trade name and price digits. */
+    val Unbounded = FontFamily(
+        Font(R.font.unbounded_extrabold, FontWeight.W500),
+        Font(R.font.unbounded_extrabold, FontWeight.W600),
+        Font(R.font.unbounded_extrabold, FontWeight.W700),
+        Font(R.font.unbounded_extrabold, FontWeight.W800),
+    )
+
     /** Arabic-facing alias, kept for the existing `if (arabic) YpFont.Arabic else YpFont.Quicksand` call sites. */
     val Arabic = Cairo
 

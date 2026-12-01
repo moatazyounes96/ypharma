@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -73,6 +72,15 @@ private object DC {
     val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
     val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
     val Btn = Color(0xFF0B2545)
+    // Moa's medicine-card design (screenshots 43949030 / 43951293)
+    val Cream get() = if (dark) Color(0xFF2C2610) else Color(0xFFF7ECD4)
+    val GoldIcon get() = if (dark) Color(0xFFE6C65A) else Color(0xFFC28E2B)
+    val Peri get() = if (dark) Color(0xFF23263B) else Color(0xFFEAEBF6)
+    val PeriTint get() = if (dark) Color(0xFFAEB6E4) else Color(0xFF1D2A4E)
+    val PanelMint get() = if (dark) Color(0xFF10281F) else Color(0xFFEAF6F0)
+    val ChipMint get() = if (dark) Color(0xFF14352B) else Color(0xFFDFF2EA)
+    val Green = Color(0xFF0E9F66)
+    val PriceMint = Color(0xFF2FD0A7)
 }
 
 @Composable
@@ -144,13 +152,54 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
     val num = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
-    val cur = if (num != null) (if (ar) "جنيه" else "EGP") else null
+    val cur = if (num != null) (if (ar) "ج.م" else "EGP") else null
     val shortForm = com.younes.ypharma.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
     // Arabic view never mixes languages: fields with no Arabic source are hidden, not shown in English
     val formOut = (if (ar) p.dosageFormStdAr?.takeIf { it.isNotBlank() } else p.dosageFormStd?.takeIf { it.isNotBlank() }) ?: (shortForm ?: form)?.takeIf { !ar || hasArLetters(it) }
     val routeOut = (if (ar) p.routeStdAr?.takeIf { it.isNotBlank() } ?: p.routeStd else p.routeStd)?.takeIf { it.isNotBlank() } ?: route?.takeIf { !ar || hasArLetters(it) }
     return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur)
+}
+
+/** Price with two decimals, the way Moa's card shows it ("8.00"). */
+internal fun priceDisplay(num: String?): String? =
+    num?.toBigDecimalOrNull()?.setScale(2)?.toPlainString() ?: num
+
+/**
+ * One row per active ingredient with its dose chip. Ingredients come from active_ingredient_*,
+ * doses from name_strength_* split on " + " (catalog shape: "A + B" names, "x + y" strengths).
+ * When the counts do not line up (a volume token like "5 ml", a messy blob), the card falls back
+ * to a single row carrying the full ingredient text and the full strength text, so nothing is
+ * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
+ */
+internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, String?>> {
+    val namesBlob = (if (ar) p.activeIngredientAr ?: p.activeIngredientEn else p.activeIngredientEn ?: p.activeIngredientAr)
+        ?.trim()?.takeIf { it.isNotBlank() } ?: return emptyList()
+    val names = namesBlob.split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
+    val doseParts = p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
+        .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
+        .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+    val doseOf = { i: Int -> doseParts.getOrNull(i) }
+    return if (names.size > 1 && doseParts.size == names.size) {
+        names.mapIndexed { i, n -> n to doseOf(i) }
+    } else {
+        val dose = doseParts.takeIf { it.isNotEmpty() }?.joinToString(" + ")
+        listOf(namesBlob to dose)
+    }
+}
+
+/**
+ * Pack description from the packs/price blob, for the card footer. Most rows store a plain
+ * price number there, which is not a pack description and returns null; blob rows keep only
+ * the lines that are not price lines and not bare numbers.
+ */
+internal fun packLineText(p: PackageDetail, ar: Boolean): String? {
+    val lines = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
+    val packLines = lines.filter {
+        !Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) &&
+            !it.matches(Regex("^[0-9]+(?:[.,][0-9]+)?\\s*(جنيه|ج\\.م|egp|EGP)?$"))
+    }
+    return packLines.joinToString(" · ").takeIf { it.isNotBlank() }
 }
 
 private fun Modifier.pullUp(amount: Dp) = layout { m, c ->
@@ -226,14 +275,13 @@ fun DetailScreen(
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
             val facts = pkg?.let { extractFacts(it, ar) }
-            val hasPrice = facts?.priceNum != null
 
             // ===== HEADER =====
             Column(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                     .background(DC.Navy).statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (hasPrice) 80.dp else 28.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (pkg != null) 80.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -275,11 +323,7 @@ fun DetailScreen(
                                 }
                             }
                         }
-                        val titleText = (if (ar) (pkg.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(pkg.nameStrengthAr)) else null) ?: pkg.tradeNameEn.trim().ifBlank { "—" }
-                        Text(titleText,
-                            style = st(36f, FontWeight.SemiBold, Color.White, if (ar) 0f else -0.36f, 39.6f).copy(textDirection = TextDirection.Content))
-                        val ingredientText = if (ar) pkg.activeIngredientAr ?: pkg.activeIngredientEn else pkg.activeIngredientEn ?: pkg.activeIngredientAr
-                        if (!ingredientText.isNullOrBlank()) Text(ingredientText, style = st(14f, FontWeight.Normal, Color.White.copy(alpha = 0.85f)))
+                        // Name, ingredient and price live on Moa's summary card below (screenshots 43949030/43951293).
                         if (!facts.manufacturer.isNullOrBlank()) {
                             Text(facts.manufacturer, style = st(15f, FontWeight.Normal, Color.White.copy(alpha = 0.78f)))
                         }
@@ -318,35 +362,8 @@ fun DetailScreen(
                     val p = state.data
                     val f = facts!!
 
-                    // ===== PRICE CARD (hidden when the data has no price) =====
-                    if (f.priceNum != null) {
-                        Row(
-                            Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()
-                                .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
-                                .clip(RoundedCornerShape(24.dp)).background(DC.Card).padding(20.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(if (ar) "السعر الرسمي" else "OFFICIAL PRICE", style = st(12f, FontWeight.SemiBold, DC.Muted, if (ar) 0f else 0.96f))
-                                    if (!f.regNo.isNullOrBlank()) {
-                                        Row(Modifier.heightIn(min = 30.dp).clip(RoundedCornerShape(15.dp)).background(DC.Soft).padding(horizontal = 12.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            YpIcon(YpIcons.Check, null, DC.Ink, size = 14.dp)
-                                            Text(f.regNo.orEmpty(), style = st(13f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
-                                        }
-                                    }
-                                }
-                                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(f.priceNum, modifier = Modifier.alignBy(LastBaseline), style = st(44f, FontWeight.Bold, DC.Ink, 0f, 44f).copy(fontFamily = YpFont.Tajawal, textDirection = TextDirection.Ltr))
-                                    val px9 = androidx.compose.ui.platform.LocalDensity.current.run { 9.dp.roundToPx() }
-                                    Box(Modifier.alignBy { it.measuredHeight - px9 }.clip(RoundedCornerShape(8.dp)).background(DC.GoldBg).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldText).copy(fontFamily = YpFont.Tajawal))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
+                    MedicineSummaryCard(p, f, ar)
 
                     // ===== REMIND ME =====
                     Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
@@ -369,37 +386,6 @@ fun DetailScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                                 IconTile(ic, 36.dp, 12.dp, DC.MintTint, DC.MintDark, 20.dp)
                                 Text(label, style = st(13f, FontWeight.SemiBold, DC.Ink), maxLines = 1)
-                            }
-                        }
-                    }
-
-                    // ===== OVERVIEW (only cells that have data) =====
-                    val cells = listOfNotNull(
-                        f.form?.let { Triple(com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.icon ?: YpIcons.Pill, if (ar) "الشكل الدوائي" else "Form", it) },
-                        f.route?.let { Triple(YpIcons.Route, if (ar) "طريقة الاستخدام" else "Route", it) },
-                        f.origin?.let { Triple(YpIcons.Package, if (ar) "نوع التداول" else "Marketing", it) }
-                    )
-                    if (cells.isNotEmpty()) {
-                        SectionTitle(if (ar) "نظرة عامة" else "OVERVIEW", 28.dp)
-                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
-                            Column {
-                                cells.chunked(2).forEachIndexed { ri, row ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        row.forEach { (ic, lab, v) ->
-                                            Column(Modifier.weight(1f)) {
-                                                Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                    IconTile(ic, 40.dp, 14.dp, DC.MintTint, DC.MintDark, 20.dp)
-                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(lab, style = st(12f, FontWeight.Normal, DC.Muted))
-                                                        Text(v, style = st(15f, FontWeight.SemiBold, DC.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                    }
-                                                }
-                                                if (ri < (cells.size - 1) / 2) Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
-                                            }
-                                        }
-                                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
                             }
                         }
                     }
@@ -447,7 +433,7 @@ fun DetailScreen(
                     }
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
-                    // Sections that only repeat the header facts (form, route, manufacturer) are hidden (Moa, msg 43861003).
+                    // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
                     val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) }
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
@@ -458,6 +444,116 @@ fun DetailScreen(
                     if (category == "drugs") DrugCommunitySection(rowNo, ar)
                     Spacer(Modifier.height(40.dp))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Moa's medicine summary card (his design, screenshots 43949030 EN and 43951293 AR): cream
+ * capsule tile + trade name + form subtitle, a navy price block with a green accent bar and a
+ * green currency label, a mint panel with one row per active ingredient and its dose chip,
+ * route and dosage-form tiles with his route icons, and a pack footer only when the data
+ * carries a pack description. There is no last-updated source in the data, so the card
+ * shows none. Rows that have no data are omitted.
+ */
+@Composable
+private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
+    val rows = ingredientRows(p, ar)
+    val packText = packLineText(p, ar)
+    Column(
+        Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()
+            .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // ---- top row: capsule tile, name + subtitle, navy price block ----
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconTile(YpIcons.Pill, 52.dp, 18.dp, DC.Cream, DC.GoldIcon, 28.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
+                    ?: p.tradeNameEn.trim().ifBlank { "—" }
+                val nameStyle = if (ar) st(20f, FontWeight.Bold, DC.Ink)
+                    else st(20f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
+                Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
+                if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (f.priceNum != null) {
+                // Green accent bar peeks below the navy block (Moa's design).
+                Box {
+                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.Green))
+                    Row(
+                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Navy).padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(priceDisplay(f.priceNum) ?: f.priceNum,
+                            style = st(26f, FontWeight.ExtraBold, Color.White, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
+                            modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
+                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.PriceMint).copy(textDirection = TextDirection.Ltr),
+                            modifier = Modifier.alignByBaseline(), maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        // ---- active ingredient panel ----
+        if (rows.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val label = when {
+                    ar && rows.size > 1 -> "المواد الفعالة"
+                    ar -> "المادة الفعالة"
+                    rows.size > 1 -> "Active ingredients"
+                    else -> "Active ingredient"
+                }
+                Text(label, style = st(13f, FontWeight.Bold, DC.Green))
+                rows.forEach { (name, dose) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DC.Card).padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(YpIcons.Molecule, 40.dp, 12.dp, DC.Green, Color.White, 22.dp)
+                        Text(name, style = st(15f, FontWeight.Bold, DC.Ink).copy(textDirection = TextDirection.Content),
+                            modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (!dose.isNullOrBlank()) {
+                            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                Text(dose, style = st(13f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- route + dosage form tiles (only those that have data) ----
+        data class TileSpec(val icon: ImageVector, val label: String, val value: String, val bg: Color, val tint: Color)
+        val tiles = listOfNotNull(
+            f.route?.let { TileSpec(DosageFormVisualizer.routeIcon(it), if (ar) "طريقة التناول" else "Route", it, DC.Peri, DC.PeriTint) },
+            f.form?.let {
+                TileSpec(com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.icon ?: YpIcons.Pill,
+                    if (ar) "الشكل الدوائي" else "Dosage form", it, DC.Cream, DC.GoldIcon)
+            }
+        )
+        if (tiles.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                tiles.forEach { tile ->
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(DC.Card)
+                        .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(tile.icon, 44.dp, 14.dp, tile.bg, tile.tint, 26.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(tile.label, style = st(12f, FontWeight.Normal, DC.Muted))
+                            Text(tile.value, style = st(15f, FontWeight.Bold, DC.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- pack footer (only when the data carries a pack description) ----
+        if (packText != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+                Text((if (ar) "العبوة: " else "Pack: ") + packText, style = st(13f, FontWeight.Normal, DC.Muted))
             }
         }
     }
@@ -562,18 +658,24 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
 
 @Composable
 /**
- * True when the section carries something beyond the header facts. Sections about the form,
- * route or manufacturer whose every line is already shown at the top of the page are dropped
- * (Moa, msg 43861003); a line with any extra detail keeps the section visible.
+ * True when the section carries something beyond the summary-card facts. Sections about the
+ * form, route, manufacturer, ingredients, strength or price whose every line is already shown
+ * on the card are dropped (Moa, msg 43861003); a line with any extra detail keeps the section visible.
  */
 private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFacts, p: com.younes.ypharma.data.PackageDetail): Boolean {
-    if (sec.key != "std_form" && sec.key != "route" && sec.key != "form_mfg") return true
+    if (sec.key != "std_form" && sec.key != "route" && sec.key != "form_mfg" &&
+        sec.key != "active_ingredients" && sec.key != "composition" && sec.key != "packs_price") return true
     val content = (if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)) ?: return false
     fun norm(s: String?) = s.orEmpty().lowercase().replace(Regex("[^a-z0-9\u0600-\u06FF]+"), " ").trim()
     // Word-level compare, tolerant of an English plural s ("Tablets" vs "Tablet").
     fun stem(s: String?) = norm(s).split(' ').filter { it.isNotBlank() }
         .joinToString(" ") { if (it.length > 3 && it.endsWith("s") && it[0] in 'a'..'z') it.dropLast(1) else it }
-    val headerFacts = stem(listOfNotNull(f.form, f.route, f.manufacturer, f.origin, p.tradeNameEn, p.tradeNameAr).joinToString(" "))
+    val cardRows = ingredientRows(p, ar)
+    val headerFacts = stem(listOfNotNull(
+        f.form, f.route, f.manufacturer, f.origin, p.tradeNameEn, p.tradeNameAr,
+        f.priceNum, priceDisplay(f.priceNum), packLineText(p, ar),
+        cardRows.joinToString(" ") { it.first }, cardRows.mapNotNull { it.second }.joinToString(" ")
+    ).joinToString(" "))
     if (headerFacts.isBlank()) return true
     val lines = content.lines().map { cleanLeafletLine(it) }.filter { it.isNotBlank() && !isPlaceholderLine(it) }
     if (lines.isEmpty()) return false
