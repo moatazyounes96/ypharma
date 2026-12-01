@@ -109,6 +109,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             AuthStore.Result.OK -> success
             AuthStore.Result.BAD_ID, AuthStore.Result.EMPTY_ID -> t("اكتب بريدًا إلكترونيًا صحيحًا.", "Enter a valid email.")
             AuthStore.Result.SHORT_PASSWORD -> t("كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام.", "Use at least 8 characters with letters and numbers.")
+            AuthStore.Result.SAME_PASSWORD -> t("كلمة المرور الجديدة يجب أن تختلف عن القديمة.", "The new password must be different from the old one.")
             AuthStore.Result.EXISTS -> t("هذا البريد مستخدم بالفعل.", "This email is already in use.")
             AuthStore.Result.SESSION_EXPIRED -> t("انتهت الجلسة. سجّل الدخول مرة أخرى.", "Your session expired. Sign in again.")
             AuthStore.Result.VALIDATION -> t("راجع البيانات اللي كتبتها.", "Check the details you entered.")

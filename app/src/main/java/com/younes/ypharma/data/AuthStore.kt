@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
  * fields are not secrets and stay in plain preferences.
  */
 object AuthStore {
-    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT, NOT_REGISTERED }
+    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT, NOT_REGISTERED, SAME_PASSWORD }
 
     /** Transport seam so tests can run without a network. */
     interface Backend {
@@ -118,6 +118,9 @@ object AuthStore {
             code == 429 || "rate" in msg && "limit" in msg -> Result.RATE_LIMIT
             "not confirmed" in msg || "email_not_confirmed" in msg -> Result.UNCONFIRMED
             "already" in msg || "user_already_exists" in msg -> Result.EXISTS
+            // Same-as-old must come first: its message ("New password should be different from the old password")
+            // also matches the weak-password wording below and was misreported as SHORT_PASSWORD.
+            errorCode == "same_password" || "same_password" in msg || "different from the old" in msg -> Result.SAME_PASSWORD
             "weak" in msg || "password" in msg && "should be" in msg -> Result.SHORT_PASSWORD
             // Only a real credential rejection is a wrong password.
             errorCode == "invalid_credentials" || "invalid_credentials" in msg || "invalid login credentials" in msg -> Result.WRONG_PASSWORD

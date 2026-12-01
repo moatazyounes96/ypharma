@@ -64,6 +64,8 @@ fun ResetPasswordScreen(
             val r = AuthStore.completeRecovery(password)
             busy = false
             if (r == AuthStore.Result.OK) onDone() else message = when (r) {
+                AuthStore.Result.SAME_PASSWORD ->
+                    if (arabic) "كلمة المرور الجديدة يجب أن تختلف عن القديمة." else "The new password must be different from the old one."
                 AuthStore.Result.SHORT_PASSWORD ->
                     if (arabic) "كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام." else "Use at least 8 characters with letters and numbers."
                 AuthStore.Result.SESSION_EXPIRED, AuthStore.Result.VALIDATION ->
