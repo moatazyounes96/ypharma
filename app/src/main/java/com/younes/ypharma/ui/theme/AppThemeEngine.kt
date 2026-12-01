@@ -126,7 +126,7 @@ object AppThemeState {
     var style by mutableStateOf(ThemeStyle.STANDARD)
     var mode by mutableStateOf(ThemeMode.LIGHT)
     var systemDark by mutableStateOf(false)
-    var bgStyle by mutableStateOf(0)       // 0 diffusion, 1 orbits, 2 plain
+    var bgStyle by mutableStateOf(0)       // 0 mesh, 1 silk, 2 plain, 3 dots
         private set
     var buttonShape by mutableStateOf(0)   // 0 pill, 1 rounded, 2 soft square
         private set
@@ -150,7 +150,7 @@ object AppThemeState {
         prefs = p
         style = if (p.getInt("style", 0) == 1) ThemeStyle.GLASS else ThemeStyle.STANDARD
         mode = ThemeMode.values()[p.getInt("mode", 0).coerceIn(0, 2)]
-        bgStyle = p.getInt("bg", 0).coerceIn(0, 2)
+        bgStyle = p.getInt("bg", 0).coerceIn(0, 3)
         buttonShape = p.getInt("shape", 0).coerceIn(0, 2)
         accentIndex = p.getInt("accent", 0).coerceIn(0, 5)
     }
@@ -189,22 +189,29 @@ object YpShape {
 }
 
 /**
- * F11: the animated background used to build its infinite transition on every composition of the
- * theme, even when the background is set to "plain" (nothing is drawn) and even when the user has
- * turned system animations off. The transition is now created only when something is actually
- * drawn, and reduced-motion (animator duration scale 0) freezes it at a static phase.
+ * Background phase 0..1, one loop every [BG_LOOP_SECONDS]. Driven by frame time but only
+ * updated about 20 times a second, and only read inside the draw lambda (no recomposition).
+ * Created only when something is drawn; reduced-motion keeps it at a static phase.
  */
+private const val BG_LOOP_SECONDS = 50f
+
 @Composable
-private fun rememberBackgroundPhase(animate: Boolean): Float {
-    if (!animate) return 0f
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
-    val phase by transition.animateFloat(
-        0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(14000, easing = androidx.compose.animation.core.LinearEasing)
-        ),
-        label = "phase"
-    )
+private fun rememberBackgroundPhase(animate: Boolean): State<Float> {
+    val phase = remember { mutableStateOf(0.1f) }
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        var start = -1L
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { t ->
+                if (start < 0) start = t
+                if (t - last >= 50_000_000L) {
+                    last = t
+                    phase.value = (((t - start) / 1_000_000_000f) / BG_LOOP_SECONDS) % 1f
+                }
+            }
+        }
+    }
     return phase
 }
 
@@ -220,7 +227,7 @@ fun YpharmaTheme(
     }
 
     val acc = AppThemeState.accent
-    val bgs = if (palette.isGlass && AppThemeState.bgStyle == 2) 0 else AppThemeState.bgStyle
+    val bgs = AppThemeState.bgStyle
     // F11: respect the system "remove animations" setting (animator duration scale 0).
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = remember(ctx) {
@@ -232,7 +239,7 @@ fun YpharmaTheme(
             ) == 0f
         } catch (_: Exception) { false }
     }
-    val phase = rememberBackgroundPhase(animate = bgs != 0 && !reduceMotion)
+    val phase = rememberBackgroundPhase(animate = bgs != 2 && !reduceMotion)
     // Exactly two families: Cairo for Arabic, Quicksand for Latin. The Material typography follows
     // the in-app language so every stock component inherits the right one.
     val base = androidx.compose.material3.Typography()
@@ -260,20 +267,71 @@ fun YpharmaTheme(
 }
 
 
-private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: Float): androidx.compose.ui.Modifier =
+private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>): androidx.compose.ui.Modifier =
     this.then(androidx.compose.ui.Modifier.drawWithContent {
         drawContent()
-        val a = (if (dark) 0.14f else 0.16f) * (if (glass) 1.5f else 1f)
-        val ang = phase * 2f * Math.PI.toFloat()
-        val dx = kotlin.math.cos(ang) * size.width * 0.08f
-        val dy = kotlin.math.sin(ang) * size.height * 0.04f
+        if (style == 2) return@drawWithContent
+        val k = (if (dark) 0.6f else 0.55f) * (if (glass) 1.4f else 1f)
+        val p = phase.value * 2f * Math.PI.toFloat()
+        val ink = if (dark) Color.White else Color(0xFF0D2B45)
+        val teal = Color(0xFF26A69A)
+        val sx = size.width / 300f
+        val sy = size.height / 560f
+        fun blob(x: Float, y: Float, r: Float, c: Color, a: Float) {
+            drawRect(
+                Brush.radialGradient(
+                    0f to c.copy(alpha = a * k), 0.6f to c.copy(alpha = a * k * 0.35f), 1f to Color.Transparent,
+                    center = androidx.compose.ui.geometry.Offset(x * sx, y * sy), radius = r * sx
+                )
+            )
+        }
         when (style) {
-            0 -> drawRect(Brush.radialGradient(listOf(accent.copy(alpha = a * 1.6f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * 0.85f + dx, size.height * 0.05f + dy), radius = size.width * 0.9f))
+            // Mesh: large soft colour fields drifting slowly.
+            0 -> {
+                blob(90f + 70f * kotlin.math.cos(p), 130f + 60f * kotlin.math.sin(p), 260f, accent, 0.30f)
+                blob(230f + 60f * kotlin.math.sin(p), 300f + 90f * kotlin.math.cos(p), 250f, teal, 0.26f)
+                blob(70f + 50f * kotlin.math.cos(p + 2f), 470f + 50f * kotlin.math.sin(p + 1f), 240f, ink, 0.16f)
+                blob(250f + 40f * kotlin.math.sin(p + 4f), 530f + 40f * kotlin.math.cos(p + 3f), 200f, accent, 0.20f)
+            }
+            // Silk: nine fine flowing lines.
             1 -> {
-                val c = accent.copy(alpha = a)
-                drawCircle(c, radius = size.width * 0.35f, center = androidx.compose.ui.geometry.Offset(size.width * 0.9f + dx, size.height * 0.12f + dy))
-                drawCircle(c, radius = size.width * 0.25f, center = androidx.compose.ui.geometry.Offset(size.width * 0.05f - dx, size.height * 0.55f + dy))
-                drawCircle(c, radius = size.width * 0.3f, center = androidx.compose.ui.geometry.Offset(size.width * 0.8f + dx, size.height * 0.95f - dy))
+                val tau = 2f * Math.PI.toFloat()
+                for (k2 in 0 until 9) {
+                    val path = androidx.compose.ui.graphics.Path()
+                    var x = -5f
+                    var first = true
+                    while (x <= 305f) {
+                        val u = x / 300f
+                        val y = 300f + (k2 - 4) * 26f + 46f * kotlin.math.sin(u * tau * 0.9f + p + k2 * 0.38f) +
+                            22f * kotlin.math.sin(u * tau * 1.8f - p * 2f + k2 * 0.2f)
+                        if (first) { path.moveTo(x * sx, y * sy); first = false } else path.lineTo(x * sx, y * sy)
+                        x += 6f
+                    }
+                    val col = if (k2 % 3 == 2) ink else accent
+                    drawPath(path, col.copy(alpha = ((0.16f + 0.05f * (4 - kotlin.math.abs(k2 - 4))) * (k / 0.55f)).coerceAtMost(0.6f)),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * sx.coerceAtLeast(1f)))
+                }
+            }
+            // Dots: a fine grid with slow ripples passing through from two corners.
+            3 -> {
+                var y = 14f
+                while (y < 560f) {
+                    var x = 14f
+                    while (x < 300f) {
+                        val d = kotlin.math.hypot(x - 230f, y - 120f) / 260f
+                        val e = kotlin.math.hypot(x - 40f, y - 470f) / 240f
+                        val w = 0.5f + 0.5f * kotlin.math.sin(d * 7f - p) * kotlin.math.max(0f, 1f - d * 0.85f) +
+                            0.5f * kotlin.math.sin(e * 7f - p + 2f) * kotlin.math.max(0f, 1f - e * 0.9f) * 0.8f
+                        val v = (w - 0.35f).coerceIn(0f, 1f)
+                        drawCircle(
+                            (if (v > 0.55f) accent else ink).copy(alpha = ((0.10f + 0.45f * v) * (k / 0.55f)).coerceAtMost(0.7f)),
+                            radius = (0.8f + 2.6f * v) * sx.coerceAtLeast(1f),
+                            center = androidx.compose.ui.geometry.Offset(x * sx, y * sy)
+                        )
+                        x += 22f
+                    }
+                    y += 22f
+                }
             }
             else -> {}
         }

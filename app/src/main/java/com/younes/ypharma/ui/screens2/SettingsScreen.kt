@@ -37,9 +37,10 @@ enum class ThemeMode(val labelEn: String, val labelAr: String) {
 }
 
 enum class BgStyle(val labelEn: String, val labelAr: String) {
-    DIFFUSION("Diffusion", "تدرج ضبابي"),
-    ORBITS("Orbits", "مدارات"),
-    PLAIN("Plain", "بسيط")
+    MESH("Mesh", "ألوان ناعمة"),
+    SILK("Silk", "خطوط انسيابية"),
+    PLAIN("Plain", "بسيط"),
+    DOTS("Dots", "نقاط")
 }
 
 enum class ButtonShape(val labelEn: String, val labelAr: String) {
@@ -444,7 +445,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            BgStyle.values().forEach { bg ->
+                            listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).forEach { bg ->
                                 val active = bgStyle == bg
                                 Box(
                                     modifier = Modifier
