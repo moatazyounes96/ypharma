@@ -447,7 +447,8 @@ fun DetailScreen(
                     }
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
-                    val sections = remember(p) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent } }
+                    // Sections that only repeat the header facts (form, route, manufacturer) are hidden (Moa, msg 43861003).
+                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) }
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -560,6 +561,28 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
 }
 
 @Composable
+/**
+ * True when the section carries something beyond the header facts. Sections about the form,
+ * route or manufacturer whose every line is already shown at the top of the page are dropped
+ * (Moa, msg 43861003); a line with any extra detail keeps the section visible.
+ */
+private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFacts, p: com.younes.ypharma.data.PackageDetail): Boolean {
+    if (sec.key != "std_form" && sec.key != "route" && sec.key != "form_mfg") return true
+    val content = (if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)) ?: return false
+    fun norm(s: String?) = s.orEmpty().lowercase().replace(Regex("[^a-z0-9\u0600-\u06FF]+"), " ").trim()
+    // Word-level compare, tolerant of an English plural s ("Tablets" vs "Tablet").
+    fun stem(s: String?) = norm(s).split(' ').filter { it.isNotBlank() }
+        .joinToString(" ") { if (it.length > 3 && it.endsWith("s") && it[0] in 'a'..'z') it.dropLast(1) else it }
+    val headerFacts = stem(listOfNotNull(f.form, f.route, f.manufacturer, f.origin, p.tradeNameEn, p.tradeNameAr).joinToString(" "))
+    if (headerFacts.isBlank()) return true
+    val lines = content.lines().map { cleanLeafletLine(it) }.filter { it.isNotBlank() && !isPlaceholderLine(it) }
+    if (lines.isEmpty()) return false
+    return !lines.all { line ->
+        val parts = line.split('/', ',').map { stem(it) }.filter { it.isNotBlank() }
+        parts.isNotEmpty() && parts.all { it in headerFacts }
+    }
+}
+
 private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
