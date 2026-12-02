@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -513,19 +514,35 @@ fun DetailScreen(
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
                         SectionTitle(if (ar) "الشركة المصنعة" else "MANUFACTURER", 24.dp)
-                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                                val logo = remember(f.manufacturer) { com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) }
+                        CardBox(padding = PaddingValues(0.dp)) {
+                            val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                            // Hosted logo first (table company_logo_lookup), then the 37 bundled ones, else the generic icon.
+                            val logo by produceState<android.graphics.Bitmap?>(
+                                com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer), f.manufacturer) {
+                                val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer) }
+                                if (remote != null) value = remote
+                            }
+                            Box(Modifier.fillMaxWidth()) {
                                 if (logo != null) {
+                                    // Watermark: the same logo, large, tilted, translucent, cropped by the card. Light tone in the dark theme so dark logos stay visible.
                                     androidx.compose.foundation.Image(
-                                        bitmap = logo.asImageBitmap(), contentDescription = f.manufacturer,
-                                        modifier = Modifier.size(width = 72.dp, height = 48.dp),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                                } else IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(f.manufacturer, style = st(16f, FontWeight.SemiBold, DC.Ink, 0f, 20.8f))
-                                    if (!f.origin.isNullOrBlank()) Text(f.origin, style = st(13f, FontWeight.Normal, DC.Muted))
+                                        bitmap = logo!!.asImageBitmap(), contentDescription = null,
+                                        modifier = Modifier.align(Alignment.Center).size(width = 300.dp, height = 130.dp).rotate(-14f).alpha(if (AppThemeState.isDark) 0.09f else 0.12f),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                        colorFilter = if (AppThemeState.isDark) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null)
+                                }
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(f.manufacturer, style = st(16f, FontWeight.SemiBold, DC.Ink, 0f, 20.8f))
+                                        if (!f.origin.isNullOrBlank()) Text(f.origin, style = st(13f, FontWeight.Normal, DC.Muted))
+                                    }
+                                    // Logo on the opposite side from before, no frame, no tile background, filling its slot.
+                                    if (logo != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = logo!!.asImageBitmap(), contentDescription = f.manufacturer,
+                                            modifier = Modifier.size(width = 84.dp, height = 68.dp),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                    } else IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
                                 }
                             }
                         }
