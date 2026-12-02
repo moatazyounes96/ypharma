@@ -348,7 +348,8 @@ object CloudCatalogRepository {
     suspend fun fetchPackageDetail(
         category: String,
         rowNo: Long,
-        preferredSourceDb: String? = null
+        preferredSourceDb: String? = null,
+        redirected: Boolean = false
     ): Resource<PackageDetail> = withContext(Dispatchers.IO) {
         val guardCheck = AntiScrapingGuard.validateRequest(1)
         if (guardCheck.isFailure) {
@@ -391,6 +392,23 @@ object CloudCatalogRepository {
                 lastError = "${shard.name}: Offline/timeout."
             } catch (e: Exception) {
                 lastError = "${shard.name}: ${e.localizedMessage}"
+            }
+        }
+
+        // 1043: a duplicate that was merged away keeps working for saved items: follow merged_redirect once.
+        if (!redirected && !isOffline) {
+            for (shard in targetShards) {
+                try {
+                    val path = "merged_redirect?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&select=merged_into&limit=1"
+                    val req = newRequestBuilder(shard, path).get().build()
+                    val target: Long? = httpClient.newCall(req).execute().use { r ->
+                        if (!r.isSuccessful) null else
+                            Regex("\"merged_into\"\\s*:\\s*(\\d+)").find(r.body?.string().orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+                    }
+                    if (target != null && target != rowNo) {
+                        return@withContext fetchPackageDetail(category, target, null, redirected = true)
+                    }
+                } catch (e: Exception) { /* try next shard */ }
             }
         }
 

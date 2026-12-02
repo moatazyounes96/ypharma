@@ -163,6 +163,7 @@ object YpIcons {
     val FormSuppository = yp("M3.73,13.27 L9.47,9.26 C12.74,6.96 16.06,6.47 19.13,7.01 C18.59,10.07 16.99,13.02 13.71,15.32 L7.98,19.33 A1.5,1.5 0 0 1 5.89,18.96 L3.37,15.36 A1.5,1.5 0 0 1 3.73,13.27 Z")
     val Blister = yp("M6.9,3 L17.1,3 A2.4,2.4 0 0 1 19.5,5.4 L19.5,18.6 A2.4,2.4 0 0 1 17.1,21 L6.9,21 A2.4,2.4 0 0 1 4.5,18.6 L4.5,5.4 A2.4,2.4 0 0 1 6.9,3 Z M10.55,7.4 A1.35,1.35 0 1 0 7.85,7.4 A1.35,1.35 0 1 0 10.55,7.4 Z M10.55,12 A1.35,1.35 0 1 0 7.85,12 A1.35,1.35 0 1 0 10.55,12 Z M10.55,16.6 A1.35,1.35 0 1 0 7.85,16.6 A1.35,1.35 0 1 0 10.55,16.6 Z M16.15,7.4 A1.35,1.35 0 1 0 13.45,7.4 A1.35,1.35 0 1 0 16.15,7.4 Z M16.15,12 A1.35,1.35 0 1 0 13.45,12 A1.35,1.35 0 1 0 16.15,12 Z M16.15,16.6 A1.35,1.35 0 1 0 13.45,16.6 A1.35,1.35 0 1 0 16.15,16.6 Z")
     val FormPowder = yp("M3.5,20 L20.5,20 M6,20 C7,15 10,11 12,9.4 C14,11 17,15 18,20 M12,15.5 L12.01,15.5 M9.4,18 L9.41,18 M14.8,18 L14.81,18 M12,4.4 L12.01,4.4 M9.6,5.8 L9.61,5.8 M14.4,5.8 L14.41,5.8")
+    val FormSpray = yp("M8,10 h8 a1,1 0 0 1 1,1 v8 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 v-8 a1,1 0 0 1 1,-1 Z M10,10 V7 h4 v3 M10,7 L8.6,5.4 H14 L14,7 M5,5.2 h0.01 M3.6,7.6 h0.01 M5.2,9.8 h0.01 M12,15.5 m-1.8,0 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0")
     val FormPatch = yp("M6.5,3.5 L17.5,3.5 A2.5,2.5 0 0 1 20,6 L20,14 L14,20 L6.5,20 A2.5,2.5 0 0 1 4,17.5 L4,6 A2.5,2.5 0 0 1 6.5,3.5 Z M14,20 L14,16.4 A2.4,2.4 0 0 1 16.4,14 L20,14 M13,9.8 A3.2,3.2 0 1 0 6.6,9.8 A3.2,3.2 0 1 0 13,9.8 Z")
 
     val Tablet = yp("M20,10 A8,4 0 0 1 4,10 A8,4 0 0 1 20,10 Z M4,10 L4,14 A8,4 0 0 0 20,14 L20,10 M12,6 L12,14")
@@ -254,6 +255,9 @@ object DosageFormVisualizer {
             return FormVisual(YpIcons.Biological, "Biological", "مستحضر حيوي", Color(0xFFEDE7F6), Color(0xFF512DA8))
         }
 
+        // 2a. Shared dosage-form rules first (word-boundary matching, per-family colours)
+        DosageForms.kindOf(text)?.let { k -> val st = FormStyles.of(k); return FormVisual(k.icon, k.en, k.ar, st.tint, st.color) }
+
         // 2. Resolve by Pharmaceutical Form Keywords
         val byKeyword: FormVisual? = when {
             // Ampoules / Vials (أمبولات وفيالات)
@@ -304,8 +308,9 @@ object DosageFormVisualizer {
         // 3. Fall back to the shared dosage-form rules (after the keyword chain, so per-form colours win)
         DosageForms.kindOf(text)?.let { k -> return FormVisual(k.icon, k.en, k.ar, Color(0xFFE0F2F1), Color(0xFF00796B)) }
 
-        // 4. Default: tablet
-        return FormVisual(YpIcons.Pill, "Tablet", "قرص", Color(0xFFEFF8F3), Color(0xFF0E9F66))
+        // 4. Unknown form: neutral box, never a tablet
+        val ns = FormStyles.of(null)
+        return FormVisual(YpIcons.Package, "Other form", "شكل آخر", ns.tint, ns.color)
     }
 }
 

@@ -24,31 +24,65 @@ enum class FormKind(val en: String, val ar: String, val icon: ImageVector) {
     SUPPOSITORY("Suppository", "لبوس", YpIcons.FormSuppository),
     INHALER("Inhaler", "بخاخ", YpIcons.Inhaler),
     POWDER("Powder", "بودرة", YpIcons.FormPowder),
-    PATCH("Patch", "لصقة", YpIcons.FormPatch)
+    PATCH("Patch", "لصقة", YpIcons.FormPatch),
+    SPRAY("Spray", "بخاخ رذاذ", YpIcons.FormSpray),
+    LIQUID("Liquid", "سائل", YpIcons.FormSolution),
+    OIL("Oil", "زيت", YpIcons.Drops),
+    SERUM("Serum", "سيروم", YpIcons.Drops),
+    EMULSION("Emulsion", "مستحلب", YpIcons.FormLotion),
+    WASH("Wash / soap / shampoo", "غسول / صابون / شامبو", YpIcons.FormLotion),
+    FOAM("Foam", "رغوة", YpIcons.FormLotion),
+    PASTE("Paste", "معجون", YpIcons.Tube),
+    BALM("Balm / stick / bar", "بلسم / ستيك / قطعة", YpIcons.FormOintment),
+    WIPES("Wipes / pads / plaster", "مناديل / وسادات / لاصق", YpIcons.FormPatch),
+    SACHET("Sachets / granules", "أكياس / حبيبات", YpIcons.Sachet),
+    LOZENGE("Lozenges / gummies", "أقراص للمص / حلوى", YpIcons.FormChewable),
+    TEA("Tea bags", "أكياس شاي", YpIcons.Sachet),
+    PEST("Bait / coil / concentrate", "طعوم / ملفات / مركزات", YpIcons.Pesticides),
+    DEVICE("Device / kit", "جهاز / عدة", YpIcons.Package),
+    BIOLOGICAL("Biological", "مستحضر حيوي", YpIcons.Biological)
 }
 
 object DosageForms {
+    // Order matters: the first match wins. Word boundaries stop "Shampoo" matching "amp", "Solid" matching "sol",
+    // "Wettable" matching "tab" and "syringe" matching "syr".
     private val rules: List<Pair<Regex, FormKind>> = listOf(
+        Regex("patch|transdermal|لصق", RegexOption.IGNORE_CASE) to FormKind.PATCH,
         Regex("chew|للمضغ|مضغ", RegexOption.IGNORE_CASE) to FormKind.CHEWABLE,
+        Regex("lozenge|gumm(y|ies)|pastille|للمص|مص", RegexOption.IGNORE_CASE) to FormKind.LOZENGE,
         Regex("\\bodt\\b|disintegrat|dispers|تذوب|منتشر", RegexOption.IGNORE_CASE) to FormKind.ODT,
         Regex("\\b(er|sr|xr|mr|cr|xl)\\b|extended|sustained|modified|prolonged|ممتد|متأخر|بطيء", RegexOption.IGNORE_CASE) to FormKind.EXTENDED,
         Regex("f\\.?c\\.?\\s*tab|film|مغلف", RegexOption.IGNORE_CASE) to FormKind.FC_TABLET,
-        Regex("tab|قرص|أقراص|اقراص", RegexOption.IGNORE_CASE) to FormKind.TABLET,
-        Regex("cap|كبسول", RegexOption.IGNORE_CASE) to FormKind.CAPSULE,
+        Regex("\\btabs?\\b|tablet|قرص|أقراص|اقراص", RegexOption.IGNORE_CASE) to FormKind.TABLET,
+        Regex("\\bcaps?\\b|capsule|كبسول", RegexOption.IGNORE_CASE) to FormKind.CAPSULE,
         Regex("susp|معلق", RegexOption.IGNORE_CASE) to FormKind.SUSPENSION,
-        Regex("syr|syrup|شراب", RegexOption.IGNORE_CASE) to FormKind.SYRUP,
+        Regex("syrup|elixir|شراب", RegexOption.IGNORE_CASE) to FormKind.SYRUP,
         Regex("drop|نقط|قطر", RegexOption.IGNORE_CASE) to FormKind.DROPS,
-        Regex("amp|vial|أمبول|امبول|فيال", RegexOption.IGNORE_CASE) to FormKind.AMPOULE,
-        Regex("inj|infus|حقن|تسريب", RegexOption.IGNORE_CASE) to FormKind.INJECTION,
-        Regex("sol|محلول", RegexOption.IGNORE_CASE) to FormKind.SOLUTION,
+        Regex("ampoule|ampule|\\bvials?\\b|أمبول|امبول|فيال", RegexOption.IGNORE_CASE) to FormKind.AMPOULE,
+        Regex("inject|\\binj\\b|infus|syringe|\\bi\\.?v\\b|\\bi\\.?m\\b|حقن|تسريب|محقن", RegexOption.IGNORE_CASE) to FormKind.INJECTION,
+        Regex("inhal|nasal spray|oral spray|mouth spray|oromucosal|metered|nebul|بخاخ|استنشاق", RegexOption.IGNORE_CASE) to FormKind.INHALER,
+        Regex("solution|\\bsol\\b|محلول", RegexOption.IGNORE_CASE) to FormKind.SOLUTION,
+        Regex("supp|pessar|ovule|enema|لبوس|تحاميل|تحميلة", RegexOption.IGNORE_CASE) to FormKind.SUPPOSITORY,
+        Regex("spray|aerosol|mist|رذاذ", RegexOption.IGNORE_CASE) to FormKind.SPRAY,
         Regex("oint|مرهم", RegexOption.IGNORE_CASE) to FormKind.OINTMENT,
         Regex("cream|كريم", RegexOption.IGNORE_CASE) to FormKind.CREAM,
-        Regex("gel|جل", RegexOption.IGNORE_CASE) to FormKind.GEL,
-        Regex("lotion|لوشن", RegexOption.IGNORE_CASE) to FormKind.LOTION,
-        Regex("supp|لبوس|تحاميل|تحميلة", RegexOption.IGNORE_CASE) to FormKind.SUPPOSITORY,
-        Regex("inh|spray|aerosol|بخاخ|استنشاق", RegexOption.IGNORE_CASE) to FormKind.INHALER,
-        Regex("pwd|powder|بودرة|مسحوق", RegexOption.IGNORE_CASE) to FormKind.POWDER,
-        Regex("patch|لصق", RegexOption.IGNORE_CASE) to FormKind.PATCH
+        Regex("\\bgel\\b|emulgel|jelly|جل", RegexOption.IGNORE_CASE) to FormKind.GEL,
+        Regex("lotion|viscous|لوشن", RegexOption.IGNORE_CASE) to FormKind.LOTION,
+        Regex("emulsion|milk|مستحلب|استحلاب", RegexOption.IGNORE_CASE) to FormKind.EMULSION,
+        Regex("serum|سيروم|مصل", RegexOption.IGNORE_CASE) to FormKind.SERUM,
+        Regex("\\boil|oily|زيت", RegexOption.IGNORE_CASE) to FormKind.OIL,
+        Regex("wipe|\\bpads?\\b|\\bmask\\b|\\bsheet|cloth|tissue|plaster|dressing|gauze|مناديل|قناع|ماسك", RegexOption.IGNORE_CASE) to FormKind.WIPES,
+        Regex("bait|coil|\\bmats?\\b|pellet|vaporiz|emulsifiable|\\bec\\b|concentrate|\\bbeads?\\b|tracking", RegexOption.IGNORE_CASE) to FormKind.PEST,
+        Regex("shampoo|wash|douche|gargle|scrub|soap|شامبو|غسول|صابون|غرغرة", RegexOption.IGNORE_CASE) to FormKind.WASH,
+        Regex("balm|stick|\\bbar\\b|wax|butter|semi-?soi?lid|solid|بلسم", RegexOption.IGNORE_CASE) to FormKind.BALM,
+        Regex("paste|toothpaste|paint|معجون", RegexOption.IGNORE_CASE) to FormKind.PASTE,
+        Regex("foam|رغوة", RegexOption.IGNORE_CASE) to FormKind.FOAM,
+        Regex("pwd|powder|formula|salts?\\b|بودرة|مسحوق", RegexOption.IGNORE_CASE) to FormKind.POWDER,
+        Regex("\\btea\\b|filter bag|شاي", RegexOption.IGNORE_CASE) to FormKind.TEA,
+        Regex("sachet|granule|effervescent|كيس|أكياس|حبيبات|فوار", RegexOption.IGNORE_CASE) to FormKind.SACHET,
+        Regex("liquid|fluid|tincture|extract|سائل", RegexOption.IGNORE_CASE) to FormKind.LIQUID,
+        Regex("biolog|vaccine|لقاح", RegexOption.IGNORE_CASE) to FormKind.BIOLOGICAL,
+        Regex("device|\\bkit\\b|insulin pen|irrigation|intrauterine|\\biud\\b|جهاز", RegexOption.IGNORE_CASE) to FormKind.DEVICE
     )
 
     fun kindOf(text: String?): FormKind? {
@@ -130,19 +164,20 @@ object FormStyles {
     private fun style(icon: ImageVector, rgb: Long): FormStyle {
         val c = hue(rgb); return FormStyle(icon, c, mix(c, 0.14f), mix(c, 0.35f))
     }
-    fun of(kind: FormKind?): FormStyle { val k = kind ?: FormKind.TABLET; return when (k) {
-        FormKind.TABLET, FormKind.FC_TABLET, FormKind.CHEWABLE, FormKind.ODT, FormKind.EXTENDED -> style(k.icon, 0x0C915B)
+    /** Unknown form: a neutral grey box, never a tablet. */
+    fun of(kind: FormKind?): FormStyle { val k = kind ?: return style(YpIcons.Package, 0x475569); return when (k) {
+        FormKind.TABLET, FormKind.FC_TABLET, FormKind.CHEWABLE, FormKind.ODT, FormKind.EXTENDED, FormKind.LOZENGE -> style(k.icon, 0x0C915B)
         FormKind.CAPSULE -> style(k.icon, 0x0E8E9B)
-        FormKind.SYRUP, FormKind.SUSPENSION, FormKind.SOLUTION -> style(k.icon, 0xB87400)
-        FormKind.DROPS -> style(k.icon, 0x2F6FEB)
-        FormKind.AMPOULE, FormKind.INJECTION -> style(k.icon, 0x6D4AE8)
-        FormKind.OINTMENT, FormKind.CREAM, FormKind.GEL, FormKind.LOTION -> style(k.icon, 0xE5532D)
-        FormKind.INHALER -> style(k.icon, 0xA21CAF)
+        FormKind.SYRUP, FormKind.SUSPENSION, FormKind.SOLUTION, FormKind.LIQUID, FormKind.OIL -> style(k.icon, 0xB87400)
+        FormKind.DROPS, FormKind.SERUM, FormKind.DEVICE -> style(k.icon, 0x2F6FEB)
+        FormKind.AMPOULE, FormKind.INJECTION, FormKind.BIOLOGICAL -> style(k.icon, 0x6D4AE8)
+        FormKind.OINTMENT, FormKind.CREAM, FormKind.GEL, FormKind.LOTION, FormKind.EMULSION, FormKind.WASH, FormKind.FOAM, FormKind.PASTE, FormKind.BALM -> style(k.icon, 0xE5532D)
+        FormKind.INHALER, FormKind.SPRAY -> style(k.icon, 0xA21CAF)
         FormKind.SUPPOSITORY -> style(k.icon, 0xDB2777)
-        FormKind.POWDER -> style(k.icon, 0x5F8A00)
-        FormKind.PATCH -> style(k.icon, 0x475569)
+        FormKind.POWDER, FormKind.SACHET, FormKind.TEA -> style(k.icon, 0x5F8A00)
+        FormKind.PATCH, FormKind.WIPES, FormKind.PEST -> style(k.icon, 0x475569)
     } }
-    /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the tablet style. */
+    /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the neutral style. */
     fun forText(text: String?): FormStyle = of(DosageForms.kindOf(text))
     /** Style for a reminder plan's form (the reminders module has its own small enum). */
     fun forPlanForm(raw: String?): FormStyle = of(when (raw?.uppercase()) {
@@ -152,7 +187,7 @@ object FormStyles {
         "DROPS" -> FormKind.DROPS
         "CREAM" -> FormKind.CREAM
         "INHALER" -> FormKind.INHALER
-        "SACHET" -> FormKind.POWDER
+        "SACHET" -> FormKind.SACHET
         else -> null
     })
 }
