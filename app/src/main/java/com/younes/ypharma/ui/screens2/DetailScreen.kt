@@ -162,7 +162,7 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
         val tail = slashParts.drop(1).joinToString(" / ").trim()
         if (tail.isNotBlank() && !looksLikeFormText(tail) && !isLabelOnly(tail)) manu = tail
     }
-    val origin = p.marketingType ?: key("marketing type", "نوع التداول")
+    val origin = p.registrationType?.trim()?.takeIf { it.isNotBlank() } // as the catalog writes it (Moa, msg 49324726)
     val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
     val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
@@ -453,15 +453,6 @@ fun DetailScreen(
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
                     MedicineSummaryCard(p, f, ar)
 
-                    // ===== REMIND ME =====
-                    Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
-                        .clickable { onRemindMe(p.ingredientIds, p.tradeNameEn) }, contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            YpIcon(YpIcons.DoseClock, null, Color.White, size = 20.dp)
-                            Text(if (ar) "ذكّرني بهذا الدواء" else "Remind me of this medicine", style = st(16f, FontWeight.SemiBold, Color.White))
-                        }
-                    }
-
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
                     var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
@@ -491,6 +482,14 @@ fun DetailScreen(
                     val availLabel = when (availState) { 1 -> if (ar) "متوفر" else "Available"; 2 -> if (ar) "غير متوفر" else "Not available"; else -> if (ar) "غير معروف" else "Unknown" }
                     val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
+                    // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
+                    Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
+                        .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            YpIcon(YpIcons.PriceTag, null, Color.White, size = 20.dp)
+                            Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, Color.White))
+                        }
+                    }
                     Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
@@ -498,7 +497,7 @@ fun DetailScreen(
                                 alts?.let { if (it.isEmpty()) (if (ar) "لا يوجد" else "None") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
                             Tile(YpIcons.Check, if (ar) "التوفر" else "Availability", availLabel,
                                 when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
-                            Tile(YpIcons.PriceTag, if (ar) "السعر" else "Price", (priceShown ?: "—") + (if (priceSub.isNotEmpty()) " $priceSub" else ""), DC.Ink) { sheet = 2 }
+                            Tile(YpIcons.DoseClock, if (ar) "ذكّرني" else "Remind me", if (ar) "ضبط تذكير" else "Set reminder", DC.Muted) { onRemindMe(p.ingredientIds, p.tradeNameEn) }
                         ).forEach { t ->
                             Column(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
                                 .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = t.act),
@@ -530,8 +529,7 @@ fun DetailScreen(
 
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
-                        SectionTitle(if (ar) "الشركة المصنعة" else "MANUFACTURER", 24.dp)
-                        CardBox(padding = PaddingValues(0.dp)) {
+                        CardBox(padding = PaddingValues(0.dp), modifier = Modifier.padding(top = 16.dp)) {
                             val logoCtx = androidx.compose.ui.platform.LocalContext.current
                             // Hosted logo first (table company_logo_lookup), then the 37 bundled ones, else the generic icon.
                             val logo by produceState<android.graphics.Bitmap?>(
@@ -544,22 +542,25 @@ fun DetailScreen(
                                     // Watermark: the same logo, large, tilted, translucent, cropped by the card. Light tone in the dark theme so dark logos stay visible.
                                     androidx.compose.foundation.Image(
                                         bitmap = logo!!.asImageBitmap(), contentDescription = null,
-                                        modifier = Modifier.align(Alignment.Center).size(width = 300.dp, height = 130.dp).rotate(-14f).alpha(if (AppThemeState.isDark) 0.09f else 0.12f),
+                                        modifier = Modifier.align(Alignment.Center).size(width = 220.dp, height = 90.dp).rotate(-14f).alpha(if (AppThemeState.isDark) 0.09f else 0.12f),
                                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                                         colorFilter = if (AppThemeState.isDark) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null)
                                 }
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(f.manufacturer, style = st(16f, FontWeight.SemiBold, DC.Ink, 0f, 20.8f))
-                                        if (!f.origin.isNullOrBlank()) Text(f.origin, style = st(13f, FontWeight.Normal, DC.Muted))
+                                        Text(if (ar) "المصنع" else "Manufacturer", style = st(11f, FontWeight.Normal, DC.Muted))
+                                        Text(f.manufacturer, style = st(15f, FontWeight.Bold, DC.Ink, 0f, 19f))
+                                        if (!f.origin.isNullOrBlank()) Box(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(DC.MintTint).padding(horizontal = 10.dp, vertical = 1.dp)) {
+                                            Text(f.origin, style = st(12f, FontWeight.Bold, DC.MintDark).copy(textDirection = TextDirection.Ltr))
+                                        }
                                     }
                                     // Logo on the opposite side from before, no frame, no tile background, filling its slot.
                                     if (logo != null) {
                                         androidx.compose.foundation.Image(
                                             bitmap = logo!!.asImageBitmap(), contentDescription = f.manufacturer,
-                                            modifier = Modifier.size(width = 84.dp, height = 68.dp),
+                                            modifier = Modifier.size(width = 52.dp, height = 40.dp),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                                    } else IconTile(YpIcons.Company, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
+                                    } else IconTile(YpIcons.Company, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
                                 }
                             }
                         }
