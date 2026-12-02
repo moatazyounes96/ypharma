@@ -1154,6 +1154,23 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             }
         } catch (_: Exception) { "" }
     }
+    fun packOf(name: String): String? {
+        val m = Regex("(\\d+(?:\\.\\d+)?)\\s*(sachets?|sachs?|tablets?|tabs?|capsules?|caps?|vials?|ampoules?|amps?|strips?|syringes?|suppositor(?:y|ies)|supp|ml|gm|g)\\b", RegexOption.IGNORE_CASE).findAll(name).lastOrNull() ?: return null
+        val n = m.groupValues[1]; val u = m.groupValues[2].lowercase()
+        val unit = when {
+            u.startsWith("sach") -> if (ar) "كيس" else "sachets"
+            u.startsWith("tab") -> if (ar) "قرص" else "tablets"
+            u.startsWith("cap") -> if (ar) "كبسولة" else "capsules"
+            u.startsWith("vial") -> if (ar) "فيال" else "vials"
+            u.startsWith("amp") -> if (ar) "أمبول" else "ampoules"
+            u.startsWith("strip") -> if (ar) "شريط" else "strips"
+            u.startsWith("syr") -> if (ar) "محقنة" else "syringes"
+            u.startsWith("supp") -> if (ar) "لبوس" else "suppositories"
+            u == "ml" -> if (ar) "مل" else "ml"
+            else -> if (ar) "جم" else "g"
+        }
+        return (if (ar) "العبوة: " else "Pack: ") + n + " " + unit
+    }
     fun dataSt(txt: String, base: TextStyle): TextStyle = if (txt.any { it in '\u0600'..'\u06FF' }) base.copy(fontFamily = YpFont.Cairo) else base
     fun dateKey(d: String): Int {
         val m = Regex("^(\\d{1,2})-(\\d{1,2})$").find(d.trim()) ?: return 0
@@ -1179,6 +1196,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         val ttl = if (ar || c.titleEn.isBlank()) c.title else c.titleEn
                         Text(ttl, style = dataSt(ttl, st(13f, FontWeight.Bold, DC.Ink)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        packOf(c.titleEn.ifBlank { c.title })?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
                         c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
                             modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                     }
@@ -1222,6 +1240,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                             Text(o.store.ifBlank { "—" }, style = dataSt(o.store, st(14f, FontWeight.Bold, DC.Ink)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val sub = listOf(o.gov, if (o.discount.isNotBlank() && o.discount != "0%") (if (ar) "خصم " else "discount ") + o.discount.replace("%", if (ar) " بالمئة" else "%") else "").filter { it.isNotBlank() }.joinToString("، ")
                             Text(sub, style = dataSt(sub, st(11f, FontWeight.Normal, DC.Muted)))
+                            packOf(o.name)?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(egp(o.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
