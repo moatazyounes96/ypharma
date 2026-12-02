@@ -26,6 +26,10 @@ data class SearchIdxRow(
     // Active substance names, filled in from packages.active_ingredient_* after the search (search_idx has only strengths)
     @SerialName("active_ingredient_en") val ingredientEn: String? = null,
     @SerialName("active_ingredient_ar") val ingredientAr: String? = null,
+    // Daily market check (price_final), filled after the search; null = never checked.
+    val availOk: Int? = null,
+    val availChecked: Int? = null,
+    val finalPrice: String? = null,
     // Tracks which physical database cluster holds this particular item's full package record
     val sourceDb: String = "primary"
 ) {
@@ -79,6 +83,11 @@ data class PackageDetail(
      *  section key (e.g. "warnings_en") -> (scope "substance"|"product", source name). Filled by
      *  the repository's leaflet fetch; never serialized. */
     @Transient val sectionSources: Map<String, Pair<String, String>> = emptyMap(),
+    /** From price_final (daily market check). Null when the product was never checked. Never serialized. */
+    @Transient val finalPrice: Double? = null,
+    @Transient val availOk: Int? = null,
+    @Transient val availChecked: Int? = null,
+    @Transient val availAt: String? = null,
     @SerialName("ingredients_summary_ar") val ingredientsSummaryAr: String? = null,
     @SerialName("price_egp") val priceEgp: Double? = null,
     @SerialName("form_manufacturer_en") val formManufacturerEn: String? = null,

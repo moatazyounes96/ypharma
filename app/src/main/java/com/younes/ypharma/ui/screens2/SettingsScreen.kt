@@ -368,8 +368,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) (if (darkNow) YpColor.Mint else YpColor.NavyFill) else YpColor.Surface)
+                                        .ypChoice(active)
                                         .clickable {
                                             appStyle = style
                                             com.younes.ypharma.ui.theme.AppThemeState.style =
@@ -381,7 +380,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = if (arabic) style.labelAr else style.labelEn,
-                                        color = if (active) (if (darkNow) YpColor.Navy else Color.White) else YpColor.Navy,
+                                        color = if (active) Color.White else YpColor.Navy,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 17.sp
                                     )
@@ -408,8 +407,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.Mint else YpColor.Surface)
+                                        .ypChoice(active)
                                         .clickable {
                                             themeMode = mode
                                             com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
@@ -450,9 +448,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (active) YpColor.NavyFill else YpColor.Surface)
-                                        .border(1.dp, if (active) YpColor.NavyFill else YpColor.Navy.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                        .ypChoice(active)
                                         .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -492,9 +488,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(tileShape)
-                                        .background(if (active) YpColor.Mint else YpColor.Surface)
-                                        .border(1.dp, if (active) YpColor.Mint else YpColor.Navy.copy(alpha = 0.14f), tileShape)
+                                        .ypChoice(active, tileShape)
                                         .clickable { buttonShape = shape; com.younes.ypharma.ui.theme.AppThemeState.setShape(shape.ordinal) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -645,8 +639,7 @@ fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.NavyFill else YpColor.Surface)
+                                        .ypChoice(active)
                                         .clickable { AppSettings.updateLanguage(lang) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -688,10 +681,7 @@ fun SettingsScreen(
                                     arabicNumerals = it
                                     AppSettings.updateArabicIndic(it)
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
+                                colors = ypSwitchColors()
                             )
                         }
                     }
@@ -805,10 +795,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = showUnverified,
                                 onCheckedChange = { showUnverified = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
+                                colors = ypSwitchColors()
                             )
                         }
                     }
@@ -842,16 +829,14 @@ fun SettingsScreen(
                             Switch(
                                 checked = onlineStatus,
                                 onCheckedChange = { onlineStatus = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
+                                colors = ypSwitchColors()
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = { onOpenCommunity() },
                             modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(
@@ -864,6 +849,7 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { onOpenVerification() },
                             modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(text = if (arabic) "توثيق الحساب >" else "Verify your account >", color = YpColor.Navy, fontSize = 13.sp)
@@ -872,6 +858,7 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { onOpenBlocked() },
                             modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(text = if (arabic) "المستخدمون المحظورون >" else "Blocked users >", color = YpColor.Navy, fontSize = 13.sp)
@@ -880,6 +867,7 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = { onOpenNotifications() },
                             modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(text = if (arabic) "الإشعارات >" else "Notifications >", color = YpColor.Navy, fontSize = 13.sp)

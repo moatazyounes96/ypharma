@@ -208,7 +208,7 @@ object CloudCatalogRepository {
             .distinctBy { "${it.sourceDb}-${it.category}-${it.rowNo}" }
             .sortedWith(compareBy({ if (q.isEmpty()) 0 else score(it.tradeNameEn) }, { if (q.isEmpty()) 0 else it.tradeNameEn.length }))
             .take(safeLimit)
-        Resource.Success(SearchDedupe.group(withShortForms(combined)))
+        Resource.Success(rankByAvailability(withPriceFinal(SearchDedupe.group(withShortForms(combined)))))
     }
 
     /** One batched read per shard and category of packages.dosage_form_short_*; rows keep null when it is empty. */
@@ -344,7 +344,7 @@ object CloudCatalogRepository {
                         val items = json.decodeFromString<List<PackageDetail>>(body)
                         val item = items.firstOrNull()
                         if (item != null) {
-                            return@withContext Resource.Success(withLeaflet(item.copy(sourceDb = shard.id)))
+                            return@withContext Resource.Success(withPriceFinalDetail(withLeaflet(item.copy(sourceDb = shard.id))))
                         }
                     } else {
                         lastError = "${shard.name}: HTTP ${response.code}"
@@ -389,6 +389,66 @@ object CloudCatalogRepository {
                 out
             }
         } catch (e: Exception) { emptyMap() }
+    }
+
+
+    /** One batched read of price_final (market price + availability ratio); best effort, never blocks search. */
+    private suspend fun withPriceFinal(rows: List<SearchIdxRow>): List<SearchIdxRow> = withContext(Dispatchers.IO) {
+        if (rows.isEmpty()) return@withContext rows
+        val found = HashMap<String, Triple<Int?, Int?, String?>>()
+        try {
+            rows.groupBy { it.category }.forEach { (cat, list) ->
+                val ids = list.joinToString(",") { it.rowNo.toString() }
+                val req = newRequestBuilder(db1, "price_final?category=eq.${encodeCategory(cat)}&row_no=in.($ids)&select=row_no,final_price,availability_ok,availability_checked").get().build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                        for (i in 0 until arr.length()) {
+                            val o = arr.getJSONObject(i)
+                            found["$cat-${o.optLong("row_no")}"] = Triple(
+                                if (o.isNull("availability_ok")) null else o.optInt("availability_ok"),
+                                if (o.isNull("availability_checked")) null else o.optInt("availability_checked"),
+                                if (o.isNull("final_price")) null else o.optString("final_price")
+                            )
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        rows.map { r -> found["${r.category}-${r.rowNo}"]?.let { (ok, n, fp) ->
+            r.copy(availOk = ok, availChecked = n, finalPrice = fp, price = fp ?: r.price)
+        } ?: r }
+    }
+
+    /**
+     * Availability ranking (Moa, voice note 45989275): higher availability ratio first. Products never checked
+     * count as neutral (0.5) so they keep their place between known-available and known-unavailable ones.
+     * Stable sort: relevance order is kept inside each ratio bucket. Nothing is hidden or removed.
+     */
+    internal fun rankByAvailability(rows: List<SearchIdxRow>): List<SearchIdxRow> {
+        if (rows.none { it.availChecked != null }) return rows
+        fun score(r: SearchIdxRow): Double {
+            val n = r.availChecked ?: return 0.5
+            if (n <= 0) return 0.5
+            return (r.availOk ?: 0).toDouble() / n
+        }
+        return rows.sortedByDescending { score(it) }
+    }
+
+    private fun withPriceFinalDetail(item: PackageDetail): PackageDetail {
+        return try {
+            val req = newRequestBuilder(db1, "price_final?category=eq.${encodeCategory(item.category)}&row_no=eq.${item.rowNo}&select=final_price,availability_ok,availability_checked,checked_at&limit=1").get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return item
+                val o = JSONArray(resp.body?.string().orEmpty()).optJSONObject(0) ?: return item
+                item.copy(
+                    finalPrice = if (o.isNull("final_price")) null else o.optDouble("final_price"),
+                    availOk = if (o.isNull("availability_ok")) null else o.optInt("availability_ok"),
+                    availChecked = if (o.isNull("availability_checked")) null else o.optInt("availability_checked"),
+                    availAt = if (o.isNull("checked_at")) null else o.optString("checked_at").take(10)
+                )
+            }
+        } catch (e: Exception) { item }
     }
 
     private fun withLeaflet(item: PackageDetail): PackageDetail {

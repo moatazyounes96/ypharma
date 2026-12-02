@@ -165,7 +165,7 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val regNo = p.registrationDisplay(ar)
     val priceLine = bulletLines(if (ar) (p.packsPriceAr ?: p.packsPriceEn) else p.packsPriceEn)
         .firstOrNull { Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-    val num = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
+    val num = (p.finalPrice ?: p.priceEgp)?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() } ?: priceLine?.let { Regex("([0-9]+(?:[.,][0-9]+)?)").find(it)?.groupValues?.get(1) }
     val cur = if (num != null) (if (ar) "ج.م" else "EGP") else null
     val shortForm = com.younes.ypharma.ui.components.DosageForms.display(p.dosageFormShortEn, p.dosageFormShortAr, ar)
     val hasArLetters = { x: String -> x.any { it in '\u0600'..'\u06FF' } }
@@ -631,6 +631,21 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                         }
                     }
                 }
+            }
+        }
+
+
+        // ---- availability across the pharmacies we check (Moa, voice note 45952148) ----
+        if (p.availChecked != null && p.availChecked > 0) {
+            val ok = p.availOk ?: 0
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+                val state = if (ok > 0) (if (ar) "متوفر" else "Available") else (if (ar) "غير متوفر" else "Not available")
+                Text(
+                    state + " · " + (if (ar) "$ok من ${p.availChecked} صيدليات تم فحصها" else "$ok of ${p.availChecked} pharmacies checked"),
+                    style = st(14f, FontWeight.Bold, if (ok > 0) DC.Ink else DC.Muted)
+                )
+                p.availAt?.let { Text((if (ar) "آخر فحص: " else "Last checked: ") + it, style = st(12f, FontWeight.Normal, DC.Muted)) }
             }
         }
 
