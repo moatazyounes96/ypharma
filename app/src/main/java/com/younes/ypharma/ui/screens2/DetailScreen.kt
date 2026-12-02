@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -761,7 +762,7 @@ private fun RStar(size: Dp, color: Color) {
     val path = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(StarPathData).toPath() }
     androidx.compose.foundation.Canvas(Modifier.size(size)) {
         val k = this.size.width / 24f
-        androidx.compose.ui.graphics.drawscope.withTransform({ scale(k, k, androidx.compose.ui.geometry.Offset.Zero) }) { drawPath(path, color) }
+        withTransform({ scale(k, k, androidx.compose.ui.geometry.Offset.Zero) }) { drawPath(path, color) }
     }
 }
 
