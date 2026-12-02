@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -163,7 +164,7 @@ fun AppNav(lang: AppLanguage) {
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
 
-    val updBack by androidx.navigation.compose.currentBackStackEntryAsState(nav)
+    val updBack by nav.currentBackStackEntryAsState()
     val updPending = UpdateIntent.pending.value
     LaunchedEffect(updPending, updBack?.destination?.route) {
         val r = updBack?.destination?.route
