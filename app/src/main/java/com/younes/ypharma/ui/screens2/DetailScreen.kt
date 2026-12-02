@@ -466,6 +466,19 @@ fun DetailScreen(
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
                     var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
                     var pharm by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
+                    var live by remember(rowNo) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
+                    var liveLoading by remember(rowNo) { mutableStateOf(false) }
+                    var liveFailed by remember(rowNo) { mutableStateOf(false) }
+                    var liveTick by remember(rowNo) { mutableStateOf(0) }
+                    LaunchedEffect(rowNo, sheet == 2, liveTick) {
+                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true))) {
+                            liveLoading = true; liveFailed = false
+                            var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
+                            if (res != null && res.state == "busy") { kotlinx.coroutines.delay(((60) * 1000L)); res = CloudCatalogRepository.fetchLivePrices(rowNo, false) }
+                            if (res == null || res.state == "busy" || res.state == "error") liveFailed = true else live = res
+                            liveLoading = false
+                        }
+                    }
                     LaunchedEffect(rowNo, p.category) {
                         alts = CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
                         pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
@@ -513,7 +526,7 @@ fun DetailScreen(
                         }
                     }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem)
-                    if (sheet == 2) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), ar) { sheet = 0 }
+                    if (sheet == 2) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
 
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
@@ -1117,36 +1130,109 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
 }
 
 @Composable
-private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>, ar: Boolean, onClose: () -> Unit) {
+private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>,
+                       live: CloudCatalogRepository.LivePrices?, loading: Boolean, failed: Boolean, onRefresh: () -> Unit,
+                       ar: Boolean, onClose: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
-    SheetFrame(if (ar) "تفاصيل السعر في الصيدليات" else "Price by pharmacy", ar, onClose) {
-        if (price != null) Text((if (ar) "السعر: " else "Price: ") + price + " · " + (if (fromScript) (if (ar) "من فحص الصيدليات" else "from pharmacy check") else (if (ar) "من الكتالوج" else "from catalog")),
-            style = st(13f, FontWeight.SemiBold, DC.Ink))
-        Text((if (ar) "التوفر: " else "Availability: ") + avail, style = st(13f, FontWeight.SemiBold, DC.Muted))
-        if (rows.isEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (ar) "لا توجد بيانات صيدليات لهذا الدواء بعد" else "No pharmacy data for this medicine yet", style = st(15f, FontWeight.Bold, DC.Ink))
-                Text(if (ar) "السعر الظاهر هو سعر الكتالوج ولا نعرف التوفر. نضيف الصيدليات تدريجياً." else "The price shown is the catalog price and availability is unknown. Pharmacies are added gradually.",
-                    style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 6.dp))
+    var showAll by remember { mutableStateOf(false) }
+    fun dateText(d: String): String {
+        val m = Regex("^(\\d{1,2})-(\\d{1,2})$").find(d.trim()) ?: return d
+        val months = if (ar) listOf("يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر")
+                     else listOf("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
+        val mi = m.groupValues[2].toInt() - 1
+        return if (mi in 0..11) m.groupValues[1].toInt().toString() + " " + months[mi] else d
+    }
+    fun ageText(iso: String?): String {
+        if (iso == null) return ""
+        return try {
+            val t = java.time.Instant.parse(iso).toEpochMilli(); val mins = ((System.currentTimeMillis() - t) / 60000).coerceAtLeast(0)
+            when {
+                mins < 2 -> if (ar) "الآن" else "just now"
+                mins < 60 -> if (ar) "قبل $mins دقيقة" else "$mins min ago"
+                mins < 1440 -> { val h = mins / 60; if (ar) (if (h == 1L) "قبل ساعة" else if (h == 2L) "قبل ساعتين" else "قبل $h ساعات") else "$h h ago" }
+                else -> { val d = mins / 1440; if (ar) "قبل $d يوم" else "$d d ago" }
+            }
+        } catch (_: Exception) { "" }
+    }
+    SheetFrame(if (ar) "الأسعار في الصيدليات" else "Prices", ar, onClose) {
+        if (price != null) Text((if (ar) "السعر المسعّر: " else "Set price: ") + price + (if (ar) " ج.م" else " EGP"),
+            style = st(14f, FontWeight.ExtraBold, DC.MintDark))
+        Text((if (ar) "التوفر: " else "Availability: ") + avail, style = st(12f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+
+        // ---- warehouse offers (DrugEye guest search) ----
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "عروض المخازن (درج آي)" else "Warehouse offers (DrugEye)", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
+        }
+        val wh = live?.warehouse
+        when {
+            loading && live == null -> Text(if (ar) "جاري جلب الأسعار… قد يستغرق بضع ثوانٍ" else "Fetching prices… a few seconds", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh == null -> if (live != null && !live.warehouseOk) Text(if (ar) "تعذر جلب عروض المخازن الآن." else "Warehouse offers unavailable now.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh.isEmpty() -> Text(if (ar) "لا توجد عروض مخازن لهذا الدواء." else "No warehouse offers for this medicine.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            else -> {
+                (if (showAll) wh else wh.take(3)).forEach { o ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(o.store.ifBlank { "—" }, style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(o.gov, if (o.discount.isNotBlank() && o.discount != "0%") (if (ar) "خصم " else "discount ") + o.discount.replace("%", if (ar) " بالمئة" else "%") else "").filter { it.isNotBlank() }.joinToString("، "),
+                                style = st(11f, FontWeight.Normal, DC.Muted))
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(egp(o.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                            Text((if (ar) "السعر " else "Price ") + dateText(o.date), style = st(11f, FontWeight.SemiBold, DC.Muted))
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+                }
+                if (wh.size > 3) Text(if (showAll) (if (ar) "عرض أقل" else "Show less") else (if (ar) "عرض كل العروض، ${wh.size} عروض" else "Show all ${wh.size} offers"),
+                    style = st(12f, FontWeight.Bold, Color(0xFF2F6FEB)), modifier = Modifier.clickable { showAll = !showAll }.padding(vertical = 8.dp))
             }
         }
-        rows.forEach { r ->
-            val name = when (r.source.lowercase()) { "chefaa" -> if (ar) "شفا" else "Chefaa"; else -> r.source }
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = st(14f, FontWeight.Bold, DC.Ink))
-                    r.checkedAt?.let { Text((if (ar) "آخر فحص: " else "Checked: ") + it.take(16).replace('T', ' '), style = st(11f, FontWeight.Normal, DC.Muted)) }
-                    r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
-                        modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+
+        // ---- Chefaa (pharmacy) ----
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "شفا" else "Chefaa", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            if (live?.fetchedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
+        }
+        val chl = live?.chefaa
+        if (chl != null && chl.isNotEmpty()) {
+            chl.take(4).forEach { c ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (ar) c.title else c.title, style = st(13f, FontWeight.Bold, DC.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                            modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                    }
+                    Text(egp(c.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+            }
+        } else if (rows.isNotEmpty()) {
+            rows.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
+                        r.checkedAt?.let { Text((if (ar) "آخر فحص: " else "Checked: ") + it.take(16).replace('T', ' '), style = st(11f, FontWeight.Normal, DC.Muted)) }
+                        r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                            modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                    }
                     Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
-                    val (t, c) = when (r.inStock) { true -> (if (ar) "متوفر" else "In stock") to DC.Green; false -> (if (ar) "غير متوفر" else "Out of stock") to Color(0xFFB91C1C); else -> (if (ar) "غير معروف" else "Unknown") to DC.Muted }
-                    Text(t, style = st(11f, FontWeight.Bold, c))
                 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+        } else if (!loading) {
+            Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
         }
-        Text(if (ar) "سعر الصيدلية قد يختلف عن السعر الرسمي المسعّر." else "A pharmacy price can differ from the official set price.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
+
+        // ---- other pharmacies ----
+        Text(if (ar) "صيدليات أخرى" else "Other pharmacies", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
+        Text(if (ar) "لا توجد بيانات من مصدر عام بعد. نضيف المصادر تدريجياً." else "No public source yet. We add sources gradually.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark).clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث الأسعار الآن" else "Refresh prices now"), style = st(14f, FontWeight.Bold, Color.White))
+        }
+        Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }
 }
