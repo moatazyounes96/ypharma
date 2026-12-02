@@ -149,7 +149,7 @@ fun SearchScreen(
                         else YpType.BodyStrong.copy(color = theme.textMain),
                         cursorBrush = SolidColor(theme.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
+                        keyboardActions = KeyboardActions(onSearch = { com.younes.ypharma.Recents.pushQuery(text); doSearch() }),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -444,6 +444,7 @@ fun SearchScreen(
                                             price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() },
                                             arabicView = isArabicView,
                                             onClick = {
+                                                com.younes.ypharma.Recents.pushQuery(text)
                                                 com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
                                                 onOpenDetail(item.category, item.rowNo, item.sourceDb)
                                             }

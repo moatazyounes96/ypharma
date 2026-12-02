@@ -228,6 +228,9 @@ fun AppNav(lang: AppLanguage) {
                     HomeScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         recents = Recents.recents,
+                        queries = Recents.queries,
+                        onOpenQuery = { q -> nav.navigate("search?q=${Uri.encode(q)}") },
+                        onClearRecents = { Recents.clearRecents() },
                         onOpenSearch = { nav.navigate("search?q=") },
                         onScan = { nav.navigate("search?q=") },
                         onSelectCategory = { cat -> nav.navigate("search?category=$cat") },

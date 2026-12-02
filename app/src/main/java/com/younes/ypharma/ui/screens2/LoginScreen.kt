@@ -31,6 +31,9 @@ import com.younes.ypharma.ui.components.YpHeroLogo
 import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.LocalAppTheme
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.photoPanelFill
 import com.younes.ypharma.ui.theme.GlassDarkPalette
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
@@ -178,8 +181,8 @@ fun LoginScreen(
     val photoTheme = remember {
         GlassDarkPalette.copy(
             bgPage = Color(0xFF071332),
-            bgSurface = Color(0xCC0A1838),
-            bgCard = Color(0xB3081330),
+            bgSurface = if (AppThemeState.style == ThemeStyle.GLASS) Color(0xCC0A1838) else Color(0xF20A1838),
+            bgCard = photoPanelFill(),
             borderCard = Color(0x40FFFFFF),
             textMain = Color(0xFFF8FAFC),
             textMuted = Color(0xFFCBD5E1),

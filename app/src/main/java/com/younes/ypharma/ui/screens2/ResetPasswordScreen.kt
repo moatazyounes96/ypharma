@@ -98,7 +98,7 @@ fun ResetPasswordScreen(
             YpHeroLogo(onDark = true, arabic = arabic)
             Spacer(Modifier.height(28.dp))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xB3081330))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.younes.ypharma.ui.theme.photoPanelFill())
                     .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(24.dp)).padding(22.dp)
             ) {
                 Text(

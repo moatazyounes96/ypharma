@@ -84,9 +84,9 @@ val StandardDarkPalette = YpharmaPalette(
 val GlassLightPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_LIGHT,
     bgPage = Color(0xFFEDF3F1),
-    bgSurface = Color(0xD9FFFFFF), // 85% opacity
-    bgCard = Color(0xB8FFFFFF),    // 72% opacity frosted
-    borderCard = Color(0xA6FFFFFF),// 65% opacity specular edge
+    bgSurface = Color(0x8CFFFFFF), // 55% opacity (1051: more see-through)
+    bgCard = Color(0x66FFFFFF),    // 40% opacity frosted (1051)
+    borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
     textSoft = Color(0xFF8596AA),
@@ -103,9 +103,9 @@ val GlassLightPalette = YpharmaPalette(
 val GlassDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_DARK,
     bgPage = Color(0xFF000000),
-    bgSurface = Color(0xE60A0A0A),
-    bgCard = Color(0xBF121212),
-    borderCard = Color(0x2EFFFFFF),
+    bgSurface = Color(0x990A0A0A), // 1051: more see-through
+    bgCard = Color(0x61121212),
+    borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
     textSoft = Color(0xFF737373),
@@ -338,3 +338,22 @@ private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color
             else -> {}
         }
     })
+
+
+/** 1051: fill of the always-dark panels on the login photo. Standard style keeps 5% transparency; glass keeps the see-through look. */
+fun photoPanelFill(): Color =
+    if (AppThemeState.style == ThemeStyle.GLASS) Color(0xB3081330) else Color(0xF2081330)
+
+/**
+ * 1051: frosted-glass card background. Glass style adds a soft top-light sheen over the translucent fill
+ * (a faked frost that works on every Android version). Standard style is just the solid fill.
+ */
+fun androidx.compose.ui.Modifier.ypCardBackground(theme: YpharmaPalette): androidx.compose.ui.Modifier =
+    if (!theme.isGlass) this.background(theme.bgCard)
+    else this.background(theme.bgCard).background(
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (theme.isDark) 0.10f else 0.35f),
+            0.55f to Color.White.copy(alpha = if (theme.isDark) 0.03f else 0.10f),
+            1f to Color.Transparent
+        )
+    )

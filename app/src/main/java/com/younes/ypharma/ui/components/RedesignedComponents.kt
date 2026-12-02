@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.theme.ypCardBackground
 import com.younes.ypharma.ui.theme.YpRadius
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpStroke
@@ -148,7 +149,7 @@ fun YpSearchResultCard(
         modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(theme.bgCard)
+            .ypCardBackground(theme)
             .then(
                 if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, cardShape)
                 else Modifier
@@ -257,7 +258,7 @@ fun YpHonestStateCard(
         modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(theme.bgCard)
+            .ypCardBackground(theme)
             .then(
                 if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, cardShape)
                 else Modifier
@@ -343,7 +344,7 @@ fun YpCategoryGridCard(
     Box(
         modifier
             .clip(cardShape)
-            .background(theme.bgCard)
+            .ypCardBackground(theme)
             .then(
                 if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, cardShape)
                 else Modifier

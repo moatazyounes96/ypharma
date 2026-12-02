@@ -357,6 +357,10 @@ fun DetailScreen(
         Column(Modifier.fillMaxSize().background(DC.Page).verticalScroll(rememberScrollState())) {
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
+            // 1051: a product opened from anywhere (search, alternatives, interactions, saved) goes into Home's recent list.
+            LaunchedEffect(detailPkgName) {
+                if (!detailPkgName.isNullOrBlank()) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, ""))
+            }
             val facts = pkg?.let { extractFacts(it, ar) }
 
             // ===== HEADER =====

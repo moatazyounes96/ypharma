@@ -2,6 +2,8 @@ package com.younes.ypharma.ui.screens2
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,9 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     arabic: Boolean = false,
     recents: List<SearchHit>? = null,
+    queries: List<String> = emptyList(),
+    onOpenQuery: (String) -> Unit = {},
+    onClearRecents: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
     onScan: () -> Unit = {},
     onSelectCategory: (String) -> Unit = {},
@@ -160,13 +165,35 @@ fun HomeScreen(
                     }
                 }
             }
-            if (!recents.isNullOrEmpty()) {
-                Text(
-                    text = if (arabic) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
-                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-                )
+            if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        text = if (arabic) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
+                        style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = if (arabic) "مسح" else "Clear",
+                        style = (if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.accent),
+                        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClearRecents).padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
                 Spacer(Modifier.height(YpSpace.S8))
-                recents.forEach { hit ->
+                if (queries.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)) {
+                        queries.forEach { q ->
+                            Text(
+                                text = q,
+                                style = (if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.textMain),
+                                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(theme.bgCard)
+                                    .border(1.dp, theme.borderCard, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .clickable { onOpenQuery(q) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(YpSpace.S8))
+                }
+                recents.orEmpty().forEach { hit ->
                     val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
                     val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
                     YpListRow(if (arabic && !hit.nameAr.isNullOrBlank()) hit.nameAr else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
