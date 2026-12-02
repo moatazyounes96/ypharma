@@ -168,6 +168,12 @@ fun PlanCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val formStyle = com.younes.ypharma.ui.components.FormStyles.forPlanForm(plan.form.raw)
+                Box(
+                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(formStyle.tint),
+                    contentAlignment = Alignment.Center
+                ) { com.younes.ypharma.ui.components.YpGlyph(formStyle.icon, 24.dp, formStyle.color) }
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = plan.customName,

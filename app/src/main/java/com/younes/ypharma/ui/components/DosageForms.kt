@@ -144,6 +144,17 @@ object FormStyles {
     } }
     /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the tablet style. */
     fun forText(text: String?): FormStyle = of(DosageForms.kindOf(text))
+    /** Style for a reminder plan's form (the reminders module has its own small enum). */
+    fun forPlanForm(raw: String?): FormStyle = of(when (raw?.uppercase()) {
+        "TABLET" -> FormKind.TABLET
+        "SYRUP" -> FormKind.SYRUP
+        "INJECTION" -> FormKind.INJECTION
+        "DROPS" -> FormKind.DROPS
+        "CREAM" -> FormKind.CREAM
+        "INHALER" -> FormKind.INHALER
+        "SACHET" -> FormKind.POWDER
+        else -> null
+    })
 }
 
 

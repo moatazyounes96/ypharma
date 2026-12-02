@@ -405,16 +405,20 @@ fun DoseEventCard(
                     }
                 }
 
-                // Dosage Form Pill
-                Box(
+                // Dosage Form Pill (form icon + family colour)
+                val formStyle = com.younes.ypharma.ui.components.FormStyles.forPlanForm(plan.form.raw)
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (theme.isDark) Color(0xFF1E3A2F) else YpColor.MintTint)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .background(if (theme.isDark) formStyle.color.copy(alpha = 0.22f) else formStyle.tint)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    com.younes.ypharma.ui.components.YpGlyph(formStyle.icon, 14.dp, formStyle.color)
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = plan.form.label(arabic),
-                        color = theme.accent,
+                        color = formStyle.color,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.sp
                     )
