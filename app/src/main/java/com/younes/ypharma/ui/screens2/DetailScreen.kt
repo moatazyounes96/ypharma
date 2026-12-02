@@ -1259,7 +1259,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         Text(if (ar) "لا توجد بيانات من مصدر عام بعد. نضيف المصادر تدريجياً." else "No public source yet. We add sources gradually.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark).clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث الأسعار الآن" else "Refresh prices now"), style = st(14f, FontWeight.Bold, Color.White))
+            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"), style = st(14f, FontWeight.Bold, Color.White))
         }
         Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }
