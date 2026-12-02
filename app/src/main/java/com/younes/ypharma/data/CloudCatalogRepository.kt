@@ -492,7 +492,7 @@ object CloudCatalogRepository {
     data class AltRow(val rowNo: Long, val nameEn: String?, val nameAr: String?, val formEn: String?, val formAr: String?,
                       val price: Double?, val availability: String?, val sameForm: Boolean)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
-    data class ChefaaOffer(val title: String, val price: Double, val url: String?)
+    data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean)
     data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?)
 
@@ -528,7 +528,7 @@ object CloudCatalogRepository {
                 val de = o.optJSONArray("drugeye")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
                     WarehouseOffer(x.optString("name"), x.optString("gov"), x.optString("store"), x.optDouble("price"), x.optString("discount"), x.optString("date")) } }
                 val ch = o.optJSONArray("chefaa")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
-                    ChefaaOffer(x.optString("title"), x.optDouble("price"), x.optString("url").takeIf { it.startsWith("https://chefaa.com") }) } }
+                    ChefaaOffer(x.optString("title"), x.optDouble("price"), x.optString("url").takeIf { it.startsWith("https://chefaa.com") }, x.optString("title_en")) } }
                 LivePrices(o.optString("state"), o.optString("fetched_at").takeIf { it.isNotBlank() }, de, ch, o.optBoolean("drugeye_ok", true), o.optBoolean("chefaa_ok", true))
             }
         } catch (e: Exception) { null }
