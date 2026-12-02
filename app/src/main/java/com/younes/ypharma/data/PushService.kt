@@ -34,17 +34,17 @@ class PushService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         val title = message.notification?.title ?: message.data["title"] ?: return
         val body = message.notification?.body ?: message.data["body"].orEmpty()
-        showAdminNotification(title, body)
+        showAdminNotification(title, body, message.data["open"])
     }
 
-    private fun showAdminNotification(title: String, body: String) {
+    private fun showAdminNotification(title: String, body: String, openTarget: String? = null) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ADMIN, "ypharma", NotificationManager.IMPORTANCE_HIGH)
         )
         val open = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).apply { if (openTarget != null) putExtra("open", openTarget) },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ADMIN)

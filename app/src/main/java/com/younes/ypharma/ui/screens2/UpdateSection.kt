@@ -63,6 +63,13 @@ fun UpdateSection(arabic: Boolean) {
         }
     }
 
+    LaunchedEffect(com.younes.ypharma.UpdateIntent.pending.value) {
+        if (com.younes.ypharma.UpdateIntent.pending.value) {
+            com.younes.ypharma.UpdateIntent.pending.value = false
+            doCheck()
+        }
+    }
+
     val status = when (stage) {
         UpdStage.Idle -> null
         UpdStage.Checking -> if (arabic) "جارٍ التحقق..." else "Checking..."

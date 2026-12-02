@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         com.younes.ypharma.data.UserTierManager.init(this)
         com.younes.ypharma.data.AuthStore.init(this)
         handleRecoveryIntent(intent)
+        handlePushIntent(intent)
         NotificationHelper.createNotificationChannels(this)
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
@@ -75,6 +76,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRecoveryIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    /** A new-version push carries open=update (FCM data, or the extra PushService adds): open the update page. */
+    private fun handlePushIntent(intent: Intent?) {
+        if (intent?.getStringExtra("open") == "update") UpdateIntent.pending.value = true
     }
 
     /**
@@ -96,6 +103,9 @@ class MainActivity : ComponentActivity() {
         RecoveryPending.value = true
     }
 }
+
+/** Set when a new-version push is tapped; UpdateSection consumes it and runs the update check. */
+object UpdateIntent { val pending = mutableStateOf(false) }
 
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
@@ -151,6 +161,15 @@ fun AppNav(lang: AppLanguage) {
         }
         nav.addOnDestinationChangedListener(listener)
         onDispose { nav.removeOnDestinationChangedListener(listener) }
+    }
+
+    val updBack by androidx.navigation.compose.currentBackStackEntryAsState(nav)
+    val updPending = UpdateIntent.pending.value
+    LaunchedEffect(updPending, updBack?.destination?.route) {
+        val r = updBack?.destination?.route
+        if (updPending && r != null && r != "splash" && r != "login" && r != "more") {
+            nav.navigate("more") { launchSingleTop = true }
+        }
     }
 
     // Report this device and app version to the users project once per app start (feeds the panel user file).
