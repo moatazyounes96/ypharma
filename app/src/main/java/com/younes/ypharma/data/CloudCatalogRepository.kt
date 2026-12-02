@@ -489,6 +489,48 @@ object CloudCatalogRepository {
         return rows.sortedByDescending { score(it) }
     }
 
+    data class AltRow(val rowNo: Long, val nameEn: String?, val nameAr: String?, val formEn: String?, val formAr: String?,
+                      val price: Double?, val availability: String?, val sameForm: Boolean)
+    data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?)
+
+    /** 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only; empty on any failure. */
+    suspend fun fetchAlternatives(category: String, rowNo: Long): List<AltRow> = withContext(Dispatchers.IO) {
+        if (!category.equals("drugs", true) && !category.equals("drug", true)) return@withContext emptyList()
+        try {
+            val body = "{\"rn\":$rowNo}".toRequestBody("application/json".toMediaType())
+            val req = newRequestBuilder(db1, "rpc/alternatives_for").post(body).build()
+            httpClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@withContext emptyList()
+                val a = JSONArray(r.body?.string().orEmpty())
+                (0 until a.length()).map { i -> val o = a.getJSONObject(i)
+                    AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") },
+                        o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") },
+                        o.optString("form_en").takeIf { it.isNotBlank() && !o.isNull("form_en") },
+                        o.optString("form_ar").takeIf { it.isNotBlank() && !o.isNull("form_ar") },
+                        if (o.isNull("price")) null else o.optDouble("price"),
+                        if (o.isNull("availability")) null else o.optString("availability"),
+                        o.optBoolean("same_form")) }
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** 1044: per-pharmacy rows from the price script (pharmacy_prices). Empty when none. */
+    suspend fun fetchPharmacyPrices(category: String, rowNo: Long): List<PharmacyPrice> = withContext(Dispatchers.IO) {
+        if (!isKnownCategory(category)) return@withContext emptyList()
+        try {
+            val req = newRequestBuilder(db1, "pharmacy_prices?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&select=source,source_url,price,in_stock,checked_at&order=price.asc").get().build()
+            httpClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@withContext emptyList()
+                val a = JSONArray(r.body?.string().orEmpty())
+                (0 until a.length()).map { i -> val o = a.getJSONObject(i)
+                    PharmacyPrice(o.optString("source"), if (o.isNull("source_url")) null else o.optString("source_url"),
+                        if (o.isNull("price")) null else o.optDouble("price"),
+                        if (o.isNull("in_stock")) null else o.optBoolean("in_stock"),
+                        if (o.isNull("checked_at")) null else o.optString("checked_at")) }
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
     private fun withPriceFinalDetail(item: PackageDetail): PackageDetail {
         return try {
             val req = newRequestBuilder(db1, "price_final?category=eq.${encodeCategory(item.category)}&row_no=eq.${item.rowNo}&select=final_price,availability_ok,availability_checked,checked_at&limit=1").get().build()

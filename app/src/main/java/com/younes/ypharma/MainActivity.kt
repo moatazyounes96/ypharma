@@ -536,6 +536,7 @@ fun AppNav(lang: AppLanguage) {
                         onAlternatives = { nav.navigate("alternatives") },
                         onDose = { nav.navigate("dose") },
                         onSafety = { nav.navigate("interactions") },
+                        onOpenItem = { rn -> nav.navigate("detail/drugs/$rn") },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()
                             nav.navigate("add_reminder?ingredientIds=$ids&drugName=${Uri.encode(drugName)}")

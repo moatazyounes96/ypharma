@@ -318,7 +318,8 @@ fun DetailScreen(
     onRemindMe: (List<Long>?, String) -> Unit = { _, _ -> },
     onAlternatives: () -> Unit = {},
     onDose: () -> Unit = {},
-    onSafety: () -> Unit = {}
+    onSafety: () -> Unit = {},
+    onOpenItem: (Long) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -455,21 +456,58 @@ fun DetailScreen(
                         }
                     }
 
-                    // ===== ACTION TILES =====
+                    // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
+                    var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
+                    var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
+                    var pharm by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
+                    LaunchedEffect(rowNo, p.category) {
+                        alts = CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
+                    }
+                    val availState = when {
+                        p.availChecked == null || p.availChecked <= 0 -> 0
+                        (p.availOk ?: 0) > 0 -> 1
+                        else -> 2
+                    }
+                    val availLabel = when (availState) { 1 -> if (ar) "متوفر" else "Available"; 2 -> if (ar) "غير متوفر" else "Not available"; else -> if (ar) "غير معروف" else "Unknown" }
+                    val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
+                    val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
-                            Triple(YpIcons.SwapArrows, if (ar) "البدائل" else "Alternatives", onAlternatives),
-                            Triple(YpIcons.Tablet, if (ar) "الجرعة" else "Dosage", onDose),
-                            Triple(YpIcons.WarningTriangle, if (ar) "الأمان" else "Safety", onSafety)
-                        ).forEach { (ic, label, act) ->
-                            Column(Modifier.weight(1f).height(92.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
-                                .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = act),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
-                                IconTile(ic, 36.dp, 12.dp, DC.MintTint, DC.MintDark, 20.dp)
-                                Text(label, style = st(13f, FontWeight.SemiBold, DC.Ink), maxLines = 1)
+                            Tile(YpIcons.SwapArrows, if (ar) "البدائل" else "Alternatives",
+                                alts?.let { if (it.isEmpty()) (if (ar) "لا يوجد" else "None") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
+                            Tile(YpIcons.Check, if (ar) "التوفر" else "Availability", availLabel,
+                                when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
+                            Tile(YpIcons.PriceTag, if (ar) "السعر" else "Price", (priceShown ?: "—") + (if (priceSub.isNotEmpty()) " $priceSub" else ""), DC.Ink) { sheet = 2 }
+                        ).forEach { t ->
+                            Column(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
+                                .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = t.act),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
+                                IconTile(t.ic, 34.dp, 11.dp, DC.MintTint, DC.MintDark, 19.dp)
+                                Text(t.label, style = st(13f, FontWeight.SemiBold, DC.Ink), maxLines = 1)
+                                Text(t.sub, style = st(12f, FontWeight.Bold, t.subColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
+                    // "More": the old Dosage and Safety cards, same screens
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DC.Card)
+                        .border(1.dp, DC.Border, RoundedCornerShape(18.dp))) {
+                        Text(if (ar) "المزيد" else "More", style = st(12f, FontWeight.Bold, DC.Muted), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+                        listOf(
+                            Triple(YpIcons.Tablet, if (ar) "الجرعة" else "Dosage", onDose),
+                            Triple(YpIcons.WarningTriangle, if (ar) "الأمان والتفاعلات" else "Safety and interactions", onSafety)
+                        ).forEach { (ic, label, act) ->
+                            Row(Modifier.fillMaxWidth().clickable(onClick = act).padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                YpIcon(ic, null, DC.MintDark, size = 20.dp)
+                                Text(label, style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.weight(1f))
+                                YpIcon(if (ar) YpIcons.ChevronLeft else YpIcons.ChevronRight, null, DC.Muted, size = 18.dp)
+                            }
+                        }
+                    }
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem)
+                    if (sheet == 2) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), ar) { sheet = 0 }
 
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
@@ -897,4 +935,93 @@ internal fun leafletNumber(raw: String): String? {
     val t = raw.trim().replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
     val m = Regex("^([0-9\\u0660-\\u0669]{1,3})\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*\\S").find(t) ?: return null
     return m.groupValues[1].map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }.joinToString("")
+}
+
+
+@Composable
+private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(DC.Card).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+                    Text(if (ar) "إغلاق" else "Close", style = st(13f, FontWeight.SemiBold, DC.MintDark), modifier = Modifier.clickable(onClick = onClose).padding(6.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+                Column(Modifier.verticalScroll(rememberScrollState()), content = content)
+            }
+        }
+    }
+}
+
+private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
+
+@Composable
+private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit) {
+    SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
+        Text(if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest",
+            style = st(12f, FontWeight.Normal, DC.Muted))
+        if (items.isEmpty()) {
+            Text(if (ar) "لا توجد بدائل مؤكدة بنفس المادة الفعالة والتركيز." else "No alternatives with the same active ingredient and strength.",
+                style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
+        }
+        var shownOther = false
+        items.forEach { a ->
+            if (!a.sameForm && !shownOther) {
+                shownOther = true
+                Text(if (ar) "أشكال أخرى" else "Other forms", style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+            }
+            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr) ?: "", style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(egp(a.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                    val (t, c) = when (a.availability) {
+                        "available" -> (if (ar) "متوفر" else "Available") to DC.Green
+                        null -> (if (ar) "التوفر غير معروف" else "Availability unknown") to DC.Muted
+                        else -> (if (ar) "غير متوفر" else "Not available") to Color(0xFFB91C1C)
+                    }
+                    Text(t, style = st(11f, FontWeight.Bold, c))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+        }
+    }
+}
+
+@Composable
+private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>, ar: Boolean, onClose: () -> Unit) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    SheetFrame(if (ar) "تفاصيل السعر في الصيدليات" else "Price by pharmacy", ar, onClose) {
+        if (price != null) Text((if (ar) "السعر: " else "Price: ") + price + " · " + (if (fromScript) (if (ar) "من فحص الصيدليات" else "from pharmacy check") else (if (ar) "من الكتالوج" else "from catalog")),
+            style = st(13f, FontWeight.SemiBold, DC.Ink))
+        Text((if (ar) "التوفر: " else "Availability: ") + avail, style = st(13f, FontWeight.SemiBold, DC.Muted))
+        if (rows.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (ar) "لا توجد بيانات صيدليات لهذا الدواء بعد" else "No pharmacy data for this medicine yet", style = st(15f, FontWeight.Bold, DC.Ink))
+                Text(if (ar) "السعر الظاهر هو سعر الكتالوج ولا نعرف التوفر. نضيف الصيدليات تدريجياً." else "The price shown is the catalog price and availability is unknown. Pharmacies are added gradually.",
+                    style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        rows.forEach { r ->
+            val name = when (r.source.lowercase()) { "chefaa" -> if (ar) "شفا" else "Chefaa"; else -> r.source }
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = st(14f, FontWeight.Bold, DC.Ink))
+                    r.checkedAt?.let { Text((if (ar) "آخر فحص: " else "Checked: ") + it.take(16).replace('T', ' '), style = st(11f, FontWeight.Normal, DC.Muted)) }
+                    r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                        modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                    val (t, c) = when (r.inStock) { true -> (if (ar) "متوفر" else "In stock") to DC.Green; false -> (if (ar) "غير متوفر" else "Out of stock") to Color(0xFFB91C1C); else -> (if (ar) "غير معروف" else "Unknown") to DC.Muted }
+                    Text(t, style = st(11f, FontWeight.Bold, c))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+        }
+        Text(if (ar) "سعر الصيدلية قد يختلف عن السعر الرسمي المسعّر." else "A pharmacy price can differ from the official set price.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
+    }
 }
