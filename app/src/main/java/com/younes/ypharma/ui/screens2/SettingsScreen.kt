@@ -62,6 +62,11 @@ fun SettingsScreen(
     onSelectTab: (String) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var catalogCount by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) {
+        val n = com.younes.ypharma.data.CloudCatalogRepository.fetchCategoryCount("drugs")
+        if (n > 0L) catalogCount = n
+    }
 
     // Theme & Appearance states
     var appStyle by remember { mutableStateOf(if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD) }
@@ -286,7 +291,11 @@ fun SettingsScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = if (arabic) "دليل الأدوية ٢٥,٠٧٠" else "Medicine catalog 25,070",
+                                            text = run {
+                                                val n = catalogCount
+                                                val shown = if (n != null) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(n) else null
+                                                if (arabic) (if (shown != null) "دليل الأدوية $shown" else "دليل الأدوية") else (if (shown != null) "Medicine catalog $shown" else "Medicine catalog")
+                                            },
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (themeMode == ThemeMode.DARK) Color(0xFF94A3B8) else Color(0xFF64748B)
