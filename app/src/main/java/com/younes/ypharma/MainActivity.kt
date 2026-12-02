@@ -200,20 +200,24 @@ fun AppNav(lang: AppLanguage) {
         Box(Modifier.padding(padding)) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
+                    val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
                     SplashScreen2(arabic = lang == AppLanguage.ARABIC)
                     LaunchedEffect(Unit) {
                         delay(2400)
-                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null) "home" else "login") { popUpTo("splash") { inclusive = true } }
+                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)) "home" else "login") { popUpTo("splash") { inclusive = true } }
                     }
                 }
 
                 composable("login") {
+                    val ctxApp = androidx.compose.ui.platform.LocalContext.current
                     LoginScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onLoginSuccess = {
+                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", false).apply()
                             nav.navigate("home") { popUpTo("login") { inclusive = true } }
                         },
                         onContinueAsGuest = {
+                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", true).apply()
                             nav.navigate("home") { popUpTo("login") { inclusive = true } }
                         },
                         onToggleLanguage = {
@@ -236,13 +240,13 @@ fun AppNav(lang: AppLanguage) {
                         onSelectCategory = { cat -> nav.navigate("search?category=$cat") },
                         onTool = { tool ->
                             when (tool) {
-                                "dose" -> nav.navigate("dose") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                "dose" -> nav.navigate("dose_calc") { launchSingleTop = true }
                                 "interact" -> nav.navigate("interactions") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
                                 "offers" -> nav.navigate("home") { launchSingleTop = true }
                                 "alternatives" -> nav.navigate("alternatives")
                                 "storage" -> nav.navigate("storage")
                                 "lasa" -> nav.navigate("lasa")
-                                else -> nav.navigate("dose")
+                                else -> nav.navigate("dose_calc")
                             }
                         },
                         onOpenHit = { hit ->
@@ -264,6 +268,21 @@ fun AppNav(lang: AppLanguage) {
                                     AppLanguage.BOTH -> AppLanguage.ENGLISH
                                 }
                             )
+                        }
+                    )
+                }
+
+                composable("dose_calc") {
+                    com.younes.ypharma.ui.screens2.DoseScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
                         }
                     )
                 }
