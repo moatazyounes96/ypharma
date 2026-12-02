@@ -149,7 +149,7 @@ fun SearchScreen(
                         else YpType.BodyStrong.copy(color = theme.textMain),
                         cursorBrush = SolidColor(theme.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { com.younes.ypharma.Recents.pushQuery(text); doSearch() }),
+                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -361,8 +361,12 @@ fun SearchScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 YpHonestStateCard(
-                                    title = if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog",
-                                    message = if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
+                                    title = if (text.trim().length >= 2 || selectedCategory != null) (if (isArabicView) "لا توجد نتائج" else "No results found")
+                                        else if (text.trim().length == 1) (if (isArabicView) "اكتب حرفين على الأقل" else "Type at least 2 letters")
+                                        else (if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog"),
+                                    message = if (text.trim().length >= 2 || selectedCategory != null) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
+                                        else if (text.trim().length == 1) (if (isArabicView) "البحث يبدأ من حرفين." else "Search starts from 2 letters.")
+                                        else if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
                                     else "Type medicine name or active substance above to browse registered drugs.",
                                     arabic = isArabicView,
                                     icon = YpIcons.Search
@@ -441,7 +445,7 @@ fun SearchScreen(
                                             packSize = null,
                                             form = form,
                                             route = route,
-                                            price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() },
+                                            price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() }?.let { raw -> raw.toDoubleOrNull()?.let { v -> if (v % 1.0 == 0.0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(v.toLong()) else java.text.NumberFormat.getNumberInstance(java.util.Locale.US).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(v) } ?: raw },
                                             arabicView = isArabicView,
                                             onClick = {
                                                 com.younes.ypharma.Recents.pushQuery(text)
