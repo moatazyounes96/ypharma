@@ -731,6 +731,63 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
     }
 }
 
+private data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
+
+/** Colours of the rating card, from Moa's "Ratings Card" design (light), with dark-theme equivalents. */
+private object RC {
+    val dark get() = AppThemeState.isDark
+    val Ink get() = if (dark) Color(0xFFF5F6F8) else Color(0xFF14284B)
+    val Muted get() = if (dark) Color(0xFF9AA3B5) else Color(0xFF4F5F7A)
+    val Body get() = if (dark) Color(0xFFD5DAE4) else Color(0xFF2A3B5C)
+    val Rule get() = if (dark) Color(0xFF23262D) else Color(0xFFE3E9F2)
+    val Fill get() = if (dark) Color(0xFF9FB4E0) else Color(0xFF14284B)
+    val StarOn = Color(0xFFF2A21B)
+    val StarOff get() = if (dark) Color(0xFF3A4150) else Color(0xFFC9D2E0)
+    val Avatar get() = if (dark) Color(0xFF1B2A44) else Color(0xFFDCE7F5)
+    val Dash get() = if (dark) Color(0xFF6B7488) else Color(0xFF94A0B8)
+    val BtnOffBg get() = if (dark) Color(0xFF1B1D23) else Color(0xFFE3E9F2)
+    val BtnOffText get() = if (dark) Color(0xFF7C879A) else Color(0xFF5B6B85)
+    val BtnOnBg get() = if (dark) Color(0xFFE8EEFB) else Color(0xFF14284B)
+    val BtnOnText get() = if (dark) Color(0xFF14284B) else Color.White
+    val Field get() = if (dark) Color(0xFF14161B) else Color.White
+    val FieldBorder get() = if (dark) Color(0xFF2B2F38) else Color(0xFFC5D0E0)
+    val Placeholder get() = if (dark) Color(0xFF7C879A) else Color(0xFF8A96AB)
+}
+
+private val StarPathData = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.2 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"
+
+@Composable
+private fun RStar(size: Dp, color: Color) {
+    val path = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(StarPathData).toPath() }
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.width / 24f
+        androidx.compose.ui.graphics.drawscope.withTransform({ scale(k, k, androidx.compose.ui.geometry.Offset.Zero) }) { drawPath(path, color) }
+    }
+}
+
+private fun relTime(ms: Long?, ar: Boolean): String {
+    if (ms == null) return ""
+    val m = (System.currentTimeMillis() - ms).coerceAtLeast(0) / 60000
+    val h = m / 60; val d = h / 24; val w = d / 7; val mo = d / 30; val y = d / 365
+    return if (ar) when {
+        m < 1 -> "الآن"
+        m < 60 -> "منذ $m دقيقة"
+        h < 24 -> "منذ $h ساعة"
+        d < 7 -> if (d == 1L) "منذ يوم" else if (d == 2L) "منذ يومين" else "منذ $d أيام"
+        d < 30 -> if (w == 1L) "منذ أسبوع" else if (w == 2L) "منذ أسبوعين" else "منذ $w أسابيع"
+        d < 365 -> if (mo == 1L) "منذ شهر" else if (mo == 2L) "منذ شهرين" else "منذ $mo أشهر"
+        else -> if (y == 1L) "منذ سنة" else if (y == 2L) "منذ سنتين" else "منذ $y سنوات"
+    } else when {
+        m < 1 -> "just now"
+        m < 60 -> "$m min ago"
+        h < 24 -> "$h h ago"
+        d < 7 -> "$d day${if (d == 1L) "" else "s"} ago"
+        d < 30 -> "$w week${if (w == 1L) "" else "s"} ago"
+        d < 365 -> "$mo month${if (mo == 1L) "" else "s"} ago"
+        else -> "$y year${if (y == 1L) "" else "s"} ago"
+    }
+}
+
 @Composable
 private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
     val scope = rememberCoroutineScope()
@@ -741,7 +798,10 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
     var count by remember { mutableStateOf(0) }
     var avg by remember { mutableStateOf<Double?>(null) }
     var myRating by remember { mutableStateOf(0) }
-    var comments by remember { mutableStateOf<List<Triple<Int, String, String>>>(emptyList()) }
+    var comments by remember { mutableStateOf<List<RatingComment>>(emptyList()) }
+    var dist by remember { mutableStateOf(listOf(0, 0, 0, 0, 0)) }
+    var pick by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
@@ -765,64 +825,107 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
         }
         if (r.ok) {
             myRating = r.data?.optInt("my_rating", 0) ?: 0
+            if (pick == 0) pick = myRating
+            val dj = r.data?.optJSONObject("distribution")
+            dist = (1..5).map { dj?.optInt(it.toString(), 0) ?: 0 }
             val arr = r.data?.optJSONArray("comments")
             comments = if (arr == null) emptyList() else (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                Triple(o.optInt("rating"), o.optString("body"), o.optString("status"))
+                RatingComment(o.optInt("rating"), o.optString("body"), o.optString("status"), o.optBoolean("mine", false),
+                    o.optString("first_name"),
+                    runCatching { java.time.OffsetDateTime.parse(o.optString("created_at")).toInstant().toEpochMilli() }.getOrNull())
             }
             msg = null
         } else msg = errText(r.error)
     }
-    SectionTitle(if (ar) "تقييم المعلومات المذكورة للدواء" else "RATING OF THE INFORMATION STATED FOR THE DRUG", 24.dp)
-    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
-                else (if (ar) "المتوسط ${"%.1f".format(avg ?: 0.0)} من 5 (${count} تقييم)" else "${"%.1f".format(avg ?: 0.0)} / 5 (${count} ratings)"),
-                style = st(14f, FontWeight.SemiBold, DC.Ink)
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (n in 1..5) Text(
-                    "★", fontSize = 32.sp, color = if (n <= myRating) DC.Mint else DC.Muted,
-                    modifier = Modifier.clickable {
-                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
-                        scope.launch {
-                            val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, n)
-                            if (r.ok) {
-                                val oldAvg = avg ?: 0.0; val oldCount = count
-                                if (myRating == 0) { avg = (oldAvg * oldCount + n) / (oldCount + 1); count = oldCount + 1 }
-                                else if (oldCount > 0) { avg = (oldAvg * oldCount - myRating + n) / oldCount }
-                                myRating = n; msg = null; reload++
-                            } else msg = errText(r.error)
+    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text(if (ar) "التقييمات والآراء" else "Rating & reviews", style = st(18f, FontWeight.SemiBold, RC.Ink))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.widthIn(min = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (count == 0 || avg == null) Box(Modifier.padding(vertical = 22.dp).size(width = 16.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(RC.Dash))
+                    else Text(String.format(java.util.Locale.US, "%.1f", avg), style = st(52f, FontWeight.Bold, RC.Ink, 0f, 54f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val filled = if (count == 0) 0 else Math.round(avg ?: 0.0).toInt()
+                        for (n in 1..5) RStar(16.dp, if (n <= filled) RC.StarOn else RC.StarOff)
+                    }
+                    Text(if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet") else (if (ar) "$count تقييم" else "$count ratings"),
+                        style = st(13f, FontWeight.Normal, RC.Muted))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val total = maxOf(1, dist.sum())
+                    for (n in 5 downTo 1) {
+                        val c = dist[n - 1]
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("$n", style = st(12f, FontWeight.Normal, RC.Muted), modifier = Modifier.width(8.dp))
+                            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(RC.Rule)) {
+                                if (c > 0) Box(Modifier.fillMaxWidth(c.toFloat() / total).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(RC.Fill))
+                            }
+                            Text("$c", style = st(12f, FontWeight.Normal, RC.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), modifier = Modifier.width(20.dp))
                         }
                     }
-                )
-            }
-            Text(if (ar) "اضغط على نجمة لتقييم المعلومات" else "Tap a star to rate the information", style = st(12f, FontWeight.Normal, DC.Muted))
-        }
-    }
-    SectionTitle(if (ar) "تعليقات على تقييم المعلومات" else "INFORMATION RATING COMMENTS", 24.dp)
-    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (comments.isEmpty()) Text(if (ar) "لا توجد تعليقات على التقييم بعد" else "No rating comments yet", style = st(13f, FontWeight.Normal, DC.Muted))
-            comments.forEach { (rating, body, status) ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("★ $rating / 5", style = st(12f, FontWeight.Bold, DC.MintDark))
-                    Text(body, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 20f))
-                    if (status == "pending") Text(if (ar) "قيد المراجعة" else "Pending review", style = st(12f, FontWeight.Normal, DC.Muted))
                 }
             }
-            OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 2,
-                placeholder = { Text(if (ar) "اكتب تعليقك على الدواء" else "Write a comment about this drug") })
-            Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DC.Mint, contentColor = DC.Navy), onClick = {
-                val t = text.trim()
-                if (myRating == 0) { msg = if (ar) "قيّم المعلومات أولاً لإضافة تعليق" else "Rate the information first to add a comment"; return@Button }
-                if (t.isEmpty()) return@Button
-                scope.launch {
-                    val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, myRating, t)
-                    if (r.ok) { text = ""; msg = null; reload++ } else msg = errText(r.error)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(RC.Rule))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (count == 0) (if (ar) "كن أول من يقيّم هذه المعلومات" else "Be the first to rate this information")
+                    else (if (ar) "ما مدى دقة هذه المعلومات؟" else "How accurate is this information?"),
+                    style = st(15f, FontWeight.Medium, RC.Ink))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (n in 1..5) Box(Modifier.size(44.dp).clip(CircleShape).clickable {
+                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
+                        pick = n
+                    }, contentAlignment = Alignment.Center) { RStar(32.dp, if (n <= pick) RC.StarOn else RC.StarOff) }
                 }
-            }, enabled = myRating > 0) { Text(if (ar) "إضافة تعليق مع التقييم (اختياري)" else "Add a comment with your rating (optional)") }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (ar) "أضف تعليقًا (اختياري)" else "Add a comment (optional)", style = st(13f, FontWeight.Normal, RC.Muted))
+                androidx.compose.material3.OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp), minLines = 3,
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = st(15f, FontWeight.Normal, RC.Ink),
+                    placeholder = { Text(if (ar) "اكتب تعليقك على الدواء" else "Write a comment about this drug", style = st(15f, FontWeight.Normal, RC.Placeholder)) },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = RC.Field, unfocusedContainerColor = RC.Field,
+                        focusedBorderColor = RC.Ink, unfocusedBorderColor = RC.FieldBorder, cursorColor = RC.Ink))
+                val on = pick > 0 && !busy
+                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(if (on) RC.BtnOnBg else RC.BtnOffBg)
+                    .clickable(enabled = on) {
+                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
+                        scope.launch {
+                            busy = true
+                            val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, pick, text.trim().ifEmpty { null })
+                            busy = false
+                            if (r.ok) { myRating = pick; text = ""; msg = null; reload++ } else msg = errText(r.error)
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                    Text(if (ar) "إرسال" else "Submit", style = st(16f, FontWeight.SemiBold, if (on) RC.BtnOnText else RC.BtnOffText))
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(RC.Rule))
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (comments.isEmpty()) Text(if (ar) "لا توجد تعليقات بعد" else "No comments yet", style = st(14f, FontWeight.Normal, RC.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), modifier = Modifier.fillMaxWidth())
+                else {
+                    Row { Text(if (ar) "التعليقات" else "Comments", style = st(15f, FontWeight.Medium, RC.Ink)); Text("  ·  ${comments.size}", style = st(15f, FontWeight.Normal, RC.Muted)) }
+                    comments.forEach { c ->
+                        val nm = c.name.ifBlank { if (ar) "مستخدم" else "User" }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(36.dp).clip(CircleShape).background(RC.Avatar), contentAlignment = Alignment.Center) {
+                                Text(nm.take(1).uppercase(), style = st(14f, FontWeight.SemiBold, RC.Ink))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                                    Text(nm, style = st(14f, FontWeight.Medium, RC.Ink))
+                                    Text(relTime(c.whenMs, ar), style = st(12f, FontWeight.Normal, RC.Muted))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) { for (n in 1..5) RStar(12.dp, if (n <= c.rating) RC.StarOn else RC.StarOff) }
+                                Text(c.body, style = st(14f, FontWeight.Normal, RC.Body, 0f, 20f))
+                                if (c.status == "pending") Text(if (ar) "قيد المراجعة" else "Pending review", style = st(12f, FontWeight.Normal, RC.Muted))
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
