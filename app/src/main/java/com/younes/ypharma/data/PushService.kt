@@ -40,7 +40,10 @@ class PushService : FirebaseMessagingService() {
     private fun showAdminNotification(title: String, body: String, openTarget: String? = null) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ADMIN, "ypharma", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL_ADMIN, "ypharma", NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true)
+                lockscreenVisibility = androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC
+            }
         )
         val open = PendingIntent.getActivity(
             this, 0,
@@ -54,12 +57,15 @@ class PushService : FirebaseMessagingService() {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(open)
             .build()
         nm.notify((System.currentTimeMillis() % 100000).toInt(), n)
     }
 
     companion object {
-        const val CHANNEL_ADMIN = "channel_admin"
+        const val CHANNEL_ADMIN = "ypharma_push_v2"
     }
 }

@@ -84,7 +84,18 @@ object NotificationHelper {
                 description = context.getString(R.string.channel_summary_desc)
             }
 
-            manager.createNotificationChannels(listOf(dosesChannel, refillChannel, summaryChannel))
+            // Admin / new-version pushes: loud, shown on the lock screen (id is new so older settings do not stick).
+            val pushChannel = NotificationChannel(
+                com.younes.ypharma.data.PushService.CHANNEL_ADMIN,
+                "ypharma",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                enableVibration(true)
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+            }
+            manager.createNotificationChannels(listOf(dosesChannel, refillChannel, summaryChannel, pushChannel))
         }
     }
 
