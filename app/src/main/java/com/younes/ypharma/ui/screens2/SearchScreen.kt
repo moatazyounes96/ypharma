@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +63,7 @@ fun SearchScreen(
     var isArabicView by remember { mutableStateOf(arabic) }
     var text by remember { mutableStateOf(initialQuery) }
     var selectedFilter by remember { mutableStateOf("All") }
-    var selectedCategory by remember { mutableStateOf<String?>(initialCategory ?: "drugs") }
+    var selectedCategory by remember { mutableStateOf<String?>(initialCategory) }
 
     var searchState by remember { mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Success(emptyList())) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
@@ -89,7 +90,8 @@ fun SearchScreen(
                 "pesticides", "disinfectants" -> "biocides"
                 else -> selectedCategory
             }
-            searchState = CloudCatalogRepository.search(q, category = mappedCat)
+            searchState = if (mappedCat == null && q.length >= 2) CloudCatalogRepository.searchAll(q)
+            else CloudCatalogRepository.search(q, category = mappedCat)
         }
     }
 
@@ -198,11 +200,31 @@ fun SearchScreen(
             ) {
                 val catList = listOf(
                     CatItem("drugs", "أدوية بشرية", "Human Medicines", YpIcons.HumanMedicines),
+                    CatItem("supplement", "مكملات", "Supplements", YpIcons.SyrupBottle),
+                    CatItem("herbal", "أعشاب", "Herbal", YpIcons.FormPowder),
+                    CatItem("device", "أجهزة", "Devices", YpIcons.Package),
                     CatItem("biological", "مستحضرات حيوية", "Biologicals", YpIcons.Biological),
                     CatItem("cosmetics", "مستحضرات تجميل", "Cosmetics", YpIcons.Cosmetics),
                     CatItem("pesticides", "مبيدات", "Pesticides", YpIcons.Pesticides),
                     CatItem("disinfectants", "مطهرات", "Disinfectants", YpIcons.Disinfectant)
                 )
+
+                run {
+                    val allSelected = selectedCategory == null
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(YpRadius.Pill))
+                            .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .clickable { selectedCategory = null; doSearch() }
+                            .padding(horizontal = YpSpace.S12, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (isArabicView) "الكل" else "All",
+                            style = if (isArabicView) YpType.Caption.ar().copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                            else YpType.Caption.copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
 
                 catList.forEach { (catId, arLabel, enLabel, icon) ->
                     val isSelected = selectedCategory == catId
@@ -352,7 +374,7 @@ fun SearchScreen(
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
-                                items(hits, key = { it.id }) { item ->
+                                itemsIndexed(hits, key = { _, h -> h.id }) { idx, item ->
                                     // Parse fields cleanly for the reference card layout
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
                                     // Substance names come from packages.active_ingredient_* (enriched); the older
@@ -391,23 +413,43 @@ fun SearchScreen(
                                         subtitleParts.getOrNull(1)?.let { cleanLeafletLine(it) }
                                     }
 
-                                    YpMedicineCard(
-                                        tradeNameEn = item.tradeNameEn,
-                                        tradeNameAr = if (isArabicView) arName else null,
-                                        category = item.category,
-                                        manufacturer = null,
-                                        activeIngredient = activeIng,
-                                        strength = strengthStr,
-                                        packSize = null,
-                                        form = form,
-                                        route = route,
-                                        price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() },
-                                        arabicView = isArabicView,
-                                        onClick = {
-                                            com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
-                                            onOpenDetail(item.category, item.rowNo, item.sourceDb)
+                                    val catStyle = com.younes.ypharma.ui.components.CategoryStyles.of(item.category)
+                                    Column {
+                                        if (idx == 0 || hits[idx - 1].category != item.category) {
+                                            Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp, top = if (idx == 0) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Box(Modifier.size(10.dp).clip(CircleShape).background(catStyle.strong))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    text = if (isArabicView) catStyle.labelAr else catStyle.labelEn,
+                                                    style = if (isArabicView) YpType.Caption.ar().copy(color = catStyle.strong, fontWeight = FontWeight.Bold)
+                                                    else YpType.Caption.copy(color = catStyle.strong, fontWeight = FontWeight.Bold)
+                                                )
+                                            }
                                         }
-                                    )
+                                        Box(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                                                .background(if (theme.isDark) catStyle.strong.copy(alpha = 0.20f) else catStyle.tint)
+                                                .padding(6.dp)
+                                        ) {
+                                        YpMedicineCard(
+                                            tradeNameEn = item.tradeNameEn,
+                                            tradeNameAr = if (isArabicView) arName else null,
+                                            category = item.category,
+                                            manufacturer = null,
+                                            activeIngredient = activeIng,
+                                            strength = strengthStr,
+                                            packSize = null,
+                                            form = form,
+                                            route = route,
+                                            price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() },
+                                            arabicView = isArabicView,
+                                            onClick = {
+                                                com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
+                                                onOpenDetail(item.category, item.rowNo, item.sourceDb)
+                                            }
+                                        )
+                                        }
+                                    }
                                 }
                             }
                         }

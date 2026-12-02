@@ -207,10 +207,17 @@ fun YpMedicineCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Icon and colour follow the dosage form (Moa-approved palette). No form match on a non-drug
+            // product keeps the category icon in the old gold tile.
+            val formKind = DosageForms.kindOf(form)
+            val fStyle = if (formKind != null || category.isNullOrBlank() || category.equals("drugs", true)) FormStyles.of(formKind) else null
+            val tileBg = if (fStyle == null) avatarBg else if (dk) fStyle.color.copy(alpha = 0.22f) else fStyle.tint
+            val tileRing = if (fStyle == null) avatarRing else if (dk) fStyle.color.copy(alpha = 0.45f) else fStyle.border
+            val tileTint = if (fStyle == null) avatarTint else if (dk) androidx.compose.ui.graphics.lerp(fStyle.color, Color.White, 0.45f) else fStyle.color
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(avatarBg).border(1.dp, avatarRing, RoundedCornerShape(16.dp)),
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tileBg).border(1.dp, tileRing, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
-            ) { YpIcon(visual.icon, contentDescription = null, tint = avatarTint, size = 28.dp) }
+            ) { YpIcon(fStyle?.icon ?: visual.icon, contentDescription = null, tint = tileTint, size = 28.dp) }
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val primaryName = if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else (tradeNameAr ?: tradeNameEn)

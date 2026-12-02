@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** One dosage form: full names (never abbreviated on screen) and its icon. */
@@ -115,5 +116,50 @@ object DosageForms {
         if (en == null && ar == null) return null
         return if (arabic) ar ?: kindOf(en)?.ar
         else en?.let { expandEn(it) } ?: kindOf(ar)?.en
+    }
+}
+
+
+/** Icon colour per dosage-form family (Moa approved the 10-family palette). Tint = same hue at 14% on white. */
+data class FormStyle(val icon: ImageVector, val color: Color, val tint: Color, val border: Color)
+
+object FormStyles {
+    private fun hue(rgb: Long) = Color(0xFF000000 or rgb)
+    private fun mix(c: Color, a: Float) = Color(
+        red = c.red * a + (1f - a), green = c.green * a + (1f - a), blue = c.blue * a + (1f - a), alpha = 1f)
+    private fun style(icon: ImageVector, rgb: Long): FormStyle {
+        val c = hue(rgb); return FormStyle(icon, c, mix(c, 0.14f), mix(c, 0.35f))
+    }
+    fun of(kind: FormKind?): FormStyle { val k = kind ?: FormKind.TABLET; return when (k) {
+        FormKind.TABLET, FormKind.FC_TABLET, FormKind.CHEWABLE, FormKind.ODT, FormKind.EXTENDED -> style(k.icon, 0x0C915B)
+        FormKind.CAPSULE -> style(k.icon, 0x0E8E9B)
+        FormKind.SYRUP, FormKind.SUSPENSION, FormKind.SOLUTION -> style(k.icon, 0xB87400)
+        FormKind.DROPS -> style(k.icon, 0x2F6FEB)
+        FormKind.AMPOULE, FormKind.INJECTION -> style(k.icon, 0x6D4AE8)
+        FormKind.OINTMENT, FormKind.CREAM, FormKind.GEL, FormKind.LOTION -> style(k.icon, 0xE5532D)
+        FormKind.INHALER -> style(k.icon, 0xA21CAF)
+        FormKind.SUPPOSITORY -> style(k.icon, 0xDB2777)
+        FormKind.POWDER -> style(k.icon, 0x5F8A00)
+        FormKind.PATCH -> style(k.icon, 0x475569)
+    } }
+    /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the tablet style. */
+    fun forText(text: String?): FormStyle = of(DosageForms.kindOf(text))
+}
+
+
+/** Search result section colours: one distinct hue per catalog category (Moa approved the v2 palette). */
+data class CategoryStyle(val labelAr: String, val labelEn: String, val strong: Color, val tint: Color)
+
+object CategoryStyles {
+    private fun c(rgb: Long) = Color(0xFF000000 or rgb)
+    fun of(category: String?): CategoryStyle = when (category?.lowercase()) {
+        "drugs" -> CategoryStyle("أدوية بشرية", "Human medicines", c(0x0C915B), c(0xE3F6EC))
+        "supplement" -> CategoryStyle("مكملات", "Supplements", c(0xA16207), c(0xFFF1BF))
+        "herbal" -> CategoryStyle("أعشاب", "Herbal", c(0x5F7A00), c(0xEAF3CC))
+        "cosmetics" -> CategoryStyle("مستحضرات تجميل", "Cosmetics", c(0xC71F78), c(0xFCE4F0))
+        "biocides" -> CategoryStyle("مبيدات ومطهرات", "Pesticides and disinfectants", c(0xD2480F), c(0xFFE5D9))
+        "biological" -> CategoryStyle("مستحضرات حيوية", "Biologicals", c(0x6D4AE8), c(0xEDE7FE))
+        "device" -> CategoryStyle("أجهزة", "Devices", c(0x2F6FEB), c(0xDFEBFD))
+        else -> CategoryStyle(category ?: "", category ?: "", c(0x475569), c(0xEDEFF3))
     }
 }

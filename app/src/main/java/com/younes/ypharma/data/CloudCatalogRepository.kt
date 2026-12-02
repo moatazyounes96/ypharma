@@ -4,6 +4,8 @@ import com.younes.ypharma.BuildConfig
 import com.younes.ypharma.security.AntiScrapingGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -136,7 +138,16 @@ object CloudCatalogRepository {
         if (guardCheck.isFailure) {
             return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
         }
+        searchCore(query, category, safeLimit, offset)
+    }
 
+    /** The search itself, without the rate guard (the guard is applied once per user search by the callers). */
+    private suspend fun searchCore(
+        query: String,
+        category: String?,
+        safeLimit: Int,
+        offset: Int
+    ): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 2 && category.isNullOrBlank()) {
             return@withContext Resource.Success(emptyList())
@@ -209,6 +220,31 @@ object CloudCatalogRepository {
             .sortedWith(compareBy({ if (q.isEmpty()) 0 else score(it.tradeNameEn) }, { if (q.isEmpty()) 0 else it.tradeNameEn.length }))
             .take(safeLimit)
         Resource.Success(rankByAvailability(withPriceFinal(SearchDedupe.group(withShortForms(combined)))))
+    }
+
+    private val allCategories = listOf("drugs", "supplement", "herbal", "cosmetics", "biocides", "biological", "device")
+
+    /**
+     * Home search across every category (Moa, msg 47582874): one small query per category in parallel, so a big
+     * category (cosmetics) cannot crowd out a small one. Order: drugs first, then the other categories by number
+     * of matches. Availability ranking happens inside each category's own search (only drugs have availability).
+     * Grouping to one card per product is per category already (its key includes the category).
+     */
+    suspend fun searchAll(query: String, perCategory: Int = 8): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
+        val guardCheck = AntiScrapingGuard.validateRequest(perCategory)
+        if (guardCheck.isFailure) {
+            return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
+        }
+        val results = coroutineScope {
+            allCategories.map { cat -> async { cat to searchCore(query, cat, perCategory, 0) } }.awaitAll()
+        }
+        val ok = results.mapNotNull { (cat, r) -> (r as? Resource.Success)?.let { cat to it.data } }
+        if (ok.isEmpty()) {
+            val firstError = results.firstNotNullOfOrNull { it.second as? Resource.Error }
+            return@withContext firstError ?: Resource.Success(emptyList())
+        }
+        val ordered = ok.sortedWith(compareBy({ if (it.first == "drugs") 0 else 1 }, { -it.second.size }))
+        Resource.Success(ordered.flatMap { it.second })
     }
 
     /** One batched read per shard and category of packages.dosage_form_short_*; rows keep null when it is empty. */

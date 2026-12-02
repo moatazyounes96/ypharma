@@ -217,8 +217,15 @@ internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, St
     val arNames = splitIngredients(p.activeIngredientAr)
     val names = (if (ar) arNames.ifEmpty { enNames } else enNames.ifEmpty { arNames })
     if (names.isEmpty()) return emptyList()
-    val doses = strengthParts(p)
-    val loc = { d: String -> if (ar) localizeDose(d) else d }
+    var doses = strengthParts(p)
+    // A leading volume token ("1 ml + 30 mg + 60 mg + 100 mg") is the pack/ampoule volume, not a strength:
+    // when it makes the counts off by exactly one, drop it and show the doses per that volume.
+    var perVol: String? = null
+    val volRe = Regex("(?i)^(\\d+(?:\\.\\d+)?)\\s*(ml|l)$")
+    if (enNames.size >= 2 && doses.size == enNames.size + 1 && volRe.matches(doses[0].trim())) {
+        perVol = doses[0].trim(); doses = doses.drop(1)
+    }
+    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar) localizeDose(x) else x } }
     return when {
         // One ingredient: the whole strength belongs to it.
         names.size == 1 -> listOf(names[0] to doses.takeIf { it.isNotEmpty() }?.joinToString(" + ") { loc(it) })
@@ -384,10 +391,11 @@ fun DetailScreen(
                                 "biological" -> "BIOLOGICAL" to "منتج حيوي"
                                 else -> pkg.category.uppercase() to pkg.category
                             }
-                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(DC.Mint.copy(alpha = 0.18f)).padding(horizontal = 12.dp),
+                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(com.younes.ypharma.ui.components.FormStyles.forText(facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                YpIcon(YpIcons.Pill, null, DC.Mint, size = 14.dp)
-                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, DC.Mint, if (ar) 0f else 1f))
+                                val fsChip = com.younes.ypharma.ui.components.FormStyles.forText(facts?.form)
+                                YpIcon(fsChip.icon, null, fsChip.color, size = 14.dp)
+                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, fsChip.color, if (ar) 0f else 1f))
                             }
                             val fr = listOfNotNull(facts.form, facts.route).joinToString(" · ")
                             if (fr.isNotBlank()) {
@@ -545,7 +553,8 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
         if (f.priceNum != null) Spacer(Modifier.height(18.dp))
         // ---- capsule tile + one-line name + subtitle ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            IconTile(YpIcons.Pill, 52.dp, 18.dp, DC.Cream, DC.GoldIcon, 28.dp)
+            val fsTile = com.younes.ypharma.ui.components.FormStyles.forText(f.form)
+            IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
@@ -608,11 +617,12 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
 
         // ---- route + dosage form tiles (only those that have data) ----
         data class TileSpec(val icon: ImageVector, val label: String, val value: String, val bg: Color, val tint: Color)
+        val formStyle = com.younes.ypharma.ui.components.FormStyles.forText(f.form)
         val tiles = listOfNotNull(
             f.route?.let { TileSpec(DosageFormVisualizer.routeIcon(it), if (ar) "طريقة التناول" else "Route", it, DC.Peri, DC.PeriTint) },
             f.form?.let {
-                TileSpec(com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.icon ?: YpIcons.Pill,
-                    if (ar) "الشكل الدوائي" else "Dosage form", it, DC.Cream, DC.GoldIcon)
+                TileSpec(formStyle.icon,
+                    if (ar) "الشكل الدوائي" else "Dosage form", it, formStyle.tint, formStyle.color)
             }
         )
         if (tiles.isNotEmpty()) {
