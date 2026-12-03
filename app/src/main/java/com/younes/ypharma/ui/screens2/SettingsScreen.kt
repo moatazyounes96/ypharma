@@ -58,6 +58,7 @@ fun SettingsScreen(
     onOpenVerification: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
+    onOpenPolicy: (String) -> Unit = {},
     onOpenBlocked: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onSignOut: () -> Unit = {},
@@ -704,6 +705,37 @@ fun SettingsScreen(
                                 fontSize = 13.sp
                             )
                             com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
+                        }
+                    }
+                }
+
+                // 11. POLICIES: community standards, privacy, disclaimer
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = if (arabic) "المعايير والخصوصية" else "STANDARDS & PRIVACY",
+                            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                            color = YpColor.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        listOf(
+                            "community" to (if (arabic) "معايير المجتمع" else "Community standards"),
+                            "privacy" to (if (arabic) "سياسة الخصوصية" else "Privacy policy"),
+                            "disclaimer" to (if (arabic) "إخلاء المسؤولية" else "Disclaimer")
+                        ).forEach { (key, label) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenPolicy(key) }.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, fontSize = 13.sp, color = YpColor.Navy, fontWeight = FontWeight.Medium)
+                                com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 16.dp, YpColor.TextMuted)
+                            }
                         }
                     }
                 }
