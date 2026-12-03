@@ -134,7 +134,7 @@ fun YpLanguagePill(enActive: Boolean, onClick: () -> Unit, modifier: Modifier = 
 /** SearchField home variant: h54 r16 white + scan button 54x54 r16 mint. */
 @Composable
 fun YpSearchFieldHome(value: String, placeholder: String, onValueChange: (String) -> Unit,
-                      onScan: () -> Unit = {}, modifier: Modifier = Modifier, onActivate: () -> Unit = {}) {
+                      modifier: Modifier = Modifier, onActivate: () -> Unit = {}) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Row(
         modifier
