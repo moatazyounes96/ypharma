@@ -397,13 +397,13 @@ fun TalkWordmark(letterColor: Color, height: Dp) {
     Canvas(modifier = Modifier.height(height).width(height * 2.377f)) {
         val s = size.height / 228f
         TALK_LETTER_PATHS.forEach { d ->
-            val p = androidx.compose.ui.graphics.PathParser().parsePathString(d).toPath()
+            val p = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
             val m = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
             p.transform(m)
             p.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
             drawPath(p, color = letterColor)
         }
-        val kp = androidx.compose.ui.graphics.PathParser().parsePathString(TALK_K_CHEVRON).toPath()
+        val kp = androidx.compose.ui.graphics.vector.PathParser().parsePathString(TALK_K_CHEVRON).toPath()
         val km = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
         kp.transform(km)
         drawPath(
