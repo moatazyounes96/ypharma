@@ -108,7 +108,7 @@ fun UserProfileScreen(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
-                        if (verified) YpGlyph(YpIcons.Check, 13.dp, theme.accent)
+                        if (verified) com.younes.ypharma.ui.components.VerifiedBadge(13.dp)
                     }
                     if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
                 }
@@ -281,4 +281,3 @@ private fun StatCell(label: String, value: String, theme: com.younes.ypharma.ui.
         Text(label, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
     }
 }
-
