@@ -150,9 +150,10 @@ fun UserProfileScreen(
                                             .background(Brush.linearGradient(listOf(Color(0xFFE7F6F0), Color(0xFFCCEFE3)))),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            name.replace(Regex("^(Dr\\.|د\\.)\\s*"), "").take(1).uppercase(),
-                                            color = Color(0xFF168A62), fontWeight = FontWeight.ExtraBold, fontSize = 34.sp
+                                        com.younes.ypharma.ui.components.RoleAvatar(
+                                            role = role,
+                                            seed = name,
+                                            size = 88.dp
                                         )
                                     }
                                 }
