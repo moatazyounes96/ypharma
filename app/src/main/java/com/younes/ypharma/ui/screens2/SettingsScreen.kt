@@ -459,6 +459,75 @@ fun SettingsScreen(
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
                         )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // Invite code redemption (server-side plan on the account; codes come from the admin panel).
+                        var inviteCode by remember { mutableStateOf("") }
+                        var redeemMsg by remember { mutableStateOf<String?>(null) }
+                        var redeemOk by remember { mutableStateOf(false) }
+                        var redeemBusy by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { com.younes.ypharma.data.TierServer.refresh() }
+                        Text(
+                            text = if (arabic) "عندك كود دعوة؟" else "Have an invite code?",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = YpColor.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = inviteCode,
+                                onValueChange = { inviteCode = it.uppercase(); redeemMsg = null },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                enabled = !redeemBusy,
+                                placeholder = { Text("PRO-XXXX-XXXX", fontSize = 12.sp, color = YpColor.TextMuted) },
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    redeemBusy = true; redeemMsg = null
+                                    com.younes.ypharma.data.TierServer.redeem(inviteCode.trim()) { res ->
+                                        redeemBusy = false
+                                        if (res.ok) {
+                                            redeemOk = true
+                                            inviteCode = ""
+                                            val t = res.tier
+                                            val name = if (t == null) "" else (if (arabic) t.nameAr else t.nameEn)
+                                            val limit = t?.dailyLimit ?: 0
+                                            val until = com.younes.ypharma.data.TierServer.fmtPlanDate(res.expiresAtIso, arabic)
+                                            redeemMsg = if (arabic)
+                                                "تم تفعيل الباقة: " + name + (if (limit > 0) " · " + limit + " بحث يوميا" else "") + (if (until.isNotEmpty()) " حتى " + until else "")
+                                            else
+                                                "Plan activated: " + name + (if (limit > 0) " · " + limit + " searches daily" else "") + (if (until.isNotEmpty()) " until " + until else "")
+                                        } else {
+                                            redeemOk = false
+                                            redeemMsg = when (res.error) {
+                                                "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
+                                                "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
+                                                "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول تاني بعد شوية." else "Too many attempts. Try again later."
+                                                "NETWORK" -> if (arabic) "مفيش اتصال بالإنترنت. حاول تاني." else "No connection. Try again."
+                                                else -> if (arabic) "الكود غير صحيح. تأكد من الكتابة وحاول تاني." else "Wrong code. Check it and try again."
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !redeemBusy && inviteCode.trim().length >= 4
+                            ) {
+                                Text(if (redeemBusy) "..." else (if (arabic) "تفعيل" else "Redeem"), fontSize = 13.sp)
+                            }
+                        }
+                        redeemMsg?.let { msg ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = msg,
+                                fontSize = 12.sp,
+                                color = if (redeemOk) YpColor.MintDark else Color(0xFFB3261E)
+                            )
+                        }
                     }
                 }
 
