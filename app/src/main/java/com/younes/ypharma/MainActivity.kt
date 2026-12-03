@@ -182,6 +182,8 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.BuildConfig.VERSION_NAME
                 )
             } catch (_: Throwable) { }
+            // Server notifications (e.g. new version) render in the app's current language.
+            try { com.younes.ypharma.data.CommunityApi.reportLanguage(lang == AppLanguage.ARABIC) } catch (_: Throwable) { }
             // Unread notifications drive the pink badge on the bottom bar (every tab reads NotifBadge).
             try {
                 val nr = com.younes.ypharma.data.CommunityApi.myNotifications()
