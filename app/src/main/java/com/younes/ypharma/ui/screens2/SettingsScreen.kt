@@ -57,6 +57,7 @@ fun SettingsScreen(
     onOpenCommunity: () -> Unit = {},
     onOpenVerification: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
     onOpenBlocked: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onSignOut: () -> Unit = {},
@@ -707,7 +708,7 @@ fun SettingsScreen(
                     }
                 }
 
-                UpdateSection(arabic)
+                UpdateSection(arabic, onOpenUpdates)
 
                 Text(
                     text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."

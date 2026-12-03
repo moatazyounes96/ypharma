@@ -26,7 +26,7 @@ private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downl
 
 /** Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install. */
 @Composable
-fun UpdateSection(arabic: Boolean) {
+fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf(UpdStage.Idle) }
@@ -41,7 +41,7 @@ fun UpdateSection(arabic: Boolean) {
         scope.launch {
             val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }
             when (r) {
-                is AppUpdater.Check.Available -> { update = r.update; stage = UpdStage.Available; showDialog = true }
+                is AppUpdater.Check.Available -> { update = r.update; stage = UpdStage.Available; onOpenUpdates() }
                 AppUpdater.Check.UpToDate -> stage = UpdStage.UpToDate
                 AppUpdater.Check.Failed -> stage = UpdStage.Failed
             }
@@ -100,7 +100,7 @@ fun UpdateSection(arabic: Boolean) {
                     UpdStage.Ready -> file?.let { f ->
                         if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
                     }
-                    UpdStage.Available -> showDialog = true
+                    UpdStage.Available -> onOpenUpdates()
                     else -> doCheck()
                 }
             },
