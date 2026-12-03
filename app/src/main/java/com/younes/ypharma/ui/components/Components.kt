@@ -41,6 +41,7 @@ import com.younes.ypharma.ui.theme.YpRadius
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpStroke
 import com.younes.ypharma.ui.theme.YpType
+import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.ar
 
 private val NoIndication = null
