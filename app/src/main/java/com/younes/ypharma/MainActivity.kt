@@ -453,6 +453,14 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.NotificationsScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
                         onOpenTarget = { kind, target ->
                             // Moa: a notification opens the post or screen it belongs to.
                             when {
@@ -461,6 +469,7 @@ fun AppNav(lang: AppLanguage) {
                                 kind == "profile" -> nav.navigate("profile")
                                 kind == "settings" -> nav.navigate("more")
                                 kind == "verification" -> nav.navigate("verification")
+                                kind == "updates" || kind == "update" -> nav.navigate("updates")
                                 else -> nav.navigate("community")
                             }
                         }
