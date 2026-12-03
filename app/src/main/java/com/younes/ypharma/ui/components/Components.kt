@@ -394,33 +394,21 @@ private const val TALK_K_CHEVRON = "M 522 224 H 572 L 486 334 L 548 442 H 498 L 
 
 @Composable
 fun TalkWordmark(letterColor: Color, height: Dp) {
-    Canvas(modifier = Modifier.height(height).width(height * 2.377f)) {
-        val s = size.height / 228f
-        TALK_LETTER_PATHS.forEach { d ->
-            val p = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
-            // Explicit scale-then-translate matrix: the old translate/scale helper order pushed the
-            // letters far outside the canvas, so the wordmark drew nothing.
-            val m = androidx.compose.ui.graphics.Matrix().apply {
-                this[0, 0] = s; this[1, 1] = s
-                this[0, 3] = -30f * s; this[1, 3] = -214f * s
-            }
-            p.transform(m)
-            p.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-            drawPath(p, color = letterColor)
-        }
-        val kp = androidx.compose.ui.graphics.vector.PathParser().parsePathString(TALK_K_CHEVRON).toPath()
-        val km = androidx.compose.ui.graphics.Matrix().apply {
-            this[0, 0] = s; this[1, 1] = s
-            this[0, 3] = -30f * s; this[1, 3] = -214f * s
-        }
-        kp.transform(km)
-        drawPath(
-            kp,
-            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
-                start = androidx.compose.ui.geometry.Offset(size.width, 0f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.35f, size.height)
-            )
+    // Two vectors built from Moa's talk-logo.svg: the t/a/l/k letters (tinted by the theme) and
+    // the k's chevron with its own gradient. Vectors rather than a Canvas, because the Canvas
+    // version transformed its paths outside its own bounds and drew nothing.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(
+            imageVector = YpIcons.TalkLetters,
+            contentDescription = null,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(letterColor),
+            modifier = Modifier.height(height).width(height * (393f / 228f))
+        )
+        Spacer(modifier = Modifier.width(height * (10f / 228f)))
+        androidx.compose.foundation.Image(
+            imageVector = YpIcons.TalkChevron,
+            contentDescription = null,
+            modifier = Modifier.height(height).width(height * (139f / 228f))
         )
     }
 }
