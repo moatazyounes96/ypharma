@@ -106,10 +106,11 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     var reload by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
+    val inboxView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(Unit) {
         while (true) {
-            CommunityApi.dmHeartbeat()
             delay(30000)
+            if (inboxView.isShown) reload++
         }
     }
     LaunchedEffect(reload) {
@@ -278,16 +279,11 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val me = CommunityApi.currentUserId()
+    val threadView = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(otherId) {
         while (true) {
-            CommunityApi.dmHeartbeat()
-            delay(25000)
-        }
-    }
-    LaunchedEffect(otherId) {
-        while (true) {
-            delay(4000)
-            reload++
+            delay(6000)
+            if (threadView.isShown) reload++
         }
     }
     var lastTypingSent by remember { mutableStateOf(0L) }
