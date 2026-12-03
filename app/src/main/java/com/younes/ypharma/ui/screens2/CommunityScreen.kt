@@ -735,9 +735,14 @@ fun CommunityPostCard(
 
             var savedLocal by remember(saved) { mutableStateOf(saved) }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.clickable { onVote(if (myVote == 1) 0 else 1) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Heart, 17.dp, if (myVote == 1) Color(0xFFE11D48) else theme.textMuted)
-                    Text("${post.likesCount}", fontSize = 12.sp, color = if (myVote == 1) Color(0xFFE11D48) else theme.textMuted, maxLines = 1, softWrap = false)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(if (myVote == 1) theme.accent else Color.Transparent).clickable { onVote(if (myVote == 1) 0 else 1) }, contentAlignment = Alignment.Center) {
+                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 16.dp, if (myVote == 1) Color(0xFF06281F) else theme.textMuted)
+                    }
+                    Text("${post.likesCount}", fontSize = 12.sp, color = if (myVote != 0) theme.accent else theme.textMuted, maxLines = 1, softWrap = false)
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(if (myVote == -1) theme.textMuted else Color.Transparent).clickable { onVote(if (myVote == -1) 0 else -1) }, contentAlignment = Alignment.Center) {
+                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ThumbDown, 16.dp, if (myVote == -1) Color.White else theme.textMuted)
+                    }
                 }
                 Row(Modifier.clickable { expanded = !expanded; if (expanded) cardScope.launch { loadThread() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chat, 17.dp, theme.textMuted)
