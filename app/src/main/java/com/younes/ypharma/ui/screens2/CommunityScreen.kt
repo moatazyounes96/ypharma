@@ -58,7 +58,9 @@ data class CommunityPost(
     val commentsCount: Int,
     val tags: List<String>,
     val myVote: Int = 0,
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    val mine: Boolean = false,
+    val version: Int = -1
 )
 
 @Composable
@@ -73,11 +75,13 @@ fun CommunityScreen(
     var selectedTab by remember { mutableStateOf(CommunityTab.LATEST) }
     val scope = rememberCoroutineScope()
     var live by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    HiddenPosts.init(androidx.compose.ui.platform.LocalContext.current)
     var loadMsg by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }
     var composeOpen by remember { mutableStateOf(false) }
     var commentFor by remember { mutableStateOf<CommunityPost?>(null) }
     var reportFor by remember { mutableStateOf<CommunityPost?>(null) }
+    var deleteFor by remember { mutableStateOf<CommunityPost?>(null) }
     val feedScope = when (selectedTab) {
         CommunityTab.FOLLOWING -> "followed"; CommunityTab.MY_POSTS -> "mine"; CommunityTab.SAVED -> "saved"; else -> "all"
     }
@@ -102,7 +106,7 @@ fun CommunityScreen(
                       else (if (arabic) "تعذر تحميل المنشورات" else "Could not load posts")
         } else {
             val out = parsePosts(com.younes.ypharma.data.CommunityApi.items(r))
-            live = out
+            live = if (effScope == "mine") out.map { it.copy(mine = true) } else out
             cursor = r.data?.optJSONObject("data")?.let { if (it.isNull("cursor")) null else it.optString("cursor") }
             FeedCache[cacheKey] = out to cursor
         }
@@ -116,7 +120,7 @@ fun CommunityScreen(
                 loadingMore = true
                 val r = com.younes.ypharma.data.CommunityApi.feed(effScope, effDrug, c)
                 if (r.ok) {
-                    val more = parsePosts(com.younes.ypharma.data.CommunityApi.items(r))
+                    val more = parsePosts(com.younes.ypharma.data.CommunityApi.items(r)).let { ms -> if (effScope == "mine") ms.map { it.copy(mine = true) } else ms }
                     live = live + more.filter { m -> live.none { it.id == m.id } }
                     cursor = r.data?.optJSONObject("data")?.let { if (it.isNull("cursor")) null else it.optString("cursor") }
                     FeedCache[cacheKey] = live to cursor
@@ -217,6 +221,38 @@ fun CommunityScreen(
             dismissButton = { TextButton(onClick = { commentFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )
     }
+    deleteFor?.let { dp ->
+        AlertDialog(
+            onDismissRequest = { deleteFor = null },
+            title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
+            text = { Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        var ok = false
+                        var v = if (dp.version > 0) dp.version else 1
+                        for (attempt in 0..2) {
+                            val r = com.younes.ypharma.data.CommunityApi.deletePost(dp.id, v)
+                            if (r.ok) { ok = true; break }
+                            val e = r.error ?: ""
+                            if (e.contains("version", true) || e.contains("conflict", true) || e.contains("stale", true)) { v++; continue }
+                            break
+                        }
+                        if (ok) {
+                            live = live.filter { it.id != dp.id }
+                            FeedCache.entries.forEach { (k, pair) -> FeedCache[k] = pair.first.filter { it.id != dp.id } to pair.second }
+                            resultMsg = if (arabic) "تم حذف المنشور." else "Post deleted."
+                        } else {
+                            resultMsg = if (arabic) "تعذر حذف المنشور." else "Could not delete the post."
+                        }
+                        deleteFor = null
+                    }
+                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
+            },
+            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+
     reportFor?.let { rp ->
         var resultMsg by remember(rp.id) { mutableStateOf<String?>(null) }
         var confirmBlock by remember(rp.id) { mutableStateOf(false) }
@@ -384,7 +420,7 @@ fun CommunityScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Fake sample post hidden: the live community feed is not wired in the app yet.
-                    val feed = live
+                    val feed = live.filter { !HiddenPosts.isHidden(it.id) }
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
                         Text(
@@ -403,6 +439,9 @@ fun CommunityScreen(
                             onVote = { v -> scope.launch { com.younes.ypharma.data.CommunityApi.vote("post", post.id, v); reload++ } },
                             onSave = { want -> scope.launch { com.younes.ypharma.data.CommunityApi.save(post.id, want); reload++ } },
                             onComment = { commentFor = post },
+                            onDelete = { deleteFor = post },
+                            onHide = { HiddenPosts.hide(post.id) },
+                            mine = post.mine,
                             onReport = { reportFor = post }
                         )
                     }
@@ -463,6 +502,24 @@ fun CommunityScreen(
     }
 }
 
+/** 1061 (owner msgs 51927729 + 51934796): device-local hidden talk posts. Hidden posts only ever
+ *  reappear after clearing app data; there is no server-side hide action. */
+private object HiddenPosts {
+    private var prefs: android.content.SharedPreferences? = null
+    val ids = androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
+    fun init(context: android.content.Context) {
+        if (prefs != null) return
+        val p = context.getSharedPreferences("yp_talk_hidden", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        ids.value = p.getStringSet("ids", emptySet()) ?: emptySet()
+    }
+    fun isHidden(id: String) = ids.value.contains(id)
+    fun hide(id: String) {
+        ids.value = ids.value + id
+        prefs?.edit()?.putStringSet("ids", ids.value)?.apply()
+    }
+}
+
 internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<CommunityPost>, String?>>()
 private val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -474,6 +531,9 @@ fun CommunityPostCard(
     onVote: (Int) -> Unit = {},
     onComment: () -> Unit = {},
     onReport: () -> Unit = {},
+    onDelete: () -> Unit = {},
+    onHide: () -> Unit = {},
+    mine: Boolean = false,
     onSave: (Boolean) -> Unit = {},
     myVote: Int = 0,
     saved: Boolean = false
@@ -557,6 +617,26 @@ fun CommunityPostCard(
                         com.younes.ypharma.ui.components.YpIcons.Bookmark, 22.dp,
                         if (savedLocal) theme.accent else theme.textMuted
                     )
+                }
+                // 1061 (owner msgs 51927729 + 51934796): on his own posts a small chevron right of the
+                // bookmark opens Delete / Hide. Other people's posts keep the report icon only.
+                if (mine) {
+                    Box(contentAlignment = Alignment.Center) {
+                        var menuOpen by remember { mutableStateOf(false) }
+                        Box(Modifier.size(26.dp).clip(CircleShape).clickable { menuOpen = true }, contentAlignment = Alignment.Center) {
+                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ChevronDown, 18.dp, theme.textMuted)
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (arabic) "حذف المنشور" else "Delete post", color = Color(0xFFD32F2F)) },
+                                onClick = { menuOpen = false; onDelete() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (arabic) "إخفاء المنشور" else "Hide post") },
+                                onClick = { menuOpen = false; onHide() }
+                            )
+                        }
+                    }
                 }
             }
             if (post.statusEn == "PENDING") Text(if (arabic) "قيد المراجعة" else "Pending review", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = theme.accent)
@@ -669,7 +749,8 @@ internal fun parseCommunityPosts(arr: org.json.JSONArray, arabic: Boolean = fals
             contentEn = o.optString("body"), contentAr = o.optString("body"),
             likesCount = o.optInt("vote_score"), dislikesCount = 0, commentsCount = o.optInt("comment_count"),
             tags = emptyList(),
-            myVote = if (o.isNull("my_vote")) 0 else o.optInt("my_vote"), saved = o.optBoolean("saved")
+            myVote = if (o.isNull("my_vote")) 0 else o.optInt("my_vote"), saved = o.optBoolean("saved"),
+            mine = o.optBoolean("mine"), version = o.optInt("version", -1)
         ))
     }
     return out
