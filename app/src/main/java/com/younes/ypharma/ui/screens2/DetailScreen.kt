@@ -508,22 +508,6 @@ fun DetailScreen(
                             }
                         }
                     }
-                    // "More": the old Dosage and Safety cards, same screens
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(DC.Card)
-                        .border(1.dp, DC.Border, RoundedCornerShape(18.dp))) {
-                        Text(if (ar) "المزيد" else "More", style = st(12f, FontWeight.Bold, DC.Muted), modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
-                        listOf(
-                            Triple(YpIcons.Tablet, if (ar) "الجرعة" else "Dosage", onDose),
-                            Triple(YpIcons.WarningTriangle, if (ar) "الأمان والتفاعلات" else "Safety and interactions", onSafety)
-                        ).forEach { (ic, label, act) ->
-                            Row(Modifier.fillMaxWidth().clickable(onClick = act).padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                YpIcon(ic, null, DC.MintDark, size = 20.dp)
-                                Text(label, style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.weight(1f))
-                                YpIcon(if (ar) YpIcons.ChevronLeft else YpIcons.ChevronRight, null, DC.Muted, size = 18.dp)
-                            }
-                        }
-                    }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem)
                     if (sheet == 2) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
 
@@ -1038,8 +1022,9 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                 lines.forEach { raw ->
                     val srcNum = leafletNumber(raw)
                     val clean = cleanLeafletLine(raw)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        if (!single) {
+                    val heading = !single && looksLikeHeading(clean)
+                    Row(Modifier.fillMaxWidth().padding(vertical = if (heading) 6.dp else 4.dp), verticalAlignment = Alignment.Top) {
+                        if (!single && !heading) {
                             Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
                                 if (srcNum != null) {
                                     val num = if (ar && AppSettings.arabicIndicNumerals) com.younes.ypharma.I18n.formatNumerals(srcNum, true) else srcNum
@@ -1048,7 +1033,7 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                             }
                             Spacer(Modifier.width(10.dp))
                         }
-                        Text(clean, style = st(14f, FontWeight.Normal, DC.Ink, 0f, 22f), modifier = Modifier.weight(1f))
+                        Text(clean, style = st(if (heading) 15f else 14f, if (heading) FontWeight.Bold else FontWeight.Normal, DC.Ink, 0f, 22f), modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -1057,6 +1042,21 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
 }
 
 /** Leaflet text arrives with its own "1-", "2." or bullet prefixes; the app draws its own numbered badge, so strip them. */
+/**
+ * A bulleted line that is really a heading, not content: a short label, a category or a
+ * colon-terminated heading. Those render bold with no bullet dot; real sentences keep theirs.
+ * The colon is kept. (Moa: applies to every drug text section, not one screen.)
+ */
+internal fun looksLikeHeading(t: String): Boolean {
+    val s = t.trim()
+    if (s.isEmpty() || s.length > 48) return false
+    if (s.endsWith(":") || s.endsWith("\u061A")) return true
+    if (s.endsWith(".") || s.endsWith("!") || s.endsWith("?")) return false
+    val category = s.contains("&") || s.contains(",") || s.contains("/") || s.contains(" and ") || s.contains(" أو ") || s.contains(" و ")
+    val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
+    return category && words <= 6
+}
+
 internal fun cleanLeafletLine(raw: String): String {
     var t = raw.trim()
     t = t.replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
