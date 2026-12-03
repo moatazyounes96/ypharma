@@ -170,6 +170,10 @@ object CommunityApi {
     suspend fun reportDevice(model: String, os: String, appVersion: String) =
         rpc("report_device", JSONObject().put("p_model", model).put("p_os", os).put("p_app", appVersion))
 
+    /** Records the app's current language so server notifications render in it. Silent on failure. */
+    suspend fun reportLanguage(arabic: Boolean) =
+        rpc("set_lang", JSONObject().put("p_lang", if (arabic) "ar" else "en"))
+
     /** Private notifications for the signed-in user: {unread: n, items: [{id,title,body,created_at,read_at}]}. */
     suspend fun myNotifications() = rpc("my_notifications", JSONObject())
 
