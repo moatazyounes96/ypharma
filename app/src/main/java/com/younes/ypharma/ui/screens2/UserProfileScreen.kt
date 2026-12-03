@@ -72,13 +72,13 @@ fun UserProfileScreen(
 
     val firstName = author?.let { a -> if (a.isNull("first_name")) "" else a.optString("first_name") }.orEmpty()
     val role = author?.let { a -> if (a.isNull("role")) "" else a.optString("role") }.orEmpty()
-    val handle = author?.let { a -> if (a.isNull("handle")) "" else a.optString("handle") }.orEmpty()
     val location = author?.let { a -> if (a.isNull("location")) "" else a.optString("location") }.orEmpty()
     val bio = author?.let { a -> if (a.isNull("bio")) "" else a.optString("bio") }.orEmpty()
     val verified = author?.optBoolean("verified") ?: false
     val pro = role in listOf("pharmacist", "doctor", "dentist")
-    val name = ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + NameTitle.strip(firstName))
-        .ifBlank { if (arabic) "مستخدم" else "User" }
+    val name = NameTitle.strip(firstName).let { n ->
+        if (n.isBlank()) "" else ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + n)
+    }
     val roleLabel = when (role.lowercase()) {
         "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
@@ -107,10 +107,9 @@ fun UserProfileScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
+                        if (name.isNotBlank()) Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
                         if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                     }
-                    if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
                 }
             }
 
@@ -160,7 +159,7 @@ fun UserProfileScreen(
                                 Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     // Name + verified pill, tight together
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
+                                        if (name.isNotBlank()) Text(name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
                                         if (verified) Box(
                                             Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFE7F6F0))
                                                 .border(1.dp, Color(0xFFB7E4CE), RoundedCornerShape(20.dp))
@@ -176,7 +175,6 @@ fun UserProfileScreen(
                                         }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        if (handle.isNotBlank()) Text("@" + handle, fontSize = 12.sp, color = theme.textMuted)
                                         if (location.isNotBlank()) Text(location, fontSize = 12.sp, color = theme.textMuted)
                                         Text(roleLabel, fontSize = 12.sp, color = theme.textMuted)
                                     }
