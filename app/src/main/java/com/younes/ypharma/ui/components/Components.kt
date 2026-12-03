@@ -607,3 +607,16 @@ fun Modifier.ypDashedBorder(color: Color, radius: Dp, dash: Float = 6f, gap: Flo
         )
         drawRoundRect(color = color, cornerRadius = r, style = stroke)
     }
+
+/** One empty state for lists and feeds: muted, centered, same top gap everywhere. */
+@androidx.compose.runtime.Composable
+fun YpEmptyState(text: String, modifier: Modifier = Modifier) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Text(
+        text,
+        color = theme.textMuted,
+        fontSize = 14.sp,
+        modifier = modifier.fillMaxWidth().padding(top = 48.dp),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+}
