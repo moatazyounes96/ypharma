@@ -542,19 +542,6 @@ fun CommunityScreen(
                     }
 
                     if (loadingMore) item { SkeletonCard() }
-                    item {
-                        // Footer
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (arabic) "younes · talk" else "younes · talk",
-                                color = YpColor.TextMuted,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
                 }
             }
         }
