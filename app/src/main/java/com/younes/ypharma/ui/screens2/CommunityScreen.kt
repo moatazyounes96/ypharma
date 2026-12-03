@@ -75,7 +75,8 @@ fun CommunityScreen(
     onOpenProfile: () -> Unit = {},
     onOpenAuthor: (String) -> Unit = {},
     onOpenDrugDetail: (String) -> Unit = {},
-    onSelectTab: (String) -> Unit = {}
+    onSelectTab: (String) -> Unit = {},
+    focusPost: String? = null
 ) {
     val theme = LocalAppTheme.current
     var selectedTab by remember { mutableStateOf(CommunityTab.FOR_YOU) }
@@ -107,6 +108,12 @@ fun CommunityScreen(
         if (hr.ok && ja != null) tags = (0 until ja.length()).mapNotNull { k -> ja.optJSONObject(k)?.optString("tag")?.takeIf { it.isNotBlank() } }
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // A notification can point at one post: bring it into view once the feed has loaded.
+    LaunchedEffect(focusPost, live) {
+        val target = focusPost ?: return@LaunchedEffect
+        val idx = live.filter { !HiddenPosts.isHidden(it.id) }.indexOfFirst { it.id == target }
+        if (idx >= 0) { runCatching { listState.animateScrollToItem(idx) } }
+    }
     fun parsePosts(arr: org.json.JSONArray) = parseCommunityPosts(arr, arabic)
     LaunchedEffect(cacheKey, reload) {
         loadMsg = null
