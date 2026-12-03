@@ -149,6 +149,9 @@ object CommunityApi {
             .put("p_specialties", JSONArray().apply { specialties.forEach { put(it) } })
     )
 
+    /** Save the face the person picked at signup: an index inside their role avatar set. */
+    suspend fun setMyAvatar(variant: Int) = rpc("set_my_avatar", JSONObject().put("p_variant", variant))
+
     suspend fun handleCheck(handle: String) = rpc("talk_handle_check", JSONObject().put("p_handle", handle))
 
     /** My own public profile fields (handle, location, bio, specialties) for the edit screen. */
