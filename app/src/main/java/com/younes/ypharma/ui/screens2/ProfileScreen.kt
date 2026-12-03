@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +79,9 @@ fun ProfileScreen(
     var myPostsMore by remember { mutableStateOf(false) }
     var savedPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var savedLoaded by remember { mutableStateOf(false) }
+    var deleteFor by remember { mutableStateOf<CommunityPost?>(null) }
+    var deleteMsg by remember { mutableStateOf<String?>(null) }
+    val delScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         if (isGuest) {
             myPostsLoaded = true
@@ -373,9 +377,49 @@ fun ProfileScreen(
             }
             items(shown) { post ->
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    CommunityPostCard(post = post, arabic = arabic, onOpenDrug = {}, myVote = post.myVote, saved = post.saved)
+                    CommunityPostCard(
+                        post = post, arabic = arabic, onOpenDrug = {},
+                        myVote = post.myVote, saved = post.saved,
+                        mine = selectedTab == 0,
+                        onDelete = { if (selectedTab == 0) deleteFor = post }
+                    )
                 }
             }
         }
+    }
+    deleteFor?.let { dp ->
+        AlertDialog(
+            onDismissRequest = { deleteFor = null },
+            title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
+            text = {
+                Column {
+                    Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
+                    deleteMsg?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    delScope.launch {
+                        var ok = false
+                        var v = if (dp.version > 0) dp.version else 1
+                        for (attempt in 0..2) {
+                            val r = com.younes.ypharma.data.CommunityApi.deletePost(dp.id, v)
+                            if (r.ok) { ok = true; break }
+                            val e = r.error ?: ""
+                            if (e.contains("version", true) || e.contains("conflict", true) || e.contains("stale", true)) { v++; continue }
+                            break
+                        }
+                        if (ok) {
+                            myPosts = myPosts.filter { it.id != dp.id }
+                            deleteMsg = if (arabic) "تم حذف المنشور." else "Post deleted."
+                        } else {
+                            deleteMsg = if (arabic) "تعذر حذف المنشور." else "Could not delete the post."
+                        }
+                        deleteFor = null
+                    }
+                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
+            },
+            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
     }
 }
