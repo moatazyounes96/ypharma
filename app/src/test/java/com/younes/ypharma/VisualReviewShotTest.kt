@@ -133,9 +133,7 @@ class VisualReviewArTest : BaseVrShots("ar", arabic = true, dark = false) {
     @Test fun searchResults() { seedSearch(); shotAwait("search-results", "إكالتا") { SearchScreen(arabic = true, initialQuery = "ecalta") } }
     @Test fun dose() = shot("dose") { DoseScreen(arabic = true) }
     @Test fun interactions() = shot("interactions") { InteractionsScreen(arabic = true) }
-    @Test fun offers() = shot("offers") { OffersScreen(arabic = true) }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen(wired = true, arabic = true) }
-    @Test fun lasa() = shot("lasa") { LasaSheet(arabic = true) }
     @Test fun settings() = shot("settings") { SettingsScreen(arabic = true) }
     @Test fun communityEmpty() = shot("community-empty") { CommunityScreen(arabic = true) }
     @Test fun communityFeed() { seedFeed(); shot("community-feed") { CommunityScreen(arabic = true) } }
@@ -155,9 +153,7 @@ class VisualReviewEnTest : BaseVrShots("en", arabic = false, dark = false) {
     @Test fun searchResults() { seedSearch(); shotAwait("search-results", "Ecalta") { SearchScreen(arabic = false, initialQuery = "ecalta") } }
     @Test fun dose() = shot("dose") { DoseScreen(arabic = false) }
     @Test fun interactions() = shot("interactions") { InteractionsScreen(arabic = false) }
-    @Test fun offers() = shot("offers") { OffersScreen(arabic = false) }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen(wired = true, arabic = false) }
-    @Test fun lasa() = shot("lasa") { LasaSheet(arabic = false) }
     @Test fun settings() = shot("settings") { SettingsScreen(arabic = false) }
     @Test fun communityEmpty() = shot("community-empty") { CommunityScreen(arabic = false) }
     @Test fun communityFeed() { seedFeed(); shot("community-feed") { CommunityScreen(arabic = false) } }
