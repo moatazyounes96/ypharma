@@ -134,12 +134,13 @@ object YpFont {
         Font(R.font.cairo_bold, FontWeight.W700),
     )
 
-    /** Latin/English family — Quicksand (medium / semibold / bold). Every Latin/UI style resolves here. */
-    val Quicksand = FontFamily(
-        Font(R.font.quicksand_medium, FontWeight.W500),
-        Font(R.font.quicksand_semibold, FontWeight.W600),
-        Font(R.font.quicksand_bold, FontWeight.W700),
-    )
+    /**
+     * Latin/English family. Moa's rule: everything is Cairo, including Latin text and the option
+     * and filter labels, so a screen never shows two typefaces side by side. Cairo carries Latin
+     * glyphs, so this alias now resolves to Cairo for both scripts; the name stays so the existing
+     * call sites keep compiling.
+     */
+    val Quicksand = Cairo
 
     /** Price family (search badge and details price card): Tajawal Bold, free OFL, Latin and Arabic-Indic digits. */
     val Tajawal = FontFamily(
@@ -207,4 +208,3 @@ object YpType {
     val SheetTitle = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
         fontSize = 18.sp, lineHeight = 24.sp, textDirection = TextDirection.Content)
 }
-
