@@ -49,9 +49,10 @@ object CommunityApi {
         rpc("talk_set_poll", JSONObject().put("p_post", postId).put("p_options", options))
 
     /** type: "opinion" or "experience"; language: "ar" or "en"; catalog: legacy_market | legacy_ingredient | newcatalog_drug. */
-    suspend fun createPost(catalog: String, drugId: String, type: String, title: String, body: String, language: String) =
+    suspend fun createPost(catalog: String, drugId: String, type: String, title: String, body: String, language: String, poll: org.json.JSONArray? = null) =
         action("create", JSONObject().put("catalog", catalog).put("drug_id", drugId).put("type", type)
-            .put("title", title).put("body", body).put("language", language), UUID.randomUUID().toString())
+            .put("title", title).put("body", body).put("language", language)
+            .also { if (poll != null) it.put("poll", poll) }, UUID.randomUUID().toString())
 
     /** target_type: post | comment; vote: 1, -1 or null to clear. */
     suspend fun vote(targetType: String, targetId: String, vote: Int?) =
