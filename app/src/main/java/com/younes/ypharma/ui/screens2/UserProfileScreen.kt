@@ -92,7 +92,7 @@ fun UserProfileScreen(
     val postCount = author?.optInt("post_count") ?: 0
     val followers = author?.optInt("followers") ?: 0
     val followingCount = author?.optInt("following_count") ?: 0
-    val helpful = (author?.optInt("likes_received") ?: 0).coerceAtLeast(0)
+    val helpful = author?.optInt("likes_received") ?: 0
     val authorId = author?.optString("id").orEmpty()
     val authorObj = author
     val authorVariant = if (authorObj == null || authorObj.isNull("avatar_variant")) null else authorObj.optInt("avatar_variant")
