@@ -537,11 +537,8 @@ fun CommunityScreen(
                     val feed = live.filter { !HiddenPosts.isHidden(it.id) }
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
-                        Text(
-                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet"),
-                            color = theme.textMuted,
-                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        com.younes.ypharma.ui.components.YpEmptyState(
+                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")
                         )
                     }
                     items(feed) { post ->

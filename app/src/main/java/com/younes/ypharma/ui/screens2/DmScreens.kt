@@ -186,11 +186,9 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                 )
             } else YpPullRefresh(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize()) {
                 if (shown.isEmpty()) {
-                    Text(
+                    com.younes.ypharma.ui.components.YpEmptyState(
                         if (query.isNotBlank()) (if (arabic) "لا نتائج." else "No matches.")
-                        else (if (arabic) "لا توجد رسائل بعد." else "No messages yet."),
-                        color = theme.textMuted, fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        else (if (arabic) "لا توجد رسائل بعد." else "No messages yet.")
                     )
                 } else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val onlineNow = items.filter { it.optBoolean("online") }
