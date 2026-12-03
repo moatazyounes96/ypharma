@@ -44,11 +44,26 @@ object ErrorReporter {
     private const val MAX_COMMENT = 2000
 
     private val lock = Any()
+    @Volatile private var lastAutoKey: String? = null
+    @Volatile private var lastAutoAt: Long = 0L
     private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
     @Volatile private var installed = false
     @Volatile var currentScreen: String = "app"
 
     fun enqueue(ctx: Context, screen: String, comment: String, error: String, source: String = "user") {
+        if (source != "user") {
+            // CI unit tests (robolectric) have no backend; they must never emit reports.
+            val fp = Build.FINGERPRINT
+            if (fp != null && fp.lowercase(Locale.US).contains("robolectric")) return
+            // Burst guard: one auto report per screen+kind per 5 minutes (retries used to spam 10+/min).
+            val key = screen + "|" + source
+            val nowMs = System.currentTimeMillis()
+            synchronized(lock) {
+                if (key == lastAutoKey && nowMs - lastAutoAt < 5 * 60 * 1000L) return
+                lastAutoKey = key
+                lastAutoAt = nowMs
+            }
+        }
         val appCtx = ctx.applicationContext
         // No exception messages, URLs, account details, search text or stack traces.
         val report = JSONObject()
@@ -114,6 +129,7 @@ object ErrorReporter {
             .put("p_kind", report.optString("source", "user"))
             .put("p_device", report.optString("device"))
             .put("p_comment", report.optString("comment"))
+            .put("p_error", report.optString("error"))
             .toString()
         val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
