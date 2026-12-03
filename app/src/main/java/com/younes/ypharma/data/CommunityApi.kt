@@ -31,6 +31,22 @@ object CommunityApi {
         action("feed", JSONObject().put("scope", scope).put("drug_id", drugId).put("cursor", cursor))
 
     suspend fun post(id: String) = action("post", JSONObject().put("id", id))
+    /** Home feed: foryou | following | trending, optional hashtag filter, cursor paging. */
+    suspend fun feed2(scope: String = "foryou", tag: String = "", cursor: String = "") =
+        rpc("talk_feed", JSONObject().put("p_scope", scope).put("p_tag", tag).put("p_cursor", cursor).put("p_limit", 20))
+
+    /** Top hashtags with post counts: {data:{tags:[{tag,count}]}}. */
+    suspend fun hashtags() = rpc("talk_hashtags", JSONObject().put("p_limit", 14))
+
+    /** One vote per member per poll; returns {ok, poll}. */
+    suspend fun pollVote(postId: String, idx: Int) = rpc("talk_poll_vote", JSONObject().put("p_post", postId).put("p_idx", idx))
+
+    /** Repost on/off; returns {ok, reposts, mine}. */
+    suspend fun repost(postId: String, on: Boolean) = rpc("talk_repost", JSONObject().put("p_post", postId).put("p_on", on))
+
+    /** Attach poll options (2..4 strings) to a post the caller owns. */
+    suspend fun setPoll(postId: String, options: org.json.JSONArray) =
+        rpc("talk_set_poll", JSONObject().put("p_post", postId).put("p_options", options))
 
     /** type: "opinion" or "experience"; language: "ar" or "en"; catalog: legacy_market | legacy_ingredient | newcatalog_drug. */
     suspend fun createPost(catalog: String, drugId: String, type: String, title: String, body: String, language: String) =
