@@ -440,6 +440,10 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.NotificationsScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onSelectTab = { tab ->
+                            nav.popBackStack("home", inclusive = false)
+                            if (tab == "community") nav.navigate("community")
+                        },
                         onOpenTarget = { kind, target ->
                             // Moa: a notification opens the post or screen it belongs to.
                             when {
