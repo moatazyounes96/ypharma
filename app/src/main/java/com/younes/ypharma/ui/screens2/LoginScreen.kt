@@ -13,6 +13,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.provider.OpenableColumns
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +50,18 @@ enum class UserPersona(val labelAr: String, val labelEn: String, val icon: andro
     DOCTOR("طبيب", "Doctor", YpIcons.Doctor)
 }
 
+/** Crops a picked photo to a centered square and downscales it to at most 512px WebP for the avatar upload. */
+private fun cropSquareWebp(bytes: ByteArray): Pair<ByteArray, android.graphics.Bitmap>? = try {
+    val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    val side = minOf(src.width, src.height)
+    if (side <= 0) return null
+    val square = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+    val scaled = if (side > 512) android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true) else square
+    val out = java.io.ByteArrayOutputStream()
+    scaled.compress(android.graphics.Bitmap.CompressFormat.WEBP, 90, out)
+    out.toByteArray() to scaled
+} catch (_: Throwable) { null }
+
 @Composable
 fun LoginScreen(
     arabic: Boolean = true,
@@ -55,6 +73,10 @@ fun LoginScreen(
     var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
     // The face the person picks for their avatar; saved to the profile right after the account is created.
     var avatarVariant by remember { mutableStateOf(-1) }
+    // A photo picked instead of a drawn avatar. The account does not exist yet at signup, so the
+    // cropped bytes are held here and uploaded right after the account is created.
+    var avatarPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var avatarPhotoBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -97,6 +119,29 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var busy by remember { mutableStateOf(false) }
+    // Files only: the system document picker, no camera capture. The photo is cropped to a square
+    // and held, since there is no session to upload to before the account exists.
+    val signupAvatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val mime = ctx.contentResolver.getType(uri).orEmpty()
+            var size = 0L
+            ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) { val si = c.getColumnIndex(OpenableColumns.SIZE); if (si >= 0) size = c.getLong(si) }
+            }
+            when {
+                mime !in com.younes.ypharma.data.CommunityApi.AVATAR_TYPES -> { message = if (arabic) "نوع الملف غير مدعوم. استخدم JPG أو PNG أو WebP." else "Unsupported file type. Use JPG, PNG or WebP."; messageIsError = true }
+                size > com.younes.ypharma.data.CommunityApi.MAX_AVATAR_BYTES -> { message = if (arabic) "الصورة أكبر من 5 ميجابايت." else "The image is over 5 MB."; messageIsError = true }
+                else -> scope.launch {
+                    val cropped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { cropSquareWebp(it) }
+                    }
+                    if (cropped != null) {
+                        avatarPhotoBytes = cropped.first; avatarPhotoBmp = cropped.second; avatarVariant = -1; message = null
+                    } else { message = if (arabic) "تعذرت قراءة الصورة. جرّب صورة أخرى." else "Couldn't read the photo. Try another one."; messageIsError = true }
+                }
+            }
+        }
+    }
     fun submit() {
         if (busy) return
         message = null; messageIsError = true
@@ -155,8 +200,11 @@ fun LoginScreen(
             busy = false
             when (r) {
                 AuthStore.Result.OK -> {
-                    if (selectedAuthMode == 1 && avatarVariant >= 0) {
-                        scope.launch { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) }
+                    if (selectedAuthMode == 1) {
+                        val heldPhoto = avatarPhotoBytes
+                        // uploadAvatar also records the path on the profile (set_my_avatar).
+                        if (heldPhoto != null) scope.launch { com.younes.ypharma.data.CommunityApi.uploadAvatar(heldPhoto, "image/webp") }
+                        else if (avatarVariant >= 0) scope.launch { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) }
                     }
                     val act = ctx as? android.app.Activity
                     val rt = AuthStore.refreshToken
@@ -341,41 +389,6 @@ fun LoginScreen(
                 }
             }
 
-            if (selectedAuthMode == 1) {
-                val role = selectedPersona.name.lowercase()
-                val faces = com.younes.ypharma.ui.components.RoleAvatars.variantCount(role)
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = if (arabic) "ارفع صورة أو اختر أفاتار:" else "Upload a photo or choose avatar:",
-                    color = theme.textMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    (0 until faces).chunked(4).forEach { rowIdx ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            rowIdx.forEach { idx ->
-                                val picked = avatarVariant == idx
-                                Box(
-                                    modifier = Modifier
-                                        .size(60.dp)
-                                        .clip(CircleShape)
-                                        .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                        .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
-                                        .clickable { avatarVariant = idx }
-                                        .padding(3.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
 
             }
 
@@ -646,6 +659,79 @@ fun LoginScreen(
                     }
 
                     Spacer(modifier = Modifier.height(18.dp))
+
+                    // Avatar choice sits last, right above the create-account button: upload a photo
+                    // (cropped square automatically) or pick one of the drawn faces for the role.
+                    if (selectedAuthMode == 1) {
+                        val role = selectedPersona.name.lowercase()
+                        val faces = com.younes.ypharma.ui.components.RoleAvatars.variantCount(role)
+                        Text(
+                            text = if (arabic) "ارفع صورة أو اختر أفاتار:" else "Upload a photo or choose avatar:",
+                            color = theme.textMuted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            val photoPicked = avatarPhotoBmp != null
+                            Box(
+                                modifier = Modifier
+                                    .size(60.dp)
+                                    .clip(CircleShape)
+                                    .background(if (photoPicked) theme.accent.copy(alpha = 0.18f) else theme.bgSurface)
+                                    .border(if (photoPicked) 3.dp else 1.dp, if (photoPicked) theme.accent else theme.borderCard, CircleShape)
+                                    .clickable { signupAvatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
+                                    .padding(3.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val pb = avatarPhotoBmp
+                                if (pb != null) Image(pb.asImageBitmap(), null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                else YpIcon(icon = YpIcons.User, contentDescription = null, tint = theme.textMuted, size = 24.dp)
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = if (photoPicked) (if (arabic) "صورتك جاهزة، اضغط الدائرة لتغييرها." else "Your photo is set. Tap the circle to change it.")
+                                           else (if (arabic) "ارفع صورة من جهازك، وتُقص مربعة تلقائيًا." else "Upload a photo from your device. It's cropped square automatically."),
+                                    color = theme.textMuted,
+                                    fontSize = 12.sp,
+                                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                                )
+                                if (photoPicked) Text(
+                                    text = if (arabic) "إزالة الصورة" else "Remove photo",
+                                    color = theme.accent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
+                                    modifier = Modifier.clickable { avatarPhotoBytes = null; avatarPhotoBmp = null }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            (0 until faces).chunked(4).forEach { rowIdx ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    rowIdx.forEach { idx ->
+                                        val picked = avatarVariant == idx
+                                        Box(
+                                            modifier = Modifier
+                                                .size(60.dp)
+                                                .clip(CircleShape)
+                                                .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                                                .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
+                                                .clickable { avatarVariant = idx; avatarPhotoBytes = null; avatarPhotoBmp = null }
+                                                .padding(3.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(18.dp))
+                    }
 
                     // PRIMARY SIGN IN BUTTON
                     if (message != null) {
