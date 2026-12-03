@@ -183,6 +183,11 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.BuildConfig.VERSION_NAME
                 )
             } catch (_: Throwable) { }
+            // Unread notifications drive the pink badge on the bottom bar (every tab reads NotifBadge).
+            try {
+                val nr = com.younes.ypharma.data.CommunityApi.myNotifications()
+                if (nr.ok) com.younes.ypharma.ui.components.NotifBadge.count = nr.data?.optInt("unread", 0) ?: 0
+            } catch (_: Throwable) { }
             // Save the current FCM token too; PushService.onNewToken covers rotations.
             try {
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -408,6 +413,7 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/$authorId") },
                         onOpenDrugDetail = { drugCode ->
                             nav.navigate("search/$drugCode")
                         },
@@ -449,6 +455,32 @@ fun AppNav(lang: AppLanguage) {
                         },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onEditAccount = { nav.navigate("edit_account") }
+                    )
+                }
+
+                composable("dm") {
+                    com.younes.ypharma.ui.screens2.DmInboxScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenThread = { otherId, name -> nav.navigate("dm_thread/$otherId?name=" + android.net.Uri.encode(name)) }
+                    )
+                }
+
+                composable("dm_thread/{otherId}?name={name}") { entry ->
+                    com.younes.ypharma.ui.screens2.DmThreadScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        otherId = entry.arguments?.getString("otherId") ?: "",
+                        otherName = entry.arguments?.getString("name") ?: "",
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
+                composable("user_profile/{authorId}") { entry ->
+                    com.younes.ypharma.ui.screens2.UserProfileScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        authorId = entry.arguments?.getString("authorId") ?: "",
+                        onBack = { nav.popBackStack() },
+                        onOpenThread = { otherId, name -> nav.navigate("dm_thread/$otherId?name=" + android.net.Uri.encode(name)) }
                     )
                 }
 
