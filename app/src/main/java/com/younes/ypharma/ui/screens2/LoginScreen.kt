@@ -53,6 +53,8 @@ fun LoginScreen(
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
     var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
+    // The face the person picks for their avatar; saved to the profile right after the account is created.
+    var avatarVariant by remember { mutableStateOf(-1) }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -153,6 +155,9 @@ fun LoginScreen(
             busy = false
             when (r) {
                 AuthStore.Result.OK -> {
+                    if (selectedAuthMode == 1 && avatarVariant >= 0) {
+                        scope.launch { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) }
+                    }
                     val act = ctx as? android.app.Activity
                     val rt = AuthStore.refreshToken
                     if (selectedAuthMode == 0 && act != null && rt != null && com.younes.ypharma.data.BiometricVault.supported &&
@@ -336,6 +341,36 @@ fun LoginScreen(
                 }
             }
 
+            if (selectedAuthMode == 1) {
+                val role = selectedPersona.name.lowercase()
+                val faces = com.younes.ypharma.ui.components.RoleAvatars.variantCount(role)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = if (arabic) "اختر صورتك:" else "Pick your picture:",
+                    color = theme.textMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(faces) { idx ->
+                        val picked = avatarVariant == idx
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                                .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
+                                .clickable { avatarVariant = idx }
+                                .padding(3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 46.dp)
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
 
             }
@@ -745,5 +780,3 @@ fun LoginScreen(
     }
     }
 }
-
-
