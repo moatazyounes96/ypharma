@@ -329,8 +329,8 @@ fun DetailScreen(
 
     var chargedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var quotaBlocked by remember { mutableStateOf(false) }
-    val quotaMsg = if (isArabicView) "خلص حد البحث اليومي المجاني (٢٠). جرّب بكرة أو رقّي خطتك."
-        else "Daily free search limit (20) reached. Try again tomorrow or upgrade."
+    val quotaMsg = if (isArabicView) "خلص حد البحث اليومي المجاني (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}). جرّب بكرة أو رقّي خطتك."
+        else "Daily free search limit (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}) reached. Try again tomorrow or upgrade."
 
     fun loadData() {
         DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
