@@ -145,7 +145,7 @@ fun NotificationsScreen(
                                     // bilingual row text stays as fallback for older rows.
                                     val isUpdate = n.kind == "updates" || n.kind == "update"
                                     val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
-                                    val ver = if (isUpdate) Regex("[0-9]+\.[0-9.]+").find(n.body)?.value else null
+                                    val ver = if (isUpdate) Regex("[0-9]+\\.[0-9.]+").find(n.body)?.value else null
                                     val dispBody = if (isUpdate) {
                                         if (ver != null) {
                                             if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
