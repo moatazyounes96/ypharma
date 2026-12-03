@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.components.YpPullRefresh
 import com.younes.ypharma.ui.components.VerifiedBadge
 import com.younes.ypharma.ui.theme.LocalAppTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -104,6 +106,12 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     var reload by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            CommunityApi.dmHeartbeat()
+            delay(30000)
+        }
+    }
     LaunchedEffect(reload) {
         val r = CommunityApi.dmThreads()
         if (r.ok) {
@@ -183,6 +191,32 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                         modifier = Modifier.fillMaxWidth().padding(top = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 } else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val onlineNow = items.filter { it.optBoolean("online") }
+                    if (onlineNow.isNotEmpty()) item {
+                        Column(Modifier.padding(bottom = 4.dp)) {
+                            Text(if (arabic) "متصلون الآن" else "Online now", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = theme.textMuted)
+                            Spacer(Modifier.height(6.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(onlineNow) { t ->
+                                    val nm = dmName(arabic, t.optString("first_name"), t.optString("role"))
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.width(60.dp).clickable { onOpenThread(t.optString("other_id"), nm) }
+                                    ) {
+                                        Box {
+                                            RoleAvatar(role = t.optString("role"), seed = t.optString("other_id"), size = 48.dp)
+                                            Box(
+                                                Modifier.size(13.dp).clip(CircleShape).background(Color(0xFF22C55E))
+                                                    .border(2.dp, theme.bgPage, CircleShape).align(Alignment.BottomEnd)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(nm, fontSize = 10.sp, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     items(shown) { t ->
                         val role = t.optString("role")
                         val name = dmName(arabic, t.optString("first_name"), role)
@@ -194,7 +228,13 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            RoleAvatar(role = role, seed = t.optString("other_id").ifBlank { name }, size = 44.dp)
+                            Box {
+                                RoleAvatar(role = role, seed = t.optString("other_id").ifBlank { name }, size = 44.dp)
+                                if (t.optBoolean("online")) Box(
+                                    Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF22C55E))
+                                        .border(2.dp, theme.bgSurface, CircleShape).align(Alignment.BottomEnd)
+                                )
+                            }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -238,6 +278,19 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val me = CommunityApi.currentUserId()
+    LaunchedEffect(otherId) {
+        while (true) {
+            CommunityApi.dmHeartbeat()
+            delay(25000)
+        }
+    }
+    LaunchedEffect(otherId) {
+        while (true) {
+            delay(4000)
+            reload++
+        }
+    }
+    var lastTypingSent by remember { mutableStateOf(0L) }
     LaunchedEffect(otherId, reload) {
         val r = CommunityApi.dmThread(otherId)
         if (r.ok) {
@@ -258,14 +311,27 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                     YpGlyph(if (arabic) YpIcons.ArrowRight else YpIcons.ArrowLeft, 20.dp, theme.textMain)
                 }
                 Spacer(Modifier.width(6.dp))
-                RoleAvatar(role = role, seed = otherId.ifBlank { name }, size = 36.dp)
+                Box {
+                    RoleAvatar(role = role, seed = otherId.ifBlank { name }, size = 36.dp)
+                    if (other?.optBoolean("online") == true) Box(
+                        Modifier.size(11.dp).clip(CircleShape).background(Color(0xFF22C55E))
+                            .border(2.dp, theme.bgSurface, CircleShape).align(Alignment.BottomEnd)
+                    )
+                }
                 Spacer(Modifier.width(9.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (other?.optBoolean("verified") == true) VerifiedBadge(13.dp)
                     }
-                    Text(dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L), fontSize = 10.sp, color = theme.textMuted, maxLines = 1)
+                    val typing = other?.optBoolean("typing") == true
+                    Text(
+                        if (typing) (if (arabic) "يكتب الآن..." else "typing...") else dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L),
+                        fontSize = 10.sp,
+                        color = if (typing) theme.accent else theme.textMuted,
+                        fontWeight = if (typing) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1
+                    )
                 }
             }
             if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -327,7 +393,14 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                         .border(1.dp, theme.borderCard, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     androidx.compose.foundation.text.BasicTextField(
-                        value = text, onValueChange = { text = it },
+                        value = text, onValueChange = { nv ->
+                            text = nv
+                            val nowMs = System.currentTimeMillis()
+                            if (nv.isNotBlank() && nowMs - lastTypingSent > 3000) {
+                                lastTypingSent = nowMs
+                                scope.launch { CommunityApi.dmTyping(otherId) }
+                            }
+                        },
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = theme.textMain),
                         maxLines = 4,
                         decorationBox = { inner ->
