@@ -1,5 +1,6 @@
 package com.younes.ypharma.data
 
+
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,6 +9,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
+
 
 /**
  * Client for the community and ratings backend, now Supabase RPC on the users project (talk_action, talk_rate, talk_rating_summary).
@@ -18,7 +20,9 @@ object CommunityApi {
     @Volatile var clockSkewMs: Long = 0L
     fun nowSec(): Long = (System.currentTimeMillis() + clockSkewMs) / 1000
 
+
     class ApiResult(val ok: Boolean, val status: Int, val data: JSONObject?, val error: String?)
+
 
     private suspend fun action(action: String, payload: JSONObject, key: String? = null): ApiResult {
         val body = JSONObject().put("p_action", action).put("p_payload", payload)
@@ -26,31 +30,40 @@ object CommunityApi {
         return rpc("talk_action", body)
     }
 
+
     /** scope: all | drug | mine | saved | followed | combined. cursor is "" for the first page. */
     suspend fun feed(scope: String = "all", drugId: String = "", cursor: String = "") =
         action("feed", JSONObject().put("scope", scope).put("drug_id", drugId).put("cursor", cursor))
 
+
     suspend fun post(id: String) = action("post", JSONObject().put("id", id))
+
 
     /** type: "opinion" or "experience"; language: "ar" or "en"; catalog: legacy_market | legacy_ingredient | newcatalog_drug. */
     suspend fun createPost(catalog: String, drugId: String, type: String, title: String, body: String, language: String) =
         action("create", JSONObject().put("catalog", catalog).put("drug_id", drugId).put("type", type)
             .put("title", title).put("body", body).put("language", language), UUID.randomUUID().toString())
 
+
     /** target_type: post | comment; vote: 1, -1 or null to clear. */
     suspend fun vote(targetType: String, targetId: String, vote: Int?) =
         action("vote", JSONObject().put("target_type", targetType).put("target_id", targetId).put("vote", vote ?: JSONObject.NULL))
 
+
     suspend fun comment(postId: String, body: String) =
         action("comment", JSONObject().put("post_id", postId).put("body", body).put("key", UUID.randomUUID().toString()))
+
 
     suspend fun save(postId: String, saved: Boolean) =
         action("save", JSONObject().put("post_id", postId).put("saved", saved))
 
+
     suspend fun report(postId: String, reason: String, note: String) =
         action("report", JSONObject().put("post_id", postId).put("reason", reason).put("note", note))
 
+
     suspend fun deletePost(id: String, expectedVersion: Int) = action("delete_post", JSONObject().put("id", id).put("expected_version", expectedVersion))
+
 
     /** Ratings: summary (POST) and the user's own rating (PUT 1..5). Revision is the 64-hex id registered server side. */
     /** Ratings now run on Supabase (users project) through security-definer RPCs, not the PHP endpoint. */
@@ -61,6 +74,7 @@ object CommunityApi {
         }
         return first
     }
+
 
     private suspend fun rpcOnce(name: String, body: JSONObject): ApiResult = withContext(Dispatchers.IO) {
         val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
@@ -79,8 +93,10 @@ object CommunityApi {
         } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
     }
 
+
     suspend fun ratingSummary(drugId: String, revision: String) =
         rpc("talk_rating_summary", JSONObject().put("p_drug", drugId).put("p_rev", revision))
+
 
     /** Rating with an optional comment, stored together in one transaction on the server (comment needs a rating). */
     suspend fun rate(drugId: String, revision: String, rating: Int, comment: String? = null): ApiResult {
@@ -89,7 +105,9 @@ object CommunityApi {
         return rpc("talk_rate", body)
     }
 
+
     fun items(r: ApiResult): JSONArray = r.data?.optJSONObject("data")?.optJSONArray("items") ?: JSONArray()
+
 
     // ---- Author actions (content-keyed: the app never sees another user's id) ----
     /** action: block_author | unblock_author | report_author. Give postId or commentId. reason: spam|abuse|misinformation|privacy|other. */
@@ -100,22 +118,28 @@ object CommunityApi {
         return rpc("talk_author_action", JSONObject().put("p_action", action).put("p_payload", p))
     }
 
+
     /** Users the signed-in user blocked: items of {user_id, first_name, created_at}. */
     suspend fun blockedList() = action("blocked_list", JSONObject())
     suspend fun unblock(userId: String) = action("unblock", JSONObject().put("user_id", userId))
 
+
     /** Public profile of a talk author: {author: {id, first_name, role, verified, joined_epoch, post_count, likes_received, follower_count, following}, posts: [...]}. */
     suspend fun publicProfile(authorId: String) = rpc("talk_public_profile", JSONObject().put("p_author_id", authorId))
 
+
     /** Private messages: {items:[{thread_id, other_id, first_name, role, verified, last_body, last_epoch, unread}]}. */
     suspend fun dmThreads() = rpc("talk_dm", JSONObject().put("p_action", "threads").put("p_payload", JSONObject()))
+
 
     /** One thread with a member (created on first open): {thread_id, other:{...}, items:[{id, sender_id, body, created_epoch}]}. */
     suspend fun dmThread(otherId: String) =
         rpc("talk_dm", JSONObject().put("p_action", "thread").put("p_payload", JSONObject().put("other_id", otherId)))
 
+
     suspend fun dmSend(otherId: String, body: String) =
         rpc("talk_dm", JSONObject().put("p_action", "send").put("p_payload", JSONObject().put("other_id", otherId).put("body", body)))
+
 
     /** Public profile extras: unique handle plus optional location, bio and specialty chips. */
     suspend fun setMyProfile(handle: String, location: String, bio: String, specialties: List<String>) = rpc(
@@ -124,48 +148,49 @@ object CommunityApi {
             .put("p_specialties", JSONArray().apply { specialties.forEach { put(it) } })
     )
 
+
     suspend fun handleCheck(handle: String) = rpc("talk_handle_check", JSONObject().put("p_handle", handle))
+
+    /** My own public profile fields (handle, location, bio, specialties) for the edit screen. */
+    suspend fun myProfile() = rpc("my_profile", JSONObject())
+
 
     /** Follow or unfollow another talk author; the Following tab lists followed drugs and followed people. */
     suspend fun followUser(authorId: String, follow: Boolean) =
         action(if (follow) "follow_user" else "unfollow_user", JSONObject().put("author_id", authorId))
 
+
     // ---- Professional verification ----
     /** status: none|pending|under_review|verified|rejected (as stored), note, docs, submitted_at, decision_reason. */
     suspend fun myVerification() = rpc("my_verification", JSONObject())
+
 
     /** Reports this device and app version; server keeps one row per user (user_devices). Silent on failure. */
     suspend fun reportDevice(model: String, os: String, appVersion: String) =
         rpc("report_device", JSONObject().put("p_model", model).put("p_os", os).put("p_app", appVersion))
 
+
     /** Private notifications for the signed-in user: {unread: n, items: [{id,title,body,created_at,read_at}]}. */
     suspend fun myNotifications() = rpc("my_notifications", JSONObject())
 
+
     suspend fun markNotificationRead(id: String) = rpc("mark_notification_read", JSONObject().put("p_id", id))
+
 
     /** Saves this device's FCM registration token so the panel can push private notifications. */
     suspend fun savePushToken(token: String) =
         rpc("save_push_token", JSONObject().put("p_token", token).put("p_platform", "android"))
 
+
     suspend fun requestVerification(paths: List<String>, note: String): ApiResult {
-        val docs = JSONArray(); paths.forEach { docs.put(JSONObject().put("path", it)) }
-        val body = JSONObject().put("p_docs", docs)
-        if (note.isNotBlank()) body.put("p_note", note.trim())
-        return rpc("request_verification", body)
-    }
-
-    /** The signed-in user's id (sub claim), for telling my messages from the other side's. */
-    fun currentUserId(): String? = userIdFromToken()
-
-    private fun userIdFromToken(): String? = try {
-        val part = AuthStore.accessToken?.split('.')?.getOrNull(1) ?: return null
-        val json = String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP), Charsets.UTF_8)
         JSONObject(json).optString("sub").takeIf { it.isNotBlank() }
     } catch (_: Throwable) { null }
+
 
     const val MAX_DOC_BYTES = 5 * 1024 * 1024
     const val MAX_DOCS = 5
     val DOC_TYPES = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "application/pdf" to "pdf")
+
 
     /** Uploads one file to the private verification-docs bucket under <uid>/. Returns the storage path in data.path. */
     suspend fun uploadVerificationDoc(bytes: ByteArray, mime: String): ApiResult = withContext(Dispatchers.IO) {
@@ -188,18 +213,23 @@ object CommunityApi {
         } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
     }
 
+
     // ---- Account: role/syndicate (locked once verified) and profile photo ----
     /** {role, avatar_path, syndicate_number, practice_status, verification_status: none|pending|approved|rejected...} */
     suspend fun myAccount() = rpc("my_account", JSONObject())
+
 
     /** Refused with LOCKED_VERIFIED by the server when the account is verified. */
     suspend fun updateMyProfessional(role: String, syndicate: String, practice: String) =
         rpc("update_my_professional", JSONObject().put("p_role", role).put("p_syndicate", syndicate).put("p_practice", practice))
 
+
     suspend fun setMyAvatar(path: String) = rpc("set_my_avatar", JSONObject().put("p_path", path))
+
 
     const val MAX_AVATAR_BYTES = 5 * 1024 * 1024
     val AVATAR_TYPES = mapOf("image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp")
+
 
     /** Uploads a picked image file to the private avatars bucket under <uid>/, then records it on the profile. */
     suspend fun uploadAvatar(bytes: ByteArray, mime: String): ApiResult = withContext(Dispatchers.IO) {
@@ -221,6 +251,7 @@ object CommunityApi {
         } catch (e: Throwable) { return@withContext ApiResult(false, 0, null, "NETWORK") }
         setMyAvatar(path).let { if (it.ok) ApiResult(true, 200, JSONObject().put("path", path), null) else it }
     }
+
 
     /** Downloads the signed-in user's avatar (private bucket, own token). Null on any failure. */
     suspend fun avatarBytes(path: String): ByteArray? = withContext(Dispatchers.IO) {
