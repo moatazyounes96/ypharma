@@ -135,6 +135,13 @@ object CommunityApi {
     suspend fun dmSend(otherId: String, body: String) =
         rpc("talk_dm", JSONObject().put("p_action", "send").put("p_payload", JSONObject().put("other_id", otherId).put("body", body)))
 
+    /** Presence: marks this user online now (the other side sees it for 70 seconds). */
+    suspend fun dmHeartbeat() = rpc("talk_dm", JSONObject().put("p_action", "heartbeat").put("p_payload", JSONObject()))
+
+    /** Tells the server this user is typing in the thread with otherId (seen for 6 seconds). */
+    suspend fun dmTyping(otherId: String) =
+        rpc("talk_dm", JSONObject().put("p_action", "typing").put("p_payload", JSONObject().put("other_id", otherId)))
+
     /** Public profile extras: unique handle plus optional location, bio and specialty chips. */
     suspend fun setMyProfile(handle: String, location: String, bio: String, specialties: List<String>) = rpc(
         "set_my_profile",
