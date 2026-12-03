@@ -257,7 +257,8 @@ fun CommunityScreen(
             androidx.compose.material3.ExtendedFloatingActionButton(
                 onClick = { composeOpen = true },
                 containerColor = theme.accent,
-                contentColor = Color(0xFF06281F),
+                // 1061 (owner request): white label for readability on the accent FAB
+                contentColor = Color.White,
                 shape = RoundedCornerShape(26.dp)
             ) {
                 Text(if (arabic) "اكتب تجربة +" else "Write experience +", fontSize = 14.sp, fontWeight = FontWeight.Bold)
