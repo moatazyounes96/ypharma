@@ -394,23 +394,15 @@ private const val TALK_K_CHEVRON = "M 522 224 H 572 L 486 334 L 548 442 H 498 L 
 
 @Composable
 fun TalkWordmark(letterColor: Color, height: Dp) {
-    // Two vectors built from Moa's talk-logo.svg: the t/a/l/k letters (tinted by the theme) and
-    // the k's chevron with its own gradient. Vectors rather than a Canvas, because the Canvas
-    // version transformed its paths outside its own bounds and drew nothing.
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.Image(
-            imageVector = YpIcons.TalkLetters,
-            contentDescription = null,
-            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(letterColor),
-            modifier = Modifier.height(height).width(height * (393f / 228f))
-        )
-        Spacer(modifier = Modifier.width(height * (10f / 228f)))
-        androidx.compose.foundation.Image(
-            imageVector = YpIcons.TalkChevron,
-            contentDescription = null,
-            modifier = Modifier.height(height).width(height * (139f / 228f))
-        )
-    }
+    // Moa's talk-logo.svg as one vector: bubbles above and to the right, the word below, navy
+    // letters, and only the k's chevron in its coral-to-purple gradient. The file's composition,
+    // order and colours are kept as they are; letterColor is accepted for call-site compatibility
+    // and deliberately not applied, because the lockup is not recoloured.
+    androidx.compose.foundation.Image(
+        imageVector = YpIcons.TalkLockup,
+        contentDescription = null,
+        modifier = Modifier.height(height).width(height * (670f / 476f))
+    )
 }
 
 /** The real Talk bubbles artwork at the requested size, brand colours kept. */
