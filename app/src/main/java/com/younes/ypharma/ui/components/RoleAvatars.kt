@@ -139,11 +139,13 @@ object MyAvatarState {
         started = true
         Thread {
             try {
-                val r = com.younes.ypharma.data.CommunityApi.myAccount()
-                val path = if (r.ok) r.data?.optString("avatar_path")?.takeIf { it.isNotBlank() && it != "null" } else null
-                if (path != null) {
-                    com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let {
-                        bmpState.value = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
+                kotlinx.coroutines.runBlocking {
+                    val r = com.younes.ypharma.data.CommunityApi.myAccount()
+                    val path = if (r.ok) r.data?.optString("avatar_path")?.takeIf { it.isNotBlank() && it != "null" } else null
+                    if (path != null) {
+                        com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let {
+                            bmpState.value = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
+                        }
                     }
                 }
             } catch (_: Throwable) { }
