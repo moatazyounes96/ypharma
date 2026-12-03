@@ -543,6 +543,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenBlocked = { nav.navigate("blocked_users") },
                         onOpenSupport = { nav.navigate("support") },
                         onOpenUpdates = { nav.navigate("updates") },
+                        onOpenPolicy = { which -> nav.navigate("policy/" + which) },
                         onOpenNotifications = { nav.navigate("notifications") },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
