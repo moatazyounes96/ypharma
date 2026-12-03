@@ -40,13 +40,8 @@ fun ProfileScreen(
     val displayName = if (proRole) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " + com.younes.ypharma.data.NameTitle.strip(rawName) else rawName
     val verified = com.younes.ypharma.data.AuthStore.isVerified()
     var selectedTab by remember { mutableStateOf(0) } // 0: My posts, 1: Saved
-    var avatarBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(email) {
-        if (email != null) {
-            val r = com.younes.ypharma.data.CommunityApi.myAccount()
-            val path = r.data?.optString("avatar_path")?.takeIf { r.ok && it.isNotBlank() && it != "null" }
-            if (path != null) com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let { avatarBmp = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-        }
+        if (email != null) com.younes.ypharma.ui.components.MyAvatarState.ensureLoaded()
     }
 
     val myPost = remember {
@@ -173,7 +168,7 @@ fun ProfileScreen(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            val bmp = avatarBmp
+                            val bmp = com.younes.ypharma.ui.components.MyAvatarState.bmp
                             if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                             else com.younes.ypharma.ui.components.RoleAvatar(
                                 role = reqRole,

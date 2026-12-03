@@ -176,18 +176,14 @@ fun SettingsScreen(
 
                 // 2. USER ACCOUNT CARD
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onOpenVerification() },
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenProfile() },
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            com.younes.ypharma.ui.components.RoleAvatar(
-                                role = com.younes.ypharma.data.AuthStore.requestedRole(),
-                                seed = com.younes.ypharma.data.AuthStore.signedInId ?: "guest",
-                                size = 52.dp
-                            )
+                            com.younes.ypharma.ui.components.MyAvatar(52.dp)
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val nm = com.younes.ypharma.data.AuthStore.displayName(arabic)
@@ -450,6 +446,15 @@ fun SettingsScreen(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
+                            )
+                        }
+                        val planUntil = com.younes.ypharma.data.TierServer.fmtPlanDate(UserTierManager.planExpiresIso, arabic)
+                        if (planUntil.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (arabic) "تنتهي باقتك في $planUntil" else "Your plan expires on $planUntil",
+                                fontSize = 12.sp,
+                                color = YpColor.TextMuted
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))

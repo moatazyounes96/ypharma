@@ -47,6 +47,7 @@ fun VerificationScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         val r = CommunityApi.myVerification()
         val d = r.data
         status = d?.optString("status")?.takeIf { it.isNotBlank() && it != "null" } ?: "none"
+        if (status != "verified" && com.younes.ypharma.data.AuthStore.isVerified()) status = "verified"
         reason = d?.optString("decision_reason")?.takeIf { it != "null" }.orEmpty()
         loading = false
     }

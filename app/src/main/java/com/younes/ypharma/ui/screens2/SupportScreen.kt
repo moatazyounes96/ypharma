@@ -67,15 +67,12 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = YpColor.Surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (arabic) "قنوات الدعم" else "Support channels", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
-                    OutlinedButton(onClick = { runCatching { uri.openUri("https://www.patreon.com/") } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Patreon", color = YpColor.Navy, fontSize = 13.sp)
-                    }
-                    OutlinedButton(onClick = { runCatching { uri.openUri("https://www.instapay.com/") } }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { runCatching { uri.openUri("https://ipn.eg/S/moatazyounes96/instapay/8MONrB") } }, modifier = Modifier.fillMaxWidth()) {
                         Text("InstaPay", color = YpColor.Navy, fontSize = 13.sp)
                     }
                     Text(
-                        if (arabic) "كل رابط يفتح المنصة نفسها في المتصفح، ولا يتم أي دفع داخل التطبيق."
-                        else "Each link opens the platform itself in the browser; nothing is paid inside the app.",
+                        if (arabic) "اللينك يفتح صفحة إنستاباي الخاصة بنا في المتصفح، ولا يتم أي دفع داخل التطبيق."
+                        else "The link opens our InstaPay page in the browser; nothing is paid inside the app.",
                         fontSize = 11.sp, color = YpColor.TextMuted
                     )
                 }

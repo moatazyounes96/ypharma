@@ -70,15 +70,15 @@ fun UserProfileScreen(
         }
     }
 
-    val firstName = author?.let { a -> if (a.isNull("first_name")) "" else a.optString("first_name") }.orEmpty()
-    val role = author?.let { a -> if (a.isNull("role")) "" else a.optString("role") }.orEmpty()
-    val location = author?.let { a -> if (a.isNull("location")) "" else a.optString("location") }.orEmpty()
-    val bio = author?.let { a -> if (a.isNull("bio")) "" else a.optString("bio") }.orEmpty()
+    val firstName = author?.optString("first_name").orEmpty()
+    val role = author?.optString("role").orEmpty()
+    val handle = author?.optString("handle").orEmpty()
+    val location = author?.optString("location").orEmpty()
+    val bio = author?.optString("bio").orEmpty()
     val verified = author?.optBoolean("verified") ?: false
     val pro = role in listOf("pharmacist", "doctor", "dentist")
-    val name = NameTitle.strip(firstName).let { n ->
-        if (n.isBlank()) "" else ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + n)
-    }
+    val name = ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + NameTitle.strip(firstName))
+        .ifBlank { if (arabic) "مستخدم" else "User" }
     val roleLabel = when (role.lowercase()) {
         "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
@@ -92,7 +92,9 @@ fun UserProfileScreen(
     val postCount = author?.optInt("post_count") ?: 0
     val followers = author?.optInt("followers") ?: 0
     val followingCount = author?.optInt("following_count") ?: 0
-    val helpful = author?.optInt("likes_received") ?: 0
+    val helpful = (author?.optInt("likes_received") ?: 0).coerceAtLeast(0)
+    val authorId = author?.optString("id").orEmpty()
+    val authorVariant = if (author == null || author.isNull("avatar_variant")) null else author.optInt("avatar_variant")
 
     Scaffold(containerColor = theme.bgPage) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -107,9 +109,10 @@ fun UserProfileScreen(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        if (name.isNotBlank()) Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
+                        Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
                         if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                     }
+                    if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
                 }
             }
 
@@ -149,17 +152,21 @@ fun UserProfileScreen(
                                             .background(Brush.linearGradient(listOf(Color(0xFFE7F6F0), Color(0xFFCCEFE3)))),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        com.younes.ypharma.ui.components.RoleAvatar(
-                                            role = role,
-                                            seed = name,
-                                            size = 88.dp
-                                        )
+                                        if (authorId.isNotBlank() && authorId == com.younes.ypharma.data.CommunityApi.currentUserId()) {
+                                            com.younes.ypharma.ui.components.MyAvatar(88.dp)
+                                        } else {
+                                            com.younes.ypharma.ui.components.RoleAvatar(
+                                                role = role,
+                                                seed = com.younes.ypharma.ui.components.authorSeed(authorId.ifBlank { name }, authorVariant),
+                                                size = 88.dp
+                                            )
+                                        }
                                     }
                                 }
                                 Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     // Name + verified pill, tight together
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (name.isNotBlank()) Text(name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
+                                        Text(name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
                                         if (verified) Box(
                                             Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFE7F6F0))
                                                 .border(1.dp, Color(0xFFB7E4CE), RoundedCornerShape(20.dp))
@@ -175,6 +182,7 @@ fun UserProfileScreen(
                                         }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (handle.isNotBlank()) Text("@" + handle, fontSize = 12.sp, color = theme.textMuted)
                                         if (location.isNotBlank()) Text(location, fontSize = 12.sp, color = theme.textMuted)
                                         Text(roleLabel, fontSize = 12.sp, color = theme.textMuted)
                                     }
