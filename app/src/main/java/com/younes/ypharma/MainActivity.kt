@@ -487,6 +487,10 @@ fun AppNav(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = cat,
                         onBack = { nav.popBackStack() },
+                        recents = Recents.recents,
+                        queries = Recents.queries,
+                        onOpenHit = { hit -> nav.navigate("detail/${hit.subtitle.ifBlank { "drugs" }}/${hit.entityId}") },
+                        onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb ->
                             nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
                         },
@@ -509,6 +513,10 @@ fun AppNav(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = null,
                         onBack = { nav.popBackStack() },
+                        recents = Recents.recents,
+                        queries = Recents.queries,
+                        onOpenHit = { hit -> nav.navigate("detail/${hit.subtitle.ifBlank { "drugs" }}/${hit.entityId}") },
+                        onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb ->
                             nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
                         },
