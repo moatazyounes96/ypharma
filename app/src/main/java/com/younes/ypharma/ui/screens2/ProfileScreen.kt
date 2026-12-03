@@ -197,61 +197,62 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Name + Verified Badge
+                    // Name with the professional title + verified badge
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = displayName,
+                            text = if (email != null) "د. " + displayName.removePrefix("د. ") else displayName,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             color = YpColor.Navy
                         )
                         if (verified) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(YpColor.Mint),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.younes.ypharma.ui.components.VerifiedBadge(15.dp)
-                        }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(YpColor.Mint),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                com.younes.ypharma.ui.components.VerifiedBadge(15.dp)
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // Role Chip
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(YpColor.MintTint)
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = when (reqRole) {
-                                "pharmacist" -> if (arabic) "صيدلي (بانتظار التوثيق)" else "Pharmacist (verification pending)"
-                                "doctor" -> if (arabic) "طبيب (بانتظار التوثيق)" else "Doctor (verification pending)"
-                                else -> if (arabic) "مستخدم" else "User"
-                            },
-                            color = YpColor.MintDark,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Email Verified
                     Text(
                         text = email ?: (if (arabic) "لم تسجل الدخول" else "Not signed in"),
                         color = YpColor.TextMuted,
                         fontSize = 12.sp
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    // STATS ROW (Posts, Followers, Following)
+                    // Verification state chip
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (verified) YpColor.MintTint else YpColor.Surface)
+                            .border(1.dp, if (verified) YpColor.Mint else YpColor.Border, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                verified -> if (arabic) "صيدلي موثق" else "Verified pharmacist"
+                                reqRole == "pharmacist" -> if (arabic) "صيدلي · بانتظار التوثيق" else "Pharmacist · verification pending"
+                                reqRole == "doctor" -> if (arabic) "طبيب · بانتظار التوثيق" else "Doctor · verification pending"
+                                else -> if (arabic) "غير موثق" else "Not verified"
+                            },
+                            color = if (verified) YpColor.MintDark else YpColor.TextMuted,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // STATS ROW (Posts, Saved)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -273,45 +274,62 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = {
-                            // Signed in: edit the account (sign-out now lives at the bottom of Settings).
-                            if (email != null) onEditAccount() else onSignOut()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
-                            else (if (arabic) "تسجيل الدخول" else "Sign in"),
-                            color = YpColor.Navy, fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    if (email != null) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { onOpenVerification() },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                if (verified) (if (arabic) "الحساب موثّق" else "Account verified")
-                                else (if (arabic) "توثيق الحساب" else "Verify your account"),
-                                color = YpColor.Navy, fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-
-                    // ACTION BUTTONS: Edit profile & Settings
+                    // ACTION BUTTONS: Edit account / Settings
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
+                            onClick = { if (email != null) onEditAccount() else onSignOut() },
+                            modifier = Modifier.weight(1f),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(
+                                if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
+                                else (if (arabic) "تسجيل الدخول" else "Sign in"),
+                                color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                            )
+                        }
+                        OutlinedButton(
                             onClick = { onOpenSettings() },
                             modifier = Modifier.weight(1f),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
-                            Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontSize = 13.sp)
+                            Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+
+                    // VERIFICATION BANNER: only while signed in and unverified
+                    if (email != null && !verified) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(YpColor.MintTint)
+                                .padding(14.dp)
+                        ) {
+                            Text(
+                                text = if (arabic) "أكمل توثيق الصيدلي" else "Complete pharmacist verification",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (arabic) "ارفع كارنيه النقابة لتفعيل شارة التوثيق." else "Upload your syndicate ID to unlock the verified badge.",
+                                fontSize = 12.sp,
+                                color = YpColor.TextMuted
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            androidx.compose.material3.Button(
+                                onClick = { onOpenVerification() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = com.younes.ypharma.ui.theme.YpShape.button,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+                            ) {
+                                Text(if (arabic) "توثيق الآن" else "Verify now", fontSize = 13.sp)
+                            }
                         }
                     }
                 }
