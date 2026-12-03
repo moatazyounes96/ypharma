@@ -34,7 +34,6 @@ import com.younes.ypharma.ui.screens2.DoseScreen as DoseScreen2
 import com.younes.ypharma.ui.screens2.HomeScreen as HomeScreen2
 import com.younes.ypharma.ui.screens2.InteractionsScreen as InteractionsScreen2
 import com.younes.ypharma.ui.screens2.LoginScreen
-import com.younes.ypharma.ui.screens2.OffersScreen as OffersScreen2
 import com.younes.ypharma.ui.screens2.ProfileScreen as ProfileScreen2
 import com.younes.ypharma.ui.screens2.ResetPasswordScreen
 import com.younes.ypharma.ui.screens2.SearchScreen as SearchScreen2
@@ -241,13 +240,11 @@ fun AppNav(lang: AppLanguage) {
                         onOpenQuery = { q -> nav.navigate("search?q=${Uri.encode(q)}") },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenSearch = { nav.navigate("search?q=") },
-                        onScan = { nav.navigate("search?q=") },
                         onSelectCategory = { cat -> nav.navigate("search?category=$cat") },
                         onTool = { tool ->
                             when (tool) {
                                 "dose" -> nav.navigate("dose_calc") { launchSingleTop = true }
                                 "interact" -> nav.navigate("interactions") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
-                                "offers" -> nav.navigate("home") { launchSingleTop = true }
                                 "alternatives" -> nav.navigate("alternatives")
                                 "storage" -> nav.navigate("storage")
                                 "lasa" -> nav.navigate("lasa")
@@ -669,7 +666,6 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         onAlternatives = { nav.navigate("alternatives") },
                         onDose = { nav.navigate("dose") },
-                        onSafety = { nav.navigate("interactions") },
                         onOpenItem = { rn -> nav.navigate("detail/drugs/$rn") },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()
