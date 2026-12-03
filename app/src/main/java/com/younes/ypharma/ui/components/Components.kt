@@ -377,12 +377,26 @@ val YpNavItems = listOf(
     YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
-@Composable
 /** Unread notification count shared by the bottom bar on every tab; filled from my_notifications. */
 object NotifBadge {
     var count by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
+/** The Talk wordmark used in the community header. Colour comes from the theme so it works in light and dark. */
+@Composable
+fun TalkWordmark(letterColor: Color, height: Dp) {
+    Text(
+        "Talk",
+        color = letterColor,
+        fontFamily = YpFont.Quicksand,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = (height.value * 0.86f).sp,
+        letterSpacing = (-0.5).sp,
+        maxLines = 1
+    )
+}
+
+@Composable
 fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int = NotifBadge.count) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
@@ -405,9 +419,8 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                         if (item.id == "community") {
                             // talk bubbles icon keeps its brand gradients (approved design);
                             // dimmed when the tab is not selected.
-                            androidx.compose.material3.Icon(TalkBubblesIcon, contentDescription = null,
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(22.dp).graphicsLayer { alpha = if (active) 1f else 0.55f })
+                            YpIcon(YpIcons.Community, contentDescription = null,
+                                tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
                         } else {
                             YpIcon(item.icon, contentDescription = null,
                                 tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
@@ -538,3 +551,4 @@ fun Modifier.ypDashedBorder(color: Color, radius: Dp, dash: Float = 6f, gap: Flo
         )
         drawRoundRect(color = color, cornerRadius = r, style = stroke)
     }
+
