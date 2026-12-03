@@ -484,11 +484,15 @@ fun CommunityScreen(
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             // The tag must never wrap or lose its last letter: measure it unbounded,
-                            // keep it on one line, and ellipsize only a genuinely long tag.
+                            // keep it on one line, and ellipsize only a genuinely long tag. An Arabic
+                            // tag is drawn with the Arabic face in both modes, because measuring it
+                            // with the Latin face is what clipped the last letter.
+                            val tagAr = tg.any { it in '\u0600'..'\u06FF' }
                             Text(
                                 "#" + tg,
                                 color = if (on) Color.White else theme.textMuted,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                fontFamily = if (tagAr) YpFont.Arabic else YpFont.Quicksand,
                                 maxLines = 1, softWrap = false,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.wrapContentWidth(unbounded = true)
