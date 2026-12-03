@@ -23,11 +23,11 @@ private data class InboxItem(val id: String, val title: String, val body: String
 fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     var items by remember { mutableStateOf<List<InboxItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         loading = true
         val r = CommunityApi.myNotifications()
-        error = !r.ok
+        error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
         if (a != null) {
             val parsed = (0 until a.length()).map {
@@ -61,7 +61,11 @@ fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         Box(Modifier.padding(pad).padding(16.dp).fillMaxSize()) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                error -> Text(if (arabic) "تعذر التحميل." else "Could not load.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
+                error != null -> Text(
+                    // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
+                    if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الإشعارات." else "Sign in to see notifications.")
+                    else (if (arabic) "تعذر التحميل." else "Could not load."),
+                    color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 items.isEmpty() -> Text(if (arabic) "لا توجد إشعارات بعد." else "No notifications yet.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(items) { n ->
