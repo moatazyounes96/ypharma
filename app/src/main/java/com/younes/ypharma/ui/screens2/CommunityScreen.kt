@@ -464,7 +464,15 @@ fun CommunityScreen(
                                 .border(1.dp, if (allOn) theme.textMain else theme.borderCard, RoundedCornerShape(20.dp))
                                 .clickable { tagFilter = null }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) { Text(if (arabic) "الكل" else "All", color = if (allOn) theme.bgSurface else theme.textMain, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) {
+                            Text(
+                                if (arabic) "الكل" else "All",
+                                color = if (allOn) theme.bgSurface else theme.textMain,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, softWrap = false,
+                                modifier = Modifier.wrapContentWidth(unbounded = true)
+                            )
+                        }
                     }
                     items(tags) { tg ->
                         val on = tagFilter == tg
@@ -474,7 +482,18 @@ fun CommunityScreen(
                                 .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
                                 .clickable { tagFilter = if (on) null else tg }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) { Text("#" + tg, color = if (on) Color.White else theme.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        ) {
+                            // The tag must never wrap or lose its last letter: measure it unbounded,
+                            // keep it on one line, and ellipsize only a genuinely long tag.
+                            Text(
+                                "#" + tg,
+                                color = if (on) Color.White else theme.textMuted,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.wrapContentWidth(unbounded = true)
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
