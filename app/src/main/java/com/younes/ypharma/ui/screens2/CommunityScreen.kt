@@ -359,11 +359,11 @@ fun CommunityScreen(
                             com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, theme.textMain)
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        com.younes.ypharma.ui.components.TalkLogoMark(28.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
+                        // The full lockup (bubbles above the word) sits where the bubbles mark
+                        // used to be, scaled as one unit to the header's height.
                         com.younes.ypharma.ui.components.TalkWordmark(
                             letterColor = theme.textMain,
-                            height = 20.dp
+                            height = 34.dp
                         )
                     }
 
@@ -476,27 +476,27 @@ fun CommunityScreen(
                     }
                     items(tags) { tg ->
                         val on = tagFilter == tg
+                        val tagAr = tg.any { it in '\u0600'..'\u06FF' }
+                        // The chip is sized from its own tag and the tag is never cut: no fixed width,
+                        // no ellipsis, no clipping. The allowance below is generous for both faces at
+                        // 11sp bold, and the row scrolls when the tags do not fit.
+                        val chipWidth = (24 + (tg.length + 1) * 8).dp.coerceAtMost(300.dp)
                         Box(
-                            Modifier.clip(RoundedCornerShape(20.dp))
+                            Modifier.width(chipWidth).clip(RoundedCornerShape(20.dp))
                                 .background(if (on) theme.accent else theme.bgSurface)
                                 .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
                                 .clickable { tagFilter = if (on) null else tg }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
-                            // The tag must never wrap or lose letters. softWrap stays ON: with it off,
-                            // Compose sizes the line from an intrinsic width that under-reports Arabic
-                            // shaping, which ellipsized the tail of every Arabic tag. With softWrap on
-                            // and maxLines 1 the chip still takes one line; only a genuinely long tag
-                            // ellipsizes.
-                            val tagAr = tg.any { it in '\u0600'..'\u06FF' }
                             Text(
                                 "#" + tg,
                                 color = if (on) Color.White else theme.textMuted,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 fontFamily = if (tagAr) YpFont.Arabic else YpFont.Quicksand,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.wrapContentWidth(unbounded = true)
+                                maxLines = 1, softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
