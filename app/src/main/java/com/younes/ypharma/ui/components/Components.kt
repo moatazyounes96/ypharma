@@ -398,13 +398,21 @@ fun TalkWordmark(letterColor: Color, height: Dp) {
         val s = size.height / 228f
         TALK_LETTER_PATHS.forEach { d ->
             val p = androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath()
-            val m = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
+            // Explicit scale-then-translate matrix: the old translate/scale helper order pushed the
+            // letters far outside the canvas, so the wordmark drew nothing.
+            val m = androidx.compose.ui.graphics.Matrix().apply {
+                this[0, 0] = s; this[1, 1] = s
+                this[0, 3] = -30f * s; this[1, 3] = -214f * s
+            }
             p.transform(m)
             p.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
             drawPath(p, color = letterColor)
         }
         val kp = androidx.compose.ui.graphics.vector.PathParser().parsePathString(TALK_K_CHEVRON).toPath()
-        val km = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
+        val km = androidx.compose.ui.graphics.Matrix().apply {
+            this[0, 0] = s; this[1, 1] = s
+            this[0, 3] = -30f * s; this[1, 3] = -214f * s
+        }
         kp.transform(km)
         drawPath(
             kp,
