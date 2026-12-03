@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h520dp-port-mdpi-keyshidden-nonav")
 class CommCardTest {
     @get:Rule val rule = createComposeRule()
-    private val p = CommunityPost("1", "", "Moataz", "معتز", "pharmacist", "pharmacist", true, "2h ago", "منذ ٢ س", "PUBLISHED", "", "DR1006467", "إيكالتا",
+    private val p = CommunityPost("1", "", null, "Moataz", "معتز", "pharmacist", "pharmacist", true, "2h ago", "منذ ٢ س", "PUBLISHED", "", "DR1006467", "إيكالتا",
         "t", "t", "Test text only to check the card layout and wrapping of long lines.", "نص اختبار فقط لفحص ترتيب البطاقة والتفاف الأسطر الطويلة داخل الشاشة.", 3, 0, 2, emptyList())
     private fun go(name: String, dark: Boolean, ar: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
