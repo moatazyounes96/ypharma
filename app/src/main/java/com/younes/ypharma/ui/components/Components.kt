@@ -417,10 +417,10 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                     Spacer(Modifier.height(YpSpace.S6))
                     Box {
                         if (item.id == "community") {
-                            // talk bubbles icon keeps its brand gradients (approved design);
-                            // dimmed when the tab is not selected.
-                            YpIcon(YpIcons.Community, contentDescription = null,
-                                tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                            // the real Talk bubbles artwork: full brand colour when selected,
+                            // the shared muted tint when another tab is selected.
+                            YpIcon(YpIcons.TalkBubbles, contentDescription = null,
+                                tint = if (active) Color.Unspecified else theme.textMuted, size = 22.dp)
                         } else {
                             YpIcon(item.icon, contentDescription = null,
                                 tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
