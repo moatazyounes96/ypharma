@@ -432,6 +432,18 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.VerificationScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
 
+                composable("support") {
+                    com.younes.ypharma.ui.screens2.SupportScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("policy/{which}") { entry ->
+                    com.younes.ypharma.ui.screens2.PolicyScreen(
+                        which = entry.arguments?.getString("which") ?: "disclaimer",
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
                 composable("blocked_users") {
                     com.younes.ypharma.ui.screens2.BlockedUsersScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
@@ -440,10 +452,6 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.NotificationsScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
-                        onSelectTab = { tab ->
-                            nav.popBackStack("home", inclusive = false)
-                            if (tab == "community") nav.navigate("community")
-                        },
                         onOpenTarget = { kind, target ->
                             // Moa: a notification opens the post or screen it belongs to.
                             when {
@@ -529,6 +537,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenCommunity = { nav.navigate("community") },
                         onOpenVerification = { nav.navigate("verification") },
                         onOpenBlocked = { nav.navigate("blocked_users") },
+                        onOpenSupport = { nav.navigate("support") },
                         onOpenNotifications = { nav.navigate("notifications") },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
