@@ -58,6 +58,28 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
     var vstatus by remember { mutableStateOf("none") }
     var avatar by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var needsVerify by remember { mutableStateOf(false) }
+    var pHandle by remember { mutableStateOf("") }
+    var pLocation by remember { mutableStateOf("") }
+    var pBio by remember { mutableStateOf("") }
+    var pSpec by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pSpecInput by remember { mutableStateOf("") }
+    var pMsg by remember { mutableStateOf<String?>(null) }
+    var pOk by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        val pr = CommunityApi.myProfile()
+        val pd = pr.data
+        if (pr.ok && pd != null) {
+            pHandle = pd.optString("handle")
+            pLocation = pd.optString("location")
+            pBio = pd.optString("bio")
+            val arr = pd.optJSONArray("specialties")
+            if (arr != null) {
+                val l = ArrayList<String>()
+                for (i in 0 until arr.length()) { val s = arr.optString(i); if (s.isNotBlank()) l.add(s) }
+                pSpec = l
+            }
+        }
+    }
     val locked = vstatus == "approved"
     suspend fun loadAvatar(path: String?) {
         if (path.isNullOrBlank()) return
@@ -152,6 +174,74 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(96.dp).clip(CircleShape).background(YpColor.MintTint), contentAlignment = Alignment.Center) {
                     val bmp = avatar
+            Spacer(Modifier.height(22.dp))
+            Text(t("الملف العام", "Public profile"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
+            Text(t("ده اللي بيظهر لباقي الأعضاء في التوك.", "This is what other members see in Talk."), color = YpColor.TextMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
+            field(t("اسم المستخدم", "Handle"), pHandle, { pHandle = it.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '_' || ch == '.' }.take(20) })
+            field(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
+            Text(t("نبذة قصيرة", "Short bio"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            OutlinedTextField(
+                value = pBio, onValueChange = { if (it.length <= 400) pBio = it },
+                modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, shape = RoundedCornerShape(12.dp),
+                supportingText = { Text(pBio.length.toString() + " / 400", fontSize = 11.sp) }
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(t("التخصصات", "Specialties"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = pSpecInput, onValueChange = { if (it.length <= 40) pSpecInput = it }, singleLine = true,
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                    placeholder = { Text(t("مثال: أدوية قلب", "e.g. Cardiology")) }
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        val s = pSpecInput.trim()
+                        if (s.isNotEmpty() && pSpec.size < 6 && pSpec.none { it.equals(s, true) }) { pSpec = pSpec + s; pSpecInput = "" }
+                    },
+                    enabled = pSpecInput.isNotBlank() && pSpec.size < 6,
+                    colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                ) { Text(t("إضافة", "Add")) }
+            }
+            if (pSpec.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pSpec.forEach { s ->
+                        InputChip(selected = false, onClick = { pSpec = pSpec - s }, label = { Text(s) }, trailingIcon = { Text("x") })
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    busy = true; pMsg = null
+                    scope.launch {
+                        val r = CommunityApi.setMyProfile(pHandle.trim().lowercase(), pLocation.trim(), pBio.trim(), pSpec)
+                        busy = false
+                        val err = r.error ?: ""
+                        pOk = r.ok
+                        pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
+                        else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That handle is taken. Try another.")
+                        else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That handle is reserved.")
+                        else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-20 characters: lowercase letters, digits, dot or underscore.")
+                        else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من ٤٠٠ حرف.", "Bio is over 400 characters.")
+                        else if (err.contains("LOCATION_TOO_LONG")) t("المكان أطول من ٨٠ حرف.", "Location is over 80 characters.")
+                        else if (err.contains("TOO_MANY_SPECIALTIES")) t("٦ تخصصات كحد أقصى.", "Six specialties at most.")
+                        else t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
+                    }
+                },
+                enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+            ) { Text(t("حفظ الملف العام", "Save public profile")) }
+            if (pMsg != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(pMsg!!, color = if (pOk) YpColor.MintDark else Color(0xFFDC2626), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+
                     if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Text((nameEn.ifBlank { nameAr }).take(1).uppercase(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                 }
