@@ -13,28 +13,52 @@ import androidx.compose.ui.unit.Dp
 import com.younes.ypharma.R
 
 /**
- * The approved avatar set: three sets (doctor, pharmacist, patient) with four
- * gradient figures each. Dentists use the doctor set. The face is picked from
+ * The approved avatar set: three sets (doctor, pharmacist, patient) with twelve
+ * drawn figures each (the owner's own SVG art, rendered as 256px WebP). Dentists use the doctor set. The face is picked from
  * the person's id, so one person always shows the same one.
  */
 object RoleAvatars {
     private val doctor = listOf(
-        R.drawable.avatar_doctor_male,
-        R.drawable.avatar_doctor_female,
-        R.drawable.avatar_doctor_male_bald,
-        R.drawable.avatar_doctor_female_hijab
+        R.drawable.avatar_doctor_01,
+        R.drawable.avatar_doctor_02,
+        R.drawable.avatar_doctor_03,
+        R.drawable.avatar_doctor_04,
+        R.drawable.avatar_doctor_05,
+        R.drawable.avatar_doctor_06,
+        R.drawable.avatar_doctor_07,
+        R.drawable.avatar_doctor_08,
+        R.drawable.avatar_doctor_09,
+        R.drawable.avatar_doctor_10,
+        R.drawable.avatar_doctor_11,
+        R.drawable.avatar_doctor_12
     )
     private val pharmacist = listOf(
-        R.drawable.avatar_pharmacist_male,
-        R.drawable.avatar_pharmacist_female,
-        R.drawable.avatar_pharmacist_male_bald,
-        R.drawable.avatar_pharmacist_female_hijab
+        R.drawable.avatar_pharmacist_01,
+        R.drawable.avatar_pharmacist_02,
+        R.drawable.avatar_pharmacist_03,
+        R.drawable.avatar_pharmacist_04,
+        R.drawable.avatar_pharmacist_05,
+        R.drawable.avatar_pharmacist_06,
+        R.drawable.avatar_pharmacist_07,
+        R.drawable.avatar_pharmacist_08,
+        R.drawable.avatar_pharmacist_09,
+        R.drawable.avatar_pharmacist_10,
+        R.drawable.avatar_pharmacist_11,
+        R.drawable.avatar_pharmacist_12
     )
     private val patient = listOf(
-        R.drawable.avatar_user_male,
-        R.drawable.avatar_user_female,
-        R.drawable.avatar_user_male_bald,
-        R.drawable.avatar_user_female_hijab
+        R.drawable.avatar_user_01,
+        R.drawable.avatar_user_02,
+        R.drawable.avatar_user_03,
+        R.drawable.avatar_user_04,
+        R.drawable.avatar_user_05,
+        R.drawable.avatar_user_06,
+        R.drawable.avatar_user_07,
+        R.drawable.avatar_user_08,
+        R.drawable.avatar_user_09,
+        R.drawable.avatar_user_10,
+        R.drawable.avatar_user_11,
+        R.drawable.avatar_user_12
     )
 
     fun setFor(role: String): List<Int> = when (role.trim().lowercase()) {
