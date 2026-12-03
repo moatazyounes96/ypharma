@@ -46,6 +46,12 @@ object YpIcons {
     val PriceTag = yp("M4,4 h6.2 a2,2 0 0 1 1.4,0.6 l7.8,7.8 a2.6,2.6 0 0 1 0,3.7 l-3.3,3.3 a2.6,2.6 0 0 1 -3.7,0 l-7.8,-7.8 A2,2 0 0 1 4,10.2 Z M8.4,8.4 h0.01")
     val Menu = yp("M4,6.5 h16 M4,12 h16 M4,17.5 h16")
     val Community = yp("M16,20 v-1.5 a3.5,3.5 0 0 0 -3.5,-3.5 H7 A3.5,3.5 0 0 0 3.5,18.5 V20 M10,11 a3.5,3.5 0 1 0 0,-7 a3.5,3.5 0 0 0 0,7 M16,5.5 a3,3 0 1 1 0,5.8 M18,15.3 c1.7,0.6 2.5,1.8 2.5,3.7 V20")
+    /** Filled-heart like glyph (design footer). */
+    val Heart = yp("M12 20.3 C 12 20.3 3.5 14.6 3.5 9.4 A 4.6 4.6 0 0 1 12 6.6 A 4.6 4.6 0 0 1 20.5 9.4 C 20.5 14.6 12 20.3 12 20.3 Z")
+    /** Repost / repeat glyph. */
+    val Repost = yp("M7 7 H17 A3 3 0 0 1 20 10 V13 M17 17 H7 A3 3 0 0 1 4 14 V11 M14 4 L17 7 L14 10 M10 20 L7 17 L10 14")
+    /** Share glyph (three nodes joined). */
+    val Share = yp("M18 8 A2.5 2.5 0 1 0 18 3 A2.5 2.5 0 0 0 18 8 Z M6 15 A2.5 2.5 0 1 0 6 10 A2.5 2.5 0 0 0 6 15 Z M18 21 A2.5 2.5 0 1 0 18 16 A2.5 2.5 0 0 0 18 21 Z M8.2 13.3 L15.8 17.2 M8.2 10.7 L15.8 6.8")
     /**
      * The real Talk bubbles artwork from Moa's Drive file (talk-app-icon.svg, viewBox 320x320):
      * cyan bubble, purple bubble and the glass overlap, each with its own brand gradient.
