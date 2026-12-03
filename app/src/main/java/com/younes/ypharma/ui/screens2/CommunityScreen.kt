@@ -683,7 +683,7 @@ fun CommunityPostCard(
                 }
                 post.tags.firstOrNull()?.let { tg ->
                     Box(Modifier.clip(RoundedCornerShape(9.dp)).background(theme.accentTint).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                        Text("#" + tg, color = theme.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("#" + tg, color = theme.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                 }
 
