@@ -383,16 +383,47 @@ object NotifBadge {
 }
 
 /** The Talk wordmark used in the community header. Colour comes from the theme so it works in light and dark. */
+/** The real Talk wordmark from Moa's Drive file (talk-logo.svg): the letters are drawn from the artwork paths. */
+private val TALK_LETTER_PATHS = listOf(
+    "M 50 233 L 91 223 V 270 H 119 V 306 H 91 V 388 C 91 400 98 406 110 406 H 120 V 442 H 102 C 68 442 50 422 50 388 V 306 H 30 V 270 H 50 Z",
+    "M 263 268 H 304 V 442 H 263 V 430 A 89 89 0 1 1 263 280 V 268 Z M 215 307 A 48 48 0 1 0 215 403 A 48 48 0 1 0 215 307 Z",
+    "M 322 214 H 363 V 400 C 363 404 365 406 368 406 H 370 V 442 H 358 C 334 442 322 428 322 400 V 214 Z",
+    "M 382 214 H 423 V 442 H 382 Z"
+)
+private const val TALK_K_CHEVRON = "M 522 224 H 572 L 486 334 L 548 442 H 498 L 451 364 L 433 382 V 326 L 522 224 Z"
+
 @Composable
 fun TalkWordmark(letterColor: Color, height: Dp) {
-    Text(
-        "Talk",
-        color = letterColor,
-        fontFamily = YpFont.Quicksand,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = (height.value * 0.86f).sp,
-        letterSpacing = (-0.5).sp,
-        maxLines = 1
+    Canvas(modifier = Modifier.height(height).width(height * 2.377f)) {
+        val s = size.height / 228f
+        TALK_LETTER_PATHS.forEach { d ->
+            val p = androidx.compose.ui.graphics.PathParser().parsePathString(d).toPath()
+            val m = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
+            p.transform(m)
+            p.fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            drawPath(p, color = letterColor)
+        }
+        val kp = androidx.compose.ui.graphics.PathParser().parsePathString(TALK_K_CHEVRON).toPath()
+        val km = androidx.compose.ui.graphics.Matrix().apply { translate(-30f, -214f); scale(s, s) }
+        kp.transform(km)
+        drawPath(
+            kp,
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(size.width, 0f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.35f, size.height)
+            )
+        )
+    }
+}
+
+/** The real Talk bubbles artwork at the requested size, brand colours kept. */
+@Composable
+fun TalkLogoMark(size: Dp) {
+    androidx.compose.foundation.Image(
+        imageVector = YpIcons.TalkBubbles,
+        contentDescription = null,
+        modifier = Modifier.size(size)
     )
 }
 
@@ -551,4 +582,3 @@ fun Modifier.ypDashedBorder(color: Color, radius: Dp, dash: Float = 6f, gap: Flo
         )
         drawRoundRect(color = color, cornerRadius = r, style = stroke)
     }
-
