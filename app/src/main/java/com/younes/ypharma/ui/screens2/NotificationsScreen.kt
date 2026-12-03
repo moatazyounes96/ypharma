@@ -23,8 +23,10 @@ private data class InboxItem(val id: String, val title: String, val body: String
 fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     var items by remember { mutableStateOf<List<InboxItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) {
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
         loading = true
         val r = CommunityApi.myNotifications()
         error = if (r.ok) null else r.error
@@ -45,8 +47,11 @@ fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             // Opening the inbox reads it: mark every unread item read, then refresh the flags locally.
             parsed.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
             items = parsed.map { it.copy(unread = false) }
+            // Opening the inbox clears the bottom-bar badge.
+            com.younes.ypharma.ui.components.NotifBadge.count = 0
         }
         loading = false
+        refreshing = false
     }
     Scaffold(
         containerColor = YpColor.Bg,
@@ -58,7 +63,12 @@ fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             )
         }
     ) { pad ->
-        Box(Modifier.padding(pad).padding(16.dp).fillMaxSize()) {
+        com.younes.ypharma.ui.components.YpPullRefresh(
+            refreshing = refreshing,
+            onRefresh = { refreshing = true; reload++ },
+            modifier = Modifier.padding(pad).fillMaxSize()
+        ) {
+        Box(Modifier.padding(16.dp).fillMaxSize()) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 error != null -> Text(
@@ -84,6 +94,7 @@ fun NotificationsScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     }
                 }
             }
+        }
         }
     }
 }
