@@ -46,6 +46,46 @@ object YpIcons {
     val PriceTag = yp("M4,4 h6.2 a2,2 0 0 1 1.4,0.6 l7.8,7.8 a2.6,2.6 0 0 1 0,3.7 l-3.3,3.3 a2.6,2.6 0 0 1 -3.7,0 l-7.8,-7.8 A2,2 0 0 1 4,10.2 Z M8.4,8.4 h0.01")
     val Menu = yp("M4,6.5 h16 M4,12 h16 M4,17.5 h16")
     val Community = yp("M16,20 v-1.5 a3.5,3.5 0 0 0 -3.5,-3.5 H7 A3.5,3.5 0 0 0 3.5,18.5 V20 M10,11 a3.5,3.5 0 1 0 0,-7 a3.5,3.5 0 0 0 0,7 M16,5.5 a3,3 0 1 1 0,5.8 M18,15.3 c1.7,0.6 2.5,1.8 2.5,3.7 V20")
+    /**
+     * The real Talk bubbles artwork from Moa's Drive file (talk-app-icon.svg, viewBox 320x320):
+     * cyan bubble, purple bubble and the glass overlap, each with its own brand gradient.
+     */
+    val TalkBubbles: ImageVector = ImageVector.Builder(
+        name = "TalkBubbles", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 320f, viewportHeight = 320f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 146 94 H 268 A 26 26 0 0 1 294 120 V 198 A 26 26 0 0 1 268 224 H 265 V 249 Q 265 255 260 251 L 230 224 H 146 A 26 26 0 0 1 120 198 V 120 A 26 26 0 0 1 146 94 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFD93EF5), 0.5f to Color(0xFF9B35F2), 1f to Color(0xFF5C33DB),
+                start = androidx.compose.ui.geometry.Offset(320f, 0f),
+                end = androidx.compose.ui.geometry.Offset(0f, 320f)
+            )
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 52 64 H 175 A 26 26 0 0 1 201 90 V 168 A 26 26 0 0 1 175 194 H 90 L 61 221 Q 56 225 56 219 V 194 H 52 A 26 26 0 0 1 26 168 V 90 A 26 26 0 0 1 52 64 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF00D4FF), 0.55f to Color(0xFF1F9BFF), 1f to Color(0xFF3B6BFF),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(320f, 320f)
+            )
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 146 94 H 201 V 168 A 26 26 0 0 1 175 194 H 120 V 120 A 26 26 0 0 1 146 94 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xB86AAEFF), 1f to Color(0xD1B8C5FF),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(320f, 320f)
+            )
+        )
+    }.build()
+
     val WarningTriangle = yp("M12,4.2 L21.5,20 H2.5 Z M12,10 v4.2 M12,17.3 h0.01")
     val AlertCircle = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,7.4 v5.4 M12,16.5 h0.01")
     val SwapArrows = yp("M4.02,8.28 A8.8,8.8 0 0 1 19.98,8.28 M21.14,5.09 L19.98,8.28 M16.78,7.12 L19.98,8.28 M19.98,15.72 A8.8,8.8 0 0 1 4.02,15.72 M2.86,18.91 L4.02,15.72 M7.22,16.88 L4.02,15.72 M9.03,12 L12,9.03 A2.1,2.1 0 0 1 14.97,12 L12,14.97 A2.1,2.1 0 0 1 9.03,12 Z")
