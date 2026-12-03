@@ -85,7 +85,7 @@ fun drawableAt(role: String, index: Int): Int {
 fun RoleAvatarAt(role: String, index: Int, size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(CircleShape)) {
         Image(
-            painter = painterResource(id = RoleAvatars.drawableAt(role, index)),
+            painter = painterResource(id = drawableAt(role, index)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size)
