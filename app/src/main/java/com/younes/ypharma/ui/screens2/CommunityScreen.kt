@@ -530,15 +530,19 @@ fun CommunityScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp),
+                    // Bottom clearance so the ExtendedFloatingActionButton never covers post content (LTR and RTL).
+                    contentPadding = PaddingValues(top = 16.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Fake sample post hidden: the live community feed is not wired in the app yet.
                     val feed = live.filter { !HiddenPosts.isHidden(it.id) }
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
-                        com.younes.ypharma.ui.components.YpEmptyState(
-                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")
+                        Text(
+                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet"),
+                            color = theme.textMuted,
+                            modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                     items(feed) { post ->
