@@ -94,7 +94,8 @@ fun UserProfileScreen(
     val followingCount = author?.optInt("following_count") ?: 0
     val helpful = (author?.optInt("likes_received") ?: 0).coerceAtLeast(0)
     val authorId = author?.optString("id").orEmpty()
-    val authorVariant = if (author == null || author.isNull("avatar_variant")) null else author.optInt("avatar_variant")
+    val authorObj = author
+    val authorVariant = if (authorObj == null || authorObj.isNull("avatar_variant")) null else authorObj.optInt("avatar_variant")
 
     Scaffold(containerColor = theme.bgPage) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
