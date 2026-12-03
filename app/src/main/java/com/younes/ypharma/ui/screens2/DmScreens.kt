@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.CommunityApi
 import com.younes.ypharma.data.NameTitle
 import com.younes.ypharma.ui.components.RoleAvatar
+import com.younes.ypharma.ui.components.UserIdentity
 import com.younes.ypharma.ui.components.YpGlyph
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.components.YpPullRefresh
@@ -239,7 +240,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                    if (t.optBoolean("verified")) VerifiedBadge(13.dp)
+                                    if (t.optBoolean("verified")) UserIdentity.Badge(13)
                                     Spacer(Modifier.weight(1f))
                                     Text(dmTime(t.optLong("last_epoch"), arabic), fontSize = 10.sp, color = theme.textMuted)
                                 }
@@ -318,7 +319,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (other?.optBoolean("verified") == true) VerifiedBadge(13.dp)
+                        if (other?.optBoolean("verified") == true) UserIdentity.Badge(13)
                     }
                     val typing = other?.optBoolean("typing") == true
                     Text(

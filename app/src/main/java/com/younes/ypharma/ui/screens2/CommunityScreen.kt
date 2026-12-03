@@ -686,7 +686,7 @@ fun CommunityPostCard(
                             modifier = Modifier.weight(1f, fill = false)
                                 .then(if (post.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(post.authorId) } else Modifier)
                         )
-                        if (post.isVerified) com.younes.ypharma.ui.components.VerifiedBadge(14.dp)
+                        if (post.isVerified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                         if (drugPart != null) Text(
                             drugPart, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -805,7 +805,7 @@ fun CommunityPostCard(
                                     com.younes.ypharma.ui.components.UserIdentity.name(tc.who, arabic), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
                                     modifier = if (tc.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(tc.authorId) } else Modifier
                                 )
-                                if (tc.verified) com.younes.ypharma.ui.components.VerifiedBadge(13.dp)
+                                if (tc.verified) com.younes.ypharma.ui.components.UserIdentity.Badge(12)
                             }
                             Text(tc.body, fontSize = 13.sp, color = theme.textMain)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
