@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -372,11 +373,17 @@ val YpNavItems = listOf(
     YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
     YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
     YpNavItem(YpIcons.Community, "talk", "talk", "community"),
+    YpNavItem(YpIcons.Bell, "Notifications", "الإشعارات", "notifications"),
     YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
 @Composable
-fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+/** Unread notification count shared by the bottom bar on every tab; filled from my_notifications. */
+object NotifBadge {
+    var count by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int = NotifBadge.count) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
@@ -394,8 +401,28 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                         .clip(RoundedCornerShape(bottomStart = 1.5.dp, bottomEnd = 1.5.dp))
                         .background(if (active) theme.accent else Color.Transparent))
                     Spacer(Modifier.height(YpSpace.S6))
-                    YpIcon(item.icon, contentDescription = null,
-                        tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                    Box {
+                        if (item.id == "community") {
+                            // talk bubbles icon keeps its brand gradients (approved design);
+                            // dimmed when the tab is not selected.
+                            androidx.compose.material3.Icon(TalkBubblesIcon, contentDescription = null,
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(22.dp).graphicsLayer { alpha = if (active) 1f else 0.55f })
+                        } else {
+                            YpIcon(item.icon, contentDescription = null,
+                                tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                        }
+                        if (item.id == "notifications" && notifBadge > 0) {
+                            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
+                                .defaultMinSize(minWidth = 16.dp).height(16.dp)
+                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFFD81B60))
+                                .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(if (notifBadge > 99) "99+" else notifBadge.toString(),
+                                    style = YpType.NavLabel.copy(color = Color.White))
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(YpSpace.S2))
                     Text(if (arabic) item.labelAr else item.labelEn,
                         style = YpType.NavLabel.copy(
