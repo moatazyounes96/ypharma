@@ -217,7 +217,6 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.TextMuted)
                         }
                     }
                 }
@@ -455,7 +454,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (arabic) "تغيير الباقة يتم من لوحة الإدارة فقط." else "Plan changes are managed by the admin only.",
+                            text = if (arabic) "تقدر تغيّر الباقة من لوحة الإدارة أو بكود دعوة." else "Your plan can change from the admin dashboard or with an invite code.",
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
                         )
