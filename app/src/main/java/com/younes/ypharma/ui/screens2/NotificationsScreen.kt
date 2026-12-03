@@ -42,6 +42,7 @@ private data class InboxItem(
 fun NotificationsScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
+    onSelectTab: (String) -> Unit = {},
     onOpenTarget: (String, String) -> Unit = { _, _ -> }
 ) {
     var items by remember { mutableStateOf<List<InboxItem>>(emptyList()) }
@@ -83,6 +84,14 @@ fun NotificationsScreen(
     }
     Scaffold(
         containerColor = YpColor.Bg,
+        bottomBar = {
+            // The bottom bar stays on the inbox too: opening notifications must not drop navigation.
+            com.younes.ypharma.ui.components.YpBottomNav(
+                activeId = "notifications",
+                onSelect = onSelectTab,
+                arabic = arabic
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { Text(if (arabic) "الإشعارات" else "Notifications", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
