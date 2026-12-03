@@ -70,11 +70,11 @@ fun UserProfileScreen(
         }
     }
 
-    val firstName = author?.optString("first_name").orEmpty()
-    val role = author?.optString("role").orEmpty()
-    val handle = author?.optString("handle").orEmpty()
-    val location = author?.optString("location").orEmpty()
-    val bio = author?.optString("bio").orEmpty()
+    val firstName = author?.let { a -> if (a.isNull("first_name")) "" else a.optString("first_name") }.orEmpty()
+    val role = author?.let { a -> if (a.isNull("role")) "" else a.optString("role") }.orEmpty()
+    val handle = author?.let { a -> if (a.isNull("handle")) "" else a.optString("handle") }.orEmpty()
+    val location = author?.let { a -> if (a.isNull("location")) "" else a.optString("location") }.orEmpty()
+    val bio = author?.let { a -> if (a.isNull("bio")) "" else a.optString("bio") }.orEmpty()
     val verified = author?.optBoolean("verified") ?: false
     val pro = role in listOf("pharmacist", "doctor", "dentist")
     val name = ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + NameTitle.strip(firstName))
