@@ -141,6 +141,87 @@ object YpIcons {
         )
     }.build()
 
+    /**
+     * Moa's talk-logo.svg drawn as ONE vector, exactly as the file composes it: the two bubbles
+     * above and to the right, the word "talk" below them, navy letters and only the k's chevron
+     * carrying the coral-to-purple gradient. Nothing is reordered or recoloured; the whole lockup
+     * scales as a unit. viewBox 670x476 from the file.
+     */
+    val TalkLockup: ImageVector = ImageVector.Builder(
+        name = "TalkLockup", defaultWidth = 67.dp, defaultHeight = 48.dp,
+        viewportWidth = 670f, viewportHeight = 476f
+    ).apply {
+        // purple bubble (above, right)
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 492 60 H 614 A 26 26 0 0 1 640 86 V 164 A 26 26 0 0 1 614 190 H 611 V 215 Q 611 221 606 217 L 576 190 H 492 A 26 26 0 0 1 466 164 V 86 A 26 26 0 0 1 492 60 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFD93EF5), 0.5f to Color(0xFF9B35F2), 1f to Color(0xFF5C33DB),
+                start = androidx.compose.ui.geometry.Offset(640f, 60f), end = androidx.compose.ui.geometry.Offset(466f, 215f)
+            )
+        )
+        // cyan bubble (left)
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 398 30 H 521 A 26 26 0 0 1 547 56 V 134 A 26 26 0 0 1 521 160 H 436 L 407 187 Q 402 191 402 185 V 160 H 398 A 26 26 0 0 1 372 134 V 56 A 26 26 0 0 1 398 30 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF00D4FF), 0.55f to Color(0xFF1F9BFF), 1f to Color(0xFF3B6BFF),
+                start = androidx.compose.ui.geometry.Offset(372f, 30f), end = androidx.compose.ui.geometry.Offset(547f, 187f)
+            )
+        )
+        // glass overlap
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 492 60 H 547 V 134 A 26 26 0 0 1 521 160 H 466 V 86 A 26 26 0 0 1 492 60 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xB86AAEFF), 1f to Color(0xD1B8C5FF),
+                start = androidx.compose.ui.geometry.Offset(466f, 60f), end = androidx.compose.ui.geometry.Offset(547f, 160f)
+            )
+        )
+        // t
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 50 233 L 91 223 V 270 H 119 V 306 H 91 V 388 C 91 400 98 406 110 406 H 120 V 442 H 102 C 68 442 50 422 50 388 V 306 H 30 V 270 H 50 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // a
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 263 268 H 304 V 442 H 263 V 430 A 89 89 0 1 1 263 280 V 268 Z M 215 307 A 48 48 0 1 0 215 403 A 48 48 0 1 0 215 307 Z"
+            ).toNodes(),
+            pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // l
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 322 214 H 363 V 400 C 363 404 365 406 368 406 H 370 V 442 H 358 C 334 442 322 428 322 400 V 214 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // k stem
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 382 214 H 423 V 442 H 382 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // k chevron, coral to purple
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 522 224 H 572 L 486 334 L 548 442 H 498 L 451 364 L 433 382 V 326 L 522 224 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(572f, 224f), end = androidx.compose.ui.geometry.Offset(481.6f, 442f)
+            )
+        )
+    }.build()
+
     val WarningTriangle = yp("M12,4.2 L21.5,20 H2.5 Z M12,10 v4.2 M12,17.3 h0.01")
     val AlertCircle = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,7.4 v5.4 M12,16.5 h0.01")
     val SwapArrows = yp("M4.02,8.28 A8.8,8.8 0 0 1 19.98,8.28 M21.14,5.09 L19.98,8.28 M16.78,7.12 L19.98,8.28 M19.98,15.72 A8.8,8.8 0 0 1 4.02,15.72 M2.86,18.91 L4.02,15.72 M7.22,16.88 L4.02,15.72 M9.03,12 L12,9.03 A2.1,2.1 0 0 1 14.97,12 L12,14.97 A2.1,2.1 0 0 1 9.03,12 Z")
