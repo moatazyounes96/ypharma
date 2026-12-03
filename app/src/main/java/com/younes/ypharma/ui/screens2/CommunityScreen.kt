@@ -321,17 +321,6 @@ fun CommunityScreen(
     }
 
     Scaffold(
-        floatingActionButton = {
-            androidx.compose.material3.ExtendedFloatingActionButton(
-                onClick = { composeOpen = true },
-                containerColor = theme.accent,
-                // 1061 (owner request): white label for readability on the accent FAB
-                contentColor = Color.White,
-                shape = RoundedCornerShape(26.dp)
-            ) {
-                Text(if (arabic) "اكتب تجربة +" else "Write experience +", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        },
         bottomBar = {
             com.younes.ypharma.ui.components.YpBottomNav(
                 activeId = "community",
