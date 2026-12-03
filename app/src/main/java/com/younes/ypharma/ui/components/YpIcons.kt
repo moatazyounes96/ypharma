@@ -92,6 +92,55 @@ object YpIcons {
         )
     }.build()
 
+
+    /** The four letter paths of Moa's talk-logo.svg, drawn white so the header can tint them. */
+    val TalkLetters: ImageVector = ImageVector.Builder(
+        name = "TalkLetters", defaultWidth = 39.dp, defaultHeight = 23.dp,
+        viewportWidth = 393f, viewportHeight = 228f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 20 19 L 61 9 V 56 H 89 V 92 H 61 V 174 C 61 186 68 192 80 192 H 90 V 228 H 72 C 38 228 20 208 20 174 V 92 H 0 V 56 H 20 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 233 54 H 274 V 228 H 233 V 216 A 89 89 0 1 1 233 66 V 54 Z M 185 93 A 48 48 0 1 0 185 189 A 48 48 0 1 0 185 93 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 292 0 H 333 V 186 C 333 190 335 192 338 192 H 340 V 228 H 328 C 304 228 292 214 292 186 V 0 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 352 0 H 393 V 228 H 352 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+    }.build()
+
+    /** The k's chevron from the same file, keeping its coral-to-purple gradient. */
+    val TalkChevron: ImageVector = ImageVector.Builder(
+        name = "TalkChevron", defaultWidth = 14.dp, defaultHeight = 23.dp,
+        viewportWidth = 139f, viewportHeight = 228f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 89 10 H 139 L 53 120 L 115 228 H 65 L 18 150 L 0 168 V 112 L 89 10 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(139f, 0f),
+                end = androidx.compose.ui.geometry.Offset(48.65f, 228f)
+            )
+        )
+    }.build()
+
     val WarningTriangle = yp("M12,4.2 L21.5,20 H2.5 Z M12,10 v4.2 M12,17.3 h0.01")
     val AlertCircle = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,7.4 v5.4 M12,16.5 h0.01")
     val SwapArrows = yp("M4.02,8.28 A8.8,8.8 0 0 1 19.98,8.28 M21.14,5.09 L19.98,8.28 M16.78,7.12 L19.98,8.28 M19.98,15.72 A8.8,8.8 0 0 1 4.02,15.72 M2.86,18.91 L4.02,15.72 M7.22,16.88 L4.02,15.72 M9.03,12 L12,9.03 A2.1,2.1 0 0 1 14.97,12 L12,14.97 A2.1,2.1 0 0 1 9.03,12 Z")
