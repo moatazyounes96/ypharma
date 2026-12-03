@@ -141,13 +141,23 @@ fun NotificationsScreen(
                                     Spacer(Modifier.width(8.dp))
                                 }
                                 Column(Modifier.weight(1f)) {
+                                    // Update rows render in the app's language only; the stored
+                                    // bilingual row text stays as fallback for older rows.
+                                    val isUpdate = n.kind == "updates" || n.kind == "update"
+                                    val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
+                                    val ver = if (isUpdate) Regex("[0-9]+\.[0-9.]+").find(n.body)?.value else null
+                                    val dispBody = if (isUpdate) {
+                                        if (ver != null) {
+                                            if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
+                                        } else if (arabic) "تحديث جديد متاح الآن." else "A new update is available."
+                                    } else n.body
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(n.title, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        Text(dispTitle, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                         Text(n.createdAt, color = YpColor.TextMuted, fontSize = 11.sp)
                                     }
-                                    if (n.body.isNotBlank()) {
+                                    if (dispBody.isNotBlank()) {
                                         Spacer(Modifier.height(4.dp))
-                                        Text(n.body, color = YpColor.TextMuted, fontSize = 13.sp)
+                                        Text(dispBody, color = YpColor.TextMuted, fontSize = 13.sp)
                                     }
                                 }
                                 // Delete this one. Low stakes but not undoable, so it asks first.
