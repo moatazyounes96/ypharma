@@ -68,6 +68,7 @@ fun LoginScreen(
     var nameAr by remember { mutableStateOf("") }
     var nameEn by remember { mutableStateOf("") }
     var syndicateNo by remember { mutableStateOf("") }
+    var handle by remember { mutableStateOf("") }
     var practiceStatus by remember { mutableStateOf(0) } // 0 practicing, 1 student, 2 retired
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(true) }
@@ -108,6 +109,10 @@ fun LoginScreen(
         if (selectedAuthMode == 1 && (nameAr.trim().isEmpty() || nameEn.trim().isEmpty())) {
             message = if (arabic) "اكتب اسمك بالعربي والإنجليزي." else "Enter your name in both Arabic and English."; messageIsError = true; return
         }
+        if (selectedAuthMode == 1 && !handle.trim().matches(Regex("^[a-z0-9_.]{3,20}$"))) {
+            message = if (arabic) "الـhandle لازم يكون من 3 إلى 20 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Your handle must be 3-20 characters: lowercase letters, numbers, dot or underscore."
+            messageIsError = true; return
+        }
         val pro = selectedPersona != UserPersona.PATIENT
         val phoneDigits = phone.filter { it.isDigit() }
         // Phone is required for every account type and must fit the chosen country.
@@ -129,6 +134,20 @@ fun LoginScreen(
                         )
                         extra["phone"] = Countries.e164(country, phoneDigits)
                         if (pro) { extra["syndicate_number"] = syndicateNo.trim(); extra["practice_status"] = listOf("practicing", "student", "retired")[practiceStatus] }
+                        extra["handle"] = handle.trim().lowercase()
+                        // The handle must be free before the account exists: a taken handle would otherwise be dropped silently.
+                        val hc = com.younes.ypharma.data.CommunityApi.handleCheck(handle.trim().lowercase())
+                        val hErr = hc.data?.optString("error")?.takeIf { it.isNotBlank() }
+                        if (hErr != null) {
+                            busy = false
+                            message = when (hErr) {
+                                "HANDLE_TAKEN" -> if (arabic) "اسم المستخدم ده محجوز، اختر غيره." else "That handle is taken. Pick another."
+                                "HANDLE_RESERVED" -> if (arabic) "اسم المستخدم ده محجوز للنظام، اختر غيره." else "That handle is reserved. Pick another."
+                                else -> if (arabic) "اسم المستخدم لازم يكون من 3 إلى 20 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Use 3-20 lowercase letters, numbers, dot or underscore."
+                            }
+                            messageIsError = true
+                            return@launch
+                        }
                         AuthStore.register(identifier, password, confirmPassword, role, extra)
                     }
             busy = false
@@ -508,6 +527,21 @@ fun LoginScreen(
                                 modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Start
                             )
                         }
+                        if (selectedAuthMode == 1) {
+                            val ffh = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                            val fch = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(if (arabic) "اسم المستخدم" else "Handle", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = theme.textMain, fontFamily = ffh)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = handle,
+                                onValueChange = { v -> handle = v.lowercase().filter { ch -> (ch in 'a'..'z') || ch.isDigit() || ch == '_' || ch == '.' }.take(20) },
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fch, singleLine = true,
+                                placeholder = { Text(if (arabic) "مثال: ahmed.pharm" else "e.g. ahmed.pharm", fontSize = 13.sp, color = theme.textSoft) }
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(if (arabic) "يظهر في بروفايلك ولا يمكن تكراره." else "Shown on your profile and must be unique.", color = theme.textSoft, fontSize = 11.sp, fontFamily = ffh)
+                        }
                         if (selectedAuthMode == 1 && selectedPersona != UserPersona.PATIENT) {
                             val ff = if (arabic) YpFont.Cairo else YpFont.Quicksand
                             val fc = OutlinedTextFieldDefaults.colors(focusedBorderColor = theme.accent, unfocusedBorderColor = theme.borderCard, focusedTextColor = theme.textMain, unfocusedTextColor = theme.textMain)
@@ -711,4 +745,5 @@ fun LoginScreen(
     }
     }
 }
+
 
