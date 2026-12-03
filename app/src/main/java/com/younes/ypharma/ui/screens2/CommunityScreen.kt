@@ -63,7 +63,6 @@ data class CommunityPost(
     val saved: Boolean = false,
     val mine: Boolean = false,
     val version: Int = -1,
-    val tags: List<String> = emptyList(),
     val poll: PollData? = null,
     val reposts: Int = 0,
     val myRepost: Boolean = false,
