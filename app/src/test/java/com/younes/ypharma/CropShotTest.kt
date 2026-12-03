@@ -15,7 +15,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-xxhdpi-keyshidden-nonav")
-class CropShotTest {
+class CropVisualReviewTest {
     @get:Rule val rule = createComposeRule()
 
     private fun testBitmap(): android.graphics.Bitmap {
