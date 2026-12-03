@@ -405,6 +405,42 @@ fun TalkWordmark(letterColor: Color, height: Dp) {
     )
 }
 
+/**
+ * The verified badge Moa chose: a ring in the Talk logo's coral-to-purple gradient with a check
+ * inside that fills the circle. Same footprint as the check it replaces, so it sits tight against
+ * a name; pass a larger size where it stands alone.
+ */
+@Composable
+fun VerifiedBadge(size: Dp = 14.dp) {
+    val theme = LocalAppTheme.current
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.minDimension
+        val ring = w * 0.13f
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.5f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(w, 0f),
+                end = androidx.compose.ui.geometry.Offset(0f, w)
+            ),
+            radius = w / 2 - ring / 2,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = ring)
+        )
+        val p = androidx.compose.ui.graphics.Path()
+        p.moveTo(w * 0.29f, w * 0.52f)
+        p.lineTo(w * 0.44f, w * 0.67f)
+        p.lineTo(w * 0.73f, w * 0.34f)
+        drawPath(
+            path = p,
+            color = theme.textMain,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = ring * 1.25f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
+    }
+}
+
 /** The real Talk bubbles artwork at the requested size, brand colours kept. */
 @Composable
 fun TalkLogoMark(size: Dp) {
