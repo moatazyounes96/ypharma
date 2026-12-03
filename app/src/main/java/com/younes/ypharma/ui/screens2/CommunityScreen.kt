@@ -89,6 +89,7 @@ fun CommunityScreen(
     var commentFor by remember { mutableStateOf<CommunityPost?>(null) }
     var reportFor by remember { mutableStateOf<CommunityPost?>(null) }
     var deleteFor by remember { mutableStateOf<CommunityPost?>(null) }
+    var editFor by remember { mutableStateOf<CommunityPost?>(null) }
     val feedScope = when (selectedTab) {
         CommunityTab.FOLLOWING -> "following"; CommunityTab.TRENDING -> "trending"; else -> "foryou"
     }
@@ -278,6 +279,52 @@ fun CommunityScreen(
                 }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
             },
             dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+
+    editFor?.let { ep ->
+        var eTitle by remember(ep.id) { mutableStateOf(if (arabic) ep.titleAr else ep.titleEn) }
+        var eBody by remember(ep.id) { mutableStateOf(if (arabic) ep.contentAr else ep.contentEn) }
+        var busy by remember(ep.id) { mutableStateOf(false) }
+        var errMsg by remember(ep.id) { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { if (!busy) editFor = null },
+            title = { Text(if (arabic) "تعديل المنشور" else "Edit post") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(eTitle, { eTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (arabic) "العنوان" else "Title") })
+                    OutlinedTextField(eBody, { eBody = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { Text(if (arabic) "النص" else "Text") })
+                    errMsg?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    val t = eTitle.trim(); val bd = eBody.trim()
+                    if (t.isEmpty() || bd.isEmpty()) {
+                        errMsg = if (arabic) "العنوان والنص مطلوبان." else "Title and text are required."
+                    } else {
+                        busy = true; errMsg = null
+                        scope.launch {
+                            var v = if (ep.version > 0) ep.version else 1
+                            var r = com.younes.ypharma.data.CommunityApi.editPost(ep.id, v, t, bd)
+                            var tries = 0
+                            while (!r.ok && tries < 2 && ((r.error ?: "").contains("version", true) || (r.error ?: "").contains("conflict", true))) {
+                                tries++; v++; r = com.younes.ypharma.data.CommunityApi.editPost(ep.id, v, t, bd)
+                            }
+                            if (r.ok) {
+                                val upd: (CommunityPost) -> CommunityPost = { p -> if (p.id == ep.id) p.copy(titleEn = t, titleAr = t, contentEn = bd, contentAr = bd) else p }
+                                live = live.map(upd)
+                                FeedCache.entries.forEach { (k, pair) -> FeedCache[k] = pair.first.map(upd) to pair.second }
+                                editFor = null
+                            } else {
+                                errMsg = if (arabic) "تعذر الحفظ." else "Could not save."
+                            }
+                            busy = false
+                        }
+                    }
+                }) { Text(if (arabic) "حفظ" else "Save") }
+            },
+            dismissButton = { TextButton(onClick = { editFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )
     }
 
@@ -545,6 +592,7 @@ fun CommunityScreen(
                             onComment = { commentFor = post },
                             onDelete = { deleteFor = post },
                             onHide = { HiddenPosts.hide(post.id) },
+                            onEdit = { editFor = post },
                             onPollVote = { idx -> scope.launch { com.younes.ypharma.data.CommunityApi.pollVote(post.id, idx); reload++ } },
                             onRepost = { scope.launch { com.younes.ypharma.data.CommunityApi.repost(post.id, !post.myRepost); reload++ } },
                             mine = post.mine,
@@ -591,6 +639,7 @@ fun CommunityPostCard(
     onReport: () -> Unit = {},
     onDelete: () -> Unit = {},
     onHide: () -> Unit = {},
+    onEdit: () -> Unit = {},
     mine: Boolean = false,
     onSave: (Boolean) -> Unit = {},
     myVote: Int = 0,
@@ -681,28 +730,35 @@ fun CommunityPostCard(
                     }
                     Text(roleLabel + " · " + (if (arabic) post.timeAgoAr else post.timeAgoEn), fontSize = 11.sp, color = theme.textMuted)
                 }
-                post.tags.firstOrNull()?.let { tg ->
-                    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(theme.accentTint).padding(horizontal = 8.dp, vertical = 3.dp)) {
-                        Text("#" + tg, color = theme.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
-
-                // 1061 (owner msgs 51927729 + 51934796): on his own posts a small chevron right of the
-                // bookmark opens Delete / Hide. Other people's posts keep the report icon only.
-                if (mine) {
-                    Box(contentAlignment = Alignment.Center) {
-                        var menuOpen by remember { mutableStateOf(false) }
-                        Box(Modifier.size(26.dp).clip(CircleShape).clickable { menuOpen = true }, contentAlignment = Alignment.Center) {
-                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ChevronDown, 18.dp, theme.textMuted)
+                // Owner request 3:31: the corner chip is gone and a three-dot menu sits in its place.
+                // Own posts: edit / hide / delete. Other people's: hide / report.
+                Box(contentAlignment = Alignment.Center) {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box(Modifier.size(28.dp).clip(CircleShape).clickable { menuOpen = true }, contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
+                            repeat(3) { Box(Modifier.size(3.5.dp).clip(CircleShape).background(theme.textMuted)) }
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (mine) {
+                            DropdownMenuItem(
+                                text = { Text(if (arabic) "تعديل المنشور" else "Edit post") },
+                                onClick = { menuOpen = false; onEdit() }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(if (arabic) "إخفاء المنشور" else "Hide post") },
+                            onClick = { menuOpen = false; onHide() }
+                        )
+                        if (mine) {
                             DropdownMenuItem(
                                 text = { Text(if (arabic) "حذف المنشور" else "Delete post", color = Color(0xFFD32F2F)) },
                                 onClick = { menuOpen = false; onDelete() }
                             )
+                        } else {
                             DropdownMenuItem(
-                                text = { Text(if (arabic) "إخفاء المنشور" else "Hide post") },
-                                onClick = { menuOpen = false; onHide() }
+                                text = { Text(if (arabic) "الإبلاغ عن المنشور" else "Report post", color = Color(0xFFD32F2F)) },
+                                onClick = { menuOpen = false; onReport() }
                             )
                         }
                     }
@@ -863,7 +919,7 @@ internal fun parseCommunityPosts(arr: org.json.JSONArray, arabic: Boolean = fals
             id = o.getString("id"), authorId = o.optString("public_author_id").takeIf { a -> a.isNotBlank() && a != "null" } ?: "", authorNameEn = name, authorNameAr = name, authorRoleEn = role, authorRoleAr = role,
             isVerified = o.optBoolean("verified"), timeAgoEn = en, timeAgoAr = arT,
             statusEn = o.optString("status").uppercase(), statusAr = if (o.optString("status") == "pending") "قيد المراجعة" else o.optString("status"),
-            drugCode = o.optString("drug_id").ifBlank { null }, drugName = null,
+            drugCode = if (o.optString("catalog") == "topic") null else o.optString("drug_id").ifBlank { null }, drugName = null,
             titleEn = o.optString("title"), titleAr = o.optString("title"),
             contentEn = o.optString("body"), contentAr = o.optString("body"),
             likesCount = o.optInt("likes", o.optInt("vote_score")), dislikesCount = 0, commentsCount = o.optInt("comment_count"),
