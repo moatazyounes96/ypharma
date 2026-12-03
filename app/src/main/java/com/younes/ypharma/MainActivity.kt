@@ -437,7 +437,40 @@ fun AppNav(lang: AppLanguage) {
                 }
 
                 composable("notifications") {
-                    com.younes.ypharma.ui.screens2.NotificationsScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                    com.younes.ypharma.ui.screens2.NotificationsScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenTarget = { kind, target ->
+                            // Moa: a notification opens the post or screen it belongs to.
+                            when {
+                                kind == "post" && target.isNotBlank() -> nav.navigate("post/$target")
+                                kind == "user" && target.isNotBlank() -> nav.navigate("user_profile/$target")
+                                kind == "profile" -> nav.navigate("profile")
+                                kind == "settings" -> nav.navigate("more")
+                                kind == "verification" -> nav.navigate("verification")
+                                else -> nav.navigate("community")
+                            }
+                        }
+                    )
+                }
+
+                composable("post/{postId}") { entry ->
+                    CommunityScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenProfile = { nav.navigate("profile") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/$authorId") },
+                        onOpenDrugDetail = { drugCode -> nav.navigate("search/$drugCode") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        focusPost = entry.arguments?.getString("postId")
+                    )
                 }
 
                 composable("edit_account") {
