@@ -97,6 +97,9 @@ object UserTierManager {
     var planExpiresIso by mutableStateOf<String?>(null)
         private set
 
+    /** Server refresh (TierServer) records the plan expiry through here. */
+    fun updatePlanExpiry(iso: String?) { planExpiresIso = iso }
+
     var searchesUsedToday by mutableIntStateOf(0)
         private set
 
@@ -215,7 +218,7 @@ object TierServer {
                 if (code in 200..299 && j != null) {
                     val server = UserTier.fromId(j.optString("tier", "free"))
                     if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
-                    UserTierManager.planExpiresIso = if (j.isNull("expires_at")) null else j.optString("expires_at")
+                    UserTierManager.updatePlanExpiry(if (j.isNull("expires_at")) null else j.optString("expires_at"))
                 }
             } catch (_: Exception) { /* offline or signed out: keep local tier */ }
         }.start()
