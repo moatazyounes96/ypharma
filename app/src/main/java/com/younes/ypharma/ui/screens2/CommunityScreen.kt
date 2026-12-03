@@ -222,10 +222,16 @@ fun CommunityScreen(
         )
     }
     deleteFor?.let { dp ->
+        var resultMsg by remember(dp.id) { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { deleteFor = null },
             title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
-            text = { Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.") },
+            text = {
+                Column {
+                    Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
+                    resultMsg?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
