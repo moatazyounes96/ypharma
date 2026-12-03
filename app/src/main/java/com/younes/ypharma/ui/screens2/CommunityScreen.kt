@@ -660,7 +660,7 @@ fun CommunityPostCard(
         threadLoading = true
         val pr = com.younes.ypharma.data.CommunityApi.post(post.id)
         val ca = pr.data?.optJSONObject("data")?.optJSONArray("comments")
-        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + com.younes.ypharma.data.NameTitle.strip(it.optString("first_name")), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote"), it.optString("public_author_id").takeIf { a -> a.isNotBlank() && a != "null" } ?: "", it.optBoolean("verified")) } }
+        if (pr.ok && ca != null) threadComments = (0 until ca.length()).map { k -> ca.getJSONObject(k).let { ThreadComment(it.optString("id"), (if (it.optString("role") in listOf("pharmacist", "doctor", "dentist")) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " else "") + com.younes.ypharma.data.NameTitle.strip(it.optString("first_name")), it.optString("body"), it.optInt("vote_score"), if (it.isNull("my_vote")) 0 else it.optInt("my_vote"), it.optString("public_author_id").takeIf { a -> a.isNotBlank() && a != "null" } ?: "", it.optBoolean("verified"), it.optString("role")) } }
         threadLoading = false
     }
     val shape = RoundedCornerShape(18.dp)
@@ -702,9 +702,11 @@ fun CommunityPostCard(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(30.dp).clip(CircleShape).background(theme.accentTint), contentAlignment = Alignment.Center) {
-                    Text(name.take(1).uppercase(), color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                }
+                com.younes.ypharma.ui.components.RoleAvatar(
+                    role = post.authorRoleEn,
+                    seed = post.authorId.ifBlank { post.authorNameEn },
+                    size = 30.dp
+                )
                 Column(Modifier.weight(1f)) {
                     val namePart = androidx.compose.ui.text.buildAnnotatedString {
                         withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(name) }
@@ -835,6 +837,7 @@ fun CommunityPostCard(
                     threadComments.forEach { tc ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgPage).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                com.younes.ypharma.ui.components.RoleAvatar(role = tc.role, seed = tc.authorId.ifBlank { tc.who }, size = 22.dp)
                                 Text(
                                     tc.who.ifBlank { if (arabic) "مستخدم" else "User" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
                                     modifier = if (tc.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(tc.authorId) } else Modifier
@@ -901,7 +904,7 @@ private fun SkeletonCard() {
     }
 }
 
-internal data class ThreadComment(val id: String, val who: String, val body: String, val score: Int, val myVote: Int, val authorId: String = "", val verified: Boolean = false)
+internal data class ThreadComment(val id: String, val who: String, val body: String, val score: Int, val myVote: Int, val authorId: String = "", val verified: Boolean = false, val role: String = "")
 
 private val drugLookupLock = kotlinx.coroutines.sync.Mutex()
 
