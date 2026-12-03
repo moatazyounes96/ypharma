@@ -353,20 +353,24 @@ fun LoginScreen(
                     fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    repeat(faces) { idx ->
-                        val picked = avatarVariant == idx
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
-                                .clickable { avatarVariant = idx }
-                                .padding(3.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 46.dp)
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    (0 until faces).chunked(4).forEach { rowIdx ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            rowIdx.forEach { idx ->
+                                val picked = avatarVariant == idx
+                                Box(
+                                    modifier = Modifier
+                                        .size(60.dp)
+                                        .clip(CircleShape)
+                                        .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                                        .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
+                                        .clickable { avatarVariant = idx }
+                                        .padding(3.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
+                                }
+                            }
                         }
                     }
                 }
