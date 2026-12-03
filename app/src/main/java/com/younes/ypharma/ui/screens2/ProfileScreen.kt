@@ -175,11 +175,10 @@ fun ProfileScreen(
                         ) {
                             val bmp = avatarBmp
                             if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                            else Text(
-                                text = displayName.take(1).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 34.sp
+                            else com.younes.ypharma.ui.components.RoleAvatar(
+                                role = reqRole,
+                                seed = email ?: displayName,
+                                size = 88.dp
                             )
                         }
                         Box(
