@@ -162,6 +162,10 @@ object CommunityApi {
 
     suspend fun markNotificationRead(id: String) = rpc("mark_notification_read", JSONObject().put("p_id", id))
 
+    suspend fun notifDelete(id: String) = rpc("notif_action", JSONObject().put("p_action", "delete").put("p_id", id))
+
+    suspend fun notifDeleteAll() = rpc("notif_action", JSONObject().put("p_action", "delete_all"))
+
     /** Saves this device's FCM registration token so the panel can push private notifications. */
     suspend fun savePushToken(token: String) =
         rpc("save_push_token", JSONObject().put("p_token", token).put("p_platform", "android"))
