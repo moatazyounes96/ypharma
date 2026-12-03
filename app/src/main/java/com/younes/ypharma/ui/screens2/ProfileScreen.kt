@@ -215,7 +215,7 @@ fun ProfileScreen(
                                 .background(YpColor.Mint),
                             contentAlignment = Alignment.Center
                         ) {
-                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 15.dp, Color.White)
+                            com.younes.ypharma.ui.components.VerifiedBadge(15.dp)
                         }
                         }
                     }
