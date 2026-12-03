@@ -293,14 +293,15 @@ fun LoginScreen(
         )
     } else
     CompositionLocalProvider(LocalAppTheme provides photoTheme, androidx.compose.material3.LocalContentColor provides Color.White) {
+    val formScroll = rememberScrollState()
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF071332))) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
             0.0f to Color(0xFF071332).copy(alpha = 0.78f),
             0.5f to Color(0xFF071332).copy(alpha = 0.58f),
             1.0f to Color(0xFF071332).copy(alpha = 0.90f))))
-        // TOP LANGUAGE SWITCHER PILL
-        Box(
+        // TOP LANGUAGE SWITCHER PILL (hidden once the form scrolls, so it never covers an input)
+        if (formScroll.value < 60) Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .zIndex(10f)
@@ -323,7 +324,7 @@ fun LoginScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(formScroll)
                 .padding(horizontal = 24.dp)
                 .padding(top = 56.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
