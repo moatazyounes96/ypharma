@@ -469,7 +469,7 @@ fun CommunityScreen(
                                 if (arabic) "الكل" else "All",
                                 color = if (allOn) theme.bgSurface else theme.textMain,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 1, softWrap = false,
+                                maxLines = 1,
                                 modifier = Modifier.wrapContentWidth(unbounded = true)
                             )
                         }
@@ -483,17 +483,18 @@ fun CommunityScreen(
                                 .clickable { tagFilter = if (on) null else tg }
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
-                            // The tag must never wrap or lose its last letter: measure it unbounded,
-                            // keep it on one line, and ellipsize only a genuinely long tag. An Arabic
-                            // tag is drawn with the Arabic face in both modes, because measuring it
-                            // with the Latin face is what clipped the last letter.
+                            // The tag must never wrap or lose letters. softWrap stays ON: with it off,
+                            // Compose sizes the line from an intrinsic width that under-reports Arabic
+                            // shaping, which ellipsized the tail of every Arabic tag. With softWrap on
+                            // and maxLines 1 the chip still takes one line; only a genuinely long tag
+                            // ellipsizes.
                             val tagAr = tg.any { it in '\u0600'..'\u06FF' }
                             Text(
                                 "#" + tg,
                                 color = if (on) Color.White else theme.textMuted,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 fontFamily = if (tagAr) YpFont.Arabic else YpFont.Quicksand,
-                                maxLines = 1, softWrap = false,
+                                maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.wrapContentWidth(unbounded = true)
                             )
