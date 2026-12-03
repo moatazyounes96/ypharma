@@ -346,7 +346,7 @@ fun LoginScreen(
                 val faces = com.younes.ypharma.ui.components.RoleAvatars.variantCount(role)
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = if (arabic) "اختر صورتك:" else "Pick your picture:",
+                    text = if (arabic) "ارفع صورة أو اختر أفاتار:" else "Upload a photo or choose avatar:",
                     color = theme.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
