@@ -183,47 +183,10 @@ fun CommunityScreen(
     }
 
     if (composeOpen) {
-        var title by remember { mutableStateOf("") }
-        var body by remember { mutableStateOf("") }
-        var drugQuery by remember { mutableStateOf("") }
-        var picked by remember { mutableStateOf<com.younes.ypharma.data.SearchIdxRow?>(null) }
-        var hits by remember { mutableStateOf<List<com.younes.ypharma.data.SearchIdxRow>>(emptyList()) }
-        var err by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { composeOpen = false },
-            title = { Text(if (arabic) "اكتب تجربة" else "Write an experience") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(drugQuery, { q ->
-                        drugQuery = q; picked = null
-                        if (q.trim().length >= 2) scope.launch {
-                            kotlinx.coroutines.delay(250)
-                            if (q != drugQuery) return@launch
-                            val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(q.trim(), limit = 6) } catch (_: Exception) { null }
-                            hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
-                        } else hits = emptyList()
-                    }, label = { Text(if (arabic) "اسم الدواء" else "Drug name") }, singleLine = true)
-                    if (picked == null) hits.forEach { h ->
-                        Text(if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn, modifier = Modifier.fillMaxWidth().clickable { picked = h; drugQuery = if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn; hits = emptyList() }.padding(vertical = 8.dp), fontSize = 14.sp)
-                    }
-                    OutlinedTextField(title, { title = it }, label = { Text(if (arabic) "العنوان" else "Title") }, singleLine = true)
-                    OutlinedTextField(body, { body = it }, label = { Text(if (arabic) "النص" else "Text") }, minLines = 3)
-                    err?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val pk = picked
-                    if (pk == null || pk.category != "drugs") { err = if (arabic) "اختر الدواء من القائمة" else "Pick the drug from the list"; return@TextButton }
-                    val d = "DR" + (1000000L + pk.rowNo)
-                    val cat = "newcatalog_drug"
-                    scope.launch {
-                        val r = com.younes.ypharma.data.CommunityApi.createPost(cat, d.uppercase(), "experience", title.trim(), body.trim(), if (arabic) "ar" else "en")
-                        if (r.ok) { composeOpen = false; reload++ } else err = if (r.error == "INVALID_DRUG_REF") (if (arabic) "هذا الدواء غير متاح للنشر بعد" else "This drug is not available for posts yet") else (if (arabic) "تعذر النشر: " else "Could not post: ") + (r.error ?: "")
-                    }
-                }) { Text(if (arabic) "نشر" else "Post") }
-            },
-            dismissButton = { TextButton(onClick = { composeOpen = false }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        com.younes.ypharma.ui.screens2.PostCreateScreen(
+            arabic = arabic,
+            onClose = { composeOpen = false },
+            onPublished = { composeOpen = false; reload++ }
         )
     }
     commentFor?.let { cp ->
