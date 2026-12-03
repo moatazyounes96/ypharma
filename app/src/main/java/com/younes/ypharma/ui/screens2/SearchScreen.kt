@@ -79,12 +79,8 @@ fun SearchScreen(
                 return@launch
             }
 
-            if (!UserTierManager.consumeSearch()) {
-                quotaExceeded = true
-                return@launch
-            }
-            quotaExceeded = false
-
+            // 1061 (owner decision): a search only counts when the user opens a drug
+            // details page (see DetailScreen). Typing and running searches are free.
             searchState = Resource.Loading
             val mappedCat = when (selectedCategory) {
                 "pesticides", "disinfectants" -> "biocides"
@@ -280,8 +276,8 @@ fun SearchScreen(
                 ) {
                     YpHonestStateCard(
                         title = if (isArabicView) "نفد رصيد الاستعلامات اليومي" else "Daily Search Limit Reached",
-                        message = if (isArabicView) "لقد استنفدت 20 استعلاماً المخصصة لحسابك اليوم. يتجدد الرصيد غداً."
-                        else "You have reached your 20 free searches today. Quota resets tomorrow.",
+                        message = if (isArabicView) "لقد استنفدت ${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit} استعلاماً المخصصة لحسابك اليوم. يتجدد الرصيد غداً."
+                        else "You have reached your ${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit} free searches today. Quota resets tomorrow.",
                         arabic = isArabicView,
                         actionLabel = if (isArabicView) "الإعدادات" else "Settings",
                         onAction = { onSelectTab("more") },
