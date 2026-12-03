@@ -67,6 +67,8 @@ object CommunityApi {
         action("report", JSONObject().put("post_id", postId).put("reason", reason).put("note", note))
 
     suspend fun deletePost(id: String, expectedVersion: Int) = action("delete_post", JSONObject().put("id", id).put("expected_version", expectedVersion))
+    suspend fun editPost(id: String, expectedVersion: Int, title: String, body: String) =
+        action("edit_post", JSONObject().put("id", id).put("expected_version", expectedVersion).put("title", title).put("body", body))
 
     /** Ratings: summary (POST) and the user's own rating (PUT 1..5). Revision is the 64-hex id registered server side. */
     /** Ratings now run on Supabase (users project) through security-definer RPCs, not the PHP endpoint. */
