@@ -36,7 +36,7 @@ fun ComponentGallery(scrollToPage: Int = 0) {
                 YpLanguagePill(enActive = true, onClick = {})
             }
             YpSearchFieldHome(value = "", placeholder = "Brand, generic or Arabic name",
-                onValueChange = {}, onScan = {})
+                onValueChange = {})
             YpSearchFieldCompact(value = "crestro", onClear = {})
             Row(horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)) {
                 YpFilterChip("All", active = true, onClick = {})
