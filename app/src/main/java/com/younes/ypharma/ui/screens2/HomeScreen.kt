@@ -40,7 +40,6 @@ fun HomeScreen(
     onOpenQuery: (String) -> Unit = {},
     onClearRecents: () -> Unit = {},
     onOpenSearch: () -> Unit = {},
-    onScan: () -> Unit = {},
     onSelectCategory: (String) -> Unit = {},
     onTool: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
@@ -100,7 +99,6 @@ fun HomeScreen(
                 placeholder = if (arabic) "اسم الدواء، المادة الفعالة، أو الاسم التجاري..."
                 else "Trade name, active substance or Arabic name...",
                 onValueChange = {},
-                onScan = onScan,
                 onActivate = onOpenSearch
             )
         }

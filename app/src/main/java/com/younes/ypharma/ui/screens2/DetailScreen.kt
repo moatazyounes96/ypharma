@@ -320,7 +320,6 @@ fun DetailScreen(
     onRemindMe: (List<Long>?, String) -> Unit = { _, _ -> },
     onAlternatives: () -> Unit = {},
     onDose: () -> Unit = {},
-    onSafety: () -> Unit = {},
     onOpenItem: (Long) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
