@@ -69,9 +69,9 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         val pr = CommunityApi.myProfile()
         val pd = pr.data
         if (pr.ok && pd != null) {
-            pHandle = pd.optString("handle")
-            pLocation = pd.optString("location")
-            pBio = pd.optString("bio")
+            pHandle = if (pd.isNull("handle")) "" else pd.optString("handle")
+            pLocation = if (pd.isNull("location")) "" else pd.optString("location")
+            pBio = if (pd.isNull("bio")) "" else pd.optString("bio")
             val arr = pd.optJSONArray("specialties")
             if (arr != null) {
                 val l = ArrayList<String>()
