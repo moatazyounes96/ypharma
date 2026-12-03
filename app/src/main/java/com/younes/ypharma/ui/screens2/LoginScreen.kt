@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import android.provider.OpenableColumns
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,18 +53,160 @@ enum class UserPersona(val labelAr: String, val labelEn: String, val icon: andro
     DOCTOR("طبيب", "Doctor", YpIcons.Doctor)
 }
 
-/** Crops a picked photo to a centered square and downscales it to at most 512px WebP for the avatar upload. */
-private fun cropSquareWebp(bytes: ByteArray): Pair<ByteArray, android.graphics.Bitmap>? {
+/** Decodes a picked photo, capping the long side at 2048px and applying EXIF rotation, for the crop screen. */
+private fun decodePhotoBitmap(bytes: ByteArray): android.graphics.Bitmap? {
     return try {
-        val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        val side = minOf(src.width, src.height)
-        if (side <= 0) return null
-        val square = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
-        val scaled = if (side > 512) android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true) else square
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        val longSide = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longSide / (sample * 2) >= 2048) sample *= 2
+        val dec = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+        var bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dec) ?: return null
+        val orientation = try {
+            android.media.ExifInterface(java.io.ByteArrayInputStream(bytes)).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+        } catch (_: Throwable) { android.media.ExifInterface.ORIENTATION_NORMAL }
+        val degrees = when (orientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (degrees != 0f) {
+            val m = android.graphics.Matrix(); m.postRotate(degrees)
+            bmp = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        }
+        bmp
+    } catch (_: Throwable) { null }
+}
+
+/** Crops the chosen square out of the source photo and encodes it as 512px WebP for the avatar upload. */
+private fun cropPhotoSquare(src: android.graphics.Bitmap, x: Int, y: Int, side: Int): Pair<ByteArray, android.graphics.Bitmap>? {
+    return try {
+        val s = side.coerceIn(1, minOf(src.width, src.height))
+        val cx = x.coerceIn(0, src.width - s); val cy = y.coerceIn(0, src.height - s)
+        val square = android.graphics.Bitmap.createBitmap(src, cx, cy, s, s)
+        val scaled = if (s != 512) android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true) else square
         val out = java.io.ByteArrayOutputStream()
         scaled.compress(android.graphics.Bitmap.CompressFormat.WEBP, 90, out)
         out.toByteArray() to scaled
     } catch (_: Throwable) { null }
+}
+
+/** Interactive square-crop screen for a picked signup photo: drag to move, pinch to zoom; the white square is what gets used. */
+@Composable
+fun SignupCropScreen(
+    arabic: Boolean,
+    src: android.graphics.Bitmap,
+    onCancel: () -> Unit,
+    onDone: (ByteArray, android.graphics.Bitmap) -> Unit
+) {
+    val theme = LocalAppTheme.current
+    var userScale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var framePx by remember { mutableStateOf(0f) }
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xF2071332))) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = if (arabic) "قص صورتك" else "Crop your photo",
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (arabic) "اسحب الصورة وكبّرها أو صغّرها. المربع الأبيض هو اللي هيتستخدم." else "Drag and pinch the photo. The white square is what gets used.",
+                color = Color(0xFFB9C4D6), fontSize = 13.sp,
+                fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .onGloballyPositioned { framePx = it.size.width.toFloat() }
+                    .clip(androidx.compose.ui.graphics.RectangleShape)
+                    .background(Color.Black)
+                    .pointerInput(src) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val frame = minOf(size.width, size.height).toFloat()
+                            val base = maxOf(frame / src.width, frame / src.height)
+                            val ns = (userScale * zoom).coerceIn(1f, 6f)
+                            val sc = base * ns
+                            val maxX = maxOf(0f, (src.width * sc - frame) / 2f)
+                            val maxY = maxOf(0f, (src.height * sc - frame) / 2f)
+                            offset = androidx.compose.ui.geometry.Offset(
+                                (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                (offset.y + pan.y).coerceIn(-maxY, maxY)
+                            )
+                            userScale = ns
+                        }
+                    }
+            ) {
+                androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                    val frame = size.minDimension
+                    val base = maxOf(frame / src.width, frame / src.height)
+                    val sc = base * userScale
+                    val dw = src.width * sc; val dh = src.height * sc
+                    val left = (frame - dw) / 2f + offset.x
+                    val top = (frame - dh) / 2f + offset.y
+                    drawImage(
+                        image = src.asImageBitmap(),
+                        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                        srcSize = androidx.compose.ui.unit.IntSize(src.width, src.height),
+                        dstOffset = androidx.compose.ui.unit.IntOffset(Math.round(left), Math.round(top)),
+                        dstSize = androidx.compose.ui.unit.IntSize(Math.round(dw), Math.round(dh)),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+                    )
+                }
+                Box(modifier = Modifier.matchParentSize().border(2.dp, Color.White))
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(theme.bgCard)
+                        .border(1.dp, theme.borderCard, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onCancel)
+                        .padding(horizontal = 22.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = if (arabic) "إلغاء" else "Cancel",
+                        color = theme.textMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(theme.accent)
+                        .clickable {
+                            val frame = framePx
+                            if (frame > 0f) {
+                                val base = maxOf(frame / src.width, frame / src.height)
+                                val sc = base * userScale
+                                val side = (frame / sc).toInt()
+                                val x = (src.width / 2f - (frame / 2f + offset.x) / sc).toInt()
+                                val y = (src.height / 2f - (frame / 2f + offset.y) / sc).toInt()
+                                val cropped = cropPhotoSquare(src, x, y, side)
+                                if (cropped != null) onDone(cropped.first, cropped.second) else onCancel()
+                            }
+                        }
+                        .padding(horizontal = 22.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        text = if (arabic) "استخدام الصورة" else "Use photo",
+                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -79,6 +224,8 @@ fun LoginScreen(
     // cropped bytes are held here and uploaded right after the account is created.
     var avatarPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
     var avatarPhotoBmp by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    // The picked photo being positioned on the interactive crop screen; non-null shows that screen.
+    var cropSrc by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -121,8 +268,9 @@ fun LoginScreen(
     val scope = rememberCoroutineScope()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var busy by remember { mutableStateOf(false) }
-    // Files only: the system document picker, no camera capture. The photo is cropped to a square
-    // and held, since there is no session to upload to before the account exists.
+    // Files only: the system document picker, no camera capture. The picked photo opens the
+    // interactive crop screen; the cropped bytes are held, since there is no session to upload to
+    // before the account exists.
     val signupAvatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val mime = ctx.contentResolver.getType(uri).orEmpty()
@@ -134,12 +282,11 @@ fun LoginScreen(
                 mime !in com.younes.ypharma.data.CommunityApi.AVATAR_TYPES -> { message = if (arabic) "نوع الملف غير مدعوم. استخدم JPG أو PNG أو WebP." else "Unsupported file type. Use JPG, PNG or WebP."; messageIsError = true }
                 size > com.younes.ypharma.data.CommunityApi.MAX_AVATAR_BYTES -> { message = if (arabic) "الصورة أكبر من 5 ميجابايت." else "The image is over 5 MB."; messageIsError = true }
                 else -> scope.launch {
-                    val cropped = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { cropSquareWebp(it) }
+                    val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { decodePhotoBitmap(it) }
                     }
-                    if (cropped != null) {
-                        avatarPhotoBytes = cropped.first; avatarPhotoBmp = cropped.second; avatarVariant = -1; message = null
-                    } else { message = if (arabic) "تعذرت قراءة الصورة. جرّب صورة أخرى." else "Couldn't read the photo. Try another one."; messageIsError = true }
+                    if (bmp != null) { cropSrc = bmp; message = null }
+                    else { message = if (arabic) "تعذرت قراءة الصورة. جرّب صورة أخرى." else "Couldn't read the photo. Try another one."; messageIsError = true }
                 }
             }
         }
@@ -319,6 +466,16 @@ fun LoginScreen(
                 fontSize = 12.sp,
                 fontFamily = if (arabic) YpFont.Quicksand else YpFont.Cairo
             )
+        }
+
+        cropSrc?.let { srcBmp ->
+            Box(modifier = Modifier.zIndex(30f)) {
+                SignupCropScreen(
+                    arabic = arabic, src = srcBmp,
+                    onCancel = { cropSrc = null },
+                    onDone = { bytes, bmp -> avatarPhotoBytes = bytes; avatarPhotoBmp = bmp; avatarVariant = -1; cropSrc = null; message = null }
+                )
+            }
         }
 
         Column(
@@ -696,7 +853,7 @@ fun LoginScreen(
                             Column {
                                 Text(
                                     text = if (photoPicked) (if (arabic) "صورتك جاهزة، اضغط الدائرة لتغييرها." else "Your photo is set. Tap the circle to change it.")
-                                           else (if (arabic) "ارفع صورة من جهازك، وتُقص مربعة تلقائيًا." else "Upload a photo from your device. It's cropped square automatically."),
+                                           else (if (arabic) "ارفع صورة من جهازك وحدّد قصّها بنفسك." else "Upload a photo from your device. You set the square crop."),
                                     color = theme.textMuted,
                                     fontSize = 12.sp,
                                     fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
