@@ -104,6 +104,32 @@ object CommunityApi {
     suspend fun blockedList() = action("blocked_list", JSONObject())
     suspend fun unblock(userId: String) = action("unblock", JSONObject().put("user_id", userId))
 
+    /** Public profile of a talk author: {author: {id, first_name, role, verified, joined_epoch, post_count, likes_received, follower_count, following}, posts: [...]}. */
+    suspend fun publicProfile(authorId: String) = rpc("talk_public_profile", JSONObject().put("p_author_id", authorId))
+
+    /** Private messages: {items:[{thread_id, other_id, first_name, role, verified, last_body, last_epoch, unread}]}. */
+    suspend fun dmThreads() = rpc("talk_dm", JSONObject().put("p_action", "threads").put("p_payload", JSONObject()))
+
+    /** One thread with a member (created on first open): {thread_id, other:{...}, items:[{id, sender_id, body, created_epoch}]}. */
+    suspend fun dmThread(otherId: String) =
+        rpc("talk_dm", JSONObject().put("p_action", "thread").put("p_payload", JSONObject().put("other_id", otherId)))
+
+    suspend fun dmSend(otherId: String, body: String) =
+        rpc("talk_dm", JSONObject().put("p_action", "send").put("p_payload", JSONObject().put("other_id", otherId).put("body", body)))
+
+    /** Public profile extras: unique handle plus optional location, bio and specialty chips. */
+    suspend fun setMyProfile(handle: String, location: String, bio: String, specialties: List<String>) = rpc(
+        "set_my_profile",
+        JSONObject().put("p_handle", handle).put("p_location", location).put("p_bio", bio)
+            .put("p_specialties", JSONArray().apply { specialties.forEach { put(it) } })
+    )
+
+    suspend fun handleCheck(handle: String) = rpc("talk_handle_check", JSONObject().put("p_handle", handle))
+
+    /** Follow or unfollow another talk author; the Following tab lists followed drugs and followed people. */
+    suspend fun followUser(authorId: String, follow: Boolean) =
+        action(if (follow) "follow_user" else "unfollow_user", JSONObject().put("author_id", authorId))
+
     // ---- Professional verification ----
     /** status: none|pending|under_review|verified|rejected (as stored), note, docs, submitted_at, decision_reason. */
     suspend fun myVerification() = rpc("my_verification", JSONObject())
@@ -127,6 +153,9 @@ object CommunityApi {
         if (note.isNotBlank()) body.put("p_note", note.trim())
         return rpc("request_verification", body)
     }
+
+    /** The signed-in user's id (sub claim), for telling my messages from the other side's. */
+    fun currentUserId(): String? = userIdFromToken()
 
     private fun userIdFromToken(): String? = try {
         val part = AuthStore.accessToken?.split('.')?.getOrNull(1) ?: return null
