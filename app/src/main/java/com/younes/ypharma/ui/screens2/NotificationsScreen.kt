@@ -19,6 +19,7 @@ import com.younes.ypharma.data.CommunityApi
 import com.younes.ypharma.ui.components.YpGlyph
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.YpColor
+import kotlinx.coroutines.launch
 
 /**
  * Private notifications sent to the signed-in user from the admin panel. Opening the inbox marks them read.
