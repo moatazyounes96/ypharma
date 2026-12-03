@@ -672,7 +672,7 @@ fun CommunityPostCard(
                 )
                 Column(Modifier.weight(1f)) {
                     val namePart = androidx.compose.ui.text.buildAnnotatedString {
-                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(name) }
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(com.younes.ypharma.ui.components.UserIdentity.name(name, arabic)) }
                     }
                     val drugPart = if (post.drugCode != null) androidx.compose.ui.text.buildAnnotatedString {
                         withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " يحكي عن " else " on ") }
@@ -802,7 +802,7 @@ fun CommunityPostCard(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 com.younes.ypharma.ui.components.RoleAvatar(role = tc.role, seed = tc.authorId.ifBlank { tc.who }, size = 22.dp)
                                 Text(
-                                    tc.who.ifBlank { if (arabic) "مستخدم" else "User" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
+                                    com.younes.ypharma.ui.components.UserIdentity.name(tc.who, arabic), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
                                     modifier = if (tc.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(tc.authorId) } else Modifier
                                 )
                                 if (tc.verified) com.younes.ypharma.ui.components.VerifiedBadge(13.dp)
