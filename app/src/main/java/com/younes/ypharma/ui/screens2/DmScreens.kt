@@ -26,6 +26,7 @@ import com.younes.ypharma.data.NameTitle
 import com.younes.ypharma.ui.components.YpGlyph
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.components.YpPullRefresh
+import com.younes.ypharma.ui.components.VerifiedBadge
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -110,7 +111,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = theme.textMain, maxLines = 1)
-                                    if (t.optBoolean("verified")) YpGlyph(YpIcons.Check, 13.dp, theme.accent)
+                                    if (t.optBoolean("verified")) VerifiedBadge(13.dp)
                                 }
                                 Text(t.optString("last_body"), fontSize = 12.sp, color = theme.textMuted, maxLines = 1)
                             }
@@ -161,7 +162,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                 Spacer(Modifier.width(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(name, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
-                    if (other?.optBoolean("verified") == true) YpGlyph(YpIcons.Check, 14.dp, theme.accent)
+                    if (other?.optBoolean("verified") == true) VerifiedBadge(14.dp)
                 }
             }
             if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
