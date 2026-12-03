@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
@@ -113,6 +114,63 @@ fun RoleAvatarAt(role: String, index: Int, size: Dp, modifier: Modifier = Modifi
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size)
+        )
+    }
+}
+
+/** Stable avatar seed for a talk author: their id, plus the face they picked when known. */
+fun authorSeed(authorId: String, variant: Int?): String =
+    authorId + (variant?.let { "|v$it" } ?: "")
+
+/**
+ * The signed-in user's own avatar: their uploaded photo when one is recorded on the
+ * profile, otherwise their drawn role avatar. Loaded once per app run and shared by
+ * every screen that shows their identity.
+ */
+object MyAvatarState {
+    private val bmpState = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
+    private var started = false
+
+    val bmp: android.graphics.Bitmap? get() = bmpState.value
+
+    @Synchronized
+    fun ensureLoaded() {
+        if (started) return
+        started = true
+        Thread {
+            try {
+                val r = com.younes.ypharma.data.CommunityApi.myAccount()
+                val path = if (r.ok) r.data?.optString("avatar_path")?.takeIf { it.isNotBlank() && it != "null" } else null
+                if (path != null) {
+                    com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let {
+                        bmpState.value = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
+                    }
+                }
+            } catch (_: Throwable) { }
+        }.start()
+    }
+}
+
+/** Round avatar for the signed-in user: uploaded photo first, drawn role avatar otherwise. */
+@Composable
+fun MyAvatar(size: Dp, modifier: Modifier = Modifier) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { MyAvatarState.ensureLoaded() }
+    val b = MyAvatarState.bmp
+    if (b != null) {
+        Box(modifier.size(size).clip(CircleShape)) {
+            Image(
+                bitmap = b.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size)
+            )
+        }
+    } else {
+        RoleAvatar(
+            role = com.younes.ypharma.data.AuthStore.requestedRole(),
+            seed = com.younes.ypharma.data.AuthStore.signedInId ?: "guest",
+            size = size,
+            modifier = modifier
         )
     }
 }
