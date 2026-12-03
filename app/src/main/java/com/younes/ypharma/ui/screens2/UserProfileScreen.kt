@@ -147,8 +147,7 @@ fun UserProfileScreen(
                                 Box(Modifier.offset(y = (-48).dp).size(96.dp).clip(CircleShape).background(theme.bgPage).padding(4.dp)) {
                                     Box(
                                         Modifier.fillMaxSize().clip(CircleShape)
-                                            .background(Brush.linearGradient(listOf(Color(0xFFE7F6F0), Color(0xFFCCEFE3)))
-                                            .let { it },
+                                            .background(Brush.linearGradient(listOf(Color(0xFFE7F6F0), Color(0xFFCCEFE3)))),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -282,3 +281,4 @@ private fun StatCell(label: String, value: String, theme: com.younes.ypharma.ui.
         Text(label, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
     }
 }
+
