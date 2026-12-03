@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,7 +57,11 @@ fun SearchScreen(
     initialCategory: String? = null,
     onBack: () -> Unit = {},
     onOpenDetail: (category: String, rowNo: Long, sourceDb: String) -> Unit = { _, _, _ -> },
-    onSelectTab: (String) -> Unit = {}
+    onSelectTab: (String) -> Unit = {},
+    recents: List<com.younes.ypharma.SearchHit>? = null,
+    queries: List<String> = emptyList(),
+    onOpenHit: (com.younes.ypharma.SearchHit) -> Unit = {},
+    onClearRecents: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
@@ -346,13 +351,21 @@ fun SearchScreen(
                     }
 
                     is Resource.Success -> {
-                        val hits = state.data
+                        // 1061 (owner report 51947106): category browsing ordered by row_no showed the same
+                        // first items forever. Float items he recently viewed in this category to the top;
+                        // the sort is stable, so catalog order is preserved for everything else.
+                        val recentKeys = com.younes.ypharma.Recents.recents
+                            .filter { it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
+                            .map { it.subtitle to it.entityId }.toSet()
+                        val hits = if (selectedCategory != null) state.data.sortedByDescending { (it.category to it.rowNo) in recentKeys } else state.data
                         if (hits.isEmpty()) {
                             // Online-only catalog: there is no on-device database any more, so an
                             // empty result is simply "nothing matched" - never a missing-file state.
+                            val blankState = text.isBlank() && selectedCategory == null && selectedFilter == "All"
                             Column(
                                 Modifier
                                     .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
                                     .padding(top = YpSpace.S24),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -367,6 +380,56 @@ fun SearchScreen(
                                     arabic = isArabicView,
                                     icon = YpIcons.Search
                                 )
+
+                                // 1061 (owner report 51947106): the blank search screen showed nothing but the
+                                // hint, so "the same drugs every time" was all a category ever offered. Surface
+                                // the device-local recent searches and viewed items here, same as Home.
+                                if (blankState && (!recents.isNullOrEmpty() || queries.isNotEmpty())) {
+                                    if (isArabicView && !recents.isNullOrEmpty()) {
+                                        LaunchedEffect(recents.map { it.id }) {
+                                            recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
+                                                val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                                                val n = (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                                                if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(YpSpace.S24))
+                                    Column(Modifier.fillMaxWidth().padding(horizontal = YpSpace.ScreenPadding)) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = if (isArabicView) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
+                                                style = if (isArabicView) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = if (isArabicView) "مسح" else "Clear",
+                                                style = (if (isArabicView) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.accent),
+                                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClearRecents).padding(horizontal = 8.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(YpSpace.S8))
+                                        if (queries.isNotEmpty()) {
+                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)) {
+                                                queries.forEach { q ->
+                                                    Text(
+                                                        text = q,
+                                                        style = (if (isArabicView) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.textMain),
+                                                        modifier = Modifier.clip(RoundedCornerShape(50)).background(theme.bgCard)
+                                                            .clickable { text = q }.padding(horizontal = 14.dp, vertical = 8.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(YpSpace.S8))
+                                        }
+                                        recents.orEmpty().filter { it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { hit ->
+                                            val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
+                                            val arabicHit = isArabicView && !hit.nameAr.isNullOrBlank()
+                                            YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
+                                            Spacer(Modifier.height(YpSpace.S8))
+                                        }
+                                    }
+                                }
                             }
                         } else {
                             LazyColumn(
