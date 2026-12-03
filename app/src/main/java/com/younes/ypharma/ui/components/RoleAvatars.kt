@@ -43,11 +43,16 @@ object RoleAvatars {
         else -> patient
     }
 
-    /** Stable choice inside the set: same seed, same face. */
+    /**
+     * Stable choice inside the set: same seed, same face. A seed ending in "|vN" carries an
+     * explicit choice (the face the person picked at signup), so it wins over the hash.
+     */
     fun drawableFor(role: String, seed: String): Int {
         val set = setFor(role)
         val s = seed.trim()
         if (s.isEmpty()) return set[0]
+        val m = Regex("\\|v(\\d{1,2})$").find(s)
+        if (m != null) return set[m.groupValues[1].toInt() % set.size]
         var h = 7
         for (c in s) h = h * 31 + c.code
         return set[(h and 0x7fffffff) % set.size]
@@ -62,6 +67,25 @@ fun RoleAvatar(role: String, seed: String, size: Dp, modifier: Modifier = Modifi
     Box(modifier.size(size).clip(CircleShape)) {
         Image(
             painter = painterResource(id = RoleAvatars.drawableFor(role, seed)),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size)
+        )
+    }
+}
+
+/** The face at a specific index inside the role's set (the picker on the signup screen). */
+fun drawableAt(role: String, index: Int): Int {
+    val set = RoleAvatars.setFor(role)
+    return set[Math.floorMod(index, set.size)]
+}
+
+/** Round avatar for a person at a chosen index rather than a seed-derived face. */
+@Composable
+fun RoleAvatarAt(role: String, index: Int, size: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size).clip(CircleShape)) {
+        Image(
+            painter = painterResource(id = RoleAvatars.drawableAt(role, index)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size)
