@@ -432,6 +432,10 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.VerificationScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
 
+                composable("updates") {
+                    com.younes.ypharma.ui.screens2.UpdatesScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
                 composable("support") {
                     com.younes.ypharma.ui.screens2.SupportScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
@@ -538,6 +542,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenVerification = { nav.navigate("verification") },
                         onOpenBlocked = { nav.navigate("blocked_users") },
                         onOpenSupport = { nav.navigate("support") },
+                        onOpenUpdates = { nav.navigate("updates") },
                         onOpenNotifications = { nav.navigate("notifications") },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
