@@ -23,11 +23,11 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var items by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     suspend fun load() {
         loading = true
         val r = CommunityApi.blockedList()
-        error = !r.ok
+        error = if (r.ok) null else r.error
         val a = CommunityApi.items(r)
         items = (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("user_id") to o.optString("first_name").ifBlank { if (arabic) "مستخدم" else "User" } } }
         loading = false
@@ -46,7 +46,11 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         Box(Modifier.padding(pad).padding(16.dp).fillMaxSize()) {
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                error -> Text(if (arabic) "تعذر التحميل." else "Could not load.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
+                error != null -> Text(
+                    // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
+                    if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض المستخدمين المحظورين." else "Sign in to see blocked users.")
+                    else (if (arabic) "تعذر التحميل." else "Could not load."),
+                    color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 items.isEmpty() -> Text(if (arabic) "لا يوجد مستخدمون محظورون." else "You have not blocked anyone.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(items) { (id, name) ->
