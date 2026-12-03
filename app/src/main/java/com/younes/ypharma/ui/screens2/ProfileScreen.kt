@@ -200,22 +200,14 @@ fun ProfileScreen(
                     // Name with the professional title + verified badge
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (email != null) "د. " + displayName.removePrefix("د. ") else displayName,
+                            text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = email != null),
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             color = YpColor.Navy
                         )
                         if (verified) {
                             Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(YpColor.Mint),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                com.younes.ypharma.ui.components.VerifiedBadge(15.dp)
-                            }
+                            com.younes.ypharma.ui.components.UserIdentity.Badge(20)
                         }
                     }
 

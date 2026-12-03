@@ -108,7 +108,7 @@ fun UserProfileScreen(
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
-                        if (verified) com.younes.ypharma.ui.components.VerifiedBadge(13.dp)
+                        if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                     }
                     if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
                 }
