@@ -51,16 +51,18 @@ enum class UserPersona(val labelAr: String, val labelEn: String, val icon: andro
 }
 
 /** Crops a picked photo to a centered square and downscales it to at most 512px WebP for the avatar upload. */
-private fun cropSquareWebp(bytes: ByteArray): Pair<ByteArray, android.graphics.Bitmap>? = try {
-    val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-    val side = minOf(src.width, src.height)
-    if (side <= 0) return null
-    val square = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
-    val scaled = if (side > 512) android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true) else square
-    val out = java.io.ByteArrayOutputStream()
-    scaled.compress(android.graphics.Bitmap.CompressFormat.WEBP, 90, out)
-    out.toByteArray() to scaled
-} catch (_: Throwable) { null }
+private fun cropSquareWebp(bytes: ByteArray): Pair<ByteArray, android.graphics.Bitmap>? {
+    return try {
+        val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val side = minOf(src.width, src.height)
+        if (side <= 0) return null
+        val square = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+        val scaled = if (side > 512) android.graphics.Bitmap.createScaledBitmap(square, 512, 512, true) else square
+        val out = java.io.ByteArrayOutputStream()
+        scaled.compress(android.graphics.Bitmap.CompressFormat.WEBP, 90, out)
+        out.toByteArray() to scaled
+    } catch (_: Throwable) { null }
+}
 
 @Composable
 fun LoginScreen(
