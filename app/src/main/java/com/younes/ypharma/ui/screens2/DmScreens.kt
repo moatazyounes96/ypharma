@@ -48,7 +48,7 @@ private fun dmRoleLabel(arabic: Boolean, role: String): String = when (role.lowe
     "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
     "doctor" -> if (arabic) "طبيب" else "Doctor"
     "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-    else -> if (arabic) "مريض" else "Patient"
+    else -> if (arabic) "مستخدم" else "User"
 }
 
 private fun dmTime(epoch: Long, arabic: Boolean): String {

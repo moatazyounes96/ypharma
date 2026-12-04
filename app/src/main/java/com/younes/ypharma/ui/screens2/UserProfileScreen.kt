@@ -86,7 +86,7 @@ fun UserProfileScreen(
         "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
         "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-        "patient" -> if (arabic) "مريض" else "Patient"
+        "patient" -> if (arabic) "مستخدم" else "User"
         else -> ""
     }
     val specialties = remember(author) {

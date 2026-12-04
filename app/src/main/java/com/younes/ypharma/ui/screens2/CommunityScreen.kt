@@ -611,8 +611,8 @@ fun CommunityPostCard(
         "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
         "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-        "patient", "user", "" -> if (arabic) "مريض" else "Patient"
-        else -> (if (arabic) post.authorRoleAr else post.authorRoleEn).ifBlank { if (arabic) "مريض" else "Patient" }
+        "patient", "user", "" -> if (arabic) "مستخدم" else "User"
+        else -> (if (arabic) post.authorRoleAr else post.authorRoleEn).ifBlank { if (arabic) "مستخدم" else "User" }
     }
     val drugLabel by produceState<String?>(initialValue = DrugNameCache[(post.drugCode ?: "") + (if (arabic) "#ar" else "")], post.drugCode, arabic) {
         val code = post.drugCode
@@ -665,18 +665,18 @@ fun CommunityPostCard(
                     } else null
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            namePart, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
+                            namePart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 1,
                             modifier = Modifier.weight(1f, fill = false)
                                 .then(if (post.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(post.authorId) } else Modifier)
                         )
                         if (post.isVerified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                         if (drugPart != null) Text(
-                            drugPart, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2,
+                            drugPart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).clickable { onOpenDrug() }
                         )
                     }
-                    Text(roleLabel + " · " + (if (arabic) post.timeAgoAr else post.timeAgoEn), fontSize = 11.sp, color = theme.textMuted)
+                    Text(roleLabel + " · " + (if (arabic) post.timeAgoAr else post.timeAgoEn), fontSize = 11.sp, lineHeight = 13.sp, color = theme.textMuted, modifier = Modifier.offset(y = (-3).dp))
                 }
                 // Owner request 3:31: the corner chip is gone and a three-dot menu sits in its place.
                 // Own posts: edit / hide / delete. Other people's: hide / report.
