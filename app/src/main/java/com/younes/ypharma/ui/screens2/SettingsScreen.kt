@@ -209,7 +209,7 @@ fun SettingsScreen(
                                 val verified = verTick >= 0 && com.younes.ypharma.data.AuthStore.isVerified()
                                 val vRole = com.younes.ypharma.data.AuthStore.requestedRole()
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (verified) com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 14.dp, YpColor.MintDark)
+                                    if (verified) com.younes.ypharma.ui.components.VerifiedBadge(16.dp)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (verified) (if (arabic) (if (vRole == "doctor") "طبيب موثق" else if (vRole == "dentist") "طبيب أسنان موثق" else if (vRole == "pharmacist") "صيدلي موثق" else "حساب موثق") else (if (vRole == "doctor") "Verified doctor" else if (vRole == "dentist") "Verified dentist" else if (vRole == "pharmacist") "Verified pharmacist" else "Verified account")) else (if (arabic) "غير موثق" else "Not verified"),

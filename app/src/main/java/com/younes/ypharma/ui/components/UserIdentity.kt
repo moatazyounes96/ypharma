@@ -44,18 +44,10 @@ object UserIdentity {
     /** Verified badge diameter for a given name size, so the badge always sits at the same ratio. */
     fun badgeSize(nameSize: Int): Dp = (nameSize * 0.8f).dp
 
-    /** The one verified badge: mint filled circle with a white tick. */
+    /** The one verified badge: the ring-and-check mark from ic_verified, sized to the name. */
     @Composable
     fun Badge(nameSize: Int) {
-        Box(
-            modifier = Modifier
-                .size(badgeSize(nameSize))
-                .clip(CircleShape)
-                .background(YpColor.Mint),
-            contentAlignment = Alignment.Center
-        ) {
-            VerifiedBadge(badgeSize(nameSize) * 0.82f)
-        }
+        VerifiedBadge(badgeSize(nameSize))
     }
 }
 
