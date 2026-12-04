@@ -127,7 +127,7 @@ fun ProfileScreen(
                         onValueChange = { handleDraft = com.younes.ypharma.data.Username.normalize(it); handleErr = null },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(if (arabic) "مثال: moataz.p", else "e.g. moataz.p", fontFamily = cairo) }
+                        placeholder = { Text(if (arabic) "مثال: moataz.p" else "e.g. moataz.p", fontFamily = cairo) }
                     )
                     handleErr?.let {
                         Spacer(Modifier.height(6.dp))
