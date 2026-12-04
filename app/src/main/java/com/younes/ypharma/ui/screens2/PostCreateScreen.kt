@@ -306,7 +306,7 @@ private fun DrugPickerDialog(
         val query = q.trim()
         if (query.length < 2) { rows = emptyList(); return@LaunchedEffect }
         busy = true
-        val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(query, limit = 12) } catch (_: Exception) { null }
+        val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(query, category = "drugs", limit = 12) } catch (_: Exception) { null }
         rows = when (res) {
             is com.younes.ypharma.data.Resource.Success -> res.data
             else -> emptyList()
