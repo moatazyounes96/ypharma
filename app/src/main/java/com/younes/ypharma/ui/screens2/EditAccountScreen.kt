@@ -178,7 +178,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             Text(t("الملف العام", "Public profile"), fontWeight = FontWeight.Bold, color = YpColor.Navy, fontSize = 15.sp)
             Text(t("ده اللي بيظهر لباقي الأعضاء في التوك.", "This is what other members see in Talk."), color = YpColor.TextMuted, fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
-            field(t("اسم المستخدم", "Handle"), pHandle, { pHandle = it.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '_' || ch == '.' }.take(20) })
+            field(t("اسم المستخدم", "Username"), pHandle, { pHandle = com.younes.ypharma.data.Username.normalize(it) })
             field(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
             Text(t("نبذة قصيرة", "Short bio"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
@@ -218,6 +218,8 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             Button(
                 onClick = {
                     if (busy) return@Button
+                    val nameErr = com.younes.ypharma.data.Username.error(pHandle, arabic)
+                    if (nameErr != null) { pOk = false; pMsg = nameErr; return@Button }
                     busy = true; pMsg = null
                     scope.launch {
                         val r = CommunityApi.setMyProfile(pHandle.trim().lowercase(), pLocation.trim(), pBio.trim(), pSpec)
@@ -225,7 +227,11 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                         val err = r.error ?: ""
                         pOk = r.ok
                         pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
-                        else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That handle is taken. Try another.")
+                        else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
+                        else if (err.contains("HANDLE_COOLDOWN")) {
+                            val d = com.younes.ypharma.data.Username.cooldownDays(err) ?: com.younes.ypharma.data.Username.COOLDOWN_DAYS
+                            t("تقدر تغيّر اسم المستخدم بعد $d يوم.", "You can change your username in $d days.")
+                        }
                         else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That handle is reserved.")
                         else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-20 characters: lowercase letters, digits, dot or underscore.")
                         else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من ٤٠٠ حرف.", "Bio is over 400 characters.")
