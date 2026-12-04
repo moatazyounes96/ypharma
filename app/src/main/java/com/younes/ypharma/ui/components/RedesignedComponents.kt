@@ -367,7 +367,7 @@ fun YpCategoryGridCard(
                 ) {
                     YpIcon(icon, contentDescription = null, tint = theme.accent, size = 20.dp)
                 }
-                Box(
+                if (category.count > 0) Box(
                     Modifier
                         .clip(RoundedCornerShape(YpRadius.Pill))
                         .background(theme.bgPage)
