@@ -195,7 +195,9 @@ fun SearchScreen(
                         // A spelling near match says so; it is never offered as if it were the exact name.
                         val label = if (sg.near) base + (if (isArabicView) "  (قريب إملائياً)" else "  (near match)") else base
                         Row(
-                            Modifier.fillMaxWidth().clickable { picked = label; text = label; doSearch() }.padding(horizontal = YpSpace.S14, vertical = 10.dp),
+                            // The label carries the "(near match)" note; the query must be the plain name,
+                            // or tapping a near match searches for the note and finds nothing.
+                            Modifier.fillMaxWidth().clickable { picked = base; text = base; doSearch() }.padding(horizontal = YpSpace.S14, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             YpIcon(YpIcons.Search, contentDescription = null, tint = theme.textMuted, size = 14.dp)
