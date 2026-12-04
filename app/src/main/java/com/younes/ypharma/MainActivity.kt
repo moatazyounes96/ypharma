@@ -546,6 +546,7 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
+                        onOpenEditAccount = { nav.navigate("edit_account") },
                         onOpenCommunity = { nav.navigate("community") },
                         onOpenVerification = { nav.navigate("verification") },
                         onOpenBlocked = { nav.navigate("blocked_users") },
