@@ -555,7 +555,7 @@ fun DetailScreen(
                     }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)))
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
-                    if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
+                    if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
@@ -1186,7 +1186,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
 @Composable
 private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>,
                        live: CloudCatalogRepository.LivePrices?, loading: Boolean, failed: Boolean, onRefresh: () -> Unit,
-                       ar: Boolean, onClose: () -> Unit) {
+                       ar: Boolean, bio: Boolean = false, onClose: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var showAll by remember { mutableStateOf(false) }
     fun dateText(d: String): String {
@@ -1290,7 +1290,8 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 live != null && !live.warehouseOk -> Text(if (ar) "تعذر جلب عروض المخازن الآن." else "Warehouse offers unavailable now.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
                 else -> Text(if (ar) "لم تُفحص عروض المخازن بعد." else "Warehouse offers not checked yet.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             }
-            wh.isEmpty() -> Text(if (ar) "لا توجد عروض مخازن لهذا الدواء." else "No warehouse offers for this medicine.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh.isEmpty() -> Text(if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
+                else (if (ar) "لا توجد عروض مخازن لهذا الدواء." else "No warehouse offers for this medicine."), style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             else -> {
                 val whSorted = wh.sortedWith(compareByDescending<CloudCatalogRepository.WarehouseOffer> { dateKey(it.date) }.thenBy { it.price })
                 (if (showAll) whSorted else whSorted.take(3)).forEach { o ->
