@@ -42,6 +42,7 @@ fun ProfileScreen(
     var selectedTab by remember { mutableStateOf(0) } // 0: My posts, 1: Saved
     // Public profile fields (the same set another member's profile shows).
     var pubHandle by remember { mutableStateOf("") }
+    var pubLoaded by remember { mutableStateOf(false) }
     var pubLocation by remember { mutableStateOf("") }
     var pubBio by remember { mutableStateOf("") }
     var pubSpec by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -53,6 +54,7 @@ fun ProfileScreen(
         val pd = pr?.data
         if (pr?.ok == true && pd != null) {
             pubHandle = if (pd.isNull("handle")) "" else pd.optString("handle")
+            pubLoaded = true
             pubLocation = if (pd.isNull("location")) "" else pd.optString("location")
             pubBio = if (pd.isNull("bio")) "" else pd.optString("bio")
             pubFollowers = pd.optInt("followers")
@@ -69,18 +71,14 @@ fun ProfileScreen(
         if (email != null) com.younes.ypharma.ui.components.MyAvatarState.ensureLoaded()
     }
 
-    // Existing accounts have no username: ask once, and never block the profile on it.
+    // Accounts without a username get a non-blocking chip that opens this dialog on tap.
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var showHandlePrompt by remember { mutableStateOf(false) }
     var handleDraft by remember { mutableStateOf("") }
     var handleErr by remember { mutableStateOf<String?>(null) }
     var handleBusy by remember { mutableStateOf(false) }
     val handleScope = rememberCoroutineScope()
-    LaunchedEffect(email, pubHandle) {
-        if (email == null || pubHandle.isNotBlank()) return@LaunchedEffect
-        val sp = ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE)
-        if (!sp.getBoolean("prompted", false)) showHandlePrompt = true
-    }
+    // The username prompt is never automatic: a small chip on the profile opens it on tap.
     var myPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var myPostsLoaded by remember { mutableStateOf(false) }
     var myPostsMore by remember { mutableStateOf(false) }
@@ -302,6 +300,14 @@ fun ProfileScreen(
                             )
                             if (pubHandle.isNotBlank()) Text("@" + pubHandle, color = YpColor.TextMuted, fontSize = 12.sp, maxLines = 1)
                             if (pubLocation.isNotBlank()) Text(pubLocation, color = YpColor.TextMuted, fontSize = 12.sp, maxLines = 1)
+                        }
+                        if (pubLoaded && pubHandle.isBlank() && email != null) Box(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
+                                .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
+                                .clickable { showHandlePrompt = true }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", color = YpColor.MintDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         if (pubBio.isNotBlank()) Text(pubBio, fontSize = 13.sp, lineHeight = 19.sp, color = YpColor.Text)
                         if (pubSpec.isNotEmpty()) Text(
