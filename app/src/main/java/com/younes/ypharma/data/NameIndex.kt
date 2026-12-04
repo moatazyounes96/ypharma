@@ -70,8 +70,8 @@ object NameIndex {
      * egress at all, which is why this replaced the paged REST refresh (83 requests of 1000 rows each,
      * every seven days, per phone).
      */
-    private const val VERSION_URL = "https://ypharma.kineticegypt.com/catalog/names.version.json"
-    private const val INDEX_URL = "https://ypharma.kineticegypt.com/catalog/names.v3.tsv.gz"
+    private const val VERSION_URL = "https://ypharma.kineticegypt.com/names.version.json"
+    private const val INDEX_URL = "https://ypharma.kineticegypt.com/names.v3.tsv.gz"
     private const val VERSION_FILE = "names.v3.version"
     private const val REST_FALLBACK_AFTER_MS = 30L * 24 * 3600 * 1000
 
