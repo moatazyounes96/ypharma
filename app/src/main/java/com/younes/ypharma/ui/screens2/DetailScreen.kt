@@ -528,7 +528,17 @@ fun DetailScreen(
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
                             Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
-                                alts?.let { if (it.isEmpty()) (if (ar) "لا توجد بدائل" else "No alternatives") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
+                                alts?.let { a ->
+                                    when {
+                                        a.isNotEmpty() -> if (ar) "${a.size} بديل" else "${a.size} found"
+                                        isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) ->
+                                            if (ar) "لا توجد بدائل" else "No alternatives"
+                                        // The catalog keeps no alternative data outside drugs and cosmetics (the RPC
+                                        // returns [] for a biocide), so say that instead of letting an empty list
+                                        // read as "this product has none".
+                                        else -> if (ar) "غير مدرج لهذا القسم" else "Not listed for this category"
+                                    }
+                                } ?: "…", DC.Muted) { sheet = 1 },
                             Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
                                 if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                                 when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
@@ -543,7 +553,7 @@ fun DetailScreen(
                             }
                         }
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)))
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
 
@@ -1137,12 +1147,14 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
 private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
 
 @Composable
-private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit) {
+private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit, unlisted: Boolean = false) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
-        Text(if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest",
+        Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات بدائل لهذا القسم بعد" else "The catalog does not hold alternative data for this category yet")
+            else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
         if (items.isEmpty()) {
-            Text(if (ar) "لا توجد بدائل مؤكدة بنفس المادة الفعالة والتركيز." else "No alternatives with the same active ingredient and strength.",
+            Text(if (unlisted) (if (ar) "لم نبحث عن بدائل لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
+                else (if (ar) "لا توجد بدائل مؤكدة بنفس المادة الفعالة والتركيز." else "No alternatives with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
         }
         var shownOther = false
