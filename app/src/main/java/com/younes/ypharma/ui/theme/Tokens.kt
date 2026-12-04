@@ -41,7 +41,9 @@ object YpColor {
     val Gold = Color(0xFFF2C94C)          // Price on navy
     val GoldDark: Color get() = if (AppThemeState.isDark) Color(0xFFF2C94C) else Color(0xFF8F5B00)      // Gold Text / Notice text
 
-    val Bg: Color get() = if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)            // Canvas: App background
+    // 82% opaque so the theme's background pattern (mesh/silk/dots) shows through the page area
+    // while cards, chips and text stay fully opaque above it.
+    val Bg: Color get() = (if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)).copy(alpha = 0.82f)  // Canvas: App background
     val Surface: Color get() = if (AppThemeState.isDark) Color(0xFF0A0A0A) else Color(0xFFFFFFFF)
     val SurfaceSubtle: Color get() = if (AppThemeState.isDark) Color(0xFF141414) else Color(0xFFF8F9FD)
     val Border: Color get() = if (AppThemeState.isDark) Color(0xFF262626) else Color(0xFFDCE0EC)        // Border
@@ -50,8 +52,8 @@ object YpColor {
 
     val Text: Color get() = if (AppThemeState.isDark) Color(0xFFF5F5F5) else Color(0xFF0F2038)          // Ink 900
     val TextBody: Color get() = if (AppThemeState.isDark) Color(0xFFD4D4D4) else Color(0xFF4A5573)      // Body
-    val TextMuted: Color get() = if (AppThemeState.isDark) Color(0xFFA3A3A3) else Color(0xFF5A647E)     // Muted
-    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF525252) else Color(0xFFB4BBD0)  // Disabled
+    val TextMuted: Color get() = if (AppThemeState.isDark) Color(0xFFB8B8B8) else Color(0xFF5A647E)     // Muted
+    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF8C8C8C) else Color(0xFFB4BBD0)  // Disabled
     val TextOnNavyMuted = Color(0xFF9FB0C8)
 
     // Notice & Alerts
