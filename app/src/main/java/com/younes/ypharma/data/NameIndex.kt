@@ -64,6 +64,17 @@ object NameIndex {
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
     private const val NEAR_CANDIDATES = 8000
 
+    /**
+     * Where the current index lives: one tiny version file, then one compressed download when that
+     * version is newer than the copy on the phone. A static file costs the catalog project no database
+     * egress at all, which is why this replaced the paged REST refresh (83 requests of 1000 rows each,
+     * every seven days, per phone).
+     */
+    private const val VERSION_URL = "https://ypharma.kineticegypt.com/catalog/names.version.json"
+    private const val INDEX_URL = "https://ypharma.kineticegypt.com/catalog/names.v3.tsv.gz"
+    private const val VERSION_FILE = "names.v3.version"
+    private const val REST_FALLBACK_AFTER_MS = 30L * 24 * 3600 * 1000
+
     @Volatile private var entries: List<Entry> = emptyList()
     private val ensureMutex = Mutex()
     @Volatile private var lastRefreshAttemptMs = 0L
@@ -182,8 +193,13 @@ object NameIndex {
             if (cacheMissingOrStale && retryWindowPassed) {
                 lastRefreshAttemptMs = now
                 try {
-                    val fresh = CloudCatalogRepository.fetchAllNames()
-                    if (fresh.isNotEmpty()) {
+                    val fresh = when (val r = fetchStatic(ctx, f)) {
+                        is StaticResult.New -> r.entries
+                        StaticResult.UpToDate -> null
+                        // Only a phone whose cache is a month old falls back to the paged REST read.
+                        StaticResult.Failed -> fallbackRest(f, now)
+                    }
+                    if (fresh != null && fresh.isNotEmpty()) {
                         val tmp = File(ctx.filesDir, "$FILE.tmp")
                         tmp.writeBytes(encrypt(serialize(fresh)))
                         if (tmp.renameTo(f)) {
@@ -198,6 +214,74 @@ object NameIndex {
             }
         } finally {
             ensureMutex.unlock()
+        }
+    }
+
+    private sealed class StaticResult {
+        class New(val entries: List<Entry>) : StaticResult()
+        object UpToDate : StaticResult()
+        object Failed : StaticResult()
+    }
+
+    private fun httpGet(url: String, readTimeoutMs: Int): ByteArray? = try {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = readTimeoutMs
+            c.setRequestProperty("Accept-Encoding", "identity")
+            if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun remoteVersion(): Long? = try {
+        val body = httpGet(VERSION_URL, 10_000)?.toString(Charsets.UTF_8) ?: return null
+        org.json.JSONObject(body).optLong("version", 0L).takeIf { it > 0L }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun cachedVersion(ctx: Context): Long = try {
+        val f = File(ctx.filesDir, VERSION_FILE)
+        if (f.exists()) f.readText().trim().toLongOrNull() ?: 0L else 0L
+    } catch (_: Exception) {
+        0L
+    }
+
+    /** The published index: check the version, download the compressed file once, keep it as the cache. */
+    private fun fetchStatic(ctx: Context, cache: File): StaticResult {
+        val remote = remoteVersion() ?: return StaticResult.Failed
+        if (remote <= cachedVersion(ctx)) {
+            // Nothing new. Mark the cache fresh so the version check waits a week instead of retrying.
+            cache.setLastModified(System.currentTimeMillis())
+            return StaticResult.UpToDate
+        }
+        val gz = httpGet(INDEX_URL, 90_000) ?: return StaticResult.Failed
+        val parsed = try {
+            parse(gz)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (parsed.isEmpty()) return StaticResult.Failed
+        try {
+            File(ctx.filesDir, VERSION_FILE).writeText(remote.toString())
+        } catch (_: Exception) {
+            // The names still load for this run; the next refresh downloads the file again.
+        }
+        return StaticResult.New(parsed)
+    }
+
+    /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
+    private fun fallbackRest(cache: File, now: Long): List<Entry>? {
+        val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
+        if (age < REST_FALLBACK_AFTER_MS) return null
+        return try {
+            CloudCatalogRepository.fetchAllNames().ifEmpty { null }
+        } catch (_: Exception) {
+            null
         }
     }
 
