@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.Dp
 import com.younes.ypharma.R
 
 /**
- * The approved avatar set: three sets (doctor, pharmacist, patient) with twelve
- * drawn figures each (the owner's own SVG art, rendered as 256px WebP). Dentists use the doctor set. The face is picked from
+ * The approved avatar set: three sets (doctor, pharmacist, patient) with eight
+ * clean character illustrations each, rendered as 256px WebP. Dentists use the doctor set. The face is picked from
  * the person's id, so one person always shows the same one.
  */
 object RoleAvatars {
@@ -27,11 +27,7 @@ object RoleAvatars {
         R.drawable.avatar_doctor_05,
         R.drawable.avatar_doctor_06,
         R.drawable.avatar_doctor_07,
-        R.drawable.avatar_doctor_08,
-        R.drawable.avatar_doctor_09,
-        R.drawable.avatar_doctor_10,
-        R.drawable.avatar_doctor_11,
-        R.drawable.avatar_doctor_12
+        R.drawable.avatar_doctor_08
     )
     private val pharmacist = listOf(
         R.drawable.avatar_pharmacist_01,
@@ -41,11 +37,7 @@ object RoleAvatars {
         R.drawable.avatar_pharmacist_05,
         R.drawable.avatar_pharmacist_06,
         R.drawable.avatar_pharmacist_07,
-        R.drawable.avatar_pharmacist_08,
-        R.drawable.avatar_pharmacist_09,
-        R.drawable.avatar_pharmacist_10,
-        R.drawable.avatar_pharmacist_11,
-        R.drawable.avatar_pharmacist_12
+        R.drawable.avatar_pharmacist_08
     )
     private val patient = listOf(
         R.drawable.avatar_user_01,
@@ -55,11 +47,7 @@ object RoleAvatars {
         R.drawable.avatar_user_05,
         R.drawable.avatar_user_06,
         R.drawable.avatar_user_07,
-        R.drawable.avatar_user_08,
-        R.drawable.avatar_user_09,
-        R.drawable.avatar_user_10,
-        R.drawable.avatar_user_11,
-        R.drawable.avatar_user_12
+        R.drawable.avatar_user_08
     )
 
     fun setFor(role: String): List<Int> = when (role.trim().lowercase()) {
