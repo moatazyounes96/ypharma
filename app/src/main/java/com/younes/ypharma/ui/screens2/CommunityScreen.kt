@@ -725,7 +725,7 @@ fun CommunityPostCard(
                                 .border(1.dp, if (chosen) theme.accent else theme.borderCard, RoundedCornerShape(12.dp))
                                 .clickable { onPollVote(idx) }.padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            if (voted) Box(Modifier.matchParentSize()) {
+                            Box(Modifier.matchParentSize()) {
                                 Box(
                                     Modifier.fillMaxWidth(pct / 100f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
                                         .background(if (chosen) theme.accent.copy(alpha = 0.18f) else theme.textMuted.copy(alpha = 0.15f))
@@ -736,7 +736,7 @@ fun CommunityPostCard(
                                     opt.label, color = if (chosen) theme.accent else theme.textMain, fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
                                 )
-                                if (voted) Text("$pct%", color = if (chosen) theme.accent else theme.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("$pct%", color = if (chosen) theme.accent else theme.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

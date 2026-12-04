@@ -99,7 +99,9 @@ fun PostCreateScreen(
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                             fontFamily = cairo
                         ),
-                        color = if (on) Color.White else theme.textMain
+                        color = if (on) Color.White else theme.textMain,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
