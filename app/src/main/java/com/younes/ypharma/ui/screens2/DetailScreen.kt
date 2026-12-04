@@ -74,6 +74,8 @@ private object DC {
     val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
     val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
     val Btn = Color(0xFF0B2545)
+    // Navy is the light-mode accent; on a dark card it needs to lift to stay readable as text.
+    val Link get() = if (dark) Color(0xFF8FB4FF) else Color(0xFF0B2545)
     // Moa's medicine-card design (screenshots 43949030 / 43951293)
     val Cream get() = if (dark) Color(0xFF2C2610) else Color(0xFFF7ECD4)
     val GoldIcon get() = if (dark) Color(0xFFE6C65A) else Color(0xFFC28E2B)
@@ -438,7 +440,7 @@ fun DetailScreen(
                             Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, Color.White))
                         }
                         Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showReport = true }.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Btn))
+                            Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Link))
                         }
                     }
                     if (showReport) {
@@ -739,7 +741,7 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(priceDisplay(f.priceNum) ?: f.priceNum,
-                            style = st(26f, FontWeight.ExtraBold, DC.Navy, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
+                            style = st(26f, FontWeight.ExtraBold, DC.Ink, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
                             modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
                         Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldIcon).copy(textDirection = TextDirection.Ltr),
                             modifier = Modifier.alignByBaseline(), maxLines = 1)
