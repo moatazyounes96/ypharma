@@ -279,10 +279,12 @@ fun ProfileScreen(
             }
             item {
                 Column(Modifier.fillMaxWidth().background(YpColor.Bg).padding(horizontal = 16.dp)) {
+                    // Outer box is NOT clipped: the edit badge is drawn last, on top of the avatar ring,
+                    // and only the avatar disc itself is clipped to the circle.
                     Box(
-                        Modifier.offset(y = (-48).dp).size(96.dp).clip(CircleShape)
-                            .background(YpColor.Bg).padding(4.dp)
+                        Modifier.offset(y = (-48).dp).size(96.dp)
                     ) {
+                        Box(Modifier.fillMaxSize().clip(CircleShape).background(YpColor.Bg).padding(4.dp)) {
                         Box(
                             Modifier.fillMaxSize().clip(CircleShape)
                                 .background(Brush.linearGradient(listOf(YpColor.Mint, YpColor.Navy))),
@@ -295,6 +297,7 @@ fun ProfileScreen(
                             ) else com.younes.ypharma.ui.components.RoleAvatar(
                                 role = reqRole, seed = email ?: displayName, size = 88.dp
                             )
+                        }
                         }
                         com.younes.ypharma.ui.components.AvatarEditBadge(size = 28.dp) {
                             if (email != null) onEditAccount()
