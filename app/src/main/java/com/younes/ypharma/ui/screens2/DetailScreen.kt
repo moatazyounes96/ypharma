@@ -482,7 +482,12 @@ fun DetailScreen(
                     var liveFailed by remember(rowNo) { mutableStateOf(false) }
                     var liveTick by remember(rowNo) { mutableStateOf(0) }
                     LaunchedEffect(rowNo, sheet == 2, liveTick) {
-                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) || p.category.equals("biological", true))) {
+                        // Biocides are antiseptics and disinfectants, and the price worker answers for them
+                        // too (Betadine 10 g/100 ml comes back with live Drug Eye offers), so the sheet opens
+                        // here as it does for drugs. The Egypt-only rule and the 25-second throttle stay in
+                        // the worker, not here.
+                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) ||
+                                p.category.equals("biological", true) || p.category.equals("biocides", true))) {
                             liveLoading = true; liveFailed = false
                             var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
                             if (res != null && res.state == "busy") { kotlinx.coroutines.delay(((60) * 1000L)); res = CloudCatalogRepository.fetchLivePrices(rowNo, false) }
