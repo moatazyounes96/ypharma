@@ -224,7 +224,8 @@ fun HomeScreen(
                 Spacer(Modifier.height(YpSpace.S10))
             }
 
-            Spacer(Modifier.height(YpSpace.S14))
+            // trailing room so the last card clears the bottom bar when scrolled to the end
+            Spacer(Modifier.height(YpSpace.S24))
         }
 
         YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
