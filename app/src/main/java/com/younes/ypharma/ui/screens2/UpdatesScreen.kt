@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,11 @@ private val RELEASES = listOf(
     )
 )
 
+/** Release notes arrive as one paragraph; each sentence becomes one bullet. */
+private fun splitNotes(text: String?): List<String> =
+    if (text.isNullOrBlank()) emptyList()
+    else text.split(Regex("(?<=[.؟!])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+
 /**
  * The one place an update is offered. Check for update elsewhere only opens this page.
  * Download is verified (SHA-256 + signer) before Android is asked to install.
@@ -103,6 +109,22 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     var file by remember { mutableStateOf<File?>(null) }
     var progress by remember { mutableStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
+    var remoteReleases by remember { mutableStateOf<List<Pair<String, List<String>>>>(emptyList()) }
+
+    LaunchedEffect(arabic) {
+        val rows = withContext(Dispatchers.IO) { AppUpdater.changelog(ctx) }
+        if (rows.isNotEmpty()) {
+            remoteReleases = rows.map { r ->
+                val notes = if (arabic) (r.notesAr ?: r.notesEn) else (r.notesEn ?: r.notesAr)
+                var lines = splitNotes(notes)
+                if (lines.isEmpty()) {
+                    val local = RELEASES.firstOrNull { it.version == r.versionName }
+                    if (local != null) lines = if (arabic) local.ar else local.en
+                }
+                r.versionName to lines
+            }.filter { it.second.isNotEmpty() }
+        }
+    }
 
     fun check() {
         checking = true; upToDate = false; failed = false; message = null
@@ -177,11 +199,13 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             }
 
             Text(if (arabic) "ما الجديد" else "What's new", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
-            RELEASES.forEach { rel ->
+            val shown = if (remoteReleases.isNotEmpty()) remoteReleases
+                        else RELEASES.map { it.version to (if (arabic) it.ar else it.en) }
+            shown.forEach { rel ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YpColor.Surface).padding(14.dp)) {
-                    Text((if (arabic) "إصدار " else "Version ") + rel.version, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
+                    Text((if (arabic) "إصدار " else "Version ") + rel.first, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
                     Spacer(Modifier.height(6.dp))
-                    (if (arabic) rel.ar else rel.en).forEach { line ->
+                    rel.second.forEach { line ->
                         Row(Modifier.fillMaxWidth()) {
                             Text("•", fontSize = 13.sp, color = YpColor.MintDark)
                             Text(line, fontSize = 13.sp, color = YpColor.TextMuted, modifier = Modifier.padding(start = 6.dp))
