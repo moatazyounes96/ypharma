@@ -74,7 +74,13 @@ fun SearchScreen(
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
 
+    var lastKey by remember { mutableStateOf<Triple<String, String?, String>?>(null) }
+    var searchGen by remember { mutableStateOf(0) }
     fun doSearch() {
+        val key = Triple(text.trim(), selectedCategory, selectedFilter)
+        if (key == lastKey && searchState !is Resource.Error) return
+        lastKey = key
+        val gen = ++searchGen
         searchJob?.cancel()
         searchJob = scope.launch {
             SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
@@ -91,12 +97,13 @@ fun SearchScreen(
                 "pesticides", "disinfectants" -> "biocides"
                 else -> selectedCategory
             }
-            searchState = if (mappedCat == null && q.length >= 2) CloudCatalogRepository.searchAll(q)
+            val res = if (mappedCat == null && q.length >= 2) CloudCatalogRepository.searchAll(q)
             else CloudCatalogRepository.search(q, category = mappedCat)
+            if (gen == searchGen) searchState = res
         }
     }
 
-    LaunchedEffect(text, selectedCategory, selectedFilter) {
+    LaunchedEffect(text.trim(), selectedCategory, selectedFilter) {
         if (text.trim().isNotEmpty() || selectedCategory != null) {
             delay(280)
             doSearch()

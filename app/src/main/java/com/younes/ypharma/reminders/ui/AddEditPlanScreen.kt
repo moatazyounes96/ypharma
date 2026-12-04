@@ -47,6 +47,8 @@ fun AddEditPlanScreen(
     val isEditing = editingPlanId != null && editingPlanId > 0L
 
     var customName by remember { mutableStateOf(initialDrugName ?: "") }
+    var nameSearchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var lastNameQuery by remember { mutableStateOf("") }
     var selectedIngredientIds by remember { mutableStateOf(initialIngredientIds) }
     var strengthText by remember { mutableStateOf("") }
     var selectedForm by remember { mutableStateOf(DosageForm.TABLET) }
@@ -227,18 +229,23 @@ fun AddEditPlanScreen(
                         onValueChange = { query ->
                             customName = query
                             selectedIngredientIds = null
+                            nameSearchJob?.cancel()
                             if (query.trim().length >= 2) {
-                                scope.launch {
-                                    kotlinx.coroutines.delay(250)
+                                nameSearchJob = scope.launch {
+                                    kotlinx.coroutines.delay(300)
                                     if (query != customName) return@launch
+                                    if (query.trim() == lastNameQuery) return@launch
+                                    lastNameQuery = query.trim()
                                     val res = try {
                                         com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
-                                    } catch (_: Exception) { null }
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                                    if (query != customName) return@launch
                                     val hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
                                     cloudHits = hits
                                     isSearching = hits.isNotEmpty()
                                 }
                             } else {
+                                lastNameQuery = ""
                                 cloudHits = emptyList()
                                 isSearching = false
                             }
