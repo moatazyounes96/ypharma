@@ -70,24 +70,30 @@ fun UserProfileScreen(
         }
     }
 
-    val firstName = author?.optString("first_name").orEmpty()
-    val role = author?.optString("role").orEmpty()
-    val handle = author?.optString("handle").orEmpty()
-    val location = author?.optString("location").orEmpty()
-    val bio = author?.optString("bio").orEmpty()
+    // optString returns the literal "null" for a JSON null, which is how "null" used to appear on
+    // other members' profiles. Read every public field through one null-safe helper instead.
+    val firstName = jstr(author, "first_name")
+    val role = jstr(author, "role")
+    val handle = jstr(author, "handle")
+    val location = jstr(author, "location")
+    val bio = jstr(author, "bio")
     val verified = author?.optBoolean("verified") ?: false
     val pro = role in listOf("pharmacist", "doctor", "dentist")
     val name = ((if (pro) (if (arabic) NameTitle.AR else NameTitle.EN) + " " else "") + NameTitle.strip(firstName))
         .ifBlank { if (arabic) "مستخدم" else "User" }
+    // No invented fallback role: an unknown or empty role prints nothing.
     val roleLabel = when (role.lowercase()) {
         "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
         "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-        else -> if (arabic) "مريض" else "Patient"
+        "patient" -> if (arabic) "مريض" else "Patient"
+        else -> ""
     }
     val specialties = remember(author) {
         val arr = author?.optJSONArray("specialties")
-        if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { v -> v.isNotBlank() } }
+        if (arr == null) emptyList() else (0 until arr.length()).mapNotNull {
+            arr.optString(it).takeIf { v -> v.isNotBlank() && v != "null" }
+        }
     }
     val postCount = author?.optInt("post_count") ?: 0
     val followers = author?.optInt("followers") ?: 0
@@ -169,23 +175,29 @@ fun UserProfileScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(name, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1)
                                         if (verified) Box(
-                                            Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFFE7F6F0))
-                                                .border(1.dp, Color(0xFFB7E4CE), RoundedCornerShape(20.dp))
+                                            Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
+                                                .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
                                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                YpGlyph(YpIcons.Check, 12.dp, Color(0xFF168A62))
+                                                YpGlyph(YpIcons.Check, 12.dp, YpColor.MintDark)
                                                 Text(
-                                                    if (arabic) "صيدلي موثّق" else "Verified Pharmacist",
-                                                    color = Color(0xFF168A62), fontSize = 11.sp, fontWeight = FontWeight.Bold
+                                                    if (arabic) "موثّق" else "Verified",
+                                                    color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold
                                                 )
                                             }
+                                        }
+                                        if (roleLabel.isNotBlank()) Box(
+                                            Modifier.clip(RoundedCornerShape(20.dp)).background(theme.bgSurface)
+                                                .border(1.dp, theme.borderCard, RoundedCornerShape(20.dp))
+                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(roleLabel, color = theme.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         if (handle.isNotBlank()) Text("@" + handle, fontSize = 12.sp, color = theme.textMuted)
                                         if (location.isNotBlank()) Text(location, fontSize = 12.sp, color = theme.textMuted)
-                                        Text(roleLabel, fontSize = 12.sp, color = theme.textMuted)
                                     }
                                     if (bio.isNotBlank()) Text(bio, fontSize = 13.sp, lineHeight = 19.sp, color = theme.textMain)
                                     if (specialties.isNotEmpty()) {
@@ -242,14 +254,14 @@ fun UserProfileScreen(
                                     }
                                     Box(
                                         Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFFEFEDFF))
-                                            .border(1.dp, Color(0xFFD9D4FF), RoundedCornerShape(12.dp))
+                                            .background(theme.bgSurface)
+                                            .border(1.dp, theme.borderCard, RoundedCornerShape(12.dp))
                                             .clickable { onOpenThread(authorId, name) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             if (arabic) "رسالة" else "Message",
-                                            color = Color(0xFF5B50E6), fontWeight = FontWeight.Bold, fontSize = 14.sp
+                                            color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp
                                         )
                                     }
                                 }
@@ -288,4 +300,11 @@ private fun StatCell(label: String, value: String, theme: com.younes.ypharma.ui.
         Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) Color(0xFF168A62) else theme.textMain, maxLines = 1)
         Text(label, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
     }
+}
+
+/** Public profile fields arrive as JSON null often; never render the literal "null". */
+private fun jstr(o: JSONObject?, key: String): String {
+    if (o == null || o.isNull(key)) return ""
+    val v = o.optString(key)
+    return if (v == "null") "" else v
 }
