@@ -496,7 +496,15 @@ fun DetailScreen(
                         (p.availOk ?: 0) > 0 -> 1
                         else -> 2
                     }
-                    val availLabel = when (availState) { 1 -> if (ar) "متوفر" else "Available"; 2 -> if (ar) "غير متوفر" else "Not available"; else -> if (ar) "غير معروف" else "Unknown" }
+                    // Never the word "Unknown": say what the daily check actually found. ok and checked
+                    // are counts of pharmacies that had it and pharmacies that were checked.
+                    val availOkN = p.availOk ?: 0
+                    val availCheckedN = p.availChecked ?: 0
+                    val availLabel = when (availState) {
+                        1 -> if (ar) "متوفر في $availOkN صيدلية" else "In stock at $availOkN pharmacies"
+                        2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at the pharmacies checked"
+                        else -> if (ar) "لم يُفحص بعد" else "Not checked yet"
+                    }
                     val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
@@ -511,7 +519,7 @@ fun DetailScreen(
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
                             Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
-                                alts?.let { if (it.isEmpty()) (if (ar) "لا يوجد" else "None") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
+                                alts?.let { if (it.isEmpty()) (if (ar) "لا توجد بدائل" else "No alternatives") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
                             Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
                                 if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                                 when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
