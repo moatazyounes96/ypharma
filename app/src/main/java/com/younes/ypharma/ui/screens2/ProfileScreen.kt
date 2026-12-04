@@ -76,8 +76,31 @@ fun ProfileScreen(
     var showHandlePrompt by remember { mutableStateOf(false) }
     var handleDraft by remember { mutableStateOf("") }
     var handleErr by remember { mutableStateOf<String?>(null) }
+    var handleAvail by remember { mutableStateOf<Boolean?>(null) }
     var handleBusy by remember { mutableStateOf(false) }
     val handleScope = rememberCoroutineScope()
+    // Live availability: the server owns the rules (shape, reserved words, uniqueness), so ask it while
+    // the person types instead of only at save time, and say which rule stopped it.
+    LaunchedEffect(handleDraft, showHandlePrompt) {
+        if (!showHandlePrompt) { handleErr = null; handleAvail = null; return@LaunchedEffect }
+        val d = handleDraft.trim()
+        if (d.isEmpty()) { handleErr = null; handleAvail = null; return@LaunchedEffect }
+        val shape = com.younes.ypharma.data.Username.error(d, arabic)
+        if (shape != null) { handleErr = shape; handleAvail = false; return@LaunchedEffect }
+        handleErr = null
+        handleAvail = null
+        kotlinx.coroutines.delay(450)
+        val r = try { com.younes.ypharma.data.CommunityApi.handleCheck(d) } catch (_: Exception) { null }
+        if (handleDraft.trim() != d) return@LaunchedEffect
+        val code = r?.data?.optString("error")?.takeIf { it.isNotBlank() }
+        handleErr = when (code) {
+            null -> null
+            "HANDLE_TAKEN" -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
+            "HANDLE_RESERVED" -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+            else -> if (arabic) "من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-20 characters: lowercase letters, digits, dot or underscore."
+        }
+        handleAvail = (r != null && r.ok && code == null)
+    }
     // The username prompt is never automatic: a small chip on the profile opens it on tap.
     var myPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var myPostsLoaded by remember { mutableStateOf(false) }
@@ -131,6 +154,10 @@ fun ProfileScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(it, color = YpColor.Danger, fontSize = 12.sp, fontFamily = cairo)
                     }
+                    if (handleErr == null && handleAvail == true) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(if (arabic) "الاسم متاح." else "Available.", color = YpColor.MintDark, fontSize = 12.sp, fontFamily = cairo)
+                    }
                 }
             },
             confirmButton = {
@@ -148,22 +175,28 @@ fun ProfileScreen(
                             handleBusy = false
                             if (r.ok) {
                                 pubHandle = handleDraft.trim()
+                                handleAvail = null
                                 showHandlePrompt = false
                                 ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
                             } else {
                                 val d = com.younes.ypharma.data.Username.cooldownDays(r.error)
-                                handleErr = if (d != null) {
-                                    if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
-                                } else if ((r.error ?: "").contains("HANDLE_TAKEN")) {
-                                    if (arabic) "الاسم محجوز، جرّب غيره." else "That username is taken."
-                                } else {
-                                    if (arabic) "تعذر الحفظ." else "Couldn't save."
+                                val err = r.error ?: ""
+                                handleErr = when {
+                                    d != null -> if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
+                                    err.contains("HANDLE_TAKEN") -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
+                                    err.contains("HANDLE_RESERVED") -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+                                    err.contains("HANDLE_INVALID") -> if (arabic) "من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-20 characters: lowercase letters, digits, dot or underscore."
+                                    err.contains("BIO_TOO_LONG") -> if (arabic) "النبذة أطول من ٤٠٠ حرف." else "Bio is over 400 characters."
+                                    err.contains("LOCATION_TOO_LONG") -> if (arabic) "المكان أطول من ٨٠ حرف." else "Location is over 80 characters."
+                                    err.contains("TOO_MANY_SPECIALTIES") -> if (arabic) "٦ تخصصات كحد أقصى." else "Six specialties at most."
+                                    err.contains("AUTH_REQUIRED") -> if (arabic) "سجّل الدخول تاني." else "Sign in again."
+                                    else -> if (arabic) "تعذر الحفظ. جرّب تاني." else "Couldn't save. Try again."
                                 }
                             }
                         }
                         }
                     },
-                    enabled = !handleBusy
+                    enabled = !handleBusy && handleAvail == true
                 ) { Text(if (arabic) "حفظ" else "Save", fontFamily = cairo, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
@@ -261,37 +294,31 @@ fun ProfileScreen(
                                 role = reqRole, seed = email ?: displayName, size = 88.dp
                             )
                         }
-                        Box(
-                            modifier = Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape)
-                                .background(YpColor.Mint).border(2.dp, Color.White, CircleShape)
-                                .clickable { if (email != null) onEditAccount() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.younes.ypharma.ui.components.YpGlyph(
-                                com.younes.ypharma.ui.components.YpIcons.Plus, 16.dp, Color.White
-                            )
+                        com.younes.ypharma.ui.components.AvatarEditBadge(size = 28.dp) {
+                            if (email != null) onEditAccount()
                         }
                     }
                     Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Name and the verified mark only; the role sits on its own line just under it.
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = proRole),
                                 fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = YpColor.Navy, maxLines = 1
                             )
                             if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(18)
-                            val roleText = when (reqRole) {
-                                "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
-                                "doctor" -> if (arabic) "طبيب" else "Doctor"
-                                "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-                                else -> ""
-                            }
-                            if (roleText.isNotBlank()) Box(
-                                Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
-                                    .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text(roleText, color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                        }
+                        val roleText = when (reqRole) {
+                            "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
+                            "doctor" -> if (arabic) "طبيب" else "Doctor"
+                            "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
+                            else -> ""
+                        }
+                        if (roleText.isNotBlank()) Box(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
+                                .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(roleText, color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(

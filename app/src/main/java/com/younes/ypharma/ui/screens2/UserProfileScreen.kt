@@ -187,13 +187,14 @@ fun UserProfileScreen(
                                                 )
                                             }
                                         }
-                                        if (roleLabel.isNotBlank()) Box(
-                                            Modifier.clip(RoundedCornerShape(20.dp)).background(theme.bgSurface)
-                                                .border(1.dp, theme.borderCard, RoundedCornerShape(20.dp))
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(roleLabel, color = theme.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                        }
+                                    }
+                                    // The role sits on its own line under the name, the same as on your own profile.
+                                    if (roleLabel.isNotBlank()) Box(
+                                        Modifier.clip(RoundedCornerShape(20.dp)).background(theme.bgSurface)
+                                            .border(1.dp, theme.borderCard, RoundedCornerShape(20.dp))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(roleLabel, color = theme.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         if (handle.isNotBlank()) Text("@" + handle, fontSize = 12.sp, color = theme.textMuted)

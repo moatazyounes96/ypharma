@@ -235,6 +235,21 @@ object AuthStore {
         } catch (e: Exception) { Result.NETWORK }
     }
 
+    /**
+     * One-time code to the account email, for sensitive changes such as the password.
+     * create_user = false: this must never create an account, only prove the mailbox is the holder's.
+     */
+    suspend fun sendEmailCode(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val (status, body) = backend.post("/auth/v1/otp",
+                    JSONObject().put("email", normalize(id)).put("create_user", false))
+                if (status in 200..299) Result.OK else mapError(status, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
     suspend fun recover(id: String): Result {
         idError(id)?.let { return it }
         return try {

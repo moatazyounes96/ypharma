@@ -407,6 +407,28 @@ fun TalkWordmark(letterColor: Color, height: Dp) {
 }
 
 /**
+ * The edit badge on your own avatar: a filled circle with a plus drawn as two centred strokes, so the
+ * glyph can never sit off-centre or clip against the edge whatever the size. Same shape in both themes.
+ */
+@Composable
+fun AvatarEditBadge(size: Dp = 26.dp, onClick: (() -> Unit)? = null) {
+    val ring = size * 0.075f
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).background(YpColor.Mint)
+            .border(ring, YpColor.Surface, CircleShape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(size * 0.46f)) {
+            val s = this.size.minDimension
+            val stroke = s * 0.20f
+            drawLine(Color.White, Offset(0f, size.height / 2), Offset(s, size.height / 2), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White, Offset(s / 2, 0f), Offset(s / 2, s), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/**
  * The verified badge Moa chose: a ring in the Talk logo's coral-to-purple gradient with a check
  * inside that fills the circle. Same footprint as the check it replaces, so it sits tight against
  * a name; pass a larger size where it stands alone.
