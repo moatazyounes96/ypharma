@@ -193,7 +193,11 @@ object CloudCatalogRepository {
             "category=eq.${encodeCategory(category)}"
         } else ""
 
+        // Only the columns the result list renders: the view has many more and they were all being
+        // transferred on every keystroke.
+        val selectParam = "select=category,row_no,product_id,trade_name_en,s_en,s_ar,subtitle,price"
         val queryParts = listOfNotNull(
+            selectParam,
             filterParam.takeIf { it.isNotEmpty() },
             categoryParam.takeIf { it.isNotEmpty() },
             "order=row_no.asc",
@@ -208,12 +212,11 @@ object CloudCatalogRepository {
         // Second pool: names that START with the query (so close matches are not cut off by row order)
         val prefEnc = URLEncoder.encode("$q*", StandardCharsets.UTF_8.toString())
         val prefParts = listOfNotNull(
+            selectParam,
             if (q.isNotEmpty()) "trade_name_en=ilike.$prefEnc" else null,
             categoryParam.takeIf { it.isNotEmpty() },
             "order=row_no.asc", "limit=$safeLimit", "offset=$offset"
         ).joinToString("&")
-        val p1 = async { if (q.isNotEmpty()) queryShardSearch(db1, prefParts) else Result.success(emptyList()) }
-        val p2 = async { if (q.isNotEmpty() && !singleProject) queryShardSearch(db2, prefParts) else Result.success(emptyList()) }
 
         val result1 = deferred1.await()
         val result2 = deferred2.await()
@@ -227,7 +230,16 @@ object CloudCatalogRepository {
         val items1 = result1.getOrThrow()
         val items2 = result2.getOrThrow()
         // Prefix lookup improves ranking, but the main shard result above remains authoritative.
-        val pref = p1.await().getOrDefault(emptyList()) + p2.await().getOrDefault(emptyList())
+        // It now runs only when the main pool did not already return a name that starts with the query,
+        // so an ordinary search costs one round trip instead of two.
+        val ql0 = q.lowercase().trim()
+        val pref: List<SearchIdxRow> = if (q.isNotEmpty() &&
+            (items1 + items2).none { it.tradeNameEn.lowercase().trim().startsWith(ql0) }
+        ) {
+            val a = queryShardSearch(db1, prefParts)
+            val b = if (singleProject) Result.success(emptyList<SearchIdxRow>()) else queryShardSearch(db2, prefParts)
+            a.getOrDefault(emptyList()) + b.getOrDefault(emptyList())
+        } else emptyList()
 
         val ql = q.lowercase()
         fun score(n: String): Int {
