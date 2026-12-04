@@ -69,6 +69,18 @@ fun ProfileScreen(
         if (email != null) com.younes.ypharma.ui.components.MyAvatarState.ensureLoaded()
     }
 
+    // Existing accounts have no username: ask once, and never block the profile on it.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showHandlePrompt by remember { mutableStateOf(false) }
+    var handleDraft by remember { mutableStateOf("") }
+    var handleErr by remember { mutableStateOf<String?>(null) }
+    var handleBusy by remember { mutableStateOf(false) }
+    val handleScope = rememberCoroutineScope()
+    LaunchedEffect(email, pubHandle) {
+        if (email == null || pubHandle.isNotBlank()) return@LaunchedEffect
+        val sp = ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE)
+        if (!sp.getBoolean("prompted", false)) showHandlePrompt = true
+    }
     var myPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var myPostsLoaded by remember { mutableStateOf(false) }
     var myPostsMore by remember { mutableStateOf(false) }
@@ -94,6 +106,76 @@ fun ProfileScreen(
         savedLoaded = sv.ok
     }
 
+    if (showHandlePrompt) {
+        val cairo = if (arabic) com.younes.ypharma.ui.theme.YpFont.Cairo else com.younes.ypharma.ui.theme.YpFont.Quicksand
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                showHandlePrompt = false
+                ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+            },
+            title = { Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", fontWeight = FontWeight.Bold, fontFamily = cairo) },
+            text = {
+                Column {
+                    Text(
+                        if (arabic) "بيظهر تحت اسمك في Talk، وتقدر تغيّره كل ٤٠ يوم."
+                        else "It shows under your name in Talk, and can be changed once every 40 days.",
+                        fontSize = 12.sp, color = YpColor.TextMuted, fontFamily = cairo
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = handleDraft,
+                        onValueChange = { handleDraft = com.younes.ypharma.data.Username.normalize(it); handleErr = null },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (arabic) "مثال: moataz.p", else "e.g. moataz.p", fontFamily = cairo) }
+                    )
+                    handleErr?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, color = YpColor.Danger, fontSize = 12.sp, fontFamily = cairo)
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        val e = com.younes.ypharma.data.Username.error(handleDraft, arabic)
+                        if (handleBusy) {
+                            // ignore double taps while the save is in flight
+                        } else if (e != null) {
+                            handleErr = e
+                        } else {
+                        handleBusy = true
+                        handleScope.launch {
+                            val r = com.younes.ypharma.data.CommunityApi.setMyProfile(handleDraft.trim(), pubLocation, pubBio, pubSpec)
+                            handleBusy = false
+                            if (r.ok) {
+                                pubHandle = handleDraft.trim()
+                                showHandlePrompt = false
+                                ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+                            } else {
+                                val d = com.younes.ypharma.data.Username.cooldownDays(r.error)
+                                handleErr = if (d != null) {
+                                    if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
+                                } else if ((r.error ?: "").contains("HANDLE_TAKEN")) {
+                                    if (arabic) "الاسم محجوز، جرّب غيره." else "That username is taken."
+                                } else {
+                                    if (arabic) "تعذر الحفظ." else "Couldn't save."
+                                }
+                            }
+                        }
+                        }
+                    },
+                    enabled = !handleBusy
+                ) { Text(if (arabic) "حفظ" else "Save", fontFamily = cairo, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showHandlePrompt = false
+                    ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+                }) { Text(if (arabic) "لاحقًا" else "Later", fontFamily = cairo) }
+            }
+        )
+    }
     Scaffold(
         topBar = {
             Box(
