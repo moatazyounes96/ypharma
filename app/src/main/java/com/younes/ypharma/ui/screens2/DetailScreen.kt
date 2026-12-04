@@ -478,7 +478,7 @@ fun DetailScreen(
                     var liveFailed by remember(rowNo) { mutableStateOf(false) }
                     var liveTick by remember(rowNo) { mutableStateOf(0) }
                     LaunchedEffect(rowNo, sheet == 2, liveTick) {
-                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true))) {
+                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) || p.category.equals("biological", true))) {
                             liveLoading = true; liveFailed = false
                             var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
                             if (res != null && res.state == "busy") { kotlinx.coroutines.delay(((60) * 1000L)); res = CloudCatalogRepository.fetchLivePrices(rowNo, false) }
@@ -644,22 +644,18 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
                 // One line only (Moa, msg 44219554): shrink long names, ellipsize as a last resort.
-                // The drug's own strength sits in a small chip beside the name (Moa, msgs 44314518/44314931).
+                // The drug's own strength sits under the name (Moa, 2026-12-04), in a small chip.
                 val nameSp = if (titleText.length > 14) 16f else 20f
                 val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
                     else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
                 // Total strength only (Moa, msg 44615936); the full breakdown stays in the leaflet's
                 // Composition & Strength section.
                 val strengthText = totalStrength(p.nameStrengthEn)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // The name keeps all width left by the capped chip, so it never disappears
-                    // behind a long strength (Moa, msg 44615075).
-                    Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content),
-                        modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (strengthText != null) {
-                        Box(Modifier.widthIn(max = 140.dp).clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            Text(strengthText, style = st(12.5f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                Text(titleText, style = nameStyle.copy(textDirection = TextDirection.Content),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (strengthText != null) {
+                    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                        Text(strengthText, style = st(12.5f, FontWeight.Bold, DC.Green).copy(textDirection = TextDirection.Ltr), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
