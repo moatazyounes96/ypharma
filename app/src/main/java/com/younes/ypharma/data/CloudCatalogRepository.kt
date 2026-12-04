@@ -678,6 +678,33 @@ object CloudCatalogRepository {
         try {
             val words = nameEn.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length > 1 && !it[0].isDigit() }.take(2)
             if (words.isEmpty()) return@withContext emptyList()
+            // The phone's own index finds the same-brand names (offline, spelling-tolerant). The live
+            // read below then fills each alternative's current price, which the index never carries.
+            val brandIds = NameIndex.ranked(words.joinToString(" "), 40)
+                .map { it.entry }
+                .filter { it.category == "cosmetics" && it.rowNo != rowNo }
+                .distinctBy { it.rowNo }
+                .take(8)
+                .map { it.rowNo }
+            if (brandIds.isNotEmpty()) {
+                val localPath = "search_idx?category=eq.cosmetics&row_no=in.(${brandIds.joinToString(",")})" +
+                    "&select=row_no,trade_name_en,s_en,subtitle,price&order=price.asc.nullslast&limit=8"
+                val localRows = try {
+                    val lreq = newRequestBuilder(db1, localPath).get().build()
+                    httpClient.newCall(lreq).execute().use { r ->
+                        if (!r.isSuccessful) emptyList() else {
+                            val a = JSONArray(r.body?.string().orEmpty())
+                            (0 until a.length()).map { i ->
+                                val o = a.getJSONObject(i)
+                                AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() }, null,
+                                    o.optString("subtitle").takeIf { it.isNotBlank() }, null,
+                                    if (o.isNull("price")) null else o.optString("price").toDoubleOrNull(), null, false)
+                            }
+                        }
+                    }
+                } catch (_: Exception) { emptyList() }
+                if (localRows.isNotEmpty()) return@withContext localRows
+            }
             val pattern = URLEncoder.encode("*" + words.joinToString("*") + "*", StandardCharsets.UTF_8.toString())
             val path = "search_idx?category=eq.cosmetics&trade_name_en=ilike.$pattern&row_no=neq.$rowNo" +
                 "&select=row_no,trade_name_en,s_en,subtitle,price&order=price.asc.nullslast&limit=8"
