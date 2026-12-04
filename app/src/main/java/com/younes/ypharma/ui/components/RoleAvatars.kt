@@ -72,6 +72,12 @@ object RoleAvatars {
     }
 
     fun variantCount(role: String): Int = setFor(role).size
+
+    /** Indices of the male-presenting faces in a role's set; the rest are female-presenting (checked by eye, 3 men / 5 women in every set). */
+    fun maleIndices(role: String): List<Int> = when (role.trim().lowercase()) {
+        "pharmacist", "doctor", "dentist" -> listOf(0, 3, 6)
+        else -> listOf(0, 3, 5)
+    }
 }
 
 /** Round avatar for a person: their role picks the set, their id picks the face. */

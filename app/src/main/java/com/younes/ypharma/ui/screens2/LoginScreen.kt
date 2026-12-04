@@ -871,22 +871,32 @@ fun LoginScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(12.dp))
+                        val maleIdx = com.younes.ypharma.ui.components.RoleAvatars.maleIndices(role).filter { it < faces }
+                        val femaleIdx = (0 until faces).filter { it !in maleIdx }
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            (0 until faces).chunked(4).forEach { rowIdx ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    rowIdx.forEach { idx ->
-                                        val picked = avatarVariant == idx
-                                        Box(
-                                            modifier = Modifier
-                                                .size(60.dp)
-                                                .clip(CircleShape)
-                                                .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                                .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
-                                                .clickable { avatarVariant = idx; avatarPhotoBytes = null; avatarPhotoBmp = null }
-                                                .padding(3.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
+                            listOf((if (arabic) "رجال" else "Men") to maleIdx, (if (arabic) "نساء" else "Women") to femaleIdx).forEach { (groupLabel, idxs) ->
+                                if (idxs.isNotEmpty()) {
+                                    Text(
+                                        text = groupLabel, color = theme.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
+                                    )
+                                    idxs.chunked(4).forEach { rowIdx ->
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            rowIdx.forEach { idx ->
+                                                val picked = avatarVariant == idx
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(60.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                                                        .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
+                                                        .clickable { avatarVariant = idx; avatarPhotoBytes = null; avatarPhotoBmp = null }
+                                                        .padding(3.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
+                                                }
+                                            }
                                         }
                                     }
                                 }
