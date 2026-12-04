@@ -499,22 +499,30 @@ object CloudCatalogRepository {
         if (rows.isEmpty()) return@withContext rows
         val found = HashMap<String, Triple<Int?, Int?, String?>>()
         try {
-            rows.groupBy { it.category }.forEach { (cat, list) ->
-                val ids = list.joinToString(",") { it.rowNo.toString() }
-                val req = newRequestBuilder(db1, "price_final?category=eq.${encodeCategory(cat)}&row_no=in.($ids)&select=row_no,final_price,availability_ok,availability_checked").get().build()
-                httpClient.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val arr = org.json.JSONArray(resp.body?.string().orEmpty())
-                        for (i in 0 until arr.length()) {
-                            val o = arr.getJSONObject(i)
-                            found["$cat-${o.optLong("row_no")}"] = Triple(
-                                if (o.isNull("availability_ok")) null else o.optInt("availability_ok"),
-                                if (o.isNull("availability_checked")) null else o.optInt("availability_checked"),
-                                if (o.isNull("final_price")) null else o.optString("final_price")
-                            )
+            // One request per category, all in flight together: this used to be a sequential loop, so an
+            // all-category search waited for up to seven round trips one after another.
+            coroutineScope {
+                rows.groupBy { it.category }.map { (cat, list) ->
+                    async {
+                        val ids = list.joinToString(",") { it.rowNo.toString() }
+                        val req = newRequestBuilder(db1, "price_final?category=eq.${encodeCategory(cat)}&row_no=in.($ids)&select=row_no,final_price,availability_ok,availability_checked").get().build()
+                        httpClient.newCall(req).execute().use { resp ->
+                            if (resp.isSuccessful) {
+                                val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                                for (i in 0 until arr.length()) {
+                                    val o = arr.getJSONObject(i)
+                                    synchronized(found) {
+                                        found["$cat-${o.optLong("row_no")}"] = Triple(
+                                            if (o.isNull("availability_ok")) null else o.optInt("availability_ok"),
+                                            if (o.isNull("availability_checked")) null else o.optInt("availability_checked"),
+                                            if (o.isNull("final_price")) null else o.optString("final_price")
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-                }
+                }.awaitAll()
             }
         } catch (_: Exception) {}
         rows.map { r -> found["${r.category}-${r.rowNo}"]?.let { (ok, n, fp) ->
