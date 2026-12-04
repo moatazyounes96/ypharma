@@ -422,7 +422,7 @@ fun AvatarEditBadge(size: Dp = 26.dp, onClick: (() -> Unit)? = null) {
         androidx.compose.foundation.Canvas(Modifier.size(size * 0.46f)) {
             val s = this.size.minDimension
             val stroke = s * 0.20f
-            drawLine(Color.White, Offset(0f, size.height / 2), Offset(s, size.height / 2), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White, Offset(0f, s / 2), Offset(s, s / 2), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(Color.White, Offset(s / 2, 0f), Offset(s / 2, s), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
