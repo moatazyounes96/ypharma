@@ -18,6 +18,23 @@ object Username {
         "me", "you", "user", "guest", "settings", "profile", "login", "signup"
     )
 
+    /**
+     * For a text field while the person types: same as [normalize] but a trailing dot or underscore is kept,
+     * otherwise the separator is eaten the moment it is typed and "karim_fathy" can never be entered.
+     * [error] still rejects a name that ends with one, so it is never saved by accident.
+     */
+    fun typing(raw: String): String {
+        val sb = StringBuilder()
+        for (ch in raw.trim().lowercase()) {
+            if (ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_') sb.append(ch)
+        }
+        var s = sb.toString()
+        while (s.startsWith(".") || s.startsWith("_")) s = s.drop(1)
+        while (s.contains("..")) s = s.replace("..", ".")
+        while (s.contains("__")) s = s.replace("__", "_")
+        return s
+    }
+
     /** Lowercases and strips everything the rules do not allow, so typing Arabic or capitals is not an error. */
     fun normalize(raw: String): String {
         val sb = StringBuilder()

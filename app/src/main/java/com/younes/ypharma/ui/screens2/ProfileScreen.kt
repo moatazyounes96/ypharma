@@ -145,7 +145,7 @@ fun ProfileScreen(
                     Spacer(Modifier.height(10.dp))
                     androidx.compose.material3.OutlinedTextField(
                         value = handleDraft,
-                        onValueChange = { handleDraft = com.younes.ypharma.data.Username.normalize(it); handleErr = null },
+                        onValueChange = { handleDraft = com.younes.ypharma.data.Username.typing(it); handleErr = null },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = { Text(if (arabic) "مثال: moataz.p" else "e.g. moataz.p", fontFamily = cairo) }

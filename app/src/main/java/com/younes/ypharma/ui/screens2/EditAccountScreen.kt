@@ -224,7 +224,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             YpSectionCard {
                 Text(t("ده اللي بيظهر لباقي الأعضاء في التوك.", "This is what other members see in Talk."), color = YpColor.TextMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
-                YpField(t("اسم المستخدم", "Username"), pHandle, { pHandle = com.younes.ypharma.data.Username.normalize(it) })
+                YpField(t("اسم المستخدم", "Username"), pHandle, { pHandle = com.younes.ypharma.data.Username.typing(it) })
                 when {
                     pHandleMsg != null -> { Spacer(Modifier.height(6.dp)); Text(pHandleMsg!!, color = YpColor.Danger, fontSize = 12.sp) }
                     pHandleOk == true -> { Spacer(Modifier.height(6.dp)); Text(t("الاسم متاح.", "Available."), color = YpColor.MintDark, fontSize = 12.sp) }
