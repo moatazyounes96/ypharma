@@ -450,9 +450,24 @@ fun DetailScreen(
                 is Resource.Success -> {
                     val p = state.data
                     val f = facts!!
+                    val isCos = isCosCategory(p.category)
+                    // Cosmetics: one worker call gives the product image, its description and the per-shop prices,
+                    // so the card and the price sheet both fill from it. It is cached 24h server-side.
+                    var cos by remember(rowNo) { mutableStateOf<CloudCatalogRepository.CosPrices?>(null) }
+                    var cosLoading by remember(rowNo) { mutableStateOf(false) }
+                    var cosFailed by remember(rowNo) { mutableStateOf(false) }
+                    var cosTick by remember(rowNo) { mutableStateOf(0) }
+                    LaunchedEffect(rowNo, cosTick) {
+                        if (isCos) {
+                            cosLoading = true; cosFailed = false
+                            val res = CloudCatalogRepository.fetchCosPrices(p.tradeNameEn, cosPackSize(p.tradeNameEn), cosTick > 0)
+                            if (res == null) cosFailed = true else cos = res
+                            cosLoading = false
+                        }
+                    }
 
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
-                    MedicineSummaryCard(p, f, ar)
+                    if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar)
 
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
@@ -472,7 +487,8 @@ fun DetailScreen(
                         }
                     }
                     LaunchedEffect(rowNo, p.category) {
-                        alts = CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        alts = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
+                               else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
                         pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
                     }
                     val availState = when {
@@ -494,9 +510,10 @@ fun DetailScreen(
                     Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
-                            Tile(YpIcons.SwapArrows, if (ar) "البدائل" else "Alternatives",
+                            Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
                                 alts?.let { if (it.isEmpty()) (if (ar) "لا يوجد" else "None") else (if (ar) "${it.size} بديل" else "${it.size} found") } ?: "…", DC.Muted) { sheet = 1 },
-                            Tile(YpIcons.Check, if (ar) "التوفر" else "Availability", availLabel,
+                            Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
+                                if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                                 when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
                             Tile(YpIcons.DoseClock, if (ar) "ذكّرني" else "Remind me", if (ar) "ضبط تذكير" else "Set reminder", DC.Muted) { onRemindMe(p.ingredientIds, p.tradeNameEn) }
                         ).forEach { t ->
@@ -510,7 +527,8 @@ fun DetailScreen(
                         }
                     }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem)
-                    if (sheet == 2) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
+                    if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
+                    if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar) { sheet = 0 }
 
                     // ===== MANUFACTURER =====
                     if (!f.manufacturer.isNullOrBlank()) {
@@ -1220,7 +1238,8 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
             }
         } else if (!loading) {
-            Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            if (live?.chefaaState == "unchecked") Text(if (ar) "لم تُفحص أسعار شفا بعد. اضغط تحديث السعر." else "Chefaa was not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            else Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
         }
 
         // ---- warehouse offers (DrugEye guest search) ----
@@ -1232,7 +1251,11 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         when {
             loading && live == null -> Text(if (ar) "جاري جلب الأسعار… قد يستغرق بضع ثوانٍ" else "Fetching prices… a few seconds", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
-            wh == null -> if (live != null && !live.warehouseOk) Text(if (ar) "تعذر جلب عروض المخازن الآن." else "Warehouse offers unavailable now.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh == null -> when {
+                live?.warehouseState == "unchecked" -> Text(if (ar) "لم تُفحص عروض المخازن بعد. اضغط تحديث السعر." else "Warehouse offers were not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+                live != null && !live.warehouseOk -> Text(if (ar) "تعذر جلب عروض المخازن الآن." else "Warehouse offers unavailable now.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+                else -> Text(if (ar) "لم تُفحص عروض المخازن بعد." else "Warehouse offers not checked yet.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            }
             wh.isEmpty() -> Text(if (ar) "لا توجد عروض مخازن لهذا الدواء." else "No warehouse offers for this medicine.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             else -> {
                 val whSorted = wh.sortedWith(compareByDescending<CloudCatalogRepository.WarehouseOffer> { dateKey(it.date) }.thenBy { it.price })
@@ -1257,12 +1280,174 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         }
 
         // ---- other pharmacies ----
-        Text(if (ar) "صيدليات أخرى" else "Other pharmacies", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
-        Text(if (ar) "لا توجد بيانات من مصدر عام بعد. نضيف المصادر تدريجياً." else "No public source yet. We add sources gradually.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+        Text(if (ar) "المصادر" else "Sources", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
+        Text(if (ar) "شفا ودروج آي، ومستحضرات التجميل أيضاً في بلوم وفيل 22." else "Chefaa and Drug Eye. Cosmetics are also checked at Bloom and Feel22.",
+            style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark).clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
             Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"), style = st(14f, FontWeight.Bold, Color.White))
         }
         Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
+    }
+}
+/* ======================= cosmetics ======================= */
+
+/** Cosmetics category, in the one place the screen asks. */
+internal fun isCosCategory(c: String?): Boolean = c != null && c.equals("cosmetics", true)
+
+/** Pack size out of a cosmetic name ("15ml" from "ACM Depiwhite Eye Contour Gel 15ml"). Null when the name states none. */
+internal fun cosPackSize(name: String?): String? {
+    val m = Regex("(\\d+(?:[.,]\\d+)?)\\s*(ml|gm|gr|g|kg|l|pcs|pc|pieces|piece|wipes|sachets|patches|tablets|capsules)\\b", RegexOption.IGNORE_CASE)
+        .findAll(name.orEmpty()).lastOrNull() ?: return null
+    var n = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+    var u = m.groupValues[2].lowercase()
+    if (u == "l") { n *= 1000; u = "ml" } else if (u == "kg") { n *= 1000; u = "g" }
+    else if (u == "gm" || u == "gr") u = "g" else if (u == "pc" || u == "piece" || u == "pieces") u = "pcs"
+    val num = if (n == n.toLong().toDouble()) n.toLong().toString() else n.toString()
+    return num + u
+}
+
+/**
+ * Cosmetics summary card: the shop's own product image when there is one, the full catalog name (wrapped, never
+ * cut mid-word), the pack size, the set price, and the source description. Where the data has nothing, the card
+ * says so in words instead of showing a dash or a placeholder icon pretending to be data.
+ */
+@Composable
+private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.CosPrices?, ar: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val imgUrl = cos?.image
+    val bmp by produceState<android.graphics.Bitmap?>(null, imgUrl) {
+        value = if (imgUrl == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.CompanyLogoStore.forUrl(ctx, imgUrl)
+        }
+    }
+    val name = p.tradeNameEn.trim().ifBlank { "—" }
+    val pack = cosPackSize(p.tradeNameEn)
+    val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
+    val desc = cos?.desc?.trim()
+    Box(Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
+                .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(DC.PanelMint), contentAlignment = Alignment.Center) {
+                    val b = bmp
+                    if (b != null) androidx.compose.foundation.Image(bitmap = b.asImageBitmap(), contentDescription = null,
+                        modifier = Modifier.fillMaxSize().padding(6.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    else YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4)
+                    if (pack != null) {
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text((if (ar) "العبوة: " else "Pack: ") + pack, style = st(12f, FontWeight.Bold, DC.Green))
+                        }
+                    }
+                }
+            }
+            if (setPrice != null) Text((if (ar) "السعر المسعّر: " else "Set price: ") + setPrice + (if (ar) " ج.م" else " EGP"),
+                style = st(14f, FontWeight.ExtraBold, DC.MintDark))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (ar) "عن المنتج" else "About", style = st(13f, FontWeight.Bold, DC.Green))
+                Text(
+                    if (!desc.isNullOrBlank()) desc
+                    else if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
+                    else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
+                    style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/**
+ * Cosmetics price sheet: one row per shop with its own price and pack size, the average only when the pack size is
+ * known and the same, and an honest line for every shop that has no match, is out of stock or was not checked.
+ */
+@Composable
+private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boolean, failed: Boolean, onRefresh: () -> Unit,
+                          ar: Boolean, onClose: () -> Unit) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    fun ageText(iso: String?): String {
+        if (iso == null) return ""
+        return try {
+            val t = java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli()
+            val mins = ((System.currentTimeMillis() - t) / 60000).coerceAtLeast(0)
+            when {
+                mins < 2 -> if (ar) "الآن" else "just now"
+                mins < 60 -> if (ar) "قبل $mins دقيقة" else "$mins min ago"
+                mins < 1440 -> { val h = mins / 60; if (ar) (if (h == 1L) "قبل ساعة" else if (h == 2L) "قبل ساعتين" else "قبل $h ساعات") else "$h h ago" }
+                else -> { val d = mins / 1440; if (ar) "قبل $d يوم" else "$d d ago" }
+            }
+        } catch (_: Exception) { "" }
+    }
+    SheetFrame(if (ar) "الأسعار في الصيدليات" else "Prices", ar, onClose) {
+        val c = cos
+        if (c == null) {
+            Text(if (loading) (if (ar) "جاري جلب الأسعار من الصيدليات…" else "Fetching prices from the pharmacies…")
+                 else if (failed) (if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.")
+                 else (if (ar) "لم تُفحص الأسعار بعد." else "Prices not checked yet."),
+                style = st(13f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 14.dp))
+        } else {
+            if (c.avgPrice != null && c.avgCount > 0) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (ar) "متوسط السعر" else "Average price", style = st(13f, FontWeight.Bold, DC.Green))
+                    Text(egp(c.avgPrice, ar), style = st(22f, FontWeight.ExtraBold, DC.MintDark))
+                    Text((if (ar) "من " else "from ") + c.avgCount + (if (ar) " صيدلية، نفس العبوة " else " pharmacies, same pack ") + (c.avgSize ?: ""),
+                        style = st(12f, FontWeight.Normal, DC.Muted))
+                    if (c.checkedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(c.checkedAt), style = st(11f, FontWeight.Normal, DC.Muted))
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(if (ar) "لا يوجد متوسط" else "No average", style = st(13f, FontWeight.Bold, DC.Green))
+                    Text(
+                        if (c.size == null) (if (ar) "اسم المستحضر لا يحدد حجم العبوة، فلا نجمع أسعار مقاسات مختلفة. حجم كل صيدلية مذكور أدناه."
+                                             else "The name does not state a pack size, so prices of different sizes are not averaged. Each pharmacy's own size is below.")
+                        else (if (ar) "لا توجد صيدلية بنفس حجم العبوة حتى الآن." else "No pharmacy has this pack size yet."),
+                        style = st(12f, FontWeight.Normal, DC.Muted))
+                    if (c.checkedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(c.checkedAt), style = st(11f, FontWeight.Normal, DC.Muted))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            c.sources.forEach { so ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(if (ar) so.nameAr.ifBlank { so.nameEn } else so.nameEn, style = st(14f, FontWeight.Bold, DC.Ink))
+                        when (so.status) {
+                            "ok" -> {
+                                so.title?.let { Text(it, style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                so.pack?.let { Text((if (ar) "العبوة: " else "Pack: ") + it, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
+                            }
+                            "out_of_stock" -> Text(if (ar) "غير متوفر حالياً" else "Out of stock now", style = st(12f, FontWeight.Normal, DC.Muted))
+                            "not_found" -> Text(if (ar) "لا يوجد مطابق في هذا المصدر" else "No match at this source", style = st(12f, FontWeight.Normal, DC.Muted))
+                            "unchecked" -> Text(if (ar) "لم يُفحص بعد، اضغط تحديث السعر" else "Not checked yet, tap Update price", style = st(12f, FontWeight.Normal, DC.Muted))
+                            else -> Text(if (ar) "تعذر الاتصال بالمصدر الآن" else "Could not reach this source now", style = st(12f, FontWeight.Normal, DC.Muted))
+                        }
+                        so.url?.let { u ->
+                            Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                                modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp))
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (so.price != null) Text(egp(so.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                        if (so.offers > 1) Text(so.offers.toString() + (if (ar) " صيدلية" else " pharmacies"), style = st(11f, FontWeight.SemiBold, DC.Muted))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark)
+            .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
+                style = st(14f, FontWeight.Bold, Color.White))
+        }
+        Text(if (ar) "الأسعار من شفا وبلوم وفيل 22 ودروج آي، وتُفحص مرة كل 24 ساعة لكل منتج."
+             else "Prices from Chefaa, Bloom, Feel22 and Drug Eye, checked once every 24 hours per product.",
+            style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }
 }

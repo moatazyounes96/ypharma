@@ -549,7 +549,8 @@ object CloudCatalogRepository {
                       val price: Double?, val availability: String?, val sameForm: Boolean)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
-    data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean)
+    data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
+                          val warehouseState: String = "", val chefaaState: String = "")
     data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?)
 
     /** 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only; empty on any failure. */
@@ -585,9 +586,80 @@ object CloudCatalogRepository {
                     WarehouseOffer(x.optString("name"), x.optString("gov"), x.optString("store"), x.optDouble("price"), x.optString("discount"), x.optString("date")) } }
                 val ch = o.optJSONArray("chefaa")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
                     ChefaaOffer(x.optString("title"), x.optDouble("price"), x.optString("url").takeIf { it.startsWith("https://chefaa.com") }, x.optString("title_en")) } }
-                LivePrices(o.optString("state"), o.optString("fetched_at").takeIf { it.isNotBlank() }, de, ch, o.optBoolean("drugeye_ok", true), o.optBoolean("chefaa_ok", true))
+                LivePrices(o.optString("state"), o.optString("fetched_at").takeIf { it.isNotBlank() }, de, ch, o.optBoolean("drugeye_ok", true), o.optBoolean("chefaa_ok", true),
+                    o.optString("drugeye_state"), o.optString("chefaa_state"))
             }
         } catch (e: Exception) { null }
+    }
+
+    /** One offer per shop for a cosmetic, from the cosmetics price worker. */
+    data class CosOffer(val id: String, val nameEn: String, val nameAr: String, val status: String, val price: Double?,
+                        val title: String?, val url: String?, val pack: String?, val offers: Int)
+    /** Cosmetics live prices: the per-shop rows, the average of same-pack-size offers, and the product image/description the source has. */
+    data class CosPrices(val state: String, val checkedAt: String?, val size: String?, val image: String?, val desc: String?,
+                         val avgCount: Int, val avgPrice: Double?, val avgSize: String?, val sources: List<CosOffer>)
+
+    /**
+     * Cosmetics prices (Chefaa, Bloom, Feel22, Drug Eye, Egypt rows only) from our cosmetics worker.
+     * The worker answers from its 24h cache when it has one, so this is cheap to call on every open.
+     * Null on any failure: the sheet then says it could not check, never that nothing exists.
+     */
+    suspend fun fetchCosPrices(name: String, size: String?, refresh: Boolean): CosPrices? = withContext(Dispatchers.IO) {
+        try {
+            val b = okhttp3.HttpUrl.Builder().scheme("https").host("ypharma-cosmetics.ymoataz067.workers.dev").addPathSegment("cosmetics")
+                .addQueryParameter("name", name)
+            if (!size.isNullOrBlank()) b.addQueryParameter("size", size)
+            if (refresh) b.addQueryParameter("refresh", "1")
+            val c = httpClient.newBuilder().readTimeout(45, java.util.concurrent.TimeUnit.SECONDS).callTimeout(50, java.util.concurrent.TimeUnit.SECONDS).build()
+            c.newCall(Request.Builder().url(b.build()).get().build()).execute().use { r ->
+                if (!r.isSuccessful) return@withContext null
+                val o = JSONObject(r.body?.string().orEmpty())
+                val arr = o.optJSONArray("sources")
+                val list = (0 until (arr?.length() ?: 0)).map { i ->
+                    val x = arr!!.getJSONObject(i)
+                    CosOffer(x.optString("id"), x.optString("name_en"), x.optString("name_ar"), x.optString("status"),
+                        if (x.isNull("price")) null else x.optDouble("price"),
+                        x.optString("title").takeIf { it.isNotBlank() && it != "null" },
+                        x.optString("url").takeIf { it.startsWith("http") },
+                        x.optString("pack").takeIf { it.isNotBlank() && it != "null" },
+                        x.optInt("offers", 0))
+                }
+                val avg = o.optJSONObject("avg")
+                val sizeTxt = o.optString("size").takeIf { it.isNotBlank() && it != "null" }
+                CosPrices(o.optString("state"), o.optString("checked_at").takeIf { it.isNotBlank() && it != "null" }, sizeTxt,
+                    o.optString("image").takeIf { it.startsWith("http") },
+                    o.optString("desc").takeIf { it.isNotBlank() && it != "null" },
+                    avg?.optInt("count") ?: 0,
+                    if (avg == null || avg.isNull("price")) null else avg.optDouble("price"),
+                    avg?.optString("size")?.takeIf { it.isNotBlank() && it != "null" },
+                    list)
+            }
+        } catch (e: Exception) { null }
+    }
+
+    /**
+     * Cosmetics have no active ingredient to match on, so alternatives are the same brand from the catalog,
+     * cheapest first. Grounded in the catalog rows themselves: nothing here is invented.
+     */
+    suspend fun fetchCosmeticAlternatives(rowNo: Long, nameEn: String): List<AltRow> = withContext(Dispatchers.IO) {
+        try {
+            val words = nameEn.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length > 1 && !it[0].isDigit() }.take(2)
+            if (words.isEmpty()) return@withContext emptyList()
+            val pattern = URLEncoder.encode("*" + words.joinToString("*") + "*", StandardCharsets.UTF_8.toString())
+            val path = "search_idx?category=eq.cosmetics&trade_name_en=ilike.$pattern&row_no=neq.$rowNo" +
+                "&select=row_no,trade_name_en,s_en,subtitle,price&order=price.asc.nullslast&limit=8"
+            val req = newRequestBuilder(db1, path).get().build()
+            httpClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@withContext emptyList()
+                val a = JSONArray(r.body?.string().orEmpty())
+                (0 until a.length()).map { i ->
+                    val o = a.getJSONObject(i)
+                    AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() }, null,
+                        o.optString("subtitle").takeIf { it.isNotBlank() }, null,
+                        if (o.isNull("price")) null else o.optString("price").toDoubleOrNull(), null, false)
+                }
+            }
+        } catch (e: Exception) { emptyList() }
     }
 
     /** 1044: per-pharmacy rows from the price script (pharmacy_prices). Empty when none. */
