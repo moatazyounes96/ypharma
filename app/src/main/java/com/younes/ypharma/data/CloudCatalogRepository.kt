@@ -78,10 +78,10 @@ object CloudCatalogRepository {
     val allShards = if (singleProject) listOf(db1) else listOf(db1, db2)
 
     val knownCategories = listOf(
-        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 27731, "pill"),
-        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 52051, "sparkles"),
-        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 1121, "shield"),
-        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 818, "dna")
+        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 0, "pill"),
+        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 0, "sparkles"),
+        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 0, "shield"),
+        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 0, "dna")
     )
 
     /** F13: a category is a fixed enum on the server; anything else is a bug or an injection attempt. */
@@ -368,7 +368,9 @@ object CloudCatalogRepository {
                 }
             } catch (_: Exception) {}
         }
-        if (total > 0) total else knownCategories.firstOrNull { it.id == category }?.count ?: 0L
+        // The live count is the only count: the old hardcoded fallback made one launch show
+        // 27,731 / 52,051 while another showed the real DB counts.
+        total
     }
 
     /**
