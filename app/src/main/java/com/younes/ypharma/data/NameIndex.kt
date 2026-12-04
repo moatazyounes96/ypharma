@@ -275,7 +275,7 @@ object NameIndex {
     }
 
     /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
-    private fun fallbackRest(cache: File, now: Long): List<Entry>? {
+    private suspend fun fallbackRest(cache: File, now: Long): List<Entry>? {
         val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
         if (age < REST_FALLBACK_AFTER_MS) return null
         return try {
