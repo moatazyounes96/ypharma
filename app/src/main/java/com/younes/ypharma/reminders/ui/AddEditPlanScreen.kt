@@ -236,8 +236,13 @@ fun AddEditPlanScreen(
                                     if (query != customName) return@launch
                                     if (query.trim() == lastNameQuery) return@launch
                                     lastNameQuery = query.trim()
+                                    // The phone's index answers first (names and active ingredients,
+                                    // offline); the server search stays as the fallback.
                                     val res = try {
-                                        com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
+                                        val local = com.younes.ypharma.data.CloudCatalogRepository.searchLocal(query.trim(), limit = 8)
+                                        val localRows = (local as? com.younes.ypharma.data.Resource.Success)?.data
+                                        if (!localRows.isNullOrEmpty()) local
+                                        else com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
                                     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                     if (query != customName) return@launch
                                     val hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
@@ -306,7 +311,11 @@ fun AddEditPlanScreen(
                                     com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Pill, 16.dp, androidx.compose.ui.graphics.Color.Unspecified)
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
-                                        Text(if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy)
+                                        Text(
+                                            (if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn) +
+                                                if (hit.nearMatch) (if (arabic) "  (قريب إملائياً)" else "  (near match)") else "",
+                                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy
+                                        )
                                         Text(
                                             if (arabic) hit.sAr?.lineSequence()?.map { it.trim() }?.firstOrNull { l -> l.any { it in '\u0600'..'\u06FF' } } ?: ""
                                             else hit.subtitle ?: hit.sEn ?: "",
