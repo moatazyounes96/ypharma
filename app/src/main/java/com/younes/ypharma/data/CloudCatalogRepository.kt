@@ -124,6 +124,32 @@ object CloudCatalogRepository {
     }
 
     /**
+     * Runs a catalog read and retries it with a short backoff before the caller ever sees an
+     * error. A cold start on the free tier could answer the first burst of queries with a 429,
+     * which used to reach a brand-new user as a database error card on first open.
+     * A throttle/quota answer is returned as-is: retrying it would only add load.
+     */
+    private suspend fun retryResource(
+        attempts: Int = 3,
+        firstDelayMs: Long = 350,
+        block: suspend () -> Resource<List<SearchIdxRow>>
+    ): Resource<List<SearchIdxRow>> {
+        var wait = firstDelayMs
+        var last: Resource<List<SearchIdxRow>> = Resource.Error("")
+        for (i in 0 until attempts) {
+            last = block()
+            if (last is Resource.Success) return last
+            val msg = (last as? Resource.Error)?.message.orEmpty()
+            if (msg.contains("throttled", true) || msg.contains("quota", true)) return last
+            if (i < attempts - 1) {
+                kotlinx.coroutines.delay(wait)
+                wait *= 2
+            }
+        }
+        return last
+    }
+
+    /**
      * Searches both database shards concurrently and unifies their distinct items
      */
     suspend fun search(
@@ -138,7 +164,7 @@ object CloudCatalogRepository {
         if (guardCheck.isFailure) {
             return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
         }
-        searchCore(query, category, safeLimit, offset)
+        retryResource { searchCore(query, category, safeLimit, offset) }
     }
 
     /** The search itself, without the rate guard (the guard is applied once per user search by the callers). */
@@ -235,8 +261,16 @@ object CloudCatalogRepository {
         if (guardCheck.isFailure) {
             return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
         }
-        val results = coroutineScope {
-            allCategories.map { cat -> async { cat to searchCore(query, cat, perCategory, 0) } }.awaitAll()
+        // Sequenced in small batches. A cold start used to fire one query per category at once
+        // (seven categories, four shard reads each), which the free tier's rate limit could answer
+        // with a burst of 429s and an error card on a brand-new user's first open.
+        val results = mutableListOf<Pair<String, Resource<List<SearchIdxRow>>>>()
+        val batches = allCategories.chunked(2)
+        batches.forEachIndexed { index, batch ->
+            results += coroutineScope {
+                batch.map { cat -> async { cat to retryResource(attempts = 2) { searchCore(query, cat, perCategory, 0) } } }.awaitAll()
+            }
+            if (index < batches.size - 1) kotlinx.coroutines.delay(120)
         }
         val ok = results.mapNotNull { (cat, r) -> (r as? Resource.Success)?.let { cat to it.data } }
         if (ok.isEmpty()) {
