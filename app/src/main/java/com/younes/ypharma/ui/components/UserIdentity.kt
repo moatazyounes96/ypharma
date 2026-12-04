@@ -32,7 +32,7 @@ import com.younes.ypharma.ui.theme.YpColor
  */
 object UserIdentity {
     /** Name with the professional title, applied exactly once. */
-    fun name(raw: String?, arabic: Boolean, withTitle: Boolean = true): String {
+    fun name(raw: String?, arabic: Boolean, withTitle: Boolean = false): String {
         val base = (raw ?: "").trim()
         if (base.isEmpty()) return if (arabic) "مستخدم" else "User"
         if (!withTitle) return base
@@ -74,7 +74,7 @@ fun UserIdentityRow(
     avatarSize: Dp = 40.dp,
     nameSize: Int = 15,
     subtitle: String? = null,
-    withTitle: Boolean = true,
+    withTitle: Boolean = false,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {

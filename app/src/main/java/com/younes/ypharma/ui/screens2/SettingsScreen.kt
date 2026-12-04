@@ -190,7 +190,7 @@ fun SettingsScreen(
                                 val nm = com.younes.ypharma.data.AuthStore.displayName(arabic)
                                 val shown = if (nm.isNullOrBlank()) (com.younes.ypharma.data.AuthStore.signedInId?.substringBefore("@") ?: (if (arabic) "ضيف" else "Guest")) else nm
                                 Text(
-                                    text = com.younes.ypharma.ui.components.UserIdentity.name(shown, arabic, withTitle = com.younes.ypharma.data.AuthStore.signedInId != null),
+                                    text = com.younes.ypharma.ui.components.UserIdentity.name(shown, arabic, withTitle = com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.data.AuthStore.requestedRole() in listOf("pharmacist", "doctor", "dentist")),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = YpColor.Navy

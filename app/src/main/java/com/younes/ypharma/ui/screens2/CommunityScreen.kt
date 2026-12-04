@@ -655,7 +655,7 @@ fun CommunityPostCard(
                 }
                 Column(Modifier.weight(1f)) {
                     val namePart = androidx.compose.ui.text.buildAnnotatedString {
-                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(com.younes.ypharma.ui.components.UserIdentity.name(name, arabic)) }
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.textMain)) { append(com.younes.ypharma.ui.components.UserIdentity.name(name, arabic, withTitle = post.authorRoleEn.lowercase() in listOf("pharmacist", "doctor", "dentist"))) }
                     }
                     val drugPart = if (post.drugCode != null) androidx.compose.ui.text.buildAnnotatedString {
                         withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " يحكي عن " else " on ") }
@@ -789,7 +789,7 @@ fun CommunityPostCard(
                                     com.younes.ypharma.ui.components.RoleAvatar(role = tc.role, seed = com.younes.ypharma.ui.components.authorSeed(tc.authorId.ifBlank { tc.who }, tc.variant), size = 22.dp)
                                 }
                                 Text(
-                                    com.younes.ypharma.ui.components.UserIdentity.name(tc.who, arabic), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
+                                    com.younes.ypharma.ui.components.UserIdentity.name(tc.who, arabic, withTitle = tc.role.lowercase() in listOf("pharmacist", "doctor", "dentist")), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,
                                     modifier = if (tc.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(tc.authorId) } else Modifier
                                 )
                                 if (tc.verified) com.younes.ypharma.ui.components.UserIdentity.Badge(12)

@@ -275,7 +275,7 @@ fun ProfileScreen(
                     Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = email != null),
+                                text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = proRole),
                                 fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = YpColor.Navy, maxLines = 1
                             )
                             if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(18)
