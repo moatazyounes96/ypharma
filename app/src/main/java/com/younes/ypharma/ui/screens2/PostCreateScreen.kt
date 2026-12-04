@@ -245,7 +245,7 @@ fun PostCreateScreen(
                     // carries the tag in drug_id and needs a title, which is what made every post fail
                     // with INVALID_INPUT (title was sent empty).
                     val catalog = if (chosen != null) "newcatalog_drug" else "topic"
-                    val drugId = if (chosen != null) "DR" + chosen.rowNo else tag.ifBlank { "talk" }.take(60)
+                    val drugId = if (chosen != null) "DR" + (1000000L + chosen.rowNo) else tag.ifBlank { "talk" }.take(60)
                     val title = when {
                         chosen != null -> (chosen.tradeNameEn.ifBlank { tag }).take(120)
                         tag.isNotBlank() -> ("#" + tag).take(120)
