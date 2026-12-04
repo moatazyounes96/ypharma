@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.younes.ypharma.AppSettings
@@ -227,6 +228,20 @@ fun YpharmaTheme(
         AppThemeState.resolvePalette(isSystemDark)
     }
 
+    // System bars follow the theme: no navy status bar on a white screen, no white strip
+    // under the dark bottom bar. themes.xml keeps the launch-time default only.
+    val barCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.SideEffect {
+        val win = (barCtx as? android.app.Activity)?.window
+        if (win != null) {
+            win.statusBarColor = palette.bgSurface.toArgb()
+            win.navigationBarColor = palette.bgPage.toArgb()
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+            ctl.isAppearanceLightStatusBars = !palette.isDark
+            ctl.isAppearanceLightNavigationBars = !palette.isDark
+        }
+    }
+
     val acc = AppThemeState.accent
     val bgs = AppThemeState.bgStyle
     // F11: respect the system "remove animations" setting (animator duration scale 0).
@@ -263,7 +278,9 @@ fun YpharmaTheme(
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = ff)
     ) {
         androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
+            androidx.compose.ui.Modifier
+                .background(palette.bgPage)
+                .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
         ) { content() }
     }
     }
@@ -272,8 +289,9 @@ fun YpharmaTheme(
 
 private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>): androidx.compose.ui.Modifier =
     this.then(androidx.compose.ui.Modifier.drawWithContent {
-        drawContent()
-        if (style == 2) return@drawWithContent
+        // The pattern is the page background: paint it first, then the content on top.
+        // Drawing it after drawContent() put silk lines and dot grids over cards and text.
+        if (style != 2) {
         val k = (if (dark) 0.6f else 0.55f) * (if (glass) 1.4f else 1f)
         val p = phase.value * 2f * Math.PI.toFloat()
         val ink = if (dark) Color.White else Color(0xFF0D2B45)
@@ -338,6 +356,8 @@ private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color
             }
             else -> {}
         }
+        }
+        drawContent()
     })
 
 
