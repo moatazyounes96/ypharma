@@ -219,13 +219,9 @@ fun SearchScreen(
             ) {
                 val catList = listOf(
                     CatItem("drugs", "أدوية بشرية", "Human Medicines", YpIcons.HumanMedicines),
-                    CatItem("supplement", "مكملات", "Supplements", YpIcons.SyrupBottle),
-                    CatItem("herbal", "أعشاب", "Herbal", YpIcons.FormPowder),
-                    CatItem("device", "أجهزة", "Devices", YpIcons.Package),
-                    CatItem("biological", "مستحضرات حيوية", "Biologicals", YpIcons.Biological),
                     CatItem("cosmetics", "مستحضرات تجميل", "Cosmetics", YpIcons.Cosmetics),
-                    CatItem("pesticides", "مبيدات", "Pesticides", YpIcons.Pesticides),
-                    CatItem("disinfectants", "مطهرات", "Disinfectants", YpIcons.Disinfectant)
+                    CatItem("biocides", "مبيدات ومطهرات", "Biocides", YpIcons.Pesticides),
+                    CatItem("biological", "مستحضرات حيوية", "Biologicals", YpIcons.Biological)
                 )
 
                 run {

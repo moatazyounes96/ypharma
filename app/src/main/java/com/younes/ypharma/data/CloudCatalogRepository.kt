@@ -191,7 +191,11 @@ object CloudCatalogRepository {
 
         val categoryParam = if (!category.isNullOrBlank()) {
             "category=eq.${encodeCategory(category)}"
-        } else ""
+        } else {
+            // Only the four categories the app can open. The catalog still holds supplement, herbal and
+            // device rows, but no screen can display them, so they never reach a result list.
+            "category=in.(${allCategories.joinToString(",")})"
+        }
 
         // Only the columns the result list renders: the view has many more and they were all being
         // transferred on every keystroke.
@@ -270,7 +274,7 @@ object CloudCatalogRepository {
     suspend fun searchLocal(query: String, category: String? = null, limit: Int = 40): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 2 || !NameIndex.ready) return@withContext Resource.Success(emptyList())
-        val hits = NameIndex.ranked(q, limit).filter { category == null || it.entry.category == category }
+        val hits = NameIndex.ranked(q, limit).filter { (category == null || it.entry.category == category) && it.entry.category in allCategories }
         if (hits.isEmpty()) return@withContext Resource.Success(emptyList())
         val guardCheck = AntiScrapingGuard.validateRequest(1)
         if (guardCheck.isFailure) {
@@ -293,7 +297,7 @@ object CloudCatalogRepository {
         Resource.Success(rows)
     }
 
-    private val allCategories = listOf("drugs", "supplement", "herbal", "cosmetics", "biocides", "biological", "device")
+    private val allCategories = listOf("drugs", "cosmetics", "biocides", "biological")
 
     /**
      * Home search across every category (Moa, msg 47582874): one small query per category in parallel, so a big
