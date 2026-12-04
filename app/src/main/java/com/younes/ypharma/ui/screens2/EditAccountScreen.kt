@@ -119,7 +119,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             null -> null
             "HANDLE_TAKEN" -> t("الاسم ده محجوز، جرّب غيره.", "That name is taken.")
             "HANDLE_RESERVED" -> t("الاسم ده محجوز للنظام، جرّب غيره.", "That name is reserved.")
-            else -> t("من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "3-20 characters: lowercase letters, digits, dot or underscore.")
+            else -> t("من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "3-30 characters: lowercase letters, digits, dot or underscore.")
         }
         pHandleOk = (r != null && r.ok && code == null)
     }
@@ -235,7 +235,8 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                     pHandleOk == true -> { Spacer(Modifier.height(6.dp)); Text(t("الاسم متاح.", "Available."), color = YpColor.MintDark, fontSize = 12.sp) }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(t("يتغير مرة كل ٤٠ يوم.", "It can be changed once every 40 days."), color = YpColor.TextMuted, fontSize = 11.sp)
+                Text(t("${pHandle.length}/30 حرف، ويتغير مرة كل ٤٠ يوم.", "${pHandle.length}/30 characters. It can be changed once every 40 days."), color = if (pHandle.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp)
+                if (false) Text("", color = YpColor.TextMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 YpField(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
                 Spacer(Modifier.height(12.dp))
@@ -288,7 +289,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                         pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
                         else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
                         else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That username is reserved.")
-                        else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-20 characters: lowercase letters, digits, dot or underscore.")
+                        else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
                         else if (err.contains("HANDLE_COOLDOWN")) {
                             val d = com.younes.ypharma.data.Username.cooldownDays(err) ?: com.younes.ypharma.data.Username.COOLDOWN_DAYS
                             t("تقدر تغيّر اسم المستخدم بعد $d يوم.", "You can change your username in $d days.")

@@ -2,13 +2,13 @@ package com.younes.ypharma.data
 
 /**
  * One place for the username rules, shared by signup, profile settings and the first-run prompt.
- * The server keeps the same shape (3-20 characters, lowercase letters, digits, dot and underscore,
+ * The server keeps the same shape (3-30 characters, lowercase letters, digits, dot and underscore,
  * unique, some words reserved) and owns uniqueness plus the 40-day change cooldown, so the app and
  * the server can never disagree about what a valid username looks like.
  */
 object Username {
     const val MIN = 3
-    const val MAX = 20
+    const val MAX = 30
     const val COOLDOWN_DAYS = 40
 
     // Names that must not be claimed by a member: routes, support identities and admin words.
@@ -24,7 +24,7 @@ object Username {
         for (ch in raw.trim().lowercase()) {
             if (ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_') sb.append(ch)
         }
-        var s = sb.toString().take(MAX)
+        var s = sb.toString()
         while (s.startsWith(".") || s.startsWith("_")) s = s.drop(1)
         while (s.endsWith(".") || s.endsWith("_")) s = s.dropLast(1)
         while (s.contains("..")) s = s.replace("..", ".")
@@ -37,7 +37,7 @@ object Username {
         val s = raw.trim()
         if (s.isEmpty()) return if (arabic) "اكتب اسم المستخدم." else "Enter a username."
         if (s.length < MIN) return if (arabic) "اسم المستخدم ٣ أحرف على الأقل." else "A username needs at least 3 characters."
-        if (s.length > MAX) return if (arabic) "اسم المستخدم ٢٠ حرفًا كحد أقصى." else "A username can be at most 20 characters."
+        if (s.length > MAX) return if (arabic) "اسم المستخدم ٣٠ حرفًا كحد أقصى." else "A username can be at most 30 characters."
         if (s[0] !in 'a'..'z') return if (arabic) "يبدأ بحرف إنجليزي." else "Start it with a letter."
         if (s.last() == '.' || s.last() == '_') return if (arabic) "لا ينتهي بنقطة أو شرطة سفلية." else "It cannot end with a dot or underscore."
         for (ch in s) {

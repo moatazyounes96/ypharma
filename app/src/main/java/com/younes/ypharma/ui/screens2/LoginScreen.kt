@@ -341,7 +341,7 @@ fun LoginScreen(
                             message = when (hErr) {
                                 "HANDLE_TAKEN" -> if (arabic) "اسم المستخدم ده محجوز، اختر غيره." else "That handle is taken. Pick another."
                                 "HANDLE_RESERVED" -> if (arabic) "اسم المستخدم ده محجوز للنظام، اختر غيره." else "That handle is reserved. Pick another."
-                                else -> if (arabic) "اسم المستخدم لازم يكون من 3 إلى 20 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Use 3-20 lowercase letters, numbers, dot or underscore."
+                                else -> if (arabic) "اسم المستخدم لازم يكون من 3 إلى 30 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Use 3-30 lowercase letters, numbers, dot or underscore."
                             }
                             messageIsError = true
                             return@launch

@@ -97,7 +97,7 @@ fun ProfileScreen(
             null -> null
             "HANDLE_TAKEN" -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
             "HANDLE_RESERVED" -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
-            else -> if (arabic) "من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-20 characters: lowercase letters, digits, dot or underscore."
+            else -> if (arabic) "من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
         }
         handleAvail = (r != null && r.ok && code == null)
     }
@@ -154,6 +154,8 @@ fun ProfileScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(it, color = YpColor.Danger, fontSize = 12.sp, fontFamily = cairo)
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text("${handleDraft.length}/30", color = if (handleDraft.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp, fontFamily = cairo)
                     if (handleErr == null && handleAvail == true) {
                         Spacer(Modifier.height(6.dp))
                         Text(if (arabic) "الاسم متاح." else "Available.", color = YpColor.MintDark, fontSize = 12.sp, fontFamily = cairo)
@@ -185,7 +187,7 @@ fun ProfileScreen(
                                     d != null -> if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
                                     err.contains("HANDLE_TAKEN") -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
                                     err.contains("HANDLE_RESERVED") -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
-                                    err.contains("HANDLE_INVALID") -> if (arabic) "من ٣ إلى ٢٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-20 characters: lowercase letters, digits, dot or underscore."
+                                    err.contains("HANDLE_INVALID") -> if (arabic) "من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
                                     err.contains("BIO_TOO_LONG") -> if (arabic) "النبذة أطول من ٤٠٠ حرف." else "Bio is over 400 characters."
                                     err.contains("LOCATION_TOO_LONG") -> if (arabic) "المكان أطول من ٨٠ حرف." else "Location is over 80 characters."
                                     err.contains("TOO_MANY_SPECIALTIES") -> if (arabic) "٦ تخصصات كحد أقصى." else "Six specialties at most."

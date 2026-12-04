@@ -38,16 +38,12 @@ fun PostCreateScreen(
     val theme = LocalAppTheme.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
-    var topic by remember { mutableStateOf("") }
     var usePoll by remember { mutableStateOf(false) }
     var opt1 by remember { mutableStateOf("") }
     var opt2 by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     var topics by remember { mutableStateOf(listOf<String>()) }
-    // A topic can be typed here instead of only picked from the existing chips.
-    var newTopicMode by remember { mutableStateOf(false) }
-    var newTopic by remember { mutableStateOf("") }
     // Optionally anchor the post to one specific drug from the live catalog.
     var drugPick by remember { mutableStateOf<com.younes.ypharma.data.SearchIdxRow?>(null) }
     var showDrugPicker by remember { mutableStateOf(false) }
@@ -63,7 +59,6 @@ fun PostCreateScreen(
         }
         // Only real tags from the server: an invented chip row would show tags that do not exist.
         topics = loaded.take(12)
-        if (topic.isBlank() && loaded.isNotEmpty()) topic = loaded.first()
     }
 
     val cairo = if (arabic) YpFont.Cairo else YpFont.Quicksand
@@ -92,12 +87,12 @@ fun PostCreateScreen(
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(topics) { t ->
-                val on = t == topic
+                val on = Regex("(^|\\s)#" + Regex.escape(t) + "(?=\\s|$)").containsMatchIn(text)
                 Box(
                     Modifier.clip(RoundedCornerShape(20.dp))
                         .background(if (on) theme.accent else theme.bgSurface)
                         .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
-                        .clickable { topic = t }
+                        .clickable { if (!on) { val sep = if (text.isEmpty() || text.endsWith(" ") || text.endsWith("\n")) "" else " "; text = (text + sep + "#" + t + " ").take(1000) } }
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -112,41 +107,13 @@ fun PostCreateScreen(
                     )
                 }
             }
-            item {
-                val on = newTopicMode && newTopic.isNotBlank()
-                Box(
-                    Modifier.clip(RoundedCornerShape(20.dp))
-                        .background(if (on) theme.accent else theme.bgSurface)
-                        .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
-                        .clickable { newTopicMode = !newTopicMode }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        if (newTopicMode) (if (arabic) "#موضوع جديد" else "#New topic") else (if (arabic) "+ موضوع جديد" else "+ New topic"),
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold, fontFamily = cairo),
-                        color = if (on) Color.White else theme.textMain,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
         }
-        if (newTopicMode) {
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = newTopic,
-                onValueChange = { newTopic = it.replace("#", "").take(40) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        if (arabic) "اكتب اسم الموضوع" else "Type a topic name",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo)
-                    )
-                },
-                shape = RoundedCornerShape(14.dp)
-            )
-        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (arabic) "الموضوع يُضاف تلقائيًا من الوسم (#) الذي تكتبه." else "The topic is added automatically from a hashtag you type.",
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo),
+            color = theme.textMuted
+        )
         Spacer(Modifier.height(10.dp))
         // Anchor the post to one drug from the live catalog (optional).
         Row(
@@ -240,7 +207,7 @@ fun PostCreateScreen(
                 scope.launch {
                     val poll = if (usePoll) org.json.JSONArray().put(opt1.trim()).put(opt2.trim()) else null
                     val chosen = drugPick
-                    val tag = (if (newTopicMode) newTopic else topic).trim().replace("#", "")
+                    val tag = Regex("#([\\p{L}\\p{N}_]{1,40})").find(body)?.groupValues?.get(1).orEmpty()
                     // The server requires a non-empty title and a real catalog reference; a topic post
                     // carries the tag in drug_id and needs a title, which is what made every post fail
                     // with INVALID_INPUT (title was sent empty).
