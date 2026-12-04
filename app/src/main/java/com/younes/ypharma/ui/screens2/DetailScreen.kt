@@ -998,7 +998,7 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
         cardRows.joinToString(" ") { it.first }, cardRows.mapNotNull { it.second }.joinToString(" ")
     ).joinToString(" "))
     if (headerFacts.isBlank()) return true
-    val lines = content.lines().map { cleanLeafletLine(it) }.filter { it.isNotBlank() && !isPlaceholderLine(it) }
+    val lines = content.lines().filterNot { isSubPartMarker(it) }.map { cleanLeafletLine(it) }.filter { it.isNotBlank() && !isPlaceholderLine(it) }
     if (lines.isEmpty()) return false
     return !lines.all { line ->
         val parts = line.split('/', ',').map { stem(it) }.filter { it.isNotBlank() }
@@ -1043,7 +1043,7 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
         if (open) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                val lines = content.lines().filter { it.isNotBlank() && !isPlaceholderLine(cleanLeafletLine(it)) }
+                val lines = content.lines().filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
                 // A single-line section is one statement, not a list: no bullet dot or number badge (Moa, msg 43848861).
                 val single = lines.size == 1
                 lines.forEach { raw ->
@@ -1088,8 +1088,17 @@ internal fun cleanLeafletLine(raw: String): String {
     var t = raw.trim()
     t = t.replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
     t = t.replace(Regex("^[0-9\\u0660-\\u0669]{1,3}\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*"), "")
+    // A leaflet sub-part marker in front of its own text ("b. If any of…") is a divider, not content:
+    // drop the letter, keep the sentence. Only a-h and only when a sentence follows, so "E. coli" and
+    // "B. subtilis" keep their letter.
+    t = t.replace(Regex("^[a-hA-H][.)]\\s+(?=[A-Z\\u0600-\\u06FF])"), "")
     return t.trim()
 }
+
+/** True for a line that is nothing but a sub-part marker ("a.", "B)"): the row it used to become is
+ *  the letter on its own, which is the divider of the text under it, not a statement of its own. */
+internal fun isSubPartMarker(raw: String): Boolean =
+    raw.trim().trimStart('•', '\u2022', '-', '–', ' ').trim().matches(Regex("^[A-Za-z][.)]$"))
 
 internal fun isPlaceholderLine(t: String): Boolean {
     val n = t.trim().trim('/', '.', '-', ' ')
