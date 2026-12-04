@@ -92,7 +92,12 @@ object CommunityApi {
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = try { JSONObject(text) } catch (_: Throwable) { null }
+            // Some RPCs answer with a bare JSON array (hashtags, plain row lists). Parsing that as an
+            // object threw, the caller saw null and fell back to placeholder data, so wrap arrays as
+            // {"items": [...]} and let callers read .items.
+            val json = try { JSONObject(text) } catch (_: Throwable) {
+                try { JSONObject().put("items", org.json.JSONArray(text)) } catch (_: Throwable) { null }
+            }
             if (code in 200..299) ApiResult(true, code, json, null)
             else ApiResult(false, code, json, json?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP_$code")
         } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
