@@ -140,7 +140,10 @@ fun YpSearchResultCard(
         "cosmetics" -> "تجميل"
         "biocides" -> "مبيد حيوي"
         "biological" -> "حيوي/لقاح"
-        else -> category
+        "supplement" -> "مكمل غذائي"
+        "herbal" -> "عشبي"
+        "device" -> "جهاز طبي"
+        else -> ""
     }
 
     val cardShape = RoundedCornerShape(YpRadius.Card)

@@ -397,7 +397,11 @@ fun DetailScreen(
                                 "drugs" -> "DRUG" to "دواء"
                                 "cosmetics" -> "COSMETIC" to "مستحضر تجميل"
                                 "biological" -> "BIOLOGICAL" to "منتج حيوي"
-                                else -> pkg.category.uppercase() to pkg.category
+                                "biocides" -> "BIOCIDE" to "مبيد حيوي"
+                                "supplement" -> "SUPPLEMENT" to "مكمل غذائي"
+                                "herbal" -> "HERBAL" to "عشبي"
+                                "device" -> "DEVICE" to "جهاز طبي"
+                                else -> pkg.category.uppercase() to com.younes.ypharma.categoryLabelAr(pkg.category)
                             }
                             Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(com.younes.ypharma.ui.components.FormStyles.forText(facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -441,9 +441,11 @@ fun SearchScreen(
                                             Spacer(Modifier.height(YpSpace.S8))
                                         }
                                         recents.orEmpty().filter { it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { hit ->
-                                            val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
+                                            // Arabic mode prints the Arabic category even when the item itself has no
+                                            // Arabic name yet: the name is data, the category label is UI text.
+                                            val catLabel = com.younes.ypharma.categoryLabelAr(hit.subtitle)
                                             val arabicHit = isArabicView && !hit.nameAr.isNullOrBlank()
-                                            YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
+                                            YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (isArabicView) catLabel else hit.subtitle, null, null, { onOpenHit(hit) })
                                             Spacer(Modifier.height(YpSpace.S8))
                                         }
                                     }

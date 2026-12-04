@@ -192,9 +192,11 @@ fun HomeScreen(
                     Spacer(Modifier.height(YpSpace.S8))
                 }
                 recents.orEmpty().forEach { hit ->
-                    val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
+                    // The category label is UI text, so it is Arabic in Arabic mode even when the item has
+                    // no Arabic name yet: a Latin drug name is data, an English category label is not.
+                    val catLabel = com.younes.ypharma.categoryLabelAr(hit.subtitle)
                     val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
-                    YpListRow(if (arabic && !hit.nameAr.isNullOrBlank()) hit.nameAr else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
+                    YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (arabic) catLabel else hit.subtitle, null, null, { onOpenHit(hit) })
                     Spacer(Modifier.height(YpSpace.S8))
                 }
                 Spacer(Modifier.height(YpSpace.S10))
