@@ -54,6 +54,7 @@ fun SettingsScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onOpenEditAccount: () -> Unit = {},
     onOpenCommunity: () -> Unit = {},
     onOpenVerification: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
@@ -214,6 +215,32 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+
+                // 2b. PUBLIC PROFILE: every field another member sees is edited from here
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenEditAccount() },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (arabic) "الملف العام" else "Public profile",
+                                fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (arabic) "اسم المستخدم، المكان، النبذة، والتخصصات" else "Handle, location, bio and specialties",
+                                color = YpColor.TextMuted, fontSize = 12.sp
+                            )
+                        }
+                        com.younes.ypharma.ui.components.YpGlyph(
+                            if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight,
+                            18.dp, YpColor.TextMuted
+                        )
                     }
                 }
 
