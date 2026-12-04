@@ -773,7 +773,6 @@ fun CommunityPostCard(
                     shareCtx.startActivity(android.content.Intent.createChooser(send, if (arabic) "مشاركة المنشور" else "Share post"))
                 })
                 com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Bookmark, 18.dp, if (savedLocal) theme.accent else theme.textMuted, Modifier.clickable { savedLocal = !savedLocal; onSave(savedLocal) })
-                com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.AlertCircle, 18.dp, theme.textMuted, Modifier.clickable { onReport() })
             }
 
             if (expanded) {
