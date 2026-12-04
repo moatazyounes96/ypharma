@@ -627,7 +627,9 @@ object CloudCatalogRepository {
 
     /** One offer per shop for a cosmetic, from the cosmetics price worker. */
     data class CosOffer(val id: String, val nameEn: String, val nameAr: String, val status: String, val price: Double?,
-                        val title: String?, val url: String?, val pack: String?, val offers: Int)
+                        val title: String?, val url: String?, val pack: String?, val offers: Int,
+                        /** Set when this row keeps a price from an earlier check because the shop could not be asked again now. */
+                        val carriedFrom: String? = null)
     /** Cosmetics live prices: the per-shop rows, the average of same-pack-size offers, and the product image/description the source has. */
     data class CosPrices(val state: String, val checkedAt: String?, val size: String?, val image: String?, val desc: String?,
                          val avgCount: Int, val avgPrice: Double?, val avgSize: String?, val sources: List<CosOffer>)

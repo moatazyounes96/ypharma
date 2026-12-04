@@ -461,7 +461,7 @@ fun DetailScreen(
                         if (isCos) {
                             cosLoading = true; cosFailed = false
                             val res = CloudCatalogRepository.fetchCosPrices(p.tradeNameEn, cosPackSize(p.tradeNameEn), cosTick > 0)
-                            if (res == null) cosFailed = true else cos = res
+                            if (res == null) cosFailed = true else cos = keepLastGoodCos(cos, res)
                             cosLoading = false
                         }
                     }
@@ -1303,6 +1303,30 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
 /** Cosmetics category, in the one place the screen asks. */
 internal fun isCosCategory(c: String?): Boolean = c != null && c.equals("cosmetics", true)
 
+/**
+ * A manual refresh must never erase a price the sheet already showed. The worker answers "unchecked" for a shop it
+ * could not ask again inside its own throttle (Drug Eye allows one search per 25 seconds) and "error" when a shop
+ * failed; either way the row used to lose a real price and the average silently changed under it. Keep that price,
+ * label it with the age of the check it came from, and recompute the average over the rows the sheet actually shows,
+ * so the number, the count and the pack size always match the list below them.
+ */
+internal fun keepLastGoodCos(prev: CloudCatalogRepository.CosPrices?, next: CloudCatalogRepository.CosPrices): CloudCatalogRepository.CosPrices {
+    if (prev == null) return next
+    val old = prev.sources.associateBy { it.id }
+    val rows = next.sources.map { s ->
+        val was = old[s.id]
+        if ((s.status == "unchecked" || s.status == "error") && was != null && was.price != null && was.status == "ok")
+            was.copy(carriedFrom = was.carriedFrom ?: prev.checkedAt)
+        else s
+    }
+    val size = next.size
+    val same = if (size == null) emptyList() else rows.filter { it.status == "ok" && it.price != null && normPackSize(it.pack) == normPackSize(size) }
+    val avg = if (same.isEmpty()) null else same.mapNotNull { it.price }.average()
+    return next.copy(sources = rows, avgCount = same.size, avgPrice = avg, avgSize = if (same.isEmpty()) null else size)
+}
+
+private fun normPackSize(s: String?): String = s.orEmpty().lowercase().replace(" ", "")
+
 /** Pack size out of a cosmetic name ("15ml" from "ACM Depiwhite Eye Contour Gel 15ml"). Null when the name states none. */
 internal fun cosPackSize(name: String?): String? {
     val m = Regex("(\\d+(?:[.,]\\d+)?)\\s*(ml|gm|gr|g|kg|l|pcs|pc|pieces|piece|wipes|sachets|patches|tablets|capsules)\\b", RegexOption.IGNORE_CASE)
@@ -1430,6 +1454,7 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
                             "ok" -> {
                                 so.title?.let { Text(it, style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                                 so.pack?.let { Text((if (ar) "العبوة: " else "Pack: ") + it, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
+                                so.carriedFrom?.let { Text((if (ar) "من فحص " else "From the check ") + ageText(it), style = st(11f, FontWeight.Normal, DC.Muted)) }
                             }
                             "out_of_stock" -> Text(if (ar) "غير متوفر حالياً" else "Out of stock now", style = st(12f, FontWeight.Normal, DC.Muted))
                             "not_found" -> Text(if (ar) "لا يوجد مطابق في هذا المصدر" else "No match at this source", style = st(12f, FontWeight.Normal, DC.Muted))
@@ -1449,6 +1474,8 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
                 Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
             }
         }
+        if (failed) Text(if (ar) "تعذر التحديث الآن. الأسعار المعروضة من آخر فحص ناجح." else "Could not refresh now. The prices shown are from the last successful check.",
+            style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 6.dp))
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark)
             .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
             Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
