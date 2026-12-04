@@ -67,6 +67,10 @@ fun SettingsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var catalogCount by remember { mutableStateOf<Long?>(null) }
+    var verTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.data.AuthStore.refreshSession()) verTick++
+    }
     LaunchedEffect(Unit) {
         val n = com.younes.ypharma.data.CloudCatalogRepository.fetchCategoryCount("drugs")
         if (n > 0L) catalogCount = n
@@ -202,12 +206,13 @@ fun SettingsScreen(
                                     fontSize = 12.sp
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                val verified = com.younes.ypharma.data.AuthStore.isVerified()
+                                val verified = verTick >= 0 && com.younes.ypharma.data.AuthStore.isVerified()
+                                val vRole = com.younes.ypharma.data.AuthStore.requestedRole()
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (verified) com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 14.dp, YpColor.MintDark)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (verified) (if (arabic) "صيدلي موثق" else "Verified pharmacist") else (if (arabic) "غير موثق" else "Not verified"),
+                                        text = if (verified) (if (arabic) (if (vRole == "doctor") "طبيب موثق" else if (vRole == "dentist") "طبيب أسنان موثق" else if (vRole == "pharmacist") "صيدلي موثق" else "حساب موثق") else (if (vRole == "doctor") "Verified doctor" else if (vRole == "dentist") "Verified dentist" else if (vRole == "pharmacist") "Verified pharmacist" else "Verified account")) else (if (arabic) "غير موثق" else "Not verified"),
                                         color = if (verified) YpColor.MintDark else YpColor.TextMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -743,6 +748,7 @@ fun SettingsScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
+                        if (!(verTick >= 0 && com.younes.ypharma.data.AuthStore.isVerified())) {
                         OutlinedButton(
                             onClick = { onOpenVerification() },
                             modifier = Modifier.fillMaxWidth(),
@@ -750,6 +756,7 @@ fun SettingsScreen(
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(text = if (arabic) "توثيق الحساب >" else "Verify your account >", color = YpColor.Navy, fontSize = 13.sp)
+                        }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
