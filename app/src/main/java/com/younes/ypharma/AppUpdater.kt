@@ -77,6 +77,34 @@ object AppUpdater {
         } catch (_: Exception) { Check.Failed }
     }
 
+    /** One published version with its release notes, newest first. */
+    data class ReleaseInfo(val versionName: String, val notesEn: String?, val notesAr: String?)
+
+    /** Blocking. Call off the main thread. Empty list when offline or the server refuses. */
+    fun changelog(ctx: Context, limit: Int = 12): List<ReleaseInfo> {
+        val url = BuildConfig.AUTH_URL.trimEnd('/') +
+            "/rest/v1/app_versions?select=version_name,notes_en,notes_ar&is_active=eq.true&order=version_code.desc&limit=" + limit
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000; readTimeout = 8000
+                setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
+            }
+            try {
+                if (conn.responseCode !in 200..299) return emptyList()
+                val arr = JSONArray(conn.inputStream.bufferedReader().readText())
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    ReleaseInfo(
+                        versionName = o.optString("version_name"),
+                        notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
+                        notesAr = o.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
+                    )
+                }.filter { it.versionName.isNotBlank() }
+            } finally { conn.disconnect() }
+        } catch (_: Exception) { emptyList() }
+    }
+
     sealed class Download {
         data class Ready(val file: File) : Download()
         object HashMismatch : Download()
