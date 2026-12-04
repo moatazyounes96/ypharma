@@ -97,8 +97,15 @@ fun SearchScreen(
                 "pesticides", "disinfectants" -> "biocides"
                 else -> selectedCategory
             }
-            val res = if (mappedCat == null && q.length >= 2) CloudCatalogRepository.searchAll(q)
-            else CloudCatalogRepository.search(q, category = mappedCat)
+            // The phone's index answers first (names and active ingredients, offline). One live read
+            // then fills price and availability for the rows it matched. A fresh install with no index
+            // yet, or a query the index does not hold, still falls back to the server-side search.
+            val localRows = if (q.length >= 2) (CloudCatalogRepository.searchLocal(q, mappedCat) as? Resource.Success)?.data else null
+            val res: Resource<List<SearchIdxRow>> = when {
+                localRows != null && localRows.isNotEmpty() -> Resource.Success(localRows)
+                mappedCat == null && q.length >= 2 -> CloudCatalogRepository.searchAll(q)
+                else -> CloudCatalogRepository.search(q, category = mappedCat)
+            }
             if (gen == searchGen) searchState = res
         }
     }
@@ -177,14 +184,16 @@ fun SearchScreen(
 
             // Instant suggestions from the encrypted on-device name list
             var picked by remember { mutableStateOf("") }
-            val suggestions = remember(text, isArabicView) { if (text.isBlank() || text == picked) emptyList() else com.younes.ypharma.data.NameIndex.suggest(text, isArabicView) }
+            val suggestions = remember(text, isArabicView) { if (text.isBlank() || text == picked) emptyList() else com.younes.ypharma.data.NameIndex.ranked(text, 6) }
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(YpRadius.Input)).background(if (theme.isDark) theme.bgCard else Color.White)
                 ) {
                     suggestions.forEach { sg ->
-                        val label = if (isArabicView) (sg.ar ?: sg.en) else sg.en
+                        val base = if (isArabicView) (sg.entry.ar ?: sg.entry.en) else sg.entry.en
+                        // A spelling near match says so; it is never offered as if it were the exact name.
+                        val label = if (sg.near) base + (if (isArabicView) "  (قريب إملائياً)" else "  (near match)") else base
                         Row(
                             Modifier.fillMaxWidth().clickable { picked = label; text = label; doSearch() }.padding(horizontal = YpSpace.S14, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -495,6 +504,13 @@ fun SearchScreen(
                                                     else YpType.Caption.copy(color = catStyle.strong, fontWeight = FontWeight.Bold)
                                                 )
                                             }
+                                        }
+                                        if (item.nearMatch) {
+                                            Text(
+                                                text = if (isArabicView) "قريب إملائياً" else "Near match",
+                                                style = (if (isArabicView) YpType.Caption.ar() else YpType.Caption).copy(color = theme.accent, fontWeight = FontWeight.Bold),
+                                                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)
+                                            )
                                         }
                                         Box(
                                             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))

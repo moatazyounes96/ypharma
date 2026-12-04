@@ -260,6 +260,39 @@ object CloudCatalogRepository {
         Resource.Success(rankByAvailability(withPriceFinal(SearchDedupe.group(withShortForms(combined)))))
     }
 
+    /**
+     * Search answered from the phone's own index first: trade names, active ingredients, Arabic
+     * spelling folds, spaces ignored, and a labelled spelling tier. The index supplies the row
+     * numbers only, so one live read then fills the current price and availability - the phone never
+     * holds a price. An empty result means nothing local matched and the caller may fall back to the
+     * server-side search.
+     */
+    suspend fun searchLocal(query: String, category: String? = null, limit: Int = 40): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.length < 2 || !NameIndex.ready) return@withContext Resource.Success(emptyList())
+        val hits = NameIndex.ranked(q, limit).filter { category == null || it.entry.category == category }
+        if (hits.isEmpty()) return@withContext Resource.Success(emptyList())
+        val guardCheck = AntiScrapingGuard.validateRequest(1)
+        if (guardCheck.isFailure) {
+            return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
+        }
+        val stubs = hits.map { h ->
+            SearchIdxRow(
+                category = h.entry.category,
+                rowNo = h.entry.rowNo,
+                tradeNameEn = h.entry.en,
+                tradeNameAr = h.entry.ar,
+                ingredientEn = h.entry.ingEn,
+                ingredientAr = h.entry.ingAr,
+                sourceDb = h.entry.sourceDb
+            )
+        }
+        val rows = withPriceFinal(SearchDedupe.group(withShortForms(stubs)))
+        val nearKeys = hits.filter { it.near }.map { "${it.entry.category}-${it.entry.rowNo}" }.toSet()
+        if (nearKeys.isNotEmpty()) rows.forEach { r -> if ("${r.category}-${r.rowNo}" in nearKeys) r.nearMatch = true }
+        Resource.Success(rows)
+    }
+
     private val allCategories = listOf("drugs", "supplement", "herbal", "cosmetics", "biocides", "biological", "device")
 
     /**
@@ -793,9 +826,11 @@ object CloudCatalogRepository {
 
     /** Every product name (English and Arabic) from both shards, paged, for the on-device suggestion list. */
     suspend fun fetchAllNames(): List<NameIndex.Entry> = withContext(Dispatchers.IO) {
-        val out = ArrayList<NameIndex.Entry>(70000)
+        val out = ArrayList<NameIndex.Entry>(90000)
         for (shard in allShards) {
-            var offset = 0
+            // Keyset paging on row_no: the old offset pager asked the server to skip up to 80k rows
+            // and a deep page was answered with a statement timeout, so the refresh never finished.
+            var lastRowNo = 0L
             while (true) {
                 // F12: the name-index pager used to bypass the guard entirely; each page is now
                 // charged to the documented bulk budget.
@@ -806,22 +841,28 @@ object CloudCatalogRepository {
                 var page: org.json.JSONArray? = null
                 for (attempt in 0 until 3) {
                     try {
-                        val req = newRequestBuilder(shard, "packages?select=category,row_no,trade_name_en,trade_name_ar&order=category,row_no&limit=1000&offset=$offset").get().build()
+                        val req = newRequestBuilder(shard, "packages?select=category,row_no,trade_name_en,trade_name_ar,active_ingredient_en,active_ingredient_ar&order=row_no.asc&row_no=gt.$lastRowNo&limit=1000").get().build()
                         httpClient.newCall(req).execute().use { r -> if (r.isSuccessful) page = org.json.JSONArray(r.body?.string().orEmpty()) }
                     } catch (_: Exception) {}
                     if (page != null) break
                     kotlinx.coroutines.delay(1000)
                 }
                 val arr = page ?: throw java.io.IOException("name list page failed")
+                var maxRow = lastRowNo
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
+                    val rn = o.optLong("row_no")
+                    if (rn > maxRow) maxRow = rn
                     val en = if (o.isNull("trade_name_en")) "" else o.getString("trade_name_en").trim()
                     if (en.isEmpty()) continue
                     val ar = if (o.isNull("trade_name_ar")) null else o.getString("trade_name_ar").trim().ifBlank { null }
-                    out += NameIndex.Entry(en, ar, o.optString("category"), o.optLong("row_no"), shard.id)
+                    val ie = if (o.isNull("active_ingredient_en")) null else o.getString("active_ingredient_en").trim().ifBlank { null }
+                    val ia = if (o.isNull("active_ingredient_ar")) null else o.getString("active_ingredient_ar").trim().ifBlank { null }
+                    out += NameIndex.Entry(en, ar, o.optString("category"), rn, shard.id, ie, ia)
                 }
                 if (arr.length() < 1000) break
-                offset += 1000
+                if (maxRow <= lastRowNo) break
+                lastRowNo = maxRow
                 kotlinx.coroutines.delay(150)
             }
         }

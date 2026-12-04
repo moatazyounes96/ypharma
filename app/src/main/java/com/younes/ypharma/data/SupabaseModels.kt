@@ -34,6 +34,12 @@ data class SearchIdxRow(
     val sourceDb: String = "primary"
 ) {
     val id: String get() = "$sourceDb-$category-$rowNo"
+
+    /**
+     * True when this row came from the spelling-tolerant tier of the local index rather than a
+     * literal name or ingredient match. The search screen must show it as a near match.
+     */
+    var nearMatch: Boolean = false
 }
 
 /**
