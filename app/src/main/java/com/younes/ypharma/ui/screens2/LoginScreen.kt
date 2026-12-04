@@ -305,8 +305,10 @@ fun LoginScreen(
         if (selectedAuthMode == 1 && (nameAr.trim().isEmpty() || nameEn.trim().isEmpty())) {
             message = if (arabic) "اكتب اسمك بالعربي والإنجليزي." else "Enter your name in both Arabic and English."; messageIsError = true; return
         }
-        if (selectedAuthMode == 1 && !handle.trim().matches(Regex("^[a-z0-9_.]{3,20}$"))) {
-            message = if (arabic) "الـhandle لازم يكون من 3 إلى 20 حرفًا إنجليزيًا صغيرة أو أرقام أو _ أو ." else "Your handle must be 3-20 characters: lowercase letters, numbers, dot or underscore."
+        // One rule set for signup, settings and the first-run prompt (data/Username.kt).
+        val handleErr = com.younes.ypharma.data.Username.error(handle, arabic)
+        if (selectedAuthMode == 1 && handleErr != null) {
+            message = handleErr
             messageIsError = true; return
         }
         val pro = selectedPersona != UserPersona.PATIENT
