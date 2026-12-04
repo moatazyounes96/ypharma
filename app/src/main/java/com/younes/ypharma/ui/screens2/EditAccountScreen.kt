@@ -188,8 +188,8 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             Text(t("تعديل الحساب", "Edit account"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = YpColor.Navy)
             Spacer(Modifier.size(36.dp))
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = YpDs.Inset)) {
+            Spacer(Modifier.height(YpDs.Inset))
 
             // Photo
             YpSectionCard {
@@ -200,12 +200,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                         else Text((nameEn.ifBlank { nameAr }).take(1).uppercase(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                     }
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
-                        enabled = !busy,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, YpColor.BorderOutline)
-                    ) { Text(t("ارفع صورة من الملفات", "Upload a photo from files"), color = YpColor.MintDark, fontWeight = FontWeight.SemiBold) }
+                    YpSecondaryButton(t("ارفع صورة من الملفات", "Upload a photo from files"), enabled = !busy) { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
                     Spacer(Modifier.height(6.dp))
                     Text(t("JPG أو PNG أو WebP، حتى 5 ميجابايت.", "JPG, PNG or WebP, up to 5 MB."), color = YpColor.TextMuted, fontSize = 11.sp)
                 }
@@ -218,7 +213,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 YpField(t("الاسم بالإنجليزي", "Name (English)"), nameEn, { nameEn = it })
                 Spacer(Modifier.height(12.dp))
                 YpField(t("رقم الهاتف", "Phone"), phone, { phone = it }, KeyboardType.Phone)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(YpDs.ButtonGap))
                 YpPrimaryButton(
                     text = t("حفظ البيانات", "Save details"),
                     enabled = !busy && (nameAr.isNotBlank() || nameEn.isNotBlank())
@@ -240,32 +235,16 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 Spacer(Modifier.height(12.dp))
                 YpField(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
                 Spacer(Modifier.height(12.dp))
-                Text(t("نبذة قصيرة", "Short bio"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = pBio, onValueChange = { if (it.length <= 400) pBio = it },
-                    modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, shape = RoundedCornerShape(14.dp),
-                    supportingText = { Text(pBio.length.toString() + " / 400", fontSize = 11.sp, color = YpColor.TextMuted) }
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(t("التخصصات", "Specialties"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = pSpecInput, onValueChange = { if (it.length <= 40) pSpecInput = it }, singleLine = true,
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                        placeholder = { Text(t("مثال: أدوية قلب", "e.g. Cardiology"), fontSize = 13.sp) }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            val s = pSpecInput.trim()
-                            if (s.isNotEmpty() && pSpec.size < 6 && pSpec.none { it.equals(s, true) }) { pSpec = pSpec + s; pSpecInput = "" }
-                        },
-                        enabled = pSpecInput.isNotBlank() && pSpec.size < 6,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = YpColor.MintDark, contentColor = Color.White)
-                    ) { Text(t("إضافة", "Add")) }
+                YpTextArea(t("نبذة قصيرة", "Short bio"), pBio, { if (it.length <= 400) pBio = it }, counter = pBio.length.toString() + " / 400")
+                Spacer(Modifier.height(YpDs.FieldGap))
+                YpLabel(t("التخصصات", "Specialties"))
+                YpFieldWithButton(
+                    value = pSpecInput, onChange = { if (it.length <= 40) pSpecInput = it },
+                    placeholder = t("مثال: أدوية قلب", "e.g. Cardiology"), buttonText = t("إضافة", "Add"),
+                    buttonEnabled = pSpecInput.isNotBlank() && pSpec.size < 6
+                ) {
+                    val s = pSpecInput.trim()
+                    if (s.isNotEmpty() && pSpec.size < 6 && pSpec.none { it.equals(s, true) }) { pSpec = pSpec + s; pSpecInput = "" }
                 }
                 if (pSpec.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
@@ -275,7 +254,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(YpDs.ButtonGap))
                 YpPrimaryButton(text = t("حفظ الملف العام", "Save public profile"), enabled = !busy) {
                     if (busy) return@YpPrimaryButton
                     val nameErr = com.younes.ypharma.data.Username.error(pHandle, arabic)
@@ -395,10 +374,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                     }
                     if (needsVerify) {
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = onOpenVerification, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, YpColor.BorderOutline)) {
-                            Text(t("تقديم طلب توثيق جديد", "Submit a new verification request"), color = YpColor.MintDark)
-                        }
+                        YpSecondaryButton(t("تقديم طلب توثيق جديد", "Submit a new verification request")) { onOpenVerification() }
                     }
                 }
             }
@@ -417,11 +393,11 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
 fun YpSectionCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = YpColor.Surface,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(YpDs.CardRadius),
         border = BorderStroke(1.dp, YpColor.Border),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(YpDs.Inset), content = content)
     }
 }
 
@@ -432,23 +408,3 @@ fun YpSectionLabel(text: String) {
     Spacer(Modifier.height(8.dp))
 }
 
-@Composable
-fun YpField(label: String, value: String, onChange: (String) -> Unit, kb: KeyboardType = KeyboardType.Text, secret: Boolean = false) {
-    Text(label, color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    Spacer(Modifier.height(6.dp))
-    OutlinedTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = kb),
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None
-    )
-}
-
-@Composable
-fun YpPrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(
-        onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = YpColor.MintDark, contentColor = Color.White)
-    ) { Text(text, fontWeight = FontWeight.Bold) }
-}

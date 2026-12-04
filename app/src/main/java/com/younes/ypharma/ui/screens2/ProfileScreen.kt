@@ -360,8 +360,8 @@ fun ProfileScreen(
                     ) {
                         OutlinedButton(
                             onClick = { if (email != null) onEditAccount() else onSignOut() },
-                            modifier = Modifier.weight(1f),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                            modifier = Modifier.weight(1f).height(YpDs.ControlHeight),
+                            shape = YpDs.Shape
                         ) {
                             Text(
                                 if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
@@ -371,8 +371,8 @@ fun ProfileScreen(
                         }
                         OutlinedButton(
                             onClick = { onOpenSettings() },
-                            modifier = Modifier.weight(1f),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                            modifier = Modifier.weight(1f).height(YpDs.ControlHeight),
+                            shape = YpDs.Shape
                         ) {
                             Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
@@ -382,9 +382,9 @@ fun ProfileScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(YpDs.Shape)
                                 .background(YpColor.MintTint)
-                                .padding(14.dp)
+                                .padding(YpDs.Inset)
                         ) {
                             Text(
                                 text = if (arabic) "أكمل توثيق الصيدلي" else "Complete pharmacist verification",
@@ -401,8 +401,8 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             androidx.compose.material3.Button(
                                 onClick = { onOpenVerification() },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = com.younes.ypharma.ui.theme.YpShape.button,
+                                modifier = Modifier.fillMaxWidth().height(YpDs.ControlHeight),
+                                shape = YpDs.Shape,
                                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
                             ) {
                                 Text(if (arabic) "توثيق الآن" else "Verify now", fontSize = 13.sp)

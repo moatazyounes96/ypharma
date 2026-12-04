@@ -64,7 +64,7 @@ fun PostCreateScreen(
     val cairo = if (arabic) YpFont.Cairo else YpFont.Quicksand
     Column(
         Modifier.fillMaxSize().background(theme.bgPage).verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = YpDs.Inset, vertical = 14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -146,14 +146,14 @@ fun PostCreateScreen(
         OutlinedTextField(
             value = text,
             onValueChange = { text = it.take(1000) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = YpDs.TextAreaMin),
             placeholder = {
                 Text(
                     if (arabic) "شارك فكرة، نقاش، أو استطلاع في Talk..." else "Share a thought, a discussion, or a poll in Talk...",
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = cairo)
                 )
             },
-            shape = RoundedCornerShape(16.dp)
+            shape = YpDs.Shape
         )
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -169,21 +169,21 @@ fun PostCreateScreen(
             OutlinedTextField(
                 value = opt1,
                 onValueChange = { opt1 = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(YpDs.ControlHeight),
                 label = { Text(if (arabic) "الخيار الأول" else "First option", style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo)) },
                 placeholder = { Text(if (arabic) "أوافق" else "Agree") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = YpDs.Shape
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = opt2,
                 onValueChange = { opt2 = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(YpDs.ControlHeight),
                 label = { Text(if (arabic) "الخيار الثاني" else "Second option", style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo)) },
                 placeholder = { Text(if (arabic) "أختلف" else "Disagree") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = YpDs.Shape
             )
         }
         err?.let {
@@ -241,8 +241,8 @@ fun PostCreateScreen(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(YpDs.ControlHeight),
+            shape = YpDs.Shape,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
