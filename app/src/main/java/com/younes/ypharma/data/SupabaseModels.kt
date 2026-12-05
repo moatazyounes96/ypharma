@@ -186,7 +186,21 @@ data class PackageDetail(
         }
 
         addIfPresent("active_ingredients", "Active Ingredients", "المواد الفعالة", activeIngredientEn ?: ingredientsSummaryEn, activeIngredientAr ?: ingredientsSummaryAr)
-        addIfPresent("composition", "Composition & Strength", "التركيب والتركيز", nameStrengthEn, nameStrengthAr)
+        // Composition & Strength is the ingredient WITH its strength ("Ambroxol hydrochloride 15 mg"),
+        // not the strength on its own: a bare strength says nothing about what it belongs to (Moa, 26263).
+        // Nothing is translated: when the row has no ingredient in that language, the strength stands alone.
+        fun withStrength(ingredient: String?, strength: String?): String? {
+            val i = ingredient?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+            val st = strength?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+            return when {
+                i != null && st != null -> if (st.lowercase().contains(i.lowercase())) st else "$i $st"
+                i != null -> i
+                else -> st
+            }
+        }
+        addIfPresent("composition", "Composition & Strength", "التركيب والتركيز",
+            withStrength(activeIngredientEn ?: ingredientsSummaryEn, nameStrengthEn),
+            withStrength(activeIngredientAr ?: ingredientsSummaryAr, nameStrengthAr))
         addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
         addIfPresent("std_form", "Standardized Form", "الشكل الموحد", dosageFormStd, dosageFormStdAr)
         addIfPresent("route", "Route of Administration", "طريق الاستعمال", routeStd, routeStdAr)
