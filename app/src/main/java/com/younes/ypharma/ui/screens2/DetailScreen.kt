@@ -1098,18 +1098,43 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
 }
 
 /** Leaflet text arrives with its own "1-", "2." or bullet prefixes; the app draws its own numbered badge, so strip them. */
+/** Numbered section markers inside a leaflet: "Week 1", "Step 2", "الأسبوع 1", "الخطوة 3". */
+private val LEAFLET_SECTION_MARKER = Regex(
+    "^\\s*(?:ال)?(?:أسبوع|اسبوع|شهر|يوم|خطوة|مرحلة|جرعة|week|step|day|month|phase|stage|dose)\\s*[0-9\\u0660-\\u0669]{1,2}\\s*$",
+    RegexOption.IGNORE_CASE
+)
+
+/** Lines that name what follows them: "How to take X.", "كيفية تناول X.", "Dosage", "Administration". */
+private val LEAFLET_TITLE_OPENER = Regex(
+    "^\\s*(?:كيفية|طريقة|الاستعمال|الاستخدام|الجرعة|التحذيرات|ملاحظات|how to|method of|directions|administration|dosage|usage)\\b",
+    RegexOption.IGNORE_CASE
+)
+
 /**
- * A bulleted line that is really a heading, not content: a short label, a category or a
- * colon-terminated heading. Those render bold with no bullet dot; real sentences keep theirs.
- * The colon is kept. (Moa: applies to every drug text section, not one screen.)
+ * A line inside a leaflet body that is really a heading, not an item: it renders bold and with no
+ * bullet dot, while every ordinary bullet keeps its dot and its inset. Text is never rewritten - the
+ * line keeps its words and its trailing colon. (Moa, msg 63547547 and 63549855.)
+ *
+ * The rule, in order:
+ *  1. it ends with a colon (a lead-in to the list under it) - "لا تُستخدم موانع الحمل ... في هذه الحالات:";
+ *  2. it is a numbered section marker on its own - "Week 1", "الأسبوع 2";
+ *  3. it opens with a title word and stays short - "How to take Yasmin.", "كيفية بدء Yasmin.";
+ *  4. it is a short label: at most three words and 34 characters, with no sentence punctuation - "Oral use", "الاستعمال الفموي";
+ *  5. it is a short category title: at most six words, joined by & , / "and" "و" - "Warnings & Precautions".
+ * Anything longer, or ending a sentence with . ! ?, stays a bullet. The old 48-character cap ran before the
+ * colon test, which is why the Arabic lead-in (57 characters) was still bulleted on 1.0.142.
  */
 internal fun looksLikeHeading(t: String): Boolean {
     val s = t.trim()
-    if (s.isEmpty() || s.length > 48) return false
-    if (s.endsWith(":") || s.endsWith("\u061A")) return true
-    if (s.endsWith(".") || s.endsWith("!") || s.endsWith("?")) return false
-    val category = s.contains("&") || s.contains(",") || s.contains("/") || s.contains(" and ") || s.contains(" أو ") || s.contains(" و ")
+    if (s.isEmpty()) return false
+    if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) return true
+    if (LEAFLET_SECTION_MARKER.matches(s)) return true
     val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
+    if (s.length <= 48 && words <= 6 && LEAFLET_TITLE_OPENER.containsMatchIn(s)) return true
+    if (s.length > 48) return false
+    if (s.endsWith(".") || s.endsWith("!") || s.endsWith("?") || s.endsWith("\u061F")) return false
+    if (words <= 3 && s.length <= 34) return true
+    val category = s.contains("&") || s.contains(",") || s.contains("/") || s.contains(" and ") || s.contains(" أو ") || s.contains(" و ")
     return category && words <= 6
 }
 
