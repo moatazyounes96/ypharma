@@ -1549,7 +1549,10 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                                 o.gov.any { it in '\u0600'..'\u06FF' } -> ""
                                 else -> o.gov
                             }
-                            val sub = listOf(govTxt, if (o.discount.isNotBlank() && o.discount != "0%") (if (ar) "خصم " else "discount ") + o.discount.replace("%", if (ar) " بالمئة" else "%") else "").filter { it.isNotBlank() }.joinToString(if (ar) "، " else ", ")
+                            // Option 1, Moa's pick (Telegram 64299866): the row states the final price and nothing
+                            // about a discount. The percentage came from the warehouse and did not match the
+                            // price next to it, so it is gone rather than explained.
+                            val sub = govTxt
                             Text(sub, style = dataSt(sub, st(13f, FontWeight.Normal, specMuted)))
                             packOf(o.name)?.let { pk -> Text(pk, style = st(13f, FontWeight.SemiBold, specMuted)) }
                         }
