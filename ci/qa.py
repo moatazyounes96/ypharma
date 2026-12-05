@@ -4725,11 +4725,17 @@ def _b139c_to_bar(res=None):
 
 def _b139c_tab(name, tag):
     _b139c_to_bar()
-    try:
-        bar_tap(name, wait=5)
-    except Exception as e:
-        log('  !! tab failed', name, repr(e))
-    time.sleep(2)
+    for attempt in range(2):
+        try:
+            bar_tap(name, wait=5)
+        except Exception as e:
+            log('  !! tab failed', name, repr(e))
+        time.sleep(2)
+        # the tap must actually leave the bar: if the page did not change, retry once
+        t = ' '.join((x['text'] or '') for x in dump())
+        if not re.search(r'What are you looking for|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', t) or name == 'Medicines':
+            break
+        log('  tab', name, 'still on home, retrying')
     return step(tag)
 
 
@@ -5002,6 +5008,13 @@ def _b140_search(q, tag, res):
     so home() would press BACK four times and could leave the app."""
     ns = dump()
     fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not fld:
+        # tap the search box by its own hint, in either language: a bare coordinate drifts
+        # between the English and Arabic homes, and a stray tap plus BACK lands on the back stack.
+        hint = next((x for x in ns if re.search(r'Trade name|What are you looking for|\u0627\u0633\u0645 \u0627\u0644\u062f\u0648\u0627\u0621|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', (x['text'] or ''))), None)
+        if hint:
+            tapxy(hint['cx'], hint['cy'], wait=3)
+            ns = dump(); fld = next((x for x in ns if 'EditText' in x['cls']), None)
     if not fld:
         tapxy(540, 497, wait=3)
         ns = dump(); fld = next((x for x in ns if 'EditText' in x['cls']), None)
