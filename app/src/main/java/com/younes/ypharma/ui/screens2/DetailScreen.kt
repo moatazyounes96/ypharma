@@ -646,6 +646,21 @@ fun DetailScreen(
  * shows none. Rows that have no data are omitted.
  */
 @Composable
+/**
+ * The dosage-form glyph for a product. A biocide that goes out as an aerosol is a pressurised can,
+ * but its form text reads "Inhalation", which routes to the asthma-inhaler glyph; on the detail
+ * screen that drew the old bottle-with-a-nozzle and Moa read it as the wrong icon (2026-12-05).
+ */
+private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle {
+    val cat = p.category.lowercase()
+    val t = formText.orEmpty().lowercase()
+    val biocide = cat.contains("biocide") || cat.contains("pesticide") || cat.contains("insecticide") || cat.contains("مبيد")
+    val sprayish = Regex("inhal|aerosol|spray|mist|بخاخ|استنشاق|رذاذ").containsMatchIn(t)
+    return if (biocide && sprayish)
+        com.younes.ypharma.ui.components.FormStyles.of(com.younes.ypharma.ui.components.FormKind.AEROSOL)
+    else com.younes.ypharma.ui.components.FormStyles.forText(formText)
+}
+
 private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, imageUrl: String? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val photo by produceState<android.graphics.Bitmap?>(null, imageUrl) {
@@ -666,7 +681,7 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
         if (f.priceNum != null) Spacer(Modifier.height(18.dp))
         // ---- capsule tile + one-line name + subtitle ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            val fsTile = com.younes.ypharma.ui.components.FormStyles.forText(f.form)
+            val fsTile = formStyleFor(p, f.form)
             com.younes.ypharma.ui.components.ProductImageTile(bitmap = photo, size = 52.dp, corner = 18.dp, tileColor = fsTile.tint) {
                 IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
             }
@@ -728,7 +743,7 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
 
         // ---- route + dosage form tiles (only those that have data) ----
         data class TileSpec(val icon: ImageVector, val label: String, val value: String, val bg: Color, val tint: Color)
-        val formStyle = com.younes.ypharma.ui.components.FormStyles.forText(f.form)
+        val formStyle = formStyleFor(p, f.form)
         val tiles = listOfNotNull(
             f.route?.let { TileSpec(DosageFormVisualizer.routeIcon(it), if (ar) "طريقة التناول" else "Route", it, DC.Peri, DC.PeriTint) },
             f.form?.let {
