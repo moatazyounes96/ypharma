@@ -645,12 +645,12 @@ fun DetailScreen(
  * carries a pack description. There is no last-updated source in the data, so the card
  * shows none. Rows that have no data are omitted.
  */
-@Composable
 /**
  * The dosage-form glyph for a product. A biocide or pesticide that sprays draws the spray can, whatever
  * its form text says (its text reads "Inhalation", which otherwise routes to the asthma inhaler); a
  * medicine keeps its own glyph. Moa's direction, 2026-12-05.
  */
+@Composable
 private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle =
     com.younes.ypharma.ui.components.FormStyles.of(
         com.younes.ypharma.ui.components.DosageForms.kindFor(formText, p.category))
