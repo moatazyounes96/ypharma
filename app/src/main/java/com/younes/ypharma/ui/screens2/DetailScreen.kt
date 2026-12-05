@@ -1457,13 +1457,17 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             Spacer(Modifier.height(12.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
         }
 
-        // ---- Chefaa (pharmacy) ----
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // ---- Chefaa (pharmacy): Moa's rule (Telegram 64563210) - a pharmacy with no price does not appear at all ----
+        val chefaaRows = rows.filter { it.source.equals("chefaa", true) }
+        val chl = live?.chefaa
+        val hasChefaa = (chl != null && chl.isNotEmpty()) || chefaaRows.isNotEmpty()
+        val shopRows = rows.filter { !it.source.equals("chefaa", true) }
+        val whList = live?.warehouse
+        val hasWh = whList != null && whList.isNotEmpty()
+        if (hasChefaa) Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (ar) "شفا" else "Chefaa", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
             if (live?.fetchedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
         }
-        val chefaaRows = rows.filter { it.source.equals("chefaa", true) }
-        val chl = live?.chefaa
         if (chl != null && chl.isNotEmpty()) {
             chl.take(4).forEach { c ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1493,13 +1497,9 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             }
         } else if (loading) {
             PriceLoadingBlock(if (ar) "جاري جلب أسعار شفا…" else "Fetching Chefaa prices…")
-        } else {
-            if (live?.chefaaState == "unchecked") Text(if (ar) "لم تُفحص أسعار شفا بعد. اضغط تحديث السعر." else "Chefaa was not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
-            else Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
         }
 
         // ---- other shops: a price read on a day, never presented as today's price ----
-        val shopRows = rows.filter { !it.source.equals("chefaa", true) }
         if (shopRows.isNotEmpty()) {
             Text(if (ar) "صيدليات (سعر بتاريخه)" else "Shops (price as read)", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
             Text(if (ar) "سعر قُرئ في اليوم المكتوب، وليس سعراً حياً." else "A price read on the day shown, not a live price.",
@@ -1521,21 +1521,24 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         }
 
         // ---- warehouse offers (DrugEye guest search) ----
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (ar) "عروض المخازن (Drug Eye)" else "Warehouse offers (Drug Eye)", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
-            if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
+        // Heading without "Drug Eye" and only when there are offers (Telegram 64563210).
+        if (hasWh) Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "عروض المخازن" else "Warehouse offers", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(start = 10.dp))
         }
         val wh = live?.warehouse
+        val noData = !loading && !hasChefaa && shopRows.isEmpty() && !hasWh
         when {
             loading && live == null -> PriceLoadingBlock(if (ar) "جاري جلب الأسعار من الصيدليات… قد يستغرق بضع ثوانٍ" else "Fetching prices from the pharmacies… a few seconds")
             failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
-            wh == null -> when {
-                live?.warehouseState == "unchecked" -> Text(if (ar) "لم تُفحص عروض المخازن بعد. اضغط تحديث السعر." else "Warehouse offers were not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
-                live != null && !live.warehouseOk -> Text(if (ar) "تعذر جلب عروض المخازن الآن." else "Warehouse offers unavailable now.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
-                else -> Text(if (ar) "لم تُفحص عروض المخازن بعد." else "Warehouse offers not checked yet.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh == null || wh.isEmpty() -> if (noData) {
+                // Nothing came back from anywhere: say so once instead of printing an empty heading per source.
+                // A category with no public source keeps its own sentence.
+                val ln1 = if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
+                    else (if (ar) "لا توجد أسعار متاحة لهذا الدواء الآن." else "No prices found for this medicine right now.")
+                Text(ln1, style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 14.dp))
+                if (!bio) Text(if (ar) "اضغط تحديث السعر للتحقق مرة أخرى." else "Tap Update price to check again.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             }
-            wh.isEmpty() -> Text(if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
-                else (if (ar) "لا توجد عروض مخازن لهذا الدواء." else "No warehouse offers for this medicine."), style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             else -> {
                 val whSorted = wh.sortedWith(compareByDescending<CloudCatalogRepository.WarehouseOffer> { dateKey(it.date) }.thenBy { it.price })
                 (if (showAll) whSorted else whSorted.take(3)).forEach { o ->
@@ -1569,8 +1572,9 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         }
 
         // ---- other pharmacies ----
-        Text(if (ar) "المصادر" else "Sources", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
-        Text(if (ar) "شفا وDrug Eye، ومستحضرات التجميل أيضاً في بلوم وفيل 22." else "Chefaa and Drug Eye. Cosmetics are also checked at Bloom and Feel22.",
+        Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(1.dp).background(specBorder))
+        Text(if (ar) "الأماكن التي بحثنا فيها" else "Places searched", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 12.dp))
+        Text(if (ar) "شفا، Drug Eye" else "Chefaa, Drug Eye",
             style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(specBtn).alpha(if (loading) 0.85f else 1f)
