@@ -588,7 +588,7 @@ object CloudCatalogRepository {
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
                           val warehouseState: String = "", val chefaaState: String = "")
-    data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?)
+    data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?, val imageUrl: String? = null)
 
     /** 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only; empty on any failure. */
     suspend fun fetchAlternatives(category: String, rowNo: Long): List<AltRow> = withContext(Dispatchers.IO) {
@@ -732,7 +732,7 @@ object CloudCatalogRepository {
     suspend fun fetchPharmacyPrices(category: String, rowNo: Long): List<PharmacyPrice> = withContext(Dispatchers.IO) {
         if (!isKnownCategory(category)) return@withContext emptyList()
         try {
-            val req = newRequestBuilder(db1, "pharmacy_prices?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&select=source,source_url,price,in_stock,checked_at&order=price.asc").get().build()
+            val req = newRequestBuilder(db1, "pharmacy_prices?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&select=source,source_url,price,in_stock,checked_at,image_url&order=price.asc").get().build()
             httpClient.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext emptyList()
                 val a = JSONArray(r.body?.string().orEmpty())
@@ -740,7 +740,8 @@ object CloudCatalogRepository {
                     PharmacyPrice(o.optString("source"), if (o.isNull("source_url")) null else o.optString("source_url"),
                         if (o.isNull("price")) null else o.optDouble("price"),
                         if (o.isNull("in_stock")) null else o.optBoolean("in_stock"),
-                        if (o.isNull("checked_at")) null else o.optString("checked_at")) }
+                        if (o.isNull("checked_at")) null else o.optString("checked_at"),
+                        if (o.isNull("image_url")) null else o.optString("image_url")) }
             }
         } catch (e: Exception) { emptyList() }
     }
