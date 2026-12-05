@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -458,8 +459,15 @@ fun SearchScreen(
                                 }
                             }
                         } else {
+                            // The list keeps its scroll position by item key, so when a recent floats to the
+                            // top the viewport stays anchored to the drug that used to be first and the
+                            // floated card sits hidden just above the fold. Show the new head of the list.
+                            val listState = rememberLazyListState()
+                            val firstId = hits.firstOrNull()?.id
+                            LaunchedEffect(firstId) { if (firstId != null) listState.scrollToItem(0) }
                             LazyColumn(
-                                Modifier.fillMaxSize(),
+                                state = listState,
+                                modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
