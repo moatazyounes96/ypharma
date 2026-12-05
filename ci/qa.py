@@ -5016,26 +5016,34 @@ def _b140_search(q, tag, res):
     return sug, cards
 
 
-def _b140_open_row(q, tag, header, res):
-    """Open the result row for q and confirm the detail page by its own header, in either language:
-    open_row_exact only knows the English 'Drug details', so it rejects every Arabic detail page."""
+def _b140_open_row(q, tag, header, res, avoid=None):
+    """Open the result row for q and confirm the detail page by its own header, in either language.
+    open_row_exact only knows the English 'Drug details', so it rejects every Arabic detail page;
+    and the largest box is usually a cosmetics row ('Yasmin Biopoint...' over the Yasmin tablets
+    b140 tapped), so this tries the smallest exact match first and rejects pages that match avoid."""
     ns = dump()
     fld = next((x for x in ns if 'EditText' in x['cls']), None)
     bottom = fld['b'][3] if fld else 0
-    hits = [x for x in ns if q.lower() in (x['text'] or '').lower() and x['b'][1] >= bottom]
+    hits = [x for x in ns if (x['text'] or '').strip().lower() == q.strip().lower() and x['b'][1] >= bottom]
     if not hits:
-        hits = [x for x in ns if q.lower() in (x['text'] or '').lower()]
+        hits = [x for x in ns if (x['text'] or '').strip().lower() == q.strip().lower()]
+    if not hits:
+        hits = [x for x in ns if q.lower() in (x['text'] or '').lower() and x['b'][1] >= bottom]
     if not hits:
         log('  [no row]', tag); res.setdefault('miss', []).append(tag + '_row'); return False
-    hits.sort(key=lambda x: -((x['b'][2] - x['b'][0]) * (x['b'][3] - x['b'][1])))
-    t = hits[0]
-    for (x, y) in [(t['cx'], t['cy']), (t['cx'], min(t['cy'] + 30, t['b'][3]))]:
-        tapxy(x, y, wait=4)
-        s2 = ' | '.join(z['text'] or '' for z in dump())
-        if re.search(header, s2):
-            log('  row opened at', x, y)
-            return True
-        log('  [tap miss]', tag, x, y, '|', s2[:70])
+    hits.sort(key=lambda x: (x['b'][2] - x['b'][0]) * (x['b'][3] - x['b'][1]))
+    for t in hits[:5]:
+        for (x, y) in [(t['cx'], t['cy']), (t['cx'], min(t['cy'] + 30, t['b'][3]))]:
+            tapxy(x, y, wait=4)
+            s2 = ' | '.join(z['text'] or '' for z in dump())
+            if re.search(header, s2) and not (avoid and re.search(avoid, s2)):
+                log('  row opened at', x, y, '|', t['text'][:24])
+                return True
+            if re.search(header, s2) and avoid and re.search(avoid, s2):
+                log('  [avoid row]', tag, t['text'][:24])
+                key(4); time.sleep(1.5)
+                break
+            log('  [tap miss]', tag, x, y, '|', s2[:70])
     res.setdefault('miss', []).append(tag + '_open')
     return False
 
@@ -5073,7 +5081,7 @@ def suite_b140():
 
     def _en_sheet():
         _b140_search('Yasmin', 'b140_en_search', res)
-        if not _b140_open_row('Yasmin', 'b140_en_detail', r'Drug details', res):
+        if not _b140_open_row('Yasmin', 'b140_en_detail', r'Drug details', res, avoid=r'COSMETIC'):
             return
         time.sleep(4)
         step('b140_en_detail_top')
@@ -5120,7 +5128,7 @@ def suite_b140():
         _b139c_to_bar(res)
         bar_tap('Medicines', wait=5); time.sleep(2)
         _b140_search('Yasmin', 'b140_ar_search', res)
-        if not _b140_open_row('Yasmin', 'b140_ar_detail', r'Drug details|تفاصيل الدواء', res):
+        if not _b140_open_row('Yasmin', 'b140_ar_detail', r'Drug details|تفاصيل الدواء', res, avoid=r'COSMETIC|مستحضر'):
             return
         time.sleep(4)
         step('b140_ar_detail_top')
