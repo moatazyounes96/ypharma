@@ -1,0 +1,55 @@
+package com.younes.ypharma
+
+import com.younes.ypharma.ui.screens2.looksLikeHeading
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The leaflet heading rule, checked against real lines from the Yasmin record and the products the
+ * rule was validated on (Moa, msg 63547547 and 63549855).
+ */
+class LeafletHeadingTest {
+
+    @Test fun arabicLeadInWithColonIsAHeading() {
+        assertTrue(looksLikeHeading("لا تُستخدم موانع الحمل الهرمونية المشتركة (CHCs) في هذه الحالات:"))
+    }
+
+    @Test fun englishLeadInWithColonIsAHeading() {
+        assertTrue(looksLikeHeading("Do not use combined hormonal contraceptives (CHCs) in these conditions:"))
+    }
+
+    @Test fun sentenceBulletsStayBullets() {
+        assertFalse(looksLikeHeading("أوقف الدواء فورًا إذا ظهرت أي حالة لأول مرة أثناء استخدام CHCs."))
+        assertFalse(looksLikeHeading("Stop immediately if any condition first appears during CHC use."))
+        assertFalse(looksLikeHeading("Current or past venous thromboembolism (VTE), such as DVT or PE, or anticoagulant use for VTE."))
+    }
+
+    @Test fun colonWithTextAfterItIsProse() {
+        assertFalse(looksLikeHeading("General treatment: close supervision,"))
+        assertFalse(looksLikeHeading("الاستعمال عند الأطفال: لا توجد دراسات."))
+    }
+
+    @Test fun numberedSectionMarkersAreHeadings() {
+        assertTrue(looksLikeHeading("الأسبوع 1"))
+        assertTrue(looksLikeHeading("Week 2"))
+        assertTrue(looksLikeHeading("Step 3"))
+    }
+
+    @Test fun titleOpenersAreHeadings() {
+        assertTrue(looksLikeHeading("كيفية تناول Yasmin."))
+        assertTrue(looksLikeHeading("How to take Yasmin."))
+        assertTrue(looksLikeHeading("الاستعمال الفموي"))
+    }
+
+    @Test fun allCapsTitleIsAHeading() {
+        assertTrue(looksLikeHeading("MECHANISM OF ACTION / PHARMACODYNAMICS."))
+    }
+
+    @Test fun listItemsAndWrappedFragmentsStayBullets() {
+        assertFalse(looksLikeHeading("cardiogenic shock"))
+        assertFalse(looksLikeHeading("hypotension"))
+        assertFalse(looksLikeHeading("In rabbits, increased"))
+        assertFalse(looksLikeHeading("بسبب"))
+    }
+}

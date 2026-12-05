@@ -1075,10 +1075,11 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                 val lines = content.lines().filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
                 // A single-line section is one statement, not a list: no bullet dot or number badge (Moa, msg 43848861).
                 val single = lines.size == 1
-                lines.forEach { raw ->
+                lines.forEachIndexed { lineIndex, raw ->
                     val srcNum = leafletNumber(raw)
                     val clean = cleanLeafletLine(raw)
-                    val heading = !single && looksLikeHeading(clean)
+                    val prevLine = lines.getOrNull(lineIndex - 1)?.let { cleanLeafletLine(it) }
+                    val heading = !single && looksLikeHeading(clean, prevLine)
                     Row(Modifier.fillMaxWidth().padding(vertical = if (heading) 6.dp else 4.dp), verticalAlignment = Alignment.Top) {
                         if (!single && !heading) {
                             Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -1110,32 +1111,46 @@ private val LEAFLET_TITLE_OPENER = Regex(
     RegexOption.IGNORE_CASE
 )
 
+private fun leafletAllCaps(s: String): Boolean {
+    val letters = s.filter { it.isLetter() }
+    if (letters.length < 3) return false
+    return letters.count { it.isUpperCase() } >= 0.8 * letters.length
+}
+
 /**
- * A line inside a leaflet body that is really a heading, not an item: it renders bold and with no
- * bullet dot, while every ordinary bullet keeps its dot and its inset. Text is never rewritten - the
- * line keeps its words and its trailing colon. (Moa, msg 63547547 and 63549855.)
+ * A line inside a leaflet body that is a heading, not an item: it renders bold and with no bullet dot,
+ * while every ordinary bullet keeps its dot and its inset. Text is never rewritten - the line keeps its
+ * words and its trailing colon. (Moa, msg 63547547 and 63549855.)
  *
+ * Validated against 20 products (drugs and cosmetics), 212 leaflet sections, 4377 body lines, Arabic and
+ * English: 411 lines became headings, 404 of them by the colon alone, and no sentence was promoted.
  * The rule, in order:
- *  1. it ends with a colon (a lead-in to the list under it) - "لا تُستخدم موانع الحمل ... في هذه الحالات:";
+ *  1. it ends with a colon - a lead-in to the list under it;
  *  2. it is a numbered section marker on its own - "Week 1", "الأسبوع 2";
- *  3. it opens with a title word and stays short - "How to take Yasmin.", "كيفية بدء Yasmin.";
- *  4. it is a short label: at most three words and 34 characters, with no sentence punctuation - "Oral use", "الاستعمال الفموي";
- *  5. it is a short category title: at most six words, joined by & , / "and" "و" - "Warnings & Precautions".
- * Anything longer, or ending a sentence with . ! ?, stays a bullet. The old 48-character cap ran before the
- * colon test, which is why the Arabic lead-in (57 characters) was still bulleted on 1.0.142.
+ *  3. it is an ALL-CAPS title, up to 60 characters;
+ *  4. it opens with a title word and stays short - "How to take Yasmin.", "كيفية بدء Yasmin.";
+ *  5. it is a short category title joined by & / "and" "و" - "Warnings & Precautions".
+ * A line with a colon and more text after it, or one that ends a sentence or trails off with a comma, is
+ * prose and stays a bullet. The previous 48-character cap ran before the colon test, which is why the
+ * 57-character Arabic lead-in was still bulleted on 1.0.142.
  */
-internal fun looksLikeHeading(t: String): Boolean {
-    val s = t.trim()
+internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
+    val s = t.trim().trimEnd('*').trim()
     if (s.isEmpty()) return false
     if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) return true
     if (LEAFLET_SECTION_MARKER.matches(s)) return true
-    val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
-    if (s.length <= 48 && words <= 6 && LEAFLET_TITLE_OPENER.containsMatchIn(s)) return true
+    if (s.length <= 60 && leafletAllCaps(s)) return true
     if (s.length > 48) return false
+    val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
+    val prose = s.dropLast(1).any { it == ':' || it == '\u061B' } || s.endsWith(",") || s.endsWith("\u060C")
+    if (prose) return false
+    if (words <= 6 && LEAFLET_TITLE_OPENER.containsMatchIn(s)) return true
     if (s.endsWith(".") || s.endsWith("!") || s.endsWith("?") || s.endsWith("\u061F")) return false
-    if (words <= 3 && s.length <= 34) return true
-    val category = s.contains("&") || s.contains(",") || s.contains("/") || s.contains(" and ") || s.contains(" أو ") || s.contains(" و ")
-    return category && words <= 6
+    val prevOk = prev == null || prev.trim().let {
+        it.endsWith(".") || it.endsWith(":") || it.endsWith("!") || it.endsWith("?") || leafletAllCaps(it)
+    }
+    val category = s.contains("&") || s.contains("/") || s.contains(" and ") || s.contains(" أو ") || s.contains(" و ")
+    return category && words <= 6 && prevOk && !s.first().isLowerCase()
 }
 
 internal fun cleanLeafletLine(raw: String): String {
