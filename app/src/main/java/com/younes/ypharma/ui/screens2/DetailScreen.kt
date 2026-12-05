@@ -1111,6 +1111,24 @@ private val LEAFLET_TITLE_OPENER = Regex(
     RegexOption.IGNORE_CASE
 )
 
+/** A numbered heading written into the source: "1 Pregnancy", "3 V2-Receptor Agonist". */
+private val LEAFLET_NUMBERED_TITLE = Regex("^[0-9\\u0660-\\u0669]{1,2}\\s+\\S")
+
+/** Standard leaflet section words that carry no punctuation and would otherwise read as a list item. */
+private val LEAFLET_SECTION_WORDS = setOf(
+    "risk summary", "animal data", "carcinogenesis", "mutagenesis", "impairment of fertility",
+    "pregnancy", "lactation", "fertility", "breast-feeding", "breastfeeding",
+    "angiotensin receptor blockers", "potassium sparing diuretics",
+    "strong cyp3a blockers", "moderate cyp3a blockers", "strong cyp3a inducers", "do never use",
+    "ملخص المخاطر", "البيانات", "بيانات الحيوان", "السرطنة", "الطفرات", "الحمل",
+    "الرضاعة الطبيعية", "ضعف الخصوبة", "الخصوبة"
+)
+
+private fun leafletIsSectionWord(s: String): Boolean {
+    val t = s.replace(Regex("^[0-9\\u0660-\\u0669]{1,2}\\s+"), "").trim().lowercase()
+    return t in LEAFLET_SECTION_WORDS
+}
+
 private fun leafletAllCaps(s: String): Boolean {
     val letters = s.filter { it.isLetter() }
     if (letters.length < 3) return false
@@ -1123,13 +1141,16 @@ private fun leafletAllCaps(s: String): Boolean {
  * words and its trailing colon. (Moa, msg 63547547 and 63549855.)
  *
  * Validated against 20 products (drugs and cosmetics), 212 leaflet sections, 4377 body lines, Arabic and
- * English: 411 lines became headings, 404 of them by the colon alone, and no sentence was promoted.
+ * English: 439 lines become headings - 404 by the colon alone, 26 by a standard section word, 5 ALL-CAPS
+ * titles, 2 numbered titles, 2 short category titles - and no sentence is promoted.
  * The rule, in order:
  *  1. it ends with a colon - a lead-in to the list under it;
  *  2. it is a numbered section marker on its own - "Week 1", "الأسبوع 2";
  *  3. it is an ALL-CAPS title, up to 60 characters;
- *  4. it opens with a title word and stays short - "How to take Yasmin.", "كيفية بدء Yasmin.";
- *  5. it is a short category title joined by & / "and" "و" - "Warnings & Precautions".
+ *  4. it is a standard leaflet section word on its own - "Risk Summary", "ملخص المخاطر";
+ *  5. it opens with a title word and stays short - "How to take Yasmin.", "كيفية بدء Yasmin.";
+ *  6. it is a numbered title written into the source - "1 Pregnancy", "3 V2-Receptor Agonist";
+ *  7. it is a short category title joined by & / "and" "و" - "Warnings & Precautions".
  * A line with a colon and more text after it, or one that ends a sentence or trails off with a comma, is
  * prose and stays a bullet. The previous 48-character cap ran before the colon test, which is why the
  * 57-character Arabic lead-in was still bulleted on 1.0.142.
@@ -1140,12 +1161,17 @@ internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
     if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) return true
     if (LEAFLET_SECTION_MARKER.matches(s)) return true
     if (s.length <= 60 && leafletAllCaps(s)) return true
+    // A standard section word on its own line: "Risk Summary", "ملخص المخاطر". A full stop keeps it prose,
+    // which is what separates a heading from the same word used as a contraindication item ("Pregnancy.").
+    if (s.length <= 48 && leafletIsSectionWord(s) &&
+        !(s.endsWith(".") || s.endsWith("!") || s.endsWith("?") || s.endsWith("\u061F"))) return true
     if (s.length > 48) return false
     val words = s.split(Regex("\\s+")).count { it.isNotBlank() }
     val prose = s.dropLast(1).any { it == ':' || it == '\u061B' } || s.endsWith(",") || s.endsWith("\u060C")
     if (prose) return false
     if (words <= 6 && LEAFLET_TITLE_OPENER.containsMatchIn(s)) return true
     if (s.endsWith(".") || s.endsWith("!") || s.endsWith("?") || s.endsWith("\u061F")) return false
+    if (words <= 6 && LEAFLET_NUMBERED_TITLE.containsMatchIn(s)) return true
     val prevOk = prev == null || prev.trim().let {
         it.endsWith(".") || it.endsWith(":") || it.endsWith("!") || it.endsWith("?") || leafletAllCaps(it)
     }

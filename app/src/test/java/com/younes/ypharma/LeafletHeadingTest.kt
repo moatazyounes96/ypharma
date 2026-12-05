@@ -46,6 +46,25 @@ class LeafletHeadingTest {
         assertTrue(looksLikeHeading("MECHANISM OF ACTION / PHARMACODYNAMICS."))
     }
 
+    @Test fun standardSectionWordsAreHeadings() {
+        assertTrue(looksLikeHeading("Risk Summary"))
+        assertTrue(looksLikeHeading("Impairment of fertility"))
+        assertTrue(looksLikeHeading("ملخص المخاطر"))
+        assertTrue(looksLikeHeading("الرضاعة الطبيعية"))
+    }
+
+    @Test fun numberedTitlesAreHeadings() {
+        assertTrue(looksLikeHeading("1 Pregnancy"))
+        assertTrue(looksLikeHeading("2 Lactation"))
+        assertTrue(looksLikeHeading("3 V2-Receptor Agonist"))
+        assertTrue(looksLikeHeading("2 الرضاعة"))
+    }
+
+    @Test fun aSectionWordWithAFullStopIsAContraindicationItem() {
+        assertFalse(looksLikeHeading("Pregnancy."))
+        assertFalse(looksLikeHeading("الحمل."))
+    }
+
     @Test fun listItemsAndWrappedFragmentsStayBullets() {
         assertFalse(looksLikeHeading("cardiogenic shock"))
         assertFalse(looksLikeHeading("hypotension"))
