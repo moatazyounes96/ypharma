@@ -5058,6 +5058,11 @@ def _b140_open_sheet(prefix, row_pat, res):
                           tries=40, gap=2.0)
     log('  sheet %s settled after %d polls' % (prefix, waited))
     step(prefix + '_loaded')
+    # The button sits under the offers, off screen on a sheet with rows; scroll it into the dump first.
+    for _ in range(5):
+        if find(r'^(Update price|تحديث السعر)$'):
+            break
+        swipe_up(0.45); time.sleep(1.2)
     if _tap_text(r'^(Update price|تحديث السعر)$', prefix + '_update', wait=1):
         shot(prefix + '_updating')
         wait_for(r'Chefaa|شفا|Warehouse|المخازن', tries=40, gap=2.0)
