@@ -1176,7 +1176,7 @@ private fun leafletAllCaps(s: String): Boolean {
  * Validated against 153 products (119 medicines, 34 cosmetics), 2038 leaflet sections, 49,086 body lines,
  * Arabic and English: 5,424 lines become headings - 5,211 by the colon alone, 120 by a standard section
  * word, 42 by a title opener, 28 short category titles, 16 numbered titles, 7 ALL-CAPS titles. About 6 of
- * the 5,418 are judged wrong (0.1%), all of them table labels rather than prose. The rule still misses
+ * the 5,424 are judged wrong (0.1%), all of them table labels rather than prose. The rule still misses
  * roughly 730 genuine headings that carry no colon and no section word - indication names, drug names as
  * interaction headings, organ-class labels - because in plain text those have the shape of list items.
  * The rule, in order:
