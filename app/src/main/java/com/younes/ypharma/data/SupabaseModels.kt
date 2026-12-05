@@ -236,9 +236,9 @@ data class PackageDetail(
         ).joinToString("\n").ifBlank { null }
         val regLinesAr = listOfNotNull(
             registrationDisplay(true)?.let { "رقم التسجيل: $it" },
-            registrationType?.let { "نوع التسجيل: $it" },
+            registrationType?.let { "نوع التسجيل: ${CatalogLocalize.registrationType(it, true)}" },
             marketingType?.let { "التسويق: $it" },
-            licenseStatus?.let { "الترخيص: $it" },
+            licenseStatus?.let { "الترخيص: ${CatalogLocalize.licenseStatus(it, true)}" },
             pricingStatus?.let { "التسعير: $it" }
         ).joinToString("\n").ifBlank { null }
         addIfPresent("eda_registration", "EDA Registration", "التسجيل بهيئة الدواء", regLinesEn, regLinesAr)

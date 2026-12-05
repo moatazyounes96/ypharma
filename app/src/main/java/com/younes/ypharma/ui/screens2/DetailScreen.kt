@@ -584,7 +584,11 @@ fun DetailScreen(
                                         Text(if (ar) "المصنع" else "Manufacturer", style = st(11f, FontWeight.Normal, DC.Muted))
                                         Text(f.manufacturer, style = st(15f, FontWeight.Bold, DC.Ink, 0f, 19f))
                                         if (!f.origin.isNullOrBlank()) Box(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(DC.MintTint).padding(horizontal = 10.dp, vertical = 1.dp)) {
-                                            Text(f.origin, style = st(12f, FontWeight.Bold, DC.MintDark).copy(textDirection = TextDirection.Ltr))
+                                            // Catalog value ("Imported", "Local"...), Arabic on the Arabic page.
+                                            Text(
+                                                com.younes.ypharma.data.CatalogLocalize.registrationType(f.origin, ar) ?: f.origin,
+                                                style = st(12f, FontWeight.Bold, DC.MintDark).copy(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
+                                            )
                                         }
                                     }
                                     // Logo on the opposite side from before, no frame, no tile background, filling its slot.
@@ -613,7 +617,11 @@ fun DetailScreen(
                                     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(DC.MintTint).padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         YpIcon(YpIcons.Check, null, DC.MintDark, size = 14.dp)
-                                        Text(f.license, style = st(13f, FontWeight.Bold, DC.MintDark))
+                                        // Catalog value ("Valid"...), Arabic on the Arabic page.
+                                        Text(
+                                            com.younes.ypharma.data.CatalogLocalize.licenseStatus(f.license, ar) ?: f.license,
+                                            style = st(13f, FontWeight.Bold, DC.MintDark)
+                                        )
                                     }
                                 }
                             }

@@ -291,7 +291,7 @@ object CloudCatalogRepository {
                 sourceDb = h.entry.sourceDb
             )
         }
-        val rows = withPriceFinal(SearchDedupe.group(withShortForms(stubs)))
+        val rows = withPriceFinal(SearchDedupe.group(withStrengths(withShortForms(stubs))))
         val nearKeys = hits.filter { it.near }.map { "${it.entry.category}-${it.entry.rowNo}" }.toSet()
         if (nearKeys.isNotEmpty()) rows.forEach { r -> if ("${r.category}-${r.rowNo}" in nearKeys) r.nearMatch = true }
         Resource.Success(rows)
@@ -372,6 +372,43 @@ object CloudCatalogRepository {
                     ingredientEn = p.ingEn, ingredientAr = p.ingAr,
                     tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"])
             } ?: r.copy(price = extractOfficialPrice(r.price))
+        }
+    }
+
+    /**
+     * Strength text for rows that came from the phone's own index. NameIndex carries names and active
+     * ingredients only, so searchLocal's rows have s_en/s_ar empty and the card's strength chip never
+     * draws (Moa, msg 63209990) - and SearchDedupe then treats different strengths as equal, so a whole
+     * family collapses into one card. One batched live read per shard and category, the same shape as
+     * withShortForms, so the chip is filled from the catalog instead of frozen into the index.
+     */
+    private suspend fun withStrengths(rows: List<SearchIdxRow>): List<SearchIdxRow> = withContext(Dispatchers.IO) {
+        if (rows.isEmpty()) return@withContext rows
+        val found = HashMap<String, Pair<String?, String?>>()
+        rows.groupBy { it.sourceDb to it.category }.map { (k, list) ->
+            async {
+                try {
+                    val ep = if (k.first == db1.id || singleProject) db1 else db2
+                    val ids = list.joinToString(",") { it.rowNo.toString() }
+                    val req = newRequestBuilder(ep, "search_idx?category=eq.${encodeCategory(k.second)}&row_no=in.($ids)&select=row_no,s_en,s_ar").get().build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val arr = org.json.JSONArray(resp.body?.string().orEmpty())
+                            for (i in 0 until arr.length()) {
+                                val o = arr.getJSONObject(i)
+                                val en = o.optString("s_en").takeIf { it.isNotBlank() && it != "null" }
+                                val ar = o.optString("s_ar").takeIf { it.isNotBlank() && it != "null" }
+                                synchronized(found) { found["${k.first}-${k.second}-${o.optLong("row_no")}"] = en to ar }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+        }.forEach { it.await() }
+        rows.map { r ->
+            found["${r.sourceDb}-${r.category}-${r.rowNo}"]?.let { (en, ar) ->
+                r.copy(sEn = en ?: r.sEn, sAr = ar ?: r.sAr)
+            } ?: r
         }
     }
 
