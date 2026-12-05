@@ -274,17 +274,26 @@ fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, c
     )
 }
 
-enum class YpChipKind(val bg: Color, val fg: Color) {
-    Rx(YpColor.MintTint, YpColor.MintText),
-    Otc(YpColor.InfoTint, YpColor.Info),
-    Absolute(YpColor.DangerTint, YpColor.Danger),
-    Precaution(YpColor.WarningTint, YpColor.Warning),
-    Equivalent(YpColor.MintTint, YpColor.MintText),
-    Major(YpColor.DangerTint, YpColor.Danger),
-    Moderate(YpColor.WarningTint, YpColor.Warning),
-    NoneListed(YpColor.MintTint, YpColor.MintDark),
-    Neutral(YpColor.Bg, YpColor.TextMuted),
-    Verified(YpColor.MintTint, YpColor.MintText),
+enum class YpChipKind {
+    Rx, Otc, Absolute, Precaution, Equivalent, Major, Moderate, NoneListed, Neutral, Verified;
+
+    val bg: Color
+        get() = when (this) {
+            Rx, Equivalent, NoneListed, Verified -> YpColor.MintTint
+            Otc -> YpColor.InfoTint
+            Absolute, Major -> YpColor.DangerTint
+            Precaution, Moderate -> YpColor.WarningTint
+            Neutral -> YpColor.Bg
+        }
+
+    val fg: Color
+        get() = when (this) {
+            Rx, Equivalent, NoneListed, Verified -> YpColor.MintText
+            Otc -> YpColor.Info
+            Absolute, Major -> YpColor.Danger
+            Precaution, Moderate -> YpColor.Warning
+            Neutral -> YpColor.TextMuted
+        }
 }
 
 /** Chip: r8, padding 3x8 small, 11px 700 (spec 3). */
@@ -298,11 +307,24 @@ fun YpChip(text: String, kind: YpChipKind, modifier: Modifier = Modifier) {
 }
 
 /** ToolCard (home): min-h64 r14 pad 10/12, icon tile 36x36 r10, EN 14/600 + AR Cairo 12 muted. */
-enum class ToolTint(val bg: Color, val fg: Color) {
-    Green(YpColor.MintTint, YpColor.MintText),
-    Amber(YpColor.WarningTint, YpColor.Warning),
-    Red(YpColor.DangerTint, YpColor.Danger),
-    Blue(YpColor.InfoTint, YpColor.Info),
+enum class ToolTint {
+    Green, Amber, Red, Blue;
+
+    val bg: Color
+        get() = when (this) {
+            Green -> YpColor.MintTint
+            Amber -> YpColor.WarningTint
+            Red -> YpColor.DangerTint
+            Blue -> YpColor.InfoTint
+        }
+
+    val fg: Color
+        get() = when (this) {
+            Green -> YpColor.MintText
+            Amber -> YpColor.Warning
+            Red -> YpColor.Danger
+            Blue -> YpColor.Info
+        }
 }
 
 @Composable

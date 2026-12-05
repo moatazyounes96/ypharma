@@ -81,6 +81,11 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
                 }
             }
             Spacer(modifier = Modifier.height(YpSpace.S12))
+            if (loading) {
+                Box(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = YpColor.Mint, strokeWidth = 2.5.dp)
+                }
+            }
             if (!loading && shown.isEmpty()) {
                 Text(if (arabic) "لا توجد نتائج" else "No results", style = YpType.Secondary.copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }

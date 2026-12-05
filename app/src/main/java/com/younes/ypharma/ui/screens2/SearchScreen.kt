@@ -65,7 +65,7 @@ fun SearchScreen(
 ) {
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
-    var isArabicView by remember { mutableStateOf(arabic) }
+    var isArabicView by remember(arabic) { mutableStateOf(arabic) }
     var text by remember { mutableStateOf(initialQuery) }
     var selectedFilter by remember { mutableStateOf("All") }
     var selectedCategory by remember { mutableStateOf<String?>(initialCategory) }
@@ -136,6 +136,7 @@ fun SearchScreen(
                 .background(if (theme.isDark) theme.bgSurface else YpColor.NavyFill)
                 .padding(horizontal = YpSpace.ScreenPadding, vertical = 10.dp)
         ) {
+            var picked by remember { mutableStateOf("") }
             // SEARCH INPUT FIELD (Clean search field without barcode scanner)
             Row(
                 Modifier
@@ -164,7 +165,7 @@ fun SearchScreen(
                         else YpType.BodyStrong.copy(color = theme.textMain),
                         cursorBrush = SolidColor(theme.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { doSearch() }),
+                        keyboardActions = KeyboardActions(onSearch = { picked = text; doSearch() }),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -183,7 +184,6 @@ fun SearchScreen(
             }
 
             // Instant suggestions from the encrypted on-device name list
-            var picked by remember { mutableStateOf("") }
             val suggestions = remember(text, isArabicView) { if (text.isBlank() || text == picked) emptyList() else com.younes.ypharma.data.NameIndex.ranked(text, 6) }
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
@@ -350,7 +350,7 @@ fun SearchScreen(
                                     if (isArabicView) "الإبلاغ عن الخطأ" else "Report error",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = YpColor.NavyFill
+                                    color = theme.accent
                                 )
                             }
                         }
@@ -368,10 +368,16 @@ fun SearchScreen(
                         // 1061 (owner report 51947106): category browsing ordered by row_no showed the same
                         // first items forever. Float items he recently viewed in this category to the top;
                         // the sort is stable, so catalog order is preserved for everything else.
-                        val recentKeys = com.younes.ypharma.Recents.recents
+                        // Per-category recents (owner, msg 60902505): a category opened with an empty search
+                        // leads with the drugs he opened in THAT category, newest first. Device-local only;
+                        // everything else keeps catalog order, so a first-run list is the plain default list.
+                        val recentOrder = com.younes.ypharma.Recents.recents
                             .filter { it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
-                            .map { it.subtitle to it.entityId }.toSet()
-                        val hits = if (selectedCategory != null) state.data.sortedByDescending { (it.category to it.rowNo) in recentKeys } else state.data
+                            .filter { hit -> selectedCategory != null && hit.subtitle.equals(selectedCategory, true) }
+                            .mapIndexed { i, hit -> hit.entityId to i }.toMap()
+                        val hits = if (recentOrder.isNotEmpty())
+                            state.data.sortedBy { recentOrder[it.rowNo] ?: Int.MAX_VALUE }
+                        else state.data
                         if (hits.isEmpty()) {
                             // Online-only catalog: there is no on-device database any more, so an
                             // empty result is simply "nothing matched" - never a missing-file state.

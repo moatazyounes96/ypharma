@@ -110,7 +110,7 @@ fun ProfileScreen(
     var deleteFor by remember { mutableStateOf<CommunityPost?>(null) }
     var deleteMsg by remember { mutableStateOf<String?>(null) }
     val delScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
+    LaunchedEffect(email, arabic) {
         if (isGuest) {
             myPostsLoaded = true
             savedLoaded = true

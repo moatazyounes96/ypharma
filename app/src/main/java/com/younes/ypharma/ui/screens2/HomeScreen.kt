@@ -24,6 +24,9 @@ import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Redesigned Home Screen
@@ -46,17 +49,17 @@ fun HomeScreen(
     onSelectTab: (String) -> Unit = {},
     onCycleLanguage: () -> Unit = {}
 ) {
-    val scope = rememberCoroutineScope()
     var categories by remember { mutableStateOf(CloudCatalogRepository.knownCategories) }
 
-    // Fetch live counts on load
+    // Fetch live counts in parallel on load
     LaunchedEffect(Unit) {
-        scope.launch {
-            val updated = categories.map { cat ->
-                val count = CloudCatalogRepository.fetchCategoryCount(cat.id)
-                cat.copy(count = count)
-            }
-            categories = updated
+        categories = coroutineScope {
+            categories.map { cat ->
+                async {
+                    val count = CloudCatalogRepository.fetchCategoryCount(cat.id)
+                    cat.copy(count = count)
+                }
+            }.awaitAll()
         }
     }
 

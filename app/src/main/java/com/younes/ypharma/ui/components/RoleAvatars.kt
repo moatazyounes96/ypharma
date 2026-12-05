@@ -128,6 +128,12 @@ object MyAvatarState {
     val bmp: android.graphics.Bitmap? get() = bmpState.value
 
     @Synchronized
+    fun invalidate() {
+        started = false
+        bmpState.value = null
+    }
+
+    @Synchronized
     fun ensureLoaded() {
         if (started) return
         started = true

@@ -49,7 +49,7 @@ fun TodayDosesScreen(
     var selectedProfileId by remember { mutableStateOf(1L) }
 
     // Calculate day start and day end for selectedDayOffset
-    val (startEpoch, endEpoch, dayLabel) = remember(selectedDayOffset) {
+    val (startEpoch, endEpoch, dayLabel) = remember(selectedDayOffset, arabic) {
         val cal = Calendar.getInstance()
         cal.add(Calendar.DAY_OF_YEAR, selectedDayOffset)
         cal.set(Calendar.HOUR_OF_DAY, 0)

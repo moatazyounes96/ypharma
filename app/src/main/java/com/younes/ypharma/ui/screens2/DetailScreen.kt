@@ -359,8 +359,8 @@ fun DetailScreen(
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
             // 1051: a product opened from anywhere (search, alternatives, interactions, saved) goes into Home's recent list.
-            LaunchedEffect(detailPkgName) {
-                if (!detailPkgName.isNullOrBlank()) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, ""))
+            LaunchedEffect(detailPkgName, pkg?.tradeNameAr) {
+                if (!detailPkgName.isNullOrBlank()) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, "", pkg?.tradeNameAr))
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 
@@ -382,8 +382,8 @@ fun DetailScreen(
                         contentAlignment = Alignment.Center) {
                         Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
                     }
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable {
-                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: "", category, "")
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank()) {
+                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: return@clickable, category, "", pkg?.tradeNameAr)
                         com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
                     }, contentAlignment = Alignment.Center) {
                         val isSavedNow = com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }

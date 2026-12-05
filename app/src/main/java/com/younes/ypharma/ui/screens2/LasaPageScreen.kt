@@ -84,6 +84,11 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                     style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(fontWeight = FontWeight.W600, color = YpColor.MintDark))
             }
             Spacer(Modifier.height(YpSpace.S12))
+            if (loading) {
+                Box(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = YpColor.Mint, strokeWidth = 2.5.dp)
+                }
+            }
             if (query.trim().length >= 3 && !loading && results.isEmpty()) {
                 Text(if (arabic) "لا توجد أسماء مشابهة بمواد فعالة مختلفة" else "No similar names with a different active ingredient", style = YpType.Secondary.copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }

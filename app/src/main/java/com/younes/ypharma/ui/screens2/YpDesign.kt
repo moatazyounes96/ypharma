@@ -62,8 +62,11 @@ fun YpNote(text: String, color: Color = YpColor.TextMuted) {
 
 @Composable
 private fun ypFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = YpColor.Text,
+    unfocusedTextColor = YpColor.Text,
+    cursorColor = YpColor.Mint,
     unfocusedBorderColor = YpColor.BorderOutline,
-    focusedBorderColor = YpColor.MintDark
+    focusedBorderColor = YpColor.Mint
 )
 
 @Composable

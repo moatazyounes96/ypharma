@@ -157,6 +157,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                     androidx.compose.foundation.text.BasicTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = theme.textMain),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.accent),
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             if (query.isEmpty()) Text(if (arabic) "ابحث في المحادثات..." else "Search chats...", fontSize = 13.sp, color = theme.textMuted)
@@ -379,7 +380,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                 }
             }
             Row(
-                Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(theme.bgSurface).imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -397,6 +398,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                             }
                         },
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = theme.textMain),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(theme.accent),
                         maxLines = 4,
                         decorationBox = { inner ->
                             if (text.isEmpty()) Text(if (arabic) "اكتب رسالتك..." else "Write a message...", fontSize = 13.sp, color = theme.textMuted)
@@ -418,7 +420,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    YpGlyph(YpIcons.ArrowRight, 19.dp, Color(0xFF06281F))
+                    YpGlyph(if (arabic) YpIcons.ArrowLeft else YpIcons.ArrowRight, 19.dp, Color(0xFF06281F))
                 }
             }
         }

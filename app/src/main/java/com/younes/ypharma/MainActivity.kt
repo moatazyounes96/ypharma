@@ -43,6 +43,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
@@ -61,14 +63,27 @@ class MainActivity : ComponentActivity() {
         setContent { AppRoot() }
     }
 
+    override fun onDestroy() {
+        networkCallback?.let { cb ->
+            try {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                cm.unregisterNetworkCallback(cb)
+            } catch (_: Exception) { }
+            networkCallback = null
+        }
+        super.onDestroy()
+    }
+
     private fun registerNetworkFlush() {
         try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) {
                     ErrorReporter.flushPending(applicationContext)
                 }
-            })
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
         } catch (_: Exception) { }
     }
 
@@ -172,9 +187,10 @@ fun AppNav(lang: AppLanguage) {
         }
     }
 
-    // Report this device and app version to the users project once per app start (feeds the panel user file).
-    LaunchedEffect(Unit) {
-        if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+    // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
+    val signedInId = com.younes.ypharma.data.AuthStore.signedInId
+    LaunchedEffect(signedInId, lang) {
+        if (signedInId != null) {
             try {
                 com.younes.ypharma.data.CommunityApi.reportDevice(
                     android.os.Build.MODEL ?: "",
@@ -242,7 +258,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenQuery = { q -> nav.navigate("search?q=${Uri.encode(q)}") },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenSearch = { nav.navigate("search?q=") },
-                        onSelectCategory = { cat -> nav.navigate("search?category=$cat") },
+                        onSelectCategory = { cat -> nav.navigate("search?category=${Uri.encode(cat)}") },
                         onTool = { tool ->
                             when (tool) {
                                 "dose" -> nav.navigate("dose_calc") { launchSingleTop = true }
@@ -412,7 +428,7 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
-                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/$authorId") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
                         onOpenDrugDetail = { drugCode ->
                             nav.navigate("search/$drugCode")
                         },
@@ -466,8 +482,8 @@ fun AppNav(lang: AppLanguage) {
                         onOpenTarget = { kind, target ->
                             // Moa: a notification opens the post or screen it belongs to.
                             when {
-                                kind == "post" && target.isNotBlank() -> nav.navigate("post/$target")
-                                kind == "user" && target.isNotBlank() -> nav.navigate("user_profile/$target")
+                                kind == "post" && target.isNotBlank() -> nav.navigate("post/${Uri.encode(target)}")
+                                kind == "user" && target.isNotBlank() -> nav.navigate("user_profile/${Uri.encode(target)}")
                                 kind == "profile" -> nav.navigate("profile")
                                 kind == "settings" -> nav.navigate("more")
                                 kind == "verification" -> nav.navigate("verification")
@@ -483,8 +499,8 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
-                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/$authorId") },
-                        onOpenDrugDetail = { drugCode -> nav.navigate("search/$drugCode") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
+                        onOpenDrugDetail = { drugCode -> nav.navigate("search/${Uri.encode(drugCode)}") },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -582,10 +598,10 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
-                        onOpenHit = { hit -> nav.navigate("detail/${hit.subtitle.ifBlank { "drugs" }}/${hit.entityId}") },
+                        onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -608,10 +624,10 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
-                        onOpenHit = { hit -> nav.navigate("detail/${hit.subtitle.ifBlank { "drugs" }}/${hit.entityId}") },
+                        onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
