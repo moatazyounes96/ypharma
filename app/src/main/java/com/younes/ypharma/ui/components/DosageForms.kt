@@ -26,6 +26,7 @@ enum class FormKind(val en: String, val ar: String, val icon: ImageVector) {
     POWDER("Powder", "بودرة", YpIcons.FormPowder),
     PATCH("Patch", "لصقة", YpIcons.FormPatch),
     SPRAY("Spray", "بخاخ رذاذ", YpIcons.FormSpray),
+    AEROSOL("Aerosol", "بخاخ ضاغط", YpIcons.FormAerosol),
     LIQUID("Liquid", "سائل", YpIcons.FormSolution),
     OIL("Oil", "زيت", YpIcons.Drops),
     SERUM("Serum", "سيروم", YpIcons.Drops),
@@ -63,7 +64,8 @@ object DosageForms {
         Regex("inhal|nasal spray|oral spray|mouth spray|oromucosal|metered|nebul|بخاخ|استنشاق", RegexOption.IGNORE_CASE) to FormKind.INHALER,
         Regex("solution|\\bsol\\b|محلول", RegexOption.IGNORE_CASE) to FormKind.SOLUTION,
         Regex("supp|pessar|ovule|enema|لبوس|تحاميل|تحميلة", RegexOption.IGNORE_CASE) to FormKind.SUPPOSITORY,
-        Regex("spray|aerosol|mist|رذاذ", RegexOption.IGNORE_CASE) to FormKind.SPRAY,
+        Regex("aerosol|areosol|إيروسول|ايروسول|ضاغط", RegexOption.IGNORE_CASE) to FormKind.AEROSOL,
+        Regex("spray|mist|رذاذ", RegexOption.IGNORE_CASE) to FormKind.SPRAY,
         Regex("oint|مرهم", RegexOption.IGNORE_CASE) to FormKind.OINTMENT,
         Regex("cream|كريم", RegexOption.IGNORE_CASE) to FormKind.CREAM,
         Regex("\\bgel\\b|emulgel|jelly|جل", RegexOption.IGNORE_CASE) to FormKind.GEL,
@@ -172,7 +174,7 @@ object FormStyles {
         FormKind.DROPS, FormKind.SERUM, FormKind.DEVICE -> style(k.icon, 0x2F6FEB)
         FormKind.AMPOULE, FormKind.INJECTION, FormKind.BIOLOGICAL -> style(k.icon, 0x6D4AE8)
         FormKind.OINTMENT, FormKind.CREAM, FormKind.GEL, FormKind.LOTION, FormKind.EMULSION, FormKind.WASH, FormKind.FOAM, FormKind.PASTE, FormKind.BALM -> style(k.icon, 0xE5532D)
-        FormKind.INHALER, FormKind.SPRAY -> style(k.icon, 0xA21CAF)
+        FormKind.INHALER, FormKind.SPRAY, FormKind.AEROSOL -> style(k.icon, 0xA21CAF)
         FormKind.SUPPOSITORY -> style(k.icon, 0xDB2777)
         FormKind.POWDER, FormKind.SACHET, FormKind.TEA -> style(k.icon, 0x5F8A00)
         FormKind.PATCH, FormKind.WIPES, FormKind.PEST -> style(k.icon, 0x475569)

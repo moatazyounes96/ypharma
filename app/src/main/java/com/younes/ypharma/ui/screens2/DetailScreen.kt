@@ -471,12 +471,15 @@ fun DetailScreen(
                     }
 
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
-                    if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar)
+                    // The shop rows load for every product; the card shows the shop's own photo when one exists,
+                    // so an antiseptic reads as the product it is and the form icon stays only where no shop has one.
+                    var pharm by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
+                    val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
+                    if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar, shopPhoto)
 
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
                     var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
-                    var pharm by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     var live by remember(rowNo) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
                     var liveLoading by remember(rowNo) { mutableStateOf(false) }
                     var liveFailed by remember(rowNo) { mutableStateOf(false) }
@@ -643,7 +646,13 @@ fun DetailScreen(
  * shows none. Rows that have no data are omitted.
  */
 @Composable
-private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
+private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, imageUrl: String? = null) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val photo by produceState<android.graphics.Bitmap?>(null, imageUrl) {
+        value = if (imageUrl == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.CompanyLogoStore.forUrl(ctx, imageUrl)
+        }
+    }
     val rows = ingredientRows(p, ar)
     val packText = packLineText(p, ar)
     Box(Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()) {
@@ -658,7 +667,9 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean) {
         // ---- capsule tile + one-line name + subtitle ----
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val fsTile = com.younes.ypharma.ui.components.FormStyles.forText(f.form)
-            IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
+            com.younes.ypharma.ui.components.ProductImageTile(bitmap = photo, size = 52.dp, corner = 18.dp, tileColor = fsTile.tint) {
+                IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
@@ -1226,6 +1237,22 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         return (if (ar) "العبوة: " else "Pack: ") + n + " " + unit
     }
     fun dataSt(txt: String, base: TextStyle): TextStyle = if (txt.any { it in '\u0600'..'\u06FF' }) base.copy(fontFamily = YpFont.Cairo) else base
+    /** A shop row is a dated snapshot: the price carries the day it was read, so nobody reads it as today's. */
+    fun readDate(iso: String?): String {
+        if (iso.isNullOrBlank()) return ""
+        return try {
+            val d = java.time.OffsetDateTime.parse(iso)
+            val months = if (ar) listOf("يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر")
+                         else listOf("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
+            val mi = d.monthValue - 1
+            if (mi !in 0..11) iso.take(10) else "" + d.dayOfMonth + " " + months[mi] + " " + d.year
+        } catch (_: Exception) { iso.take(10) }
+    }
+    fun shopName(src: String): String = when {
+        src.equals("seif", true) -> if (ar) "سيف" else "Seif Online"
+        src.equals("lotus", true) -> if (ar) "لوتس" else "Lotus Pharmacy"
+        else -> src.replaceFirstChar { it.uppercase() }
+    }
     fun dateKey(d: String): Int {
         val m = Regex("^(\\d{1,2})-(\\d{1,2})$").find(d.trim()) ?: return 0
         val cal = java.util.Calendar.getInstance(); val today = (cal.get(java.util.Calendar.MONTH) + 1) * 100 + cal.get(java.util.Calendar.DAY_OF_MONTH)
@@ -1243,6 +1270,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             Text(if (ar) "شفا" else "Chefaa", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
             if (live?.fetchedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
         }
+        val chefaaRows = rows.filter { it.source.equals("chefaa", true) }
         val chl = live?.chefaa
         if (chl != null && chl.isNotEmpty()) {
             chl.take(4).forEach { c ->
@@ -1258,8 +1286,8 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
             }
-        } else if (rows.isNotEmpty()) {
-            rows.forEach { r ->
+        } else if (chefaaRows.isNotEmpty()) {
+            chefaaRows.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
@@ -1274,6 +1302,28 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         } else if (!loading) {
             if (live?.chefaaState == "unchecked") Text(if (ar) "لم تُفحص أسعار شفا بعد. اضغط تحديث السعر." else "Chefaa was not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             else Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+        }
+
+        // ---- other shops: a price read on a day, never presented as today's price ----
+        val shopRows = rows.filter { !it.source.equals("chefaa", true) }
+        if (shopRows.isNotEmpty()) {
+            Text(if (ar) "صيدليات (سعر بتاريخه)" else "Shops (price as read)", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
+            Text(if (ar) "سعر قُرئ في اليوم المكتوب، وليس سعراً حياً." else "A price read on the day shown, not a live price.",
+                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+            shopRows.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(shopName(r.source), style = st(14f, FontWeight.Bold, DC.Ink))
+                        val rd = readDate(r.checkedAt)
+                        if (rd.isNotBlank()) Text((if (ar) "قُرئ: " else "Read: ") + rd, style = st(11f, FontWeight.Normal, DC.Muted))
+                        r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                            modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                    }
+                    if (r.price != null) Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                    else Text(if (ar) "غير متاح" else "Sold out", style = st(12f, FontWeight.SemiBold, DC.Muted))
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+            }
         }
 
         // ---- warehouse offers (DrugEye guest search) ----

@@ -463,6 +463,8 @@ object CloudCatalogRepository {
                 httpClient.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string().orEmpty()
+                        // Keep the record on the device, so this product opens again with no network.
+                        DeviceCache.putDetail(category, rowNo, body)
                         val items = json.decodeFromString<List<PackageDetail>>(body)
                         val item = items.firstOrNull()
                         if (item != null) {
@@ -494,6 +496,13 @@ object CloudCatalogRepository {
                         return@withContext fetchPackageDetail(category, target, null, redirected = true)
                     }
                 } catch (e: Exception) { /* try next shard */ }
+            }
+        }
+
+        // Nothing came back from any shard: a record downloaded earlier still opens, from the device.
+        DeviceCache.getDetail(category, rowNo)?.let { cached ->
+            runCatching { json.decodeFromString<List<PackageDetail>>(cached).firstOrNull() }.getOrNull()?.let { item ->
+                return@withContext Resource.Success(withPriceFinalDetail(withLeaflet(item)))
             }
         }
 

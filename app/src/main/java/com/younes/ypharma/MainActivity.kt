@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         NotificationHelper.createNotificationChannels(this)
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
+        com.younes.ypharma.data.DeviceCache.init(applicationContext)
         ErrorReporter.installCrashCapture(applicationContext)
         ErrorReporter.flushPending(applicationContext)
         registerNetworkFlush()
