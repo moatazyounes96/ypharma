@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +67,12 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
     var isArabicView by remember(arabic) { mutableStateOf(arabic) }
-    var text by remember { mutableStateOf(initialQuery) }
-    var selectedFilter by remember { mutableStateOf("All") }
-    var selectedCategory by remember { mutableStateOf<String?>(initialCategory) }
+    // The query, the filter and the category survive a trip into a drug page and back.
+    // With plain remember, coming back from a detail reset the screen to "All", so the
+    // category list he was browsing (and its recent-first order) was thrown away every time.
+    var text by rememberSaveable { mutableStateOf(initialQuery) }
+    var selectedFilter by rememberSaveable { mutableStateOf("All") }
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
     var searchState by remember { mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Success(emptyList())) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
