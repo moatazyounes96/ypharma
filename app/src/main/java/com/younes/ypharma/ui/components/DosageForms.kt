@@ -95,8 +95,10 @@ object DosageForms {
 
     /**
      * The form kind for a product, not just for its form text. A biocide or pesticide that goes out as a
-     * spray is a spray can (علبة رش) whatever its form text says; "Inhalation" on an insecticide used to
-     * route to the asthma inhaler. Medicines keep their own glyph: Moa's direction, 2026-12-05.
+     * spray draws the trigger-spray bottle (علبة رش) - the glyph Moa circled on the biocide card - whatever
+     * its form text says; "Inhalation" on an insecticide used to route to the asthma inhaler. The list row
+     * and the detail resolve through this one function, so the card and the Drug details screen cannot
+     * draw different glyphs. Medicines keep their own glyph: Moa's direction, 2026-12-05.
      */
     fun kindFor(form: String?, category: String?): FormKind? {
         val k = kindOf(form)
@@ -105,7 +107,7 @@ object DosageForms {
         val sprayish = k == FormKind.INHALER || k == FormKind.SPRAY || k == FormKind.AEROSOL ||
             Regex("inhal|aerosol|areosol|spray|mist|nebuli|بخاخ|استنشاق|رذاذ|ضاغط", RegexOption.IGNORE_CASE)
                 .containsMatchIn(form.orEmpty())
-        return if (biocide && sprayish) FormKind.AEROSOL else k
+        return if (biocide && sprayish) FormKind.SPRAY else k
     }
 
     private val tokens: List<Pair<Regex, String>> = listOf(
