@@ -1462,14 +1462,20 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         }
 
         // ---- Chefaa (pharmacy): Moa's rule (Telegram 64563210) - a pharmacy with no price does not appear at all ----
-        val chefaaRows = rows.filter { it.source.equals("chefaa", true) }
-        val chl = live?.chefaa
+        // Sanity rule against the set price (Moa, "exclude the odd results"): a pharmacy price must sit within 80%-125% of the set price;
+        // a warehouse offer must sit at 60% up to just below the set price (an offer equal to or above the set price is no offer, one far below is a different pack or bad data).
+        // Without a set price nothing is filtered. A sold-out row (no price) stays.
+        val setP = price?.replace(",", "")?.trim()?.toDoubleOrNull()?.takeIf { it > 0 }
+        fun phOk(p: Double?): Boolean = p == null || setP == null || (p >= setP * 0.8 && p <= setP * 1.25)
+        fun whOk(p: Double): Boolean = setP == null || (p >= setP * 0.6 && p < setP)
+        val chefaaRows = rows.filter { it.source.equals("chefaa", true) && phOk(it.price) }
+        val chl = live?.chefaa?.filter { phOk(it.price) }
         val hasChefaa = (chl != null && chl.isNotEmpty()) || chefaaRows.isNotEmpty()
         // Seif is out of the sheet (Moa, Telegram 64623273): it cannot be read live.
-        val shopRows = rows.filter { !it.source.equals("chefaa", true) && !it.source.equals("seif", true) }
-        val liveShops = live?.shops.orEmpty()
+        val shopRows = rows.filter { !it.source.equals("chefaa", true) && !it.source.equals("seif", true) && phOk(it.price) }
+        val liveShops = live?.shops.orEmpty().filter { phOk(it.price) }
         val hasPharm = hasChefaa || liveShops.isNotEmpty() || shopRows.isNotEmpty()
-        val whList = live?.warehouse
+        val whList = live?.warehouse?.filter { whOk(it.price) }
         val hasWh = whList != null && whList.isNotEmpty()
         if (hasPharm) Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (ar) "الصيدليات" else "Pharmacies", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
@@ -1545,7 +1551,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             Text(if (ar) "عروض المخازن" else "Warehouse offers", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
             if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(start = 10.dp))
         }
-        val wh = live?.warehouse
+        val wh = live?.warehouse?.filter { whOk(it.price) }
         val noData = !loading && !hasPharm && !hasWh
         when {
             loading && live == null -> PriceLoadingBlock(if (ar) "جاري جلب الأسعار من الصيدليات… قد يستغرق بضع ثوانٍ" else "Fetching prices from the pharmacies… a few seconds")
