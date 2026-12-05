@@ -1392,12 +1392,9 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(DC.PanelMint), contentAlignment = Alignment.Center) {
-                    val b = bmp
-                    if (b != null) androidx.compose.foundation.Image(bitmap = b.asImageBitmap(), contentDescription = null,
-                        modifier = Modifier.fillMaxSize().padding(6.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    else YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp)
-                }
+                com.younes.ypharma.ui.components.ProductImageTile(
+                    bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
+                ) { YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4)
                     if (pack != null) {

@@ -27,6 +27,40 @@ import kotlinx.coroutines.launch
  * account creation onward (the server filters that), and tapping a notification takes you to the post or
  * screen it belongs to.
  */
+/**
+ * When a notification arrived, in the reader's own terms: relative for today ("5 min ago",
+ * "3 h ago"), "Yesterday" for the day before, and a plain date for anything older, in the
+ * app's current language. The stored value is a full ISO timestamp; older rows that only
+ * carry a date still format, they just never read as "today".
+ */
+internal fun notifWhen(iso: String, arabic: Boolean): String {
+    val raw = iso.trim()
+    if (raw.isEmpty()) return ""
+    val at = runCatching {
+        java.time.OffsetDateTime.parse(raw).toInstant()
+    }.recoverCatching {
+        java.time.LocalDate.parse(raw.take(10)).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
+    }.getOrNull() ?: return raw.take(10)
+    val zone = java.time.ZoneId.systemDefault()
+    val whenLocal = at.atZone(zone)
+    val today = java.time.LocalDate.now(zone)
+    val day = whenLocal.toLocalDate()
+    if (day == today) {
+        val mins = java.time.Duration.between(at, java.time.Instant.now()).toMinutes().coerceAtLeast(0)
+        return when {
+            mins < 1 -> if (arabic) "الآن" else "Just now"
+            mins < 60 -> if (arabic) "قبل $mins دقيقة" else "$mins min ago"
+            else -> {
+                val hrs = mins / 60
+                if (arabic) "قبل $hrs ساعة" else "$hrs h ago"
+            }
+        }
+    }
+    if (day == today.minusDays(1)) return if (arabic) "أمس" else "Yesterday"
+    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
+    return day.format(fmt)
+}
+
 private data class InboxItem(
     val id: String,
     val title: String,
@@ -65,7 +99,7 @@ fun NotificationsScreen(
                         id = o.optString("id"),
                         title = o.optString("title"),
                         body = o.optString("body"),
-                        createdAt = o.optString("created_at").take(10),
+                        createdAt = o.optString("created_at"),
                         unread = o.isNull("read_at"),
                         kind = if (o.isNull("target_kind")) "" else o.optString("target_kind"),
                         target = if (o.isNull("target_id")) "" else o.optString("target_id")
@@ -153,7 +187,7 @@ fun NotificationsScreen(
                                     } else n.body
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(dispTitle, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                        Text(n.createdAt, color = YpColor.TextMuted, fontSize = 11.sp)
+                                        Text(notifWhen(n.createdAt, arabic), color = YpColor.TextMuted, fontSize = 11.sp)
                                     }
                                     if (dispBody.isNotBlank()) {
                                         Spacer(Modifier.height(4.dp))
