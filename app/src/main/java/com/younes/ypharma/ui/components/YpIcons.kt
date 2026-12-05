@@ -357,12 +357,12 @@ object YpIcons {
     val Blister = yp("M6.9,3 L17.1,3 A2.4,2.4 0 0 1 19.5,5.4 L19.5,18.6 A2.4,2.4 0 0 1 17.1,21 L6.9,21 A2.4,2.4 0 0 1 4.5,18.6 L4.5,5.4 A2.4,2.4 0 0 1 6.9,3 Z M10.55,7.4 A1.35,1.35 0 1 0 7.85,7.4 A1.35,1.35 0 1 0 10.55,7.4 Z M10.55,12 A1.35,1.35 0 1 0 7.85,12 A1.35,1.35 0 1 0 10.55,12 Z M10.55,16.6 A1.35,1.35 0 1 0 7.85,16.6 A1.35,1.35 0 1 0 10.55,16.6 Z M16.15,7.4 A1.35,1.35 0 1 0 13.45,7.4 A1.35,1.35 0 1 0 16.15,7.4 Z M16.15,12 A1.35,1.35 0 1 0 13.45,12 A1.35,1.35 0 1 0 16.15,12 Z M16.15,16.6 A1.35,1.35 0 1 0 13.45,16.6 A1.35,1.35 0 1 0 16.15,16.6 Z")
     val FormPowder = yp("M3.5,20 L20.5,20 M6,20 C7,15 10,11 12,9.4 C14,11 17,15 18,20 M12,15.5 L12.01,15.5 M9.4,18 L9.41,18 M14.8,18 L14.81,18 M12,4.4 L12.01,4.4 M9.6,5.8 L9.61,5.8 M14.4,5.8 L14.41,5.8")
     val FormSpray = yp("M8,10 h8 a1,1 0 0 1 1,1 v8 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 v-8 a1,1 0 0 1 1,-1 Z M10,10 V7 h4 v3 M10,7 L8.6,5.4 H14 L14,7 M5,5.2 h0.01 M3.6,7.6 h0.01 M5.2,9.8 h0.01 M12,15.5 m-1.8,0 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0")
-    /** Aerosol can (بخاخ ضاغط): a pressurised can, drawn with a flat shoulder and a rim band so the
-     *  silhouette is a can and not a bottle, an actuator on top with the nozzle leaving it, and the
-     *  mist as two thin streaks. Judged on a rendered image at 84 dp, not on the path data. */
+    /** Aerosol (بخاخ ضاغط): the medicine dosage-form glyph, unchanged, with a spray burst leaving the
+     *  mouthpiece. Moa's direction (2026-12-05): medicines keep the plain shape, biocides and pesticides
+     *  get this same shape with the spray marks, everywhere the form icon shows. */
     val FormAerosol = yp2(
-        bodyData = "M8.4,10 H15.6 V19.6 A1.2,1.2 0 0 1 14.4,20.8 H9.6 A1.2,1.2 0 0 1 8.4,19.6 Z M8.4,12.4 H15.6 M11.2,10 V8.8 M10,8.8 H14.2",
-        detailData = "M15.4,7 L17.6,5.4 M16.2,8.8 L18.4,8.8")
+        bodyData = "M5.5,8 L12.5,8 L12.5,14.4 L16.8,14.4 A1.7,1.7 0 0 1 18.5,16.1 L18.5,18.3 A1.7,1.7 0 0 1 16.8,20 L7.2,20 A1.7,1.7 0 0 1 5.5,18.3 Z M7.5,8 L7.5,3.9 A1.4,1.4 0 0 1 8.9,2.5 L9.1,2.5 A1.4,1.4 0 0 1 10.5,3.9 L10.5,8",
+        detailData = "M20.2,14.8 L22.2,13.4 M20.6,16.8 L23,16.8 M20.2,18.8 L22.2,20.2 M20.2,13 L21,11.8")
 
     val FormPatch = yp("M6.5,3.5 L17.5,3.5 A2.5,2.5 0 0 1 20,6 L20,14 L14,20 L6.5,20 A2.5,2.5 0 0 1 4,17.5 L4,6 A2.5,2.5 0 0 1 6.5,3.5 Z M14,20 L14,16.4 A2.4,2.4 0 0 1 16.4,14 L20,14 M13,9.8 A3.2,3.2 0 1 0 6.6,9.8 A3.2,3.2 0 1 0 13,9.8 Z")
 

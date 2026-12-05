@@ -801,6 +801,8 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
                 PriceBadge(priceDisplay(f.priceNum) ?: f.priceNum, f.priceCur ?: "")
             }
         }
+    }
+}
 
 private data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 
