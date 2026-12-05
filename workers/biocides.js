@@ -66,30 +66,36 @@ async function lotus(q, cat, size) {
     const bs = sizeOf(st);
     if (size && bs && bs !== size) return false;  // a 120 ml pack is not the 60 ml one
     return true;
-  }).slice(0, 4);
+  }).slice(0, 6);
   const out = [];
   for (const slug of slugs) {
     const p = productJson(await lotusGet('/ar/products/' + slug));
     if (!p) continue;
     const title = slug.replace(/-/g, ' ');
     if (!same(cat, title, size)) continue;
-    // Strength is checked on the page name, which carries it even when the slug does not (e.g. the 10% solution).
-    const cp = pct(cat), pp = pct(String(p.name || ''));
-    if (cp.length && pp.length && !cp.every((v) => pp.includes(v))) continue;
     const offers = [].concat(p.offers || []);
     const o = offers[0] || {};
     const price = Number(o.price ?? o.lowPrice ?? NaN);
-    const avail = String(o.availability || '');
     out.push({
-      title: String(p.name || title), url: LOTUS + '/ar/products/' + slug,
+      title: String(p.name || title), pcts: pct(String(p.name || '')),
+      url: LOTUS + '/ar/products/' + slug,
       price: Number.isFinite(price) && price > 0 ? price : null,
       currency: o.priceCurrency || 'EGP',
-      available: /InStock|LimitedAvailability/i.test(avail),
+      available: /InStock|LimitedAvailability/i.test(String(o.availability || '')),
       image: Array.isArray(p.image) ? p.image[0] : p.image || null,
     });
-    if (out.length >= 3) break;
   }
-  return out;
+  const strip = (h) => { const { pcts, ...rest } = h; return rest; };
+  const cp = pct(cat);
+  if (cp.length) {
+    // The catalog states the strength, so only that strength may answer it.
+    return { hits: out.filter((h) => !h.pcts.length || cp.every((v) => h.pcts.includes(v))).map(strip), ambiguous: false };
+  }
+  // The catalog omits the strength. One variant of the brand and form may answer it; two may not,
+  // because the row could be either and a wrong price is worse than no price.
+  const seen = new Set(out.flatMap((h) => h.pcts));
+  if (seen.size > 1) return { hits: [], ambiguous: true };
+  return { hits: out.map(strip), ambiguous: false };
 }
 
 const kvKey = (name, size) => 'bio:v1:' + name.toLowerCase().replace(/\s+/g, ' ').trim() + '|' + (size || '');
@@ -115,17 +121,19 @@ export default {
     const c = core(name);
     const queries = [c.join(' ')];
     if (c.length > 2) queries.push(c.slice(0, 2).join(' '));
-    let hits = null, err = null;
+    let hits = null, err = null, amb = false;
     for (const q of queries) {
       try {
         const raw = await lotus(q, name, size);
-        if (raw.length) { hits = raw; break; }
+        if (raw.ambiguous) { amb = true; hits = []; break; }
+        if (raw.hits.length) { hits = raw.hits; break; }
         if (hits === null) hits = [];
       } catch (e) { err = e; break; }
     }
     const src = { id: 'lotus', name_en: 'Lotus Pharmacy', name_ar: 'صيدلية لوتس' };
     let out;
     if (err) out = [{ ...src, status: 'error', price: null, title: null, url: null, pack: null, image: null, available: null }];
+    else if (amb) out = [{ ...src, status: 'ambiguous', price: null, title: null, url: null, pack: null, image: null, available: null }];
     else {
       const inStock = hits.filter((h) => h.available).sort((a, b) => a.price - b.price);
       const best = inStock[0] || hits.slice().sort((a, b) => (a.price || 1e9) - (b.price || 1e9))[0] || null;
