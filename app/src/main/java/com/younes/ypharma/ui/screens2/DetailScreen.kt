@@ -783,26 +783,9 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
         // Light gold block, Moa's pick from the color mockup (msg 44647765). ----
         if (f.priceNum != null) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
-                // Gold accent bar peeks below the block (same accent-bar design, new color).
-                Box {
-                    Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.GoldIcon))
-                    Row(
-                        Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Cream)
-                            .border(1.5.dp, DC.GoldIcon.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(priceDisplay(f.priceNum) ?: f.priceNum,
-                            style = st(26f, FontWeight.ExtraBold, DC.Ink, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
-                            modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
-                        Text(f.priceCur ?: "", style = st(13f, FontWeight.Bold, DC.GoldIcon).copy(textDirection = TextDirection.Ltr),
-                            modifier = Modifier.alignByBaseline(), maxLines = 1)
-                    }
-                }
+                PriceBadge(priceDisplay(f.priceNum) ?: f.priceNum, f.priceCur ?: "")
             }
         }
-    }
-}
 
 private data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 
@@ -1441,6 +1424,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                 .clip(RoundedCornerShape(28.dp)).background(DC.Card).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (setPrice != null) Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                 com.younes.ypharma.ui.components.ProductImageTile(
                     bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
@@ -1454,8 +1438,6 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                     }
                 }
             }
-            if (setPrice != null) Text((if (ar) "السعر المسعّر: " else "Set price: ") + setPrice + (if (ar) " ج.م" else " EGP"),
-                style = st(14f, FontWeight.ExtraBold, DC.MintDark))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (ar) "عن المنتج" else "About", style = st(13f, FontWeight.Bold, DC.Green))
@@ -1465,6 +1447,37 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                     else "The catalog has no description for this cosmetic yet. We show what the pharmacies carry and other products from the same brand.",
                     style = st(13f, FontWeight.Normal, DC.Ink), maxLines = 10, overflow = TextOverflow.Ellipsis)
             }
+        }
+        // The set price sits in the same gold block as the medicine card's, same size, same place
+        // over the card's top edge (Moa, 2026-12-05: it used to print as green text inside the card).
+        if (setPrice != null) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
+                PriceBadge(setPrice, if (ar) "ج.م" else "EGP")
+            }
+        }
+    }
+}
+
+/**
+ * The price block that straddles the card's top edge: light gold with the gold accent bar peeking
+ * below, the number in the display face and the currency beside it. One definition, so the medicine
+ * card and the cosmetics card cannot drift apart (Moa, 2026-12-05).
+ */
+@Composable
+private fun PriceBadge(amount: String, currency: String) {
+    Box {
+        Box(Modifier.matchParentSize().offset(y = 5.dp).clip(RoundedCornerShape(18.dp)).background(DC.GoldIcon))
+        Row(
+            Modifier.clip(RoundedCornerShape(18.dp)).background(DC.Cream)
+                .border(1.5.dp, DC.GoldIcon.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(amount,
+                style = st(26f, FontWeight.ExtraBold, DC.Ink, 0f, 26f).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Ltr),
+                modifier = Modifier.alignByBaseline(), maxLines = 1, softWrap = false)
+            Text(currency, style = st(13f, FontWeight.Bold, DC.GoldIcon).copy(textDirection = TextDirection.Ltr),
+                modifier = Modifier.alignByBaseline(), maxLines = 1)
         }
     }
 }
