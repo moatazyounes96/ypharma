@@ -69,7 +69,65 @@ async function chefaa(query) {
   throw new Error('chefaa auth');
 }
 
-export default {
+// ---- Pharmacy shops read live per request (Shopify / WooCommerce / Next.js stores). Not cached: a per-tap read, each source with its own short timeout.
+const SHOP_MS = 5000;
+const SHOP_UA = 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+const norm = (t) => String(t || '').replace(/(\d)([a-z])/gi, '$1 $2').replace(/([a-z])(\d)/gi, '$1 $2');
+const packs = (t) => { const x = norm(t).toLowerCase().replace(/\d+(?:\.\d+)?\s*(mg|gm|g|ml|mcg|iu|%)/g, ' '); return new Set((x.match(/\b\d+\b/g) || []).map(Number).filter((n) => n > 0 && n < 1900)); };
+const packOk = (own, cand) => { if (!own.size) return true; if (!cand.size) return false; return [...own].every((n) => cand.has(n)) && [...cand].every((n) => own.has(n)); };
+const parens = (t) => (String(t || '').match(/\([^)]+\)/g) || []).length;
+const sget = async (url, json) => { const r = await fetch(url, { headers: { 'user-agent': SHOP_UA, accept: json ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(SHOP_MS) }); if (!r.ok) throw new Error('http ' + r.status); return json ? r.json() : r.text(); };
+const slugName = (u) => decodeURIComponent(String(u).replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop()).replace(/-/g, ' ');
+async function shopAzzam(q) {
+  const d = await sget('https://azzampharmacy.com/search/suggest.json?q=' + encodeURIComponent(q) + '&resources%5Btype%5D=product&resources%5Blimit%5D=10', true);
+  return (d.resources.results.products || []).map((p) => ({ name: p.title, price: Number(p.price), in_stock: !!p.available, url: 'https://azzampharmacy.com' + String(p.url).split('?')[0] }));
+}
+async function shopDawax(q) {
+  const h = await sget('https://dawax.net/search?q=' + encodeURIComponent(q) + '&type=product');
+  const hs = [...new Set([...h.matchAll(/\/products\/([a-z0-9-]+)/g)].map((m) => m[1]))].filter((x) => x.startsWith(q.split(' ')[0].toLowerCase())).slice(0, 4);
+  const out = [];
+  await Promise.all(hs.map(async (x) => { try { const p = await sget('https://dawax.net/products/' + x + '.js', true); out.push({ name: p.title, price: Number(p.price) / 100, in_stock: !!p.available, url: 'https://dawax.net/products/' + x }); } catch (e) {} }));
+  return out;
+}
+const woo = (base) => async (q) => {
+  const d = await sget(base + '/wp-json/wc/store/v1/products?search=' + encodeURIComponent(q) + '&per_page=10', true);
+  return d.map((p) => { const mu = Number(p.prices && p.prices.currency_minor_unit); return { name: /[\u0600-\u06FF]/.test(p.name || '') ? slugName(p.permalink) : p.name, price: Number(p.prices.price) / Math.pow(10, Number.isFinite(mu) ? mu : 2), in_stock: !!p.is_in_stock, url: p.permalink, cur: p.prices.currency_code }; }).filter((r) => !r.cur || r.cur === 'EGP');
+};
+async function shopMagdy(q) {
+  const h = await sget('https://magdyelhaddad.com/en/products?search=' + encodeURIComponent(q));
+  const hs = [...new Set([...h.matchAll(/\/en\/products\/([a-z0-9-]+)/g)].map((m) => m[1]))].filter((x) => x.startsWith(q.split(' ')[0].toLowerCase())).slice(0, 3);
+  const out = [];
+  await Promise.all(hs.map(async (x) => { try {
+    const page = await sget('https://magdyelhaddad.com/en/products/' + x);
+    for (const m of page.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      let j; try { j = JSON.parse(m[1]); } catch (e) { continue; }
+      for (const o of (Array.isArray(j) ? j : [j])) if (o && o['@type'] === 'Product' && o.offers) { const f = Array.isArray(o.offers) ? o.offers[0] : o.offers; const pr = Number(f.price); if (pr > 0 && (!f.priceCurrency || f.priceCurrency === 'EGP')) out.push({ name: o.name, price: pr, in_stock: /InStock/.test(String(f.availability)), url: 'https://magdyelhaddad.com/en/products/' + x }); }
+    }
+  } catch (e) {} }));
+  return out;
+}
+const SHOPS = [
+  { id: 'azzam', label: 'Azzam', fn: shopAzzam },
+  { id: 'dawax', label: 'Dawax', fn: shopDawax },
+  { id: 'gardenia', label: 'Gardenia', fn: woo('https://gardeniapharmacies.com') },
+  { id: 'eldawa', label: 'El Dawa El Masry', fn: woo('https://eldawaelmasry.com') },
+  { id: 'magdy', label: 'Dr. Magdy El-Haddad', fn: shopMagdy },
+];
+async function shopsFor(prod, q, ownParens, ownPacks) {
+  const searched = [], shops = [];
+  await Promise.all(SHOPS.map(async (s) => {
+    try {
+      const rows = await s.fn(q);
+      searched.push(s.label);
+      for (const r of rows) { const n = norm(r.name); if (r.price > 0 && agree(prod, n) && parens(r.name) <= ownParens && packOk(ownPacks, packs(r.name))) shops.push({ src: s.label, price: r.price, in_stock: r.in_stock, url: r.url }); }
+    } catch (e) { /* source down or slow: left out of "searched" */ }
+  }));
+  const order = SHOPS.map((s) => s.label);
+  searched.sort((a, b) => order.indexOf(a) - order.indexOf(b)); shops.sort((a, b) => order.indexOf(a.src) - order.indexOf(b.src) || a.price - b.price);
+  return { shops, shops_searched: searched };
+}
+
+const handler = {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: { ...cors, 'access-control-allow-headers': '*' } });
     const u = new URL(req.url); const seq = parseInt(u.searchParams.get('seq') || '', 10);
@@ -99,5 +157,26 @@ export default {
       await rpc('price_cache_put', { p_secret: env.SECRET, p_seq: seq, p_drugeye: de, p_chefaa: ch, p_de_ok: deOk, p_ch_ok: chOk });
       return J({ state: busy ? 'partial' : 'fresh', seq, fetched_at: new Date().toISOString(), drugeye: de, chefaa: ch, drugeye_ok: deOk, chefaa_ok: chOk, drugeye_state: de == null ? 'unchecked' : 'ok', chefaa_state: ch == null ? 'unchecked' : 'ok' });
     } catch (e) { return J({ state: 'error', msg: String(e && e.message) }, 502); }
+  },
+};
+
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url); const seq = parseInt(u.searchParams.get('seq') || '', 10);
+    const base = handler.fetch(req, env);
+    if (req.method === 'OPTIONS' || u.pathname !== '/prices' || !Number.isInteger(seq) || seq <= 0) return base;
+    const extra = (async () => {
+      try {
+        const p = await rpc('price_product_info', { p_seq: seq });
+        if (!p || !p.trade_name_en) return {};
+        const prod = { key: brandKey(norm(p.trade_name_en)), form: formGroup(p.dosage_form_en), str: strengths((p.trade_name_en || '') + ' ' + (p.strength_text_en || '')) };
+        const q = brandToks(norm(p.trade_name_en)).join(' ');
+        if (prod.key.length < 3) return {};
+        return await shopsFor(prod, q, parens(p.trade_name_en), packs(p.trade_name_en));
+      } catch (e) { return {}; }
+    })();
+    const [r, x] = await Promise.all([base, extra]);
+    try { const j = await r.clone().json(); if (j && typeof j === 'object' && (j.state === 'cached' || j.state === 'fresh' || j.state === 'partial' || j.state === 'busy')) return J({ ...j, ...x }, r.status); } catch (e) {}
+    return r;
   },
 };

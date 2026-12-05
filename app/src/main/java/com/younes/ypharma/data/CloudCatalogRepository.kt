@@ -633,7 +633,10 @@ object CloudCatalogRepository {
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
-                          val warehouseState: String = "", val chefaaState: String = "")
+                          val warehouseState: String = "", val chefaaState: String = "",
+                          val shops: List<ShopOffer> = emptyList(), val shopsSearched: List<String> = emptyList())
+    /** One pharmacy shop read live by the price server: its own price, stock flag and product page. */
+    data class ShopOffer(val src: String, val price: Double, val inStock: Boolean, val url: String?)
     data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?, val imageUrl: String? = null)
 
     /** 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only; empty on any failure. */
@@ -670,7 +673,10 @@ object CloudCatalogRepository {
                 val ch = o.optJSONArray("chefaa")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
                     ChefaaOffer(x.optString("title"), x.optDouble("price"), x.optString("url").takeIf { it.startsWith("https://chefaa.com") }, x.optString("title_en")) } }
                 LivePrices(o.optString("state"), o.optString("fetched_at").takeIf { it.isNotBlank() }, de, ch, o.optBoolean("drugeye_ok", true), o.optBoolean("chefaa_ok", true),
-                    o.optString("drugeye_state"), o.optString("chefaa_state"))
+                    o.optString("drugeye_state"), o.optString("chefaa_state"),
+                    o.optJSONArray("shops")?.let { a -> (0 until a.length()).mapNotNull { i -> val x = a.getJSONObject(i)
+                        val pr = x.optDouble("price"); if (pr.isNaN() || pr <= 0) null else ShopOffer(x.optString("src"), pr, x.optBoolean("in_stock", false), x.optString("url").takeIf { it.startsWith("https://") }) } } ?: emptyList(),
+                    o.optJSONArray("shops_searched")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList())
             }
         } catch (e: Exception) { null }
     }

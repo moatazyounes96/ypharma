@@ -1425,8 +1425,12 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         } catch (_: Exception) { iso.take(10) }
     }
     fun shopName(src: String): String = when {
-        src.equals("seif", true) -> if (ar) "سيف" else "Seif Online"
         src.equals("lotus", true) -> if (ar) "لوتس" else "Lotus Pharmacy"
+        src.equals("Azzam", true) -> if (ar) "عزام" else "Azzam"
+        src.equals("Dawax", true) -> if (ar) "دواكس" else "Dawax"
+        src.equals("Gardenia", true) -> if (ar) "جاردينيا" else "Gardenia"
+        src.equals("El Dawa El Masry", true) -> if (ar) "الدواء المصري" else "El Dawa El Masry"
+        src.startsWith("Dr. Magdy", true) -> if (ar) "د. مجدي الحداد" else "Dr. Magdy El-Haddad"
         else -> src.replaceFirstChar { it.uppercase() }
     }
     fun dateKey(d: String): Int {
@@ -1461,11 +1465,14 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         val chefaaRows = rows.filter { it.source.equals("chefaa", true) }
         val chl = live?.chefaa
         val hasChefaa = (chl != null && chl.isNotEmpty()) || chefaaRows.isNotEmpty()
-        val shopRows = rows.filter { !it.source.equals("chefaa", true) }
+        // Seif is out of the sheet (Moa, Telegram 64623273): it cannot be read live.
+        val shopRows = rows.filter { !it.source.equals("chefaa", true) && !it.source.equals("seif", true) }
+        val liveShops = live?.shops.orEmpty()
+        val hasPharm = hasChefaa || liveShops.isNotEmpty() || shopRows.isNotEmpty()
         val whList = live?.warehouse
         val hasWh = whList != null && whList.isNotEmpty()
-        if (hasChefaa) Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (ar) "شفا" else "Chefaa", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+        if (hasPharm) Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "الصيدليات" else "Pharmacies", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
             if (live?.fetchedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
         }
         if (chl != null && chl.isNotEmpty()) {
@@ -1473,7 +1480,8 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         val ttl = if (ar || c.titleEn.isBlank()) c.title else c.titleEn
-                        Text(ttl, style = dataSt(ttl, st(13f, FontWeight.Bold, DC.Ink)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
+                        Text(ttl, style = dataSt(ttl, st(12f, FontWeight.Normal, DC.Muted)), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         packOf(c.titleEn.ifBlank { c.title })?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
                         c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
                             modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
@@ -1496,28 +1504,39 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
             }
         } else if (loading) {
-            PriceLoadingBlock(if (ar) "جاري جلب أسعار شفا…" else "Fetching Chefaa prices…")
+            PriceLoadingBlock(if (ar) "جاري جلب أسعار الصيدليات…" else "Fetching pharmacy prices…")
         }
 
-        // ---- other shops: a price read on a day, never presented as today's price ----
-        if (shopRows.isNotEmpty()) {
-            Text(if (ar) "صيدليات (سعر بتاريخه)" else "Shops (price as read)", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
-            Text(if (ar) "سعر قُرئ في اليوم المكتوب، وليس سعراً حياً." else "A price read on the day shown, not a live price.",
-                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
-            shopRows.forEach { r ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text(shopName(r.source), style = st(14f, FontWeight.Bold, DC.Ink))
-                        val rd = readDate(r.checkedAt)
-                        if (rd.isNotBlank()) Text((if (ar) "قُرئ: " else "Read: ") + rd, style = st(11f, FontWeight.Normal, DC.Muted))
-                        r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
-                            modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+        // ---- the rest of the Pharmacies group: shops read live (price, stock, product page), then Lotus from the daily read ----
+        liveShops.forEach { sh ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(shopName(sh.src), style = dataSt(shopName(sh.src), st(14f, FontWeight.Bold, DC.Ink)))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (sh.inStock) Color(0xFF2BB673) else Color(0xFFB0B7C3)))
+                        Text((if (sh.inStock) (if (ar) "متوفر" else "In stock") else (if (ar) "غير متوفر" else "Out of stock")),
+                            style = st(11f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(start = 6.dp))
                     }
-                    if (r.price != null) Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
-                    else Text(if (ar) "غير متاح" else "Sold out", style = st(12f, FontWeight.SemiBold, DC.Muted))
+                    sh.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                        modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+                Text(egp(sh.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+        }
+        shopRows.forEach { r ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(shopName(r.source), style = st(14f, FontWeight.Bold, DC.Ink))
+                    val rd = readDate(r.checkedAt)
+                    if (rd.isNotBlank()) Text((if (ar) "قُرئ: " else "Read: ") + rd, style = st(11f, FontWeight.Normal, DC.Muted))
+                    r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                        modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                }
+                if (r.price != null) Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                else Text(if (ar) "غير متاح" else "Sold out", style = st(12f, FontWeight.SemiBold, DC.Muted))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
         }
 
         // ---- warehouse offers (DrugEye guest search) ----
@@ -1527,7 +1546,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(start = 10.dp))
         }
         val wh = live?.warehouse
-        val noData = !loading && !hasChefaa && shopRows.isEmpty() && !hasWh
+        val noData = !loading && !hasPharm && !hasWh
         when {
             loading && live == null -> PriceLoadingBlock(if (ar) "جاري جلب الأسعار من الصيدليات… قد يستغرق بضع ثوانٍ" else "Fetching prices from the pharmacies… a few seconds")
             failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
@@ -1574,7 +1593,8 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         // ---- other pharmacies ----
         Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(1.dp).background(specBorder))
         Text(if (ar) "الأماكن التي بحثنا فيها" else "Places searched", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 12.dp))
-        Text(if (ar) "شفا، Drug Eye" else "Chefaa, Drug Eye",
+        val searchedNames = (listOf(if (ar) "شفا" else "Chefaa") + (live?.shopsSearched.orEmpty().map { shopName(it) }) + listOf("Drug Eye")).joinToString(if (ar) "، " else ", ")
+        Text(searchedNames,
             style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(specBtn).alpha(if (loading) 0.85f else 1f)
