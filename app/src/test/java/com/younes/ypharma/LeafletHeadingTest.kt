@@ -65,6 +65,36 @@ class LeafletHeadingTest {
         assertFalse(looksLikeHeading("الحمل."))
     }
 
+    @Test fun dosingTableCellsStayBullets() {
+        assertFalse(looksLikeHeading("10 kg"))
+        assertFalse(looksLikeHeading("5 ml"))
+        assertFalse(looksLikeHeading("10 كجم"))
+        assertFalse(looksLikeHeading("9 (83)"))
+        assertFalse(looksLikeHeading("7 to 10"))
+        assertFalse(looksLikeHeading("10 – 50 ml/min"))
+    }
+
+    @Test fun acronymsAndSeverityLabelsStayBullets() {
+        assertFalse(looksLikeHeading("BSA."))
+        assertFalse(looksLikeHeading("CYP2C19."))
+        assertFalse(looksLikeHeading("VD (L)"))
+        assertFalse(looksLikeHeading("AUC*"))
+        assertFalse(looksLikeHeading("Very rare (<1/10,000)"))
+    }
+
+    @Test fun aWrapFragmentStartingWithASectionWordStaysABullet() {
+        assertFalse(looksLikeHeading("الاستخدام المتزامن للفيبرات."))
+        assertFalse(looksLikeHeading("Dosage raises might be needed."))
+    }
+
+    @Test fun realHeadingsAroundTheTableCellsStillPromote() {
+        assertTrue(looksLikeHeading("DO NOT USE"))
+        assertTrue(looksLikeHeading("DOSAGE"))
+        assertTrue(looksLikeHeading("Blood and Lymphatic System Disorders"))
+        assertTrue(looksLikeHeading("4 Panic Disorder"))
+        assertTrue(looksLikeHeading("How to take Priligy."))
+    }
+
     @Test fun listItemsAndWrappedFragmentsStayBullets() {
         assertFalse(looksLikeHeading("cardiogenic shock"))
         assertFalse(looksLikeHeading("hypotension"))
