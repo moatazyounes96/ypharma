@@ -5100,12 +5100,24 @@ def suite_b140():
             key(4); time.sleep(1.5)
         ensure(); time.sleep(2)
         ns = step('b140_en_home_before_switch')
-        if not _tap_text(r'^ع$', 'home_lang_pill', wait=4):
-            res['miss'].append('lang_pill'); return
-        time.sleep(3)
+        # The pill cycles ENGLISH -> ARABIC -> BOTH -> ENGLISH and the app starts on BOTH, which reads
+        # English. One tap from BOTH lands on ENGLISH, so tap until the home actually reads Arabic.
+        switched = False
+        for attempt in range(3):
+            if not _tap_text(r'^ع$', 'home_lang_pill', wait=4):
+                break
+            time.sleep(3)
+            t = ' | '.join(texts(dump()))
+            if re.search(r'عن ماذا تبحث', t):
+                switched = True
+                log('  home is Arabic after', attempt + 1, 'pill taps')
+                break
+            log('  pill tap', attempt + 1, 'landed but the home is still English')
+        if not switched:
+            res['miss'].append('lang_pill')
         ns = step('b140_home_after_pill')
         t = ' | '.join(texts(ns))
-        res['home_arabic_after_pill'] = bool(re.search(r'عن ماذا تبحث', t))
+        res['home_arabic_after_pill'] = switched and bool(re.search(r'عن ماذا تبحث', t))
         # the switch has to survive a cold start, or the tabs stay English
         adb('shell', 'am', 'force-stop', PKG); time.sleep(2)
         adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(12)
