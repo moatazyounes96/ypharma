@@ -655,6 +655,7 @@ private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharm
     com.younes.ypharma.ui.components.FormStyles.of(
         com.younes.ypharma.ui.components.DosageForms.kindFor(formText, p.category))
 
+@Composable
 private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, imageUrl: String? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val photo by produceState<android.graphics.Bitmap?>(null, imageUrl) {
