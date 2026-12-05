@@ -25,23 +25,6 @@ private fun yp(pathData: String, stroke: Float = 1.8f): ImageVector =
             strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
         .build()
 
-/**
- * An outline icon whose mist/dust is drawn as a second, thinner path: at 84 dp a full-weight
- * stroke turns short marks into blobs, and a thinner one keeps the spray reading as spray.
- */
-private fun yp2(bodyData: String, detailData: String, stroke: Float = 1.8f, detailStroke: Float = 1.25f): ImageVector =
-    ImageVector.Builder(name = "yp", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f)
-        .addPath(
-            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(bodyData).toNodes(),
-            fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = stroke,
-            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
-        .addPath(
-            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(detailData).toNodes(),
-            fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = detailStroke,
-            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
-        .build()
-
 object YpIcons {
     // Standard UI Glyphs
     val Gear = yp("M12,15 a3,3 0 1 0 0,-6 a3,3 0 0 0 0,6 Z M19.4,13.5 a7.6,7.6 0 0 0 0,-3 l2,-1.5 -2,-3.4 -2.3,0.9 a7.6,7.6 0 0 0 -2.6,-1.5 L14,2.5 h-4 l-0.5,2.5 a7.6,7.6 0 0 0 -2.6,1.5 l-2.3,-0.9 -2,3.4 2,1.5 a7.6,7.6 0 0 0 0,3 l-2,1.5 2,3.4 2.3,-0.9 a7.6,7.6 0 0 0 2.6,1.5 L10,21.5 h4 l0.5,-2.5 a7.6,7.6 0 0 0 2.6,-1.5 l2.3,0.9 2,-3.4 Z")
@@ -357,13 +340,9 @@ object YpIcons {
     val Blister = yp("M6.9,3 L17.1,3 A2.4,2.4 0 0 1 19.5,5.4 L19.5,18.6 A2.4,2.4 0 0 1 17.1,21 L6.9,21 A2.4,2.4 0 0 1 4.5,18.6 L4.5,5.4 A2.4,2.4 0 0 1 6.9,3 Z M10.55,7.4 A1.35,1.35 0 1 0 7.85,7.4 A1.35,1.35 0 1 0 10.55,7.4 Z M10.55,12 A1.35,1.35 0 1 0 7.85,12 A1.35,1.35 0 1 0 10.55,12 Z M10.55,16.6 A1.35,1.35 0 1 0 7.85,16.6 A1.35,1.35 0 1 0 10.55,16.6 Z M16.15,7.4 A1.35,1.35 0 1 0 13.45,7.4 A1.35,1.35 0 1 0 16.15,7.4 Z M16.15,12 A1.35,1.35 0 1 0 13.45,12 A1.35,1.35 0 1 0 16.15,12 Z M16.15,16.6 A1.35,1.35 0 1 0 13.45,16.6 A1.35,1.35 0 1 0 16.15,16.6 Z")
     val FormPowder = yp("M3.5,20 L20.5,20 M6,20 C7,15 10,11 12,9.4 C14,11 17,15 18,20 M12,15.5 L12.01,15.5 M9.4,18 L9.41,18 M14.8,18 L14.81,18 M12,4.4 L12.01,4.4 M9.6,5.8 L9.61,5.8 M14.4,5.8 L14.41,5.8")
     val FormSpray = yp("M8,10 h8 a1,1 0 0 1 1,1 v8 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 v-8 a1,1 0 0 1 1,-1 Z M10,10 V7 h4 v3 M10,7 L8.6,5.4 H14 L14,7 M5,5.2 h0.01 M3.6,7.6 h0.01 M5.2,9.8 h0.01 M12,15.5 m-1.8,0 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0")
-    /** Aerosol (بخاخ ضاغط): a spray can, علبة رش. Moa's direction (2026-12-05): medicines keep their own
-     *  dosage-form glyph, and a biocide or pesticide draws this can instead. Flat shoulder and a rim band
-     *  so the silhouette is a can, an actuator on top with the nozzle leaving it, and the mist as two
-     *  thin streaks (a second path, because a full-weight stroke turns short marks into blobs at 84 dp). */
-    val FormAerosol = yp2(
-        bodyData = "M8.4,10 H15.6 V19.6 A1.2,1.2 0 0 1 14.4,20.8 H9.6 A1.2,1.2 0 0 1 8.4,19.6 Z M8.4,12.4 H15.6 M11.2,10 V8.8 M10,8.8 H14.2",
-        detailData = "M15.4,7 L17.6,5.4 M16.2,8.8 L18.4,8.8")
+    /** Aerosol (بخاخ ضاغط): the glyph the biocide cards already draw. Moa wants this exact asset on the
+     *  Drug details screen too (2026-12-05), so it is reused verbatim, never redrawn. */
+    val FormAerosol = yp("M9,9 H15 A1.4,1.4 0 0 1 16.4,10.4 V19.4 A1.6,1.6 0 0 1 14.8,21 H9.2 A1.6,1.6 0 0 1 7.6,19.4 V10.4 A1.4,1.4 0 0 1 9,9 Z M7.6,11.2 H16.4 M10.9,9 V7.1 A1,1 0 0 1 11.9,6.1 H12.5 A1,1 0 0 1 13.5,7.1 V9 M13.5,7.5 H15.2 M9.6,14.4 H14.4 M17,6.6 L17.01,6.6 M19.2,5 L19.21,5 M19.2,8.2 L19.21,8.2")
 
     val FormPatch = yp("M6.5,3.5 L17.5,3.5 A2.5,2.5 0 0 1 20,6 L20,14 L14,20 L6.5,20 A2.5,2.5 0 0 1 4,17.5 L4,6 A2.5,2.5 0 0 1 6.5,3.5 Z M14,20 L14,16.4 A2.4,2.4 0 0 1 16.4,14 L20,14 M13,9.8 A3.2,3.2 0 1 0 6.6,9.8 A3.2,3.2 0 1 0 13,9.8 Z")
 
