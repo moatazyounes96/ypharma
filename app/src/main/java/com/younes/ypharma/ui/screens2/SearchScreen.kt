@@ -189,7 +189,14 @@ fun SearchScreen(
             }
 
             // Instant suggestions from the encrypted on-device name list
-            val suggestions = remember(text, isArabicView) { if (text.isBlank() || text == picked) emptyList() else com.younes.ypharma.data.NameIndex.ranked(text, 6) }
+            // Ask for more names than we show, then keep one row per name: the index holds a row per strength
+            // and pack, so "Augmentin" used to appear six times with nothing to tell the rows apart.
+            val suggestions = remember(text, isArabicView) {
+                if (text.isBlank() || text == picked) emptyList()
+                else com.younes.ypharma.data.NameIndex.ranked(text, 24)
+                    .distinctBy { if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase() else it.entry.en.trim().lowercase() }
+                    .take(6)
+            }
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Column(

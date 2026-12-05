@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
@@ -202,7 +204,9 @@ internal fun totalStrength(raw: String?): String? {
             if (r1 in 1.03..1.5 && r2 in 1.03..1.5) total = toks[0] + " + " + toks[2]
         }
     }
-    return total.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+    // One spacing rule for every strength chip: "312 mg/5ml" and "156 mg/5 ml" are the same field and must look it.
+    val tidy = total.replace(Regex("(\\d)\\s*(ml)\\b", RegexOption.IGNORE_CASE), "$1 ml").replace(Regex("\\s+"), " ").trim()
+    return tidy.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
 }
 
 /** Price with two decimals, the way Moa's card shows it ("8.00"). */
@@ -326,6 +330,9 @@ fun DetailScreen(
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
+    // The header button now changes the app language, so this screen follows it instead of holding a private copy
+    // that left the rest of the app in the other language.
+    LaunchedEffect(arabic) { isArabicView = arabic }
     var detailState by remember { mutableStateOf<Resource<PackageDetail>>(Resource.Loading) }
 
     var chargedKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -378,7 +385,7 @@ fun DetailScreen(
                     }
                     Text(if (ar) "تفاصيل الدواء" else "Drug details", style = st(17f, FontWeight.SemiBold, Color.White),
                         modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp))
-                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(DC.Mint).clickable { isArabicView = !isArabicView }.padding(horizontal = 18.dp),
+                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(DC.Mint).clickable { com.younes.ypharma.AppSettings.updateLanguage(if (ar) com.younes.ypharma.AppLanguage.ENGLISH else com.younes.ypharma.AppLanguage.ARABIC) }.padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center) {
                         Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
                     }
@@ -519,11 +526,15 @@ fun DetailScreen(
                     }
                     val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
+                    // Something price-shaped is still on its way (the shop rows, the cosmetics worker, a live read):
+                    // the button says so instead of looking ready.
+                    val priceBusy = pharm == null || cosLoading || liveLoading
                     // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
                     Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
                         .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            YpIcon(YpIcons.PriceTag, null, Color.White, size = 20.dp)
+                            if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                            else YpIcon(YpIcons.PriceTag, null, Color.White, size = 20.dp)
                             Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, Color.White))
                         }
                     }
@@ -1304,6 +1315,19 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
     }
 }
 
+/**
+ * The one loading marker for every price fetch: a small spinner plus the line that says what is being
+ * fetched. A price that is still on its way must never look like a price that was not found.
+ */
+@Composable
+private fun PriceSpinner(text: String, color: Color = DC.MintDark, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CircularProgressIndicator(Modifier.size(14.dp), color = color, strokeWidth = 2.dp)
+        Text(text, style = st(12f, FontWeight.Normal, DC.Muted))
+    }
+}
+
 @Composable
 private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>,
                        live: CloudCatalogRepository.LivePrices?, loading: Boolean, failed: Boolean, onRefresh: () -> Unit,
@@ -1372,8 +1396,19 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
     SheetFrame(if (ar) "الأسعار في الصيدليات" else "Prices", ar, onClose) {
         if (price != null) Text((if (ar) "السعر المسعّر: " else "Set price: ") + price + (if (ar) " ج.م" else " EGP"),
             style = st(14f, FontWeight.ExtraBold, DC.MintDark))
-        if (avail != "Unknown" && avail != "غير معروف") Text((if (ar) "التوفر: " else "Availability: ") + avail, style = st(12f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(top = 2.dp))
+        val availLine = when {
+            avail == "Unknown" || avail == "غير معروف" -> null
+            // The card label comes from the daily availability row; a live read that just happened says otherwise.
+            // Never print "not checked yet" over "checked: just now" on the same sheet.
+            (avail == "Not checked yet" || avail == "لم يُفحص بعد") && live?.fetchedAt != null ->
+                (if (ar) "التوفر: فُحص " else "Availability checked ") + ageText(live.fetchedAt)
+            else -> (if (ar) "التوفر: " else "Availability: ") + avail
+        }
+        if (availLine != null) Text(availLine, style = st(12f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
+        // A fetch is running: one bar at the top of the sheet, so the state is visible without scrolling.
+        if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(2.dp)),
+            color = DC.MintDark, trackColor = DC.Border)
 
         // ---- Chefaa (pharmacy) ----
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1409,7 +1444,9 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Border))
             }
-        } else if (!loading) {
+        } else if (loading) {
+            PriceSpinner(if (ar) "جاري جلب أسعار شفا…" else "Fetching Chefaa prices…")
+        } else {
             if (live?.chefaaState == "unchecked") Text(if (ar) "لم تُفحص أسعار شفا بعد. اضغط تحديث السعر." else "Chefaa was not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             else Text(if (ar) "لا يوجد هذا الدواء في شفا." else "Not found on Chefaa.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
         }
@@ -1438,12 +1475,12 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
 
         // ---- warehouse offers (DrugEye guest search) ----
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (ar) "عروض المخازن (درج آي)" else "Warehouse offers (DrugEye)", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            Text(if (ar) "عروض المخازن (Drug Eye)" else "Warehouse offers (Drug Eye)", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
             if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
         }
         val wh = live?.warehouse
         when {
-            loading && live == null -> Text(if (ar) "جاري جلب الأسعار… قد يستغرق بضع ثوانٍ" else "Fetching prices… a few seconds", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            loading && live == null -> PriceSpinner(if (ar) "جاري جلب الأسعار من الصيدليات… قد يستغرق بضع ثوانٍ" else "Fetching prices from the pharmacies… a few seconds")
             failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
             wh == null -> when {
                 live?.warehouseState == "unchecked" -> Text(if (ar) "لم تُفحص عروض المخازن بعد. اضغط تحديث السعر." else "Warehouse offers were not checked yet. Tap Update price.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
@@ -1458,7 +1495,14 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(o.store.ifBlank { "—" }, style = dataSt(o.store, st(14f, FontWeight.Bold, DC.Ink)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val sub = listOf(o.gov, if (o.discount.isNotBlank() && o.discount != "0%") (if (ar) "خصم " else "discount ") + o.discount.replace("%", if (ar) " بالمئة" else "%") else "").filter { it.isNotBlank() }.joinToString("، ")
+                            // The worker answers in Arabic ("مصر"); the English sheet says Egypt, and drops any
+                            // other Arabic-only text instead of mixing scripts inside an English row.
+                            val govTxt = if (ar) o.gov else when {
+                                o.gov.trim() == "مصر" -> "Egypt"
+                                o.gov.any { it in '\u0600'..'\u06FF' } -> ""
+                                else -> o.gov
+                            }
+                            val sub = listOf(govTxt, if (o.discount.isNotBlank() && o.discount != "0%") (if (ar) "خصم " else "discount ") + o.discount.replace("%", if (ar) " بالمئة" else "%") else "").filter { it.isNotBlank() }.joinToString(if (ar) "، " else ", ")
                             Text(sub, style = dataSt(sub, st(11f, FontWeight.Normal, DC.Muted)))
                             packOf(o.name)?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
                         }
@@ -1476,11 +1520,15 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
 
         // ---- other pharmacies ----
         Text(if (ar) "المصادر" else "Sources", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 16.dp))
-        Text(if (ar) "شفا ودروج آي، ومستحضرات التجميل أيضاً في بلوم وفيل 22." else "Chefaa and Drug Eye. Cosmetics are also checked at Bloom and Feel22.",
+        Text(if (ar) "شفا وDrug Eye، ومستحضرات التجميل أيضاً في بلوم وفيل 22." else "Chefaa and Drug Eye. Cosmetics are also checked at Bloom and Feel22.",
             style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
 
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark).clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"), style = st(14f, FontWeight.Bold, Color.White))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DC.MintDark).alpha(if (loading) 0.8f else 1f).clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (loading) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
+                    style = st(14f, FontWeight.Bold, Color.White))
+            }
         }
         Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }
@@ -1633,8 +1681,8 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
     SheetFrame(if (ar) "الأسعار في الصيدليات" else "Prices", ar, onClose) {
         val c = cos
         if (c == null) {
-            Text(if (loading) (if (ar) "جاري جلب الأسعار من الصيدليات…" else "Fetching prices from the pharmacies…")
-                 else if (failed) (if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.")
+            if (loading) PriceSpinner(if (ar) "جاري جلب الأسعار من الصيدليات…" else "Fetching prices from the pharmacies…", modifier = Modifier.padding(vertical = 14.dp))
+            else Text(if (failed) (if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.")
                  else (if (ar) "لم تُفحص الأسعار بعد." else "Prices not checked yet."),
                 style = st(13f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 14.dp))
         } else {
@@ -1690,12 +1738,15 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
         }
         if (failed) Text(if (ar) "تعذر التحديث الآن. الأسعار المعروضة من آخر فحص ناجح." else "Could not refresh now. The prices shown are from the last successful check.",
             style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 6.dp))
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(if (loading) DC.Border else DC.MintDark)
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(DC.MintDark).alpha(if (loading) 0.8f else 1f)
             .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-            Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
-                style = st(14f, FontWeight.Bold, Color.White))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (loading) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
+                    style = st(14f, FontWeight.Bold, Color.White))
+            }
         }
-        Text(if (ar) "الأسعار من شفا وبلوم وفيل 22 ودروج آي، وتُفحص مرة كل 24 ساعة لكل منتج."
+        Text(if (ar) "الأسعار من شفا وبلوم وفيل 22 وDrug Eye، وتُفحص مرة كل 24 ساعة لكل منتج."
              else "Prices from Chefaa, Bloom, Feel22 and Drug Eye, checked once every 24 hours per product.",
             style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }

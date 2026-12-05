@@ -227,7 +227,9 @@ fun YpMedicineCard(
                         color = textMain, fontWeight = FontWeight.Bold, fontSize = 18.sp,
                         lineHeight = if (arabicView) 28.sp else 22.sp
                     ),
-                    maxLines = 1,
+                    // Two lines: "Raid Flying Insect Killer - Eucalyptus Scent" and "Film Coated Tablets, oral"
+                    // must not end in an ellipsis on the card.
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
                 val sub = listOfNotNull(formC, routeC).joinToString(" · ")
@@ -248,7 +250,7 @@ fun YpMedicineCard(
                         text = sub,
                         modifier = Modifier.weight(1f, fill = false),
                         style = (if (arabicView) YpType.Caption.ar() else YpType.Caption).copy(color = textMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 18.sp),
-                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }
