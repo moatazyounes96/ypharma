@@ -93,6 +93,21 @@ object DosageForms {
         return rules.firstOrNull { it.first.containsMatchIn(t) }?.second
     }
 
+    /**
+     * The form kind for a product, not just for its form text. A biocide or pesticide that goes out as a
+     * spray is a spray can (علبة رش) whatever its form text says; "Inhalation" on an insecticide used to
+     * route to the asthma inhaler. Medicines keep their own glyph: Moa's direction, 2026-12-05.
+     */
+    fun kindFor(form: String?, category: String?): FormKind? {
+        val k = kindOf(form)
+        val cat = category.orEmpty().lowercase()
+        val biocide = cat.contains("biocide") || cat.contains("pesticide") || cat.contains("insecticide") || cat.contains("مبيد")
+        val sprayish = k == FormKind.INHALER || k == FormKind.SPRAY || k == FormKind.AEROSOL ||
+            Regex("inhal|aerosol|areosol|spray|mist|nebuli|بخاخ|استنشاق|رذاذ|ضاغط", RegexOption.IGNORE_CASE)
+                .containsMatchIn(form.orEmpty())
+        return if (biocide && sprayish) FormKind.AEROSOL else k
+    }
+
     private val tokens: List<Pair<Regex, String>> = listOf(
         Regex("F\\.\\s?C\\.?", RegexOption.IGNORE_CASE) to "Film-coated",
         Regex("\\bChew\\.?(?![\\w.])", RegexOption.IGNORE_CASE) to "Chewable",

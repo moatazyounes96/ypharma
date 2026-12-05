@@ -403,9 +403,9 @@ fun DetailScreen(
                                 "device" -> "DEVICE" to "جهاز طبي"
                                 else -> pkg.category.uppercase() to com.younes.ypharma.categoryLabelAr(pkg.category)
                             }
-                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(com.younes.ypharma.ui.components.FormStyles.forText(facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
+                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(formStyleFor(pkg, facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val fsChip = com.younes.ypharma.ui.components.FormStyles.forText(facts?.form)
+                                val fsChip = formStyleFor(pkg, facts?.form)
                                 YpIcon(fsChip.icon, null, fsChip.color, size = 14.dp)
                                 Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, fsChip.color, if (ar) 0f else 1f))
                             }
@@ -647,19 +647,13 @@ fun DetailScreen(
  */
 @Composable
 /**
- * The dosage-form glyph for a product. A biocide that goes out as an aerosol is a pressurised can,
- * but its form text reads "Inhalation", which routes to the asthma-inhaler glyph; on the detail
- * screen that drew the old bottle-with-a-nozzle and Moa read it as the wrong icon (2026-12-05).
+ * The dosage-form glyph for a product. A biocide or pesticide that sprays draws the spray can, whatever
+ * its form text says (its text reads "Inhalation", which otherwise routes to the asthma inhaler); a
+ * medicine keeps its own glyph. Moa's direction, 2026-12-05.
  */
-private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle {
-    val cat = p.category.lowercase()
-    val t = formText.orEmpty().lowercase()
-    val biocide = cat.contains("biocide") || cat.contains("pesticide") || cat.contains("insecticide") || cat.contains("مبيد")
-    val sprayish = Regex("inhal|aerosol|spray|mist|بخاخ|استنشاق|رذاذ").containsMatchIn(t)
-    return if (biocide && sprayish)
-        com.younes.ypharma.ui.components.FormStyles.of(com.younes.ypharma.ui.components.FormKind.AEROSOL)
-    else com.younes.ypharma.ui.components.FormStyles.forText(formText)
-}
+private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle =
+    com.younes.ypharma.ui.components.FormStyles.of(
+        com.younes.ypharma.ui.components.DosageForms.kindFor(formText, p.category))
 
 private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, imageUrl: String? = null) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

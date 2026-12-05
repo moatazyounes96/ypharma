@@ -209,7 +209,7 @@ fun YpMedicineCard(
         ) {
             // Icon and colour follow the dosage form (Moa-approved palette). No form match on a non-drug
             // product keeps the category icon in the old gold tile.
-            val formKind = DosageForms.kindOf(form)
+            val formKind = DosageForms.kindFor(form, category)
             val fStyle = if (formKind != null || category.isNullOrBlank() || category.equals("drugs", true)) FormStyles.of(formKind) else null
             val tileBg = if (fStyle == null) avatarBg else if (dk) fStyle.color.copy(alpha = 0.22f) else fStyle.tint
             val tileRing = if (fStyle == null) avatarRing else if (dk) fStyle.color.copy(alpha = 0.45f) else fStyle.border
