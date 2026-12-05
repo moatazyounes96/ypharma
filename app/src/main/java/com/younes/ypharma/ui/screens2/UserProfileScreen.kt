@@ -162,7 +162,8 @@ fun UserProfileScreen(
                                         if (authorId.isNotBlank() && authorId == com.younes.ypharma.data.CommunityApi.currentUserId()) {
                                             com.younes.ypharma.ui.components.MyAvatar(88.dp)
                                         } else {
-                                            com.younes.ypharma.ui.components.RoleAvatar(
+                                            com.younes.ypharma.ui.components.AuthorAvatar(
+                                                authorId = authorId,
                                                 role = role,
                                                 seed = com.younes.ypharma.ui.components.authorSeed(authorId.ifBlank { name }, authorVariant),
                                                 size = 88.dp

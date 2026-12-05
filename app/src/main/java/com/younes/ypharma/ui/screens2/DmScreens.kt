@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.CommunityApi
 import com.younes.ypharma.data.NameTitle
+import com.younes.ypharma.ui.components.AuthorAvatar
 import com.younes.ypharma.ui.components.RoleAvatar
 import com.younes.ypharma.ui.components.UserIdentity
 import com.younes.ypharma.ui.components.YpGlyph
@@ -205,7 +206,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                                         modifier = Modifier.width(60.dp).clickable { onOpenThread(t.optString("other_id"), nm) }
                                     ) {
                                         Box {
-                                            RoleAvatar(role = t.optString("role"), seed = t.optString("other_id"), size = 48.dp)
+                                            AuthorAvatar(authorId = t.optString("other_id"), role = t.optString("role"), seed = t.optString("other_id"), size = 48.dp)
                                             Box(
                                                 Modifier.size(13.dp).clip(CircleShape).background(Color(0xFF22C55E))
                                                     .border(2.dp, theme.bgPage, CircleShape).align(Alignment.BottomEnd)
@@ -230,7 +231,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box {
-                                RoleAvatar(role = role, seed = t.optString("other_id").ifBlank { name }, size = 44.dp)
+                                AuthorAvatar(authorId = t.optString("other_id"), role = role, seed = t.optString("other_id").ifBlank { name }, size = 44.dp)
                                 if (t.optBoolean("online")) Box(
                                     Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF22C55E))
                                         .border(2.dp, theme.bgSurface, CircleShape).align(Alignment.BottomEnd)
@@ -308,7 +309,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                 }
                 Spacer(Modifier.width(6.dp))
                 Box {
-                    RoleAvatar(role = role, seed = otherId.ifBlank { name }, size = 36.dp)
+                    AuthorAvatar(authorId = otherId, role = role, seed = otherId.ifBlank { name }, size = 36.dp)
                     if (other?.optBoolean("online") == true) Box(
                         Modifier.size(11.dp).clip(CircleShape).background(Color(0xFF22C55E))
                             .border(2.dp, theme.bgSurface, CircleShape).align(Alignment.BottomEnd)

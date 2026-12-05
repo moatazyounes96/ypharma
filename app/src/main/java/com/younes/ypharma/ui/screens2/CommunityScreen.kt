@@ -647,7 +647,8 @@ fun CommunityPostCard(
                 if (post.authorId.isNotBlank() && post.authorId == com.younes.ypharma.data.CommunityApi.currentUserId()) {
                     com.younes.ypharma.ui.components.MyAvatar(30.dp)
                 } else {
-                    com.younes.ypharma.ui.components.RoleAvatar(
+                    com.younes.ypharma.ui.components.AuthorAvatar(
+                        authorId = post.authorId,
                         role = post.authorRoleEn,
                         seed = com.younes.ypharma.ui.components.authorSeed(post.authorId.ifBlank { post.authorNameEn }, post.authorVariant),
                         size = 30.dp
@@ -785,7 +786,7 @@ fun CommunityPostCard(
                                 if (tc.authorId.isNotBlank() && tc.authorId == com.younes.ypharma.data.CommunityApi.currentUserId()) {
                                     com.younes.ypharma.ui.components.MyAvatar(22.dp)
                                 } else {
-                                    com.younes.ypharma.ui.components.RoleAvatar(role = tc.role, seed = com.younes.ypharma.ui.components.authorSeed(tc.authorId.ifBlank { tc.who }, tc.variant), size = 22.dp)
+                                    com.younes.ypharma.ui.components.AuthorAvatar(authorId = tc.authorId, role = tc.role, seed = com.younes.ypharma.ui.components.authorSeed(tc.authorId.ifBlank { tc.who }, tc.variant), size = 22.dp)
                                 }
                                 Text(
                                     com.younes.ypharma.ui.components.UserIdentity.name(tc.who, arabic, withTitle = tc.role.lowercase() in listOf("pharmacist", "doctor", "dentist")), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.accent,

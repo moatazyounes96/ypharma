@@ -1,0 +1,120 @@
+package com.younes.ypharma.ui.components
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+
+/**
+ * Other people's uploaded photos, fetched once and kept for the run.
+ *
+ * Paths are asked for in one batch per screenful (the screen registers every author it is about to
+ * draw, then a single call fetches them all), and each photo is downloaded once and decoded once.
+ * An author with no photo is remembered as "asked", so a list that scrolls does not keep asking.
+ * The drawn role avatar stays the fallback for everyone without a photo and while a photo loads.
+ */
+object AuthorAvatarCache {
+    private val paths = mutableStateMapOf<String, String>()
+    private val bitmaps = mutableStateMapOf<String, android.graphics.Bitmap>()
+    private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val pending = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+    private val loading = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    @Volatile private var draining = false
+
+    fun pathFor(authorId: String): String? = if (authorId.isBlank()) null else paths[authorId]
+
+    fun bitmapFor(path: String): android.graphics.Bitmap? = bitmaps[path]
+
+    /** Register an author whose photo we may want. Cheap to call on every composition. */
+    fun ensure(authorId: String) {
+        if (authorId.isBlank() || authorId == "null") return
+        if (paths.containsKey(authorId) || asked.contains(authorId)) return
+        if (!pending.add(authorId)) return
+        if (draining) return
+        draining = true
+        Thread {
+            try {
+                Thread.sleep(150) // let one screenful of cards register, then ask for them in one call
+                while (true) {
+                    val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
+                    if (batch.isEmpty()) break
+                    asked.addAll(batch)
+                    val r = kotlinx.coroutines.runBlocking {
+                        com.younes.ypharma.data.CommunityApi.avatars(org.json.JSONArray(batch))
+                    }
+                    val arr = r.data?.optJSONArray("avatars") ?: continue
+                    for (k in 0 until arr.length()) {
+                        val o = arr.optJSONObject(k) ?: continue
+                        val id = o.optString("id")
+                        val path = o.optString("path")
+                        if (id.isNotBlank() && path.isNotBlank() && path != "null") paths[id] = path
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                draining = false
+            }
+        }.start()
+    }
+
+    /** Download and decode one photo, once. */
+    fun load(path: String) {
+        if (path.isBlank() || bitmaps.containsKey(path) || !loading.add(path)) return
+        Thread {
+            try {
+                val b = kotlinx.coroutines.runBlocking { com.younes.ypharma.data.CommunityApi.avatarBytes(path) }
+                if (b != null && b.isNotEmpty()) {
+                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { bitmaps[path] = it }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                loading.remove(path)
+            }
+        }.start()
+    }
+
+    /** The signed-in user changed their photo: forget everything so the next draw refetches. */
+    fun invalidate() {
+        paths.clear()
+        bitmaps.clear()
+        asked.clear()
+        pending.clear()
+    }
+}
+
+/**
+ * Round avatar for another person: their uploaded photo when they have one, otherwise the drawn
+ * role avatar for their role and seed. Falls back instantly, so a list never waits on the network.
+ */
+@Composable
+fun AuthorAvatar(authorId: String, role: String, seed: String, size: Dp, modifier: Modifier = Modifier) {
+    if (authorId.isNotBlank()) {
+        LaunchedEffect(authorId) { AuthorAvatarCache.ensure(authorId) }
+        val path = AuthorAvatarCache.pathFor(authorId)
+        if (path != null) {
+            LaunchedEffect(path) { AuthorAvatarCache.load(path) }
+            val bmp = AuthorAvatarCache.bitmapFor(path)
+            if (bmp != null) {
+                Box(modifier.size(size).clip(CircleShape)) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(size)
+                    )
+                }
+                return
+            }
+        }
+    }
+    RoleAvatar(role = role, seed = seed, size = size, modifier = modifier)
+}

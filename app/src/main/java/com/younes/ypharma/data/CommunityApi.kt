@@ -237,6 +237,9 @@ object CommunityApi {
     /** {role, avatar_path, syndicate_number, practice_status, verification_status: none|pending|approved|rejected...} */
     suspend fun myAccount() = rpc("my_account", JSONObject())
 
+    /** Photos of other people, one call for a screenful: {avatars:[{id, path}]}. Only people with a photo come back. */
+    suspend fun avatars(ids: org.json.JSONArray) = rpc("talk_avatars", JSONObject().put("p_ids", ids))
+
     /** Refused with LOCKED_VERIFIED by the server when the account is verified. */
     suspend fun updateMyProfessional(role: String, syndicate: String, practice: String) =
         rpc("update_my_professional", JSONObject().put("p_role", role).put("p_syndicate", syndicate).put("p_practice", practice))
