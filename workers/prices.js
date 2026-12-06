@@ -3,20 +3,39 @@ const SB_KEY = 'sb_publishable_lPHg0wNmfPOBuxXki6TOoA_xQacW1Gi';
 const DE_BASE = 'http://www.drugeye.pharorg.com/drugeyeapp/discount/stores.aspx';
 const UA = 'ypharma-price-sync/1.0';
 const FRESH_MS = 24 * 3600e3, MANUAL_MS = 3600e3;
-const FORMW = /^(caps?|capsules?|tabs?|tablets?|fc|film|coated|syrup|cream|gel|emulgel|lotion|wash|vials?|gummies|softgels?|sgc|hgc|soft|gelatin|gran|oral|drops|topical|extended|release|tonic|gm|ml|mg|veg|whitening|massage|balanced|hair|liquid|original|ampoules?|inj|supp|spray|sachets?)$/;
+const FORMW = /^(caps?|capsules?|tabs?|tablets?|fc|film|coated|syrup|cream|gel|emulgel|lotion|wash|vials?|gummies|softgels?|sgc|hgc|soft|gelatin|gran|oral|drops|topical|extended|release|tonic|gm|ml|mg|veg|whitening|massage|balanced|hair|liquid|original|ampoules?|inj|supp|spray|sachets?|shampoo|scrub|soap|douche|powder|ointment|oint|serum|soln|solutions?|sol)$/;
+// Words a shop may add after the brand that do not make it a different product ("BETADINE" vs "BETADINE ANTISEPTIC SOLUTION").
+const GENERIC = new Set(['antiseptic', 'antiseptics', 'germicide', 'disinfectant', 'medicated', 'sterile', 'povidone', 'iodine']);
+// A shop title is often "arabic name | English name": the English side is the one the catalog name can match.
+function en(t) { const parts = String(t || '').split(/[|｜]/); if (parts.length < 2) return String(t || ''); let best = parts[0], bs = -1; for (const p of parts) { const n = (p.match(/[a-z]/gi) || []).length; if (n > bs) { bs = n; best = p; } } return best; }
+// Glued name parts are split before anything is compared, so "Mix50" and "MIX 50 100" both start with the brand "humalog mix".
+const norm = (t) => String(t || '').replace(/(\d)([a-z])/gi, '$1 $2').replace(/([a-z])(\d)/gi, '$1 $2');
 const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
 
-function toks(t) { return (t || '').replace(/\(.*?\)/g, '').replace(/&/g, ' and ').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean); }
+function toks(t) { return norm(en(t)).replace(/\(.*?\)/g, '').replace(/&/g, ' and ').toLowerCase().replace(/[^a-z0-9% ]/g, ' ').split(/\s+/).filter(Boolean); }
 function brandToks(t) { const o = []; for (const w of toks(t)) { if (/^\d+(mg|gm|ml|g)?$/.test(w) || FORMW.test(w)) break; o.push(w); } return o; }
 const brandKey = (t) => brandToks(t).join('');
-function strengths(t) { const s = new Set(); const re = /(\d+(?:\.\d+)?)\s*(mg|g|ml|mcg|iu|%)/g; let m; const x = (t || '').toLowerCase().replace(/gm/g, 'g'); while ((m = re.exec(x))) s.add(m[1] + m[2]); return s; }
-function formGroup(t) { t = (t || '').toLowerCase(); if (/\bcaps?\b|capsule/.test(t)) return 'cap'; if (/tab/.test(t)) return 'tab'; if (/syrup|solution|suspension|liquid|drops/.test(t)) return 'liq'; if (/cream|gel|ointment|lotion/.test(t)) return 'top'; if (/vial|amp|inj/.test(t)) return 'inj'; if (/sachet|gran/.test(t)) return 'sach'; return null; }
+// Everything the matcher needs about one catalog product, built in one place so both request paths agree.
+function prodOf(p) { const b = brandToks(p.trade_name_en); return { key: b.join(''), toks: b, q: b.join(' '), form: formGroup(p.dosage_form_en), str: strengths((p.trade_name_en || '') + ' ' + (p.strength_text_en || '')), packs: ownPacks(p), parens: parens(p.trade_name_en) }; }
+function strengths(t) { const s = new Map(); const re = /(\d+(?:\.\d+)?)\s*(mg|g|mcg|iu|%)/g; let m; const x = (t || '').toLowerCase().replace(/gm/g, 'g'); while ((m = re.exec(x))) { const u = m[2] === 'g' ? 'mg' : m[2]; const v = m[2] === 'g' ? Number(m[1]) * 1000 : Number(m[1]); if (!s.has(u)) s.set(u, new Set()); s.get(u).add(String(v)); } return s; }
+function formGroup(t) { t = (t || '').toLowerCase(); if (/\bcaps?\b|capsule/.test(t)) return 'cap'; if (/tab/.test(t)) return 'tab'; if (/shampoo/.test(t)) return 'shampoo'; if (/scrub/.test(t)) return 'scrub'; if (/soap/.test(t)) return 'soap'; if (/mouth|gargle/.test(t)) return 'mouth'; if (/douche|vaginal|suppositor|\bsupp\b|ovule|pessar/.test(t)) return 'supp'; if (/spray|aerosol/.test(t)) return 'spray'; if (/powder/.test(t)) return 'powder'; if (/syrup|solution|soln|suspension|liquid|drops/.test(t)) return 'liq'; if (/cream|gel|emulgel|ointment|\boint\b|lotion|serum/.test(t)) return 'top'; if (/vial|amp|inj/.test(t)) return 'inj'; if (/sachet|gran/.test(t)) return 'sach'; return null; }
 const subset = (a, b) => [...a].every((x) => b.has(x));
+// The shorter brand run must be a prefix of the longer one, and only a generic descriptor may be left over.
+// "betadine" matches "BETADINE ANTISEPTIC SOLUTION"; "humalog mix" matches "HUMALOG MIX 50 100 KWIK PEN".
+function brandAgree(a, b) {
+  if (!a.length || !b.length) return false;
+  const [s, l] = a.length <= b.length ? [a, b] : [b, a];
+  for (let i = 0; i < s.length; i++) if (s[i] !== l[i]) return false;
+  return l.slice(s.length).every((w) => GENERIC.has(w));
+}
+// A strength conflict is only real when both sides state the same unit and share no value: 500 mg vs 250 mg is out,
+// "50% + 100 units/ml" against a bare "MIX 50 100" is not. ml is a pack volume, so it never counts as a strength.
+function strengthOk(a, b) { for (const [u, va] of a) { const vb = b.get(u); if (vb && ![...va].some((v) => vb.has(v))) return false; } return true; }
 function agree(prod, name) {
-  if (brandKey(name) !== prod.key) return false;
+  if (!brandAgree(prod.toks, brandToks(name))) return false;
   const fa = formGroup(name), fb = prod.form; if (fa && fb && fa !== fb) return false;
-  const a = strengths(name), b = prod.str; if (a.size && b.size && !(subset(a, b) || subset(b, a))) return false;
+  if (!strengthOk(prod.str, strengths(name))) return false;
   return true;
 }
 async function sb(path, opt = {}) { const r = await fetch(SB + path, { ...opt, headers: { apikey: SB_KEY, 'content-type': 'application/json', ...(opt.headers || {}) } }); if (!r.ok) throw new Error('sb ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; }
@@ -72,9 +91,9 @@ async function chefaa(query) {
 // ---- Pharmacy shops read live per request (Shopify / WooCommerce / Next.js stores). Not cached: a per-tap read, each source with its own short timeout.
 const SHOP_MS = 5000;
 const SHOP_UA = 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
-const norm = (t) => String(t || '').replace(/(\d)([a-z])/gi, '$1 $2').replace(/([a-z])(\d)/gi, '$1 $2');
-const packs = (t) => { const x = norm(t).toLowerCase().replace(/\d+(?:\.\d+)?\s*(mg|gm|g|ml|mcg|iu|%)/g, ' '); return new Set((x.match(/\b\d+\b/g) || []).map(Number).filter((n) => n > 0 && n < 1900)); };
-const packOk = (own, cand) => { if (!own.size) return true; if (!cand.size) return false; return [...own].every((n) => cand.has(n)) && [...cand].every((n) => own.has(n)); };
+const packs = (t) => { const x = norm(t).toLowerCase().replace(/\d+(?:\.\d+)?\s*(mg|gm|g|ml|mcg|iu|%)/g, ' ').replace(/\b\d+(?:\.\d+)?\s*(units?|u)\b/g, ' '); return new Set((x.match(/\b\d+\b/g) || []).map(Number).filter((n) => n > 0 && n < 1900)); };
+const ownPacks = (p) => { const a = packs(p.trade_name_en); return a.size ? a : packs(p.strength_text_en); };
+const packOk = (own, cand) => { if (!own.size) return true; if (!cand.size) return false; return subset(own, cand); };
 const parens = (t) => (String(t || '').match(/\([^)]+\)/g) || []).length;
 const sget = async (url, json) => { const r = await fetch(url, { headers: { 'user-agent': SHOP_UA, accept: json ? 'application/json' : 'text/html' }, signal: AbortSignal.timeout(SHOP_MS) }); if (!r.ok) throw new Error('http ' + r.status); return json ? r.json() : r.text(); };
 const slugName = (u) => decodeURIComponent(String(u).replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop()).replace(/-/g, ' ');
@@ -91,7 +110,7 @@ async function shopDawax(q) {
 }
 const woo = (base) => async (q) => {
   const d = await sget(base + '/wp-json/wc/store/v1/products?search=' + encodeURIComponent(q) + '&per_page=10', true);
-  return d.map((p) => { const mu = Number(p.prices && p.prices.currency_minor_unit); return { name: /[\u0600-\u06FF]/.test(p.name || '') ? slugName(p.permalink) : p.name, price: Number(p.prices.price) / Math.pow(10, Number.isFinite(mu) ? mu : 2), in_stock: !!p.is_in_stock, url: p.permalink, cur: p.prices.currency_code }; }).filter((r) => !r.cur || r.cur === 'EGP');
+  return d.map((p) => { const mu = Number(p.prices && p.prices.currency_minor_unit); return { name: p.name || slugName(p.permalink), price: Number(p.prices.price) / Math.pow(10, Number.isFinite(mu) ? mu : 2), in_stock: !!p.is_in_stock, url: p.permalink, cur: p.prices.currency_code }; }).filter((r) => !r.cur || r.cur === 'EGP');
 };
 async function shopMagdy(q) {
   const h = await sget('https://magdyelhaddad.com/en/products?search=' + encodeURIComponent(q));
@@ -140,8 +159,8 @@ const handler = {
       if (cache && age < (refresh ? MANUAL_MS : allOk ? FRESH_MS : 600e3)) { const all = cache.drugeye || []; const eg = egOnly(all); return J({ state: 'cached', ...cache, drugeye: cache.drugeye ? eg : cache.drugeye, drugeye_excluded_non_egypt: all.length - eg.length, drugeye_state: cache.drugeye == null ? 'unchecked' : 'ok', chefaa_state: cache.chefaa == null ? 'unchecked' : 'ok' }); }
       const p = await rpc('price_product_info', { p_seq: seq });
       if (!p || !p.trade_name_en) return J({ state: 'none' });
-      const prod = { key: brandKey(p.trade_name_en), form: formGroup(p.dosage_form_en), str: strengths((p.trade_name_en || '') + ' ' + (p.strength_text_en || '')) };
-      const q = brandToks(p.trade_name_en).join(' ');
+      const prod = prodOf(p);
+      const q = prod.q;
       if (prod.key.length < 3) return J({ state: 'none' });
       const gate = async (kind, gap) => rpc('price_gate_take', { p_secret: env.SECRET, p_kind: kind, p_gap_seconds: gap });
       // Per-source throttle with a short queue: wait for our turn (a few tries) instead of giving up when another user just fetched.
@@ -169,10 +188,10 @@ export default {
       try {
         const p = await rpc('price_product_info', { p_seq: seq });
         if (!p || !p.trade_name_en) return {};
-        const prod = { key: brandKey(norm(p.trade_name_en)), form: formGroup(p.dosage_form_en), str: strengths((p.trade_name_en || '') + ' ' + (p.strength_text_en || '')) };
-        const q = brandToks(norm(p.trade_name_en)).join(' ');
+        const prod = prodOf(p);
+        const q = prod.q;
         if (prod.key.length < 3) return {};
-        return await shopsFor(prod, q, parens(p.trade_name_en), packs(p.trade_name_en));
+        return await shopsFor(prod, q, prod.parens, prod.packs);
       } catch (e) { return {}; }
     })();
     const [r, x] = await Promise.all([base, extra]);
