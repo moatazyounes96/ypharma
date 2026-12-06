@@ -215,9 +215,20 @@ data class PackageDetail(
     fun buildClinicalSections(): List<DetailSectionItem> {
         val list = mutableListOf<DetailSectionItem>()
 
+        // The leaflet sections come from a PDF line-wrap dump: every physical line carries a
+        // bullet and sentences are cut mid-clause. LeafletText merges them back at render time,
+        // and hand-translates the Latin medical terms in the Arabic ones (Moa, 2026-12-06).
+        // Stored data is untouched.
+        val leafletKeys = setOf(
+            "indications", "dosage", "contraindications", "warnings", "adverse_effects",
+            "interactions", "pregnancy_lactation", "overdose", "pharmacology", "driving"
+        )
         fun addIfPresent(key: String, enLabel: String, arLabel: String, enVal: String?, arVal: String?) {
-            if (!enVal.isNullOrBlank() || !arVal.isNullOrBlank()) {
-                list.add(DetailSectionItem(key, enLabel, arLabel, enVal?.trim(), arVal?.trim()))
+            val en = LeafletText.normalize(enVal)
+            val arClean = LeafletText.normalize(arVal)
+            val ar = if (key in leafletKeys) LeafletText.localizeArabic(arClean) else arClean
+            if (!en.isNullOrBlank() || !ar.isNullOrBlank()) {
+                list.add(DetailSectionItem(key, enLabel, arLabel, en, ar))
             }
         }
 
@@ -245,9 +256,24 @@ data class PackageDetail(
             val ing = ingredient?.trim()?.takeIf { it.isNotBlank() }
             return if (ing != null && t.contains(ing, ignoreCase = true)) t else "$t\n$s"
         }
+        // Arabic keeps the catalog's own composition sentence when it already names the
+        // ingredients (Yasmin: "يحتوي كل قرص على إيثينيل إستراديول 0.030 مجم ودروسبيرينون 3 مجم").
+        // Only when it does not does LeafletText build the per-ingredient strength sentence, and
+        // it builds it only when the numbers pair with the ingredients; otherwise nothing is shown.
+        fun compBlockAr(text: String?, ingredient: String?, strength: String?): String? {
+            val t = text?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+            val sentence = LeafletText.strengthSentence(ingredient, strength, null)
+            val firstIng = LeafletText.firstIngredient(ingredient)
+            return when {
+                t == null -> sentence
+                firstIng != null && t.contains(firstIng, ignoreCase = true) -> t
+                sentence != null -> "$t\n$sentence"
+                else -> t
+            }
+        }
         addIfPresent("composition", "Composition & Strength", "التركيب والتركيز",
             compBlock(compositionTextEn, activeIngredientEn ?: ingredientsSummaryEn, nameStrengthEn),
-            compBlock(compositionTextAr, activeIngredientAr ?: ingredientsSummaryAr, nameStrengthAr))
+            compBlockAr(compositionTextAr, activeIngredientAr ?: ingredientsSummaryAr, nameStrengthAr))
         addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
         addIfPresent("std_form", "Standardized Form", "الشكل الموحد", dosageFormStd, dosageFormStdAr)
         addIfPresent("route", "Route of Administration", "طريق الاستعمال", routeStd, routeStdAr)
@@ -272,7 +298,9 @@ data class PackageDetail(
         addIfPresent("driving", "Driving & Using Machines", "القيادة واستخدام الآلات", drivingMachinesEn, drivingMachinesAr)
         addIfPresent("pharmacology", "Pharmacological Properties", "الخواص الدوائية والفارماكولوجية", pharmacologyEn, pharmacologyAr)
         addIfPresent("packs_price", "Packaging & Price", "العبوة والسعر الرسمي", packsPriceEn, packsPriceAr)
-        addIfPresent("atc", "ATC Classification", "التصنيف التشريحي العلاجي الكيميائي (ATC)", atcEn, atcAr)
+        // The ATC line arrives with the same bullet noise, plus a stray "(" and a truncated code.
+        addIfPresent("atc", "ATC Classification", "التصنيف التشريحي العلاجي الكيميائي (ATC)",
+            LeafletText.cleanAtc(atcEn), LeafletText.cleanAtc(atcAr))
 
         val regLinesEn = listOfNotNull(
             registrationDisplay(false)?.let { "Registration No: $it" },
