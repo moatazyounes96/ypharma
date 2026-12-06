@@ -58,6 +58,16 @@ val ciKeystoreFile: String? = System.getenv("YPHARMA_KEYSTORE_FILE")?.takeIf { i
 // versionCode must grow with every build: CI uses 1000 + run number (29 already shipped as 49,
 // so the base keeps every future code above it). Local builds stay at the floor.
 val ciRunNumber: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+// The release number is the "Android build" run number, and only that. A Screenshots run is not a
+// version: run 41 of the screenshot job used to report itself as 1.0.41 in Settings while the real
+// releases were 1.0.158 (Moa's pass, 6 Dec 2026). Any other workflow keeps a -dev marker instead.
+val ciWorkflow: String = System.getenv("GITHUB_WORKFLOW").orEmpty()
+val isReleaseWorkflow: Boolean = ciWorkflow.equals("Android build", ignoreCase = true)
+val appVersionName: String = when {
+    ciRunNumber == null -> "1.0.0-dev"
+    isReleaseWorkflow -> "1.0.$ciRunNumber"
+    else -> "1.0.$ciRunNumber-dev"
+}
 
 android {
     namespace = "com.younes.ypharma"
@@ -68,7 +78,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 1000 + (ciRunNumber ?: 49)
-        versionName = "1.0.${ciRunNumber ?: 49}"
+        versionName = appVersionName
         // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
         if (!project.hasProperty("universalApk")) {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
