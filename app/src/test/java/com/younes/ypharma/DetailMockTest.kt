@@ -63,4 +63,36 @@ class ProductFieldsScreenShotTest {
     @Test fun repeatedFormHidden() {
         render(full.copy(productDescriptionAr = "أقراص مغلفة", productDescriptionEn = null))
     }
+
+    // Butacid, the real catalog row from Moa's 6 Dec 2026 screenshots: both languages must show the
+    // same route glyph (Arabic and English "Parenteral" both map to the IV bag, now drawn without
+    // the plus), the route and dosage-form tiles must be the same height even when the English form
+    // value wraps, and the English manufacturer line, which arrives as the leaflet fragment
+    // "slow IV), ampoules / CID", must not be printed at all.
+    private val butacid = PackageDetail(
+        category = "drugs", rowNo = 2974L, tradeNameEn = "Butacid", tradeNameAr = "بوتاسيد",
+        nameStrengthEn = "20 mg + 1 ml", nameStrengthAr = "٢٠ مجم + ١ مل",
+        activeIngredientEn = "Hyoscine butylbromide", activeIngredientAr = "هيوسين بوتيلبروميد",
+        dosageFormShortEn = "Powder for injection/infusion", dosageFormShortAr = "مسحوق للحقن",
+        formManufacturerEn = "Powder for injection/infusion / slow IV), ampoules / CID",
+        formManufacturerAr = "مسحوق للحقن / التنمية للصناعات الكيماوية",
+        atcGroupEn = "Belladonna alkaloids, semisynthetic, quaternary ammonium compounds",
+        atcGroupAr = "قلويدات البلادونا شبه الاصطناعية، مركبات الأمونيوم الرباعية",
+        packsPriceEn = "Price: 27.00 EGP", packsPriceAr = "السعر: 27.00 جنيه"
+    )
+    private fun renderLang(p: PackageDetail, ar: Boolean) {
+        DetailPreviewOverride = p
+        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+            DetailScreen(category = "drugs", rowNo = p.rowNo, arabic = ar)
+        } }
+        rule.waitForIdle()
+    }
+    @Test fun butacidArabic() {
+        renderLang(butacid, true)
+        rule.onRoot().captureRoboImage("vr-butacid-rtl.png")
+    }
+    @Test fun butacidEnglish() {
+        renderLang(butacid, false)
+        rule.onRoot().captureRoboImage("vr-butacid-ltr.png")
+    }
 }
