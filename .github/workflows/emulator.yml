@@ -75,7 +75,11 @@ jobs:
           fi
 
       - name: Build the debug APK
-        run: ./gradlew assembleDebug -PuniversalApk --stacktrace
+        run: |
+          set -euo pipefail
+          ./gradlew assembleDebug -PuniversalApk --stacktrace
+          echo "workspace=$(pwd)"
+          find . -name '*.apk' -not -path './.git/*' -printf '%s %p\n' | sort -n | tail -5
 
       - name: Enable KVM for the emulator
         run: |
@@ -93,14 +97,18 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="$(find app/build/outputs/apk -name '*.apk' | head -1)"
+            cd "${GITHUB_WORKSPACE:-$(pwd)}"
+            echo "pwd=$(pwd)"
+            APK="$(find . -name '*debug*.apk' -not -path './.git/*' | head -1)"
             echo "apk=${APK}"
-            [ -n "$APK" ] || { echo "::error::no debug APK was produced"; exit 1; }
+            [ -n "$APK" ] || { echo "::error::no debug APK was produced"; find . -name '*.apk' -not -path './.git/*' | head -5; exit 1; }
             adb install -r "$APK"
             adb logcat -c
             adb shell am start -W -n com.ypharma.app/com.younes.ypharma.MainActivity
             sleep 20
             mkdir -p out
+            adb shell ping -c 2 -W 3 8.8.8.8 > out/ping.txt 2>&1 || true
+            echo '--- ping:'; cat out/ping.txt || true
             W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
             H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
             echo "screen ${W}x${H}"
@@ -129,6 +137,10 @@ jobs:
             echo '### Fatal exceptions, ANRs and app errors' >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
             grep -nE "FATAL EXCEPTION|ANR in|E ypharma|E AndroidRuntime" logcat.txt | head -100 >> $GITHUB_STEP_SUMMARY || echo "none found" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            echo '### Network and backend' >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            grep -nE "UnknownHost|SocketTimeout|ConnectException|HttpException|SSLHandshake|supabase" logcat.txt | head -40 >> $GITHUB_STEP_SUMMARY || echo "no network errors logged" >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
             grep -nE "FATAL EXCEPTION|ANR in|E AndroidRuntime" logcat.txt | head -50 || true
           else
