@@ -152,12 +152,13 @@ fun UserProfileScreen(
                         androidx.compose.material3.TextButton(
                             onClick = {
                                 blockConfirm = false
-                                if (blockBusy) return@TextButton
-                                blockBusy = true
-                                scope.launch {
-                                    CommunityApi.block(authorId)
-                                    blockBusy = false
-                                    onBack()
+                                if (!blockBusy) {
+                                    blockBusy = true
+                                    scope.launch {
+                                        CommunityApi.block(authorId)
+                                        blockBusy = false
+                                        onBack()
+                                    }
                                 }
                             }
                         ) { Text(if (arabic) "حظر" else "Block", color = Color(0xFFB3261E)) }
