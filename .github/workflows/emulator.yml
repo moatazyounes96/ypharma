@@ -1,13 +1,9 @@
 name: Emulator smoke
 
-# Manual runs only, plus a temporary push trigger on feat/local-index so this new file can be
-# tested before it exists on the default branch. The push trigger is removed in the very next
-# commit once the artifact exists. Publishes nothing: no release, no signing, no upload to the
-# site. android.yml stays the only workflow that signs or ships an APK.
+# Manual runs only. Publishes nothing: no release, no signing, no upload to the site.
+# android.yml stays the only workflow that signs or ships an APK.
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/local-index]
 
 permissions:
   contents: read
