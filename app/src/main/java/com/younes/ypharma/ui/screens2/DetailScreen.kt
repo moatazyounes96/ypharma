@@ -1331,7 +1331,9 @@ private fun leafletAllCaps(s: String): Boolean {
 internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
     val s = t.trim().trimEnd('*').trim()
     if (s.isEmpty()) return false
-    if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) return true
+    // A whole paragraph cannot be a heading: merged leaflet lines arrive from the database ending
+    // in ":" (Moa's 500-drug sweep, 6 Dec 2026). The rules below already use 60 as the ceiling.
+    if (s.length <= 60 && (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B"))) return true
     if (LEAFLET_SECTION_MARKER.matches(s)) return true
     if (s.length <= 60 && leafletAllCaps(s)) return true
     // A standard section word on its own line: "Risk Summary", "ملخص المخاطر". A full stop keeps it prose,
