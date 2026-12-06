@@ -380,7 +380,7 @@ object DosageFormVisualizer {
             t.contains("i.v") || t.contains("intraven") || t.contains("وريد") -> YpRouteIcons.Iv
             t.contains("i.m") || t.contains("intramus") || t.contains("عضل") -> YpRouteIcons.Im
             t.contains("subcut") || t.contains("تحت الجلد") -> YpRouteIcons.Sc
-            t.contains("inject") || t.contains("حقن") -> YpRouteIcons.Iv
+            t.contains("parenteral") || t.contains("inject") || t.contains("حقن") || t.contains("حقنة") -> YpRouteIcons.Iv
             t.contains("ophth") || t.contains("eye") || t.contains("عين") -> YpRouteIcons.Ophthalmic
             t.contains("otic") || t.contains("ear") || t.contains("أذن") || t.contains("اذن") -> YpRouteIcons.Otic
             t.contains("nasal") || t.contains("أنف") || t.contains("انف") -> YpRouteIcons.Nasal
