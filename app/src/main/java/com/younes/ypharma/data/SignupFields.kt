@@ -67,6 +67,19 @@ object NameTitle {
 
     private val PREFIXES = listOf("د.", "Dr.", "Dr", "د")
 
+    /**
+     * The name to show for a member: the Arabic name when the UI is Arabic and the payload carries one,
+     * the English name otherwise. Both come from the server (profiles.first_name_ar / first_name).
+     */
+    fun pick(arabic: Boolean, o: org.json.JSONObject, key: String = "first_name"): String {
+        if (arabic) {
+            val a = o.optString(key + "_ar")
+            if (a.isNotBlank() && a != "null") return a
+        }
+        val e = o.optString(key)
+        return if (e == "null") "" else e
+    }
+
     /** Drops every leading title (any case, repeated like "dr.dr."), so the fixed prefix is never doubled. */
     fun strip(s: String): String {
         var t = s.trimStart()

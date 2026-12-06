@@ -126,7 +126,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
         refreshing = false
     }
     val shown = items.filter { t ->
-        val name = dmName(arabic, t.optString("first_name"), t.optString("role"))
+        val name = dmName(arabic, com.younes.ypharma.data.NameTitle.pick(arabic, t), t.optString("role"))
         val okQuery = query.isBlank() || name.contains(query, true) || t.optString("last_body").contains(query, true)
         val okFilter = when (filter) {
             "unread" -> t.optInt("unread") > 0
@@ -200,7 +200,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             Spacer(Modifier.height(6.dp))
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(onlineNow) { t ->
-                                    val nm = dmName(arabic, t.optString("first_name"), t.optString("role"))
+                                    val nm = dmName(arabic, com.younes.ypharma.data.NameTitle.pick(arabic, t), t.optString("role"))
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier.width(60.dp).clickable { onOpenThread(t.optString("other_id"), nm) }
@@ -221,7 +221,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                     }
                     items(shown) { t ->
                         val role = t.optString("role")
-                        val name = dmName(arabic, t.optString("first_name"), role)
+                        val name = dmName(arabic, com.younes.ypharma.data.NameTitle.pick(arabic, t), role)
                         val unread = t.optInt("unread")
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(theme.bgSurface)
@@ -300,7 +300,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
         loading = false
     }
     val role = other?.optString("role").orEmpty()
-    val name = otherName.ifBlank { dmName(arabic, other?.optString("first_name").orEmpty(), role) }
+    val name = otherName.ifBlank { dmName(arabic, other?.let { com.younes.ypharma.data.NameTitle.pick(arabic, it) }.orEmpty(), role) }
     Scaffold(containerColor = theme.bgPage) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

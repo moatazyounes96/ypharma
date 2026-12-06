@@ -29,7 +29,7 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         val r = CommunityApi.blockedList()
         error = if (r.ok) null else r.error
         val a = CommunityApi.items(r)
-        items = (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("user_id") to o.optString("first_name").ifBlank { if (arabic) "مستخدم" else "User" } } }
+        items = (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("user_id") to com.younes.ypharma.data.NameTitle.pick(arabic, o).ifBlank { if (arabic) "مستخدم" else "User" } } }
         loading = false
     }
     LaunchedEffect(Unit) { load() }

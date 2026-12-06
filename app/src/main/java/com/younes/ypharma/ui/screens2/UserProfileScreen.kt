@@ -72,7 +72,7 @@ fun UserProfileScreen(
 
     // optString returns the literal "null" for a JSON null, which is how "null" used to appear on
     // other members' profiles. Read every public field through one null-safe helper instead.
-    val firstName = jstr(author, "first_name")
+    val firstName = if (arabic) jstr(author, "first_name_ar").ifBlank { jstr(author, "first_name") } else jstr(author, "first_name")
     val role = jstr(author, "role")
     val handle = jstr(author, "handle")
     val location = jstr(author, "location")

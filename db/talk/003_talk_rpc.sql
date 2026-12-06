@@ -7,7 +7,7 @@ alter table public.talk_saves enable row level security; alter table public.talk
 
 create or replace function public.talk_post_view(p public.talk_posts, u text) returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('public_author_id',null,'is_own',p.author_id=u,'id',p.id,'catalog',p.catalog,'drug_id',p.drug_id,'type',p.type,'title',p.title,'body',p.body,'language',p.language,
-  'experience',case when p.experience_json is null then null else p.experience_json::jsonb end,'status',p.status,'version',p.version,'created_at',p.created_epoch,'first_name',p.first_name,'role',p.role,'verified',p.verified<>0,
+  'experience',case when p.experience_json is null then null else p.experience_json::jsonb end,'status',p.status,'version',p.version,'created_at',p.created_epoch,'first_name',p.first_name,'first_name_ar',p.first_name_ar,'role',p.role,'verified',p.verified<>0,
   'vote_score',coalesce((select sum(v.vote) from public.talk_votes v where v.target_type='post' and v.target_id=p.id),0),
   'my_vote',(select v.vote from public.talk_votes v where v.user_id=u and v.target_type='post' and v.target_id=p.id),
   'comment_count',(select count(*) from public.talk_comments c where c.post_id=p.id and c.status='published'),
@@ -55,7 +55,7 @@ begin
  elsif p_action='post' then
   pid:=p_payload->>'id'; select * into r from public.talk_posts where id=pid;
   if not found or r.status='deleted' or (r.status<>'published' and r.author_id<>u) then raise exception 'NOT_FOUND'; end if;
-  return jsonb_build_object('data',jsonb_build_object('post',public.talk_post_view(r,u),'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'body',c.body,'created_epoch',c.created_epoch,'first_name',c.first_name,'role',c.role,'verified',c.verified<>0,
+  return jsonb_build_object('data',jsonb_build_object('post',public.talk_post_view(r,u),'comments',coalesce((select jsonb_agg(jsonb_build_object('id',c.id,'body',c.body,'created_epoch',c.created_epoch,'first_name',c.first_name,'first_name_ar',c.first_name_ar,'role',c.role,'verified',c.verified<>0,
    'vote_score',coalesce((select sum(v.vote) from public.talk_votes v where v.target_type='comment' and v.target_id=c.id),0),
    'my_vote',(select v.vote from public.talk_votes v where v.user_id=u and v.target_type='comment' and v.target_id=c.id)) order by c.created_epoch,c.id)
    from (select * from public.talk_comments where post_id=pid and status='published' order by created_epoch,id limit 50) c),'[]'::jsonb)));
