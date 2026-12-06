@@ -128,6 +128,9 @@ object CommunityApi {
     suspend fun blockedList() = action("blocked_list", JSONObject())
     suspend fun unblock(userId: String) = action("unblock", JSONObject().put("user_id", userId))
 
+    /** Block a member from their profile. Blocking hides their posts, their profile and messages, both ways. */
+    suspend fun block(userId: String) = action("block", JSONObject().put("user_id", userId))
+
     /** Public profile of a talk author: {author: {id, first_name, role, verified, joined_epoch, post_count, likes_received, follower_count, following}, posts: [...]}. */
     suspend fun publicProfile(authorId: String) = rpc("talk_public_profile", JSONObject().put("p_author_id", authorId))
 
