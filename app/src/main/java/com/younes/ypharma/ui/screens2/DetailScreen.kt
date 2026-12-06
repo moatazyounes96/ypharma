@@ -1333,7 +1333,17 @@ internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
     if (s.isEmpty()) return false
     // A whole paragraph cannot be a heading: merged leaflet lines arrive from the database ending
     // in ":" (Moa's 500-drug sweep, 6 Dec 2026). The rules below already use 60 as the ceiling.
-    if (s.length <= 60 && (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B"))) return true
+    if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) {
+        if (s.length <= 60) return true
+        // Length alone must not disqualify a heading: a genuine long sub-heading ends in the colon
+        // with no sentence terminator and no second colon before it, while a merged paragraph that
+        // runs into its list lead-in carries one or the other (Moa's 500-drug sweep, 6 Dec 2026).
+        val body = s.dropLast(1)
+        val secondColon = body.any { it == ':' || it == '：' || it == '\u061B' }
+        val terminator = body.contains(". ") || body.contains("!") ||
+            body.contains("\u061F") || body.contains("\u061B ")
+        if (!secondColon && !terminator) return true
+    }
     if (LEAFLET_SECTION_MARKER.matches(s)) return true
     if (s.length <= 60 && leafletAllCaps(s)) return true
     // A standard section word on its own line: "Risk Summary", "ملخص المخاطر". A full stop keeps it prose,
