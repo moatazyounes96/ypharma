@@ -459,10 +459,8 @@ fun DetailScreen(
                                 }
                             }
                         }
-                        // Name, ingredient and price live on Moa's summary card below (screenshots 43949030/43951293).
-                        if (!facts.manufacturer.isNullOrBlank()) {
-                            Text(facts.manufacturer, style = st(15f, FontWeight.Normal, Color.White.copy(alpha = 0.78f)))
-                        }
+                        // Manufacturer sits only in the manufacturer card below; this header line
+                        // repeated it, so Moa had it removed (6 Dec 2026).
                     }
                 }
             }
