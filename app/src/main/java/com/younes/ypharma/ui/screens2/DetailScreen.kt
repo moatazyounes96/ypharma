@@ -692,7 +692,10 @@ fun DetailScreen(
                     if (claims != null && claims.second.isNotEmpty()) {
                         val allClaims = claims.second
                         SectionTitle(if (ar) "الفوائد المعلنة" else "CLAIMS", 24.dp)
+                        // CardBox puts its content in a Box, so header, list and the "more" link have to sit in
+                        // one Column; as siblings they were drawn on top of each other.
                         CardBox(modifier = Modifier.padding(horizontal = 20.dp), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+                          Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(if (ar) "ما يقوله المصنع عن المنتج" else "What the manufacturer says", style = st(11.5f, FontWeight.Normal, DC.Muted))
                                 if (claims.first) EnTag()
@@ -711,6 +714,7 @@ fun DetailScreen(
                                     style = st(12.5f, FontWeight.Bold, DC.MintDark),
                                     modifier = Modifier.padding(top = 9.dp).clickable { claimsOpen = !claimsOpen })
                             }
+                          }
                         }
                     }
 
