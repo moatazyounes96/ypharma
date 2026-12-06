@@ -56,12 +56,12 @@ class LeafletTextTest {
     }
 
     @Test
-    fun `glossary translates terms but never drug names`() {
+    fun `glossary is disabled and leaves every term as stored`() {
         val src = "قد تسبب الجرعة الزائدة من paracetamol ارتفاعًا في ALT وbilirubin مع انخفاض inr."
         val out = LeafletText.localizeArabic(src)!!
-        assertTrue(out.contains("paracetamol"))
-        assertTrue(out.contains("إنزيم ناقلة أمين الألانين (ALT)"))
-        assertTrue(out.contains("نسبة التطبيع الدولية (INR)"))
+        assertEquals(src, out)
+        assertTrue(out.contains("ALT"))
+        assertTrue(out.contains("bilirubin"))
     }
 
     @Test
