@@ -1,0 +1,32 @@
+# Leaflet heading-split repair: chunk 2a result record
+# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# created: 2026-12-06T22:52:00+02:00
+# WRITTEN rows (10): leaflet_text_id | length after | md5(txt after). Roll back only a row whose current md5
+#   equals this post-write md5, using the offsets in leaflet-offsets-chunk2a-20261206.txt.
+# Per-line marks: every candidate line the batch judged, by 1-based line number in the pre-write text:
+#   W = written (space replaced by newline), R(reason) = refused and left exactly as it was.
+# REFUSED rows: never written, text unchanged, must never be rolled back.
+[written]
+
+5529|8633|fa24c78e368e164b4ac7085dae52ae74
+5550|5874|5679d616e7a3ac8495b3744f15bcb827
+5616|17718|6cc48e03801f5ad7221d4025467d9070
+5621|21011|876be2a5818159056edc1669b34f3dd4
+5744|15773|1b8b187bf0f66c65e2c7c0a97ba38a7a
+5832|30468|bc6b8c8497fbd1f54c9996558483fd00
+5888|13682|a17da0658001c48d5941090d8b12236c
+5889|13054|6b7fd995a7a72a4e1e5827cd2cf16136
+5938|22599|e5c48998fc6dfdcb6c91404c064b9cd5
+5941|31357|2df64c9529e8caa6a30fa188cabc85af
+[lines]
+5529|20|1739|W|Elderly:
+5529|21|1930|W|Renal and hepatic impairment:
+5550|34|3501|W|Elderly:
+5616|139|16398|W|RA and GCA patients — liver enzyme (ALT/AST) abnormalities:
+5621|104|8681|W|Switch between enoxaparin sodium and oral anticoagulants:
+5744|156|12504|W|Priming dose 0.16 mg - sterile syringe method (2 dilutions):
+5832|146|16971|W|Patient leaflet — having this medicine and self-injection:
+5888|122|12441|W|Patient leaflet section 2 (Effects on the digestive system):
+5889|118|11817|W|Patient leaflet section 2 (Effects on the digestive system):
+5938|180|12436|W|بس + After preparation, store the diluted solution either:
+5941|149|14102|W|Switch between enoxaparin sodium and oral anticoagulants:
