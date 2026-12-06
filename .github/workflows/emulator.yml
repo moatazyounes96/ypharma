@@ -1,9 +1,12 @@
 name: Emulator smoke
 
-# Manual runs only. Publishes nothing: no release, no signing, no upload to the site.
-# android.yml stays the only workflow that signs or ships an APK.
+# Manual runs only, plus a temporary push trigger on feat/local-index for this single test run.
+# The trigger is removed again in the next commit. Publishes nothing: no release, no signing,
+# no upload to the site. android.yml stays the only workflow that signs or ships an APK.
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/local-index]
 
 permissions:
   contents: read
@@ -92,21 +95,43 @@ jobs:
           adb install -r /tmp/app-debug.apk 2>&1 | tee "$OUT/install.txt"
           adb logcat -c
           adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
-          sleep 25
+          n=0
+          while [ "$n" -lt 60 ]; do
+            F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -1)
+            case "$F" in *ypharma*) break;; esac
+            n=$((n+1))
+            sleep 2
+          done
+          echo "focus after ${n} waits: $F"
+          sleep 8
           W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
           H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
           echo "screen ${W}x${H}"
+          adb exec-out screencap -p > "$OUT/screen-0.png"
+          adb shell uiautomator dump /sdcard/ui-0.xml >/dev/null 2>&1
+          adb pull /sdcard/ui-0.xml "$OUT/ui-0.xml" >/dev/null 2>&1
+          tr '>' '\n' < "$OUT/ui-0.xml" | grep 'clickable="true"' | grep -o 'bounds="[^"]*"' \
+            | sed 's/bounds="//;s/"$//;s/\[//g;s/\]/ /' \
+            | awk -v H="$H" '{split($1,a,","); split($2,b,","); if (a[2] > H*0.85 && b[1]-a[1] > 20) print int((a[1]+b[1])/2), int((a[2]+b[2])/2)}' \
+            | sort -n -k1,1 -u > "$OUT/tabs.txt"
+          echo "tabs found: $(wc -l < "$OUT/tabs.txt")"
+          if [ ! -s "$OUT/tabs.txt" ]; then
+            for frac in 0.10 0.30 0.50 0.70 0.90; do
+              echo "$(awk "BEGIN{printf \"%d\", $W*$frac}") $((H-110))" >> "$OUT/tabs.txt"
+            done
+            echo "no bottom-bar nodes in the dump; fell back to percentage taps"
+          fi
           i=0
-          for frac in 0.10 0.30 0.50 0.70 0.90; do
+          while read X Y; do
             i=$((i+1))
-            X=$(awk "BEGIN{printf \"%d\", $W*$frac}")
-            adb shell input tap "$X" $((H-110))
-            sleep 4
-            adb exec-out screencap -p > "$OUT/tab-$i.png" || true
-            adb shell uiautomator dump "/sdcard/ui-$i.xml" >/dev/null 2>&1 || true
-            adb pull "/sdcard/ui-$i.xml" "$OUT/ui-$i.xml" >/dev/null 2>&1 || true
-          done
-          adb logcat -d > "$OUT/logcat.txt" || true
+            adb shell input tap "$X" "$Y"
+            sleep 5
+            adb exec-out screencap -p > "$OUT/tab-$i.png"
+            adb shell uiautomator dump "/sdcard/ui-$i.xml" >/dev/null 2>&1
+            adb pull "/sdcard/ui-$i.xml" "$OUT/ui-$i.xml" >/dev/null 2>&1
+            echo "$i $X $Y $(md5sum "$OUT/tab-$i.png" | cut -c1-12)" >> "$OUT/hashes.txt"
+          done < "$OUT/tabs.txt"
+          adb logcat -d > "$OUT/logcat.txt"
           grep -q Success "$OUT/install.txt" || exit 1
           SH
           chmod +x /tmp/smoke.sh
@@ -126,17 +151,27 @@ jobs:
           OUT=/tmp/emulator-out
           {
             echo "## Emulator smoke"
-            echo "### Captured"
-            echo '```'
-            ls -l "$OUT" 2>&1 || true
-            echo '```'
             echo "### Install"
             echo '```'
             cat "$OUT/install.txt" 2>/dev/null || echo "no install output"
             echo '```'
-            echo "### FATAL EXCEPTION / ANR / AndroidRuntime"
+            echo "### Taps (index, x, y, screenshot md5)"
             echo '```'
-            grep -nE "FATAL EXCEPTION|ANR in|AndroidRuntime" "$OUT/logcat.txt" 2>/dev/null | head -100 || echo "none found"
+            cat "$OUT/tabs.txt" 2>/dev/null || true
+            cat "$OUT/hashes.txt" 2>/dev/null || true
+            echo '```'
+            echo "### Visible text per screen"
+            for f in "$OUT"/ui-*.xml; do
+              [ -f "$f" ] || continue
+              echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -30 | tr '\n' '|')"
+            done
+            echo "### FATAL EXCEPTION / ANR"
+            echo '```'
+            grep -nE "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "none found"
+            echo '```'
+            echo "### Network"
+            echo '```'
+            grep -nE "UnknownHost|SocketTimeout|ConnectException|HttpException|SSLHandshake|supabase" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "no network errors logged"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
