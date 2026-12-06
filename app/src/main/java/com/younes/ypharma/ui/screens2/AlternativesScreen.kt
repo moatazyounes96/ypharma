@@ -87,13 +87,22 @@ private fun FixtureAlternativesScreen(arabic: Boolean) {
                 YpBackButton(onClick = {})
                 Spacer(Modifier.width(YpSpace.S12))
                 Column {
-                    Text("Alternatives", style = YpType.DrugName.copy(color = androidx.compose.ui.graphics.Color.White))
-                    Text("بدائل · CRESTOR 10MG 28 TAB",
-                        style = YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted))
+                    if (arabic) {
+                        Text("البدائل", style = YpType.DrugName.ar().copy(color = androidx.compose.ui.graphics.Color.White))
+                        Text("بدائل · CRESTOR 10MG 28 TAB",
+                            style = YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted))
+                    } else {
+                        Text("Alternatives", style = YpType.DrugName.copy(color = androidx.compose.ui.graphics.Color.White))
+                        Text("Alternatives · CRESTOR 10MG 28 TAB",
+                            style = YpType.Body.copy(color = YpColor.TextOnNavyMuted))
+                    }
                 }
             }
             Spacer(Modifier.height(YpSpace.S14))
-            YpSegmented(listOf("Generic equivalents", "Same class"), selected = 0, onSelect = {}, onNavy = true)
+            YpSegmented(
+                listOf(if (arabic) "البدائل بنفس المادة" else "Generic equivalents",
+                       if (arabic) "نفس المجموعة" else "Same class"),
+                selected = 0, onSelect = {}, onNavy = true)
         }
         Column(
             Modifier
@@ -153,6 +162,6 @@ private fun FixtureAlternativesScreen(arabic: Boolean) {
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             Spacer(Modifier.height(YpSpace.S14))
         }
-        YpBottomNav(activeId = "search", arabic = false, onSelect = {})
+        YpBottomNav(activeId = "search", arabic = arabic, onSelect = {})
     }
 }
