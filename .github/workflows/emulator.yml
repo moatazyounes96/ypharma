@@ -88,6 +88,18 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Report where the APK landed
+        if: always()
+        run: |
+          {
+            echo "### Where the APK landed"
+            echo '```'
+            pwd
+            ls -la app/build/outputs/apk 2>&1 || true
+            ls -la app/build/outputs/apk/debug 2>&1 || true
+            find . -maxdepth 6 -name '*.apk' -not -path './.git/*' 2>/dev/null | head -10
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Boot the emulator and walk the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -98,21 +110,7 @@ jobs:
           script: |
             set -euo pipefail
             cd "${GITHUB_WORKSPACE:-$(pwd)}"
-            {
-              echo "### Where the APK landed"
-              echo '```'
-              echo "pwd=$(pwd)"
-              ls -la app/build/outputs/apk 2>&1 || true
-              ls -la app/build/outputs/apk/debug 2>&1 || true
-              find . -maxdepth 6 -name '*.apk' -not -path './.git/*' 2>/dev/null | head -10
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
             APK="$(find . -name '*debug*.apk' -not -path './.git/*' | head -1)"
-            if [ -z "$APK" ]; then
-              echo "no APK from the build step; building inside the emulator step"
-              ./gradlew assembleDebug -PuniversalApk --stacktrace
-              APK="$(find . -name '*debug*.apk' -not -path './.git/*' | head -1)"
-            fi
             echo "apk=${APK}"
             [ -n "$APK" ] || { echo "::error::no debug APK was produced"; exit 1; }
             adb install -r "$APK"
