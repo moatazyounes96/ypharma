@@ -5,11 +5,6 @@ name: Emulator smoke
 # signing step: android.yml stays the only workflow that signs or uploads an APK for release.
 on:
   workflow_dispatch:
-  # Temporary: workflow_dispatch only lists workflows that exist on the default branch, and this
-  # file is not on main. A push trigger scoped to this branch runs it from here instead, with no
-  # main push and no release number burned (Main, 6 Dec 2026). Removed again in the next commit.
-  push:
-    branches: [feat/local-index]
 
 permissions:
   contents: read
