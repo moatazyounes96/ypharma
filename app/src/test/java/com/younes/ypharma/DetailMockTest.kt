@@ -74,6 +74,7 @@ class ProductFieldsScreenShotTest {
         nameStrengthEn = "20 mg + 1 ml", nameStrengthAr = "٢٠ مجم + ١ مل",
         activeIngredientEn = "Hyoscine butylbromide", activeIngredientAr = "هيوسين بوتيلبروميد",
         dosageFormShortEn = "Powder for injection/infusion", dosageFormShortAr = "مسحوق للحقن",
+        routeStdEn = "Parenteral", routeStdAr = "حقن",
         formManufacturerEn = "Powder for injection/infusion / slow IV), ampoules / CID",
         formManufacturerAr = "مسحوق للحقن / التنمية للصناعات الكيماوية",
         atcGroupEn = "Belladonna alkaloids, semisynthetic, quaternary ammonium compounds",
