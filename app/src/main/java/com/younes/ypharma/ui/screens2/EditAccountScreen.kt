@@ -284,6 +284,68 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 }
             }
 
+            YpSectionLabel(t("الدور والنقابة", "Role and syndicate"))
+            YpSectionCard {
+                if (locked) {
+                    Text(t("حسابك موثّق، فالدور ورقم النقابة مقفولين. للتغيير تواصل مع الإدارة.",
+                        "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them."),
+                        color = YpColor.TextMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                }
+                val roles = listOf("patient" to t("مستخدم", "User"), "pharmacist" to t("صيدلي", "Pharmacist"), "doctor" to t("طبيب", "Doctor"), "dentist" to t("طبيب أسنان", "Dentist"))
+                // Four chips never fit one row at 390 dp in English ("Dentist" was cut mid-word), so they
+                // sit two per row with half the card width each (Moa's pass, 6 Dec 2026).
+                roles.chunked(2).forEachIndexed { i, pair ->
+                    if (i > 0) Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (k, label) ->
+                            FilterChip(
+                                selected = role == k,
+                                onClick = { if (!locked) { role = k; needsVerify = false } },
+                                enabled = !locked,
+                                modifier = Modifier.weight(1f),
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                if (role != "patient") {
+                    YpField(t("رقم القيد بالنقابة", "Syndicate registration number"), syndicate, { if (!locked) syndicate = it })
+                    Spacer(Modifier.height(10.dp))
+                    val prs = listOf("practicing" to t("ممارس", "Practicing"), "student" to t("طالب", "Student"), "retired" to t("متقاعد", "Retired"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        prs.forEach { (k, label) -> FilterChip(selected = practice == k, onClick = { if (!locked) practice = k }, enabled = !locked, label = { Text(label) }) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                if (!locked) {
+                    YpPrimaryButton(text = t("حفظ الدور والنقابة", "Save role and syndicate"), enabled = !busy) {
+                        if (busy) return@YpPrimaryButton
+                        busy = true; msg = null
+                        scope.launch {
+                            val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
+                            busy = false
+                            if (r.ok) {
+                                AuthStore.saveRole(role); ok = true; needsVerify = role != "patient"
+                                msg = if (needsVerify) t("تم الحفظ. قدّم طلب توثيق جديد لتفعيل الدور.", "Saved. Submit a new verification request to confirm the role.") else t("تم الحفظ.", "Saved.")
+                            } else {
+                                ok = false
+                                msg = when {
+                                    r.error?.contains("LOCKED_VERIFIED") == true -> t("الحساب موثّق، لا يمكن التعديل.", "The account is verified and cannot be edited.")
+                                    r.error?.contains("INVALID_INPUT") == true -> t("راجع البيانات. رقم القيد مطلوب للأدوار المهنية.", "Check the details. A syndicate number is required for professional roles.")
+                                    else -> t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
+                                }
+                            }
+                        }
+                    }
+                    if (needsVerify) {
+                        Spacer(Modifier.height(8.dp))
+                        YpSecondaryButton(t("تقديم طلب توثيق جديد", "Submit a new verification request")) { onOpenVerification() }
+                    }
+                }
+            }
+
             YpSectionLabel(t("البيانات الشخصية", "Personal details"))
             YpSectionCard {
                 YpField(t("الاسم بالعربي", "Name (Arabic)"), nameAr, { nameAr = it })
@@ -408,67 +470,6 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 }
             }
 
-            YpSectionLabel(t("الدور والنقابة", "Role and syndicate"))
-            YpSectionCard {
-                if (locked) {
-                    Text(t("حسابك موثّق، فالدور ورقم النقابة مقفولين. للتغيير تواصل مع الإدارة.",
-                        "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them."),
-                        color = YpColor.TextMuted, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                }
-                val roles = listOf("patient" to t("مستخدم", "User"), "pharmacist" to t("صيدلي", "Pharmacist"), "doctor" to t("طبيب", "Doctor"), "dentist" to t("طبيب أسنان", "Dentist"))
-                // Four chips never fit one row at 390 dp in English ("Dentist" was cut mid-word), so they
-                // sit two per row with half the card width each (Moa's pass, 6 Dec 2026).
-                roles.chunked(2).forEachIndexed { i, pair ->
-                    if (i > 0) Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (k, label) ->
-                            FilterChip(
-                                selected = role == k,
-                                onClick = { if (!locked) { role = k; needsVerify = false } },
-                                enabled = !locked,
-                                modifier = Modifier.weight(1f),
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                if (role != "patient") {
-                    YpField(t("رقم القيد بالنقابة", "Syndicate registration number"), syndicate, { if (!locked) syndicate = it })
-                    Spacer(Modifier.height(10.dp))
-                    val prs = listOf("practicing" to t("ممارس", "Practicing"), "student" to t("طالب", "Student"), "retired" to t("متقاعد", "Retired"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        prs.forEach { (k, label) -> FilterChip(selected = practice == k, onClick = { if (!locked) practice = k }, enabled = !locked, label = { Text(label) }) }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (!locked) {
-                    YpPrimaryButton(text = t("حفظ الدور والنقابة", "Save role and syndicate"), enabled = !busy) {
-                        if (busy) return@YpPrimaryButton
-                        busy = true; msg = null
-                        scope.launch {
-                            val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
-                            busy = false
-                            if (r.ok) {
-                                AuthStore.saveRole(role); ok = true; needsVerify = role != "patient"
-                                msg = if (needsVerify) t("تم الحفظ. قدّم طلب توثيق جديد لتفعيل الدور.", "Saved. Submit a new verification request to confirm the role.") else t("تم الحفظ.", "Saved.")
-                            } else {
-                                ok = false
-                                msg = when {
-                                    r.error?.contains("LOCKED_VERIFIED") == true -> t("الحساب موثّق، لا يمكن التعديل.", "The account is verified and cannot be edited.")
-                                    r.error?.contains("INVALID_INPUT") == true -> t("راجع البيانات. رقم القيد مطلوب للأدوار المهنية.", "Check the details. A syndicate number is required for professional roles.")
-                                    else -> t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
-                                }
-                            }
-                        }
-                    }
-                    if (needsVerify) {
-                        Spacer(Modifier.height(8.dp))
-                        YpSecondaryButton(t("تقديم طلب توثيق جديد", "Submit a new verification request")) { onOpenVerification() }
-                    }
-                }
-            }
 
             if (msg != null) {
                 Spacer(Modifier.height(14.dp))
