@@ -70,15 +70,20 @@ object LeafletText {
             val previous = out.last()
             // In artifact mode every line is a fragment, so punctuation alone decides.
             // With real bullets, a bullet starts a new item unless the previous line was cut off.
-            val continuation = when {
-                artifact -> !endsSentence(previous) || startsLowercase(body)
-                isBullet -> !endsSentence(previous)
-                else -> !endsSentence(previous) || startsLowercase(body)
+            // The lowercase rule is the English wrap artifact and applies only to artifact
+            // sections; anywhere else a line joins only when the previous one was cut off.
+            val continuation = if (artifact) {
+                !endsSentence(previous) || startsLowercase(body)
+            } else {
+                !endsSentence(previous)
             }
             if (continuation) {
                 // The English extractor put a full stop at the end of every wrapped line, so when
                 // the next line starts lowercase that full stop is the wrap, not the sentence.
-                val prev = if (startsLowercase(body) && previous.endsWith(".")) previous.dropLast(1) else previous
+                // The English extractor put a full stop at the end of every wrapped line, so in an
+                // artifact section a lowercase continuation means that stop was the wrap, not the
+                // sentence. In a section with real bullets a full stop is a full stop.
+                val prev = if (artifact && startsLowercase(body) && previous.endsWith(".")) previous.dropLast(1) else previous
                 out[out.size - 1] = join(prev, body)
             } else out.add(body)
         }
