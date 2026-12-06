@@ -140,6 +140,19 @@ data class PackageDetail(
     @SerialName("atc_en") val atcEn: String? = null,
     @SerialName("atc_ar") val atcAr: String? = null,
 
+    // 1.0.154: columns that already existed in ypharma-drugs.products but were never exposed through
+    // the packages view. atc_group is the plain-language therapeutic class, composition_text the full
+    // composition sentence, product_description the tablet's physical appearance, claims the
+    // manufacturer's bullet claims. Each is null on most rows, so every block that reads them hides.
+    @SerialName("atc_group_en") val atcGroupEn: String? = null,
+    @SerialName("atc_group_ar") val atcGroupAr: String? = null,
+    @SerialName("composition_text_en") val compositionTextEn: String? = null,
+    @SerialName("composition_text_ar") val compositionTextAr: String? = null,
+    @SerialName("product_description_en") val productDescriptionEn: String? = null,
+    @SerialName("product_description_ar") val productDescriptionAr: String? = null,
+    @SerialName("claims_en") val claimsEn: String? = null,
+    @SerialName("claims_ar") val claimsAr: String? = null,
+
     // Standardized form/route (product_form_route via packages) and EDA registration fields
     @SerialName("dosage_form_std") val dosageFormStd: String? = null,
     @SerialName("dosage_form_std_ar") val dosageFormStdAr: String? = null,
@@ -176,6 +189,29 @@ data class PackageDetail(
         } else n
     }
 
+    /**
+     * The manufacturer's claims as bullet lines, plus whether the list had to fall back to English.
+     * Null when the row carries no claims at all, which is the usual case (claims_ar is filled on
+     * about 5% of drugs), so the claims card simply does not render.
+     */
+    fun claimsList(ar: Boolean): Pair<Boolean, List<String>>? {
+        fun split(v: String?): List<String> = v?.lines()
+            ?.map { it.trim().removePrefix("•").trim() }
+            // Some rows carry the whole list inside one line, separated by "•"; split those too so the
+            // card renders real bullets instead of one long paragraph.
+            ?.flatMap { it.split(" • ", "•").map { s -> s.trim() } }
+            ?.filter { it.isNotBlank() } ?: emptyList()
+        val a = split(claimsAr)
+        val e = split(claimsEn)
+        return when {
+            ar && a.isNotEmpty() -> false to a
+            ar && e.isNotEmpty() -> true to e
+            !ar && e.isNotEmpty() -> false to e
+            !ar && a.isNotEmpty() -> true to a
+            else -> null
+        }
+    }
+
     fun buildClinicalSections(): List<DetailSectionItem> {
         val list = mutableListOf<DetailSectionItem>()
 
@@ -198,9 +234,20 @@ data class PackageDetail(
                 else -> st
             }
         }
+        // The catalog's composition sentence ("يحتوي كل قرص على 500 مجم باراسيتامول و65 مجم كافيين")
+        // leads the section; the ingredient+strength line follows only when the sentence does not
+        // already name the ingredient, so the same facts are not printed twice.
+        fun compBlock(text: String?, ingredient: String?, strength: String?): String? {
+            val t = text?.trim()?.takeIf { it.isNotBlank() }
+            val s = withStrength(ingredient, strength)
+            if (t == null) return s
+            if (s == null) return t
+            val ing = ingredient?.trim()?.takeIf { it.isNotBlank() }
+            return if (ing != null && t.contains(ing, ignoreCase = true)) t else "$t\n$s"
+        }
         addIfPresent("composition", "Composition & Strength", "التركيب والتركيز",
-            withStrength(activeIngredientEn ?: ingredientsSummaryEn, nameStrengthEn),
-            withStrength(activeIngredientAr ?: ingredientsSummaryAr, nameStrengthAr))
+            compBlock(compositionTextEn, activeIngredientEn ?: ingredientsSummaryEn, nameStrengthEn),
+            compBlock(compositionTextAr, activeIngredientAr ?: ingredientsSummaryAr, nameStrengthAr))
         addIfPresent("form_mfg", "Form & Manufacturer", "الشكل الصيدلاني والشركة المصنعة", formManufacturerEn, formManufacturerAr)
         addIfPresent("std_form", "Standardized Form", "الشكل الموحد", dosageFormStd, dosageFormStdAr)
         addIfPresent("route", "Route of Administration", "طريق الاستعمال", routeStd, routeStdAr)
