@@ -32,7 +32,21 @@ class DetailMockTest {
         indicationsEn = "1- Relief of mild to moderate pain\n2- Fever reduction\nUsed for headache",
         indicationsAr = "1- تسكين الألم الخفيف إلى المتوسط\n2- خفض الحرارة\nيستخدم للصداع",
         dosageEn = "Adults: 1 tablet every 6 hours.", dosageAr = "البالغين: قرص كل ٦ ساعات.",
-        warningsEn = "Do not exceed 4 g per day."
+        warningsEn = "Do not exceed 4 g per day.",
+        // 1.0.154 blocks: therapeutic class, composition sentence, physical appearance, claims.
+        atcGroupEn = "Analgesics, anilides;", atcGroupAr = "المسكنات، الأنيليدات؛",
+        compositionTextEn = "Each tablet contains 500 mg paracetamol and 65 mg caffeine.",
+        compositionTextAr = "يحتوي كل قرص على 500 مجم باراسيتامول و65 مجم كافيين.",
+        productDescriptionEn = "White capsule-shaped film-coated tablets, debossed with the name on one side and a score line on the other.",
+        productDescriptionAr = "أقراص مغلفة بيضاء على شكل كبسولة محدبة الوجهين، منقوش عليها الاسم على جانب واحد وذات خط تقسيم على الجانب الآخر",
+        claimsEn = "• Relieves mild to moderate pain\n• Reduces fever",
+        claimsAr = "• تخفيف الألم الخفيف إلى المتوسط\n• خفض الحرارة"
+    )
+
+    /** The same screen for a product that carries none of the 1.0.154 fields: every new block must hide. */
+    private val bare = PackageDetail(
+        category = "drugs", rowNo = 2L, productId = "30260", tradeNameEn = "Bare Product",
+        indicationsEn = "Pain", indicationsAr = "ألم"
     )
     @After fun reset() { DetailPreviewOverride = null }
     private fun shot(name: String, arabic: Boolean, open: String? = null) {
@@ -45,4 +59,10 @@ class DetailMockTest {
     @Test fun en() = shot("en", false)
     @Test fun ar() = shot("ar", true)
     @Test fun enOpen() = shot("en-open", false, "Indications")
+    @Test fun arBare() {
+        DetailPreviewOverride = bare
+        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = "drugs", rowNo = 2L, arabic = true) } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("mock-ar-bare.png")
+    }
 }
