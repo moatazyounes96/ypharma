@@ -38,7 +38,12 @@ select case p.category when 'drug' then 'drugs' when 'cosmetic' then 'cosmetics'
   p.dosage_form_en as dosage_form_short_en, p.dosage_form_ar as dosage_form_short_ar,
   p.trade_name_ar, p.active_ingredients_en as active_ingredient_en, p.active_ingredients_ar as active_ingredient_ar,
   p.active_ingredients_en as ingredients_summary_en, p.active_ingredients_ar as ingredients_summary_ar,
-  null::bigint[] as ingredient_ids
+  null::bigint[] as ingredient_ids,
+  -- 1.0.154: product-page fields that already lived in products but were never exposed here.
+  p.atc_group_en as atc_group_en, p.atc_group_ar as atc_group_ar,
+  p.composition_text_en as composition_text_en, p.composition_text_ar as composition_text_ar,
+  p.description_en as product_description_en, p.description_ar as product_description_ar,
+  jsonb_bullets(p.claims_en) as claims_en, jsonb_bullets(p.claims_ar) as claims_ar
 from public.products p;
 
 -- access: no direct table access for anon; the compatibility views and the RPC are the public surface
