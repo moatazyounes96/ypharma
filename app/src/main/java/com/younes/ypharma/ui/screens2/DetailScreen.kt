@@ -303,6 +303,27 @@ private fun IconTile(icon: ImageVector, size: Dp, radius: Dp, bg: Color, tint: C
 }
 
 @Composable
+/** Marks text that is shown in English on the Arabic page rather than hidden. */
+@Composable
+private fun EnTag() {
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(DC.Soft).padding(horizontal = 5.dp, vertical = 1.dp)) {
+        Text("EN", style = st(9.5f, FontWeight.Bold, DC.Muted).copy(textDirection = TextDirection.Ltr))
+    }
+}
+
+/**
+ * The catalog's description is the product's physical appearance ("أقراص مغلفة بيضاء على شكل كبسولة..."),
+ * not marketing copy. A leading repeat of the dosage form is stripped, because the summary card already
+ * shows that form as a tile, and the block is hidden when nothing distinctive is left.
+ */
+private fun shapeMarkings(description: String?, form: String?): String? {
+    val d = description?.trim()?.takeIf { it.length > 8 } ?: return null
+    val f = form?.trim()?.takeIf { it.length > 2 }
+    var t = d
+    if (f != null && t.startsWith(f)) t = t.removePrefix(f).trim().trimStart('.', '،', ',', ':', '-').trim()
+    return t.takeIf { it.length >= 12 }
+}
+
 private fun SectionTitle(text: String, top: Dp) {
     Text(text, style = st(12f, FontWeight.SemiBold, DC.Muted, 0.9f).copy(textDirection = TextDirection.Content),
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = top, bottom = 10.dp))
@@ -484,8 +505,33 @@ fun DetailScreen(
                     val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar, shopPhoto)
 
+                    // ===== SHAPE & MARKINGS (products.description_ar / _en, exposed since 1.0.154) =====
+                    val shape = run {
+                        val arDesc = p.productDescriptionAr?.trim()?.takeIf { it.isNotBlank() }
+                        val enDesc = p.productDescriptionEn?.trim()?.takeIf { it.isNotBlank() }
+                        if (ar) shapeMarkings(arDesc, f.form)?.let { it to false }
+                            ?: shapeMarkings(enDesc, f.form)?.let { it to true }
+                        else shapeMarkings(enDesc, f.form)?.let { it to false }
+                            ?: shapeMarkings(arDesc, f.form)?.let { it to true }
+                    }
+                    if (shape != null) {
+                        CardBox(modifier = Modifier.padding(top = 16.dp), padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                IconTile(YpIcons.Molecule, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (ar) "الشكل والعلامات" else "Shape & markings", style = st(11f, FontWeight.Normal, DC.Muted))
+                                        if (shape.second) EnTag()
+                                    }
+                                    Text(shape.first, style = st(13f, FontWeight.Medium, DC.Ink).copy(textDirection = TextDirection.Content))
+                                }
+                            }
+                        }
+                    }
+
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
+                    var claimsOpen by remember(rowNo) { mutableStateOf(false) }
                     var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
                     var live by remember(rowNo) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
                     var liveLoading by remember(rowNo) { mutableStateOf(false) }
@@ -639,6 +685,35 @@ fun DetailScreen(
                         }
                     }
 
+                    // ===== MANUFACTURER'S CLAIMS (products.claims_ar / claims_en, exposed since 1.0.154) =====
+                    // Rendered only when the catalog holds claims for this product; English claims on the
+                    // Arabic page are marked "EN" instead of appearing as unannounced English.
+                    val claims = remember(p, ar) { p.claimsList(ar) }
+                    if (claims != null && claims.second.isNotEmpty()) {
+                        val allClaims = claims.second
+                        SectionTitle(if (ar) "الفوائد المعلنة" else "CLAIMS", 24.dp)
+                        CardBox(modifier = Modifier.padding(horizontal = 20.dp), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(if (ar) "ما يقوله المصنع عن المنتج" else "What the manufacturer says", style = st(11.5f, FontWeight.Normal, DC.Muted))
+                                if (claims.first) EnTag()
+                            }
+                            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                (if (claimsOpen) allClaims else allClaims.take(3)).forEach { line ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(Modifier.padding(top = 6.dp).size(5.dp).clip(CircleShape).background(DC.Mint))
+                                        Text(line, style = st(13f, FontWeight.Normal, DC.Ink).copy(textDirection = TextDirection.Content), modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            if (allClaims.size > 3) {
+                                Text(
+                                    if (claimsOpen) (if (ar) "أقل" else "Less") else (if (ar) "المزيد (${allClaims.size - 3})" else "More (${allClaims.size - 3})"),
+                                    style = st(12.5f, FontWeight.Bold, DC.MintDark),
+                                    modifier = Modifier.padding(top = 9.dp).clickable { claimsOpen = !claimsOpen })
+                            }
+                        }
+                    }
+
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
                     val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
@@ -719,6 +794,24 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
                 }
                 val subtitle = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != titleText } else f.form
                 if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // Therapeutic class (products.atc_group, exposed since 1.0.154). The Arabic page shows the
+                // Arabic class and only falls back to English marked "EN", never silently.
+                val atcClass = if (ar) {
+                    p.atcGroupAr?.trim()?.takeIf { it.isNotBlank() }?.let { it to false }
+                        ?: p.atcGroupEn?.trim()?.takeIf { it.isNotBlank() }?.let { it to true }
+                } else {
+                    p.atcGroupEn?.trim()?.takeIf { it.isNotBlank() }?.let { it to false }
+                        ?: p.atcGroupAr?.trim()?.takeIf { it.isNotBlank() }?.let { it to true }
+                }
+                if (atcClass != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            (if (ar) "المجموعة العلاجية: " else "Class: ") + atcClass.first.trimEnd('؛', ';', '،', ','),
+                            style = st(11.5f, FontWeight.SemiBold, DC.Muted).copy(textDirection = if (atcClass.second) TextDirection.Ltr else TextDirection.Content),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (atcClass.second) EnTag()
+                    }
+                }
             }
         }
 
