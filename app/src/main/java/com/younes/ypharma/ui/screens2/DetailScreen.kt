@@ -159,7 +159,11 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val hasKv = kv.isNotEmpty() && key("dosage form", "الشكل الصيدلاني") != null
     var form = key("dosage form", "الشكل الصيدلاني")
     var route = key("route", "طريقة الاستخدام", "طريقة الإعطاء")
-    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")
+    // The clean manufacturer column wins over the scraped form_manufacturer blob
+    // (Butacid: the blob's tail is "slow IV), ampoules / CID", Moa 6 Dec 2026).
+    var manu = (if (ar) p.manufacturerAr else p.manufacturerEn)
+        ?.trim()?.takeIf { it.isNotBlank() && !isLabelOnly(it) && looksLikeCompany(it) }
+    if (manu == null) manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")
         ?.takeIf { !isLabelOnly(it) && looksLikeCompany(it) }
     if (!hasKv && fm.isNotEmpty()) {
         val plain = fm.filter { !it.contains(':') }
