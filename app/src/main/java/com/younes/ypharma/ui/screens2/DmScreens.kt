@@ -295,9 +295,15 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
             val a = r.data?.optJSONArray("items")
             msgs = if (a != null) (0 until a.length()).map { a.getJSONObject(it) } else emptyList()
             err = null
-            if (msgs.isNotEmpty()) listState.scrollToItem(msgs.size - 1)
         } else err = r.error
+        // Loading must clear before any scroll: scrollToItem suspends until the LazyColumn is
+        // composed, and while it is composed only when loading is already false, so scrolling
+        // first left the thread on a spinner for ever. That was the "chat never opens" hang.
         loading = false
+    }
+    // Scroll to the newest message from its own effect, once the list exists.
+    LaunchedEffect(msgs.size) {
+        if (msgs.isNotEmpty()) listState.scrollToItem(msgs.size - 1)
     }
     val role = other?.optString("role").orEmpty()
     val name = otherName.ifBlank { dmName(arabic, other?.let { com.younes.ypharma.data.NameTitle.pick(arabic, it) }.orEmpty(), role) }
@@ -337,7 +343,11 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
             }
             if (loading) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else if (err != null) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(if (arabic) "تعذر فتح المحادثة." else "Could not open this chat.", color = theme.textMuted, fontSize = 14.sp)
+                Text(
+                    if (err == "BLOCKED") (if (arabic) "لا يمكن مراسلة هذا المستخدم." else "You cannot message this user.")
+                    else (if (arabic) "تعذر فتح المحادثة." else "Could not open this chat."),
+                    color = theme.textMuted, fontSize = 14.sp
+                )
             } else LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
