@@ -224,9 +224,11 @@ data class PackageDetail(
             "interactions", "pregnancy_lactation", "overdose", "pharmacology", "driving"
         )
         fun addIfPresent(key: String, enLabel: String, arLabel: String, enVal: String?, arVal: String?) {
-            val en = LeafletText.normalize(enVal)
-            val arClean = LeafletText.normalize(arVal)
-            val ar = if (key in leafletKeys) LeafletText.localizeArabic(arClean) else arClean
+            // Only the leaflet sections carry the PDF line-wrap artifact; every other section keeps
+            // its own line breaks exactly as before.
+            val leaflet = key in leafletKeys
+            val en = if (leaflet) LeafletText.normalize(enVal) else enVal?.trim()
+            val ar = if (leaflet) LeafletText.localizeArabic(LeafletText.normalize(arVal)) else arVal?.trim()
             if (!en.isNullOrBlank() || !ar.isNullOrBlank()) {
                 list.add(DetailSectionItem(key, enLabel, arLabel, en, ar))
             }
