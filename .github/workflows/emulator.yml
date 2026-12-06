@@ -5,6 +5,11 @@ name: Emulator smoke
 # signing step: android.yml stays the only workflow that signs or uploads an APK for release.
 on:
   workflow_dispatch:
+  # Temporary: workflow_dispatch only lists workflows that exist on the default branch, and this
+  # file is not on main. A push trigger scoped to this branch runs it from here instead, with no
+  # main push and no release number burned (Main, 6 Dec 2026). Removed again in the next commit.
+  push:
+    branches: [feat/local-index]
 
 permissions:
   contents: read
@@ -70,7 +75,7 @@ jobs:
           fi
 
       - name: Build the debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug -PuniversalApk --stacktrace
 
       - name: Enable KVM for the emulator
         run: |
@@ -88,7 +93,9 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="$(ls app/build/outputs/apk/debug/*.apk | head -1)"
+            APK="$(find app/build/outputs/apk -name '*.apk' | head -1)"
+            echo "apk=${APK}"
+            [ -n "$APK" ] || { echo "::error::no debug APK was produced"; exit 1; }
             adb install -r "$APK"
             adb logcat -c
             adb shell am start -W -n com.ypharma.app/com.younes.ypharma.MainActivity
