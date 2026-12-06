@@ -98,6 +98,11 @@ data class PackageDetail(
     @SerialName("price_egp") val priceEgp: Double? = null,
     @SerialName("form_manufacturer_en") val formManufacturerEn: String? = null,
     @SerialName("form_manufacturer_ar") val formManufacturerAr: String? = null,
+    // Clean manufacturer (products.manufacturer_en/ar), filled by withManufacturer from the same
+    // shard. packages carries only the scraped form_manufacturer_* blob, whose tail is not always a
+    // company (Butacid: "Solution for injection (IM / slow IV), ampoules / CID", Moa 6 Dec 2026).
+    @SerialName("manufacturer_en") val manufacturerEn: String? = null,
+    @SerialName("manufacturer_ar") val manufacturerAr: String? = null,
     @SerialName("dosage_form_short_en") val dosageFormShortEn: String? = null,
     @SerialName("dosage_form_short_ar") val dosageFormShortAr: String? = null,
 
