@@ -53,6 +53,8 @@ fun UserProfileScreen(
     var isSelf by remember { mutableStateOf(false) }
     var followBusy by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
+    var blockConfirm by remember { mutableStateOf(false) }
+    var blockBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(authorId, reload) {
@@ -121,6 +123,51 @@ fun UserProfileScreen(
                     }
                     if (handle.isNotBlank()) Text("@" + handle, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
                 }
+                // Blocking was only reachable from a post's menu; Moa asked for it on the profile too.
+                if (!isSelf && author != null) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(16.dp)).background(theme.bgPage)
+                            .clickable(enabled = !blockBusy) { blockConfirm = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            if (arabic) "حظر" else "Block",
+                            color = Color(0xFFB3261E), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            if (blockConfirm) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { blockConfirm = false },
+                    title = { Text(if (arabic) "حظر هذا المستخدم؟" else "Block this user?") },
+                    text = {
+                        Text(
+                            if (arabic) "لن ترى منشوراته ولن يستطيع مراسلتك، ولن ترى أنت رسائله."
+                            else "You will not see their posts, they cannot message you, and you will not see their messages."
+                        )
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                blockConfirm = false
+                                if (blockBusy) return@TextButton
+                                blockBusy = true
+                                scope.launch {
+                                    CommunityApi.block(authorId)
+                                    blockBusy = false
+                                    onBack()
+                                }
+                            }
+                        ) { Text(if (arabic) "حظر" else "Block", color = Color(0xFFB3261E)) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { blockConfirm = false }) {
+                            Text(if (arabic) "إلغاء" else "Cancel")
+                        }
+                    }
+                )
             }
 
             if (loading) {
@@ -128,8 +175,12 @@ fun UserProfileScreen(
             } else if (err != null) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        if (err == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الملفات." else "Sign in to view profiles.")
-                        else (if (arabic) "تعذر تحميل الملف." else "Could not load this profile."),
+                        when (err) {
+                            "AUTH_REQUIRED" -> if (arabic) "سجّل الدخول لعرض الملفات." else "Sign in to view profiles."
+                            // The server refuses both directions once either side has blocked the other.
+                            "BLOCKED" -> if (arabic) "هذا الملف غير متاح." else "This profile is unavailable."
+                            else -> if (arabic) "تعذر تحميل الملف." else "Could not load this profile."
+                        },
                         color = theme.textMuted, fontSize = 14.sp
                     )
                 }
