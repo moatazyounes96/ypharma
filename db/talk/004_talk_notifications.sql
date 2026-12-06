@@ -12,8 +12,11 @@ begin
   select p.id, p.author_id, p.status, p.title into r from public.talk_posts p where p.id = p_post;
   if r.id is null or r.status <> 'published' then return; end if;
   if r.author_id::text = p_actor::text then return; end if;  -- no notification for your own like or comment
-  select coalesce(nullif(btrim(first_name),''),'') into actor_name from public.profiles where id = p_actor;
   select coalesce((select lang from public.profiles where id = r.author_id::uuid),'en') = 'ar' into ar;
+  -- The actor is shown in the reader's language: the Arabic name when the owner reads Arabic, the English one otherwise.
+  select case when ar then coalesce(nullif(btrim(first_name_ar),''), nullif(btrim(first_name),''), '')
+              else coalesce(nullif(btrim(first_name),''), '') end into actor_name
+  from public.profiles where id = p_actor;
   if actor_name = '' then actor_name := case when ar then 'مستخدم' else 'Someone' end; end if;
 
   if p_kind = 'like' then
