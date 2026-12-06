@@ -244,7 +244,12 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                     Box(Modifier.size(96.dp).clip(CircleShape).background(YpColor.MintTint), contentAlignment = Alignment.Center) {
                         val bmp = avatar
                         if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else Text((nameEn.ifBlank { nameAr }).take(1).uppercase(), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                        else {
+                            // A blank name used to leave the circle empty, which reads as a missing photo.
+                            val initial = (nameEn.ifBlank { nameAr }).ifBlank { pHandle }
+                                .ifBlank { AuthStore.signedInId.orEmpty() }.take(1).uppercase().ifBlank { "Y" }
+                            Text(initial, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     YpSecondaryButton(t("ارفع صورة من الملفات", "Upload a photo from files"), enabled = !busy) { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
@@ -277,7 +282,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                     pHandleOk == true -> { Spacer(Modifier.height(6.dp)); Text(t("الاسم متاح.", "Available."), color = YpColor.MintDark, fontSize = 12.sp) }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(t("${pHandle.length}/30 حرف، ويتغير مرة كل ٤٠ يوم.", "${pHandle.length}/30 characters. It can be changed once every 40 days."), color = if (pHandle.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp)
+                Text(t("${pHandle.length} / 30 حرف، ويتغير مرة كل ٤٠ يوم.", "${pHandle.length} / 30 characters. It can be changed once every 40 days."), color = if (pHandle.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp)
                 if (false) Text("", color = YpColor.TextMuted, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 YpField(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
@@ -386,8 +391,21 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                     Spacer(Modifier.height(8.dp))
                 }
                 val roles = listOf("patient" to t("مستخدم", "User"), "pharmacist" to t("صيدلي", "Pharmacist"), "doctor" to t("طبيب", "Doctor"), "dentist" to t("طبيب أسنان", "Dentist"))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    roles.forEach { (k, label) -> FilterChip(selected = role == k, onClick = { if (!locked) { role = k; needsVerify = false } }, enabled = !locked, label = { Text(label) }) }
+                // Four chips never fit one row at 390 dp in English ("Dentist" was cut mid-word), so they
+                // sit two per row with half the card width each (Moa's pass, 6 Dec 2026).
+                roles.chunked(2).forEachIndexed { i, pair ->
+                    if (i > 0) Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (k, label) ->
+                            FilterChip(
+                                selected = role == k,
+                                onClick = { if (!locked) { role = k; needsVerify = false } },
+                                enabled = !locked,
+                                modifier = Modifier.weight(1f),
+                                label = { Text(label) }
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 if (role != "patient") {
