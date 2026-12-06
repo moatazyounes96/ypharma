@@ -76,6 +76,7 @@ class ProductFieldsScreenShotTest {
         dosageFormShortEn = "Powder for injection/infusion", dosageFormShortAr = "مسحوق للحقن",
         routeStd = "Parenteral", routeStdAr = "حقن",
         formManufacturerEn = "Powder for injection/infusion / slow IV), ampoules / CID",
+        manufacturerEn = "CID", manufacturerAr = "الشركة المصنعة",
         formManufacturerAr = "مسحوق للحقن / التنمية للصناعات الكيماوية",
         atcGroupEn = "Belladonna alkaloids, semisynthetic, quaternary ammonium compounds",
         atcGroupAr = "قلويدات البلادونا شبه الاصطناعية، مركبات الأمونيوم الرباعية",
