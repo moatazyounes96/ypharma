@@ -505,7 +505,7 @@ object CloudCatalogRepository {
                         val items = json.decodeFromString<List<PackageDetail>>(body)
                         val item = items.firstOrNull()
                         if (item != null) {
-                            return@withContext Resource.Success(withPriceFinalDetail(withLeaflet(item.copy(sourceDb = shard.id))))
+                            return@withContext Resource.Success(withPriceFinalDetail(withManufacturer(shard, withLeaflet(item.copy(sourceDb = shard.id)))))
                         }
                     } else {
                         lastError = "${shard.name}: HTTP ${response.code}"
@@ -810,6 +810,26 @@ object CloudCatalogRepository {
                     availChecked = if (o.isNull("availability_checked")) null else o.optInt("availability_checked"),
                     availAt = if (o.isNull("checked_at")) null else o.optString("checked_at").take(10)
                 )
+            }
+        } catch (e: Exception) { item }
+    }
+
+    /**
+     * Clean manufacturer from products.manufacturer_en/ar in the product's own shard, keyed by the
+     * same row number (packages.product_id = products.id). The page prefers this column because
+     * packages.form_manufacturer_* is a scraped blob whose tail is not always a company: Butacid
+     * stores "Solution for injection (IM / slow IV), ampoules / CID" there (Moa, 6 Dec 2026).
+     * Best effort: any failure leaves the record unchanged.
+     */
+    private fun withManufacturer(shard: EndpointConfig, item: PackageDetail): PackageDetail {
+        val key = item.productId ?: item.rowNo.toString()
+        return try {
+            val req = newRequestBuilder(shard, "products?id=eq.$key&select=manufacturer_en,manufacturer_ar&limit=1").get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return item
+                val o = JSONArray(resp.body?.string().orEmpty()).optJSONObject(0) ?: return item
+                fun f(k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
+                item.copy(manufacturerEn = f("manufacturer_en"), manufacturerAr = f("manufacturer_ar"))
             }
         } catch (e: Exception) { item }
     }
