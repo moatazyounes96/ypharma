@@ -41,9 +41,34 @@ import com.younes.ypharma.ui.screens2.SettingsScreen as SettingsScreen2
 import com.younes.ypharma.ui.screens2.SplashScreen as SplashScreen2
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import androidx.lifecycle.lifecycleScope
 
 class MainActivity : ComponentActivity() {
     private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var presenceJob: kotlinx.coroutines.Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        presenceJob?.cancel()
+        // RESUMED only: no background heartbeat, service or worker.
+        presenceJob = lifecycleScope.launch {
+            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+                    try { com.younes.ypharma.data.CommunityApi.dmHeartbeat() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { }
+                }
+                delay(30_000)
+            }
+        }
+    }
+
+    override fun onPause() {
+        presenceJob?.cancel()
+        presenceJob = null
+        super.onPause()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

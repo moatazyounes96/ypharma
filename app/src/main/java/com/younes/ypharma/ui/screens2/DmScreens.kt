@@ -323,7 +323,11 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                     }
                     val typing = other?.optBoolean("typing") == true
                     Text(
-                        if (typing) (if (arabic) "يكتب الآن..." else "typing...") else dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L),
+                        when {
+                            typing -> if (arabic) "يكتب الآن..." else "typing..."
+                            other?.optBoolean("online") == true -> if (arabic) "متصل" else "Online"
+                            else -> dmLastSeen(arabic, other?.optLong("last_seen_epoch") ?: 0L)
+                        },
                         fontSize = 10.sp,
                         color = if (typing) theme.accent else theme.textMuted,
                         fontWeight = if (typing) FontWeight.Bold else FontWeight.Normal,
