@@ -100,6 +100,13 @@ jobs:
             find . -maxdepth 6 -name '*.apk' -not -path './.git/*' 2>/dev/null | head -10
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Stage the APK where the emulator step can reach it
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/app-debug.apk
+          chmod 644 /tmp/app-debug.apk
+          ls -la /tmp/app-debug.apk
+          sha256sum /tmp/app-debug.apk
       - name: Boot the emulator and walk the app
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -109,13 +116,19 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            # The action runs this script outside the workspace and without the runner env, so a
-            # relative find and an interpolated ${{ github.workspace }} both came back empty even
-            # though the build had produced the APK (runs 5 and 6 job summaries). Search the runner
-            # work root by absolute path instead; the diagnostics step shows it lands there.
-            APK="$(find /home/runner/work -name 'app-debug.apk' -type f 2>/dev/null | head -1)"
-            echo "pwd=$(pwd) apk=${APK}"
-            [ -n "$APK" ] || { echo "::error::no debug APK under /home/runner/work"; find /home/runner/work -name '*.apk' 2>/dev/null | head -5; exit 1; }
+            # Runs 5-7: the build produces the APK (diagnostics step lists it) but this script cannot
+            # see it at a relative path, at an interpolated ${{ github.workspace }}, or anywhere under
+            # /home/runner/work, so print the namespace this script actually runs in and try every
+            # plausible location, including the copy a previous step leaves in /tmp.
+            echo "pwd=$(pwd) id=$(id -u)"
+            ls -la / | head -25
+            ls -la /tmp | head -10
+            APK=""
+            for c in /tmp/app-debug.apk /home/runner/work/ypharma/ypharma/app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-debug.apk /github/workspace/app/build/outputs/apk/debug/app-debug.apk; do
+              if [ -f "$c" ]; then APK="$c"; break; fi
+            done
+            echo "apk=${APK}"
+            [ -n "$APK" ] || { echo "::error::no debug APK found in this script namespace"; find / -maxdepth 5 -name 'app-debug.apk' 2>/dev/null | head -3; exit 1; }
             adb install -r "$APK"
             adb logcat -c
             adb shell am start -W -n com.ypharma.app/com.younes.ypharma.MainActivity
