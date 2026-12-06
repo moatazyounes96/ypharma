@@ -163,8 +163,13 @@ object LeafletText {
         GLOSSARY.map { (k, v) -> Regex("(?<![A-Za-z])" + Regex.escape(k) + "(?![A-Za-z])", RegexOption.IGNORE_CASE) to v }
     }
 
-    /** Arabic leaflet text with the hand-translated terms substituted. Drug names are untouched. */
+    /**
+     * DISABLED on Moa's instruction of 2026-12-06: every Latin term stays exactly as stored,
+     * abbreviations, medical terms and bacterium names alike. The table below is kept only as a
+     * record of the review; no replacement runs. Restore by removing the early return.
+     */
     fun localizeArabic(raw: String?): String? {
+        if (true) return raw?.ifBlank { null }
         val text = raw ?: return null
         if (text.isBlank()) return null
         var out = text
