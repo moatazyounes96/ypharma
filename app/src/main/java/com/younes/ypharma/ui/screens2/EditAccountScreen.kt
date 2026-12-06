@@ -251,6 +251,32 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                             Text(initial, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                         }
                     }
+                    // Summary block: name, handle and the two status chips, as in the mockup
+                    // (Moa's answer via Main, 6 Dec 2026). The photo controls stay underneath.
+                    val summaryName = nameAr.ifBlank { nameEn }.ifBlank { pHandle }.ifBlank { t("حسابي", "My account") }
+                    Spacer(Modifier.height(10.dp))
+                    Text(summaryName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = YpColor.Navy)
+                    if (pHandle.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text("@" + pHandle, fontSize = 13.sp, color = YpColor.TextMuted)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (locked) {
+                            Box(Modifier.clip(RoundedCornerShape(50)).background(YpColor.MintTint).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text(t("حساب موثّق", "Verified"), color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        val roleLabel = when (role) {
+                            "doctor" -> t("طبيب", "Doctor")
+                            "pharmacist" -> t("صيدلي", "Pharmacist")
+                            "dentist" -> t("طبيب أسنان", "Dentist")
+                            else -> t("مستخدم", "User")
+                        }
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(YpColor.SurfaceSubtle).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Text(roleLabel, color = YpColor.Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     YpSecondaryButton(t("ارفع صورة من الملفات", "Upload a photo from files"), enabled = !busy) { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
                     Spacer(Modifier.height(6.dp))
