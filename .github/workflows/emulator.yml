@@ -109,12 +109,13 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            # The action runs this script with its own working directory and without the runner env,
-            # so a relative find found nothing even though the APK was built (run 5 job summary).
-            # Use the absolute path the workflow engine substitutes in.
-            APK="${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk"
+            # The action runs this script outside the workspace and without the runner env, so a
+            # relative find and an interpolated ${{ github.workspace }} both came back empty even
+            # though the build had produced the APK (runs 5 and 6 job summaries). Search the runner
+            # work root by absolute path instead; the diagnostics step shows it lands there.
+            APK="$(find /home/runner/work -name 'app-debug.apk' -type f 2>/dev/null | head -1)"
             echo "pwd=$(pwd) apk=${APK}"
-            [ -f "$APK" ] || { echo "::error::no debug APK at ${APK}"; ls -la "${{ github.workspace }}/app/build/outputs/apk/debug" || true; exit 1; }
+            [ -n "$APK" ] || { echo "::error::no debug APK under /home/runner/work"; find /home/runner/work -name '*.apk' 2>/dev/null | head -5; exit 1; }
             adb install -r "$APK"
             adb logcat -c
             adb shell am start -W -n com.ypharma.app/com.younes.ypharma.MainActivity
