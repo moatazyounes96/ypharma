@@ -124,6 +124,15 @@ private fun isLabelOnly(t: String): Boolean = LABEL_ONLY.matches(t)
 private fun looksLikeCompany(t: String): Boolean {
     val x = t.trim()
     if (x.length !in 2..60) return false
+    // A scraped fragment is not a name: Butacid's English line arrives as "slow IV), ampoules / CID",
+    // the tail of a sentence cut mid-bracket (Moa's screenshot, 6 Dec 2026). A manufacturer never
+    // starts mid-sentence in lower case, never opens with a closing bracket, and never carries an
+    // unbalanced bracket or a trailing comma.
+    if (x[0] in 'a'..'z') return false
+    if (x[0] == ')' || x[0] == ']' || x[0] == ',') return false
+    if (x.count { it == ')' } != x.count { it == '(' }) return false
+    if (x.count { it == ']' } != x.count { it == '[' }) return false
+    if (x.endsWith(",")) return false
     if (x.count { it.isDigit() } > 3) return false
     if (Regex("(?i)(page|صفحة|boulevard|road|street|تاريخ|date of|revision|مراجعة|\\b(19|20)\\d\\d\\b|سبتمبر|يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|أكتوبر|نوفمبر|ديسمبر|january|february|march|april|june|july|august|september|october|november|december)").containsMatchIn(x)) return false
     if (x.endsWith(".") && x.split(" ").size > 6) return false
@@ -150,7 +159,8 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val hasKv = kv.isNotEmpty() && key("dosage form", "الشكل الصيدلاني") != null
     var form = key("dosage form", "الشكل الصيدلاني")
     var route = key("route", "طريقة الاستخدام", "طريقة الإعطاء")
-    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")?.takeIf { !isLabelOnly(it) }
+    var manu = key("applicant", "مقدم الطلب", "manufacturer", "الشركة المصنعة")
+        ?.takeIf { !isLabelOnly(it) && looksLikeCompany(it) }
     if (!hasKv && fm.isNotEmpty()) {
         val plain = fm.filter { !it.contains(':') }
         if (form == null && plain.isNotEmpty() && plain[0].length <= 40) form = plain[0]
@@ -164,7 +174,8 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val slashParts = fm.firstOrNull()?.split(" / ")
     if (manu == null && slashParts != null && slashParts.size >= 2) {
         val tail = slashParts.drop(1).joinToString(" / ").trim()
-        if (tail.isNotBlank() && !looksLikeFormText(tail) && !isLabelOnly(tail)) manu = tail
+        if (tail.isNotBlank() && !looksLikeFormText(tail) && !isLabelOnly(tail) &&
+            looksLikeCompany(tail)) manu = tail
     }
     val origin = p.registrationType?.trim()?.takeIf { it.isNotBlank() } // as the catalog writes it (Moa, msg 49324726)
     val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
@@ -875,11 +886,15 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
             }
         )
         if (tiles.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Equal height for the pair in both languages: the English form value wraps to two lines
+            // while the route value stays on one, which left one tile taller than its neighbour
+            // (Butacid, Moa's screenshot 6 Dec 2026). IntrinsicSize.Max measures both to the tallest.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 tiles.forEach { tile ->
                     // Icon sits as a same-size watermark behind the text instead of eating half the tile,
                     // and the value wraps in full (Moa, msg 44219554).
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(DC.Card)
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(DC.Card)
                         .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).padding(14.dp)) {
                         YpIcon(tile.icon, null, tile.tint.copy(alpha = 0.13f), size = 58.dp,
                             modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 8.dp))
