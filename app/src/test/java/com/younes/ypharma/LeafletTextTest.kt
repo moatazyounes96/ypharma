@@ -48,8 +48,9 @@ class LeafletTextTest {
     }
 
     @Test
-    fun `real bullets survive when they are sparse`() {
-        val text = "• first item\n• second item\n• third item"
+    fun `a punctuated bullet list keeps its items`() {
+        // Under the 80% threshold the bullets are real list markers, not extraction noise.
+        val text = "• first item.\nsecond line without a bullet.\n• third item."
         val out = LeafletText.normalize(text)!!
         assertEquals(3, out.split("\n").size)
     }
