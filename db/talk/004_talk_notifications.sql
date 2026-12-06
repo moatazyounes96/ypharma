@@ -17,12 +17,12 @@ begin
   if actor_name = '' then actor_name := case when ar then 'مستخدم' else 'Someone' end; end if;
 
   if p_kind = 'like' then
-    t := case when ar then 'إعجاب جديد بمنشورك' else 'New like on your post' end;
-    b := case when ar then actor_name || ' أعجب بمنشورك' else actor_name || ' liked your post' end;
+    t := case when ar then 'لايك جديد على البوست بتاعك' else 'New like on your post' end;
+    b := case when ar then actor_name || ' عمل لايك على البوست بتاعك' else actor_name || ' liked your post' end;
   elsif p_kind = 'comment' then
     snippet := left(btrim(coalesce(p_comment,'')), 120);
-    t := case when ar then 'تعليق جديد على منشورك' else 'New comment on your post' end;
-    b := case when ar then actor_name || ' علّق: ' || snippet else actor_name || ' commented: ' || snippet end;
+    t := case when ar then 'تعليق جديد على البوست بتاعك' else 'New comment on your post' end;
+    b := case when ar then actor_name || ' علّق على البوست بتاعك: ' || snippet else actor_name || ' commented: ' || snippet end;
   else
     return;
   end if;
