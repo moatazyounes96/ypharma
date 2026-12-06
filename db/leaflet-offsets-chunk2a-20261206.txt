@@ -1,0 +1,24 @@
+# Leaflet heading-split repair: pre-write offset record, chunk 2a
+# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# created: 2026-12-06T22:52:00+02:00
+# rule: in a line longer than 60 characters that ends in ':' or '؛', replace the single space after the last
+#   sentence delimiter (. ! ? ؟ ؛ ،) with a newline, when the trailing clause is 3-60 characters long,
+#   contains letters and holds no other colon. Nothing else is touched. Lines with leading or trailing
+#   whitespace are refused, as are splits after a known abbreviation or a single letter, tails starting with
+#   closing punctuation, and tails starting with a lowercase continuation word.
+# record format: leaflet_text_id | md5(txt before) | length(txt before) | insertions | comma-separated
+#   1-based byte offsets of the replaced space characters (the text is UTF-8)
+# rollback: for each recorded offset, replace the single newline byte there with a space (0x20). The repair
+#   never changes the length, so offsets stay valid in the restored text; md5 must then equal md5(txt before).
+# rows: 10   insertions: 11   batch: leaflet_text.id in 5515..8000 (24 candidate rows, 10 accepted)
+
+5529|1603c8c00c4e0f2514c069f3fd67403a|8633|2|1739,1930
+5550|a759ea2fa6b13d91dfb66ae31a2d3850|5874|1|3501
+5616|4e6dd616094a4b28c0344a02c42d4da5|17718|1|16398
+5621|843542379378e8f5d9d1d0be973628e3|21011|1|8681
+5744|eb479040c989d1e5968cb7bfed88c59f|15773|1|12504
+5832|bd6e12fd5afdcee45371ff8dbdf35188|30468|1|16971
+5888|ee6d40de6fcd068f3a2e9afa656ba63a|13682|1|12441
+5889|caf1dcfc9c91cedd4140a18e5c6a8b98|13054|1|11817
+5938|d40ff26e9debf863e41e91d22cbf41e0|22599|1|12436
+5941|485b852c9d8c93a87db924c32b70b793|31357|1|14102
