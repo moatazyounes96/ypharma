@@ -507,8 +507,13 @@ fun DetailScreen(
 
                     // ===== SHAPE & MARKINGS (products.description_ar / _en, exposed since 1.0.154) =====
                     val shape = run {
-                        val arDesc = p.productDescriptionAr?.trim()?.takeIf { it.isNotBlank() }
-                        val enDesc = p.productDescriptionEn?.trim()?.takeIf { it.isNotBlank() }
+                        // Some rows carry the manufacturer's postal address in this field instead of a
+                        // description (Yasmin: "باير AG، شارع كايزر فيلهلم 1 51368 ليفركوزن، ألمانيا").
+                        // Showing an address under "Shape & markings" is wrong, so it is dropped.
+                        val arDesc = p.productDescriptionAr?.trim()
+                            ?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.looksLikeAddress(it) }
+                        val enDesc = p.productDescriptionEn?.trim()
+                            ?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.looksLikeAddress(it) }
                         if (ar) shapeMarkings(arDesc, f.form)?.let { it to false }
                             ?: shapeMarkings(enDesc, f.form)?.let { it to true }
                         else shapeMarkings(enDesc, f.form)?.let { it to false }
@@ -773,19 +778,26 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
         // Room for the price box that straddles the top edge (Moa's pick, msg 44299475).
         if (f.priceNum != null) Spacer(Modifier.height(18.dp))
         // ---- capsule tile + one-line name + subtitle ----
+        // Human drugs and biologicals drop the form-glyph tile and give the Arabic name two more
+        // points, right aligned, wrapping to two lines (Moa, 2026-12-06). Cosmetics and biocides
+        // keep the tile exactly as they were.
+        val humanOrBio = p.category.equals("drugs", true) || p.category.equals("biological", true)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val fsTile = formStyleFor(p, f.form)
-            com.younes.ypharma.ui.components.ProductImageTile(bitmap = photo, size = 52.dp, corner = 18.dp, tileColor = fsTile.tint) {
-                IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
+            if (photo != null || !humanOrBio) {
+                com.younes.ypharma.ui.components.ProductImageTile(bitmap = photo, size = 52.dp, corner = 18.dp, tileColor = fsTile.tint) {
+                    IconTile(fsTile.icon, 52.dp, 18.dp, fsTile.tint, fsTile.color, 28.dp)
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleText = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
                     ?: p.tradeNameEn.trim().ifBlank { "—" }
                 // One line only (Moa, msg 44219554): shrink long names, ellipsize as a last resort.
                 // The drug's own strength sits under the name (Moa, 2026-12-04), in a small chip.
-                val nameSp = if (titleText.length > 14) 16f else 20f
-                val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink)
-                    else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
+                val nameSp = (if (titleText.length > 14) 16f else 20f) + if (humanOrBio) 2f else 0f
+                val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink).let {
+                    if (humanOrBio) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.End) else it
+                } else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
                 // Total strength only (Moa, msg 44615936); the full breakdown stays in the leaflet's
                 // Composition & Strength section.
                 val strengthText = totalStrength(p.nameStrengthEn)
@@ -800,12 +812,12 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
                 if (!subtitle.isNullOrBlank()) Text(subtitle, style = st(13f, FontWeight.Normal, DC.Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // Therapeutic class (products.atc_group, exposed since 1.0.154). The Arabic page shows the
                 // Arabic class and only falls back to English marked "EN", never silently.
+                // A class value that carries no class ("(", "-", "•") is a catalog stub, not a class.
+                val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                 val atcClass = if (ar) {
-                    p.atcGroupAr?.trim()?.takeIf { it.isNotBlank() }?.let { it to false }
-                        ?: p.atcGroupEn?.trim()?.takeIf { it.isNotBlank() }?.let { it to true }
+                    okClass(p.atcGroupAr)?.let { it to false } ?: okClass(p.atcGroupEn)?.let { it to true }
                 } else {
-                    p.atcGroupEn?.trim()?.takeIf { it.isNotBlank() }?.let { it to false }
-                        ?: p.atcGroupAr?.trim()?.takeIf { it.isNotBlank() }?.let { it to true }
+                    okClass(p.atcGroupEn)?.let { it to false } ?: okClass(p.atcGroupAr)?.let { it to true }
                 }
                 if (atcClass != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
