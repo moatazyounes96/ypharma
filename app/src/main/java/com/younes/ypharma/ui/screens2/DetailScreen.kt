@@ -302,7 +302,6 @@ private fun IconTile(icon: ImageVector, size: Dp, radius: Dp, bg: Color, tint: C
     }
 }
 
-@Composable
 /** Marks text that is shown in English on the Arabic page rather than hidden. */
 @Composable
 private fun EnTag() {
@@ -324,6 +323,7 @@ private fun shapeMarkings(description: String?, form: String?): String? {
     return t.takeIf { it.length >= 12 }
 }
 
+@Composable
 private fun SectionTitle(text: String, top: Dp) {
     Text(text, style = st(12f, FontWeight.SemiBold, DC.Muted, 0.9f).copy(textDirection = TextDirection.Content),
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = top, bottom = 10.dp))
