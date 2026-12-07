@@ -194,14 +194,19 @@ def _full_categories():
                           (r'Cosmetics|مستحضرات التجميل|مستحضرات تجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
                           (r'Biocides|Pesticides|المبيدات|مبيدات', 'f20_cat_biocides', 'cat_biocides'),
                           (r'Biologic\w*|المستحضرات الحيوية|مستحضرات حيوية', 'f21_cat_biological', 'cat_biological')]:
-        _b139e_tab('Medicines', 'f18_home_before_cat')
+        _goto_medicines('f18_home_before_cat')
         scroll_to_top(3)
         if not tap_scroll(pat, wait=5, tries=6):
             _v(key, False, 'category chip not found'); continue
         time.sleep(4)
         ns = step(tag)
         t = ' | '.join(texts(ns))
-        _v(key, bool(t.strip()))
+        # A category tile opens that category's search screen: it has a Back control and it is no
+        # longer home. The old check passed on any text at all, which would have called the
+        # Settings screen a pass and hidden exactly the bug above.
+        on_home = bool(re.search(r'عن ماذا تبحث|What are you looking for', t))
+        _v(key, bool(t.strip()) and not on_home and bool(re.search(r'\bBack\b|رجوع', t)),
+           '' if not on_home else 'tap did not leave home')
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 def _full_signed_in():
@@ -538,6 +543,33 @@ def _ensure_english():
 def _home_is_arabic():
     t = ' | '.join(texts(dump()))
     return bool(re.search(r'عن ماذا تبحث|الأقسام المعتمدة|الأدوية المحفوظة', t))
+
+def _bar_is_arabic():
+    """Language from the bottom bar, which is on every screen. _home_is_arabic only answers on
+    home, so a leg that starts anywhere else took the English path and its tap landed on the
+    mirrored side: run 47810906966 ran all four category legs on the Settings screen for that
+    reason, and every one of them reported 'category chip not found'."""
+    t = ' | '.join(texts(dump()))
+    return bool(re.search(r'الإعدادات', t)) and not re.search(r'\bSettings\b', t)
+
+def _goto_medicines(tag):
+    """Open the Medicines tab from wherever the app is, in either language, and prove we landed on
+    home before any leg taps a tile: the home search placeholder is the marker."""
+    for attempt in range(3):
+        try:
+            _b139c_to_bar()
+        except Exception:
+            pass
+        if _bar_is_arabic():
+            tapxy(RTL_NAVX['Medicines'], NAVY, wait=4)
+        else:
+            bar_tap('Medicines', wait=4)
+        time.sleep(3)
+        t = ' | '.join(texts(dump()))
+        if re.search(r'عن ماذا تبحث|What are you looking for', t):
+            return step(tag)
+        log('  !! not on home after the Medicines tap (attempt %d)' % (attempt + 1))
+    return step(tag)
 
 def _set_language_english():
     """Back to English through Settings, then verify. A silent miss here is what derailed the whole
