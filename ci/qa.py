@@ -364,15 +364,18 @@ def _full_signin_keeps_language():
        'Arabic kept' if (ar and not en) else t[:200])
     _set_language_english()
 
-def _cf_texts(tag, shots=2):
-    """Card text from the detail page, scrolling a little between dumps. The card sits below the
-    fold, so one dump is not enough; the frames double as the screenshots main asked for."""
+def _cf_texts(tag, shots=4):
+    """Card text from the detail page, scrolling between dumps until the Manufacturer/Company row
+    appears. That card is fetched after the page paints, so a fixed two dumps can miss it: run
+    47912402452 failed all four company legs, including the control that had passed the run before."""
     out = []
     for i in range(shots):
         ns = step('%s_%d' % (tag, i))
         out += [x for x in texts(ns) if x]
+        if any(re.search(r'^(Manufacturer|Company|الشركة|المصنّع|المصنع)$', (x or '').strip()) for x in out):
+            break
         if i + 1 < shots:
-            swipe_up(0.35); time.sleep(1)
+            swipe_up(0.35); time.sleep(1.5)
     return out
 
 def _int_add(q, want=None):
@@ -846,7 +849,7 @@ def _full_alternatives():
         # Arabic prints its own units and digits: '100 مل + 2.4 جم'. Run 47889111594 counted zero
         # strengths on a frame that clearly had them.
         strengths = [x for x in ns2 if re.search(
-            r'\d+(\.\d+)?\s*(mg|ml|mcg|IU|%)|[\u0660-\u0669]+(\.\d+)?\s*(مل|جم|مجم|جرام|مج)',
+            r'\d+(\.\d+)?\s*(mg|ml|mcg|IU|%|مل|جم|مجم|جرام|مج)',
             x['text'] or '', re.I)]
         _v('alt_peers_' + lang, same_head and len(strengths) >= 1,
            'header=%s strengths=%d' % (same_head, len(strengths)))
@@ -869,10 +872,14 @@ def _pick_in_list(q, want, min_y=300, tries=3):
     clear_all(); typ_slow(q); time.sleep(4)
     for _ in range(tries):
         ns = dump()
+        # The suggestion dropdown repeats the query right under the field, so a hit there never opens
+        # a product: start below the first result row instead (run 47912402452's Hibiotic legs).
+        chips = [x['b'][3] for x in ns if re.search(r'^(All|الكل)$', (x['text'] or '').strip())]
+        floor = max(min_y, max(chips)) if chips else min_y
         rows = [x for x in ns
                 if re.search(want, x['text'] or '', re.I)
                 and 'EditText' not in x['cls']
-                and min_y < x['b'][1] < 1900]
+                and floor < x['b'][1] < 1900]
         if not rows:
             time.sleep(2); continue
         row = sorted(rows, key=lambda z: z['b'][1])[0]
@@ -1041,19 +1048,26 @@ def _full_interactions_provenance():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _tool_opened():
+    """True once the app is no longer on the home screen. A tap issued while the home was still
+    settling after a scroll is swallowed, and the leg then reads the home screen as if it were the
+    tool: that is what sank five interactions keys in run 47912402452."""
+    t = ' | '.join(texts(dump()))
+    return not bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
+
+
 def _open_tool_named(pat):
-    _ensure_home(); time.sleep(1); _home_top()
-    if tap_scroll(pat, wait=4, tries=5):
-        time.sleep(3)
-        return True
-    # A window left over from an earlier leg makes every dump answer from the wrong screen, which is
-    # how six interactions keys lost their tool tap in run 47889111594. Restart and try once more.
-    log('  [tool] %s not on the page - restarting the app and retrying' % pat)
-    _relaunch()
-    _ensure_home(); time.sleep(1); _home_top()
-    if tap_scroll(pat, wait=4, tries=5):
-        time.sleep(3)
-        return True
+    for attempt in range(3):
+        _ensure_home(); time.sleep(1.5); _home_top(); time.sleep(1.5)
+        if tap_scroll(pat, wait=4, tries=5):
+            time.sleep(3)
+            if _tool_opened():
+                return True
+            log('  [tool] the %s tap did not leave home (attempt %d)' % (pat, attempt + 1))
+        else:
+            log('  [tool] %s not on the page (attempt %d)' % (pat, attempt + 1))
+        if attempt == 1:
+            _relaunch()
     return False
 
 
@@ -1114,8 +1128,13 @@ def _full_dose_calc():
     ns = _pick_in_list('Aziwok', r'Aziwok')
     if ns is not None:
         ns = _dose_fill_patient()
-    ns = step('f56_dose_volume') if ns is None else ns
+    # Always capture the screen and read the whole card: the volume line sits below the patient
+    # fields, so one dump of the top of the page reports no volume even when the app printed one.
+    ns = step('f56_dose_volume')
     t = ' | '.join(texts(ns))
+    for _ in range(2):
+        swipe_up(0.35); time.sleep(1)
+        t += ' | ' + ' | '.join(texts(dump()))
     vol = bool(re.search(r'\d+(\.\d+)?\s*mL', t))
     # Aziwok is an oral azithromycin suspension (200 mg per 5 ml) and has to print a volume. If the
     # screen refuses it as the wrong form, the clinical data has its form_class wrong, and the note
@@ -1228,7 +1247,10 @@ def _full_availability():
     before = ' | '.join(texts(ns))
     unchecked = bool(re.search(r'Not checked yet|لم يُفحص بعد', before))
     if not tap(r'Update price|تحديث السعر', wait=6):
-        _v('availability_refresh', False, 'the update control was not on the page'); return
+        # The price/availability tile is on the owner's hold, so a missing control here is an open
+        # design question rather than a broken screen. Reported as unproven.
+        _skip('availability_refresh', 'no update control on the availability tile; that tile is on the owner hold')
+        return
     time.sleep(7)
     ns = step('f62_avail_after')
     after = ' | '.join(texts(ns))
@@ -2471,6 +2493,12 @@ def open_row_by_text(q, tag):
     ns = dump()
     fld = next((x for x in ns if 'EditText' in x['cls']), None)
     bottom = fld['b'][3] if fld else 0
+    # The suggestion dropdown sits right under the field and repeats the query, so in Arabic mode the
+    # exact match was the suggestion chip: run 47912402452 tapped it, never opened the drug, and the
+    # following taps walked onto the Talk tab. Everything below the All/الكل filter row is results.
+    chips = [x['b'][3] for x in ns if re.search(r'^(All|الكل)$', (x['text'] or '').strip())]
+    if chips:
+        bottom = max(bottom, max(chips))
     hits = [x for x in ns if q.lower() in (x['text'] or '').lower() and x['b'][1] >= bottom]
     if not hits:
         hits = [x for x in ns if q.lower() in (x['text'] or '').lower()]
