@@ -435,6 +435,34 @@ def _full_dose_calc():
     ns = step('f52_dose_norule') if ns is None else ns
     t = ' | '.join(texts(ns))
     _v('dose_no_rule', bool(re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t)))
+    # Aziwok (product 172, 200 mg per 5 ml): rules shown and the volume printed.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Aziwok', r'Aziwok')
+    ns = step('f56_dose_volume') if ns is None else ns
+    t = ' | '.join(texts(ns))
+    _v('dose_volume', bool(re.search(r'\d+(\.\d+)?\s*mL', t)), 'volume line present')
+    # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Hibiotic', r'Hibiotic')
+    ns = step('f57_dose_conflict_en') if ns is None else ns
+    t = ' | '.join(texts(ns))
+    head = bool(re.search(r'form and strength disagree', t))
+    rec = bool(re.search(r'Catalog record:', t))
+    nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+    _v('dose_form_conflict', head and rec and len(nums) == 0,
+       'heading=%s record=%s numbers=%d' % (head, rec, len(nums)))
+    # The same conflict in Arabic: Arabic heading, Arabic record label, no English on the card.
+    _set_language_arabic()
+    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        ns = _pick_in_list('Hibiotic', r'Hibiotic')
+        ns = step('f58_dose_conflict_ar') if ns is None else ns
+        t = ' | '.join(texts(ns))
+        ar_head = bool(re.search(r'تتعارض مع نص تركيزه', t))
+        ar_rec = bool(re.search(r'سجل الكتالوج:', t))
+        no_en = not bool(re.search(r'Catalog record:|disagree', t))
+        _v('dose_form_conflict_ar', ar_head and ar_rec and no_en,
+           'heading=%s record=%s no_english=%s' % (ar_head, ar_rec, no_en))
+    _set_language_english()
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
