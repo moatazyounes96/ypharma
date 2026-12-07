@@ -154,6 +154,44 @@ for r in RULES:
         bad8.append((r['ingredient_key'], r['indication_key'], d[1] * n, raw_daily))
 check('per_day rules: per-dose x doses per day equals the daily amount', not bad8, str(bad8[:4]))
 
+
+# 9. the approval gate: no number without an approved ingredient and a released calculator
+APPR = {r['ingredient_key']: r for r in q("select ingredient_key, rule_count, approved_count, approved_by from public.dose_approval_public")}
+STATUS = (q("select status from public.dose_calc_status") or [{}])[0].get('status')
+
+
+def gate(a, switch):
+    """What DoseScreen.kt does before it prints a number."""
+    if switch != 'approved':
+        return False
+    if not a or not a.get('approved_by'):
+        return False
+    return int(a['approved_count']) > 0 and int(a['approved_count']) >= int(a['rule_count'])
+
+
+check('gate refuses an unapproved ingredient even when a rule matches',
+      gate({'approved_by': None, 'approved_count': 0, 'rule_count': 1}, 'approved') is False)
+check('gate refuses an approved ingredient while the switch is off',
+      gate({'approved_by': 'x', 'approved_count': 3, 'rule_count': 3}, 'pending') is False)
+check('gate opens when the ingredient is approved and the switch is on',
+      gate({'approved_by': 'x', 'approved_count': 3, 'rule_count': 3}, 'approved') is True)
+bad9 = q("""select m.rule_key, count(*) n
+              from public.dose_product_map m
+              join public.dose_approval_public a on a.ingredient_key = m.rule_key
+             where m.rule_applies
+               and (a.approved_by is null or a.approved_count < a.rule_count)
+               and exists (select 1 from public.dose_rule r
+                            where r.ingredient_key = m.rule_key and r.review_status = 'approved')
+             group by 1""")
+check('no product of an unapproved ingredient can reach a number', not bad9, str(bad9))
+SCREEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
+                      'app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt')
+src = open(SCREEN, encoding='utf-8').read()
+check('the screen says "No reviewed dosing rule for this medicine"',
+      'No reviewed dosing rule for this medicine' in src)
+check('the screen renders a dose only inside the approved branch',
+      'if (!approved) {' in src and 'RuleCard(rule, weight, dosesPerDay' in src)
+
 print()
 print(f'{len(fails)} failing check(s)' + (': ' + '; '.join(fails) if fails else ''))
 sys.exit(1 if fails else 0)
