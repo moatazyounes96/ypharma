@@ -101,6 +101,11 @@ sealed class DoseLookup {
     data class Rules(val ingredientKey: String, val rules: List<DoseRule>) : DoseLookup()
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
     data object NotCovered : DoseLookup()
+    /**
+     * The product combines this ingredient with others. A rule written for the single-ingredient
+     * label does not apply to the combination, so the calculator declines instead of dosing it.
+     */
+    data class MultiIngredient(val ingredientKey: String, val ingredientCount: Int) : DoseLookup()
     data class Failed(val message: String) : DoseLookup()
 }
 
@@ -142,13 +147,17 @@ object ClinicalReference {
     /** Dose rules for a catalog product, keyed by the product's mapped active ingredient. */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_map?product_id=eq.$productId&select=rule_key"),
+            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
             if (mapArr.length() == 0) return@withContext DoseLookup.NotCovered
-            val key = mapArr.getJSONObject(0).optString("rule_key")
+            val mapRow = mapArr.getJSONObject(0)
+            val key = mapRow.optString("rule_key")
             if (key.isBlank()) return@withContext DoseLookup.NotCovered
+            if (!mapRow.optBoolean("rule_applies", true)) {
+                return@withContext DoseLookup.MultiIngredient(key, mapRow.optInt("ingredient_count", 2))
+            }
             val rulesJson = get(catalogUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")

@@ -235,6 +235,22 @@ fun DoseScreen(
                         )
                     }
 
+                    is DoseLookup.MultiIngredient -> Card {
+                        Text(
+                            if (arabic) "هذا المستحضر يحتوي على أكثر من مادة فعالة"
+                            else "This medicine has more than one active ingredient",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (arabic) "قاعدة الجرعة المراجعة مكتوبة للمستحضر الذي يحتوي على هذه المادة وحدها، ولا تنطبق على هذا الخليط. لم تُحسب جرعة. جرعة الخليط كما وردت في نشرته معروضة في صفحة الدواء."
+                            else "The reviewed rule is written for the single-ingredient product and does not apply to this combination. No dose was calculated. The combination's own label dosing is shown on its medicine page.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                        )
+                    }
+
                     is DoseLookup.Failed -> Card {
                         Text(
                             if (arabic) "تعذر تحميل قواعد الجرعات" else "Dosing rules could not be loaded",
