@@ -332,7 +332,7 @@ def _set_theme(name):
     """Theme through Settings; the leg that needs a theme sets it rather than inheriting one."""
     ar = 'داكن' if name == 'Dark' else 'فاتح'
     _ensure_home()
-    _b139e_tab('Settings', 'f_tile_settings_' + name.lower())
+    _open_settings('f_tile_settings_' + name.lower())
     if not tap_scroll(r'^(%s|%s)$' % (name, ar), wait=3, tries=8):
         return False
     time.sleep(2)
@@ -411,7 +411,7 @@ def _full_notifications():
 
 def _full_settings():
     _ensure_home()
-    _b139e_tab('Settings', 'f28_settings')
+    _open_settings('f28_settings')
     ns = step('f29_settings_top')
     t = ' | '.join(texts(ns))
     _v('settings', bool(re.search(r'Settings|الإعدادات|APPEARANCE|Style', t)))
@@ -437,18 +437,38 @@ def _write_language_pref(lang):
            '<map>\n    <string name="yp_language">%s</string>\n</map>\n' % lang)
     with open('/tmp/yp_settings.xml', 'w') as f:
         f.write(xml)
-    adb('push', '/tmp/yp_settings.xml', '/data/local/tmp/yp_settings.xml')
-    d = '/data/data/%s/shared_prefs' % PKG
-    f = d + '/yp_settings.xml'
-    adb('shell', 'mkdir', '-p', d)
-    out = adb('shell', 'cp', '/data/local/tmp/yp_settings.xml', f)
-    uid = adb('shell', 'stat', '-c', '%u:%g', '/data/data/%s' % PKG).strip()
-    if uid:
-        adb('shell', 'chown', uid, f); adb('shell', 'chmod', '660', f); adb('shell', 'restorecon', f)
-    got = adb('shell', 'cat', f)
-    log('  language pref written:', lang, 'ok' if 'yp_language' in got else 'FAILED', out.strip()[:100])
+    # The app reads yp_language from shared_prefs/yp_settings.xml (AppSettings.init). A root cp into
+    # /data/data fails on this image ("FAILED" in run 47810906966), so write it as the app itself
+    # through run-as, which is what a debuggable build allows.
+    import base64 as _b64
+    b64 = _b64.b64encode(xml.encode('utf-8')).decode('ascii')
+    out = adb('shell', 'run-as', PKG, 'sh', '-c',
+              "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/yp_settings.xml'" % b64)
+    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_settings.xml') or ''
+    log('  language pref written:', lang, 'ok' if 'yp_language' in got else 'FAILED',
+        (out or '').strip()[:120])
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(9)
+
+RTL_NAVX = {'Medicines': 972, 'Reminders': 756, 'talk': 540, 'Notifications': 324, 'Settings': 108}
+
+def _tap_tab(name):
+    """Bottom-bar tap that also works in Arabic. The bar mirrors in RTL: the label lookup finds the
+    Arabic node but the tap lands wrong there, and runs 47801225055 and 47810906966 both left the app
+    Arabic for the rest of the sweep after it. The five tabs are stable, so mirrored x is reliable."""
+    if _home_is_arabic() and name in RTL_NAVX:
+        tapxy(RTL_NAVX[name], NAVY, wait=4)
+        return True
+    return bar_tap(name, wait=4)
+
+def _open_settings(tag):
+    try:
+        _b139c_to_bar()
+    except Exception:
+        pass
+    _tap_tab('Settings')
+    time.sleep(3)
+    return step(tag)
 
 def _ensure_english():
     """Legs that match English text call this first. Run 47801225055 lost the English switch and
@@ -467,7 +487,7 @@ def _set_language_english():
     """Back to English through Settings, then verify. A silent miss here is what derailed the whole
     back half of run 47801225055, so the pref write is the fallback, not the first choice."""
     _ensure_home()
-    _b139e_tab('Settings', 'f_set_lang_en')
+    _open_settings('f_set_lang_en')
     tap_scroll(r'^English$', wait=4, tries=8)
     time.sleep(2)
     _ensure_home()
@@ -479,7 +499,7 @@ def _set_language_english():
 def _set_language_arabic():
     """The app must be Arabic for the Arabic leg; the language test before this one leaves it English."""
     _ensure_home()
-    _b139e_tab('Settings', 'f_set_lang_ar')
+    _open_settings('f_set_lang_ar')
     # The Settings row is labelled "عربي", not "العربية".
     tap_scroll(r'^(عربي|العربية|Arabic)$', wait=4, tries=8)
     time.sleep(2)
