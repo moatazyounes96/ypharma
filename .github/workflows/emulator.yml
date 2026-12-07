@@ -4,6 +4,11 @@ name: Emulator smoke
 # android.yml stays the only workflow that signs or ships an APK.
 on:
   workflow_dispatch:
+  # Push trigger limited to this file so the smoke run can be started from the branch it lives on
+  # (the workflow only exists on feat/local-index, where Actions shows no Run workflow button).
+  push:
+    paths:
+      - '.github/workflows/emulator.yml'
 
 permissions:
   contents: read
