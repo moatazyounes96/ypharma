@@ -186,7 +186,7 @@ data class InteractionIngredient(
     val datasetName: String?
 )
 
-/** One recorded pair. A blank [management] means the label states no action for it. */
+/** One recorded pair. A blank [management] means no action is stated for it. */
 data class InteractionPair(
     val a: String,
     val b: String,
@@ -197,8 +197,25 @@ data class InteractionPair(
     val sourceName: String,
     val sourceVersion: String,
     val sourceSetId: String?,
-    val evidenceLevel: String?
-)
+    val evidenceLevel: String?,
+    /**
+     * Where the pair comes from: "label" (the product's own label text), "label_via_dataset"
+     * (the pair was extracted from official labels by a published dataset) or "external_dataset"
+     * (a curated interaction dataset that is not the label). The screen states which one it is, so
+     * an external entry is never read as something the label says.
+     */
+    val sourceKind: String = "label_via_dataset",
+    val sourceLicence: String? = null,
+    val sourceAttribution: String? = null
+) {
+    /** True when the label is not the source of this pair. */
+    val isExternal: Boolean get() = sourceKind == "external_dataset"
+
+    /** The dataset that supplied an external pair, with its licence, in one line. */
+    fun externalSourceLine(): String =
+        listOfNotNull(sourceName.ifBlank { null }, sourceLicence, sourceVersion.ifBlank { null })
+            .joinToString(" · ")
+}
 
 /**
  * What the interaction dataset records for one product.
@@ -305,7 +322,10 @@ object ClinicalReference {
                             sourceName = x.optString("source_name"),
                             sourceVersion = x.optString("source_version"),
                             sourceSetId = x.s("source_setid"),
-                            evidenceLevel = x.s("evidence_level")
+                            evidenceLevel = x.s("evidence_level"),
+                            sourceKind = x.optString("source_kind", "label_via_dataset").ifBlank { "label_via_dataset" },
+                            sourceLicence = x.s("source_licence"),
+                            sourceAttribution = x.s("source_attribution")
                         )
                     },
                     dataset = o.optString("dataset"),
