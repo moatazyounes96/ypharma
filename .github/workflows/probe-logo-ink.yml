@@ -34,6 +34,9 @@ jobs:
           jq -r -n --slurpfile l /tmp/lookup.json --slurpfile i /tmp/ink.json '($i[0] | map(select(.ink=="light") | .logo_url)) as $L | ($l[0] | map(select(.logo_url as $u | $L | index($u)))) | .[0:25] | map(.name_key) | join(", ")'
           probe amriya_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Amriya*&limit=4"
           probe accord_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Accord*&limit=4"
+          probe p4351 "$P_URL" "$P_KEY" "packages?select=row_no,trade_name_en,form_manufacturer_en&row_no=eq.4351"
+          probe p56556 "$P_URL" "$P_KEY" "packages?select=row_no,trade_name_en,form_manufacturer_en&row_no=eq.56556"
+          probe p44 "$P_URL" "$P_KEY" "packages?select=row_no,trade_name_en,form_manufacturer_en&row_no=eq.44"
           probe amriya_row "$P_URL" "$P_KEY" "company_logo_lookup?select=name_key,logo_url&name_key=eq.amriya"
           probe amriya_ink "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&file=eq.amriya.png"
           echo "== amriya png header"
