@@ -236,6 +236,21 @@ object ClinicalReference {
         }
     }
 
+    /**
+     * The single switch the pharmacist flips to enable the calculator. "approved" means the rules
+     * have been reviewed; anything else (including a failed read) keeps the review banner up.
+     */
+    suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
+        try {
+            val json = get(catalogUrl("dose_calc_status?select=status&limit=1"),
+                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val arr = JSONArray(json)
+            if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** True when at least one dose rule row is still waiting for clinical review. */
     fun anyPending(rules: List<DoseRule>): Boolean = rules.any { !it.isApproved }
 }

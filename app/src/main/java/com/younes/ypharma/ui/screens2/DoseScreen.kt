@@ -109,7 +109,12 @@ fun DoseScreen(
             verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
         ) {
             val state = lookup
-            val pending = (state as? DoseLookup.Rules)?.rules?.let { ClinicalReference.anyPending(it) } ?: false
+            // The banner follows the one approval switch, so approving is a single row flip.
+            var pending by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                val status = ClinicalReference.reviewStatus()
+                pending = status?.equals("approved", ignoreCase = true) != true
+            }
             if (pending) {
                 Card {
                     Text(
