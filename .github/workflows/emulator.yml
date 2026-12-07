@@ -141,6 +141,32 @@ jobs:
           subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
           print('CARD_TAP',x,y)
           PY
+          cat > /tmp/tabs.py <<'PY'
+          import re,sys,xml.etree.ElementTree as ET
+          W=int(sys.argv[1]); H=int(sys.argv[2])
+          skip_desc={'home','back','recents','overview','recent apps'}
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              sys.exit(0)
+          out=[]
+          for n in tree.iter('node'):
+              if n.get('clickable')!='true': continue
+              desc=(n.get('content-desc') or '').strip().lower()
+              rid=(n.get('resource-id') or '')
+              cls=(n.get('class') or '')
+              if desc in skip_desc: continue
+              if 'systemui' in rid or rid.startswith('android:id'): continue
+              if 'systemui' in cls: continue
+              m=re.findall(r'-?\d+',n.get('bounds') or '')
+              if len(m)<4: continue
+              x1,y1,x2,y2=[int(v) for v in m[:4]]
+              if y1 < H*0.86: continue
+              if (x2-x1) < 40: continue
+              out.append(((x1+x2)//2,(y1+y2)//2))
+          out=sorted(set(out))
+          for x,y in out: print(x,y)
+          PY
           cat > /tmp/smoke.sh <<'SH'
           #!/bin/sh
           OUT=/tmp/emulator-out
@@ -163,8 +189,13 @@ jobs:
           done
           echo "focus after ${n} waits: $F"
           sleep 10
-          W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
-          H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
+          # After an override, `wm size` prints two lines (Physical and Override). Read the override.
+          W=$(adb shell wm size | sed -n 's/.*Override size: //p' | cut -dx -f1 | tr -d '\r')
+          H=$(adb shell wm size | sed -n 's/.*Override size: //p' | cut -dx -f2 | tr -d '\r')
+          if [ -z "$W" ] || [ -z "$H" ]; then
+            W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
+            H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
+          fi
           echo "screen ${W}x${H}"
           dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
 
@@ -194,10 +225,9 @@ jobs:
           fi
 
           # --- the five tabs, then one page deeper inside each tab ---
-          tr '>' '\n' < "$OUT/ui-guest.xml" | grep 'clickable="true"' | grep -o 'bounds="[^"]*"' \
-            | sed 's/bounds="//;s/"$//;s/\[//g;s/\]/ /g' \
-            | awk -v H="$H" '{split($1,a,","); split($2,b,","); if (a[2] > H*0.85 && b[1]-a[1] > 20) print int((a[1]+b[1])/2), int((a[2]+b[2])/2)}' \
-            | sort -n -k1,1 -u > "$OUT/tabs.txt"
+          # The system navigation bar also lives in the bottom band, so the tab finder skips the
+          # systemui/android:id nodes and the Home/Back/Recents descriptions.
+          python3 /tmp/tabs.py "$W" "$H" > "$OUT/tabs.txt"
           echo "tabs found: $(wc -l < "$OUT/tabs.txt")"
           if [ ! -s "$OUT/tabs.txt" ]; then
             for frac in 0.10 0.30 0.50 0.70 0.90; do
