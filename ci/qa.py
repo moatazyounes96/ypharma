@@ -816,6 +816,87 @@ def _dose_fill_patient(weight='20', age='60'):
     return dump()
 
 
+def _full_dose_forms():
+    """An inhaler and a topical product in the calculator.
+
+    The clinical reads moved to their own project (CLINICAL_URL, ref vrbpheasgvcfutedohlo). A form
+    the reviewed rule was not written for has to be refused in the screen's own words, with no
+    number: a silent match to an oral rule would print a dose for a cream or a puff. An empty card
+    is not a pass either, because it would read as "no rule" and hide a dead endpoint, so the leg
+    requires the refusal sentence to be there in both languages."""
+    _ensure_english()
+    found = {}
+    for key, cands, label in (
+            ('dose_form_refusal_inhaler',
+             ('Ventolin', 'Seretide', 'Symbicort', 'Foster', 'Relvar', 'Spiriva'), 'inhaler'),
+            ('dose_form_refusal_topical',
+             ('Fucidin', 'Betaderm', 'Dermovate', 'Elocon', 'Locoid'), 'topical')):
+        hit = None
+        for cand in cands:
+            if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+                break
+            ns = _pick_in_list(cand, re.escape(cand))
+            if ns is not None:
+                hit = cand
+                _dose_fill_patient()
+                break
+        if hit is None:
+            _v(key, False, 'no %s product could be opened in the calculator' % label)
+            continue
+        found[label] = hit
+        ns = step('f6_%s' % label)
+        t = ' | '.join(texts(ns)) if ns else ''
+        refused = bool(re.search(
+            r'form is not covered by the rule|written for a different route or form'
+            r'|\u0634\u0643\u0644 \u0647\u0630\u0627 \u0627\u0644\u0645\u0633\u062a\u062d\u0636\u0631 \u063a\u064a\u0631 \u0645\u0634\u0645\u0648\u0644'
+            r'|\u0637\u0631\u064a\u0642 \u0625\u0639\u0637\u0627\u0621 \u0623\u0648 \u0634\u0643\u0644 \u0622\u062e\u0631', t))
+        nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+        _v(key, refused and len(nums) == 0,
+           '%s=%s refused=%s numbers=%d empty=%s' % (label, hit, refused, len(nums), len(t) < 20))
+    # The same refusal in Arabic, for whichever product the catalog gave us.
+    if found:
+        label, cand = sorted(found.items())[0]
+        _set_language_arabic()
+        if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+            ns = _pick_in_list(cand, re.escape(cand))
+            if ns is not None:
+                _dose_fill_patient()
+            ns = step('f6_%s_ar' % label)
+            t = ' | '.join(texts(ns)) if ns else ''
+            ar_refused = bool(re.search(
+                r'\u0634\u0643\u0644 \u0647\u0630\u0627 \u0627\u0644\u0645\u0633\u062a\u062d\u0636\u0631 \u063a\u064a\u0631 \u0645\u0634\u0645\u0648\u0644'
+                r'|\u0637\u0631\u064a\u0642 \u0625\u0639\u0637\u0627\u0621 \u0623\u0648 \u0634\u0643\u0644 \u0622\u062e\u0631', t))
+            no_en = not bool(re.search(r'form is not covered|different route or form', t))
+            nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+            _v('dose_form_refusal_ar', ar_refused and no_en and len(nums) == 0,
+               '%s ar_refused=%s no_english=%s numbers=%d' % (cand, ar_refused, no_en, len(nums)))
+        else:
+            _v('dose_form_refusal_ar', False, 'dose tool not found in Arabic')
+        _set_language_english()
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
+def _full_interactions_provenance():
+    """Where a pair comes from has to be on the card.
+
+    A pair the label does not state is printed as "Not from the label:" with its source and licence;
+    a label pair carries the DailyMed search link instead. This is the leg that proves the external
+    dataset read is alive: if that endpoint were dead every card would fall back to label-only and
+    the line would vanish, so its absence fails the run instead of looking like a tidy screen."""
+    _ensure_english()
+    if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+        _v('int_provenance_external', False, 'interactions tool not found'); return
+    ns = _int_add('Haemocomplex')
+    ns = step('f6_int_provenance')
+    t = ' | '.join(texts(ns)) if ns else ''
+    ext = bool(re.search(r'Not from the label', t))
+    label_link = bool(re.search(r'Search DailyMed for the label', t))
+    pairs = bool(re.search(r'Interactions recorded in the label|records no interaction', t))
+    _v('int_provenance_external', ext and pairs,
+       'external_line=%s label_link=%s pairs=%s' % (ext, label_link, pairs))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def _open_tool_named(pat):
     _ensure_home(); time.sleep(1); scroll_to_top(3)
     if not tap_scroll(pat, wait=4, tries=5):
@@ -1042,6 +1123,8 @@ def suite_full159():
                      ('settings', _full_settings), ('saved', _full_saved),
                      ('alternatives', _full_alternatives),
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
+                     ('dose_forms', _full_dose_forms),
+                     ('interactions_provenance', _full_interactions_provenance),
                      ('company', _full_company_fallback),
                      ('logo_tile', _full_logo_tile),
                      ('interactions', _full_interactions),
