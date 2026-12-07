@@ -1059,6 +1059,86 @@ import atexit as _atexit_full
 _atexit_full.register(_full159_main)
 # FULL159_MARKER
 
+def _tile_node(pat, ymin=800, ymax=1900):
+    for x in dump():
+        t = (x['text'] or '') + ' ' + (x['desc'] or '')
+        if re.search(pat, t) and ymin < x['cy'] < ymax:
+            return x
+    return None
+
+def _scroll_to_tile():
+    """Bring the four-tile row into view. The row sits between the price block and the leaflet, so
+    it needs a few short swipes; the bottom bar's own Interactions tab is excluded by y."""
+    for _ in range(9):
+        n = _tile_node(r'^(Interactions|التداخلات)$')
+        if n:
+            return n
+        swipe_up(0.35); time.sleep(1)
+    return None
+
+def _open_product_for_tile(q, tag):
+    _ensure_home(); scroll_to_top(2)
+    _b140_search(q, tag, {})
+    return (_b140_open_row(q, tag + '_row', r'Drug details|تفاصيل الدواء', {})
+            or _open_first_result(tag + '_first'))
+
+def suite_interactions_entry():
+    """The fourth tile on a product page opens the interactions screen with that product already
+    added. Photographed in both languages: the owner decides on the four-tile row from the frame,
+    and the Arabic labels at 11.5 sp are what he is worried about."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_english()
+    for key, q, tag, shot in (('entry_4351', 'Haemocomplex', 'f_ie_4351', 'f_ie_detail_en_4351'),
+                              ('entry_44', 'Hibiotic', 'f_ie_44', 'f_ie_detail_en_44')):
+        _ensure_english()
+        if not _open_product_for_tile(q, 'f_ie_search'):
+            _v(key, False, 'could not open %s' % q); continue
+        node = _scroll_to_tile()
+        if not node:
+            _v(key, False, 'the interactions tile was not on the page'); continue
+        step(shot)
+        tapxy(node['cx'], node['cy'], wait=6)
+        ns = step(tag)
+        t = ' | '.join(texts(ns))
+        seeded = bool(re.search(re.escape(q.split()[0]), t, re.I))
+        card = bool(re.search(r'Interactions recorded in the label|records no interaction|None of this product', t))
+        _v(key, seeded and card, 'seeded=%s card=%s' % (seeded, card))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _set_language_arabic()
+    if _open_product_for_tile('Haemocomplex', 'f_ie_search_ar'):
+        node = _scroll_to_tile()
+        if node:
+            step('f_ie_detail_ar_4351')
+            tapxy(node['cx'], node['cy'], wait=6)
+            ns = step('f_ie_4351_ar')
+            t = ' | '.join(texts(ns))
+            _v('entry_4351_ar', bool(re.search(r'Haemocomplex', t, re.I)), t[:200])
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        else:
+            _v('entry_4351_ar', False, 'the interactions tile was not on the Arabic page')
+    else:
+        _v('entry_4351_ar', False, 'could not open the product in Arabic')
+    _set_language_english()
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+    log('  SUMMARY interactions_entry', json.dumps(FULL, sort_keys=True))
+
+def _ie_main():
+    if SUITE in ('ie',):
+        guard(suite_interactions_entry, 'interactions_entry')
+
+import atexit as _atexit_ie
+_atexit_ie.register(_ie_main)
+
 # ---------------- suite b131c: DM header frame from the second account ----------------
 # Run 150 proved the Talk half from the second account and reached the DM inbox, but its row finder
 # only accepted nodes marked clickable, and a Compose list row is not, so no header frame was taken.
