@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit
 object CompanyLogoStore {
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     @Volatile private var map: Map<String, String>? = null
+    /** logo_url -> "dark" | "light" from company_logo_ink, cached the same way. */
+    @Volatile private var inkMap: Map<String, String>? = null
     private val bitmaps = HashMap<String, Bitmap?>()
     private const val DAY = 24L * 3600 * 1000
 
@@ -46,6 +48,46 @@ object CompanyLogoStore {
         val old = if (f.exists()) runCatching { parse(f.readText()) }.getOrNull() else null
         map = old ?: emptyMap()
         return map!!
+    }
+
+    private fun parseInk(text: String): Map<String, String> {
+        val a = JSONArray(text); val m = HashMap<String, String>(a.length())
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            m[o.getString("logo_url")] = o.optString("ink", "")
+        }
+        return m
+    }
+
+    @Synchronized
+    private fun ensureInkMap(ctx: Context): Map<String, String> {
+        inkMap?.let { return it }
+        val f = File(ctx.filesDir, "company_logo_ink.json")
+        val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < DAY
+        if (f.exists() && fresh) runCatching { parseInk(f.readText()) }.getOrNull()?.let { inkMap = it; return it }
+        runCatching {
+            val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
+            val req = Request.Builder().url("$base/rest/v1/company_logo_ink?select=logo_url,ink&limit=5000")
+                .addHeader("apikey", BuildConfig.SUPABASE_PRIMARY_ANON_KEY).addHeader("Authorization", "Bearer ${BuildConfig.SUPABASE_PRIMARY_ANON_KEY}").build()
+            client.newCall(req).execute().use { r ->
+                if (r.isSuccessful) { val t = r.body?.string().orEmpty(); val m = parseInk(t); f.writeText(t); inkMap = m; return m }
+            }
+        }
+        val old = if (f.exists()) runCatching { parseInk(f.readText()) }.getOrNull() else null
+        inkMap = old ?: emptyMap()
+        return inkMap!!
+    }
+
+    /**
+     * Blocking (network/disk): true only when the hosted logo for this company has dark ink, so the dark
+     * theme has to draw a light tile behind it or the mark disappears into the card. Any value other than
+     * exactly "dark" or "light" counts as unknown and leaves the logo untiled: no guessing from pixels.
+     */
+    fun inkIsDark(ctx: Context, name: String?): Boolean {
+        val key = name?.lowercase()?.trim().orEmpty()
+        if (key.isEmpty()) return false
+        val url = ensureMap(ctx)[key] ?: return false
+        return ensureInkMap(ctx)[url]?.trim()?.lowercase() == "dark"
     }
 
     /** Blocking (network/disk): call from Dispatchers.IO. Null when the company has no hosted logo. */

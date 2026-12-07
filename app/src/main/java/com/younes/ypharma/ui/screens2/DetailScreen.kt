@@ -667,6 +667,13 @@ fun DetailScreen(
                                 val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer) }
                                 if (remote != null) value = remote
                             }
+                            // company_logo_ink decides the tile: a dark wordmark needs a light backing in the
+                            // dark theme, a light mark does not, and the light theme is untouched.
+                            val inkDark by produceState(false, f.manufacturer) {
+                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.younes.ypharma.data.CompanyLogoStore.inkIsDark(logoCtx, f.manufacturer)
+                                }
+                            }
                             Box(Modifier.fillMaxWidth()) {
                                 if (logo != null) {
                                     // Watermark: the same logo, large, tilted, translucent, cropped by the card. Light tone in the dark theme so dark logos stay visible.
@@ -697,10 +704,17 @@ fun DetailScreen(
                                     }
                                     // Logo on the opposite side from before, no frame, no tile background, filling its slot.
                                     if (logo != null) {
-                                        androidx.compose.foundation.Image(
-                                            bitmap = logo!!.asImageBitmap(), contentDescription = f.manufacturer,
-                                            modifier = Modifier.size(width = 52.dp, height = 40.dp),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                        val tiled = AppThemeState.isDark && inkDark
+                                        Box(
+                                            modifier = Modifier
+                                                .then(if (tiled) Modifier.background(Color.White, RoundedCornerShape(8.dp)) else Modifier)
+                                                .padding(if (tiled) 6.dp else 0.dp)
+                                        ) {
+                                            androidx.compose.foundation.Image(
+                                                bitmap = logo!!.asImageBitmap(), contentDescription = f.manufacturer,
+                                                modifier = Modifier.size(width = 52.dp, height = 40.dp),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                        }
                                     } else IconTile(YpIcons.Company, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
                                 }
                             }
