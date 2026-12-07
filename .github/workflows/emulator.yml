@@ -134,6 +134,14 @@ jobs:
           adb shell wm size 1080x1920
           adb shell wm density 320
           sleep 2
+          # Unicode input for the Arabic name field: install the pinned IME and make it the active one.
+          {
+            adb install -r /tmp/adbkeyboard.apk
+            adb shell ime enable com.android.adbkeyboard/.AdbIME
+            adb shell ime set com.android.adbkeyboard/.AdbIME
+            adb shell ime list -s
+          } > "$OUT/ime.txt" 2>&1 || true
+          cat "$OUT/ime.txt"
           echo "wm size: $(adb shell wm size | tr -d '\r')  density: $(adb shell wm density | tr -d '\r')"
           adb logcat -c
           adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
@@ -212,23 +220,31 @@ jobs:
                 echo EMAIL_PREFILLED >> "$OUT/signin.txt"
               fi
               sleep 1
-              tapf 'Enter your password' && sleep 1 && adb shell input text "$QA_PW"
+              # The patient persona's register form gives the name fields no label and no placeholder,
+              # so every field after the email is tapped by EditText order:
+              # 1 email, 2 password, 3 confirm, 4 Arabic name, 5 English name, 6 phone, 7 handle.
+              dump_ui
+              python3 /tmp/tap.py --nth 2 'android.widget.EditText' && sleep 1 && adb shell input text "$QA_PW"
               sleep 1
-              tapf 'Confirm password' && sleep 1 && adb shell input text "$QA_PW"
+              dump_ui
+              python3 /tmp/tap.py --nth 3 'android.widget.EditText' && sleep 1 && adb shell input text "$QA_PW"
               sleep 1
-              # The register form requires a non-empty Arabic name. adb's input text cannot type Arabic
-              # and this image has no 'cmd clipboard', so the field is left for a decision rather than
-              # filled with something nobody approved. Everything else is filled so the run shows what
-              # the form still needs.
-              if tapf 'الاسم'; then
-                echo AR_NAME_FIELD_PRESENT >> "$OUT/signin.txt"
-              else
-                echo AR_FIELD_NOT_FOUND >> "$OUT/signin.txt"
-              fi
+              # Arabic through ADBKeyboard: base64 of the UTF-8 name, so no shell quoting is involved.
+              dump_ui
+              python3 /tmp/tap.py --nth 4 'android.widget.EditText' && sleep 1
+              adb shell am broadcast -a ADB_INPUT_B64 --es msg '2K3Ys9in2Kgg2KfYrtiq2KjYp9ix' > "$OUT/ar.txt" 2>&1
+              sleep 2
+              dump_ui
+              if grep -q 'حساب' /tmp/ui.xml; then echo AR_NAME_OK >> "$OUT/signin.txt"; else echo AR_NAME_FAILED >> "$OUT/signin.txt"; fi
               sleep 1
-              tapf 'Name in English' && sleep 1 && adb shell input text "QA Emulator Test"
+              dump_ui
+              python3 /tmp/tap.py --nth 5 'android.widget.EditText' && sleep 1 && adb shell input text "QA Emulator Test"
               sleep 1
-              tapf 'Handle' && sleep 1 && adb shell input text "qa-emulator-test"
+              dump_ui
+              python3 /tmp/tap.py --nth 6 'android.widget.EditText' && sleep 1 && adb shell input text "1000000000"
+              sleep 1
+              dump_ui
+              python3 /tmp/tap.py --nth 7 'android.widget.EditText' && sleep 1 && adb shell input text "qa-emulator-test"
               sleep 1
               adb shell input keyevent 4
               sleep 1
@@ -279,6 +295,22 @@ jobs:
           SH
           chmod +x /tmp/smoke.sh
 
+      # ADBKeyboard types Unicode (Arabic) through a broadcast, which adb's input text cannot do. The
+      # release is pinned and the checksum is checked, so the job never pulls "latest".
+      - name: Fetch the ADB keyboard
+        run: |
+          set -euo pipefail
+          URL="https://github.com/senzhk/ADBKeyBoard/releases/download/v2.5-dev/keyboardservice-debug.apk"
+          WANT="41a8a0996d7397a2390d1ca16a75cb66c4a7bdaa89cf4e63600a4d3fb346fbbb"
+          curl -sSL --retry 3 -o /tmp/adbkeyboard.apk "$URL"
+          GOT=$(sha256sum /tmp/adbkeyboard.apk | cut -d' ' -f1)
+          echo "adbkeyboard.apk sha256 $GOT"
+          if [ "$GOT" != "$WANT" ]; then
+            echo "::error::ADBKeyboard checksum mismatch: wanted $WANT, got $GOT"
+            exit 1
+          fi
+          ls -l /tmp/adbkeyboard.apk
+
       - name: Boot the emulator, install, walk the five tabs, capture logcat
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -312,6 +344,14 @@ jobs:
               [ -f "$f" ] || continue
               echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -60 | tr '\n' '|')"
             done
+            echo "### IME"
+            echo '```'
+            cat "$OUT/ime.txt" 2>/dev/null || echo "no ime output"
+            echo '```'
+            echo "### Arabic name broadcast"
+            echo '```'
+            cat "$OUT/ar.txt" 2>/dev/null || echo "not attempted"
+            echo '```'
             echo "### Register form nodes"
             echo '```'
             tr '>' '\n' < "$OUT/ui-signup-form.xml" 2>/dev/null | grep -o 'class="[^"]*"\|text="[^"]*"\|bounds="[^"]*"' | paste - - - 2>/dev/null | head -40
