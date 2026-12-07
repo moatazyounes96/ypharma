@@ -1156,6 +1156,23 @@ def suite_interactions_entry():
             _v('entry_4351_ar', False, 'the interactions tile was not on the Arabic page')
     else:
         _v('entry_4351_ar', False, 'could not open the product in Arabic')
+    # The manual checker, both languages: search, add, and the pairs have to be readable with no
+    # keyboard over them. The bundle hides the keyboard itself; this is the frame that proves it.
+    for lang, tag, key in (('en', 'f_ie_checker_en', 'checker_en_no_keyboard'),
+                           ('ar', 'f_ie_checker_ar', 'checker_ar_no_keyboard')):
+        if lang == 'ar':
+            _set_language_arabic()
+        else:
+            _set_language_english()
+        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+            _v(key, False, 'interactions tool not found'); continue
+        _int_add('Haemocomplex')
+        ns = step(tag)
+        t = ' | '.join(texts(ns))
+        kb = bool(re.search(r'\b(q|w|e|r|t|y|u|i|o|p)\b.*\b(a|s|d|f|g|h|j|k|l)\b', t))
+        pairs = bool(re.search(r'Interactions recorded in the label|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c', t))
+        _v(key, pairs and not kb, 'pairs=%s keyboard=%s' % (pairs, kb))
+        tap(r'^(Back|رجوع)$', wait=3); time.sleep(1)
     _set_language_english()
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
