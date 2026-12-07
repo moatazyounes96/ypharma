@@ -38,6 +38,10 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 | emc | Dell EMC corporate mark (two different files) | wrong company |
 | startech | BRABUS car-tuning wordmark | wrong company |
 | shado | SHADOW HUNTERS film/game mark | wrong company |
+| aug pharma | BIOPLAX LIMITED mark | wrong company |
+| trendy | trendol Süperlig football league mark | wrong company |
+| ki | Kyiv city logo (КИЇВ) | wrong company |
+| bpl bio products lab. u.k | City of Boston seal | wrong company |
 | rexol usa | a few pixels, illegible | unreadable |
 | epg | mark shrunk into a 256x26 strip | unreadable |
 | vortex | 256x16 hairline wordmark | unreadable |
@@ -97,7 +101,7 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 
 ## Not yet inspected
 
-The remaining ~268 distinct images outside the passes above, and the 37 bundled logos in the
+The remaining ~228 distinct images outside the passes above, and the 37 bundled logos in the
 app itself (a separate app change, not touched).
 
 
@@ -148,3 +152,52 @@ two need a name check rather than a removal, both listed in the table below.
 | cardinal | a6728be94a | mark matches the key |
 | dawa | a353d41562 | mark matches the key |
 | chemipharm | 742e1504b1 | mark matches the key |
+
+
+## Third visual batch, 40 more distinct images
+
+Drawn at random (seed 13) from the 268 images left. 36 match their key; four are wrong company and are
+listed both here and in the defect table above.
+
+| name_key | image hash (first 10) | conclusion |
+| --- | --- | --- |
+| borg | 6f21b5b2d8 | mark matches the key |
+| becton, dickinson and | 308843f077 | mark matches the key |
+| ferring | 68b3b6a9a1 | mark matches the key |
+| alfacure | d643199065 | mark matches the key |
+| thornton & ross | 96db8fd18a | mark matches the key |
+| splendid | 8effffabde | mark matches the key |
+| aug pharma | 7f52f39ee8 | wrong company - the image is a BIOPLAX LIMITED mark |
+| laboratorio genove | 5948a24411 | mark matches the key |
+| h.lundbeck a/s denmark | 3b297f1190 | mark matches the key |
+| hi-pharm | e9357d9a7e | mark matches the key |
+| alcon | 6b9156d7ac | mark matches the key |
+| trendy | 7cf1c86b10 | wrong company - the image is the trendol Superlig football league mark |
+| hospira inc.-uk | c083827e40 | mark matches the key |
+| elhakim | 0e9c5df6e7 | mark matches the key |
+| al kamal importing & marketing | bd61d8c98d | mark matches the key |
+| leader cosmetics | eba062d11e | mark matches the key |
+| jamjoom | d84485e005 | mark matches the key |
+| u-richi | 3c28f51c42 | mark matches the key |
+| ki | 8e0875c319 | wrong company - the image is the Kyiv city logo (КИЇВ) |
+| veexia | 0f3416361c | mark matches the key |
+| namaa egypt medical | 0984b01926 | mark matches the key |
+| aspire | 0089f9390e | mark matches the key |
+| unimack | b290732e17 | mark matches the key |
+| elixir | 51090b98ec | mark matches the key |
+| el fath | 722122d0d3 | mark matches the key |
+| khufu | 715c0564a8 | mark matches the key |
+| filaxis laboratories-argentine | 2e2296e435 | mark matches the key |
+| pyramid | 07c6f47cd5 | mark matches the key |
+| chiesi italy | 5b8bc70a31 | mark matches the key |
+| western pharmaceuticals | ae9be9442d | mark matches the key |
+| new boston | 6fc4c66ee7 | mark matches the key |
+| dulex lab | 2c33d35103 | mark matches the key |
+| pharco | 378f41dfc9 | mark matches the key |
+| foltene laboratories | 37237c63f6 | mark matches the key |
+| bpl bio products lab. u.k | 59c3204888 | wrong company - the image is the City of Boston seal, not a laboratory |
+| ever neuro | e5e82123b3 | mark matches the key |
+| stio life science | 8c8863d632 | mark matches the key |
+| herbaland naturals | c552712931 | mark matches the key |
+| high performance | 0f179c81ca | mark matches the key |
+| floxia international sarl | 53e3d9513c | mark matches the key |
