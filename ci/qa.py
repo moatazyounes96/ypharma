@@ -183,10 +183,12 @@ def _full_tools():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 def _full_categories():
-    for pat, tag, key in [(r'Human Medicines|الأدوية البشرية', 'f18_cat_human', 'cat_human'),
-                          (r'Cosmetics|مستحضرات التجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
-                          (r'Biocides|المبيدات', 'f20_cat_biocides', 'cat_biocides'),
-                          (r'Biological|المستحضرات الحيوية', 'f21_cat_biological', 'cat_biological')]:
+    # The tile label is "Human Medications" on the home screen and "Human medicines" elsewhere, so
+    # both are accepted, and the Arabic short forms from DosageForms.kt as well.
+    for pat, tag, key in [(r'Human Medicat\w*|Human Medicines|الأدوية البشرية|أدوية بشرية', 'f18_cat_human', 'cat_human'),
+                          (r'Cosmetics|مستحضرات التجميل|مستحضرات تجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
+                          (r'Biocides|Pesticides|المبيدات|مبيدات', 'f20_cat_biocides', 'cat_biocides'),
+                          (r'Biologic\w*|المستحضرات الحيوية|مستحضرات حيوية', 'f21_cat_biological', 'cat_biological')]:
         _b139e_tab('Medicines', 'f18_home_before_cat')
         scroll_to_top(3)
         if not tap_scroll(pat, wait=5, tries=6):
@@ -288,6 +290,7 @@ def _full_company_fallback():
     """Main's company-fallback checks. When a product has no manufacturer the card shows the
     applicant labelled Company (الشركة); a product that does resolve one keeps Manufacturer.
     Every open also pays the new extra request, so a slow open shows up here."""
+    _ensure_english()
     has = lambda t, pat: any(re.search(pat, x) for x in t)
     cases = [
         ('company_lamidine', 'Lamidine', 'f_cf_lamidine', r'^Company$', r'Eva', False),
@@ -397,6 +400,15 @@ def _write_language_pref(lang):
     log('  language pref written:', lang, 'ok' if 'yp_language' in got else 'FAILED', out.strip()[:100])
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(9)
+
+def _ensure_english():
+    """Legs that match English text call this first. Run 47801225055 lost the English switch and
+    then failed ten English legs on the language alone; this makes each leg independent of what the
+    previous one left behind."""
+    _ensure_home()
+    if _home_is_arabic():
+        log('  language was Arabic - restoring English before this leg')
+        _set_language_english()
 
 def _home_is_arabic():
     t = ' | '.join(texts(dump()))
@@ -562,6 +574,7 @@ def _full_dose_calc():
     """The calculator reads reviewed rules instead of a placeholder. Four states, real products:
     Metrozole on the paracetamol rule, NOFLU refused as a three-ingredient combination with no
     number, and Polvomidine with no reviewed rule at all."""
+    _ensure_english()
     if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
         _v('dose_banner', False, 'dose tool not found'); return
     ns = step('f50_dose_open')
@@ -622,6 +635,7 @@ def _full_dose_calc():
 def _full_dose_mismatch():
     """A 500 mg paracetamol tablet must not receive the chewable 160 mg dose: the unit-strength check
     leaves it with no applicable rule, and the screen has to say that instead of printing a number."""
+    _ensure_english()
     if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
         _v('dose_strength_mismatch', False, 'dose tool not found'); return
     ns = _pick_in_list('Panadol Joint', r'Joint')
@@ -643,6 +657,7 @@ def _full_dose_mismatch():
 def _full_interactions():
     """Three leaflet states, each with a real product: Cetal has leaflet text, Metrozole's leaflet
     has no interactions section, Polvomidine is not in the leaflet dataset at all."""
+    _ensure_english()
     for tag, q, want, key, pat in (
         ('f53_int_text', 'Cetal', r'^Cetal', 'interactions_text',
          r'Official leaflet text|نص النشرة الرسمية'),
