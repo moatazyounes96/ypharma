@@ -31,28 +31,33 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 
 ## Defects found so far
 
-| name_key | finding | reason |
-| --- | --- | --- |
-| kahira | Chinese jewellery mark (尚晨珠宝) | not a logo, wrong company |
-| up pharma | SLEEK HOSPITAL mark | wrong company |
-| emc | Dell EMC corporate mark (two different files) | wrong company |
-| startech | BRABUS car-tuning wordmark | wrong company |
-| shado | SHADOW HUNTERS film/game mark | wrong company |
-| aug pharma | BIOPLAX LIMITED mark | wrong company |
-| trendy | trendol Süperlig football league mark | wrong company |
-| ki | Kyiv city logo (КИЇВ) | wrong company |
-| bpl bio products lab. u.k | City of Boston seal | wrong company |
-| sphinx | SPHINX AND THE CURSED MUMMY film mark | wrong company |
-| k&m | K&M COMPUTER mark | wrong company |
-| alfa | Alfa Romeo badge | wrong company |
-| sejo | Sejong University mark | wrong company |
-| organic | Organic Letters journal mark | wrong company |
-| elba | eBay logo | wrong company |
-| ibm | IBM logo | wrong company |
-| healthy care | carries the LanoCare mark that belongs to the sanocare key | wrong company |
-| rexol usa | a few pixels, illegible | unreadable |
-| epg | mark shrunk into a 256x26 strip | unreadable |
-| vortex | 256x16 hairline wordmark | unreadable |
+Visibility column counted in the live catalog on 7 December 2026: the number of rows in
+`public.products` whose `manufacturer_en` lower-cases to the name_key today, i.e. products
+that render this image right now. Method: every distinct `manufacturer_en` value in `products`
+(8,872 of them, 83,355 rows) matched against the 1,012 name_keys; 522 keys are in use today and
+they cover 20,466 products. Counted in the Supabase SQL editor, read-only.
+
+| name_key | what the image actually is | reason | products rendering it today |
+| --- | --- | --- | --- |
+| kahira | Chinese jewellery mark (尚晨珠宝) | not a logo, wrong company | yes, 192 || up pharma | SLEEK HOSPITAL mark | not a logo, wrong company | yes, 8 || emc | Dell EMC corporate mark (two different files) | not a logo, wrong company | yes, 5 || startech | BRABUS car-tuning wordmark | not a logo, wrong company | yes, 4 || shado | SHADOW HUNTERS film/game mark | not a logo, wrong company | yes, 1 || aug pharma | BIOPLAX LIMITED mark | not a logo, wrong company | yes, 139 || trendy | trendol Süperlig football league mark | not a logo, wrong company | yes, 5 || ki | Kyiv city logo (КИЇВ) | not a logo, wrong company | yes, 6 || bpl bio products lab. u.k | City of Boston seal | not a logo, wrong company | yes, 3 || sphinx | SPHINX AND THE CURSED MUMMY film mark | not a logo, wrong company | yes, 9 || k&m | K&M COMPUTER mark | not a logo, wrong company | yes, 4 || alfa | Alfa Romeo badge | not a logo, wrong company | yes, 4 || sejo | Sejong University mark | not a logo, wrong company | yes, 3 || organic | Organic Letters journal mark | not a logo, wrong company | yes, 7 || elba | eBay logo | not a logo, wrong company | no || ibm | IBM logo | not a logo, wrong company | yes, 6 || healthy care | carries the LanoCare mark that belongs to the sanocare key | not a logo, wrong company | yes, 7 |
+### Unreadable
+
+| name_key | what the image actually is | reason | products rendering it today |
+| --- | --- | --- | --- |
+| rexol usa | a few pixels, illegible | unreadable | yes, 24 || epg | mark shrunk into a 256x26 strip | unreadable | no || vortex | 256x16 hairline wordmark | unreadable | yes, 8 |
+Wrong-company marks: 17 keys, 464 distinct images -> 17 of 464 distinct images (3.7%) are the
+wrong company. 16 of the 17 keys are in use today, on 403 products out of the 20,466 products
+that render any logo from this table (1.97%). elba (eBay logo) matches no product today.
+
+Unreadable marks: 3 keys, 2 of them in use today (rexol usa 24 products, vortex 8 products, 32
+products in total; epg matches no product).
+
+### Name mismatches
+
+- `healthy care` / `سانوكير للصناعات الدوائية`: the Latin wordmark in the image reads LanoCare,
+  while the Arabic alias names SanoCare. The same image is the one behind the `sanocare` key
+  (11 products), so healthy care (7 products) shows another company's mark.
+- `al mottahedoon` / `المتحدون` (47 products): the image is a J PHARMA mark.
 
 ## Keys with no company behind them in the catalog
 
