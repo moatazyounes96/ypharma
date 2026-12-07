@@ -359,6 +359,11 @@ def _full_interactions_v2():
         if not _open_tool_named(r'^(Interactions|التداخلات)$'):
             _v(key, False, 'interactions tool not found'); continue
         _int_add(q)
+        # The keyboard covers the card, and the pairs sit below it: dismiss and scroll before
+        # reading. Run 47833369337 had the card with "Interactions recorded in the label (14)" and
+        # still failed the leg because the body was behind the keyboard.
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+        swipe_up(0.3); time.sleep(1)
         ns = step(tag)
         t = ' | '.join(texts(ns))
         ok = bool(re.search(pat1, t)) and bool(re.search(pat2, t))
@@ -373,6 +378,8 @@ def _full_interactions_v2():
     if not _open_tool_named(r'^(Interactions|التداخلات)$'):
         _v('int_arabic', False, 'interactions tool not found'); return
     _int_add('Haemocomplex')
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    swipe_up(0.3); time.sleep(1)
     ns = step('f_int_pairs_ar')
     t = ' | '.join(texts(ns))
     _v('int_arabic', bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0651\u0644\u0629|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0644\u0629', t)),
