@@ -212,6 +212,67 @@ def _full_signed_in():
     ns = step('f23_after_signin_home')
     _v('home_after_signin', bool(re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(ns)))))
 
+def _login_any_lang():
+    """Fill the login form in whatever language the screen is in, and accept the home screen in
+    either language. login_qa() insists on the English home and the English button, so it cannot
+    be used by a leg that has to stay Arabic."""
+    if find(r'What are you looking for|عن ماذا تبحث'):
+        log('  already signed in')
+        return True
+    for attempt in range(4):
+        tap(r'name@example\.com|@|البريد الإلكتروني', wait=1)
+        clear_all(); typ_slow(QA_EMAIL); time.sleep(.8)
+        tap(r'Enter your password|^•+$|كلمة المرور', wait=1)
+        clear_all(); typ_slow(QA_PW); time.sleep(.8)
+        L = pwlen()
+        log('  pw dots', L, 'expected', len(QA_PW))
+        if L == len(QA_PW):
+            key(4); time.sleep(1)
+            tap(r'Sign In to ypharma|دخول لمنصة ypharma|^تسجيل الدخول$', wait=10)
+            break
+    for _ in range(12):
+        if find(r'What are you looking for|عن ماذا تبحث'):
+            return True
+        time.sleep(2)
+    return False
+
+def _full_signin_keeps_language():
+    """The real user path main asked for: browse as a guest in Arabic, then sign in, and the
+    language must survive. _full_signed_in() cannot answer this, because its clean launch runs
+    pm clear, which also wipes the stored language pref (yp_language, I18n.kt) - there the app
+    legitimately comes back in its default English. Nothing is wiped here between setting Arabic
+    and signing in."""
+    if not _clean_launch():
+        log('  !! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  !! no guest control on the sign-in screen'); return
+    time.sleep(5); dismiss()
+    _set_language_arabic()
+    ns = step('f_lang_guest_ar')
+    t = ' | '.join(texts(ns))
+    ar = bool(re.search(r'عن ماذا تبحث|الأقسام المعتمدة|الأدوية المحفوظة', t))
+    en = bool(re.search(r'What are you looking for|OFFICIAL EDA CATEGORIES|Saved drugs', t))
+    _v('guest_arabic', ar and not en, '' if (ar and not en) else t[:200])
+    # sign in from the guest session, with no data wipe in between
+    _b139e_tab('Settings', 'f_lang_guest_settings')
+    ns = step('f_lang_guest_settings_top')
+    log('  guest settings texts:', ' | '.join(texts(ns))[:300])
+    if not tap_scroll(r'Sign in|Sign In|تسجيل الدخول|دخول', wait=5, tries=6):
+        log('  HARNESS MISS: no sign-in row in guest settings - signin_keeps_language not measured')
+        _set_language_english(); return
+    time.sleep(4)
+    if not _login_any_lang():
+        _v('signin_keeps_language', False, 'sign-in from the Arabic guest session did not complete')
+        _set_language_english(); return
+    time.sleep(3)
+    ns = step('f_lang_after_signin')
+    t = ' | '.join(texts(ns))
+    ar = bool(re.search(r'عن ماذا تبحث|الأقسام المعتمدة|الأدوية المحفوظة', t))
+    en = bool(re.search(r'What are you looking for|OFFICIAL EDA CATEGORIES|Saved drugs', t))
+    _v('signin_keeps_language', ar and not en,
+       'Arabic kept' if (ar and not en) else t[:200])
+    _set_language_english()
+
 def _full_talk():
     _ensure_home()
     _b139e_tab('talk', 'f24_talk_feed')
@@ -521,6 +582,7 @@ def suite_full159():
                      ('detail_en', _full_detail_en), ('language', _full_language),
                      ('ar_search', _full_ar_search), ('tools', _full_tools),
                      ('categories', _full_categories), ('signed_in', _full_signed_in),
+                     ('signin_language', _full_signin_keeps_language),
                      ('talk', _full_talk), ('notifications', _full_notifications),
                      ('settings', _full_settings), ('saved', _full_saved),
                      ('alternatives', _full_alternatives),
