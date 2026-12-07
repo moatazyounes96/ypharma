@@ -345,10 +345,15 @@ def _open_product_card(name, tag):
     _b140_search(name, tag + '_search', {})
     if not _b140_open_row(name, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
         return False
-    for i in range(2):
+    # Scroll until the manufacturer card is actually on screen. A product with several ingredients
+    # pushes it below the fold, and run 47820861754 photographed Oplex twice without reaching it, so
+    # the light-ink case had no frame of the card at all.
+    for i in range(5):
         ns = step('%s_%d' % (tag, i))
-        if i == 0:
-            swipe_up(0.35); time.sleep(1)
+        if any(re.search(r'^(Manufacturer|Company|\u0627\u0644\u0645\u0635\u0646\u0639|\u0627\u0644\u0634\u0631\u0643\u0629)$', (x['text'] or '')) for x in ns):
+            return True
+        swipe_up(0.35); time.sleep(1)
+    log('  !! manufacturer card never came on screen for', name)
     return True
 
 def _full_logo_tile():
