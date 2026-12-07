@@ -763,6 +763,32 @@ def suite_full159():
             f.write('\nSign-in screen after the failed attempt:\n\n    %s\n' % LOGIN_ERR[0])
     log('  SUMMARY full159', json.dumps(FULL, sort_keys=True))
 
+def suite_tiles():
+    """Only the photographic legs: the company-fallback cards and the dark-theme logo tile. Dispatch
+    with suite=tiles so these frames do not wait behind a 50-minute full sweep."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    guard(_full_company_fallback, 'company')
+    guard(_full_logo_tile, 'logo_tile')
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+    log('  SUMMARY tiles', json.dumps(FULL, sort_keys=True))
+
+def _tiles_main():
+    if SUITE in ('tiles',):
+        guard(suite_tiles, 'tiles')
+
+import atexit as _atexit_tiles
+_atexit_tiles.register(_tiles_main)
+
 def _full159_main():
     if SUITE in ('full159',):
         guard(suite_full159, 'full159')
