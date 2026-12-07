@@ -376,12 +376,33 @@ object ClinicalReference {
         }
     }
 
+    /** Form filters met in the data that this build does not recognise. Fails closed, keeps a trace. */
+    private val unknownFormFilters = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * Whether a rule written for [formFilter] may be applied to a product whose catalog form is
+     * [formClass]. Every value is listed explicitly and an unrecognised filter fails closed: in a
+     * dosing screen, applying an inhalation rule to a tablet is worse than showing no result. The
+     * value is recorded in [unknownFormFilters] and logged so a missing mapping leaves a trace
+     * instead of disappearing.
+     */
     private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
         "oral_solid" -> formClass == "solid"
         "oral_liquid" -> formClass == "liquid"
         "injection" -> formClass == "injection"
-        else -> true
+        "inhalation" -> formClass == "inhalation"
+        "topical" -> formClass == "topical"
+        "ophthalmic" -> formClass == "ophthalmic"
+        "otic" -> formClass == "otic"
+        "rectal" -> formClass == "rectal"
+        "vaginal" -> formClass == "vaginal"
+        else -> {
+            if (unknownFormFilters.add(formFilter)) {
+                android.util.Log.w("DoseForm", "unrecognised dose rule form_filter: $formFilter")
+            }
+            false
+        }
     }
 
     suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
