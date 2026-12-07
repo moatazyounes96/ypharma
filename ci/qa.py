@@ -296,14 +296,7 @@ def _full_offline():
     adb('shell', 'svc', 'wifi', 'disable')
     adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
     time.sleep(5)
-    ns = dump()
-    hint = next((x for x in ns if re.search(r'Trade name|عن ماذا تبحث', x['text'] or '')), None)
-    if hint:
-        tapxy(hint['cx'], hint['cy'], wait=3)
-    ns = dump()
-    fld = next((x for x in ns if 'EditText' in x['cls']), None)
-    if fld:
-        tapxy(fld['cx'], fld['cy'], wait=1)
+    open_search_field()
     clear_all(); typ_slow('Panadol'); time.sleep(3)
     ns = step('f31_offline_suggest')
     t_sug = ' | '.join(texts(ns))
@@ -311,7 +304,12 @@ def _full_offline():
     key(4); time.sleep(5)
     ns = step('f32_offline_results')
     t = ' | '.join(texts(ns))
-    _v('offline_error_state', bool(re.search(r'Retry|إعادة|خطأ|تعذر|No connection|اتصال|offline|غير متصل', t)))
+    # The app carries an on-device index, so offline search is supposed to ANSWER, not apologise.
+    # The real assertion is that the answer comes from that index and that no false error is
+    # drawn on top of real rows.
+    rows = [x for x in ns if re.search(r'Panadol', x['text'] or '') and x['b'][1] > 700]
+    _v('offline_index_answers', len(rows) > 0, '%d offline rows' % len(rows))
+    _v('offline_no_false_error', not bool(re.search(r'Retry|إعادة المحاولة|No connection|تعذر الاتصال', t)))
     _v('offline_no_catalog_missing_msg', not bool(re.search(r'catalog file|قاعدة البيانات غير موجودة|database file', t, re.I)))
     adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
     adb('shell', 'svc', 'wifi', 'enable')
@@ -816,7 +814,11 @@ def ensure_ime():
             return True
         if _prev_ime[0] is None:
             _prev_ime[0] = (o or '').strip()
-        path = '/tmp/ADBKeyboard.apk'
+        # Vendored next to this file: the runner used to download it at sweep time, and a failed
+        # download silently skipped the whole Arabic typing path.
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ADBKeyboard.apk')
+        if not os.path.exists(path):
+            path = '/tmp/ADBKeyboard.apk'
         if not os.path.exists(path):
             import urllib.request
             urllib.request.urlretrieve('https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk', path)
@@ -5362,25 +5364,43 @@ def suite_b139e():
 
 
 # ---------------- suite b140: the prices sheet restyled to the mockup, and the app-wide language switch ----------------
+def open_search_field():
+    """Opens the home search field and returns the focused EditText, or None.
+
+    The home box is a clickable field drawn as its placeholder, not an EditText, so it has to be
+    tapped by that placeholder's own box. The old code tapped the first node matching either the
+    placeholder or the section title above it (a no-op), then fell back to a hardcoded (540,497),
+    which stopped landing on the field the moment the header grew by the saved-drugs button. Every
+    candidate is tapped and verified now, and the caller gets None instead of typing into nothing.
+    """
+    for _ in range(3):
+        ns = dump()
+        fld = next((x for x in ns if 'EditText' in x['cls']), None)
+        if fld:
+            tapxy(fld['cx'], fld['cy'], wait=1)
+            return fld
+        cand = [x for x in ns if re.search(r'Trade name|اسم الدواء', x['text'] or '')]
+        cand += [x for x in ns if re.search(r'What are you looking for|عن ماذا تبحث', x['text'] or '')
+                 and (x['b'][2] - x['b'][0]) > 400]
+        for c in cand:
+            tapxy((c['b'][0] + c['b'][2]) // 2, (c['b'][1] + c['b'][3]) // 2, wait=3)
+            fld = next((x for x in dump() if 'EditText' in x['cls']), None)
+            if fld:
+                tapxy(fld['cx'], fld['cy'], wait=1)
+                return fld
+    return None
+
+
 def _b140_search(q, tag, res):
     """Type a query without ensure(): the English home marker never matches once the app is Arabic,
     so home() would press BACK four times and could leave the app."""
-    ns = dump()
-    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    fld = open_search_field()
     if not fld:
-        # tap the search box by its own hint, in either language: a bare coordinate drifts
-        # between the English and Arabic homes, and a stray tap plus BACK lands on the back stack.
-        hint = next((x for x in ns if re.search(r'Trade name|What are you looking for|\u0627\u0633\u0645 \u0627\u0644\u062f\u0648\u0627\u0621|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', (x['text'] or ''))), None)
-        if hint:
-            tapxy(hint['cx'], hint['cy'], wait=3)
-            ns = dump(); fld = next((x for x in ns if 'EditText' in x['cls']), None)
-    if not fld:
-        tapxy(540, 497, wait=3)
-        ns = dump(); fld = next((x for x in ns if 'EditText' in x['cls']), None)
-    if fld:
-        tapxy(fld['cx'], fld['cy'], wait=1)
-    else:
+        # No field means no search. Never type blindly and never press BACK: that is what used to
+        # walk the app out to the launcher and then pull the notification shade down.
+        step(tag + '_nofield')
         res.setdefault('miss', []).append(tag + '_field')
+        return step(tag + '_suggest'), step(tag + '_cards')
     clear_all(); typ_slow(q); time.sleep(2.5)
     sug = step(tag + '_suggest')
     key(4); time.sleep(2)
