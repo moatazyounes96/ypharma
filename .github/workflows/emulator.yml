@@ -83,10 +83,44 @@ jobs:
       # and variables do not survive from one line to the next. The walk therefore lives in a
       # file and the script is a single line.
       - name: Write the device walk
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
         run: |
+          set -euo pipefail
+          if [ -z "${QA_EMAIL:-}" ] || [ -z "${QA_PW:-}" ]; then
+            echo "::error::Missing repository secrets: YPHARMA_QA_EMAIL YPHARMA_QA_PASSWORD"
+            exit 1
+          fi
+          printf 'QA_EMAIL=%s\nQA_PW=%s\n' "$QA_EMAIL" "$QA_PW" > /tmp/qa.env
+          chmod 600 /tmp/qa.env
+          cat > /tmp/tap.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          args=sys.argv[1:]
+          nth=1
+          if len(args)>=2 and args[0]=='--nth':
+              nth=int(args[1]); args=args[2:]
+          pat=re.compile(args[0])
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          hits=[]
+          for n in tree.iter('node'):
+              hay=' '.join([n.get('text') or '',n.get('content-desc') or '',n.get('resource-id') or '',n.get('class') or ''])
+              if pat.search(hay):
+                  m=re.findall(r'-?\d+',n.get('bounds') or '')
+                  if len(m)>=4:
+                      hits.append((int(m[0]),int(m[1]),int(m[2]),int(m[3])))
+          if len(hits)<nth:
+              print('MISS',pat.pattern,'hits',len(hits)); sys.exit(3)
+          x1,y1,x2,y2=hits[nth-1]
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('TAP',pat.pattern,nth,x,y)
+          PY
           cat > /tmp/smoke.sh <<'SH'
           #!/bin/sh
-          set -x
           OUT=/tmp/emulator-out
           mkdir -p "$OUT"
           adb install -r /tmp/app-debug.apk 2>&1 | tee "$OUT/install.txt"
@@ -101,6 +135,45 @@ jobs:
           done
           echo "focus after ${n} waits: $F"
           sleep 8
+
+          # --- sign in with the QA account so the tabs load real backend data ---
+          # Credentials come from repository secrets (YPHARMA_QA_EMAIL / YPHARMA_QA_PASSWORD), written to
+          # /tmp/qa.env by the previous step. Never echoed; the walk prints only PASS/FAIL markers.
+          . /tmp/qa.env
+          dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+          dump_ui
+          cp /tmp/ui.xml "$OUT/ui-before-signin.xml"
+          if grep -q 'What are you looking for' /tmp/ui.xml; then
+            echo SIGNIN_ALREADY > "$OUT/signin.txt"
+          else
+            python3 /tmp/tap.py 'Syndicate|Phone number' >/dev/null 2>&1 && sleep 2 && dump_ui
+            if python3 /tmp/tap.py 'name@example\.com'; then
+              sleep 1
+              adb shell input text "$QA_EMAIL"
+              sleep 1
+              python3 /tmp/tap.py 'android.widget.EditText' --nth 2 >/dev/null 2>&1 || true
+              adb shell input text "$QA_PW"
+              sleep 1
+              adb shell input keyevent 4
+              sleep 1
+              dump_ui
+              python3 /tmp/tap.py 'Sign In to ypharma' || true
+              sleep 15
+              dump_ui
+              if grep -q 'What are you looking for' /tmp/ui.xml; then
+                echo SIGNIN_OK > "$OUT/signin.txt"
+              else
+                echo SIGNIN_FAILED > "$OUT/signin.txt"
+              fi
+            else
+              echo NO_SIGNIN_SCREEN > "$OUT/signin.txt"
+            fi
+          fi
+          cat "$OUT/signin.txt"
+          cp /tmp/ui.xml "$OUT/ui-after-signin.xml"
+          adb exec-out screencap -p > "$OUT/screen-signed-in.png"
+          echo "signed-in screen md5: $(md5sum "$OUT/screen-signed-in.png" | cut -c1-12)"
+
           W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
           H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
           echo "screen ${W}x${H}"
@@ -108,7 +181,7 @@ jobs:
           adb shell uiautomator dump /sdcard/ui-0.xml >/dev/null 2>&1
           adb pull /sdcard/ui-0.xml "$OUT/ui-0.xml" >/dev/null 2>&1
           tr '>' '\n' < "$OUT/ui-0.xml" | grep 'clickable="true"' | grep -o 'bounds="[^"]*"' \
-            | sed 's/bounds="//;s/"$//;s/\[//g;s/\]/ /' \
+            | sed 's/bounds="//;s/"$//;s/\[//g;s/\]/ /g' \
             | awk -v H="$H" '{split($1,a,","); split($2,b,","); if (a[2] > H*0.85 && b[1]-a[1] > 20) print int((a[1]+b[1])/2), int((a[2]+b[2])/2)}' \
             | sort -n -k1,1 -u > "$OUT/tabs.txt"
           echo "tabs found: $(wc -l < "$OUT/tabs.txt")"
@@ -156,6 +229,10 @@ jobs:
             echo '```'
             cat "$OUT/tabs.txt" 2>/dev/null || true
             cat "$OUT/hashes.txt" 2>/dev/null || true
+            echo '```'
+            echo "### Sign-in"
+            echo '```'
+            cat "$OUT/signin.txt" 2>/dev/null || echo "no sign-in result"
             echo '```'
             echo "### Visible text per screen"
             for f in "$OUT"/ui-*.xml; do
