@@ -306,7 +306,8 @@ def _full_company_fallback():
     for key, q, tag, label, value, forbid_company in cases:
         _ensure_home()
         _b140_search(q, tag, {})
-        if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+        if not (_b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {})
+                or _open_first_result(tag + '_first')):
             _v(key, False, 'could not open %s' % q); continue
         t = _cf_texts(tag)
         ok = has(t, label)
@@ -339,11 +340,23 @@ def _set_theme(name):
     _ensure_home()
     return True
 
+def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء'):
+    """Open the first result card by position instead of by name. Main asked to stop patching the name
+    tap one product at a time: the row text differs from the query often enough (Arabic mode, a trade
+    name with a suffix) that the name match keeps missing and costs a whole run."""
+    for y in (1650, 1450, 1250, 1050):
+        adb('shell', 'input', 'tap', '540', str(y)); time.sleep(4)
+        if find(header):
+            return True
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    return False
+
 def _open_product_card(name, tag):
     """Open a product and photograph the manufacturer card twice, scrolling between the frames."""
     _ensure_home()
     _b140_search(name, tag + '_search', {})
-    if not _b140_open_row(name, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+    if not (_b140_open_row(name, tag + '_open', r'Drug details|تفاصيل الدواء', {})
+            or _open_first_result(tag + '_first')):
         return False
     # Scroll until the manufacturer card is actually on screen. A product with several ingredients
     # pushes it below the fold, and run 47820861754 photographed Oplex twice without reaching it, so
