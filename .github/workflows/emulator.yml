@@ -87,18 +87,10 @@ jobs:
       # The emulator action runs each line of its script in its own `sh -c`, so loops, if-blocks
       # and variables do not survive from one line to the next. The walk therefore lives in a
       # file and the script is a single line.
+      # Guest mode only: the walk taps the login screen's guest control and never opens the
+      # sign-in or sign-up form, so it needs no credentials and no keyboard input.
       - name: Write the device walk
-        env:
-          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
-          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
         run: |
-          set -euo pipefail
-          if [ -z "${QA_EMAIL:-}" ] || [ -z "${QA_PW:-}" ]; then
-            echo "::error::Missing repository secrets: YPHARMA_QA_EMAIL YPHARMA_QA_PASSWORD"
-            exit 1
-          fi
-          printf 'QA_EMAIL=%s\nQA_PW=%s\n' "$QA_EMAIL" "$QA_PW" > /tmp/qa.env
-          chmod 600 /tmp/qa.env
           cat > /tmp/tap.py <<'PY'
           import re,sys,subprocess,xml.etree.ElementTree as ET
           args=sys.argv[1:]
@@ -124,24 +116,41 @@ jobs:
           subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
           print('TAP',pat.pattern,nth,x,y)
           PY
+          cat > /tmp/card.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          W=int(sys.argv[1]); H=int(sys.argv[2])
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          best=None
+          for n in tree.iter('node'):
+              if n.get('clickable')!='true': continue
+              m=re.findall(r'-?\d+',n.get('bounds') or '')
+              if len(m)<4: continue
+              x1,y1,x2,y2=[int(v) for v in m[:4]]
+              w=x2-x1; h=y2-y1
+              if y1 < H*0.12 or y2 > H*0.84: continue
+              if w < W*0.45 or h < H*0.03: continue
+              area=w*h
+              if best is None or area>best[0]: best=(area,x1,y1,x2,y2)
+          if not best:
+              print('NO_CARD'); sys.exit(3)
+          _,x1,y1,x2,y2=best
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('CARD_TAP',x,y)
+          PY
           cat > /tmp/smoke.sh <<'SH'
           #!/bin/sh
           OUT=/tmp/emulator-out
           mkdir -p "$OUT"
           adb install -r /tmp/app-debug.apk 2>&1 | tee "$OUT/install.txt"
-          # The default AVD reports 320x640, which leaves the sign-in card and the whole register form
-          # below the fold. Give the device a normal phone viewport before the app starts.
+          # The default AVD reports 320x640, which leaves the sign-in card and everything behind it below the
+          # fold. Give the device a normal phone viewport before the app starts.
           adb shell wm size 1080x1920
           adb shell wm density 320
           sleep 2
-          # Unicode input for the Arabic name field: install the pinned IME and make it the active one.
-          {
-            adb install -r /tmp/adbkeyboard.apk
-            adb shell ime enable com.android.adbkeyboard/.AdbIME
-            adb shell ime set com.android.adbkeyboard/.AdbIME
-            adb shell ime list -s
-          } > "$OUT/ime.txt" 2>&1 || true
-          cat "$OUT/ime.txt"
           echo "wm size: $(adb shell wm size | tr -d '\r')  density: $(adb shell wm density | tr -d '\r')"
           adb logcat -c
           adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
@@ -153,123 +162,39 @@ jobs:
             sleep 2
           done
           echo "focus after ${n} waits: $F"
-          sleep 8
-
-          # --- sign in with the QA account so the tabs load real backend data ---
-          # Credentials come from repository secrets (YPHARMA_QA_EMAIL / YPHARMA_QA_PASSWORD), written to
-          # /tmp/qa.env by the previous step. Never echoed; the walk prints only PASS/FAIL markers.
-          . /tmp/qa.env
+          sleep 10
           W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
           H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
           echo "screen ${W}x${H}"
           dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
-          # Tap by pattern, scrolling the form down until the node exists. Compose does not compose
-          # off-screen fields, so a register form taller than the viewport needs a scroll per field.
-          tapf() {
-            i=0
-            while [ "$i" -lt 12 ]; do
-              dump_ui
-              if python3 /tmp/tap.py "$1"; then return 0; fi
-              adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 250
-              sleep 1
-              i=$((i+1))
-            done
-            echo "MISS-ALL $1"
-            return 1
-          }
-          dump_ui
-          cp /tmp/ui.xml "$OUT/ui-before-signin.xml"
-          if grep -q 'What are you looking for' /tmp/ui.xml; then
-            echo SIGNIN_ALREADY > "$OUT/signin.txt"
-          else
-            python3 /tmp/tap.py 'Syndicate|Phone number' >/dev/null 2>&1 && sleep 2 && dump_ui
-            if python3 /tmp/tap.py 'name@example\.com'; then
-              sleep 1
-              adb shell input text "$QA_EMAIL"
-              sleep 1
-              python3 /tmp/tap.py 'Enter your password' || python3 /tmp/tap.py 'android.widget.EditText' --nth 2
-              sleep 1
-              adb shell input text "$QA_PW"
-              sleep 1
-              adb shell input keyevent 4
-              sleep 1
-              dump_ui
-              python3 /tmp/tap.py 'Sign In to ypharma' || true
-              sleep 15
-              dump_ui
-              if grep -q 'What are you looking for' /tmp/ui.xml; then
-                echo SIGNIN_OK > "$OUT/signin.txt"
-              else
-                echo SIGNIN_FAILED > "$OUT/signin.txt"
-              fi
-            else
-              echo NO_SIGNIN_SCREEN > "$OUT/signin.txt"
-            fi
-            if [ "$(cat "$OUT/signin.txt")" = "SIGNIN_FAILED" ]; then
-              # No usable account: create one through the app's own sign-up screen (Main's fallback).
-              tapf 'Create Account|إنشاء حساب جديد' || true
-              sleep 2
-              dump_ui
-              cp /tmp/ui.xml "$OUT/ui-signup-form.xml"
-              # The sign-in step already typed the email and the register form keeps it, so type it
-              # again only when the field is still empty.
-              if grep -q 'name@example' /tmp/ui.xml; then
-                tapf 'name@example\.com' >/dev/null 2>&1 && sleep 1 && adb shell input text "$QA_EMAIL"
-                sleep 1
-              else
-                echo EMAIL_PREFILLED >> "$OUT/signin.txt"
-              fi
-              sleep 1
-              # The patient persona's register form gives the name fields no label and no placeholder,
-              # so every field after the email is tapped by EditText order:
-              # 1 email, 2 password, 3 confirm, 4 Arabic name, 5 English name, 6 phone, 7 handle.
-              dump_ui
-              python3 /tmp/tap.py --nth 2 'android.widget.EditText' && sleep 1 && adb shell input text "$QA_PW"
-              sleep 1
-              dump_ui
-              python3 /tmp/tap.py --nth 3 'android.widget.EditText' && sleep 1 && adb shell input text "$QA_PW"
-              sleep 1
-              # Arabic through ADBKeyboard: base64 of the UTF-8 name, so no shell quoting is involved.
-              dump_ui
-              python3 /tmp/tap.py --nth 4 'android.widget.EditText' && sleep 1
-              adb shell am broadcast -a ADB_INPUT_B64 --es msg '2K3Ys9in2Kgg2KfYrtiq2KjYp9ix' > "$OUT/ar.txt" 2>&1
-              sleep 2
-              dump_ui
-              if grep -q 'حساب' /tmp/ui.xml; then echo AR_NAME_OK >> "$OUT/signin.txt"; else echo AR_NAME_FAILED >> "$OUT/signin.txt"; fi
-              sleep 1
-              dump_ui
-              python3 /tmp/tap.py --nth 5 'android.widget.EditText' && sleep 1 && adb shell input text "QA Emulator Test"
-              sleep 1
-              dump_ui
-              python3 /tmp/tap.py --nth 6 'android.widget.EditText' && sleep 1 && adb shell input text "1000000000"
-              sleep 1
-              dump_ui
-              python3 /tmp/tap.py --nth 7 'android.widget.EditText' && sleep 1 && adb shell input text "qa-emulator-test"
-              sleep 1
-              adb shell input keyevent 4
-              sleep 1
-              dump_ui
-              tapf 'إنشاء وتفعيل الحساب|^Create Account$' || true
-              sleep 18
-              dump_ui
-              if grep -q 'What are you looking for' /tmp/ui.xml; then
-                echo SIGNUP_OK > "$OUT/signin.txt"
-              elif grep -q 'confirmation code' /tmp/ui.xml; then
-                echo SIGNUP_NEEDS_EMAIL_CONFIRMATION > "$OUT/signin.txt"
-              else
-                echo SIGNUP_FAILED > "$OUT/signin.txt"
-              fi
-            fi
-          fi
-          cat "$OUT/signin.txt"
-          cp /tmp/ui.xml "$OUT/ui-after-signin.xml"
-          adb exec-out screencap -p > "$OUT/screen-signed-in.png"
-          echo "signed-in screen md5: $(md5sum "$OUT/screen-signed-in.png" | cut -c1-12)"
 
-          adb exec-out screencap -p > "$OUT/screen-0.png"
-          adb shell uiautomator dump /sdcard/ui-0.xml >/dev/null 2>&1
-          adb pull /sdcard/ui-0.xml "$OUT/ui-0.xml" >/dev/null 2>&1
-          tr '>' '\n' < "$OUT/ui-0.xml" | grep 'clickable="true"' | grep -o 'bounds="[^"]*"' \
+          dump_ui
+          cp /tmp/ui.xml "$OUT/ui-entry.xml"
+          adb exec-out screencap -p > "$OUT/screen-entry.png"
+
+          # --- guest path: no account, no sign-in form. Tap the guest control the login screen offers. ---
+          if python3 /tmp/tap.py 'Guest|Offline Browse|ضيف' ; then
+            echo GUEST_TAPPED > "$OUT/guest.txt"
+          else
+            echo GUEST_BUTTON_NOT_FOUND > "$OUT/guest.txt"
+            cp /tmp/ui.xml "$OUT/ui-guest-missing.xml"
+            adb logcat -d > "$OUT/logcat.txt"
+            grep -q Success "$OUT/install.txt" || exit 1
+            exit 0
+          fi
+          sleep 12
+          dump_ui
+          cp /tmp/ui.xml "$OUT/ui-guest.xml"
+          adb exec-out screencap -p > "$OUT/screen-guest.png"
+          echo "guest screen md5: $(md5sum "$OUT/screen-guest.png" | cut -c1-12)" >> "$OUT/guest.txt"
+          if grep -q 'What are you looking for' /tmp/ui.xml; then
+            echo GUEST_INSIDE >> "$OUT/guest.txt"
+          else
+            echo GUEST_STILL_ON_AUTH >> "$OUT/guest.txt"
+          fi
+
+          # --- the five tabs, then one page deeper inside each tab ---
+          tr '>' '\n' < "$OUT/ui-guest.xml" | grep 'clickable="true"' | grep -o 'bounds="[^"]*"' \
             | sed 's/bounds="//;s/"$//;s/\[//g;s/\]/ /g' \
             | awk -v H="$H" '{split($1,a,","); split($2,b,","); if (a[2] > H*0.85 && b[1]-a[1] > 20) print int((a[1]+b[1])/2), int((a[2]+b[2])/2)}' \
             | sort -n -k1,1 -u > "$OUT/tabs.txt"
@@ -284,32 +209,30 @@ jobs:
           while read X Y <&3; do
             i=$((i+1))
             adb shell input tap "$X" "$Y"
-            sleep 5
+            sleep 6
             adb exec-out screencap -p > "$OUT/tab-$i.png"
-            adb shell uiautomator dump "/sdcard/ui-$i.xml" >/dev/null 2>&1
-            adb pull "/sdcard/ui-$i.xml" "$OUT/ui-$i.xml" >/dev/null 2>&1
-            echo "$i $X $Y $(md5sum "$OUT/tab-$i.png" | cut -c1-12)" >> "$OUT/hashes.txt"
+            dump_ui
+            cp /tmp/ui.xml "$OUT/ui-$i.xml"
+            H1=$(md5sum "$OUT/tab-$i.png" | cut -c1-12)
+            if grep -qiE 'Sign in|Sign In|تسجيل الدخول' /tmp/ui.xml; then
+              R=GUEST_RESTRICTED
+            else
+              R=OK
+            fi
+            echo "$i $X $Y $H1 $R" >> "$OUT/hashes.txt"
+            python3 /tmp/card.py "$W" "$H" >> "$OUT/deep.txt" 2>&1 || echo "NO_CARD $i" >> "$OUT/deep.txt"
+            sleep 6
+            adb exec-out screencap -p > "$OUT/deep-$i.png"
+            dump_ui
+            cp /tmp/ui.xml "$OUT/ui-deep-$i.xml"
+            echo "deep $i $(md5sum "$OUT/deep-$i.png" | cut -c1-12)" >> "$OUT/hashes.txt"
+            adb shell input keyevent 4
+            sleep 3
           done 3< "$OUT/tabs.txt"
           adb logcat -d > "$OUT/logcat.txt"
           grep -q Success "$OUT/install.txt" || exit 1
           SH
           chmod +x /tmp/smoke.sh
-
-      # ADBKeyboard types Unicode (Arabic) through a broadcast, which adb's input text cannot do. The
-      # release is pinned and the checksum is checked, so the job never pulls "latest".
-      - name: Fetch the ADB keyboard
-        run: |
-          set -euo pipefail
-          URL="https://github.com/senzhk/ADBKeyBoard/releases/download/v2.5-dev/keyboardservice-debug.apk"
-          WANT="41a8a0996d7397a2390d1ca16a75cb66c4a7bdaa89cf4e63600a4d3fb346fbbb"
-          curl -sSL --retry 3 -o /tmp/adbkeyboard.apk "$URL"
-          GOT=$(sha256sum /tmp/adbkeyboard.apk | cut -d' ' -f1)
-          echo "adbkeyboard.apk sha256 $GOT"
-          if [ "$GOT" != "$WANT" ]; then
-            echo "::error::ADBKeyboard checksum mismatch: wanted $WANT, got $GOT"
-            exit 1
-          fi
-          ls -l /tmp/adbkeyboard.apk
 
       - name: Boot the emulator, install, walk the five tabs, capture logcat
         uses: reactivecircus/android-emulator-runner@v2
@@ -325,44 +248,38 @@ jobs:
         run: |
           OUT=/tmp/emulator-out
           {
-            echo "## Emulator smoke"
+            echo "## Emulator smoke (guest mode)"
             echo "### Install"
             echo '```'
             cat "$OUT/install.txt" 2>/dev/null || echo "no install output"
             echo '```'
-            echo "### Taps (index, x, y, screenshot md5)"
+            echo "### Guest path"
+            echo '```'
+            cat "$OUT/guest.txt" 2>/dev/null || echo "no guest result"
+            echo '```'
+            echo "### Taps and screenshot hashes (index, x, y, md5, guest-restricted?)"
             echo '```'
             cat "$OUT/tabs.txt" 2>/dev/null || true
             cat "$OUT/hashes.txt" 2>/dev/null || true
             echo '```'
-            echo "### Sign-in"
+            echo "### Deeper-page navigation"
             echo '```'
-            cat "$OUT/signin.txt" 2>/dev/null || echo "no sign-in result"
+            cat "$OUT/deep.txt" 2>/dev/null || echo "not attempted"
             echo '```'
             echo "### Visible text per screen"
             for f in "$OUT"/ui-*.xml; do
               [ -f "$f" ] || continue
-              echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -60 | tr '\n' '|')"
+              echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -40 | tr '\n' '|')"
             done
-            echo "### IME"
-            echo '```'
-            cat "$OUT/ime.txt" 2>/dev/null || echo "no ime output"
-            echo '```'
-            echo "### Arabic name broadcast"
-            echo '```'
-            cat "$OUT/ar.txt" 2>/dev/null || echo "not attempted"
-            echo '```'
-            echo "### Register form nodes"
-            echo '```'
-            tr '>' '\n' < "$OUT/ui-signup-form.xml" 2>/dev/null | grep -o 'class="[^"]*"\|text="[^"]*"\|bounds="[^"]*"' | paste - - - 2>/dev/null | head -40
-            echo '```'
             echo "### FATAL EXCEPTION / ANR"
             echo '```'
             grep -nE "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "none found"
             echo '```'
             echo "### Network"
             echo '```'
-            grep -nE "UnknownHost|SocketTimeout|ConnectException|HttpException|SSLHandshake|supabase" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "no network errors logged"
+            echo "logcat lines naming a supabase project host: $(grep -cE 'uzzjhfreypqxzswfkqgf|yslcjecgtqsrbyvxklie|xxqtzwfiegbyzxysgnna' "$OUT/logcat.txt" 2>/dev/null || echo 0)"
+            grep -oE '[a-z0-9]{20}\.supabase\.co' "$OUT/logcat.txt" 2>/dev/null | sort | uniq -c | head -10 || echo "no supabase host name in logcat"
+            grep -nE "UnknownHost|SocketTimeout|ConnectException|HttpException|SSLHandshake|HTTP 4|HTTP 5" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "no network errors logged"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -373,5 +290,3 @@ jobs:
           name: emulator-logcat
           path: /tmp/emulator-out
           if-no-files-found: warn
-
-# Retry marker 2: fires a run to prove the DetailScreen fix compiles (removed once a green run lands).
