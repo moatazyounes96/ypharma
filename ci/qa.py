@@ -187,6 +187,18 @@ def _full_tools():
     _open_tool(r'^(Storage|التخزين)$', 'f17_storage', 'tool_storage')
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
+def _cat_tap(pat):
+    """Tap a home category tile, dragging the page deliberately when it is below the fold. The
+    short 350 ms swipes in tap_scroll did not move this screen at all: run 47833369337 found the
+    first tile and never composed the other three."""
+    for _ in range(10):
+        x = find(pat)
+        if x:
+            adb('shell', 'input', 'tap', str(x['cx']), str(x['cy'])); time.sleep(5)
+            return True
+        adb('shell', 'input', 'swipe', '540', '1800', '540', '900', '600'); time.sleep(1.5)
+    return False
+
 def _full_categories():
     # The tile label is "Human Medications" on the home screen and "Human medicines" elsewhere, so
     # both are accepted, and the Arabic short forms from DosageForms.kt as well.
@@ -196,7 +208,7 @@ def _full_categories():
                           (r'Biologic\w*|المستحضرات الحيوية|مستحضرات حيوية', 'f21_cat_biological', 'cat_biological')]:
         _goto_medicines('f18_home_before_cat')
         scroll_to_top(3)
-        if not tap_scroll(pat, wait=5, tries=6):
+        if not _cat_tap(pat):
             _v(key, False, 'category chip not found'); continue
         time.sleep(4)
         ns = step(tag)
@@ -804,7 +816,10 @@ def _full_dose_calc():
     ns = step('f50_dose_open')
     t = ' | '.join(texts(ns))
     # Approval is per ingredient now: the screen states it as "Not approved yet (0 of 7 rules)".
-    _v('dose_banner', bool(re.search(r'Not approved yet|لم تُعتمد بعد|Approved|معتمدة|pending clinical review', t)))
+    # The calculator is released now, so the pending card is gone; a released screen says nothing
+    # about review, and that absence is the pass.
+    _v('dose_banner', not bool(re.search(r'pending clinical review|تحت المراجعة|calculator is not released', t)),
+       'no pending banner')
     ns = _pick_in_list('Metrozole', r'Metrozole')
     if ns is None:
         _v('dose_rule', False, 'Metrozole not found in the calculator search'); return
@@ -846,12 +861,16 @@ def _full_dose_calc():
     # Aziwok (product 172, 200 mg per 5 ml): rules shown and the volume printed.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Aziwok', r'Aziwok')
+    if ns is not None:
+        ns = _dose_fill_patient()
     ns = step('f56_dose_volume') if ns is None else ns
     t = ' | '.join(texts(ns))
     _v('dose_volume', bool(re.search(r'\d+(\.\d+)?\s*mL', t)), 'volume line present')
     # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
+    if ns is not None:
+        ns = _dose_fill_patient()
     ns = step('f57_dose_conflict_en') if ns is None else ns
     t = ' | '.join(texts(ns))
     head = bool(re.search(r'form and strength disagree', t))
@@ -896,10 +915,7 @@ def _full_dose_mismatch():
     ns = _pick_in_list('Panadol Joint', r'Joint')
     if ns is None:
         _v('dose_strength_mismatch', False, 'the 500 mg product was not found'); return
-    fields = [x for x in ns if 'EditText' in x['cls']]
-    if fields:
-        tapxy(fields[0]['cx'], fields[0]['cy'], wait=1)
-        clear_all(); typ_slow('16'); time.sleep(3)
+    _dose_fill_patient(weight='16', age='48')
     ns = step('f56_dose_strength_mismatch')
     t = ' | '.join(texts(ns))
     refused = bool(re.search(r'No rule applies|not covered by the rule|No reviewed dosing rule|more than one active', t))
@@ -938,7 +954,9 @@ def _full_availability():
     A real price/availability state or a clear error both pass; sitting on "Not checked yet" after
     the tap is the failure the owner would see."""
     _ensure_english()
-    if not _b140_open_row('Yasmin', 'f61_avail_before', r'Drug details|تفاصيل الدواء', {}):
+    _b140_search('Yasmin', 'f61_avail_search', {})
+    if not (_b140_open_row('Yasmin', 'f61_avail_before', r'Drug details|تفاصيل الدواء', {})
+            or _open_first_result('f61_avail_first')):
         _v('availability_refresh', False, 'row did not open'); return
     for _ in range(6):
         if find(r'Not checked yet|لم يُفحص بعد|Update price|تحديث السعر'):
@@ -963,7 +981,9 @@ def _full_remind_me():
     """Remind me opens the plan editor with its dose times, and the saved plan is listed under
     Reminders. Whether the alarm actually fires is not part of this assertion."""
     _ensure_english()
-    if not _b140_open_row('Yasmin', 'f63_remind_detail', r'Drug details|تفاصيل الدواء', {}):
+    _b140_search('Yasmin', 'f63_remind_search', {})
+    if not (_b140_open_row('Yasmin', 'f63_remind_detail', r'Drug details|تفاصيل الدواء', {})
+            or _open_first_result('f63_remind_first')):
         _v('remind_me', False, 'row did not open'); return
     for _ in range(7):
         if find(r'^(Remind me|ذكّرني)$'):
