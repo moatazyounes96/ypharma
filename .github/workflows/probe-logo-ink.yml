@@ -28,6 +28,9 @@ jobs:
             printf '%s' "$body" | head -c 1200
             echo
           }
+          probe alcon_ink "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,ink&logo_url=eq.https://ypharma.kineticegypt.com/logos/alcon.png"
+          probe abbott_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Abbott*&limit=4"
+          probe alcon_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Alcon*&limit=4"
           probe ink_two "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,ink&logo_url=in.(https://ypharma.kineticegypt.com/logos/abbott.png,https://ypharma.kineticegypt.com/logos/alcon.png)"
           probe pkgs_cols "$P_URL" "$P_KEY" "packages?select=*&form_manufacturer_en=ilike.*Abbott*&limit=1"
           probe abbott_names "$P_URL" "$P_KEY" "packages?select=name_strength_en,name_en&form_manufacturer_en=ilike.*Abbott*&limit=5"
