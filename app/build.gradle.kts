@@ -48,6 +48,12 @@ fun optionalProperty(name: String): String {
 // Public by design (publishable key, read-only view). Overridable through local.properties or the environment.
 val detailsUrl: String = optionalProperty("DETAILS_URL").ifBlank { "https://yslcjecgtqsrbyvxklie.supabase.co" }
 val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_publishable_HsXyOQBdVGrXlQ_My-EpQA_UenKrUOe" }
+/**
+ * Optional: the project that holds dose rules and interaction pairs. Empty means they are read from
+ * the primary catalogue project, which is where they live today, so an unset value changes nothing.
+ */
+val clinicalUrl: String = optionalProperty("CLINICAL_URL").ifBlank { supabasePrimaryUrl }
+val clinicalAnonKey: String = optionalProperty("CLINICAL_ANON_KEY").ifBlank { supabasePrimaryAnonKey }
 val authUrl: String = requiredProperty("AUTH_URL")
 val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
 
@@ -90,6 +96,8 @@ android {
         buildConfigField("String", "SUPABASE_SECONDARY_ANON_KEY", "\"$supabaseSecondaryAnonKey\"")
         buildConfigField("String", "DETAILS_URL", "\"$detailsUrl\"")
         buildConfigField("String", "DETAILS_ANON_KEY", "\"$detailsAnonKey\"")
+        buildConfigField("String", "CLINICAL_URL", "\"$clinicalUrl\"")
+        buildConfigField("String", "CLINICAL_ANON_KEY", "\"$clinicalAnonKey\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
         buildConfigField("String", "AUTH_PUBLISHABLE_KEY", "\"$authPublishableKey\"")
         buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")

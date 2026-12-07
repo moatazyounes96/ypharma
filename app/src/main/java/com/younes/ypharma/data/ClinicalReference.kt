@@ -265,6 +265,13 @@ object ClinicalReference {
     private fun catalogUrl(path: String): String =
         BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/') + "/rest/v1/" + path
 
+    /**
+     * Dose rules and interaction pairs live in their own project once CLINICAL_URL is set; until
+     * then this resolves to the primary catalogue project and nothing changes for the app.
+     */
+    private fun clinicalUrl(path: String): String =
+        BuildConfig.CLINICAL_URL.trimEnd('/') + "/rest/v1/" + path
+
     private fun detailsUrl(path: String): String =
         BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
 
@@ -290,7 +297,7 @@ object ClinicalReference {
     suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
         try {
             val body = "{\"p_product_id\":$productId}"
-            val json = post(catalogUrl("rpc/product_interactions_for"), body, BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val json = post(clinicalUrl("rpc/product_interactions_for"), body, BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
             val o = JSONObject(json)
             val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
@@ -345,8 +352,8 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
+                BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
             if (mapArr.length() == 0) return@withContext DoseLookup.NotCovered
@@ -364,8 +371,8 @@ object ClinicalReference {
                 }
                 return@withContext DoseLookup.NotApplicable(key, why, formNote)
             }
-            val rulesJson = get(catalogUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
+                BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")
             val arr = JSONArray(rulesJson)
             val formClass = mapRow.optString("form_class")
@@ -437,8 +444,8 @@ object ClinicalReference {
 
     suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
         try {
-            val json = get(catalogUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
+                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext null
             val o = arr.getJSONObject(0)
@@ -461,8 +468,8 @@ object ClinicalReference {
      */
     suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
         try {
-            val json = get(catalogUrl("dose_calc_status?select=status&limit=1"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val json = get(clinicalUrl("dose_calc_status?select=status&limit=1"),
+                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
         } catch (e: Exception) {
