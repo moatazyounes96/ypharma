@@ -70,6 +70,24 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
           } > local.properties
 
+      # Evidence for the sign-in block: does the QA account work against the auth project at all?
+      # Prints the HTTP status and the error code only. The token and the password are never printed.
+      - name: Check the QA account against the auth project
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "${QA_EMAIL:-}" ] || [ -z "${QA_PW:-}" ]; then echo "QA secrets are not set"; exit 0; fi
+          echo "qa email domain: ${QA_EMAIL##*@}  email length: ${#QA_EMAIL}  password length: ${#QA_PW}"
+          code=$(curl -s -o /tmp/auth.json -w '%{http_code}' -X POST "${AUTH_URL}/auth/v1/token?grant_type=password" \
+            -H "apikey: ${AUTH_KEY}" -H 'Content-Type: application/json' \
+            -d "{\"email\":\"${QA_EMAIL}\",\"password\":\"${QA_PW}\"}")
+          echo "auth status: $code"
+          jq -r '{error_code: (.error_code // "none"), msg: (.msg // .error_description // "none"), has_access_token: has("access_token")}' /tmp/auth.json || true
+
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 

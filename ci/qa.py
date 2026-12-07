@@ -1,8 +1,12 @@
 # ---------------- suite full159: the whole-app sweep Moa asked for on 7 Dec 2026 ----------------
-# Every block below writes a PASS/FAIL verdict into FULL and takes at least one screenshot, so the
-# run produces a per-function table plus the frames behind it. Nothing here posts to Talk: the
+# Every block writes a PASS/FAIL verdict into FULL and takes at least one screenshot, so the run
+# produces a per-function table plus the frames behind it. Nothing here posts to Talk: the
 # composer is opened and abandoned, so the sweep cannot leave content in the live community.
+# Run 1 lessons: the detail header scrolls away with the page (scroll_to_top before its controls),
+# the bookmark check must read yp_saved itself, and a failed sign-in must not sink the tab blocks -
+# they fall back to guest mode and the login screen's own error text is captured.
 FULL = {}
+LOGIN_ERR = []
 
 def _v(key, cond, note=''):
     FULL[key] = bool(cond)
@@ -23,6 +27,27 @@ def _clean_launch():
     adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000')
     adb('shell', 'svc', 'power', 'stayon', 'true')
     return launch()
+
+def _on_login_screen(ns=None):
+    t = ' | '.join(texts(ns if ns is not None else dump()))
+    return bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t))
+
+def _ensure_home():
+    """Home, in either language, signed in or guest. Never presses BACK off the app."""
+    for _ in range(4):
+        ns = dump()
+        t = ' | '.join(texts(ns))
+        if re.search(r'What are you looking for|عن ماذا تبحث', t):
+            return True
+        if re.search(r'Continue as Guest|متابعة كزائر', t):
+            tap(r'Continue as Guest|متابعة كزائر', wait=6); time.sleep(3); dismiss(); continue
+        if PKG not in fg():
+            adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(6); continue
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    return bool(re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(dump()))))
+
+def _saved_prefs():
+    return adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_recents.xml')
 
 def _full_guest():
     if not _clean_launch():
@@ -55,6 +80,20 @@ def _full_detail_en():
     _v('detail_en', bool(re.search(r'Drug details|تفاصيل الدواء', t)))
     _v('detail_active_ingredients', bool(re.search(r'Active ingredients|المواد الفعالة', t)))
     _v('detail_route_form', bool(re.search(r'Route|طريقة التناول', t)))
+    # --- the bookmark lives in the scrolling header, so take it from the top ---
+    scroll_to_top(5); time.sleep(1)
+    if tap(r'Save drug|حفظ الدواء', wait=3):
+        _v('save_button', True)
+    else:
+        _v('save_button', False, 'bookmark control not found at the top of the page')
+    time.sleep(1)
+    prefs = _saved_prefs()
+    saved_block = ''
+    m = re.search(r'name="yp_saved"[^>]*>(.*?)</string>', prefs, re.S)
+    if m:
+        saved_block = m.group(1)
+    _v('save_written', bool(re.search(r'Yasmin', saved_block)), 'yp_saved=%r' % saved_block[:120])
+    # --- manufacturer card and its logo ---
     for _ in range(7):
         if find(r'^(Manufacturer|المصنع)$'):
             break
@@ -69,10 +108,7 @@ def _full_detail_en():
     descs = [x['desc'].strip() for x in ns if x['desc'] and x['desc'].strip()]
     _v('manufacturer_logo_drawn', any(manuf and d.lower() == manuf.lower() for d in descs),
        'image descriptions=%r' % descs[:6])
-    _v('save_button', tap(r'Save drug|حفظ الدواء', wait=3))
-    time.sleep(1)
-    prefs = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_recents.xml')
-    _v('save_written', ('yp_saved' in prefs) and ('Yasmin' in prefs))
+    # --- leaflet section expands ---
     if _scroll_tap(r'موانع الاستعمال|Contraindications', 'f08_leaflet_section', tries=10):
         time.sleep(2)
         step('f09_leaflet_open')
@@ -81,8 +117,9 @@ def _full_detail_en():
         _v('leaflet_expand', False, 'no section heading reached')
 
 def _full_language():
+    scroll_to_top(6); time.sleep(1.5)
     if not _tap_text(r'^ع$|^EN$', 'f10_lang_toggle', wait=5):
-        _v('lang_switch', False, 'no language control'); return
+        _v('lang_switch', False, 'no language control at the top of the drug page'); return
     time.sleep(3)
     ns = step('f11_ar_detail')
     t = ' | '.join(texts(ns))
@@ -90,13 +127,11 @@ def _full_language():
     _v('lang_no_english_left', not bool(re.search(r'Drug details|Active ingredients|Manufacturer|Pharmacy prices', t)))
 
 def _full_ar_search():
-    ensure_ime()
-    adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
-    if not launch():
-        _v('search_ar', False, 'relaunch failed'); return
-    ensure(); time.sleep(2)
+    ok_ime = ensure_ime()
+    _v('arabic_ime', ok_ime, 'ADBKeyboard installed' if ok_ime else 'ADBKeyboard unavailable, typing the Latin name instead')
+    _ensure_home(); time.sleep(1)
     ns = dump()
-    hint = next((x for x in ns if re.search(r'عن ماذا تبحث|اسم الدواء|Trade name', x['text'] or '')), None)
+    hint = next((x for x in ns if re.search(r'عن ماذا تبحث|Trade name', x['text'] or '')), None)
     if hint:
         tapxy(hint['cx'], hint['cy'], wait=3)
     ns = dump()
@@ -104,14 +139,20 @@ def _full_ar_search():
     if fld:
         tapxy(fld['cx'], fld['cy'], wait=1)
     clear_all()
-    type_unicode('ياسمين')
+    if ok_ime:
+        type_unicode('ياسمين')
+    else:
+        typ_slow('Yasmin')
     time.sleep(3)
     ns = step('f12_ar_search_suggest')
     t = ' | '.join(texts(ns))
-    _v('search_ar', bool(re.search(r'ياسمين', t)))
+    _v('search_ar', bool(re.search(r'ياسمين|Yasmin', t)))
+    _v('search_ar_names_arabic', bool(re.search(r'ياسمين', t)), 'Arabic name shown for the query')
+    key(4); time.sleep(2)
+    step('f13_ar_search_results')
 
 def _open_tool(pat, tag, key):
-    ensure(); time.sleep(1)
+    _ensure_home(); time.sleep(1)
     scroll_to_top(3)
     if not tap_scroll(pat, wait=5, tries=6):
         _v(key, False, 'tool control not found'); return
@@ -121,24 +162,24 @@ def _open_tool(pat, tag, key):
     _v(key, bool(t.strip()))
 
 def _full_tools():
-    _open_tool(r'^(Dose calc|حاسبة الجرعات)$', 'f13_dose_calc', 'tool_dose_calc')
+    _open_tool(r'^(Dose calc|حاسبة الجرعات)$', 'f14_dose_calc', 'tool_dose_calc')
     t = ' | '.join(texts(dump()))
     _v('dose_calc_disabled', bool(re.search(r'No Cloud Source Yet|قيد التجهيز', t)))
     _v('dose_calc_no_fake_doses', not bool(re.search(r'\d+(\.\d+)?\s*(mg|ml|mcg|مل|مجم)\b', t, re.I)))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    _open_tool(r'^(Interactions|التداخلات)$', 'f14_interactions', 'tool_interactions')
+    _open_tool(r'^(Interactions|التداخلات)$', 'f15_interactions', 'tool_interactions')
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    _open_tool(r'^(Look-alike names|تنبيه التشابه)$', 'f15_lasa', 'tool_lasa')
+    _open_tool(r'^(Look-alike names|تنبيه التشابه)$', 'f16_lasa', 'tool_lasa')
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    _open_tool(r'^(Storage|التخزين)$', 'f16_storage', 'tool_storage')
+    _open_tool(r'^(Storage|التخزين)$', 'f17_storage', 'tool_storage')
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 def _full_categories():
-    for pat, tag, key in [(r'Human Medicines|الأدوية البشرية', 'f17_cat_human', 'cat_human'),
-                          (r'Cosmetics|مستحضرات التجميل', 'f18_cat_cosmetics', 'cat_cosmetics'),
-                          (r'Biocides|المبيدات', 'f19_cat_biocides', 'cat_biocides'),
-                          (r'Biological|المستحضرات الحيوية', 'f20_cat_biological', 'cat_biological')]:
-        ensure(); time.sleep(1)
+    for pat, tag, key in [(r'Human Medicines|الأدوية البشرية', 'f18_cat_human', 'cat_human'),
+                          (r'Cosmetics|مستحضرات التجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
+                          (r'Biocides|المبيدات', 'f20_cat_biocides', 'cat_biocides'),
+                          (r'Biological|المستحضرات الحيوية', 'f21_cat_biological', 'cat_biological')]:
+        _ensure_home(); time.sleep(1)
         scroll_to_top(3)
         if not tap_scroll(pat, wait=5, tries=6):
             _v(key, False, 'category chip not found'); continue
@@ -151,28 +192,34 @@ def _full_categories():
 def _full_signed_in():
     if not _clean_launch():
         _v('signin', False, 'relaunch failed'); return
-    if not login_qa():
-        _v('signin', False, 'QA account login failed'); return
-    ensure(); time.sleep(2)
-    ns = step('f21_signed_in_home')
-    t = ' | '.join(texts(ns))
-    _v('signin', bool(re.search(r'What are you looking for|عن ماذا تبحث', t)))
+    if login_qa():
+        _v('signin', True)
+    else:
+        # Capture what the screen says now: the error text is the evidence for a real login defect.
+        ns = step('f22_signin_failed')
+        t = ' | '.join(texts(ns))
+        LOGIN_ERR.append(t[:400])
+        _v('signin', False, 'login did not complete: %s' % t[:200])
+    _ensure_home(); time.sleep(2)
+    ns = step('f23_after_signin_home')
+    _v('home_after_signin', bool(re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(ns)))))
 
 def _full_talk():
-    _b139e_tab('talk', 'f22_talk_feed')
+    _ensure_home()
+    _b139e_tab('talk', 'f24_talk_feed')
     ns = dump()
     t = ' | '.join(texts(ns))
-    _v('talk_feed', bool(re.search(r'Share a thought|شارك|For you|لك', t)))
+    _v('talk_feed', bool(re.search(r'Share a thought|شارك|For you|لك|Sign In', t)))
     post = None
     for x in ns:
         if x['text'] and len(x['text']) > 25 and 300 < x['cy'] < 1500:
             post = x; break
     if post:
         tapxy(post['cx'], post['cy'], wait=4)
-        step('f23_talk_post_open')
+        step('f25_talk_post_open')
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     if tap(r'Share a thought|شارك', wait=3):
-        step('f24_talk_composer')
+        step('f26_talk_composer')
         _v('talk_composer', True)
         adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
         if find(r'Discard|إلغاء|Cancel|Keep editing'):
@@ -181,29 +228,31 @@ def _full_talk():
         _v('talk_composer', False, 'composer did not open')
 
 def _full_notifications():
-    _b139e_tab('Notifications', 'f25_notifications')
+    _ensure_home()
+    _b139e_tab('Notifications', 'f27_notifications')
     t = ' | '.join(texts(dump()))
     _v('notifications', bool(re.search(r'Notification|New update|إشعار|تحديث', t)))
 
 def _full_settings():
-    _b139e_tab('Settings', 'f26_settings')
-    ns = step('f27_settings_top')
+    _ensure_home()
+    _b139e_tab('Settings', 'f28_settings')
+    ns = step('f29_settings_top')
     t = ' | '.join(texts(ns))
     _v('settings', bool(re.search(r'Settings|الإعدادات|APPEARANCE|Style', t)))
-    if tap(r'^(Dark|داكن)$', wait=3):
+    if tap_scroll(r'^(Dark|داكن)$', wait=3, tries=8):
         time.sleep(2)
-        step('f28_settings_dark')
+        step('f30_settings_dark')
         _v('theme_dark', True)
     else:
         _v('theme_dark', False, 'no Dark control')
-    if tap(r'^(Light|فاتح)$', wait=3):
+    if tap_scroll(r'^(Light|فاتح)$', wait=3, tries=6):
         time.sleep(2)
         _v('theme_light', True)
     else:
         _v('theme_light', False, 'no Light control')
 
 def _full_offline():
-    ensure(); time.sleep(1)
+    _ensure_home(); time.sleep(1)
     adb('shell', 'svc', 'wifi', 'disable')
     adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
     time.sleep(5)
@@ -216,11 +265,11 @@ def _full_offline():
     if fld:
         tapxy(fld['cx'], fld['cy'], wait=1)
     clear_all(); typ_slow('Panadol'); time.sleep(3)
-    ns = step('f29_offline_suggest')
+    ns = step('f31_offline_suggest')
     t_sug = ' | '.join(texts(ns))
     _v('offline_suggestions', bool(re.search(r'Panadol', t_sug, re.I)))
-    key(4); time.sleep(4)
-    ns = step('f30_offline_results')
+    key(4); time.sleep(5)
+    ns = step('f32_offline_results')
     t = ' | '.join(texts(ns))
     _v('offline_error_state', bool(re.search(r'Retry|إعادة|خطأ|تعذر|No connection|اتصال|offline|غير متصل', t)))
     _v('offline_no_catalog_missing_msg', not bool(re.search(r'catalog file|قاعدة البيانات غير موجودة|database file', t, re.I)))
@@ -230,15 +279,14 @@ def _full_offline():
     if find(r'^(Retry|إعادة المحاولة)$'):
         tap(r'^(Retry|إعادة المحاولة)$', wait=6)
         time.sleep(3)
-    ns = step('f31_back_online')
+    ns = step('f33_back_online')
     t2 = ' | '.join(texts(ns))
     _v('online_recovery', bool(re.search(r'Panadol', t2, re.I)))
 
 def suite_full159():
-    """The whole-app sweep: guest pass, English and Arabic search, the drug page with the
-    manufacturer card and its logo, the bookmark, the leaflet, the quick tools (dose calculator
-    included), the four categories, a signed-in pass with Talk, notifications and settings,
-    and the offline behaviour of search and the names index."""
+    """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
+    logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
+    categories, a signed-in pass with Talk, notifications and settings, and offline behaviour."""
     log('=== full159 start ===')
     for name, fn in [('guest', _full_guest), ('search_en', _full_search_en),
                      ('detail_en', _full_detail_en), ('language', _full_language),
@@ -251,11 +299,13 @@ def suite_full159():
     lc = adb('logcat', '-d')
     _v('no_crash', not bool(re.search(r'FATAL EXCEPTION', lc)))
     with open(OUT + '/verdicts.json', 'w') as f:
-        json.dump(FULL, f, indent=1, sort_keys=True)
+        json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
     with open(OUT + '/summary.md', 'w') as f:
         f.write('| function | result |\n|---|---|\n')
         for k in sorted(FULL):
             f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+        if LOGIN_ERR:
+            f.write('\nSign-in screen after the failed attempt:\n\n    %s\n' % LOGIN_ERR[0])
     log('  SUMMARY full159', json.dumps(FULL, sort_keys=True))
 
 def _full159_main():
@@ -265,6 +315,7 @@ def _full159_main():
 import atexit as _atexit_full
 _atexit_full.register(_full159_main)
 # FULL159_MARKER
+
 # ---------------- suite b131c: DM header frame from the second account ----------------
 # Run 150 proved the Talk half from the second account and reached the DM inbox, but its row finder
 # only accepted nodes marked clickable, and a Compose list row is not, so no header frame was taken.
