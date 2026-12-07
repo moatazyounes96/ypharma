@@ -32,11 +32,13 @@ def _on_login_screen(ns=None):
     t = ' | '.join(texts(ns if ns is not None else dump()))
     return bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t))
 
+import os as _os
+
 try:
-    CI_DIR = os.path.dirname(os.path.abspath(__file__))
+    CI_DIR = _os.path.dirname(_os.path.abspath(__file__))
 except NameError:
     # qa.py is exec'd by the runner, so __file__ is not defined there.
-    CI_DIR = os.path.join(os.getcwd(), 'ci')
+    CI_DIR = _os.path.join(_os.getcwd(), 'ci')
 
 def _ensure_home():
     """Home, in either language, signed in or guest. Never presses BACK off the app."""
