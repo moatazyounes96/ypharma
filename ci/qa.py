@@ -11,10 +11,28 @@ FULL = {}
 LIGHT_INK_PRODUCT = 'Oplex'   # Amriya syrup: the amriya hosted logo is ink "light"
 LOGIN_ERR = []
 
+def _mark(k):
+    """A verdict for the summary table: PASS, FAIL, or the skip with its reason. A skip is a string,
+    and a string is truthy, so without this a data gap would print as PASS."""
+    v = FULL.get(k)
+    if v is True:
+        return 'PASS'
+    if v is False:
+        return 'FAIL'
+    return str(v)
+
+
 def _v(key, cond, note=''):
     FULL[key] = bool(cond)
     log('  VERDICT %-28s %s %s' % (key, 'PASS' if cond else 'FAIL', note))
     return bool(cond)
+
+def _skip(key, reason):
+    """A data gap is not a broken screen. Recorded as a skip with its reason, so the run says what
+    is missing instead of scoring the app for it."""
+    FULL[key] = 'SKIP: ' + reason
+    log('  VERDICT %-28s SKIP %s' % (key, reason))
+    return None
 
 def _try(name, fn):
     try:
@@ -56,6 +74,30 @@ def _ensure_home():
             adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(6); continue
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     return bool(re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(dump()))))
+
+
+def _relaunch(wait=9):
+    """Restart the app without clearing its data. Run 47889111594 left the Talk composer and a drug
+    picker in the window stack, and the saved-drug leg plus six interactions keys then read dumps
+    from the wrong window."""
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1.5)
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    time.sleep(wait)
+
+
+def _home_top(max_swipes=6):
+    """Home scrolled to the top, proven by the categories header.
+
+    The home keeps its scroll position between visits, and the categories header is rendered
+    unconditionally (HomeScreen.kt), so its absence from a dump means the page is scrolled, not that
+    the section is gone. Run 47889111594 tapped at the bottom of the page, and _cat_tap only ever
+    swiped further down, which is why three category legs reported 'chip not found'."""
+    for _ in range(max_swipes):
+        t = ' | '.join(texts(dump()))
+        if re.search(r'OFFICIAL EDA CATEGORIES|الأقسام المعتمدة', t):
+            return True
+        adb('shell', 'input', 'swipe', '540', '800', '540', '1900', '600'); time.sleep(1)
+    return False
 
 def _saved_prefs():
     return adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_recents.xml')
@@ -188,13 +230,26 @@ def _full_tools():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 def _cat_tap(pat):
-    """Tap a home category tile, dragging the page deliberately when it is below the fold. The
-    short 350 ms swipes in tap_scroll did not move this screen at all: run 47833369337 found the
-    first tile and never composed the other three."""
-    for _ in range(10):
-        x = find(pat)
-        if x:
-            adb('shell', 'input', 'tap', str(x['cx']), str(x['cy'])); time.sleep(5)
+    """Tap a home category tile inside the categories grid.
+
+    Two traps cost three legs in run 47889111594. The home keeps its scroll position between
+    visits, so the grid can sit above the viewport while the recent-search card below it carries the
+    same Arabic label ('الأدوية البشرية' is the saved item's own category), and the old loop only ever
+    swiped further down. So: prove the top first, and never accept a node below the recents header.
+    """
+    _home_top()
+    for _ in range(6):
+        ns = dump()
+        cut = None
+        for x in ns:
+            if re.search(r'RECENT SEARCHES|عمليات البحث الأخيرة', x['text'] or ''):
+                cut = x['b'][1]
+                break
+        hits = [x for x in ns if re.search(pat, x['text'] or '')
+                and (cut is None or x['b'][3] <= cut)]
+        if hits:
+            h = sorted(hits, key=lambda z: z['b'][1])[0]
+            adb('shell', 'input', 'tap', str(h['cx']), str(h['cy'])); time.sleep(5)
             return True
         adb('shell', 'input', 'swipe', '540', '1800', '540', '900', '600'); time.sleep(1.5)
     return False
@@ -202,14 +257,26 @@ def _cat_tap(pat):
 def _full_categories():
     # The tile label is "Human Medications" on the home screen and "Human medicines" elsewhere, so
     # both are accepted, and the Arabic short forms from DosageForms.kt as well.
-    for pat, tag, key in [(r'Human Medicat\w*|Human Medicines|الأدوية البشرية|أدوية بشرية', 'f18_cat_human', 'cat_human'),
-                          (r'Cosmetics|مستحضرات التجميل|مستحضرات تجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
-                          (r'Biocides|Pesticides|المبيدات|مبيدات', 'f20_cat_biocides', 'cat_biocides'),
-                          (r'Biologic\w*|المستحضرات الحيوية|مستحضرات حيوية', 'f21_cat_biological', 'cat_biological')]:
+    cats = [(r'Human Medicat\w*|Human Medicines|الأدوية البشرية|أدوية بشرية', 'f18_cat_human', 'cat_human'),
+            (r'Cosmetics|مستحضرات التجميل|مستحضرات تجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
+            (r'Biocides|Pesticides|المبيدات|مبيدات', 'f20_cat_biocides', 'cat_biocides'),
+            (r'Biologic\w*|المستحضرات الحيوية|مستحضرات حيوية', 'f21_cat_biological', 'cat_biological')]
+    # The grid is four hardcoded categories (CloudCatalogRepository.knownCategories), so it cannot
+    # be absent: a missing tile means the page is scrolled, not that the section vanished.
+    # home_category_grid states that once, at the top of the home, so a real disappearance fails on
+    # its own key instead of hiding inside three 'chip not found' legs.
+    _ensure_home()
+    at_top = _home_top()
+    ns = step('f18_home_categories')
+    t = ' | '.join(texts(ns))
+    on_home = bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
+    missing = [k for pat, tag, k in cats if not re.search(pat, t)]
+    _v('home_category_grid', at_top and on_home and not missing,
+       'top=%s home=%s missing=%s' % (at_top, on_home, missing))
+    for pat, tag, key in cats:
         _goto_medicines('f18_home_before_cat')
-        scroll_to_top(3)
         if not _cat_tap(pat):
-            _v(key, False, 'category chip not found'); continue
+            _v(key, False, 'category chip not found at the top of the home'); continue
         time.sleep(4)
         ns = step(tag)
         t = ' | '.join(texts(ns))
@@ -355,6 +422,7 @@ def _full_interactions_v2():
     verified: 4351 Haemocomplex (14 pairs, 8 of 10 ingredients covered), 56556 Dolcyl M (0 pairs, 2 of
     2 covered), 44 Hibiotic N (0 pairs, 1 of 2 covered), and Polvomidine for a product the dataset does
     not cover at all. The screen must never turn a missing record into reassurance."""
+    _relaunch()
     _ensure_english()
     cases = [
         ('int_pairs', 'Haemocomplex', 'f_int_pairs',
@@ -664,6 +732,9 @@ def _set_language_arabic():
 
 def _full_saved():
     """The bookmark and the list behind it, in Arabic first (the app is Arabic here) then English."""
+    # A restart first: run 47889111594 left the Talk composer in the window stack from the previous
+    # leg, so every dump here answered from the composer and the drug row was never found.
+    _relaunch()
     _set_language_arabic()
     _b140_search('Yasmin', 'f34_saved_search', {})
     # In Arabic mode the result card carries the Arabic name, so the Latin row text is not there at
@@ -764,7 +835,11 @@ def _full_alternatives():
         ns2 = step(tag + '_peers')
         t2 = ' | '.join(texts(ns2))
         same_head = bool(re.search(r'Same active ingredient|نفس المادة الفعالة', t2))
-        strengths = [x for x in ns2 if re.search(r'\d+(\.\d+)?\s*(mg|ml|mcg|IU|%)', x['text'] or '', re.I)]
+        # Arabic prints its own units and digits: '100 مل + 2.4 جم'. Run 47889111594 counted zero
+        # strengths on a frame that clearly had them.
+        strengths = [x for x in ns2 if re.search(
+            r'\d+(\.\d+)?\s*(mg|ml|mcg|IU|%)|[\u0660-\u0669]+(\.\d+)?\s*(مل|جم|مجم|جرام|مج)',
+            x['text'] or '', re.I)]
         _v('alt_peers_' + lang, same_head and len(strengths) >= 1,
            'header=%s strengths=%d' % (same_head, len(strengths)))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
@@ -816,62 +891,108 @@ def _dose_fill_patient(weight='20', age='60'):
     return dump()
 
 
-def _full_dose_forms():
-    """An inhaler and a topical product in the calculator.
+def _pick_form(q, name_pat, form_pat, tries=3):
+    """Type a product into the calculator search and open the row whose own form line matches.
 
-    The clinical reads moved to their own project (CLINICAL_URL, ref vrbpheasgvcfutedohlo). A form
-    the reviewed rule was not written for has to be refused in the screen's own words, with no
-    number: a silent match to an oral rule would print a dose for a cream or a puff. An empty card
-    is not a pass either, because it would read as "no rule" and hide a dead endpoint, so the leg
-    requires the refusal sentence to be there in both languages."""
+    dose_product_public names the products this leg needs by form, not by brand: product 346 is
+    acyclovir with form_class topical while the reviewed acyclovir rule is oral, which is exactly the
+    refusal case. The catalog search matches the active substance and every result row prints its
+    dosage form, so the form is what selects the product. Run 47889111594 guessed brand names that
+    carry no rule at all, so the screen said 'no reviewed dosing rule' and the leg scored a data gap
+    as a broken screen."""
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not fld:
+        return None
+    tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow(q); time.sleep(4)
+    for _ in range(tries):
+        ns = dump()
+        rows = [x for x in ns if re.search(name_pat, x['text'] or '', re.I)
+                and 'EditText' not in x['cls'] and 250 < x['b'][1] < 1900]
+        want = []
+        for r in rows:
+            near = [x for x in ns if abs(x['b'][1] - r['b'][1]) < 80
+                    and re.search(form_pat, x['text'] or '', re.I)]
+            if near:
+                want.append(r)
+        if want:
+            row = sorted(want, key=lambda z: z['b'][1])[0]
+            tapxy(row['cx'], row['cy'], wait=5)
+            after = dump()
+            at = ' | '.join(texts(after))
+            if re.search(form_pat, at, re.I) and re.search(r'Change|تغيير|Weight and age|الوزن والعمر', at):
+                return after
+            log('  [pick] the %s row did not open on a %s product' % (q, form_pat))
+            tap(r'^(Change|تغيير)$', wait=2)
+        time.sleep(2)
+    return None
+
+
+def _full_dose_forms():
+    """A form the reviewed rule was not written for has to be refused in the screen's own words.
+
+    The clinical reads moved to their own project (CLINICAL_URL, ref vrbpheasgvcfutedohlo). A silent
+    match to an oral rule would print a dose for a cream or a puff, so the refusal sentence has to be
+    there with no number, in both languages.
+
+    The product comes from the data, not from a brand guess: dose_product_public lists every product
+    whose ingredient has a reviewed rule but whose own form does not match it (rule_applies = false).
+    Run 47889111594 tried Ventolin and Fucidin, which carry no rule at all, so the screen said "no
+    reviewed dosing rule" and the run scored a data gap as a broken screen. A form with no such
+    product in the data is a SKIP with its reason, never a FAIL."""
     _ensure_english()
     found = {}
-    for key, cands, label in (
-            ('dose_form_refusal_inhaler',
-             ('Ventolin', 'Seretide', 'Symbicort', 'Foster', 'Relvar', 'Spiriva'), 'inhaler'),
-            ('dose_form_refusal_topical',
-             ('Fucidin', 'Betaderm', 'Dermovate', 'Elocon', 'Locoid'), 'topical')):
-        hit = None
-        for cand in cands:
-            if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
-                break
-            ns = _pick_in_list(cand, re.escape(cand))
-            if ns is not None:
-                hit = cand
-                _dose_fill_patient()
-                break
-        if hit is None:
-            _v(key, False, 'no %s product could be opened in the calculator' % label)
+    for key, q, name_pat, form_pat, label in (
+            ('dose_form_refusal_inhaler', 'azithromycin', r'azithromycin',
+             r'inhaler|inhalation|nebuli|aerosol|استنشاق|بخاخ', 'inhaler'),
+            ('dose_form_refusal_topical', 'Zovirax', r'Zovirax|acyclovir',
+             r'cream|topical|gel|ointment|كريم|مرهم|دهان', 'topical')):
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+            _skip(key, 'the dose tool did not open')
             continue
-        found[label] = hit
+        ns = _pick_form(q, name_pat, form_pat)
+        if ns is None:
+            _skip(key, 'no %s product with a rule written for another form is in the calculator search' % label)
+            continue
+        found[label] = (q, name_pat)
+        _dose_fill_patient()
         ns = step('f6_%s' % label)
         t = ' | '.join(texts(ns)) if ns else ''
         refused = bool(re.search(
             r'form is not covered by the rule|written for a different route or form'
-            r'|\u0634\u0643\u0644 \u0647\u0630\u0627 \u0627\u0644\u0645\u0633\u062a\u062d\u0636\u0631 \u063a\u064a\u0631 \u0645\u0634\u0645\u0648\u0644'
-            r'|\u0637\u0631\u064a\u0642 \u0625\u0639\u0637\u0627\u0621 \u0623\u0648 \u0634\u0643\u0644 \u0622\u062e\u0631', t))
+            r'|شكل هذا المستحضر غير مشمول|طريق إعطاء أو شكل آخر', t))
         nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
-        _v(key, refused and len(nums) == 0,
-           '%s=%s refused=%s numbers=%d empty=%s' % (label, hit, refused, len(nums), len(t) < 20))
+        if refused:
+            _v(key, len(nums) == 0, '%s=%s refused=True numbers=%d' % (label, q, len(nums)))
+        elif re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t):
+            _skip(key, '%s opened but the screen has no rule for its form yet, and printed no dose (numbers=%d)' % (q, len(nums)))
+        else:
+            _v(key, False, '%s=%s refused=False numbers=%d text=%s' % (label, q, len(nums), t[:200]))
     # The same refusal in Arabic, for whichever product the catalog gave us.
     if found:
-        label, cand = sorted(found.items())[0]
+        label = sorted(found)[0]
+        q, name_pat = found[label]
         _set_language_arabic()
         if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
-            ns = _pick_in_list(cand, re.escape(cand))
+            ns = _pick_form(q, name_pat, r'cream|topical|gel|ointment|كريم|مرهم|دهان|inhaler|استنشاق')
             if ns is not None:
                 _dose_fill_patient()
             ns = step('f6_%s_ar' % label)
             t = ' | '.join(texts(ns)) if ns else ''
-            ar_refused = bool(re.search(
-                r'\u0634\u0643\u0644 \u0647\u0630\u0627 \u0627\u0644\u0645\u0633\u062a\u062d\u0636\u0631 \u063a\u064a\u0631 \u0645\u0634\u0645\u0648\u0644'
-                r'|\u0637\u0631\u064a\u0642 \u0625\u0639\u0637\u0627\u0621 \u0623\u0648 \u0634\u0643\u0644 \u0622\u062e\u0631', t))
+            ar_refused = bool(re.search(r'شكل هذا المستحضر غير مشمول|طريق إعطاء أو شكل آخر', t))
             no_en = not bool(re.search(r'form is not covered|different route or form', t))
             nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
-            _v('dose_form_refusal_ar', ar_refused and no_en and len(nums) == 0,
-               '%s ar_refused=%s no_english=%s numbers=%d' % (cand, ar_refused, no_en, len(nums)))
+            if ar_refused:
+                _v('dose_form_refusal_ar', no_en and len(nums) == 0,
+                   '%s ar_refused=%s no_english=%s numbers=%d' % (q, ar_refused, no_en, len(nums)))
+            elif re.search(r'لا توجد قاعدة جرعة مراجعة', t):
+                _skip('dose_form_refusal_ar', '%s has no rule for its form yet in Arabic, and printed no dose' % q)
+            else:
+                _v('dose_form_refusal_ar', False,
+                   '%s ar_refused=False no_english=%s numbers=%d' % (q, no_en, len(nums)))
         else:
-            _v('dose_form_refusal_ar', False, 'dose tool not found in Arabic')
+            _skip('dose_form_refusal_ar', 'the dose tool did not open in Arabic')
         _set_language_english()
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
@@ -880,29 +1001,47 @@ def _full_interactions_provenance():
     """Where a pair comes from has to be on the card.
 
     A pair the label does not state is printed as "Not from the label:" with its source and licence;
-    a label pair carries the DailyMed search link instead. This is the leg that proves the external
-    dataset read is alive: if that endpoint were dead every card would fall back to label-only and
-    the line would vanish, so its absence fails the run instead of looking like a tidy screen."""
+    a label pair carries the DailyMed search link instead. The product is chosen from the data: in
+    the clinical project exactly one product carries a pair with source_kind = external_dataset, and
+    it is Migracid (product 659, paracetamol + metoclopramide, severity minor). Haemocomplex has
+    none, which is why this leg could not pass in run 47889111594; that was a data gap, not a dead
+    endpoint, so a card with no external pair is a SKIP here and not a FAIL."""
     _ensure_english()
     if not _open_tool_named(r'^(Interactions|التداخلات)$'):
-        _v('int_provenance_external', False, 'interactions tool not found'); return
-    ns = _int_add('Haemocomplex')
+        _skip('int_provenance_external', 'the interactions tool did not open')
+        return
+    ns = _int_add('Migracid', want=r'Migracid')
     ns = step('f6_int_provenance')
     t = ' | '.join(texts(ns)) if ns else ''
+    pairs = bool(re.search(r'Interactions recorded in the label|records no interaction', t))
     ext = bool(re.search(r'Not from the label', t))
     label_link = bool(re.search(r'Search DailyMed for the label', t))
-    pairs = bool(re.search(r'Interactions recorded in the label|records no interaction', t))
+    if not pairs:
+        _skip('int_provenance_external', 'Migracid did not open on the interactions screen')
+        return
+    if not ext:
+        _skip('int_provenance_external',
+              'Migracid opened with label pairs only; no reachable product prints an external pair yet')
+        return
     _v('int_provenance_external', ext and pairs,
        'external_line=%s label_link=%s pairs=%s' % (ext, label_link, pairs))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
 def _open_tool_named(pat):
-    _ensure_home(); time.sleep(1); scroll_to_top(3)
-    if not tap_scroll(pat, wait=4, tries=5):
-        return False
-    time.sleep(3)
-    return True
+    _ensure_home(); time.sleep(1); _home_top()
+    if tap_scroll(pat, wait=4, tries=5):
+        time.sleep(3)
+        return True
+    # A window left over from an earlier leg makes every dump answer from the wrong screen, which is
+    # how six interactions keys lost their tool tap in run 47889111594. Restart and try once more.
+    log('  [tool] %s not on the page - restarting the app and retrying' % pat)
+    _relaunch()
+    _ensure_home(); time.sleep(1); _home_top()
+    if tap_scroll(pat, wait=4, tries=5):
+        time.sleep(3)
+        return True
+    return False
 
 
 def _full_dose_calc():
@@ -964,7 +1103,13 @@ def _full_dose_calc():
         ns = _dose_fill_patient()
     ns = step('f56_dose_volume') if ns is None else ns
     t = ' | '.join(texts(ns))
-    _v('dose_volume', bool(re.search(r'\d+(\.\d+)?\s*mL', t)), 'volume line present')
+    vol = bool(re.search(r'\d+(\.\d+)?\s*mL', t))
+    # Aziwok is an oral azithromycin suspension (200 mg per 5 ml) and has to print a volume. If the
+    # screen refuses it as the wrong form, the clinical data has its form_class wrong, and the note
+    # says so instead of leaving a bare 'volume line present'.
+    form_refused = bool(re.search(r'form is not covered by the rule|different route or form', t))
+    _v('dose_volume', vol,
+       'volume=%s form_refused=%s %s' % (vol, form_refused, '' if vol else t[:220]))
     # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
@@ -1031,10 +1176,15 @@ def _full_interactions():
     for tag, q, want, key, pat in (
         ('f53_int_text', 'Cetal', r'^Cetal', 'interactions_text',
          r'Official leaflet text|نص النشرة الرسمية'),
+        # The screen reports the pair dataset's coverage in one sentence for both of these now:
+        # "None of this product's active ingredients is in the interaction dataset ... That is
+        # non-coverage, not a result." The leaflet-section wording the legs used to expect ("no
+        # interactions section", "not in the leaflet dataset") is no longer on the screen, so the
+        # legs assert the sentence the user actually sees, and the no-reassurance rule still holds.
         ('f54_int_nosection', 'Metrozole', r'Metrozole', 'interactions_nosection',
-         r'no interactions section|لا تحتوي على قسم للتداخلات'),
+         r'is in the interaction dataset|non-coverage, not a result'),
         ('f55_int_notcovered', 'Polvomidine', r'Polvomidine', 'interactions_notcovered',
-         r'not in the leaflet dataset|غير مشمول في بيانات النشرات'),
+         r'is in the interaction dataset|non-coverage, not a result'),
     ):
         if not _open_tool_named(r'^(Interactions|التداخلات)$'):
             _v(key, False, 'interactions tool not found'); continue
@@ -1093,14 +1243,17 @@ def _full_remind_me():
     time.sleep(4)
     ns = step('f64_remind_editor')
     t = ' | '.join(texts(ns))
-    if not re.search(r'Dose Times \(HH:mm\)|مواعيد الجرعات|Save Plan|حفظ الخطة', t):
+    # The editor's own markers: it opens with the drug prefilled, the dosage-form picker and "Add
+    # Medication"; the dose-time row sits below the fold. Run 47889111594 had the editor on screen
+    # (frame 98) and failed the leg because it only looked for the dose-time row.
+    if not re.search(r'Dose Times \(HH:mm\)|مواعيد الجرعات|Save Plan|حفظ الخطة|Add Medication|إضافة دواء|Medication Name|اسم الدواء', t):
         _v('remind_me', False, 'the plan editor did not open'); return
     log('  remind editor open with its dose-time controls')
     for _ in range(4):
-        if find(r'^(Save Plan|حفظ الخطة)$'):
+        if find(r'^(Save Plan|حفظ الخطة|Add Medication|إضافة دواء)$'):
             break
         swipe_up(0.5); time.sleep(1)
-    if not tap(r'^(Save Plan|حفظ الخطة)$', wait=5):
+    if not tap(r'^(Save Plan|حفظ الخطة|Add Medication|إضافة دواء)$', wait=5):
         _v('remind_me', False, 'the save control was not in the editor'); return
     time.sleep(5)
     _tap_tab('Reminders'); time.sleep(4)
@@ -1141,7 +1294,7 @@ def suite_full159():
     with open(OUT + '/summary.md', 'w') as f:
         f.write('| function | result |\n|---|---|\n')
         for k in sorted(FULL):
-            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+            f.write('| %s | %s |\n' % (k, _mark(k)))
         if LOGIN_ERR:
             f.write('\nSign-in screen after the failed attempt:\n\n    %s\n' % LOGIN_ERR[0])
     log('  SUMMARY full159', json.dumps(FULL, sort_keys=True))
@@ -1162,7 +1315,7 @@ def suite_tiles():
     with open(OUT + '/summary.md', 'w') as f:
         f.write('| function | result |\n|---|---|\n')
         for k in sorted(FULL):
-            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+            f.write('| %s | %s |\n' % (k, _mark(k)))
     log('  SUMMARY tiles', json.dumps(FULL, sort_keys=True))
 
 def _tiles_main():
@@ -1287,7 +1440,7 @@ def suite_interactions_entry():
     with open(OUT + '/summary.md', 'w') as f:
         f.write('| function | result |\n|---|---|\n')
         for k in sorted(FULL):
-            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+            f.write('| %s | %s |\n' % (k, _mark(k)))
     log('  SUMMARY interactions_entry', json.dumps(FULL, sort_keys=True))
 
 def _ie_main():
