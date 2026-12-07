@@ -47,7 +47,8 @@ fun HomeScreen(
     onTool: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
-    onCycleLanguage: () -> Unit = {}
+    onCycleLanguage: () -> Unit = {},
+    onOpenSaved: () -> Unit = {}
 ) {
     var categories by remember { mutableStateOf(CloudCatalogRepository.knownCategories) }
 
@@ -71,8 +72,15 @@ fun HomeScreen(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left: Spacer for perfect center symmetry (removed standalone y icon as requested)
-                Spacer(Modifier.width(64.dp))
+                // Left: saved drugs. The bookmark on a drug page writes into Recents.saved; this is
+                // the way back into that list, so a saved drug is no longer a dead end.
+                Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
+                    YpHeaderIconButton(
+                        icon = YpIcons.Bookmark,
+                        contentDescription = if (arabic) "الأدوية المحفوظة" else "Saved drugs",
+                        onClick = onOpenSaved
+                    )
+                }
 
                 // Center: Wordmark ypharma horizontally centered
                 Box(

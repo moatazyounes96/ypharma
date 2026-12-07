@@ -314,6 +314,23 @@ fun AppNav(lang: AppLanguage) {
                                     AppLanguage.BOTH -> AppLanguage.ENGLISH
                                 }
                             )
+                        },
+                        onOpenSaved = { nav.navigate("saved") }
+                    )
+                }
+
+                composable("saved") {
+                    com.younes.ypharma.ui.screens2.SavedScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpen = { hit -> nav.navigate("search?q=${Uri.encode(hit.name)}") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
                         }
                     )
                 }

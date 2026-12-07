@@ -251,6 +251,46 @@ def _full_settings():
     else:
         _v('theme_light', False, 'no Light control')
 
+def _set_language_english():
+    """Back to English through Settings, which is deterministic (the home pill cycles three states)."""
+    _ensure_home()
+    _b139e_tab('Settings', 'f_set_lang_en')
+    tap_scroll(r'^English$', wait=4, tries=8)
+    time.sleep(2)
+    _ensure_home()
+
+def _full_saved():
+    """The bookmark and the list behind it, in Arabic first (the app is Arabic here) then English."""
+    _ensure_home(); time.sleep(1)
+    _b140_search('Yasmin', 'f34_saved_search', {})
+    if not _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|تفاصيل الدواء', {}):
+        _v('saved_entry', False, 'could not open a drug to save'); return
+    scroll_to_top(5); time.sleep(1)
+    tap(r'Save drug|حفظ الدواء', wait=3); time.sleep(1)
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home(); time.sleep(1)
+    if not tap(r'^(Saved drugs|الأدوية المحفوظة)$', wait=4):
+        _v('saved_entry', False, 'no bookmark control on the home header'); return
+    ns = step('f36_saved_list_ar')
+    t = ' | '.join(texts(ns))
+    _v('saved_entry', True)
+    _v('saved_listed_ar', bool(re.search(r'ياسمين|Yasmin', t)))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _set_language_english()
+    if tap(r'^Saved drugs$', wait=4):
+        ns = step('f37_saved_list_en')
+        _v('saved_listed_en', bool(re.search(r'Yasmin', ' | '.join(texts(ns)))))
+        if tap(r'^Remove from saved$', wait=3):
+            time.sleep(1)
+            ns = step('f38_saved_empty_en')
+            _v('saved_remove', bool(re.search(r'No saved drugs yet', ' | '.join(texts(ns)))))
+        else:
+            _v('saved_remove', False, 'no remove control')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    else:
+        _v('saved_listed_en', False, 'no saved control on the English home')
+
 def _full_offline():
     _ensure_home(); time.sleep(1)
     adb('shell', 'svc', 'wifi', 'disable')
@@ -293,7 +333,8 @@ def suite_full159():
                      ('ar_search', _full_ar_search), ('tools', _full_tools),
                      ('categories', _full_categories), ('signed_in', _full_signed_in),
                      ('talk', _full_talk), ('notifications', _full_notifications),
-                     ('settings', _full_settings), ('offline', _full_offline)]:
+                     ('settings', _full_settings), ('saved', _full_saved),
+                     ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
     lc = adb('logcat', '-d')
