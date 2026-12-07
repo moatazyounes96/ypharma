@@ -324,7 +324,9 @@ def _full_interactions_v2():
             ok = ok and bool(re.search(pat3, t, re.I))
         _v(key, ok, '' if ok else t[:300])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    # Arabic: UI labels Arabic, the quoted label sentence still English.
+    # Arabic: UI labels Arabic, the quoted label sentence still English. The switch has to be
+    # explicit: without it this leg ran in English and could not pass.
+    _set_language_arabic()
     if not _open_tool_named(r'^(Interactions|التداخلات)$'):
         _v('int_arabic', False, 'interactions tool not found'); return
     ns = _pick_in_list('Haemocomplex', 'Haemocomplex', min_y=250)
@@ -333,6 +335,7 @@ def _full_interactions_v2():
     _v('int_arabic', bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0651\u0644\u0629|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0644\u0629', t)),
        'Arabic labels: ' + t[:200])
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _set_language_english()
 
 def _full_company_fallback():
     """Main's company-fallback checks. When a product has no manufacturer the card shows the
