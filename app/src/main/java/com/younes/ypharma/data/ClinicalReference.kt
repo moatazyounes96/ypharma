@@ -133,8 +133,15 @@ sealed class DoseLookup {
     /**
      * The product carries this ingredient alongside others the rule does not cover, or is a form
      * (tablet, cream, injection) the rule was not written for. The calculator declines.
+     *
+     * [detail] carries the catalog's own words when the refusal is a data conflict, so the screen
+     * can show what disagrees instead of a generic reason. Null when there is nothing to quote.
      */
-    data class NotApplicable(val ingredientKey: String, val reason: String) : DoseLookup()
+    data class NotApplicable(
+        val ingredientKey: String,
+        val reason: String,
+        val detail: String? = null
+    ) : DoseLookup()
 
     data class Failed(val message: String) : DoseLookup()
 }
@@ -192,7 +199,7 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml"),
+            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
@@ -200,10 +207,16 @@ object ClinicalReference {
             val mapRow = mapArr.getJSONObject(0)
             val key = mapRow.optString("rule_key")
             if (key.isBlank()) return@withContext DoseLookup.NotCovered
+            // A product whose catalog form contradicts its own strength text is a data conflict,
+            // not a dosing decision: nothing is applied and the screen says which two fields clash.
+            val formNote = mapRow.s("form_note")
             if (!mapRow.optBoolean("rule_applies", false)) {
-                val why = if (mapRow.optInt("ingredient_count", 1) > 1)
-                    "multi_ingredient" else "form_not_covered"
-                return@withContext DoseLookup.NotApplicable(key, why)
+                val why = when {
+                    mapRow.optInt("ingredient_count", 1) > 1 -> "multi_ingredient"
+                    formNote != null -> "form_conflict"
+                    else -> "form_not_covered"
+                }
+                return@withContext DoseLookup.NotApplicable(key, why, formNote)
             }
             val rulesJson = get(catalogUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
@@ -223,7 +236,11 @@ object ClinicalReference {
                         (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
                 }
             if (rules.isEmpty()) {
-                return@withContext DoseLookup.NotApplicable(key, "form_not_covered")
+                return@withContext DoseLookup.NotApplicable(
+                    key,
+                    if (formNote != null) "form_conflict" else "form_not_covered",
+                    formNote
+                )
             }
             val approval = approvalFor(key)
             DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval, concentration)
