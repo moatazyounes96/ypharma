@@ -34,6 +34,10 @@ jobs:
           jq -r -n --slurpfile l /tmp/lookup.json --slurpfile i /tmp/ink.json '($i[0] | map(select(.ink=="light") | .logo_url)) as $L | ($l[0] | map(select(.logo_url as $u | $L | index($u)))) | .[0:25] | map(.name_key) | join(", ")'
           probe amriya_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Amriya*&limit=4"
           probe accord_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Accord*&limit=4"
+          probe amriya_row "$P_URL" "$P_KEY" "company_logo_lookup?select=name_key,logo_url&name_key=eq.amriya"
+          probe amriya_ink "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&file=eq.amriya.png"
+          echo "== amriya png header"
+          curl -s -H "apikey: $P_KEY" "https://ypharma.kineticegypt.com/logos/amriya.png" -o /tmp/amriya.png; ls -l /tmp/amriya.png; file /tmp/amriya.png
           probe alcon_ink "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,ink&logo_url=eq.https://ypharma.kineticegypt.com/logos/alcon.png"
           probe abbott_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Abbott*&limit=4"
           probe alcon_trade "$P_URL" "$P_KEY" "packages?select=trade_name_en,form_manufacturer_en&form_manufacturer_en=ilike.*Alcon*&limit=4"
