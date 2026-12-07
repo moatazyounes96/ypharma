@@ -1098,11 +1098,14 @@ def _scroll_to_tile():
     the top of the page and step down in small swipes, checking before each one: the first version
     scrolled nine times without finding it and ran the row off the top of the screen."""
     scroll_to_top(3)
-    for _ in range(12):
+    # Haemocomplex has ten active ingredients, so its tile row sits several screens down: twelve
+    # short swipes stopped well above it in run 47846638245 and the page was still on the
+    # ingredients card.
+    for _ in range(30):
         n = _tile_node(r'^(Interactions|التداخلات)$')
         if n:
             return n
-        swipe_up(0.25); time.sleep(1)
+        swipe_up(0.3); time.sleep(0.8)
     return None
 
 def _open_product_for_tile(q, tag):
