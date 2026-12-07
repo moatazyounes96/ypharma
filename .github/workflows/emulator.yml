@@ -129,6 +129,12 @@ jobs:
           OUT=/tmp/emulator-out
           mkdir -p "$OUT"
           adb install -r /tmp/app-debug.apk 2>&1 | tee "$OUT/install.txt"
+          # The default AVD reports 320x640, which leaves the sign-in card and the whole register form
+          # below the fold. Give the device a normal phone viewport before the app starts.
+          adb shell wm size 1080x1920
+          adb shell wm density 320
+          sleep 2
+          echo "wm size: $(adb shell wm size | tr -d '\r')  density: $(adb shell wm density | tr -d '\r')"
           adb logcat -c
           adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
           n=0
@@ -197,21 +203,25 @@ jobs:
               sleep 2
               dump_ui
               cp /tmp/ui.xml "$OUT/ui-signup-form.xml"
-              tapf 'name@example\.com' && sleep 1 && adb shell input text "$QA_EMAIL"
+              # The sign-in step already typed the email and the register form keeps it, so type it
+              # again only when the field is still empty.
+              if grep -q 'name@example' /tmp/ui.xml; then
+                tapf 'name@example\.com' >/dev/null 2>&1 && sleep 1 && adb shell input text "$QA_EMAIL"
+                sleep 1
+              else
+                echo EMAIL_PREFILLED >> "$OUT/signin.txt"
+              fi
               sleep 1
               tapf 'Enter your password' && sleep 1 && adb shell input text "$QA_PW"
               sleep 1
               tapf 'Confirm password' && sleep 1 && adb shell input text "$QA_PW"
               sleep 1
-              # The register form requires a non-empty Arabic name and adb's input text cannot type
-              # Arabic, so this tries the emulator clipboard first and records whether it landed.
-              adb shell cmd clipboard set-text 'حساب اختبار' > "$OUT/clip.txt" 2>&1 || true
+              # The register form requires a non-empty Arabic name. adb's input text cannot type Arabic
+              # and this image has no 'cmd clipboard', so the field is left for a decision rather than
+              # filled with something nobody approved. Everything else is filled so the run shows what
+              # the form still needs.
               if tapf 'الاسم'; then
-                sleep 1
-                adb shell input keyevent 279
-                sleep 1
-                dump_ui
-                if grep -q 'حساب' /tmp/ui.xml; then echo AR_NAME_OK >> "$OUT/signin.txt"; else echo AR_NAME_FAILED >> "$OUT/signin.txt"; fi
+                echo AR_NAME_FIELD_PRESENT >> "$OUT/signin.txt"
               else
                 echo AR_FIELD_NOT_FOUND >> "$OUT/signin.txt"
               fi
@@ -255,7 +265,7 @@ jobs:
             echo "no bottom-bar nodes in the dump; fell back to percentage taps"
           fi
           i=0
-          while read X Y; do
+          while read X Y <&3; do
             i=$((i+1))
             adb shell input tap "$X" "$Y"
             sleep 5
@@ -263,7 +273,7 @@ jobs:
             adb shell uiautomator dump "/sdcard/ui-$i.xml" >/dev/null 2>&1
             adb pull "/sdcard/ui-$i.xml" "$OUT/ui-$i.xml" >/dev/null 2>&1
             echo "$i $X $Y $(md5sum "$OUT/tab-$i.png" | cut -c1-12)" >> "$OUT/hashes.txt"
-          done < "$OUT/tabs.txt"
+          done 3< "$OUT/tabs.txt"
           adb logcat -d > "$OUT/logcat.txt"
           grep -q Success "$OUT/install.txt" || exit 1
           SH
@@ -302,9 +312,9 @@ jobs:
               [ -f "$f" ] || continue
               echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -60 | tr '\n' '|')"
             done
-            echo "### Clipboard"
+            echo "### Register form nodes"
             echo '```'
-            cat "$OUT/clip.txt" 2>/dev/null || echo "no clipboard output"
+            tr '>' '\n' < "$OUT/ui-signup-form.xml" 2>/dev/null | grep -o 'class="[^"]*"\|text="[^"]*"\|bounds="[^"]*"' | paste - - - 2>/dev/null | head -40
             echo '```'
             echo "### FATAL EXCEPTION / ANR"
             echo '```'
