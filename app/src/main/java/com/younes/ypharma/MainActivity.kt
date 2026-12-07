@@ -429,9 +429,19 @@ fun AppNav(lang: AppLanguage) {
                     )
                 }
 
-                composable("interactions") {
+                composable(
+                    "interactions?productId={productId}&productName={productName}",
+                    arguments = listOf(
+                        navArgument("productId") { type = NavType.LongType; defaultValue = -1L },
+                        navArgument("productName") { type = NavType.StringType; defaultValue = "" }
+                    )
+                ) { entry ->
+                    val preId = entry.arguments?.getLong("productId") ?: -1L
+                    val preName = entry.arguments?.getString("productName").orEmpty()
                     InteractionsScreen2(
                         arabic = lang == AppLanguage.ARABIC,
+                        initialProductId = if (preId > 0) preId else null,
+                        initialProductName = preName,
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -719,6 +729,9 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onAlternatives = { nav.navigate("alternatives") },
+                        onInteractions = { id, name ->
+                            nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
+                        },
                         onDose = { nav.navigate("dose") },
                         onOpenItem = { rn -> nav.navigate("detail/drugs/$rn") },
                         onRemindMe = { ingredientIds, drugName ->

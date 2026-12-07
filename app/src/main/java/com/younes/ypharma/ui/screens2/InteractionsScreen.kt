@@ -46,12 +46,22 @@ import kotlinx.coroutines.delay
 @Composable
 fun InteractionsScreen(
     arabic: Boolean = false,
+    // When the screen is opened from a product page, that product is already in the list, so the
+    // user never retypes a name they are looking at. It is the same id the manual checker adds
+    // (the catalog row number) and the same lookup runs for it.
+    initialProductId: Long? = null,
+    initialProductName: String = "",
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
-    var selected by remember { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
+    var selected by remember(initialProductId) {
+        mutableStateOf(
+            if (initialProductId != null) listOf(initialProductId to initialProductName)
+            else emptyList()
+        )
+    }
     var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
 
     LaunchedEffect(query) {
