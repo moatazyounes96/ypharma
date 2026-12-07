@@ -410,7 +410,8 @@ def _full_dose_calc():
         _v('dose_banner', False, 'dose tool not found'); return
     ns = step('f50_dose_open')
     t = ' | '.join(texts(ns))
-    _v('dose_banner', bool(re.search(r'pending clinical review|تحت المراجعة|approved|معتمد', t)))
+    # Approval is per ingredient now: the screen states it as "Not approved yet (0 of 7 rules)".
+    _v('dose_banner', bool(re.search(r'Not approved yet|لم تُعتمد بعد|Approved|معتمدة|pending clinical review', t)))
     ns = _pick_in_list('Metrozole', r'Metrozole')
     if ns is None:
         _v('dose_rule', False, 'Metrozole not found in the calculator search'); return
@@ -431,6 +432,27 @@ def _full_dose_calc():
     ns = step('f52_dose_norule') if ns is None else ns
     t = ' | '.join(texts(ns))
     _v('dose_no_rule', bool(re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t)))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
+def _full_dose_mismatch():
+    """A 500 mg paracetamol tablet must not receive the chewable 160 mg dose: the unit-strength check
+    leaves it with no applicable rule, and the screen has to say that instead of printing a number."""
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        _v('dose_strength_mismatch', False, 'dose tool not found'); return
+    ns = _pick_in_list('Panadol Joint', r'Joint')
+    if ns is None:
+        _v('dose_strength_mismatch', False, 'the 500 mg product was not found'); return
+    fields = [x for x in ns if 'EditText' in x['cls']]
+    if fields:
+        tapxy(fields[0]['cx'], fields[0]['cy'], wait=1)
+        clear_all(); typ_slow('16'); time.sleep(3)
+    ns = step('f56_dose_strength_mismatch')
+    t = ' | '.join(texts(ns))
+    refused = bool(re.search(r'No rule applies|not covered by the rule|No reviewed dosing rule|more than one active', t))
+    chewable = bool(re.search(r'\b160\b', t))
+    _v('dose_strength_mismatch', refused and not chewable,
+       'refused=%s chewable_number=%s' % (refused, chewable))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
@@ -469,7 +491,8 @@ def suite_full159():
                      ('talk', _full_talk), ('notifications', _full_notifications),
                      ('settings', _full_settings), ('saved', _full_saved),
                      ('alternatives', _full_alternatives),
-                     ('dose_calc', _full_dose_calc), ('interactions', _full_interactions),
+                     ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
+                     ('interactions', _full_interactions),
                      ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
