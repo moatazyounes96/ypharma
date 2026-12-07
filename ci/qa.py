@@ -6,6 +6,9 @@
 # the bookmark check must read yp_saved itself, and a failed sign-in must not sink the tab blocks -
 # they fall back to guest mode and the login screen's own error text is captured.
 FULL = {}
+# A product whose manufacturer has a hosted logo with light ink (company_logo_ink), used by
+# the dark-tile leg: its logo must NOT get a white tile in the dark theme.
+LIGHT_INK_PRODUCT = 'Oplex'   # Amriya syrup: the amriya hosted logo is ink "light"
 LOGIN_ERR = []
 
 def _v(key, cond, note=''):
@@ -322,6 +325,50 @@ def _full_company_fallback():
                 log('  HARNESS MISS: no language toggle on the Gazyvaro page')
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home()
+
+def _set_theme(name):
+    """Theme through Settings; the leg that needs a theme sets it rather than inheriting one."""
+    ar = 'داكن' if name == 'Dark' else 'فاتح'
+    _ensure_home()
+    _b139e_tab('Settings', 'f_tile_settings_' + name.lower())
+    if not tap_scroll(r'^(%s|%s)$' % (name, ar), wait=3, tries=8):
+        return False
+    time.sleep(2)
+    _ensure_home()
+    return True
+
+def _open_product_card(name, tag):
+    """Open a product and photograph the manufacturer card twice, scrolling between the frames."""
+    _ensure_home()
+    _b140_search(name, tag + '_search', {})
+    if not _b140_open_row(name, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+        return False
+    for i in range(2):
+        ns = step('%s_%d' % (tag, i))
+        if i == 0:
+            swipe_up(0.35); time.sleep(1)
+    return True
+
+def _full_logo_tile():
+    """company_logo_ink decides the tile: a dark wordmark gets a white tile behind it in the dark theme
+    so it stays readable, a light mark is left alone, and the light theme is untouched. The verdicts
+    here only prove the card rendered with its logo; whether the tile is there is judged from the
+    frames, which is why each product is photographed twice."""
+    _ensure_english()
+    if not _set_theme('Dark'):
+        _v('tile_theme_dark', False, 'could not switch to the Dark theme'); return
+    _v('tile_theme_dark', True)
+    # Abbott's hosted logo has dark ink, so the dark card must show it on a white tile.
+    _v('tile_abbott_dark', _open_product_card('Duphastone', 'f_tile_abbott_dark'),
+       'could not open Duphastone')
+    # A manufacturer whose hosted logo has light ink: no tile.
+    _v('tile_light_dark', _open_product_card(LIGHT_INK_PRODUCT, 'f_tile_light_dark'),
+       'could not open %s' % LIGHT_INK_PRODUCT)
+    # Same Abbott card in the light theme, which must look exactly as it did before.
+    if not _set_theme('Light'):
+        _v('tile_abbott_light', False, 'could not switch to the Light theme'); return
+    _v('tile_abbott_light', _open_product_card('Duphastone', 'f_tile_abbott_light'),
+       'could not open Duphastone')
 
 def _full_talk():
     _ensure_home()
@@ -693,6 +740,7 @@ def suite_full159():
                      ('alternatives', _full_alternatives),
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
                      ('company', _full_company_fallback),
+                     ('logo_tile', _full_logo_tile),
                      ('interactions', _full_interactions),
                      ('offline', _full_offline)]:
         _try(name, fn)
