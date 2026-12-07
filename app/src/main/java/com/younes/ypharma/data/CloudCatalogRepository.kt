@@ -884,13 +884,36 @@ object CloudCatalogRepository {
      */
     private fun withManufacturer(shard: EndpointConfig, item: PackageDetail): PackageDetail {
         val key = item.productId ?: item.rowNo.toString()
-        return try {
+        val base = try {
             val req = newRequestBuilder(shard, "products?id=eq.$key&select=manufacturer_en,manufacturer_ar&limit=1").get().build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return item
                 val o = JSONArray(resp.body?.string().orEmpty()).optJSONObject(0) ?: return item
                 fun f(k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
                 item.copy(manufacturerEn = f("manufacturer_en"), manufacturerAr = f("manufacturer_ar"))
+            }
+        } catch (e: Exception) { item }
+        // Always looked up: the table only carries products whose manufacturer is unknown to the
+        // card, so a product with a real manufacturer finds no row here. The card shows the company
+        // only when every manufacturer source came up empty.
+        return withCompanyFallback(shard, base, key)
+    }
+
+    /**
+     * The applicant / license-holder name (table product_company_fallback, keyed by the same product
+     * id). Reversible at the data side: the table is the only source, so dropping its rows removes
+     * every company the card shows. Best effort: any failure leaves the record unchanged.
+     */
+    private fun withCompanyFallback(shard: EndpointConfig, item: PackageDetail, key: String): PackageDetail {
+        return try {
+            val req = newRequestBuilder(shard, "product_company_fallback?product_id=eq.$key&select=company_en,company_ar,logo_match&limit=1").get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return item
+                val o = JSONArray(resp.body?.string().orEmpty()).optJSONObject(0) ?: return item
+                fun f(k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
+                // A logo may follow only a name that already matches an existing logo key; a new
+                // company name gets the generic icon until it has a logo of its own.
+                item.copy(companyEn = f("company_en"), companyAr = f("company_ar"), companyLogoOk = f("logo_match") != null)
             }
         } catch (e: Exception) { item }
     }

@@ -97,7 +97,11 @@ private fun st(size: Float, w: FontWeight = FontWeight.Normal, color: Color, spa
 /** Facts pulled from the leaflet text blobs. Nothing here is invented: a null means the data has no such value. */
 internal class DrugFacts(
     val form: String?, val route: String?, val manufacturer: String?, val origin: String?,
-    val license: String?, val regNo: String?, val priceNum: String?, val priceCur: String?
+    val license: String?, val regNo: String?, val priceNum: String?, val priceCur: String?,
+    /** True when the name shown is the applicant / license holder, not the manufacturer. */
+    val manuIsCompany: Boolean = false,
+    /** False when the name shown is an applicant with no matching logo key yet. */
+    val manuLogoAllowed: Boolean = true
 )
 
 private fun bulletLines(s: String?): List<String> =
@@ -181,6 +185,14 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
         if (tail.isNotBlank() && !looksLikeFormText(tail) && !isLabelOnly(tail) &&
             looksLikeCompany(tail)) manu = tail
     }
+    // The applicant / license holder is not the factory, so it only fills the card when there is no
+    // manufacturer at all, and the card labels it "Company" instead of "Manufacturer".
+    var manuIsCompany = false
+    var manuLogoAllowed = true
+    if (manu == null) {
+        val company = (if (ar) p.companyAr else p.companyEn)?.trim()?.takeIf { it.isNotBlank() }
+        if (company != null) { manu = company; manuIsCompany = true; manuLogoAllowed = p.companyLogoOk }
+    }
     val origin = p.registrationType?.trim()?.takeIf { it.isNotBlank() } // as the catalog writes it (Moa, msg 49324726)
     val license = p.licenseStatus ?: key("license status", "حالة الترخيص")
     val regNo = p.registrationDisplay(ar)
@@ -193,7 +205,7 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     // Arabic view never mixes languages: fields with no Arabic source are hidden, not shown in English
     val formOut = (if (ar) p.dosageFormStdAr?.takeIf { it.isNotBlank() } else p.dosageFormStd?.takeIf { it.isNotBlank() }) ?: (shortForm ?: form)?.takeIf { !ar || hasArLetters(it) }
     val routeOut = (if (ar) p.routeStdAr?.takeIf { it.isNotBlank() } ?: p.routeStd else p.routeStd)?.takeIf { it.isNotBlank() } ?: route?.takeIf { !ar || hasArLetters(it) }
-    return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur)
+    return DrugFacts(formOut, routeOut, manu, origin, license, regNo, num, cur, manuIsCompany, manuLogoAllowed)
 }
 
 /**
@@ -650,7 +662,8 @@ fun DetailScreen(
                             val logoCtx = androidx.compose.ui.platform.LocalContext.current
                             // Hosted logo first (table company_logo_lookup), then the 37 bundled ones, else the generic icon.
                             val logo by produceState<android.graphics.Bitmap?>(
-                                com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer), f.manufacturer) {
+                                if (f.manuLogoAllowed) com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) else null, f.manufacturer) {
+                                if (!f.manuLogoAllowed) return@produceState
                                 val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer) }
                                 if (remote != null) value = remote
                             }
@@ -665,7 +678,14 @@ fun DetailScreen(
                                 }
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(if (ar) "المصنع" else "Manufacturer", style = st(11f, FontWeight.Normal, DC.Muted))
+                                        Text(
+                                            when {
+                                                f.manuIsCompany && ar -> "الشركة"
+                                                f.manuIsCompany -> "Company"
+                                                ar -> "المصنع"
+                                                else -> "Manufacturer"
+                                            },
+                                            style = st(11f, FontWeight.Normal, DC.Muted))
                                         Text(f.manufacturer, style = st(15f, FontWeight.Bold, DC.Ink, 0f, 19f))
                                         if (!f.origin.isNullOrBlank()) Box(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(DC.MintTint).padding(horizontal = 10.dp, vertical = 1.dp)) {
                                             // Catalog value ("Imported", "Local"...), Arabic on the Arabic page.

@@ -103,6 +103,14 @@ data class PackageDetail(
     // company (Butacid: "Solution for injection (IM / slow IV), ampoules / CID", Moa 6 Dec 2026).
     @SerialName("manufacturer_en") val manufacturerEn: String? = null,
     @SerialName("manufacturer_ar") val manufacturerAr: String? = null,
+    /** The applicant / license-holder name from product_company_fallback. Filled by withManufacturer
+     *  only when the clean manufacturer column is empty, and shown under a neutral "Company" label,
+     *  never as the manufacturer: the applicant is not always the factory. Never serialized. */
+    @Transient val companyEn: String? = null,
+    @Transient val companyAr: String? = null,
+    /** True only when the fallback company name already matches a hosted logo key, so a logo may
+     *  follow it. The bundled logos match by substring and are not trusted for these names. */
+    @Transient val companyLogoOk: Boolean = false,
     @SerialName("dosage_form_short_en") val dosageFormShortEn: String? = null,
     @SerialName("dosage_form_short_ar") val dosageFormShortAr: String? = null,
 
