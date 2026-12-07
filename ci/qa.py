@@ -375,13 +375,45 @@ def _full_settings():
     else:
         _v('theme_light', False, 'no Light control')
 
+def _write_language_pref(lang):
+    """Write the app's own language pref and relaunch. The Settings row is exercised by the language
+    leg itself; as a mid-sweep reset it is fragile - run 47801225055 missed ^English$ once and the
+    app stayed Arabic for every leg after it, which sank ten checks that had nothing to do with
+    language. Values come from AppLanguage.raw: english, arabic, both."""
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1.5)
+    xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
+           '<map>\n    <string name="yp_language">%s</string>\n</map>\n' % lang)
+    with open('/tmp/yp_settings.xml', 'w') as f:
+        f.write(xml)
+    adb('push', '/tmp/yp_settings.xml', '/data/local/tmp/yp_settings.xml')
+    d = '/data/data/%s/shared_prefs' % PKG
+    f = d + '/yp_settings.xml'
+    adb('shell', 'mkdir', '-p', d)
+    out = adb('shell', 'cp', '/data/local/tmp/yp_settings.xml', f)
+    uid = adb('shell', 'stat', '-c', '%u:%g', '/data/data/%s' % PKG).strip()
+    if uid:
+        adb('shell', 'chown', uid, f); adb('shell', 'chmod', '660', f); adb('shell', 'restorecon', f)
+    got = adb('shell', 'cat', f)
+    log('  language pref written:', lang, 'ok' if 'yp_language' in got else 'FAILED', out.strip()[:100])
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    time.sleep(9)
+
+def _home_is_arabic():
+    t = ' | '.join(texts(dump()))
+    return bool(re.search(r'عن ماذا تبحث|الأقسام المعتمدة|الأدوية المحفوظة', t))
+
 def _set_language_english():
-    """Back to English through Settings, which is deterministic (the home pill cycles three states)."""
+    """Back to English through Settings, then verify. A silent miss here is what derailed the whole
+    back half of run 47801225055, so the pref write is the fallback, not the first choice."""
     _ensure_home()
     _b139e_tab('Settings', 'f_set_lang_en')
     tap_scroll(r'^English$', wait=4, tries=8)
     time.sleep(2)
     _ensure_home()
+    if _home_is_arabic():
+        log('  !! Settings did not reach English - writing the pref instead')
+        _write_language_pref('english')
+        _ensure_home()
 
 def _set_language_arabic():
     """The app must be Arabic for the Arabic leg; the language test before this one leaves it English."""
@@ -391,6 +423,10 @@ def _set_language_arabic():
     tap_scroll(r'^(عربي|العربية|Arabic)$', wait=4, tries=8)
     time.sleep(2)
     _ensure_home()
+    if not _home_is_arabic():
+        log('  !! Settings did not reach Arabic - writing the pref instead')
+        _write_language_pref('arabic')
+        _ensure_home()
 
 
 def _full_saved():
