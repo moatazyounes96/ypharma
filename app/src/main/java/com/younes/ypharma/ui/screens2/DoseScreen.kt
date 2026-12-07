@@ -416,7 +416,7 @@ fun DoseScreen(
                                 }
 
                                 else -> applicable.forEach { rule ->
-                                    RuleCard(rule, weight, dosesPerDay, arabic)
+                                    RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic)
                                 }
                             }
                         }
@@ -490,7 +490,7 @@ private fun fmt(v: Double?): String = if (v == null) "-" else {
 }
 
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, arabic: Boolean) {
+private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean) {
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
     val daily = rule.dailyAmount(weightKg, dosesPerDay)
     val unit = if (arabic) "مجم" else "mg"
@@ -522,6 +522,25 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, arabic
                         (if (rule.isPerDay) (if (arabic) "  (من النشرة كمبلغ يومي)" else "  (the label states a daily amount)") else ""),
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                )
+            }
+            if (concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    (if (arabic) "الحجم: " else "Volume: ") +
+                        fmt(perDose.first / concentrationMgPerMl) + " - " +
+                        fmt(perDose.second / concentrationMgPerMl) + " mL" +
+                        (if (arabic) "  (من تركيز المستحضر في الكتالوج)" else "  (from the product's concentration in the catalog)"),
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.MintDark)
+                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.MintDark)
+                )
+            } else {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (arabic) "الحجم غير متاح لهذا المستحضر: التركيز غير مذكور في بيانات الكتالوج."
+                    else "Volume is not available for this product: its concentration is not in the catalog data.",
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
                 )
             }
             rule.maxSingleMg?.let {

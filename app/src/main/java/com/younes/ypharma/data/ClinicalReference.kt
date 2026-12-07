@@ -23,6 +23,7 @@ data class DoseRule(
     val route: String,
     val formFilter: String,
     val strengthRatio: String?,
+    val unitStrengthMg: Double?,
     val indicationKey: String,
     val indicationEn: String,
     val indicationAr: String,
@@ -121,7 +122,9 @@ sealed class DoseLookup {
         val ingredientKey: String,
         val ingredientLabel: String,
         val rules: List<DoseRule>,
-        val approval: IngredientApproval?
+        val approval: IngredientApproval?,
+        /** mg of the active ingredient per mL, when the catalog states it for this product. */
+        val concentrationMgPerMl: Double? = null
     ) : DoseLookup()
 
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
@@ -189,7 +192,7 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio"),
+            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
@@ -208,14 +211,22 @@ object ClinicalReference {
             val arr = JSONArray(rulesJson)
             val formClass = mapRow.optString("form_class")
             val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
+            val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
+            val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
             val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
                 .filter { r -> formAllowed(r.formFilter, formClass) }
                 .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
+                .filter { r ->
+                    // A tablet or capsule rule only applies when the unit strength is the one the
+                    // label's numbers assume; otherwise 480 mg would be dosed from a 500 mg tablet.
+                    r.unitStrengthMg == null || formClass != "solid" ||
+                        (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
+                }
             if (rules.isEmpty()) {
                 return@withContext DoseLookup.NotApplicable(key, "form_not_covered")
             }
             val approval = approvalFor(key)
-            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval)
+            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval, concentration)
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")
         }
@@ -223,6 +234,7 @@ object ClinicalReference {
 
     private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
+        "oral_solid" -> formClass == "solid"
         "oral_liquid" -> formClass == "liquid"
         "injection" -> formClass == "injection"
         else -> true
@@ -278,6 +290,7 @@ object ClinicalReference {
         route = o.optString("route"),
         formFilter = o.optString("form_filter", "oral_any"),
         strengthRatio = o.s("strength_ratio"),
+        unitStrengthMg = o.d("unit_strength_mg"),
         indicationKey = o.optString("indication_key", "general"),
         indicationEn = o.optString("indication_en"),
         indicationAr = o.optString("indication_ar"),
