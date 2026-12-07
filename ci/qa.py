@@ -707,19 +707,48 @@ def _full_alternatives():
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
-def _pick_in_list(q, want, min_y=300):
-    """Type q into the screen's own search box and tap the result row whose text matches want."""
+def _pick_in_list(q, want, min_y=300, tries=3):
+    """Type q into the screen's own search box and tap the result row whose text matches want.
+
+    The search field itself matches want, because it holds the query: tapping it again left the
+    dose legs sitting on the search screen with no Change control, which is why run 47810906966
+    read zero dose numbers for every product. The field node is skipped now, and the pick is only
+    accepted once the product screen (Change / Weight and age) is actually on screen."""
     ns = dump()
     fld = next((x for x in ns if 'EditText' in x['cls']), None)
     if not fld:
         return None
     tapxy(fld['cx'], fld['cy'], wait=1)
     clear_all(); typ_slow(q); time.sleep(4)
+    for _ in range(tries):
+        ns = dump()
+        rows = [x for x in ns
+                if re.search(want, x['text'] or '', re.I)
+                and 'EditText' not in x['cls']
+                and min_y < x['b'][1] < 1900]
+        if not rows:
+            time.sleep(2); continue
+        row = sorted(rows, key=lambda z: z['b'][1])[0]
+        tapxy(row['cx'], row['cy'], wait=5)
+        after = dump()
+        at = ' | '.join(texts(after))
+        if re.search(r'Change|تغيير|Weight and age|الوزن والعمر', at):
+            return after
+        log('  [pick] the row tap did not open the product, retrying')
+        time.sleep(2)
+    return None
+
+def _dose_fill_patient(weight='20', age='60'):
+    """Fill the calculator's own patient fields and confirm them. A weight-dosed approved rule
+    reads 'Enter the weight' until this happens, and that is not a missing dose."""
     ns = dump()
-    row = next((x for x in ns if re.search(want, x['text'] or '', re.I) and x['b'][1] > min_y), None)
-    if not row:
-        return None
-    tapxy(row['cx'], row['cy'], wait=5)
+    fields = [x for x in ns if 'EditText' in x['cls']]
+    for fld, val in list(zip(fields[:2], (weight, age))):
+        tapxy(fld['cx'], fld['cy'], wait=1)
+        clear_all(); typ_slow(val); time.sleep(1)
+    if fields:
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    tap(r'^(The weight is right, calculate|الوزن صحيح، احسب)$', wait=4)
     return dump()
 
 
@@ -745,9 +774,12 @@ def _full_dose_calc():
     ns = _pick_in_list('Metrozole', r'Metrozole')
     if ns is None:
         _v('dose_rule', False, 'Metrozole not found in the calculator search'); return
+    ns = _dose_fill_patient()
     t = ' | '.join(texts(ns))
     nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
     _v('dose_rule', len(nums) >= 1, '%d dose numbers' % len(nums))
+    # The release switch is on in the data now: the screen must not carry the not-released notice.
+    _v('dose_release_on', not bool(re.search(r'calculator is not released|الحاسبة غير مفعّلة', t)))
     # NOFLU: three active ingredients, so the reviewed single-ingredient rule must not be applied.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('NOFLU', r'NOFLU')
@@ -762,6 +794,20 @@ def _full_dose_calc():
     ns = step('f52_dose_norule') if ns is None else ns
     t = ' | '.join(texts(ns))
     _v('dose_no_rule', bool(re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t)))
+    # Cotrimoxazole is written but not approved (docs/DOSE-APPROVAL.md), so its products must print
+    # no number and say why. Skipped, not failed, if the calculator search has no such product.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('cotrimoxazole', r'cotrimoxazole|Cotrimoxazole')
+    if ns is None:
+        log('  SKIP dose_pending_cotrimoxazole - no cotrimoxazole row in the calculator search')
+    else:
+        ns = _dose_fill_patient()
+        ns = step('f59_dose_pending_cotrimoxazole')
+        t = ' | '.join(texts(ns))
+        nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+        said = bool(re.search(r'No reviewed dosing rule|not approved yet|لم تُعتمد بعد', t))
+        _v('dose_pending_cotrimoxazole', said and len(nums) == 0,
+           'reason=%s numbers=%d' % (said, len(nums)))
     # Aziwok (product 172, 200 mg per 5 ml): rules shown and the volume printed.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Aziwok', r'Aziwok')
