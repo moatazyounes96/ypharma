@@ -124,8 +124,8 @@ fun DoseScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (arabic) "الأرقام المعروضة من نص النشرة الرسمي، لكنها لم تُعتمد بعد من الصيدلي المسؤول. للمراجعة فقط."
-                        else "The numbers below come from the official label text, but a pharmacist has not approved these rules yet. For review only.",
+                        if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
+                        else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on.",
                         style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                         else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     )
@@ -299,133 +299,152 @@ fun DoseScreen(
 
                     is DoseLookup.Rules -> {
                         val approval = state.approval
-                        Card {
-                            Text(
-                                if (arabic) "اعتماد هذه المادة" else "Approval for this ingredient",
-                                style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                else YpType.Body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (approval?.isApproved == true)
-                                    (if (arabic) "معتمدة" else "Approved") + " · " + (approval.approvedBy ?: "") +
-                                        " · " + (approval.approvedAt?.take(10) ?: "") + " · v" + approval.rulesVersion
-                                else if (arabic) "لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة)"
-                                else "Not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules)",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
-                                else YpType.Body.copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
-                            )
-                        }
-
-                        val indications = state.rules.map { it.indicationKey }.distinct()
-                        if (indications.size > 1) {
+                        val approved = !reviewPending && approval?.isApproved == true
+                        if (!approved) {
                             Card {
                                 Text(
-                                    if (arabic) "اختر الداعي" else "Choose the indication",
+                                    if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء"
+                                    else "No reviewed dosing rule for this medicine",
                                     style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                                     else YpType.Body.copy(fontWeight = FontWeight.Bold)
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    if (arabic) "جرعات هذا الدواء تختلف بحسب الداعي، ولا تُحسب جرعة قبل اختياره."
-                                    else "This medicine's doses differ by indication, so no dose is calculated until one is chosen.",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                )
-                                Spacer(Modifier.height(YpSpace.S8))
-                                state.rules.map { it.indicationKey to it.indication(if (arabic) "ar" else "en") }
-                                    .distinctBy { it.first }
-                                    .forEach { (key, label) ->
-                                        Chip(label = label, selected = indication == key, arabic = arabic) {
-                                            indication = key
-                                        }
-                                        Spacer(Modifier.height(6.dp))
-                                    }
-                            }
-                        }
-
-                        val chosen = when {
-                            indications.size == 1 -> indications.first()
-                            else -> indication
-                        }
-                        val pool = state.rules.filter { chosen == null || it.indicationKey == chosen }
-                        val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
-                        if (maxDoses > 1 && pool.any { (it.dosesPerDayMin ?: it.dosesPerDayMax ?: 1) != maxDoses }) {
-                            Card {
-                                Text(
-                                    if (arabic) "عدد الجرعات في اليوم" else "Doses per day",
-                                    style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                                    else YpType.Body.copy(fontWeight = FontWeight.Bold)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    if (arabic) "النشرة تذكر مجموعًا يوميًا؛ اختيار عدد الجرعات يقسمه، ويُعرض الرقمان."
-                                    else "The label states a daily total; choosing the number of doses divides it, and both numbers are shown.",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                )
-                                Spacer(Modifier.height(YpSpace.S8))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    (1..maxDoses).forEach { n ->
-                                        Chip(label = "$n", selected = dosesPerDay == n, arabic = arabic) { dosesPerDay = n }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (chosen == null) {
-                            Card {
-                                Text(
-                                    if (arabic) "لم يُحسب شيء بعد" else "Nothing calculated yet",
-                                    style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                                    else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                                    if (arabic) "قواعد هذه المادة مكتوبة من نص النشرة، لكنها لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة). لم تُحسب جرعة."
+                                    else "The label rules for this ingredient are written but not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules). No dose was calculated.",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                                 )
                             }
                         } else {
-                            val applicable = pool.filter { it.matches(ageMonths, weight) }
-                            val blockedByWeight = weight == null && pool.any { it.needsWeight }
-                            when {
-                                applicable.isEmpty() -> Card {
+                            Card {
+                                Text(
+                                    if (arabic) "اعتماد هذه المادة" else "Approval for this ingredient",
+                                    style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    else YpType.Body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (approval?.isApproved == true)
+                                        (if (arabic) "معتمدة" else "Approved") + " · " + (approval.approvedBy ?: "") +
+                                            " · " + (approval.approvedAt?.take(10) ?: "") + " · v" + approval.rulesVersion
+                                    else if (arabic) "لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة)"
+                                    else "Not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules)",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
+                                )
+                            }
+
+                            val indications = state.rules.map { it.indicationKey }.distinct()
+                            if (indications.size > 1) {
+                                Card {
                                     Text(
-                                        if (arabic) "لا توجد قاعدة تنطبق على هذا العمر أو الوزن"
-                                        else "No rule applies to this age or weight",
+                                        if (arabic) "اختر الداعي" else "Choose the indication",
                                         style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                                         else YpType.Body.copy(fontWeight = FontWeight.Bold)
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        if (arabic) "القواعد المتاحة لهذا الداعي لا تغطي هذه الفئة. لم تُحسب جرعة."
-                                        else "The rules for this indication do not cover this group. No dose was calculated.",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                        else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                        if (arabic) "جرعات هذا الدواء تختلف بحسب الداعي، ولا تُحسب جرعة قبل اختياره."
+                                        else "This medicine's doses differ by indication, so no dose is calculated until one is chosen.",
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                                        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
                                     )
+                                    Spacer(Modifier.height(YpSpace.S8))
+                                    state.rules.map { it.indicationKey to it.indication(if (arabic) "ar" else "en") }
+                                        .distinctBy { it.first }
+                                        .forEach { (key, label) ->
+                                            Chip(label = label, selected = indication == key, arabic = arabic) {
+                                                indication = key
+                                            }
+                                            Spacer(Modifier.height(6.dp))
+                                        }
                                 }
+                            }
 
-                                weight == null && blockedByWeight -> Card {
+                            val chosen = when {
+                                indications.size == 1 -> indications.first()
+                                else -> indication
+                            }
+                            val pool = state.rules.filter { chosen == null || it.indicationKey == chosen }
+                            val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            if (maxDoses > 1 && pool.any { (it.dosesPerDayMin ?: it.dosesPerDayMax ?: 1) != maxDoses }) {
+                                Card {
                                     Text(
-                                        if (arabic) "أدخل الوزن" else "Enter the weight",
+                                        if (arabic) "عدد الجرعات في اليوم" else "Doses per day",
                                         style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                                         else YpType.Body.copy(fontWeight = FontWeight.Bold)
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        if (arabic) "هذه القواعد محسوبة بالوزن، فلا تُحسب جرعة بدونه."
-                                        else "These rules are dosed by body weight, so no dose is calculated without it.",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                        else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                        if (arabic) "النشرة تذكر مجموعًا يوميًا؛ اختيار عدد الجرعات يقسمه، ويُعرض الرقمان."
+                                        else "The label states a daily total; choosing the number of doses divides it, and both numbers are shown.",
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                                        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
                                     )
+                                    Spacer(Modifier.height(YpSpace.S8))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        (1..maxDoses).forEach { n ->
+                                            Chip(label = "$n", selected = dosesPerDay == n, arabic = arabic) { dosesPerDay = n }
+                                        }
+                                    }
                                 }
+                            }
 
-                                needsConfirm && !weightConfirmed -> Card {
+                            if (chosen == null) {
+                                Card {
                                     Text(
-                                        if (arabic) "بانتظار تأكيد الوزن" else "Waiting for weight confirmation",
-                                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
-                                        else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
+                                        if (arabic) "لم يُحسب شيء بعد" else "Nothing calculated yet",
+                                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                                        else YpType.Body.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
+                            } else {
+                                val applicable = pool.filter { it.matches(ageMonths, weight) }
+                                val blockedByWeight = weight == null && pool.any { it.needsWeight }
+                                when {
+                                    applicable.isEmpty() -> Card {
+                                        Text(
+                                            if (arabic) "لا توجد قاعدة تنطبق على هذا العمر أو الوزن"
+                                            else "No rule applies to this age or weight",
+                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            if (arabic) "القواعد المتاحة لهذا الداعي لا تغطي هذه الفئة. لم تُحسب جرعة."
+                                            else "The rules for this indication do not cover this group. No dose was calculated.",
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                        )
+                                    }
 
-                                else -> applicable.forEach { rule ->
-                                    RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic)
+                                    weight == null && blockedByWeight -> Card {
+                                        Text(
+                                            if (arabic) "أدخل الوزن" else "Enter the weight",
+                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            if (arabic) "هذه القواعد محسوبة بالوزن، فلا تُحسب جرعة بدونه."
+                                            else "These rules are dosed by body weight, so no dose is calculated without it.",
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                        )
+                                    }
+
+                                    needsConfirm && !weightConfirmed -> Card {
+                                        Text(
+                                            if (arabic) "بانتظار تأكيد الوزن" else "Waiting for weight confirmation",
+                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
+                                            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
+                                        )
+                                    }
+
+                                    else -> applicable.forEach { rule ->
+                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic)
+                                    }
                                 }
                             }
                         }
