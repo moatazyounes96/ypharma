@@ -1,0 +1,101 @@
+# Logo audit, 7 December 2026
+
+Read-only audit of `company_logo_lookup` and of the hosted logo files it points at.
+Nothing in this file has been executed: no logo has been deleted, overwritten or re-uploaded.
+
+## Scope and method
+
+- 1,012 rows in `company_logo_lookup`, every one with a `logo_url`.
+- All 1,012 URLs fetched: 1,012 of 1,012 return HTTP 200. No missing or empty images.
+  (Building the URL as `/logos/<name_key>.png` produces false 404s because keys contain spaces
+  and dots; the table's own `logo_url` is the authority.)
+- All 1,012 are PNG. File size 901 B to 39.7 KB, median 14.3 KB. No image above 2,000 px on the
+  long side.
+- 464 distinct images behind the 1,012 rows: the duplication is aliases, not defects
+  (English/Arabic spellings and spacing variants of the same company share one file).
+- Photograph detection by distinct colour count: none of the 464 images is photo-like
+  (all under 20,000 distinct colours). The hosted set is flat marks.
+
+## Inspection passes
+
+1. The 57 distinct images whose longest side is under 200 px - inspected visually.
+2. The 66 distinct images with an aspect ratio above 4:1 - inspected visually.
+3. A random sample of 40 of the remaining 348 distinct images (seed 7) - inspected visually.
+4. Cross-company duplicate check: every group of keys sharing one image was tested for a shared
+   distinguishing word. 27 groups looked unalike and all 27 turned out to be genuine aliases
+   (bms / bristol-myers squibb / بريستول مايرز سكويب; gsk / glaxosmithkline; dbk / debeiky;
+   el obour modern / el-obour / العبور الحديثة). No case of two different companies sharing a
+   file was found.
+5. Key-to-catalog match: all 1,012 name_keys matched against the 9,267 distinct manufacturer
+   tails in `packages`. 1,001 match; 11 do not (listed below).
+
+## Defects found so far
+
+| name_key | finding | reason |
+| --- | --- | --- |
+| kahira | Chinese jewellery mark (尚晨珠宝) | not a logo, wrong company |
+| up pharma | SLEEK HOSPITAL mark | wrong company |
+| emc | Dell EMC corporate mark (two different files) | wrong company |
+| startech | BRABUS car-tuning wordmark | wrong company |
+| shado | SHADOW HUNTERS film/game mark | wrong company |
+| rexol usa | a few pixels, illegible | unreadable |
+| epg | mark shrunk into a 256x26 strip | unreadable |
+| vortex | 256x16 hairline wordmark | unreadable |
+
+## Keys with no company behind them in the catalog
+
+- فايس فارما إس.أيه ، ماكسيمو أغيري 14، 48940 ليوا، إسبانيا - a Spanish street address used as a key
+- جران فيا كارلوس الثالث، 94 0802 8 برشلونة - a Barcelona street address used as a key
+- d b k (almost certainly Debeiky spelled with spaces)
+- up pharma, up, يو بي فارما (all three are UP Pharma; none matches a catalog tail)
+- e.c.c, إ.ك.ك, k&m, كيه أند إم, ki
+
+## Random sample of 40, per key
+
+| name_key | image hash (first 10) | conclusion |
+| --- | --- | --- |
+| kirovest | ed775a2776 | mark matches the key |
+| dr. kurt wolff | 9517ced27a | mark matches the key |
+| napco | aca978d4f1 | mark matches the key |
+| pharma wind | e355aa9207 | mark matches the key |
+| amriya | 6e68dd366a | mark matches the key |
+| atos | b67972a298 | mark matches the key |
+| adwia | 76025ce933 | mark matches the key |
+| biogen | 4d0d88acb2 | mark matches the key |
+| medipha | 63c02c5f16 | mark matches the key |
+| stada | 402ecacac0 | mark matches the key |
+| arab caps | 974eccc95b | mark matches the key |
+| provak international | 2467487c19 | mark matches the key |
+| first international | a2c441d0e6 | mark matches the key |
+| al hayat | f84e14e4e8 | mark matches the key |
+| benostan | cee7f9fb11 | mark matches the key |
+| optimed | bebc6a1f49 | mark matches the key |
+| nutricia | bc5da257d3 | mark matches the key |
+| astellas | 345d636a06 | mark matches the key |
+| glenmark | 09d101400d | mark matches the key |
+| bio care | 6d9de46187 | mark matches the key |
+| sanofi | bd9abdee9e | mark matches the key |
+| nycomed | a2c4ec6517 | mark matches the key |
+| arab drug | 57962098d3 | mark matches the key |
+| shado | f37a95c2f2 | not a logo for this key - SHADOW HUNTERS film/game mark |
+| chemedica pharmaceutical swiss | f213d6211e | mark matches the key |
+| ge healthcare as | 8c791a0cb3 | mark matches the key |
+| united international | 2ad763811b | mark matches the key |
+| uniswab | 391c1dd46a | mark matches the key |
+| arax | 3e898ee626 | mark matches the key |
+| solodex | 52150ff234 | mark matches the key |
+| startech | dc718bef82 | not a logo for this key - BRABUS car-tuning wordmark |
+| natco pharma | c9791fcdd0 | mark matches the key |
+| andalous pharma | 333d425783 | mark matches the key |
+| future | ef6612b11c | mark matches the key |
+| amcomed | 1ced84a522 | mark matches the key |
+| schwarz | 7dd009be48 | mark matches the key |
+| cira | 0fdb1ed3b5 | mark matches the key |
+| incandesce | 0c298f8c7f | mark matches the key |
+| dawa egypt international | 325de53db7 | mark matches the key |
+| salix pharma | 87b30ffa80 | mark matches the key |
+
+## Not yet inspected
+
+The remaining ~308 distinct images outside the three passes above, and the 37 bundled logos in the
+app itself (a separate app change, not touched).
