@@ -28,6 +28,10 @@ jobs:
             printf '%s' "$body" | head -c 1200
             echo
           }
-          probe primary "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&limit=5"
+          probe primary "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,ink&limit=3"
+          probe abbott "$P_URL" "$P_KEY" "company_logo_lookup?select=name_key,logo_url&name_key=ilike.*abbott*&limit=5"
+          probe alcon "$P_URL" "$P_KEY" "company_logo_lookup?select=name_key,logo_url&name_key=ilike.*alcon*&limit=5"
+          probe abbott_products "$P_URL" "$P_KEY" "packages?select=name_strength_en,form_manufacturer_en&form_manufacturer_en=ilike.*Abbott*&limit=5"
+          probe alcon_products "$P_URL" "$P_KEY" "packages?select=name_strength_en,form_manufacturer_en&form_manufacturer_en=ilike.*Alcon*&limit=5"
           probe primary_count "$P_URL" "$P_KEY" "company_logo_ink?select=ink&limit=1000"
           probe secondary "$S_URL" "$S_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&limit=3"
