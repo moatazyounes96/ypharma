@@ -12,22 +12,33 @@ import java.util.concurrent.TimeUnit
 /**
  * Sourced clinical reference data: reviewed dose rules and the drug's own label interaction text.
  *
- * Every row here comes from a citable source and carries that source with it. Nothing is computed
- * when no reviewed rule exists: the caller gets a plain "not covered" state and must render it as
- * such, never as "no dose needed" or "no interactions".
+ * Every rule carries its indication, its basis (per dose or per day), the label sentence it came
+ * from and the label's set id. Nothing is computed when no reviewed rule exists: the caller gets a
+ * plain "not covered" state and renders it as such, never as "no dose needed".
  */
 data class DoseRule(
     val id: Long,
     val ingredientKey: String,
     val ingredientLabel: String,
     val route: String,
-    val indication: String?,
+    val formFilter: String,
+    val strengthRatio: String?,
+    val indicationKey: String,
+    val indicationEn: String,
+    val indicationAr: String,
+    val conditionEn: String?,
+    val conditionAr: String?,
     val population: String,
-    val ageMinMonths: Int?,
-    val ageMaxMonths: Int?,
+    val doseBasis: String,          // "per_dose" or "per_day"
+    val dosesPerDayMin: Int?,
+    val dosesPerDayMax: Int?,
+    val ageMinMonths: Double?,
+    val ageMaxMonths: Double?,
+    val ageFloorAssumed: Boolean,
     val weightMinKg: Double?,
-    val weightMaxKg: Double?,
-    val per: String,               // "dose" or "day"
+    val weightMaxKg: Double?,       // exclusive upper bound
+    val weightFloorKg: Double?,
+    val weightFloorNote: String?,
     val mgPerKgLow: Double?,
     val mgPerKgHigh: Double?,
     val fixedMgLow: Double?,
@@ -48,65 +59,92 @@ data class DoseRule(
     val reviewStatus: String
 ) {
     val isApproved: Boolean get() = reviewStatus.equals("approved", ignoreCase = true)
+    val isPerDay: Boolean get() = doseBasis.equals("per_day", ignoreCase = true)
 
-    /** True when this row can only be applied to a known body weight. */
-    val needsWeight: Boolean get() = mgPerKgLow != null || mgPerKgHigh != null || maxMgPerKgPerDay != null
+    /** Rules that need a body weight to produce a number. */
+    val needsWeight: Boolean get() = mgPerKgLow != null || mgPerKgHigh != null
 
-    fun matches(ageMonths: Int?, weightKg: Double?): Boolean {
+    fun indication(language: String): String =
+        if (language == "ar") indicationAr.ifBlank { indicationEn } else indicationEn.ifBlank { indicationAr }
+
+    /** Half-open bands: a band runs from its minimum up to, but not including, its maximum. */
+    fun matches(ageMonths: Double?, weightKg: Double?): Boolean {
         if (ageMonths != null) {
-            if (ageMinMonths != null && ageMonths < ageMinMonths) return false
-            if (ageMaxMonths != null && ageMonths > ageMaxMonths) return false
+            ageMinMonths?.let { if (ageMonths < it) return false }
+            ageMaxMonths?.let { if (ageMonths > it) return false }
         }
         if (weightKg != null) {
-            if (weightMinKg != null && weightKg < weightMinKg) return false
-            if (weightMaxKg != null && weightKg > weightMaxKg) return false
+            weightMinKg?.let { if (weightKg < it) return false }
+            weightMaxKg?.let { if (weightKg >= it) return false }
+            weightFloorKg?.let { if (weightKg < it) return false }
         }
         return true
     }
 
-    /**
-     * The computed amount for one administration, or null when a weight is needed and none was given.
-     * Caps are applied as the label states them: a per-dose ceiling and a per-day ceiling.
-     */
-    fun amountPerDose(weightKg: Double?): Double? {
-        val raw: Double = when {
-            fixedMgLow != null && fixedMgHigh != null -> (fixedMgLow + fixedMgHigh) / 2.0
-            mgPerKgLow != null && mgPerKgHigh != null && weightKg != null -> {
-                val low = mgPerKgLow * weightKg
-                val high = mgPerKgHigh * weightKg
-                val perDose = if (per == "day") (low + high) / 2.0 / dosesPerDay() else (low + high) / 2.0
-                perDose
-            }
-            else -> return null
+    /** Amount for one administration, given how many doses per day the user is working with. */
+    fun amountPerDose(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
+        val low: Double
+        val high: Double
+        if (fixedMgLow != null) {
+            low = fixedMgLow
+            high = fixedMgHigh ?: fixedMgLow
+        } else if (mgPerKgLow != null && weightKg != null) {
+            low = mgPerKgLow * weightKg
+            high = (mgPerKgHigh ?: mgPerKgLow) * weightKg
+        } else {
+            return null
         }
-        val capped = maxSingleMg?.let { minOf(raw, it) } ?: raw
-        return capped
+        var lo = low
+        var hi = high
+        if (isPerDay) {
+            val n = dosesPerDay.coerceAtLeast(1)
+            lo /= n
+            hi /= n
+        }
+        maxSingleMg?.let { hi = minOf(hi, it) }
+        return lo to hi
     }
 
-    fun dosesPerDay(): Double {
-        maxDosesPerDay?.let { if (it > 0) return it }
-        intervalHours?.let { if (it > 0) return 24.0 / it }
-        return 1.0
-    }
-
-    fun dailyTotal(weightKg: Double?): Double? {
-        val perDose = amountPerDose(weightKg) ?: return null
-        val total = perDose * dosesPerDay()
-        val cap = maxDailyMg ?: (maxMgPerKgPerDay?.let { w -> weightKg?.let { it * w } })
-        return cap?.let { minOf(total, it) } ?: total
+    /** The label's daily total, before any per-dose split. */
+    fun dailyAmount(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
+        val per = amountPerDose(weightKg, dosesPerDay) ?: return null
+        val n = if (isPerDay) dosesPerDay.coerceAtLeast(1) else dosesPerDay.coerceAtLeast(1)
+        var lo = per.first * n
+        var hi = per.second * n
+        maxDailyMg?.let { hi = minOf(hi, it) }
+        return lo to hi
     }
 }
 
 sealed class DoseLookup {
-    data class Rules(val ingredientKey: String, val rules: List<DoseRule>) : DoseLookup()
+    data class Rules(
+        val ingredientKey: String,
+        val ingredientLabel: String,
+        val rules: List<DoseRule>,
+        val approval: IngredientApproval?
+    ) : DoseLookup()
+
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
     data object NotCovered : DoseLookup()
+
     /**
-     * The product combines this ingredient with others. A rule written for the single-ingredient
-     * label does not apply to the combination, so the calculator declines instead of dosing it.
+     * The product carries this ingredient alongside others the rule does not cover, or is a form
+     * (tablet, cream, injection) the rule was not written for. The calculator declines.
      */
-    data class MultiIngredient(val ingredientKey: String, val ingredientCount: Int) : DoseLookup()
+    data class NotApplicable(val ingredientKey: String, val reason: String) : DoseLookup()
+
     data class Failed(val message: String) : DoseLookup()
+}
+
+data class IngredientApproval(
+    val ingredientKey: String,
+    val approvedBy: String?,
+    val approvedAt: String?,
+    val rulesVersion: Int,
+    val approvedCount: Int,
+    val ruleCount: Int
+) {
+    val isApproved: Boolean get() = approvedCount > 0 && approvedCount >= ruleCount && approvedBy != null
 }
 
 sealed class LabelInteraction {
@@ -144,10 +182,14 @@ object ClinicalReference {
     private fun detailsUrl(path: String): String =
         BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
 
-    /** Dose rules for a catalog product, keyed by the product's mapped active ingredient. */
+    /**
+     * Dose rules for a catalog product, already narrowed to the forms and ingredient sets the rules
+     * were written for. The map row carries the product's route, form and (for amoxicillin with
+     * clavulanate) the strength ratio, so an injection rule never lands on a tablet.
+     */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies"),
+            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
@@ -155,17 +197,69 @@ object ClinicalReference {
             val mapRow = mapArr.getJSONObject(0)
             val key = mapRow.optString("rule_key")
             if (key.isBlank()) return@withContext DoseLookup.NotCovered
-            if (!mapRow.optBoolean("rule_applies", true)) {
-                return@withContext DoseLookup.MultiIngredient(key, mapRow.optInt("ingredient_count", 2))
+            if (!mapRow.optBoolean("rule_applies", false)) {
+                val why = if (mapRow.optInt("ingredient_count", 1) > 1)
+                    "multi_ingredient" else "form_not_covered"
+                return@withContext DoseLookup.NotApplicable(key, why)
             }
             val rulesJson = get(catalogUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
                 BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")
             val arr = JSONArray(rulesJson)
+            val formClass = mapRow.optString("form_class")
+            val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
             val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
-            if (rules.isEmpty()) DoseLookup.NotCovered else DoseLookup.Rules(key, rules)
+                .filter { r -> formAllowed(r.formFilter, formClass) }
+                .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
+            if (rules.isEmpty()) {
+                return@withContext DoseLookup.NotApplicable(key, "form_not_covered")
+            }
+            val approval = approvalFor(key)
+            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval)
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")
+        }
+    }
+
+    private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
+        "oral_any" -> formClass == "solid" || formClass == "liquid"
+        "oral_liquid" -> formClass == "liquid"
+        "injection" -> formClass == "injection"
+        else -> true
+    }
+
+    suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
+        try {
+            val json = get(catalogUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
+                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val arr = JSONArray(json)
+            if (arr.length() == 0) return@withContext null
+            val o = arr.getJSONObject(0)
+            IngredientApproval(
+                ingredientKey = ingredientKey,
+                approvedBy = if (o.isNull("approved_by")) null else o.optString("approved_by"),
+                approvedAt = if (o.isNull("approved_at")) null else o.optString("approved_at"),
+                rulesVersion = o.optInt("rules_version", 0),
+                approvedCount = o.optInt("approved_count", 0),
+                ruleCount = o.optInt("rule_count", 0)
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The single switch that turns the calculator on for the whole screen. Per-ingredient approval
+     * is the clinical record; this flag is the release switch.
+     */
+    suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
+        try {
+            val json = get(catalogUrl("dose_calc_status?select=status&limit=1"),
+                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val arr = JSONArray(json)
+            if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -182,13 +276,24 @@ object ClinicalReference {
         ingredientKey = o.optString("ingredient_key"),
         ingredientLabel = o.optString("ingredient_label"),
         route = o.optString("route"),
-        indication = o.s("indication"),
+        formFilter = o.optString("form_filter", "oral_any"),
+        strengthRatio = o.s("strength_ratio"),
+        indicationKey = o.optString("indication_key", "general"),
+        indicationEn = o.optString("indication_en"),
+        indicationAr = o.optString("indication_ar"),
+        conditionEn = o.s("condition_en"),
+        conditionAr = o.s("condition_ar"),
         population = o.optString("population"),
-        ageMinMonths = o.i("age_min_months"),
-        ageMaxMonths = o.i("age_max_months"),
+        doseBasis = o.optString("dose_basis", "per_dose"),
+        dosesPerDayMin = o.i("doses_per_day_min"),
+        dosesPerDayMax = o.i("doses_per_day_max"),
+        ageMinMonths = o.d("age_min_months"),
+        ageMaxMonths = o.d("age_max_months"),
+        ageFloorAssumed = o.optBoolean("age_floor_assumed", false),
         weightMinKg = o.d("weight_min_kg"),
         weightMaxKg = o.d("weight_max_kg"),
-        per = o.optString("per"),
+        weightFloorKg = o.d("weight_floor_kg"),
+        weightFloorNote = o.s("weight_floor_note"),
         mgPerKgLow = o.d("mg_per_kg_low"),
         mgPerKgHigh = o.d("mg_per_kg_high"),
         fixedMgLow = o.d("fixed_mg_low"),
@@ -210,9 +315,9 @@ object ClinicalReference {
     )
 
     /**
-     * The drug's own interactions text, straight from the official leaflet dataset.
-     * Three outcomes are kept apart on purpose: text, "the label has no such section", and
-     * "this product is not in the leaflet dataset".
+     * The drug's own interactions text, straight from the official leaflet dataset. Three outcomes
+     * are kept apart on purpose: text, "the label has no such section", and "this product is not in
+     * the leaflet dataset".
      */
     suspend fun labelInteractions(productId: Long, arabic: Boolean): LabelInteraction = withContext(Dispatchers.IO) {
         try {
@@ -237,20 +342,13 @@ object ClinicalReference {
     }
 
     /**
-     * The single switch the pharmacist flips to enable the calculator. "approved" means the rules
-     * have been reviewed; anything else (including a failed read) keeps the review banner up.
+     * A typo guard, not a clinical value. A child under 12 years above 60 kg, a weight under 2 kg,
+     * or above 250 kg is far more likely a slip than a patient, so the screen asks for confirmation
+     * before showing a dose.
      */
-    suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
-        try {
-            val json = get(catalogUrl("dose_calc_status?select=status&limit=1"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
-            val arr = JSONArray(json)
-            if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            null
-        }
+    fun weightNeedsConfirmation(ageMonths: Double?, weightKg: Double): Boolean {
+        if (weightKg < 2.0 || weightKg > 250.0) return true
+        if (ageMonths != null && ageMonths < 144 && weightKg > 60.0) return true
+        return false
     }
-
-    /** True when at least one dose rule row is still waiting for clinical review. */
-    fun anyPending(rules: List<DoseRule>): Boolean = rules.any { !it.isApproved }
 }
