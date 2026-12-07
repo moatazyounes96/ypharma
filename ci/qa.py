@@ -277,7 +277,8 @@ def _set_language_arabic():
     """The app must be Arabic for the Arabic leg; the language test before this one leaves it English."""
     _ensure_home()
     _b139e_tab('Settings', 'f_set_lang_ar')
-    tap_scroll(r'^العربية$', wait=4, tries=8)
+    # The Settings row is labelled "عربي", not "العربية".
+    tap_scroll(r'^(عربي|العربية|Arabic)$', wait=4, tries=8)
     time.sleep(2)
     _ensure_home()
 
