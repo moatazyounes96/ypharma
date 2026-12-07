@@ -1,5 +1,6 @@
 name: probe logo ink
 on:
+  workflow_dispatch:
   push:
     paths:
       - '.github/workflows/probe-logo-ink.yml'
