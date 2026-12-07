@@ -838,6 +838,19 @@ def _full_dose_calc():
            'heading=%s record=%s no_english=%s' % (ar_head, ar_rec, no_en))
     _set_language_english()
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    # The switch-off direction of the gate. Flipping the server's release switch is the owner's
+    # data, not the harness's, so the status is made unreachable instead: the app must fail closed,
+    # say the calculator is not released, and print no number.
+    _b135_net(False)
+    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        ns = step('f60_dose_gate_offline')
+        t = ' | '.join(texts(ns))
+        off = bool(re.search(r'calculator is not released|الحاسبة غير مفعّلة', t))
+        nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+        _v('dose_gate_switch_off', off and len(nums) == 0, 'notice=%s numbers=%d' % (off, len(nums)))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    _b135_net(True)
+    time.sleep(3)
 
 
 def _full_dose_mismatch():
