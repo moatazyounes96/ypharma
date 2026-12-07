@@ -1,14 +1,4 @@
-    if (s.endsWith(":") || s.endsWith("：") || s.endsWith("\u061B")) {
-        if (s.length <= 60) return true
-        // Length alone must not disqualify a heading: a genuine long sub-heading ends in the colon
-        // with no sentence terminator and no second colon before it, while a merged paragraph that
-        // runs into its list lead-in carries one or the other (Moa's 500-drug sweep, 6 Dec 2026).
-        val body = s.dropLast(1)
-        val secondColon = body.any { it == ':' || it == '：' || it == '\u061B' }
-        val terminator = body.contains(". ") || body.contains("!") ||
-            body.contains("\u061F") || body.contains("\u061B ")
-        if (!secondColon && !terminator) return true
-    }package com.younes.ypharma.ui.screens2
+package com.younes.ypharma.ui.screens2
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
