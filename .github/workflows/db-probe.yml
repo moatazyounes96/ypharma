@@ -1,0 +1,41 @@
+name: Catalog probe
+
+# Read-only questions for the QA work: does the alternatives RPC the app calls exist on the project
+# the app is actually built against, and does it return rows for a drug we know? Prints status codes,
+# counts and drug names only - never a URL, a key or a token.
+on:
+  push:
+    branches: [ 'qa/full-sweep-20261207' ]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe the catalog the app talks to
+        env:
+          U1: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          K1: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          U2: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          K2: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -uo pipefail
+          probe () {
+            local name="$1" url="$2" key="$3"
+            local host; host=$(printf '%s' "$url" | sed -E 's#^https?://##; s#/.*$##')
+            echo "== $name host: ${host:0:6}…  (len ${#host})"
+            local code
+            code=$(curl -s -o /tmp/a.json -w '%{http_code}' -X POST "$url/rest/v1/rpc/alternatives_for" \
+              -H "apikey: $key" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d '{"rn":1}')
+            echo "   alternatives_for(rn=1): $code  rows=$(jq 'if type=="array" then length else -1 end' /tmp/a.json 2>/dev/null || echo '?')"
+            [ "$code" != "200" ] && head -c 200 /tmp/a.json && echo
+            code=$(curl -s -o /tmp/s.json -w '%{http_code}' -X POST "$url/rest/v1/rpc/search_idx" \
+              -H "apikey: $key" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
+              -d '{"q":"yasmin","lim":5}')
+            echo "   search_idx('yasmin'): $code  rows=$(jq 'if type=="array" then length else -1 end' /tmp/s.json 2>/dev/null || echo '?')"
+            [ "$code" != "200" ] && head -c 300 /tmp/s.json && echo
+            jq -r 'if type=="array" then .[0:3][] | "   row \(.row_no // "?") \(.trade_name_en // .name // "?")" else empty end' /tmp/s.json 2>/dev/null || true
+          }
+          probe primary "$U1" "$K1"
+          probe secondary "$U2" "$K2"
