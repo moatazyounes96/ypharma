@@ -3,6 +3,10 @@ name: Emulator full sweep
 # Runs the whole-app QA sweep on a real Android emulator, against the APK built from this branch.
 # Nothing is published: no release, no signing, no upload to the site.
 on:
+  # A push to this QA branch runs the sweep: the workflow is not on the default branch yet, and
+  # GitHub only offers workflow_dispatch for workflows that are.
+  push:
+    branches: [ 'qa/full-sweep-20261207' ]
   workflow_dispatch:
     inputs:
       suite:
@@ -87,7 +91,7 @@ jobs:
         env:
           QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
           QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
-          SUITE: ${{ github.event.inputs.suite }}
+          SUITE: ${{ github.event.inputs.suite || 'full159' }}
         with:
           api-level: 30
           arch: x86_64
