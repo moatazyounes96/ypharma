@@ -1,3 +1,270 @@
+# ---------------- suite full159: the whole-app sweep Moa asked for on 7 Dec 2026 ----------------
+# Every block below writes a PASS/FAIL verdict into FULL and takes at least one screenshot, so the
+# run produces a per-function table plus the frames behind it. Nothing here posts to Talk: the
+# composer is opened and abandoned, so the sweep cannot leave content in the live community.
+FULL = {}
+
+def _v(key, cond, note=''):
+    FULL[key] = bool(cond)
+    log('  VERDICT %-28s %s %s' % (key, 'PASS' if cond else 'FAIL', note))
+    return bool(cond)
+
+def _try(name, fn):
+    try:
+        fn()
+    except Exception as e:
+        log('!! block failed', name, repr(e))
+        FULL['block_' + name] = False
+
+def _clean_launch():
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+    adb('shell', 'pm', 'clear', PKG); time.sleep(2)
+    adb('logcat', '-c')
+    adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', '1800000')
+    adb('shell', 'svc', 'power', 'stayon', 'true')
+    return launch()
+
+def _full_guest():
+    if not _clean_launch():
+        _v('app_launch', False, 'never reached the sign-in screen'); return
+    ns = step('f01_login_screen')
+    _v('app_launch', bool(find(r'Sign In to ypharma|تسجيل الدخول', ns=ns)))
+    if not tap(r'Continue as Guest|متابعة كزائر', wait=8):
+        _v('guest_mode', False, 'no guest control on the sign-in screen'); return
+    time.sleep(5); dismiss()
+    ns = step('f02_guest_home')
+    t = ' | '.join(texts(ns))
+    _v('guest_mode', bool(re.search(r'What are you looking for|عن ماذا تبحث', t)))
+    _v('home_quick_tools', bool(re.search(r'QUICK TOOLS|الأدوات السريعة', t)))
+    _v('home_categories', bool(re.search(r'OFFICIAL EDA CATEGORIES|الأقسام المعتمدة', t)))
+    _v('home_no_login_wall', not bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t)))
+
+def _full_search_en():
+    _b140_search('Yasmin', 'f03_en_search', {})
+    ns = step('f04_en_search_results')
+    t = ' | '.join(texts(ns))
+    _v('search_en', bool(re.search(r'Yasmin', t)))
+    _v('search_en_price', bool(re.search(r'EGP|ج\.م', t)))
+
+def _full_detail_en():
+    if not _b140_open_row('Yasmin', 'f05_en_detail', r'Drug details|تفاصيل الدواء', {}):
+        _v('detail_en', False, 'row did not open'); return
+    time.sleep(3)
+    ns = step('f06_en_detail_top')
+    t = ' | '.join(texts(ns))
+    _v('detail_en', bool(re.search(r'Drug details|تفاصيل الدواء', t)))
+    _v('detail_active_ingredients', bool(re.search(r'Active ingredients|المواد الفعالة', t)))
+    _v('detail_route_form', bool(re.search(r'Route|طريقة التناول', t)))
+    for _ in range(7):
+        if find(r'^(Manufacturer|المصنع)$'):
+            break
+        swipe_up(0.45); time.sleep(1)
+    ns = step('f07_en_manufacturer')
+    names = [x['text'].strip() for x in ns if x['text']]
+    manuf = ''
+    for i, s in enumerate(names):
+        if s in ('Manufacturer', 'المصنع') and i + 1 < len(names):
+            manuf = names[i + 1]; break
+    _v('manufacturer_card', bool(manuf), 'name=%r' % manuf)
+    descs = [x['desc'].strip() for x in ns if x['desc'] and x['desc'].strip()]
+    _v('manufacturer_logo_drawn', any(manuf and d.lower() == manuf.lower() for d in descs),
+       'image descriptions=%r' % descs[:6])
+    _v('save_button', tap(r'Save drug|حفظ الدواء', wait=3))
+    time.sleep(1)
+    prefs = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_recents.xml')
+    _v('save_written', ('yp_saved' in prefs) and ('Yasmin' in prefs))
+    if _scroll_tap(r'موانع الاستعمال|Contraindications', 'f08_leaflet_section', tries=10):
+        time.sleep(2)
+        step('f09_leaflet_open')
+        _v('leaflet_expand', True)
+    else:
+        _v('leaflet_expand', False, 'no section heading reached')
+
+def _full_language():
+    if not _tap_text(r'^ع$|^EN$', 'f10_lang_toggle', wait=5):
+        _v('lang_switch', False, 'no language control'); return
+    time.sleep(3)
+    ns = step('f11_ar_detail')
+    t = ' | '.join(texts(ns))
+    _v('lang_switch', bool(re.search(r'تفاصيل الدواء|المواد الفعالة|المصنع', t)))
+    _v('lang_no_english_left', not bool(re.search(r'Drug details|Active ingredients|Manufacturer|Pharmacy prices', t)))
+
+def _full_ar_search():
+    ensure_ime()
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+    if not launch():
+        _v('search_ar', False, 'relaunch failed'); return
+    ensure(); time.sleep(2)
+    ns = dump()
+    hint = next((x for x in ns if re.search(r'عن ماذا تبحث|اسم الدواء|Trade name', x['text'] or '')), None)
+    if hint:
+        tapxy(hint['cx'], hint['cy'], wait=3)
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if fld:
+        tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all()
+    type_unicode('ياسمين')
+    time.sleep(3)
+    ns = step('f12_ar_search_suggest')
+    t = ' | '.join(texts(ns))
+    _v('search_ar', bool(re.search(r'ياسمين', t)))
+
+def _open_tool(pat, tag, key):
+    ensure(); time.sleep(1)
+    scroll_to_top(3)
+    if not tap_scroll(pat, wait=5, tries=6):
+        _v(key, False, 'tool control not found'); return
+    time.sleep(3)
+    ns = step(tag)
+    t = ' | '.join(texts(ns))
+    _v(key, bool(t.strip()))
+
+def _full_tools():
+    _open_tool(r'^(Dose calc|حاسبة الجرعات)$', 'f13_dose_calc', 'tool_dose_calc')
+    t = ' | '.join(texts(dump()))
+    _v('dose_calc_disabled', bool(re.search(r'No Cloud Source Yet|قيد التجهيز', t)))
+    _v('dose_calc_no_fake_doses', not bool(re.search(r'\d+(\.\d+)?\s*(mg|ml|mcg|مل|مجم)\b', t, re.I)))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _open_tool(r'^(Interactions|التداخلات)$', 'f14_interactions', 'tool_interactions')
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _open_tool(r'^(Look-alike names|تنبيه التشابه)$', 'f15_lasa', 'tool_lasa')
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _open_tool(r'^(Storage|التخزين)$', 'f16_storage', 'tool_storage')
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+def _full_categories():
+    for pat, tag, key in [(r'Human Medicines|الأدوية البشرية', 'f17_cat_human', 'cat_human'),
+                          (r'Cosmetics|مستحضرات التجميل', 'f18_cat_cosmetics', 'cat_cosmetics'),
+                          (r'Biocides|المبيدات', 'f19_cat_biocides', 'cat_biocides'),
+                          (r'Biological|المستحضرات الحيوية', 'f20_cat_biological', 'cat_biological')]:
+        ensure(); time.sleep(1)
+        scroll_to_top(3)
+        if not tap_scroll(pat, wait=5, tries=6):
+            _v(key, False, 'category chip not found'); continue
+        time.sleep(4)
+        ns = step(tag)
+        t = ' | '.join(texts(ns))
+        _v(key, bool(t.strip()))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+def _full_signed_in():
+    if not _clean_launch():
+        _v('signin', False, 'relaunch failed'); return
+    if not login_qa():
+        _v('signin', False, 'QA account login failed'); return
+    ensure(); time.sleep(2)
+    ns = step('f21_signed_in_home')
+    t = ' | '.join(texts(ns))
+    _v('signin', bool(re.search(r'What are you looking for|عن ماذا تبحث', t)))
+
+def _full_talk():
+    _b139e_tab('talk', 'f22_talk_feed')
+    ns = dump()
+    t = ' | '.join(texts(ns))
+    _v('talk_feed', bool(re.search(r'Share a thought|شارك|For you|لك', t)))
+    post = None
+    for x in ns:
+        if x['text'] and len(x['text']) > 25 and 300 < x['cy'] < 1500:
+            post = x; break
+    if post:
+        tapxy(post['cx'], post['cy'], wait=4)
+        step('f23_talk_post_open')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    if tap(r'Share a thought|شارك', wait=3):
+        step('f24_talk_composer')
+        _v('talk_composer', True)
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+        if find(r'Discard|إلغاء|Cancel|Keep editing'):
+            tap(r'Discard|إلغاء|Cancel'); time.sleep(2)
+    else:
+        _v('talk_composer', False, 'composer did not open')
+
+def _full_notifications():
+    _b139e_tab('Notifications', 'f25_notifications')
+    t = ' | '.join(texts(dump()))
+    _v('notifications', bool(re.search(r'Notification|New update|إشعار|تحديث', t)))
+
+def _full_settings():
+    _b139e_tab('Settings', 'f26_settings')
+    ns = step('f27_settings_top')
+    t = ' | '.join(texts(ns))
+    _v('settings', bool(re.search(r'Settings|الإعدادات|APPEARANCE|Style', t)))
+    if tap(r'^(Dark|داكن)$', wait=3):
+        time.sleep(2)
+        step('f28_settings_dark')
+        _v('theme_dark', True)
+    else:
+        _v('theme_dark', False, 'no Dark control')
+    if tap(r'^(Light|فاتح)$', wait=3):
+        time.sleep(2)
+        _v('theme_light', True)
+    else:
+        _v('theme_light', False, 'no Light control')
+
+def _full_offline():
+    ensure(); time.sleep(1)
+    adb('shell', 'svc', 'wifi', 'disable')
+    adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
+    time.sleep(5)
+    ns = dump()
+    hint = next((x for x in ns if re.search(r'Trade name|عن ماذا تبحث', x['text'] or '')), None)
+    if hint:
+        tapxy(hint['cx'], hint['cy'], wait=3)
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if fld:
+        tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow('Panadol'); time.sleep(3)
+    ns = step('f29_offline_suggest')
+    t_sug = ' | '.join(texts(ns))
+    _v('offline_suggestions', bool(re.search(r'Panadol', t_sug, re.I)))
+    key(4); time.sleep(4)
+    ns = step('f30_offline_results')
+    t = ' | '.join(texts(ns))
+    _v('offline_error_state', bool(re.search(r'Retry|إعادة|خطأ|تعذر|No connection|اتصال|offline|غير متصل', t)))
+    _v('offline_no_catalog_missing_msg', not bool(re.search(r'catalog file|قاعدة البيانات غير موجودة|database file', t, re.I)))
+    adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
+    adb('shell', 'svc', 'wifi', 'enable')
+    time.sleep(6)
+    if find(r'^(Retry|إعادة المحاولة)$'):
+        tap(r'^(Retry|إعادة المحاولة)$', wait=6)
+        time.sleep(3)
+    ns = step('f31_back_online')
+    t2 = ' | '.join(texts(ns))
+    _v('online_recovery', bool(re.search(r'Panadol', t2, re.I)))
+
+def suite_full159():
+    """The whole-app sweep: guest pass, English and Arabic search, the drug page with the
+    manufacturer card and its logo, the bookmark, the leaflet, the quick tools (dose calculator
+    included), the four categories, a signed-in pass with Talk, notifications and settings,
+    and the offline behaviour of search and the names index."""
+    log('=== full159 start ===')
+    for name, fn in [('guest', _full_guest), ('search_en', _full_search_en),
+                     ('detail_en', _full_detail_en), ('language', _full_language),
+                     ('ar_search', _full_ar_search), ('tools', _full_tools),
+                     ('categories', _full_categories), ('signed_in', _full_signed_in),
+                     ('talk', _full_talk), ('notifications', _full_notifications),
+                     ('settings', _full_settings), ('offline', _full_offline)]:
+        _try(name, fn)
+    save_logcat('full159')
+    lc = adb('logcat', '-d')
+    _v('no_crash', not bool(re.search(r'FATAL EXCEPTION', lc)))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump(FULL, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, 'PASS' if FULL[k] else 'FAIL'))
+    log('  SUMMARY full159', json.dumps(FULL, sort_keys=True))
+
+def _full159_main():
+    if SUITE in ('full159',):
+        guard(suite_full159, 'full159')
+
+import atexit as _atexit_full
+_atexit_full.register(_full159_main)
+# FULL159_MARKER
 # ---------------- suite b131c: DM header frame from the second account ----------------
 # Run 150 proved the Talk half from the second account and reached the DM inbox, but its row finder
 # only accepted nodes marked clickable, and a Compose list row is not, so no header frame was taken.

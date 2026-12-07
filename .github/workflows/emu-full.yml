@@ -1,0 +1,118 @@
+name: Emulator full sweep
+
+# Runs the whole-app QA sweep on a real Android emulator, against the APK built from this branch.
+# Nothing is published: no release, no signing, no upload to the site.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'qa.py suite to run (full159, b140, b139e, ...)'
+        default: 'full159'
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Build and walk the app on the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # -PuniversalApk adds x86_64: without it the APK carries only the phone ABIs and cannot
+      # install on the emulator image.
+      - name: Build the emulator debug APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug -PuniversalApk --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot the emulator, install the build, run the sweep
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          SUITE: ${{ github.event.inputs.suite }}
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            cd "$GITHUB_WORKSPACE"
+            mkdir -p out
+            adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
+            adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
+            echo "SUITE=$SUITE"
+            python3 ci/qa.py
+
+      - name: Show the verdict table in the job summary
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          { echo "## Full sweep"; cat out/summary.md 2>/dev/null || echo "no summary written"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-sweep-out
+          path: out
+          if-no-files-found: warn
