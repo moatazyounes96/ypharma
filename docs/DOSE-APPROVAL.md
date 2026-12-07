@@ -3,52 +3,60 @@
 ## Release switch
 
 `public.meta.dose_calc_review` = `approved` (set 2026-12-07 15:29 EET, Africa/Cairo).
-The app reads it through `public.dose_calc_status`. With the switch on and an ingredient's
-approval row complete, the calculator prints a number. With either missing, the screen says
-"There is no reviewed dosing rule for this medicine" and prints no number.
+The app reads it through `public.dose_calc_status`. The screen prints a dose only when the switch
+is on AND the ingredient's approval covers every one of its rules. Otherwise it says "There is no
+reviewed dosing rule for this medicine" and prints no number.
 
 ## Approvals
 
-All 18 approvals below come from one instruction by the product owner, not from an agent's
-clinical decision:
+19 ingredients, 53 rules. All of them come from one instruction by the product owner, not from an
+agent's clinical decision:
 
 - Channel: WhatsApp, from his verified number +201010012564.
 - Time: 2026-12-07 15:26 EET.
 - Message: `wamid.HBgMMjAxMDEwMDEyNTY0FQIAEhgUM0FEQ0NBNjYzREZDOUZDQkM2ODAA`.
 - His words: "تمام اعتمد الجرعات" (approve the doses).
 - Executed by: the agent, on that instruction.
-- Rules version approved: the per-ingredient version recorded in `dose_ingredient_approval`
-  (v2 for all but paracetamol, which is v3), i.e. the version in the dose review file.
+- Cotrimoxazole was approved later the same afternoon, once its concentration basis was recorded
+  (see below), on the go-ahead relayed by main at 15:30 EET.
 
-Each row below is stored in `public.dose_ingredient_approval` with the same provenance note,
-and its rules carry `review_status = 'approved'`, `reviewed_by = 'Moataz Younes'`.
+Each row is stored in `public.dose_ingredient_approval` with the same provenance note; its rules
+carry `review_status = 'approved'` and `reviewed_by = 'Moataz Younes'`. `dose_approval_public`
+reports the newest `rules_version` among the ingredient's rules.
 
-| ingredient | rules |
-| --- | --- |
-| acyclovir | 2 |
-| albendazole | 2 |
-| amoxicillin | 3 |
-| amoxicillin + clavulanic acid | 3 |
-| azithromycin | 4 |
-| cefdinir | 1 |
-| cefixime | 2 |
-| ceftriaxone | 2 |
-| cephalexin | 3 |
-| clarithromycin | 1 |
-| famotidine | 5 |
-| fluconazole | 1 |
-| ibuprofen | 4 |
-| metronidazole | 1 |
-| ondansetron | 1 |
-| oseltamivir | 9 |
-| paracetamol (acetaminophen) | 7 |
-| prednisolone | 1 |
-| **18 ingredients** | **52 rules** |
+| ingredient | rules | version |
+| --- | --- | --- |
+| acyclovir | 2 | 2 |
+| albendazole | 2 | 2 |
+| amoxicillin | 3 | 2 |
+| amoxicillin + clavulanic acid | 3 | 2 |
+| azithromycin | 4 | 2 |
+| cefdinir | 1 | 2 |
+| cefixime | 2 | 2 |
+| ceftriaxone | 2 | 2 |
+| cephalexin | 3 | 2 |
+| clarithromycin | 1 | 2 |
+| famotidine | 5 | 2 |
+| fluconazole | 1 | 2 |
+| ibuprofen | 4 | 3 |
+| metronidazole | 1 | 2 |
+| ondansetron | 1 | 2 |
+| oseltamivir | 9 | 2 |
+| paracetamol (acetaminophen) | 7 | 4 |
+| prednisolone | 1 | 2 |
+| sulfamethoxazole + trimethoprim | 1 | 4 |
+| **19 ingredients** | **53 rules** | |
 
-## Pending: sulfamethoxazole + trimethoprim (cotrimoxazole)
+## Editing a rule revokes its approval
 
-Not approved. The rule itself is written, but the label's mg/kg figure and the catalog's
-concentration are on different components, so a volume cannot be printed from them.
+`public.dose_rule` carries a BEFORE UPDATE trigger, `dose_rule_edit_reset`. Any edit that does not
+itself change `review_status` sets the rule back to `pending`, bumps `rules_version`, clears the
+ingredient approval fields and deletes the ingredient's row from `dose_ingredient_approval`. That is
+deliberate: a rule that changes after approval is no longer the rule that was approved. To approve
+after an edit, change `review_status` in the same statement (the trigger then leaves the version and
+the approval rows alone) and insert the approval row again.
+
+## Sulfamethoxazole + trimethoprim: which component the numbers belong to
 
 Label, Dosage and Administration (setid 07da67b1-b50c-4471-8cde-8a119eb8c935):
 
@@ -56,15 +64,23 @@ Label, Dosage and Administration (setid 07da67b1-b50c-4471-8cde-8a119eb8c935):
 > 40 mg/kg sulfamethoxazole and 8 mg/kg trimethoprim per 24 hours, given in two divided doses
 > every 12 hours for 10 days.
 
-The rule stores 8 mg/kg, i.e. the trimethoprim component. The same label states no oral
-suspension strength at all: it is the tablet label (400/80 and 800/160 tablets).
-
-The catalog states the suspension strength per component, product 2499:
+The rule stores 8 mg/kg, the trimethoprim figure. That label is the tablet label and states no oral
+suspension strength. The catalog states it per component, product 2499:
 
 > Oral suspension: each 5 ml contains sulfamethoxazole micronized (D90 < 30 um) 200 mg +
 > trimethoprim micronized (D90 < 30 um) 40 mg (40 mg/ml + 8 mg/ml).
 
-`dose_product_map.concentration_mg_per_ml` holds 40 for the three suspension products, which is
-the sulfamethoxazole figure. Dividing a trimethoprim mg dose by a sulfamethoxazole mg/mL would
-print a volume five times too small, so the ingredient stays pending until the concentration
-basis is recorded per component.
+So `dose_product_map.concentration_mg_per_ml` for the three suspension products (2499, 5807, 80928)
+is 8 mg/mL, the trimethoprim concentration, matching the component the rule doses by. It was 40,
+the sulfamethoxazole figure, which would have printed a volume five times too small.
+
+Worked example, 16 kg child, two divided doses:
+
+- label daily dose: 8 mg/kg x 16 kg = 128 mg trimethoprim (and 640 mg sulfamethoxazole)
+- per dose, two doses: 64 mg trimethoprim
+- volume at 8 mg/mL: 8 mL
+- cross-check in sulfamethoxazole: 8 mL of a 40/200 mg per 5 mL suspension is 320 mg
+  sulfamethoxazole per dose, 640 mg per day, exactly the label's 40 mg/kg/day at 16 kg.
+
+The rule's note states on the card that the mg figures are trimethoprim and that the volume comes
+from the trimethoprim concentration, so the two components are not confused.
