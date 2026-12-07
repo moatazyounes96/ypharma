@@ -342,7 +342,8 @@ object ClinicalReference {
             val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
             val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
             val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
-            val rules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
+            val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
+            val rules = allRules
                 .filter { r -> formAllowed(r.formFilter, formClass) }
                 .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
                 .filter { r ->
@@ -352,6 +353,16 @@ object ClinicalReference {
                         (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
                 }
             if (rules.isEmpty()) {
+                // A rule exists for this ingredient and this form, but none for this product's
+                // strength: 600 mg tablets must not be dosed from a 400 mg tablet rule.
+                val strengths = allRules.mapNotNull { it.unitStrengthMg }.distinct().sorted()
+                if (formNote == null && allRules.any { r -> formAllowed(r.formFilter, formClass) } && strengths.isNotEmpty()) {
+                    return@withContext DoseLookup.NotApplicable(
+                        key,
+                        "strength_not_matched",
+                        strengths.joinToString(", ") { "${it.toInt()} mg" }
+                    )
+                }
                 return@withContext DoseLookup.NotApplicable(
                     key,
                     if (formNote != null) "form_conflict" else "form_not_covered",

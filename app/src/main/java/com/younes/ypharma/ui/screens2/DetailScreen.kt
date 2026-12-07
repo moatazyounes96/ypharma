@@ -373,6 +373,9 @@ fun DetailScreen(
     onToggleSaved: () -> Unit = {},
     onRemindMe: (List<Long>?, String) -> Unit = { _, _ -> },
     onAlternatives: () -> Unit = {},
+    // The interactions tile opens the existing interactions screen with this product already added,
+    // through the same productInteractions(productId) lookup the manual checker uses.
+    onInteractions: (Long, String) -> Unit = { _, _ -> },
     onDose: () -> Unit = {},
     onOpenItem: (Long) -> Unit = {}
 ) {
@@ -622,7 +625,23 @@ fun DetailScreen(
                             Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, Color.White))
                         }
                     }
-                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // How many pairs the dataset records for this product, for the fourth tile.
+                    // null until the lookup answers, and null again when the answer is "no record" or
+                    // the lookup failed: a 0 on the tile would read as reassurance, and this screen
+                    // never lets a missing record look like safety. The tile opens either way and the
+                    // interactions screen states which of the three cases applies.
+                    var interactionPairs by remember(rowNo) { mutableStateOf<Int?>(null) }
+                    LaunchedEffect(rowNo, p.category) {
+                        val lookupHere = DetailPreviewOverride == null && (
+                            p.category.equals("drugs", true) || p.category.equals("drug", true) ||
+                                p.category.equals("biological", true))
+                        interactionPairs = if (!lookupHere) null else
+                            when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo)) {
+                                is com.younes.ypharma.data.InteractionsLookup.Loaded -> r.data.pairs.size.takeIf { it > 0 }
+                                else -> null
+                            }
+                    }
+                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
                             Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
@@ -641,14 +660,17 @@ fun DetailScreen(
                             Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
                                 if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                                 when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
-                            Tile(YpIcons.DoseClock, if (ar) "ذكّرني" else "Remind me", if (ar) "ضبط تذكير" else "Set reminder", DC.Muted) { onRemindMe(p.ingredientIds, p.tradeNameEn) }
+                            Tile(YpIcons.DoseClock, if (ar) "ذكّرني" else "Remind me", if (ar) "ضبط تذكير" else "Set reminder", DC.Muted) { onRemindMe(p.ingredientIds, p.tradeNameEn) },
+                            Tile(YpIcons.Interactions, if (ar) "التداخلات" else "Interactions",
+                                interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" }
+                                    ?: (if (ar) "عرض" else "View"), DC.Muted) { onInteractions(rowNo, p.tradeNameEn) }
                         ).forEach { t ->
                             Column(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
                                 .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = t.act),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
                                 IconTile(t.ic, 34.dp, 11.dp, DC.MintTint, DC.MintDark, 19.dp)
-                                Text(t.label, style = st(13f, FontWeight.SemiBold, DC.Ink), maxLines = 1)
-                                Text(t.sub, style = st(12f, FontWeight.Bold, t.subColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.label, style = st(11.5f, FontWeight.SemiBold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.sub, style = st(11f, FontWeight.Bold, t.subColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
