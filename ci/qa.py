@@ -355,6 +355,85 @@ def _full_alternatives():
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _pick_in_list(q, want, min_y=300):
+    """Type q into the screen's own search box and tap the result row whose text matches want."""
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not fld:
+        return None
+    tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow(q); time.sleep(4)
+    ns = dump()
+    row = next((x for x in ns if re.search(want, x['text'] or '', re.I) and x['b'][1] > min_y), None)
+    if not row:
+        return None
+    tapxy(row['cx'], row['cy'], wait=5)
+    return dump()
+
+
+def _open_tool_named(pat):
+    _ensure_home(); time.sleep(1); scroll_to_top(3)
+    if not tap_scroll(pat, wait=4, tries=5):
+        return False
+    time.sleep(3)
+    return True
+
+
+def _full_dose_calc():
+    """The calculator reads reviewed rules instead of a placeholder. Four states, real products:
+    Metrozole on the paracetamol rule, NOFLU refused as a three-ingredient combination with no
+    number, and Polvomidine with no reviewed rule at all."""
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        _v('dose_banner', False, 'dose tool not found'); return
+    ns = step('f50_dose_open')
+    t = ' | '.join(texts(ns))
+    _v('dose_banner', bool(re.search(r'pending clinical review|تحت المراجعة|approved|معتمد', t)))
+    ns = _pick_in_list('Metrozole', r'Metrozole')
+    if ns is None:
+        _v('dose_rule', False, 'Metrozole not found in the calculator search'); return
+    t = ' | '.join(texts(ns))
+    nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+    _v('dose_rule', len(nums) >= 1, '%d dose numbers' % len(nums))
+    # NOFLU: three active ingredients, so the reviewed single-ingredient rule must not be applied.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('NOFLU', r'NOFLU')
+    ns = step('f51_dose_combo') if ns is None else ns
+    t = ' | '.join(texts(ns))
+    combo = bool(re.search(r'more than one active ingredient|أكثر من مادة فعالة', t))
+    nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+    _v('dose_combo_refused', combo and len(nums) == 0, 'combo=%s numbers=%d' % (combo, len(nums)))
+    # Polvomidine: no reviewed rule at all.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Polvomidine', r'Polvomidine')
+    ns = step('f52_dose_norule') if ns is None else ns
+    t = ' | '.join(texts(ns))
+    _v('dose_no_rule', bool(re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t)))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
+def _full_interactions():
+    """Three leaflet states, each with a real product: Cetal has leaflet text, Metrozole's leaflet
+    has no interactions section, Polvomidine is not in the leaflet dataset at all."""
+    for tag, q, want, key, pat in (
+        ('f53_int_text', 'Cetal', r'^Cetal', 'interactions_text',
+         r'Official leaflet text|نص النشرة الرسمية'),
+        ('f54_int_nosection', 'Metrozole', r'Metrozole', 'interactions_nosection',
+         r'no interactions section|لا تحتوي على قسم للتداخلات'),
+        ('f55_int_notcovered', 'Polvomidine', r'Polvomidine', 'interactions_notcovered',
+         r'not in the leaflet dataset|غير مشمول في بيانات النشرات'),
+    ):
+        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+            _v(key, False, 'interactions tool not found'); continue
+        ns = _pick_in_list(q, want, min_y=250)
+        ns = step(tag) if ns is None else ns
+        t = ' | '.join(texts(ns))
+        ok = bool(re.search(pat, t))
+        if key == 'interactions_text' and ok:
+            ok = bool(re.search(r'warfarin|paracetamol', t, re.I))
+        _v(key, ok)
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -367,6 +446,7 @@ def suite_full159():
                      ('talk', _full_talk), ('notifications', _full_notifications),
                      ('settings', _full_settings), ('saved', _full_saved),
                      ('alternatives', _full_alternatives),
+                     ('dose_calc', _full_dose_calc), ('interactions', _full_interactions),
                      ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
