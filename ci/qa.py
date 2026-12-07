@@ -1059,7 +1059,7 @@ import atexit as _atexit_full
 _atexit_full.register(_full159_main)
 # FULL159_MARKER
 
-def _tile_node(pat, ymin=800, ymax=1900):
+def _tile_node(pat, ymin=300, ymax=1950):
     for x in dump():
         t = (x['text'] or '') + ' ' + (x['desc'] or '')
         if re.search(pat, t) and ymin < x['cy'] < ymax:
@@ -1067,13 +1067,15 @@ def _tile_node(pat, ymin=800, ymax=1900):
     return None
 
 def _scroll_to_tile():
-    """Bring the four-tile row into view. The row sits between the price block and the leaflet, so
-    it needs a few short swipes; the bottom bar's own Interactions tab is excluded by y."""
-    for _ in range(9):
+    """Bring the four-tile row into view. The row sits just under the price block, so start from
+    the top of the page and step down in small swipes, checking before each one: the first version
+    scrolled nine times without finding it and ran the row off the top of the screen."""
+    scroll_to_top(3)
+    for _ in range(12):
         n = _tile_node(r'^(Interactions|التداخلات)$')
         if n:
             return n
-        swipe_up(0.35); time.sleep(1)
+        swipe_up(0.25); time.sleep(1)
     return None
 
 def _open_product_for_tile(q, tag):
@@ -1097,9 +1099,11 @@ def suite_interactions_entry():
         _ensure_english()
         if not _open_product_for_tile(q, 'f_ie_search'):
             _v(key, False, 'could not open %s' % q); continue
+        time.sleep(3)
+        step(shot + '_open')
         node = _scroll_to_tile()
         if not node:
-            _v(key, False, 'the interactions tile was not on the page'); continue
+            _v(key, False, 'the interactions tile was not on the page: ' + ' | '.join(texts(dump()))[:300]); continue
         step(shot)
         tapxy(node['cx'], node['cy'], wait=6)
         ns = step(tag)
@@ -1111,6 +1115,8 @@ def suite_interactions_entry():
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_arabic()
     if _open_product_for_tile('Haemocomplex', 'f_ie_search_ar'):
+        time.sleep(3)
+        step('f_ie_detail_ar_open')
         node = _scroll_to_tile()
         if node:
             step('f_ie_detail_ar_4351')
