@@ -296,6 +296,37 @@ def _cf_texts(tag, shots=2):
             swipe_up(0.35); time.sleep(1)
     return out
 
+def _int_add(q, want=None):
+    """Add one medicine on the interactions screen and prove it was added.
+
+    The screen keeps its own selected list (InteractionsScreen: `selected`), and a tap that lands
+    on the field instead of the row adds nothing while the card keeps reading "No medicines added
+    yet". Run 47828471192 asserted four products against that empty state and called them all
+    failures. The empty state has to be gone before anything is asserted."""
+    want = want or q
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not fld:
+        return None
+    tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow(q); time.sleep(4)
+    for _ in range(3):
+        ns = dump()
+        rows = [x for x in ns
+                if re.search(want, x['text'] or '', re.I)
+                and 'EditText' not in x['cls']
+                and 250 < x['b'][1] < 1900]
+        if rows:
+            row = sorted(rows, key=lambda z: z['b'][1])[0]
+            tapxy(row['cx'], row['cy'], wait=5)
+        after = dump()
+        at = ' | '.join(texts(after))
+        if not re.search(r'No medicines added yet|لم تُضف أدوية بعد', at):
+            return after
+        log('  [int] the medicine was not added, retrying the row tap')
+        time.sleep(2)
+    return None
+
 def _full_interactions_v2():
     """The interactions screen against the DailyMed pair dataset. Products are the ones the data side
     verified: 4351 Haemocomplex (14 pairs, 8 of 10 ingredients covered), 56556 Dolcyl M (0 pairs, 2 of
@@ -315,8 +346,8 @@ def _full_interactions_v2():
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$'):
             _v(key, False, 'interactions tool not found'); continue
-        ns = _pick_in_list(q, q.split()[0], min_y=250)
-        ns = step(tag) if ns is None else ns
+        _int_add(q)
+        ns = step(tag)
         t = ' | '.join(texts(ns))
         ok = bool(re.search(pat1, t)) and bool(re.search(pat2, t))
         if pat3:
@@ -329,8 +360,8 @@ def _full_interactions_v2():
     _set_language_arabic()
     if not _open_tool_named(r'^(Interactions|التداخلات)$'):
         _v('int_arabic', False, 'interactions tool not found'); return
-    ns = _pick_in_list('Haemocomplex', 'Haemocomplex', min_y=250)
-    ns = step('f_int_pairs_ar') if ns is None else ns
+    _int_add('Haemocomplex')
+    ns = step('f_int_pairs_ar')
     t = ' | '.join(texts(ns))
     _v('int_arabic', bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0651\u0644\u0629|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0644\u0629', t)),
        'Arabic labels: ' + t[:200])
