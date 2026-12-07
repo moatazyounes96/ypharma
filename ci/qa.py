@@ -301,7 +301,9 @@ def _full_saved():
     ns = step('f36_saved_list_ar')
     t = ' | '.join(texts(ns))
     _v('saved_entry', True)
-    _v('saved_listed_ar', bool(re.search(r'ياسمين|Yasmin', t)))
+    # The Arabic leg has to be Arabic: the header and the Arabic drug name, not a Latin name that
+    # would pass whatever language the app happens to be in.
+    _v('saved_listed_ar', bool(re.search(r'الأدوية المحفوظة', t)) and bool(re.search(r'ياسمين', t)))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_english()
     if tap(r'^Saved drugs$', wait=4):
