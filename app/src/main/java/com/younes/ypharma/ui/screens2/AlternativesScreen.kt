@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.ui.components.*
@@ -61,7 +62,7 @@ fun AlternativesScreen(
         val p = picked ?: return@LaunchedEffect
         peersLoading = true; peersLoaded = false
         peers = CloudCatalogRepository.fetchSameIngredient(
-            CloudCatalogRepository.PackageDetail(
+            PackageDetail(
                 category = p.category,
                 rowNo = p.rowNo,
                 tradeNameEn = p.tradeNameEn,

@@ -3,3 +3,4 @@ local.properties
 *.base64
 build/
 .gradle/
+ci/__pycache__/

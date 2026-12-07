@@ -321,6 +321,40 @@ def _full_offline():
     t2 = ' | '.join(texts(ns))
     _v('online_recovery', bool(re.search(r'Panadol', t2, re.I)))
 
+def _full_alternatives():
+    """The alternatives screen is data now, not artwork: pick a drug and it lists the products on the
+    same active ingredient with their own strengths. Arabic first (the app is Arabic here), then English."""
+    for lang, tag in (('ar', 'f40_alt_ar'), ('en', 'f41_alt_en')):
+        if lang == 'en':
+            _set_language_english()
+        _ensure_home(); time.sleep(1); scroll_to_top(3)
+        if not tap_scroll(r'^(Alternatives|البدائل)$', wait=4, tries=5):
+            _v('alt_open_' + lang, False, 'alternatives tool not found'); continue
+        time.sleep(2)
+        _v('alt_open_' + lang, True)
+        ns = dump()
+        fld = next((x for x in ns if 'EditText' in x['cls']), None)
+        if not fld:
+            _v('alt_hits_' + lang, False, 'no search field on the alternatives screen'); continue
+        tapxy(fld['cx'], fld['cy'], wait=1)
+        clear_all(); typ_slow('Panadol'); time.sleep(4)
+        ns = step(tag + '_hits')
+        t = ' | '.join(texts(ns))
+        _v('alt_hits_' + lang, bool(re.search(r'Panadol', t, re.I)))
+        row = next((x for x in ns if re.search(r'Panadol', x['text'] or '') and x['b'][1] > 450), None)
+        if not row:
+            _v('alt_peers_' + lang, False, 'no result row to open'); continue
+        tapxy(row['cx'], row['cy'], wait=6)
+        ns2 = step(tag + '_peers')
+        t2 = ' | '.join(texts(ns2))
+        same_head = bool(re.search(r'Same active ingredient|نفس المادة الفعالة', t2))
+        strengths = [x for x in ns2 if re.search(r'\d+(\.\d+)?\s*(mg|ml|mcg|IU|%)', x['text'] or '', re.I)]
+        _v('alt_peers_' + lang, same_head and len(strengths) >= 1,
+           'header=%s strengths=%d' % (same_head, len(strengths)))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -332,6 +366,7 @@ def suite_full159():
                      ('categories', _full_categories), ('signed_in', _full_signed_in),
                      ('talk', _full_talk), ('notifications', _full_notifications),
                      ('settings', _full_settings), ('saved', _full_saved),
+                     ('alternatives', _full_alternatives),
                      ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
