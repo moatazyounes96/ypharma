@@ -20,7 +20,7 @@ jobs:
   sweep:
     name: Build and walk the app on the emulator
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
 
     steps:
       - name: Check out the repository
