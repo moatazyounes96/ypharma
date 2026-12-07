@@ -42,6 +42,14 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 | trendy | trendol Süperlig football league mark | wrong company |
 | ki | Kyiv city logo (КИЇВ) | wrong company |
 | bpl bio products lab. u.k | City of Boston seal | wrong company |
+| sphinx | SPHINX AND THE CURSED MUMMY film mark | wrong company |
+| k&m | K&M COMPUTER mark | wrong company |
+| alfa | Alfa Romeo badge | wrong company |
+| sejo | Sejong University mark | wrong company |
+| organic | Organic Letters journal mark | wrong company |
+| elba | eBay logo | wrong company |
+| ibm | IBM logo | wrong company |
+| healthy care | carries the LanoCare mark that belongs to the sanocare key | wrong company |
 | rexol usa | a few pixels, illegible | unreadable |
 | epg | mark shrunk into a 256x26 strip | unreadable |
 | vortex | 256x16 hairline wordmark | unreadable |
@@ -101,7 +109,7 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 
 ## Not yet inspected
 
-The remaining ~228 distinct images outside the passes above, and the 37 bundled logos in the
+No hosted image is left uninspected: all 464 distinct images were looked at. The 37 bundled logos inside the app are a separate app change and were not touched., and the 37 bundled logos in the
 app itself (a separate app change, not touched).
 
 
@@ -201,3 +209,248 @@ listed both here and in the defect table above.
 | herbaland naturals | c552712931 | mark matches the key |
 | high performance | 0f179c81ca | mark matches the key |
 | floxia international sarl | 53e3d9513c | mark matches the key |
+
+
+## Fourth visual batch, 40 more distinct images
+
+Drawn at random (seed 17). All 40 match their key.
+
+| name_key | image hash (first 10) | conclusion |
+| --- | --- | --- |
+| p&c labs | 6ab10029fa | mark matches the key |
+| eisai europe | 7db742dc7e | mark matches the key |
+| f. hoffmann-la roche | 504a27838c | mark matches the key |
+| premier international | fcac18c9cb | mark matches the key |
+| pharmacure | 3cf646bd15 | mark matches the key |
+| weiser | da2451f657 | mark matches the key |
+| norgine | 4746df163b | mark matches the key |
+| advocure bio | a705b00c33 | mark matches the key |
+| copad egypt for trade and | dd3f94799b | mark matches the key |
+| advance | ca1faced7a | mark matches the key |
+| medico | 8fe35dffcb | mark matches the key |
+| medinza pharm | b034128f44 | mark matches the key |
+| derma planet | 336503008e | mark matches the key |
+| sato | 0493e89b76 | mark matches the key |
+| pharma mart | 382b8a5901 | mark matches the key |
+| pdrtc | 1d06861344 | mark matches the key |
+| sun pharm | 1fc6eed5d5 | mark matches the key |
+| tabuk pharmaceutical manufacturing | defc559870 | mark matches the key |
+| next | 9ad7447189 | mark matches the key |
+| el nasr | e366b6bc5e | mark matches the key |
+| dubai | ff2d2da2fe | mark matches the key |
+| biocapital | 45896cf25c | mark matches the key |
+| cosmo pack | 536e8bf35a | mark matches the key |
+| korea united | 2bcc5bef1d | mark matches the key |
+| organix | ddcfa34363 | mark matches the key |
+| vamira | 104db41306 | mark matches the key |
+| boehringer ingelheim | 3ae53301a2 | mark matches the key |
+| apipharma | 685195304e | mark matches the key |
+| sanotact | 785f7b8281 | mark matches the key |
+| atm | 123bc94432 | mark matches the key |
+| panax | f6e5a2fa25 | mark matches the key |
+| royal link | a4f85d447d | mark matches the key |
+| acrostone | 7755ed0d9c | mark matches the key |
+| med care | 996870dae7 | mark matches the key |
+| badr | f6d6350ff6 | mark matches the key |
+| globe international | f5a6bd414f | mark matches the key |
+| koria green cross | 32c27aaa2c | mark matches the key |
+| hoechst | a3545b9158 | mark matches the key |
+| innovec | f706e86bcf | mark matches the key |
+| egyptian pharmex | 6c46072929 | mark matches the key |
+
+
+## Final sweep, the remaining 188 distinct images
+
+The rest of the hosted set, inspected in five sheets. Seven more wrong-company marks turned up, plus one
+note. Everything else matches its key.
+
+| name_key | image hash (first 10) | conclusion |
+| --- | --- | --- |
+| rotabiogen | 6a824f11f6 | mark matches the key |
+| lg life science ltd -korea | 97862ac15c | mark matches the key |
+| cipla | 9a54e11825 | mark matches the key |
+| sphinx | 60e56a9062 | wrong company - the image is the SPHINX AND THE CURSED MUMMY film mark |
+| zeta | 629ea9b312 | mark matches the key |
+| k&m | 525c5a31ca | wrong company - the image is K&M COMPUTER |
+| international drug industries | c4f2e19b25 | mark matches the key |
+| riva | 92c8639f61 | mark matches the key |
+| biophar | e1f7fa3337 | mark matches the key |
+| otsuka al obour | 510108ec9c | mark matches the key |
+| eimc | 24507cd8c0 | mark matches the key |
+| jedco | 592f05119a | mark matches the key |
+| natrol | cee304e560 | mark matches the key |
+| pharma dream | 6badfe84cf | mark matches the key |
+| hope | afb4dbb2b8 | mark matches the key |
+| tabuk medical | d9051c1a13 | mark matches the key |
+| rilastil laboratori milano | 38143af0c8 | mark matches the key |
+| pharma zone | ea1622d347 | mark matches the key |
+| sfn | cf5c16ed67 | mark matches the key |
+| marnys | 5b467788fe | mark matches the key |
+| pioneer | 513a22b326 | mark matches the key |
+| fresenius kabi | bc94020777 | mark matches the key |
+| omega pharmaceutical and | 686fc606cf | mark matches the key |
+| cipla ltd. - india | 64b81e203b | mark matches the key |
+| takeda pharma | dbe4ddf3bf | mark matches the key |
+| technocure | d2c83a2b81 | mark matches the key |
+| hochster | e145a7aa99 | mark matches the key |
+| reckitt benckiser healthcare | a2081d169b | mark matches the key |
+| biopharm | be2986c253 | mark matches the key |
+| bayer | c734d61183 | mark matches the key |
+| talent pharma group | f9f99f26e2 | mark matches the key |
+| gedeon richter | 7ad5db9bc2 | mark matches the key |
+| alfa | 07cfdcabc7 | wrong company - the image is the Alfa Romeo badge |
+| maddox | 5f70905e76 | mark matches the key |
+| guerbet | 13dc61f841 | mark matches the key |
+| sejo | d17706a214 | wrong company - the image is Sejong University |
+| utopia | 630377c083 | mark matches the key |
+| ego pharmaceuticals pty | 3bf05fd903 | mark matches the key |
+| duomed | 79f6337e53 | mark matches the key |
+| p.medex | 73fd1166ff | mark matches the key |
+| servier egypt | b3ba673bd9 | mark matches the key |
+| hygint | 1352043ac2 | mark matches the key |
+| mylan s.a.s-france | 0aea1dfedd | mark matches the key |
+| dbk | 40969c01fe | mark matches the key |
+| sunny pharmaceutical | 59a62adf39 | mark matches the key |
+| egypharma | be4771c068 | mark matches the key |
+| mira international | 075e61c65e | mark matches the key |
+| october pharma | 1a14fb4d5a | mark matches the key |
+| sovalue | a552cc12d6 | mark matches the key |
+| memphis | 79647781dc | mark matches the key |
+| svr laboratoire dermatologique | 4cc0df7a20 | mark matches the key |
+| salus | 4d2f1c2184 | mark matches the key |
+| grünenthal | 1b19521c83 | mark matches the key |
+| nerhadou international | 8b02bb6230 | mark matches the key |
+| hetero labs | 2ef38dae91 | mark matches the key |
+| xeedia | 9c6f5e01de | mark matches the key |
+| msd merck sharp & dohme | a0cf9fedab | mark matches the key |
+| abbott | 17829bfbeb | mark matches the key |
+| merck sharp & dohme | 3f45f430bc | mark matches the key |
+| alphabet | 76b7f36888 | mark matches the key |
+| bme | d605393944 | mark matches the key |
+| try me | 418eb134f4 | mark matches the key |
+| avantic | 714866858c | mark matches the key |
+| new chapter | b6d75bb16f | mark matches the key |
+| wadi el neel benta | 81ef88a99e | mark matches the key |
+| acm | 5d44ef0734 | mark matches the key |
+| laboratoire dermatologique | 4691db338c | mark matches the key |
+| ugp pharma | 398c5fde13 | mark matches the key |
+| ecc | f3559ea207 | mark matches the key |
+| organics | c82d7537cb | mark matches the key |
+| phoenix marketing group | a1906bff1b | mark matches the key |
+| organic | e731e33b03 | wrong company - the image is the Organic Letters journal mark |
+| global advanced pharmaceuticals | c16d5dd8f7 | mark matches the key |
+| pfizer | 91a5831830 | mark matches the key |
+| pharmacon | 6997fc1b87 | mark matches the key |
+| wyeth pharmaceuticals | 734042fb34 | mark matches the key |
+| bioriginal international group | ed0a94982c | mark matches the key |
+| gypto | 5e1995f85b | mark matches the key |
+| eli lilly and | d801001c01 | mark matches the key |
+| tabuk trading | 6244d2b679 | mark matches the key |
+| servier | e65d8b2459 | mark matches the key |
+| alza corporation-usa | 2061cd8038 | mark matches the key |
+| unitrade | 916fd855b7 | mark matches the key |
+| amoun | 982003bce3 | mark matches the key |
+| zad | 927205ff4b | mark matches the key |
+| marketova pharma health care | d315335b86 | mark matches the key |
+| accord healthcare | 7239f5209e | mark matches the key |
+| majestic biopharma | a4fae77a00 | mark matches the key |
+| cid | 6dfaf23afe | mark matches the key |
+| biofactor | d258f14fdb | mark matches the key |
+| acdima international trading | 8b596a4300 | mark matches the key |
+| vitalogy | 6f4c682481 | mark matches the key |
+| gama pharm | d6c6ca28aa | mark matches the key |
+| safe | 2cb64841a4 | mark matches the key |
+| al rowad pharmaceutical industrial | 74a1f3906d | mark matches the key |
+| csl behering-gmbh -germany | 770362aa25 | mark matches the key |
+| geopharma | b2bf8a1056 | mark matches the key |
+| rpg life science limited- india | f17dfeb347 | mark matches the key |
+| brother | bcdc307943 | mark matches the key |
+| aniva international | e00c74b3db | mark matches the key |
+| janssen | 58ece2a9b5 | mark matches the key |
+| mepaco | 6a02a5f548 | mark matches the key |
+| beesline | db67f63abc | mark matches the key |
+| paxal | 68fd896964 | mark matches the key |
+| egyptian pharmaceutical trading | 80ceb9a1ed | mark matches the key |
+| chemedica | f2af72b962 | mark matches the key |
+| hepta | ecfb04a48e | mark matches the key |
+| novo nordisk | ca401432f3 | mark matches the key |
+| mundipharma | d048750f79 | mark matches the key |
+| max muscle elite | 11c9b681eb | note - a supplement retail chain mark, not a manufacturer |
+| aspin | ea0fd675f8 | mark matches the key |
+| multipharma | df8fb1466c | mark matches the key |
+| kempetro | 0c84fddd38 | mark matches the key |
+| pharma net | 1cd9c32b5b | mark matches the key |
+| bendalis | 1a8200b790 | mark matches the key |
+| vichy laboratories | f867b65d9c | mark matches the key |
+| treat international | 25bde18f85 | mark matches the key |
+| pharmacare premium | 6aac542b8a | mark matches the key |
+| geoxil | ead1690d49 | mark matches the key |
+| multi-insight | 7af111da69 | mark matches the key |
+| sedico | fbe74a9615 | mark matches the key |
+| egyphar | 2eab0c11bf | mark matches the key |
+| ibn sina | a1402f8c5c | mark matches the key |
+| eba | 0428b5c56c | mark matches the key |
+| optimum nutrition | 56e55bfb8f | mark matches the key |
+| el-dawlia | afa5ac6056 | mark matches the key |
+| apex pharma | 496fd1fe63 | mark matches the key |
+| liptis | 7c16aa5ed4 | mark matches the key |
+| inspire | 9ce5804cf9 | mark matches the key |
+| inspire pharmaceutical company ipc | 8f487fe500 | mark matches the key |
+| ugc | 3af780a626 | mark matches the key |
+| nutrisynth for trade and distribution | e109736273 | mark matches the key |
+| biovera | 3f985cc15a | mark matches the key |
+| sabaa international | 6c8df82664 | mark matches the key |
+| celgene corporation | 036271e1e8 | mark matches the key |
+| ferrer internacional | d565af2b51 | mark matches the key |
+| phytomed | d66e979c8c | mark matches the key |
+| laboratoires expanscience-france | 3d6111982f | mark matches the key |
+| protu | 161b383266 | mark matches the key |
+| sanofi aventis | 2e25f668b7 | mark matches the key |
+| el obour modern | 73a0c797d5 | mark matches the key |
+| egyptian dutch | 09ab8ebd39 | mark matches the key |
+| opella healthcare | 8285fc9e95 | mark matches the key |
+| pfizer holding france | 8f10e681cd | mark matches the key |
+| el-nile | 939abbaf29 | mark matches the key |
+| parishia | 895ba2673f | mark matches the key |
+| top pharm | 65926c81a3 | mark matches the key |
+| sigma | f2e2cee0bf | mark matches the key |
+| la roche-posay | 5628788ead | mark matches the key |
+| international drug agency | 8a43c888b9 | mark matches the key |
+| spimaco | d1f7fdec91 | mark matches the key |
+| shefaa egypt | 6ad86e03ae | mark matches the key |
+| ssk | 9c44fb3fc0 | mark matches the key |
+| melano | 9358001316 | mark matches the key |
+| genesis | fd616dcae6 | mark matches the key |
+| el eman | d511b1677b | mark matches the key |
+| menarini - von heyden | ddac841f9c | mark matches the key |
+| sano | 6aa3fa184f | mark matches the key |
+| allergan | a8b46b78e2 | mark matches the key |
+| gsk | c32d3002bb | mark matches the key |
+| aspin pharma ceutical | 2871126acc | mark matches the key |
+| villa borghini s.r.l | 05ac16d973 | mark matches the key |
+| nuxe laboratory | 91a17d3ee7 | mark matches the key |
+| soficopharm | d24723f1eb | mark matches the key |
+| pharmazad | 738931f325 | mark matches the key |
+| advocure | a1d877139a | mark matches the key |
+| now foods | 4e5388ddd7 | mark matches the key |
+| pharma solutions | c96bb45cc2 | mark matches the key |
+| the nile | 6b12bda2c5 | mark matches the key |
+| boston health | edf8823108 | mark matches the key |
+| akhnaton trading and distribution | b7639e5c65 | mark matches the key |
+| orchidia | 10977487e6 | mark matches the key |
+| skiva | 30d86fb3cd | mark matches the key |
+| gennecs | 23174f1059 | mark matches the key |
+| acino | d7412c1633 | mark matches the key |
+| onco pharm | f09590a147 | mark matches the key |
+| ibm | 4b0b001102 | wrong company - the image is the IBM logo |
+| eli lilly | bd38ff5724 | mark matches the key |
+| cura nova therapeutics | 61f5ee8acc | mark matches the key |
+| medic science | cff43fbb53 | mark matches the key |
+| prime | 2223004c74 | mark matches the key |
+| merck | 847a0a0153 | mark matches the key |
+| nutravia | bc029d825f | mark matches the key |
+| kairos | 8ea9969477 | mark matches the key |
+| sanocare | fc3c355eac | mark matches the key |
+| actavis | ede6a65c89 | mark matches the key |
+| biomed | fc615fb5a1 | mark matches the key |
+| ivatherm srl | 62fffdc73c | mark matches the key |
