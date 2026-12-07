@@ -81,10 +81,15 @@ fun SavedScreen(
                                         .copy(fontWeight = FontWeight.W700),
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start
                                 )
-                                if (hit.subtitle.isNotBlank()) {
+                                // A saved row's subtitle from a search hit is just the category ("drugs"),
+                                // which says nothing the list does not already show.
+                                val sub = hit.subtitle.takeIf {
+                                    it.isNotBlank() && it.lowercase() !in setOf("drugs", "drug", "cosmetics", "biocides", "biological")
+                                }
+                                if (sub != null) {
                                     Spacer(Modifier.height(YpSpace.S4))
                                     Text(
-                                        hit.subtitle,
+                                        sub,
                                         style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary)
                                             .copy(color = YpColor.TextMuted),
                                         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start

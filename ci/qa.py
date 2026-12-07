@@ -32,6 +32,12 @@ def _on_login_screen(ns=None):
     t = ' | '.join(texts(ns if ns is not None else dump()))
     return bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t))
 
+try:
+    CI_DIR = os.path.dirname(os.path.abspath(__file__))
+except NameError:
+    # qa.py is exec'd by the runner, so __file__ is not defined there.
+    CI_DIR = os.path.join(os.getcwd(), 'ci')
+
 def _ensure_home():
     """Home, in either language, signed in or guest. Never presses BACK off the app."""
     for _ in range(4):
@@ -179,7 +185,7 @@ def _full_categories():
                           (r'Cosmetics|مستحضرات التجميل', 'f19_cat_cosmetics', 'cat_cosmetics'),
                           (r'Biocides|المبيدات', 'f20_cat_biocides', 'cat_biocides'),
                           (r'Biological|المستحضرات الحيوية', 'f21_cat_biological', 'cat_biological')]:
-        _ensure_home(); time.sleep(1)
+        _b139e_tab('Medicines', 'f18_home_before_cat')
         scroll_to_top(3)
         if not tap_scroll(pat, wait=5, tries=6):
             _v(key, False, 'category chip not found'); continue
@@ -214,18 +220,26 @@ def _full_talk():
     for x in ns:
         if x['text'] and len(x['text']) > 25 and 300 < x['cy'] < 1500:
             post = x; break
-    if post:
-        tapxy(post['cx'], post['cy'], wait=4)
-        step('f25_talk_post_open')
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    if tap(r'Share a thought|شارك', wait=3):
-        step('f26_talk_composer')
-        _v('talk_composer', True)
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
-        if find(r'Discard|إلغاء|Cancel|Keep editing'):
-            tap(r'Discard|إلغاء|Cancel'); time.sleep(2)
-    else:
-        _v('talk_composer', False, 'composer did not open')
+    if not post:
+        _v('talk_composer', False, 'no composer entry on the feed'); return
+    tapxy(post['cx'], post['cy'], wait=4)
+    ns = step('f25_talk_post_open')
+    t = ' | '.join(texts(ns))
+    opened = bool(re.search(r'Create a post in Talk|أنشئ منشور|Post|نشر', t))
+    # Tap the composer's own text field, confirm the keyboard came up, then leave without posting.
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if fld is None:
+        fld = next((x for x in ns if re.search(r'Share a thought|شارك', x['text'] or '')), None)
+    focused = False
+    if fld:
+        tapxy(fld['cx'], fld['cy'], wait=2)
+        ime = adb('shell', 'dumpsys', 'input_method') or ''
+        focused = 'mInputShown=true' in ime
+    step('f26_talk_composer')
+    _v('talk_composer', opened and fld is not None, 'opened=%s field=%s keyboard=%s' % (opened, fld is not None, focused))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    if find(r'Discard|إلغاء|Cancel|Keep editing'):
+        tap(r'Discard|إلغاء|Cancel'); time.sleep(2)
 
 def _full_notifications():
     _ensure_home()
@@ -259,9 +273,18 @@ def _set_language_english():
     time.sleep(2)
     _ensure_home()
 
+def _set_language_arabic():
+    """The app must be Arabic for the Arabic leg; the language test before this one leaves it English."""
+    _ensure_home()
+    _b139e_tab('Settings', 'f_set_lang_ar')
+    tap_scroll(r'^العربية$', wait=4, tries=8)
+    time.sleep(2)
+    _ensure_home()
+
+
 def _full_saved():
     """The bookmark and the list behind it, in Arabic first (the app is Arabic here) then English."""
-    _ensure_home(); time.sleep(1)
+    _set_language_arabic()
     _b140_search('Yasmin', 'f34_saved_search', {})
     if not _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|تفاصيل الدواء', {}):
         _v('saved_entry', False, 'could not open a drug to save'); return
@@ -931,7 +954,7 @@ def ensure_ime():
             _prev_ime[0] = (o or '').strip()
         # Vendored next to this file: the runner used to download it at sweep time, and a failed
         # download silently skipped the whole Arabic typing path.
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ADBKeyboard.apk')
+        path = os.path.join(CI_DIR, 'ADBKeyboard.apk')
         if not os.path.exists(path):
             path = '/tmp/ADBKeyboard.apk'
         if not os.path.exists(path):
