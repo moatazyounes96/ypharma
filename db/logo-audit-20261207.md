@@ -97,5 +97,54 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 
 ## Not yet inspected
 
-The remaining ~308 distinct images outside the three passes above, and the 37 bundled logos in the
+The remaining ~268 distinct images outside the passes above, and the 37 bundled logos in the
 app itself (a separate app change, not touched).
+
+
+## Second visual batch, 40 more distinct images
+
+Drawn at random (seed 11) from the 308 images left after the first three passes. 38 match their key;
+two need a name check rather than a removal, both listed in the table below.
+
+| name_key | image hash (first 10) | conclusion |
+| --- | --- | --- |
+| reckitt benckiser | dfceb63308 | mark matches the key |
+| acm dermatological laboratories | 0ad318ffc5 | mark matches the key |
+| pharma dar | f9c862b3bc | mark matches the key |
+| vitabiotics | f5438c10c9 | mark matches the key |
+| tabarak trade | 4f6ea95612 | mark matches the key |
+| al mottahedoon | 554e28c532 | check the company: the image is a J PHARMA mark for a key that means "the united" |
+| corden pharma s.p.a | 783b4595b9 | mark matches the key |
+| f.hoffman la roche | 86776394e3 | mark matches the key |
+| nork | 0a7dbdfddf | mark matches the key |
+| pharma mix | 9dd46bb674 | mark matches the key |
+| sanofi pasteur-france | 8b1f79c3e4 | mark matches the key |
+| meta care | aee430940c | mark matches the key |
+| queen pharm international | 1a483ac9b1 | mark matches the key |
+| biotest pharma germany | bb70a34e8e | mark matches the key |
+| internovo | b6bc029b6b | mark matches the key |
+| leo pharma | 55254abf43 | mark matches the key |
+| pharmed health care | 15f1e58977 | mark matches the key |
+| ipc | 42f7b562f8 | mark matches the key |
+| german red cross | 90f64e2b55 | mark matches the key |
+| holland and barriet | 021b0061dd | mark matches the key |
+| egyptian company of cosmetics | f7699b216c | mark matches the key |
+| heldz | 75bc1c42ae | mark matches the key |
+| hikma | 850ae39108 | mark matches the key |
+| trend pharm | eadf88695e | mark matches the key |
+| grand | 2b3953609a | mark matches the key |
+| healthy care | f9530f5d1d | check the name: Latin wordmark reads LanoCare, the Arabic alias reads سانوكير (SanoCare) |
+| medac | 50e67e403d | mark matches the key |
+| pharma penta agro | c5fa5e1f99 | mark matches the key |
+| elarabi medical | 75591cad67 | mark matches the key |
+| misr | 47d44d10c0 | mark matches the key |
+| pharmena | 023ad0dbba | mark matches the key |
+| ibsa - switzerland | 66c3a3ce57 | mark matches the key |
+| innovaka | c81a88108c | mark matches the key |
+| top pharm incorporation | 78987bbb16 | mark matches the key |
+| penta | 7ce472365a | mark matches the key |
+| ateco | ddfb356a59 | mark matches the key |
+| organopharma | 3affdc8791 | mark matches the key |
+| cardinal | a6728be94a | mark matches the key |
+| dawa | a353d41562 | mark matches the key |
+| chemipharm | 742e1504b1 | mark matches the key |
