@@ -331,6 +331,17 @@ def _int_add(q, want=None):
         if rows:
             row = sorted(rows, key=lambda z: z['b'][1])[0]
             tapxy(row['cx'], row['cy'], wait=5)
+        else:
+            # Arabic mode prints the Arabic trade name, so the Latin query matches no row and the
+            # medicine was never added: run 47849911801's Arabic checker frame was the empty state.
+            # Take the first suggestion under the field instead of giving up.
+            cands = [x for x in ns
+                     if 'EditText' not in x['cls'] and (x['text'] or '').strip()
+                     and fld['cy'] + 30 < x['cy'] < fld['cy'] + 900]
+            if cands:
+                row = sorted(cands, key=lambda z: z['cy'])[0]
+                log('  [int] no text match for %r; tapping the first suggestion %r' % (want, (row['text'] or '')[:40]))
+                tapxy(row['cx'], row['cy'], wait=5)
         after = dump()
         at = ' | '.join(texts(after))
         if not re.search(r'No medicines added yet|لم تُضف أدوية بعد', at):
@@ -1086,12 +1097,23 @@ import atexit as _atexit_full
 _atexit_full.register(_full159_main)
 # FULL159_MARKER
 
-def _tile_node(pat, ymin=300, ymax=1950):
+def _tile_node(pat, ymin=250, ymax=2000):
+    """The interactions tile's label node.
+
+    Compose merges a clickable column's semantics, so the label can arrive as "Interactions" or as
+    "Interactions 14 recorded": match the label at the START of the node's text, never the whole
+    node. Run 47849911801 used an anchored ^...$ pattern, never matched, and swiped past the row
+    down to the ratings card while reporting "the interactions tile was not on the page"."""
+    best = None
     for x in dump():
-        t = (x['text'] or '') + ' ' + (x['desc'] or '')
-        if re.search(pat, t) and ymin < x['cy'] < ymax:
-            return x
-    return None
+        t = ((x['text'] or '') + ' ' + (x['desc'] or '')).strip()
+        if not re.match(pat, t):
+            continue
+        if not (ymin < x['cy'] < ymax):
+            continue
+        if best is None or x['cy'] < best['cy']:
+            best = x
+    return best
 
 def _scroll_to_tile():
     """Bring the four-tile row into view. The row sits just under the price block, so start from
@@ -1102,7 +1124,7 @@ def _scroll_to_tile():
     # short swipes stopped well above it in run 47846638245 and the page was still on the
     # ingredients card.
     for _ in range(30):
-        n = _tile_node(r'^(Interactions|التداخلات)$')
+        n = _tile_node(r'(Interactions|التداخلات)')
         if n:
             return n
         swipe_up(0.3); time.sleep(0.8)
@@ -6259,11 +6281,22 @@ def _b140_open_row(q, tag, header, res, avoid=None):
     ns = dump()
     fld = next((x for x in ns if 'EditText' in x['cls']), None)
     bottom = fld['b'][3] if fld else 0
-    hits = [x for x in ns if (x['text'] or '').strip().lower() == q.strip().lower() and x['b'][1] >= bottom]
+    # The search field itself holds the query, so a plain text match picks the EditText first and
+    # every tap lands back in the field: run 47849911801's Arabic leg found the Arabic card
+    # ("هايموكومبليكس") and still reported "could not open the product in Arabic". Never a field.
+    hits = [x for x in ns if 'EditText' not in x['cls']
+            and (x['text'] or '').strip().lower() == q.strip().lower() and x['b'][1] >= bottom]
     if not hits:
-        hits = [x for x in ns if (x['text'] or '').strip().lower() == q.strip().lower()]
+        hits = [x for x in ns if 'EditText' not in x['cls']
+                and (x['text'] or '').strip().lower() == q.strip().lower()]
     if not hits:
-        hits = [x for x in ns if q.lower() in (x['text'] or '').lower() and x['b'][1] >= bottom]
+        hits = [x for x in ns if 'EditText' not in x['cls']
+                and q.lower() in (x['text'] or '').lower() and x['b'][1] >= bottom]
+    if not hits:
+        # Arabic mode titles the card in Arabic, so the Latin query matches nothing: open the
+        # first product card under the field instead.
+        hits = [x for x in ns if 'EditText' not in x['cls'] and (x['text'] or '').strip()
+                and x['b'][1] >= max(bottom, 300) and x['b'][3] - x['b'][1] > 40]
     if not hits:
         log('  [no row]', tag); res.setdefault('miss', []).append(tag + '_row'); return False
     hits.sort(key=lambda x: (x['b'][2] - x['b'][0]) * (x['b'][3] - x['b'][1]))
