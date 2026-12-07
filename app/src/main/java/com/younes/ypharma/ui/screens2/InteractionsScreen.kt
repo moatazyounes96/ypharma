@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import android.content.Context
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -63,6 +68,22 @@ fun InteractionsScreen(
         )
     }
     var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
+
+    val focus = LocalFocusManager.current
+    val view = LocalView.current
+    val ctx = LocalContext.current
+
+    // Adding a medicine puts the pairs on the screen, and the keyboard would sit over them. The
+    // field gives up focus and the keyboard is dismissed as soon as a medicine is added.
+    fun dismissKeyboard() {
+        focus.clearFocus()
+        (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    // Opened from a product page: the product is already in the list, so the field is not focused
+    // and the keyboard never opens.
+    LaunchedEffect(initialProductId) { if (initialProductId != null) dismissKeyboard() }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -151,6 +172,7 @@ fun InteractionsScreen(
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                             if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
                             query = ""; results = emptyList()
+                            dismissKeyboard()
                         }.padding(vertical = 4.dp)
                     )
                 }
