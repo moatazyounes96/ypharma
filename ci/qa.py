@@ -899,6 +899,63 @@ def _full_interactions():
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _full_availability():
+    """The availability tile has to leave "Not checked yet" once its own update control is tapped.
+    A real price/availability state or a clear error both pass; sitting on "Not checked yet" after
+    the tap is the failure the owner would see."""
+    _ensure_english()
+    if not _b140_open_row('Yasmin', 'f61_avail_before', r'Drug details|تفاصيل الدواء', {}):
+        _v('availability_refresh', False, 'row did not open'); return
+    for _ in range(6):
+        if find(r'Not checked yet|لم يُفحص بعد|Update price|تحديث السعر'):
+            break
+        swipe_up(0.4); time.sleep(1)
+    ns = step('f61_avail_before')
+    before = ' | '.join(texts(ns))
+    unchecked = bool(re.search(r'Not checked yet|لم يُفحص بعد', before))
+    if not tap(r'Update price|تحديث السعر', wait=6):
+        _v('availability_refresh', False, 'the update control was not on the page'); return
+    time.sleep(7)
+    ns = step('f62_avail_after')
+    after = ' | '.join(texts(ns))
+    left = not bool(re.search(r'Not checked yet|لم يُفحص بعد', after))
+    priced = bool(re.search(r'\d+(\.\d+)?\s*(ج\.م|EGP|جنيه)', after))
+    err = bool(re.search(r'(?i)could not|failed|error|تعذر|خطأ|لا يمكن', after))
+    _v('availability_refresh', (not unchecked or left) and (priced or err),
+       'unchecked_before=%s left=%s priced=%s error=%s' % (unchecked, left, priced, err))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+def _full_remind_me():
+    """Remind me opens the plan editor with its dose times, and the saved plan is listed under
+    Reminders. Whether the alarm actually fires is not part of this assertion."""
+    _ensure_english()
+    if not _b140_open_row('Yasmin', 'f63_remind_detail', r'Drug details|تفاصيل الدواء', {}):
+        _v('remind_me', False, 'row did not open'); return
+    for _ in range(7):
+        if find(r'^(Remind me|ذكّرني)$'):
+            break
+        swipe_up(0.4); time.sleep(1)
+    if not tap(r'^(Remind me|ذكّرني)$', wait=5):
+        _v('remind_me', False, 'the Remind me tile was not on the page'); return
+    time.sleep(4)
+    ns = step('f64_remind_editor')
+    t = ' | '.join(texts(ns))
+    if not re.search(r'Dose Times \(HH:mm\)|مواعيد الجرعات|Save Plan|حفظ الخطة', t):
+        _v('remind_me', False, 'the plan editor did not open'); return
+    log('  remind editor open with its dose-time controls')
+    for _ in range(4):
+        if find(r'^(Save Plan|حفظ الخطة)$'):
+            break
+        swipe_up(0.5); time.sleep(1)
+    if not tap(r'^(Save Plan|حفظ الخطة)$', wait=5):
+        _v('remind_me', False, 'the save control was not in the editor'); return
+    time.sleep(5)
+    _tap_tab('Reminders'); time.sleep(4)
+    ns = step('f65_remind_listed')
+    t = ' | '.join(texts(ns))
+    _v('remind_me', bool(re.search(r'Yasmin', t)), 'listed=%s' % bool(re.search(r'Yasmin', t)))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -917,6 +974,8 @@ def suite_full159():
                      ('logo_tile', _full_logo_tile),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
+                     ('availability', _full_availability),
+                     ('remind_me', _full_remind_me),
                      ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
