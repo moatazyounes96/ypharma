@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.CloudCatalogRepository
-import com.younes.ypharma.data.LabelInteraction
+import com.younes.ypharma.data.InteractionPair
+import com.younes.ypharma.data.InteractionsLookup
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.ui.components.*
@@ -32,10 +33,15 @@ import kotlinx.coroutines.delay
 /**
  * Interactions screen.
  *
- * It does not invent pair results. For each medicine the user adds, it shows what that product's
- * own official leaflet says about interactions, and it keeps three outcomes visibly different:
- * the label has text, the label has no interactions section, and the product is not in the leaflet
- * dataset at all. A missing record is never shown as reassurance.
+ * The pair data comes from the DailyMed-derived dataset (Zenodo v4, CC BY 4.0) through the
+ * read-only wrapper public.product_interactions_for. Three outcomes stay visibly different:
+ * a recorded pair with its severity, mechanism and label citation; the dataset covers the
+ * ingredients but has no pair record for them; and none of the product's ingredients is in the
+ * dataset at all. A missing record is never shown as reassurance, and a blank management field
+ * is shown as "no action stated in the label", never as advice.
+ *
+ * The label sentences are quoted in English, which is how the source carries them; the UI labels
+ * follow the screen language.
  */
 @Composable
 fun InteractionsScreen(
@@ -46,7 +52,7 @@ fun InteractionsScreen(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var selected by remember { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
-    var states by remember { mutableStateOf<Map<Long, LabelInteraction>>(emptyMap()) }
+    var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
 
     LaunchedEffect(query) {
         val q = query.trim()
@@ -61,8 +67,7 @@ fun InteractionsScreen(
     LaunchedEffect(selected) {
         selected.forEach { (id, _) ->
             if (!states.containsKey(id)) {
-                val s = ClinicalReference.labelInteractions(id, arabic)
-                states = states + (id to s)
+                states = states + (id to ClinicalReference.productInteractions(id))
             }
         }
     }
@@ -80,8 +85,8 @@ fun InteractionsScreen(
                     )
                     Spacer(Modifier.height(YpSpace.S2))
                     Text(
-                        text = if (arabic) "نص التداخلات من نشرة كل مستحضر"
-                        else "Interactions text from each product's own leaflet",
+                        text = if (arabic) "ما تسجله النشرات الرسمية لكل مستحضر"
+                        else "What the official labels record for each product",
                         style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                         else YpType.Body.copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                     )
@@ -96,8 +101,8 @@ fun InteractionsScreen(
         ) {
             Card {
                 Text(
-                    if (arabic) "هذه الشاشة لا تحسب تداخلًا بين دوائين آليًا. تعرض ما تقوله النشرة الرسمية لكل مستحضر عن التداخلات، ولا تعني عدم وجود نص أن الدواء آمن مع غيره."
-                    else "This screen does not compute pair interactions. It shows what each product's official leaflet says about interactions; an absent section does not mean the medicine is safe to combine.",
+                    if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية، وغياب السجل لا يعني أن الدواءين آمنان معًا."
+                    else "This screen does not compute interactions. It shows what the official labels record; a missing record does not mean two medicines are safe together.",
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )
@@ -169,37 +174,50 @@ fun InteractionsScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted))
 
-                        is LabelInteraction.Text -> {
-                            Text(
-                                if (arabic) "نص النشرة الرسمية" else "Official leaflet text",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(s.text,
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 13.sp)
-                                else YpType.Body.copy(fontSize = 13.sp))
-                        }
-
-                        is LabelInteraction.NoSection -> Text(
-                            if (arabic) "نشرة هذا المستحضر في قاعدة البيانات لا تحتوي على قسم للتداخلات. هذا نقص في البيانات، وليس تأكيدًا لعدم وجود تداخل."
-                            else "This product's leaflet in the dataset has no interactions section. That is a gap in the data, not a confirmation that no interaction exists.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
-                        )
-
-                        is LabelInteraction.NotCovered -> Text(
-                            if (arabic) "هذا المستحضر غير مشمول في بيانات النشرات، فلا توجد معلومات تداخلات له."
-                            else "This product is not in the leaflet dataset, so no interaction information exists for it.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
-                        )
-
-                        is LabelInteraction.Failed -> Text(
-                            if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",
+                        is InteractionsLookup.Failed -> Text(
+                            if (arabic) "تعذر تحميل بيانات التداخلات: ${s.message}"
+                            else "Interaction data could not be loaded: ${s.message}",
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
                         )
+
+                        is InteractionsLookup.Loaded -> {
+                            val d = s.data
+                            when {
+                                d.pairs.isNotEmpty() -> {
+                                    Text(
+                                        if (arabic) "تداخلات مسجّلة في النشرة (${d.pairs.size})"
+                                        else "Interactions recorded in the label (${d.pairs.size})",
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                                    )
+                                    d.pairs.forEach { p -> PairBlock(p, arabic) }
+                                }
+
+                                d.inDataset -> Text(
+                                    if (arabic) "قاعدة البيانات تغطي ${d.coveredCount} من ${d.ingredientCount} مادة فعالة في هذا المستحضر، ولا تحتوي على سجل تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                    else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} active ingredients and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety.",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+
+                                else -> Text(
+                                    if (arabic) "لا توجد أي مادة فعالة من هذا المستحضر في قاعدة بيانات التداخلات، فلا يوجد ما يُعرض له. هذا عدم شمول، وليس نتيجة."
+                                    else "None of this product's active ingredients is in the interaction dataset, so nothing is recorded for it. That is non-coverage, not a result.",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+                            }
+                            Spacer(Modifier.height(YpSpace.S8))
+                            IngredientCoverage(d, arabic)
+                            Spacer(Modifier.height(YpSpace.S6))
+                            Text(
+                                if (arabic) "المصدر: ${d.attribution}"
+                                else "Source: ${d.attribution}",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                            )
+                        }
                     }
                 }
             }
@@ -209,6 +227,99 @@ fun InteractionsScreen(
 
         YpBottomNav(activeId = "interact", arabic = arabic, onSelect = onSelectTab)
     }
+}
+
+/** One recorded pair: severity, the label sentence, the action the label states, and the citation. */
+@Composable
+private fun PairBlock(p: InteractionPair, arabic: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Spacer(Modifier.height(YpSpace.S10))
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YpColor.Bg)
+            .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp)).padding(YpSpace.S12)
+    ) {
+        Text("${p.a} + ${p.b}",
+            style = YpType.DrugName.copy(fontSize = 13.sp, color = YpColor.Text))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            severityLabel(p.severity, arabic),
+            style = YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = severityColor(p.severity))
+        )
+        p.mechanism?.let { m ->
+            Spacer(Modifier.height(YpSpace.S8))
+            Text(if (arabic) "نص النشرة (بالإنجليزية كما ورد)" else "Label sentence (quoted)",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+            Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = YpColor.Text))
+        }
+        Spacer(Modifier.height(YpSpace.S8))
+        val management = p.management?.takeIf { it.isNotBlank() }
+        Text(
+            management ?: if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
+            else "No action is stated in the label for this interaction.",
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+            else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+        )
+        p.citation?.let { c ->
+            Spacer(Modifier.height(YpSpace.S8))
+            Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+        }
+        Spacer(Modifier.height(YpSpace.S8))
+        val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
+            java.net.URLEncoder.encode(p.a, "UTF-8")
+        Text(
+            if (arabic) "ابحث عن النشرة في DailyMed (رابط بحث)" else "Search DailyMed for the label (search link)",
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold)
+            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold),
+            modifier = Modifier.clickable {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    )
+                }
+            }
+        )
+    }
+}
+
+/** Which of the product's ingredients the dataset knows, in the catalog's own Arabic name when available. */
+@Composable
+private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, arabic: Boolean) {
+    Text(
+        if (arabic) "المواد الفعالة" else "Active ingredients",
+        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
+        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
+    )
+    d.ingredients.forEach { ing ->
+        val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Top) {
+            Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp)
+            else YpType.Body.copy(fontSize = 11.sp), modifier = Modifier.weight(1f))
+            Text(
+                if (ing.covered) (if (arabic) "مشمولة" else "in dataset") else (if (arabic) "غير مشمولة" else "not covered"),
+                style = YpType.Body.copy(fontSize = 10.sp,
+                    color = if (ing.covered) YpColor.MintDark else YpColor.Warning)
+            )
+        }
+    }
+}
+
+private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
+    "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"
+    "major" -> if (arabic) "تداخل شديد" else "Major"
+    "moderate" -> if (arabic) "تداخل متوسط" else "Moderate"
+    "minor" -> if (arabic) "تداخل خفيف" else "Minor"
+    else -> severity
+}
+
+private fun severityColor(severity: String): Color = when (severity.lowercase()) {
+    "contraindicated", "major" -> YpColor.Danger
+    "moderate" -> YpColor.Warning
+    else -> YpColor.TextMuted
 }
 
 @Composable
