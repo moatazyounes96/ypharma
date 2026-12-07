@@ -29,35 +29,80 @@ Nothing in this file has been executed: no logo has been deleted, overwritten or
 5. Key-to-catalog match: all 1,012 name_keys matched against the 9,267 distinct manufacturer
    tails in `packages`. 1,001 match; 11 do not (listed below).
 
-## Defects found so far
+## Defects found this morning, 7 December 2026, 08:00 EET
 
-Visibility column counted in the live catalog on 7 December 2026: the number of rows in
-`public.products` whose `manufacturer_en` lower-cases to the name_key today, i.e. products
-that render this image right now. Method: every distinct `manufacturer_en` value in `products`
-(8,872 of them, 83,355 rows) matched against the 1,012 name_keys; 522 keys are in use today and
-they cover 20,466 products. Counted in the Supabase SQL editor, read-only.
+The visibility column counts rows in `public.products` whose `manufacturer_en` lower-cases to
+the name_key, i.e. products that rendered that image at the time of the count. Method: every
+distinct `manufacturer_en` value (8,872 of them across 83,355 rows) matched against the 1,012
+name_keys; 522 keys are in use and they cover 20,466 products. Counted read-only in the
+Supabase SQL editor.
 
 | name_key | what the image actually is | reason | products rendering it today |
 | --- | --- | --- | --- |
-| kahira | Chinese jewellery mark (尚晨珠宝) | not a logo, wrong company | yes, 192 || up pharma | SLEEK HOSPITAL mark | not a logo, wrong company | yes, 8 || emc | Dell EMC corporate mark (two different files) | not a logo, wrong company | yes, 5 || startech | BRABUS car-tuning wordmark | not a logo, wrong company | yes, 4 || shado | SHADOW HUNTERS film/game mark | not a logo, wrong company | yes, 1 || aug pharma | BIOPLAX LIMITED mark | not a logo, wrong company | yes, 139 || trendy | trendol Süperlig football league mark | not a logo, wrong company | yes, 5 || ki | Kyiv city logo (КИЇВ) | not a logo, wrong company | yes, 6 || bpl bio products lab. u.k | City of Boston seal | not a logo, wrong company | yes, 3 || sphinx | SPHINX AND THE CURSED MUMMY film mark | not a logo, wrong company | yes, 9 || k&m | K&M COMPUTER mark | not a logo, wrong company | yes, 4 || alfa | Alfa Romeo badge | not a logo, wrong company | yes, 4 || sejo | Sejong University mark | not a logo, wrong company | yes, 3 || organic | Organic Letters journal mark | not a logo, wrong company | yes, 7 || elba | eBay logo | not a logo, wrong company | no || ibm | IBM logo | not a logo, wrong company | yes, 6 || healthy care | carries the LanoCare mark that belongs to the sanocare key | not a logo, wrong company | yes, 7 |
+| kahira | Chinese jewellery mark (尚晨珠宝) | not a logo, wrong company | 192 |
+| up pharma | SLEEK HOSPITAL mark | not a logo, wrong company | 8 |
+| emc | Dell EMC corporate mark (two different files) | not a logo, wrong company | 5 |
+| startech | BRABUS car-tuning wordmark | not a logo, wrong company | 4 |
+| shado | SHADOW HUNTERS film/game mark | not a logo, wrong company | 1 |
+| aug pharma | BIOPLAX LIMITED mark | not a logo, wrong company | 139 |
+| trendy | trendol Süperlig football league mark | not a logo, wrong company | 5 |
+| ki | Kyiv city logo (КИЇВ) | not a logo, wrong company | 6 |
+| bpl bio products lab. u.k | City of Boston seal | not a logo, wrong company | 3 |
+| sphinx | SPHINX AND THE CURSED MUMMY film mark | not a logo, wrong company | 9 |
+| k&m | K&M COMPUTER mark | not a logo, wrong company | 4 |
+| alfa | Alfa Romeo badge | not a logo, wrong company | 4 |
+| sejo | Sejong University mark | not a logo, wrong company | 3 |
+| organic | Organic Letters journal mark | not a logo, wrong company | 7 |
+| eba | eBay logo | not a logo, wrong company | 2 |
+| ibm | IBM logo | not a logo, wrong company | 6 |
+| healthy care | the LanoCare mark that belongs to the sanocare key | not a logo, wrong company | 7 |
+
 ### Unreadable
 
 | name_key | what the image actually is | reason | products rendering it today |
 | --- | --- | --- | --- |
-| rexol usa | a few pixels, illegible | unreadable | yes, 24 || epg | mark shrunk into a 256x26 strip | unreadable | no || vortex | 256x16 hairline wordmark | unreadable | yes, 8 |
-Wrong-company marks: 17 keys, 464 distinct images -> 17 of 464 distinct images (3.7%) are the
-wrong company. 16 of the 17 keys are in use today, on 403 products out of the 20,466 products
-that render any logo from this table (1.97%). elba (eBay logo) matches no product today.
-
-Unreadable marks: 3 keys, 2 of them in use today (rexol usa 24 products, vortex 8 products, 32
-products in total; epg matches no product).
+| rexsol usa | a few pixels, illegible | unreadable | 24 |
+| ego | a 256x26 banner reading "Welcome to ego, the science of healthy skin" | unreadable | 10 |
+| vortex | 256x16 hairline wordmark | unreadable | 8 |
 
 ### Name mismatches
 
-- `healthy care` / `سانوكير للصناعات الدوائية`: the Latin wordmark in the image reads LanoCare,
-  while the Arabic alias names SanoCare. The same image is the one behind the `sanocare` key
-  (11 products), so healthy care (7 products) shows another company's mark.
+- `healthy care` / `سانوكير للصناعات الدوائية`: the Latin wordmark in the image reads LanoCare
+  while the Arabic alias says SanoCare. The same image sits behind the `sanocare` key (11
+  products), so healthy care (7 products) shows another company's mark.
 - `al mottahedoon` / `المتحدون` (47 products): the image is a J PHARMA mark.
+
+## Re-check of the live files, 7 December 2026, 14:00 EET
+
+All 1,012 `logo_url` values fetched again and compared byte for byte with the copies inspected
+this morning. 0 fetch errors.
+
+- 967 rows unchanged: the files described above, still served exactly as they were.
+- 22 rows, 12 distinct images, replaced during the day. Eleven of the twelve are now the
+  correct company: kahira (Kahira Pharmaceuticals & Chemical Industries), aug pharma (AUG
+  Pharma), bpl bio products lab. u.k (BPL Bio Products Laboratory), ibm (IBM Pharma), organic
+  (Organic Pharma), sejo (Sejo Pharma), sphinx (Sphinx Pharmaceuticals Corporation), up pharma
+  (UPE, Upper-Egypt Pharmaceutical Industries), trendy (Trendy), vortex (Vortex Pharma) and
+  marvel (Marvel Pharma Group, not a defect this morning). The twelfth, al mottahedoon /
+  المتحدون, now shows a J PHARMA "YOU FIRST" mark, so it is still the wrong company.
+- 23 rows, 12 distinct images, now serve a 1x1 transparent PNG, meaning no logo at all: alfa,
+  eba, emc, healthy care, hertz, k&m, ki, shado, startech, top pharm, ugc, united international,
+  and their Arabic aliases (إبا, إمك, إي إم سي, سانوكير للصناعات الدوائية, هرتز, كيه أند إم,
+  شادو فارما, ستارتتش, توب فارم, وجك, ونتيد إنترناشيونال). Eight of these were the
+  wrong-company marks above; four (hertz, top pharm, ugc, united international) were correct
+  this morning and are now blank.
+
+Net result: none of the 17 wrong-company marks found this morning is still served as a wrong
+mark. Nine were fixed by the replacement, eight are now blank. The only wrong-company mark
+still live is al mottahedoon (47 products). Removing rows on the morning's list would now
+delete correct logos or rows that are already blank, so nothing should be removed on it.
+
+### Corrections to labels in this file
+
+- "elba" is the key `eba` (alias `إبا`), 2 products. Its file is blank now.
+- "epg" is the key `ego` (alias `إجو`), 10 products. Its file is the 256x26 banner described
+  above, unchanged today.
+- The illegible 16x16 file belongs to `rexsol usa` (24 products), unchanged today.
 
 ## Keys with no company behind them in the catalog
 
