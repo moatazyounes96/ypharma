@@ -426,7 +426,7 @@ def _full_interactions_v2():
     _ensure_english()
     cases = [
         ('int_pairs', 'Haemocomplex', 'f_int_pairs',
-         r'Interactions recorded in the label', r'Label sentence', r'No action is stated in the label'),
+         r'Recorded interactions', r'Label sentence', r'No action is stated in the label'),
         ('int_covered_no_pair', 'Dolcyl M', 'f_int_covered',
          r'records no interaction between them', r'gap in the data', None),
         ('int_covered_partial', 'Hibiotic', 'f_int_partial',
@@ -456,12 +456,20 @@ def _full_interactions_v2():
     _set_language_arabic()
     if not _open_tool_named(r'^(Interactions|التداخلات)$'):
         _v('int_arabic', False, 'interactions tool not found'); return
-    _int_add('Haemocomplex')
+    ns0 = _int_add('Haemocomplex')
+    # The subtitle and the card header are Arabic now: 'ما تسجله النشرات الرسمية ومجموعات بيانات
+    # التداخلات المرخّصة لكل مستحضر' and 'التداخلات المسجلة (N)'. Read the copy before the swipe, which
+    # can push the header off the screen.
+    t0 = ' | '.join(texts(ns0)) if ns0 else ''
+    _v('int_copy_arabic', bool(re.search(r'مجموعات بيانات التداخلات', t0))
+       and not bool(re.search(r'Recorded interactions|licensed interaction datasets', t0)),
+       'Arabic copy: ' + t0[:200])
     adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
     swipe_up(0.3); time.sleep(1)
     ns = step('f_int_pairs_ar')
     t = ' | '.join(texts(ns))
-    _v('int_arabic', bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0651\u0644\u0629|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0644\u0629', t)),
+    # The header is 'التداخلات المسجلة (N)' now, not 'تداخلات مسجّلة في النشرة'.
+    _v('int_arabic', bool(re.search(r'التداخلات المسجلة|التداخلات المسجّلة', t)),
        'Arabic labels: ' + t[:200])
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_english()
@@ -1013,7 +1021,12 @@ def _full_interactions_provenance():
     ns = _int_add('Migracid', want=r'Migracid')
     ns = step('f6_int_provenance')
     t = ' | '.join(texts(ns)) if ns else ''
-    pairs = bool(re.search(r'Interactions recorded in the label|records no interaction', t))
+    # The copy has to name both sources now that licensed datasets feed this screen, and the old
+    # label-only promise must not come back. Commit 78e4d635 set the subtitle and the card header.
+    copy_new = bool(re.search(r'licensed interaction datasets record', t))
+    copy_old = bool(re.search(r'Interactions recorded in the label|What the official labels record for each product', t))
+    _v('int_copy_sources', copy_new and not copy_old, 'new=%s old=%s' % (copy_new, copy_old))
+    pairs = bool(re.search(r'Recorded interactions|records no interaction', t))
     ext = bool(re.search(r'Not from the label', t))
     label_link = bool(re.search(r'Search DailyMed for the label', t))
     if not pairs:
@@ -1397,7 +1410,7 @@ def suite_interactions_entry():
         ns = step(tag)
         t = ' | '.join(texts(ns))
         seeded = bool(re.search(re.escape(q.split()[0]), t, re.I))
-        card = bool(re.search(r'Interactions recorded in the label|records no interaction|None of this product', t))
+        card = bool(re.search(r'Recorded interactions|records no interaction|None of this product', t))
         _v(key, seeded and card, 'seeded=%s card=%s' % (seeded, card))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
@@ -1431,7 +1444,7 @@ def suite_interactions_entry():
         ns = step(tag)
         t = ' | '.join(texts(ns))
         kb = bool(re.search(r'\b(q|w|e|r|t|y|u|i|o|p)\b.*\b(a|s|d|f|g|h|j|k|l)\b', t))
-        pairs = bool(re.search(r'Interactions recorded in the label|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c', t))
+        pairs = bool(re.search(r'Recorded interactions|التداخلات المسج', t))
         _v(key, pairs and not kb, 'pairs=%s keyboard=%s' % (pairs, kb))
         tap(r'^(Back|رجوع)$', wait=3); time.sleep(1)
     _set_language_english()
