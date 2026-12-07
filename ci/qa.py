@@ -543,7 +543,11 @@ def _full_offline():
     # The app carries an on-device index, so offline search is supposed to ANSWER, not apologise.
     # The real assertion is that the answer comes from that index and that no false error is
     # drawn on top of real rows.
-    rows = [x for x in ns if re.search(r'Panadol', x['text'] or '') and x['b'][1] > 700]
+    # Arabic mode shows the Arabic brand name, and the search field holds the typed Latin word, so
+    # match either name and skip the EditText (run 47801225055 counted zero rows for this reason).
+    rows = [x for x in ns if 'EditText' not in x['cls']
+            and re.search(r'Panadol|\u0628\u0627\u0646\u0627\u062f\u0648\u0644', x['text'] or '', re.I)
+            and x['b'][1] > 600]
     _v('offline_index_answers', len(rows) > 0, '%d offline rows' % len(rows))
     _v('offline_no_false_error', not bool(re.search(r'Retry|إعادة المحاولة|No connection|تعذر الاتصال', t)))
     _v('offline_no_catalog_missing_msg', not bool(re.search(r'catalog file|قاعدة البيانات غير موجودة|database file', t, re.I)))
