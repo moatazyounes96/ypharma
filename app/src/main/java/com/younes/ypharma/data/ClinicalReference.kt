@@ -3,8 +3,10 @@ package com.younes.ypharma.data
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -166,6 +168,53 @@ sealed class LabelInteraction {
     data class Failed(val message: String) : LabelInteraction()
 }
 
+/** One active ingredient of a product, as the interaction dataset sees it. */
+data class InteractionIngredient(
+    val name: String,
+    val nameAr: String?,
+    val covered: Boolean,
+    val datasetName: String?
+)
+
+/** One recorded pair. A blank [management] means the label states no action for it. */
+data class InteractionPair(
+    val a: String,
+    val b: String,
+    val severity: String,
+    val mechanism: String?,
+    val management: String?,
+    val citation: String?,
+    val sourceName: String,
+    val sourceVersion: String,
+    val sourceSetId: String?,
+    val evidenceLevel: String?
+)
+
+/**
+ * What the interaction dataset records for one product.
+ *
+ * Three states are kept apart on purpose: [pairs] not empty means the label records an
+ * interaction; empty with [inDataset] true means the dataset covers some of the product's
+ * ingredients but records no pair between them; [inDataset] false means none of the product's
+ * ingredients is in the dataset at all. Only a recorded pair is evidence of an interaction.
+ */
+data class ProductInteractions(
+    val productId: Long,
+    val inDataset: Boolean,
+    val ingredientCount: Int,
+    val coveredCount: Int,
+    val ingredients: List<InteractionIngredient>,
+    val pairs: List<InteractionPair>,
+    val dataset: String,
+    val license: String,
+    val attribution: String
+)
+
+sealed class InteractionsLookup {
+    data class Loaded(val data: ProductInteractions) : InteractionsLookup()
+    data class Failed(val message: String) : InteractionsLookup()
+}
+
 object ClinicalReference {
 
     private val http = OkHttpClient.Builder()
@@ -191,6 +240,73 @@ object ClinicalReference {
 
     private fun detailsUrl(path: String): String =
         BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
+
+    private fun post(url: String, body: String, key: String): String? {
+        val req = Request.Builder()
+            .url(url)
+            .addHeader("apikey", key)
+            .addHeader("Authorization", "Bearer $key")
+            .addHeader("Accept", "application/json")
+            .post(body.toRequestBody("application/json".toMediaType()))
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            return resp.body?.string()
+        }
+    }
+
+    /**
+     * Recorded interactions for one catalog product, read through the read-only wrapper
+     * public.product_interactions_for. The wrapper resolves the product's own ingredient names
+     * (salt spellings included) and returns exactly the three states the screen renders.
+     */
+    suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
+        try {
+            val body = "{\"p_product_id\":$productId}"
+            val json = post(catalogUrl("rpc/product_interactions_for"), body, BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+                ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
+            val o = JSONObject(json)
+            val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
+            val pairArr = o.optJSONArray("pairs") ?: JSONArray()
+            InteractionsLookup.Loaded(
+                ProductInteractions(
+                    productId = o.optLong("product_id", productId),
+                    inDataset = o.optBoolean("in_dataset", false),
+                    ingredientCount = o.optInt("ingredient_count", 0),
+                    coveredCount = o.optInt("covered_count", 0),
+                    ingredients = (0 until ingArr.length()).map { i ->
+                        val x = ingArr.getJSONObject(i)
+                        InteractionIngredient(
+                            name = x.optString("name"),
+                            nameAr = x.s("name_ar"),
+                            covered = x.optBoolean("covered", false),
+                            datasetName = x.s("dataset_name")
+                        )
+                    },
+                    pairs = (0 until pairArr.length()).map { i ->
+                        val x = pairArr.getJSONObject(i)
+                        InteractionPair(
+                            a = x.optString("a"),
+                            b = x.optString("b"),
+                            severity = x.optString("severity"),
+                            mechanism = x.s("mechanism"),
+                            management = x.s("management"),
+                            citation = x.s("citation"),
+                            sourceName = x.optString("source_name"),
+                            sourceVersion = x.optString("source_version"),
+                            sourceSetId = x.s("source_setid"),
+                            evidenceLevel = x.s("evidence_level")
+                        )
+                    },
+                    dataset = o.optString("dataset"),
+                    license = o.optString("license"),
+                    attribution = o.optString("attribution")
+                )
+            )
+        } catch (e: Exception) {
+            InteractionsLookup.Failed(e.localizedMessage ?: "interaction lookup failed")
+        }
+    }
 
     /**
      * Dose rules for a catalog product, already narrowed to the forms and ingredient sets the rules
