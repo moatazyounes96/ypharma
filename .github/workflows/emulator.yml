@@ -174,6 +174,38 @@ jobs:
             else
               echo NO_SIGNIN_SCREEN > "$OUT/signin.txt"
             fi
+            if [ "$(cat "$OUT/signin.txt")" = "SIGNIN_FAILED" ]; then
+              # No usable account: create one through the app's own sign-up screen (Main's fallback).
+              python3 /tmp/tap.py 'Create Account|إنشاء حساب جديد' || true
+              sleep 2
+              dump_ui
+              cp /tmp/ui.xml "$OUT/ui-signup-form.xml"
+              python3 /tmp/tap.py 'name@example\.com' && sleep 1 && adb shell input text "$QA_EMAIL"
+              sleep 1
+              python3 /tmp/tap.py 'Enter your password' && sleep 1 && adb shell input text "$QA_PW"
+              sleep 1
+              python3 /tmp/tap.py 'Confirm password' || python3 /tmp/tap.py 'android.widget.EditText' --nth 3
+              sleep 1
+              adb shell input text "$QA_PW"
+              sleep 1
+              python3 /tmp/tap.py 'Name in English' && sleep 1 && adb shell input text "QA Emulator Test"
+              sleep 1
+              python3 /tmp/tap.py 'Handle' && sleep 1 && adb shell input text "qa-emulator-test"
+              sleep 1
+              adb shell input keyevent 4
+              sleep 1
+              dump_ui
+              python3 /tmp/tap.py 'إنشاء وتفعيل الحساب' || python3 /tmp/tap.py '^Create Account$' || true
+              sleep 18
+              dump_ui
+              if grep -q 'What are you looking for' /tmp/ui.xml; then
+                echo SIGNUP_OK > "$OUT/signin.txt"
+              elif grep -q 'confirmation code' /tmp/ui.xml; then
+                echo SIGNUP_NEEDS_EMAIL_CONFIRMATION > "$OUT/signin.txt"
+              else
+                echo SIGNUP_FAILED > "$OUT/signin.txt"
+              fi
+            fi
           fi
           cat "$OUT/signin.txt"
           cp /tmp/ui.xml "$OUT/ui-after-signin.xml"
