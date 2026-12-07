@@ -794,20 +794,21 @@ def _full_dose_calc():
     ns = step('f52_dose_norule') if ns is None else ns
     t = ' | '.join(texts(ns))
     _v('dose_no_rule', bool(re.search(r'No reviewed dosing rule|لا توجد قاعدة جرعة مراجعة', t)))
-    # Cotrimoxazole is written but not approved (docs/DOSE-APPROVAL.md), so its products must print
-    # no number and say why. Skipped, not failed, if the calculator search has no such product.
+    # Cotrimoxazole is approved now on the trimethoprim basis (docs/DOSE-APPROVAL.md). It was the
+    # one product whose concentration basis was wrong, so it has to print a volume now, not the
+    # pending sentence. Skipped, not failed, if the calculator search has no such product.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('cotrimoxazole', r'cotrimoxazole|Cotrimoxazole')
     if ns is None:
-        log('  SKIP dose_pending_cotrimoxazole - no cotrimoxazole row in the calculator search')
+        log('  SKIP dose_cotrimoxazole_volume - no cotrimoxazole row in the calculator search')
     else:
         ns = _dose_fill_patient()
-        ns = step('f59_dose_pending_cotrimoxazole')
+        ns = step('f59_dose_cotrimoxazole')
         t = ' | '.join(texts(ns))
-        nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
-        said = bool(re.search(r'No reviewed dosing rule|not approved yet|لم تُعتمد بعد', t))
-        _v('dose_pending_cotrimoxazole', said and len(nums) == 0,
-           'reason=%s numbers=%d' % (said, len(nums)))
+        vol = bool(re.search(r'\d+(\.\d+)?\s*mL', t))
+        pending = bool(re.search(r'No reviewed dosing rule|not approved yet|لم تُعتمد بعد', t))
+        _v('dose_cotrimoxazole_volume', vol and not pending,
+           'volume=%s pending=%s' % (vol, pending))
     # Aziwok (product 172, 200 mg per 5 ml): rules shown and the volume printed.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Aziwok', r'Aziwok')
