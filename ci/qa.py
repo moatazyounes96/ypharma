@@ -433,7 +433,10 @@ def _full_saved():
     """The bookmark and the list behind it, in Arabic first (the app is Arabic here) then English."""
     _set_language_arabic()
     _b140_search('Yasmin', 'f34_saved_search', {})
-    if not _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|تفاصيل الدواء', {}):
+    # In Arabic mode the result card carries the Arabic name, so the Latin row text is not there at
+    # all: run 47801225055 tapped the suggestion overlay instead and never opened the drug.
+    if not (_b140_open_row('\u064a\u0627\u0633\u0645\u064a\u0646', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})
+            or _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})):
         _v('saved_entry', False, 'could not open a drug to save'); return
     scroll_to_top(5); time.sleep(1)
     tap(r'Save drug|حفظ الدواء', wait=3); time.sleep(1)
@@ -513,7 +516,11 @@ def _full_alternatives():
         ns = step(tag + '_hits')
         t = ' | '.join(texts(ns))
         _v('alt_hits_' + lang, bool(re.search(r'Panadol', t, re.I)))
-        row = next((x for x in ns if re.search(r'Panadol', x['text'] or '') and x['b'][1] > 450), None)
+        # Arabic mode shows the Arabic brand name, and the search field itself carries the typed
+        # Latin word, so match either name and never the EditText.
+        row = next((x for x in ns if 'EditText' not in x['cls']
+                    and re.search(r'Panadol|\u0628\u0627\u0646\u0627\u062f\u0648\u0644', x['text'] or '', re.I)
+                    and x['b'][1] > 450), None)
         if not row:
             _v('alt_peers_' + lang, False, 'no result row to open'); continue
         tapxy(row['cx'], row['cy'], wait=6)
