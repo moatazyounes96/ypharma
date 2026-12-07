@@ -521,11 +521,35 @@ private fun fmt(v: Double?): String = if (v == null) "-" else {
     if (r == Math.floor(r)) r.toInt().toString() else String.format(Locale.US, "%.1f", r)
 }
 
+/**
+ * The unit a rule doses in, worded for the screen. A puff is never shown as a milligram and a
+ * cream is never converted: the label states the unit, so the screen states the same one.
+ */
+private fun unitLabel(unit: String, count: Double, arabic: Boolean): String {
+    val n = Math.round(count).toInt()
+    return if (arabic) when (unit) {
+        "puff" -> if (n == 2) "بختان" else if (n in 3..10) "بخات" else "بخة"
+        "application" -> if (n == 2) "استخدامان" else if (n in 3..10) "استخدامات" else "استخدام"
+        "drop" -> if (n == 2) "قطرتان" else if (n in 3..10) "قطرات" else "قطرة"
+        "injection" -> if (n == 2) "حقنتان" else if (n in 3..10) "حقن" else "حقنة"
+        "ml" -> "مل"
+        else -> "مجم"
+    } else when (unit) {
+        "puff" -> if (n == 1) "puff" else "puffs"
+        "application" -> if (n == 1) "application" else "applications"
+        "drop" -> if (n == 1) "drop" else "drops"
+        "injection" -> if (n == 1) "injection" else "injections"
+        "ml" -> "mL"
+        else -> "mg"
+    }
+}
+
 @Composable
 private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean) {
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
     val daily = rule.dailyAmount(weightKg, dosesPerDay)
-    val unit = if (arabic) "مجم" else "mg"
+    val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
+    val unitDaily = unitLabel(rule.doseUnit, daily?.second ?: 1.0, arabic)
     Card {
         Text(
             rule.indication(if (arabic) "ar" else "en"),
@@ -542,21 +566,24 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         }
         Spacer(Modifier.height(YpSpace.S8))
         if (perDose != null) {
+            val single = Math.abs(perDose.first - perDose.second) < 0.001
             Text(
-                (if (arabic) "الجرعة الواحدة: " else "Per dose: ") + fmt(perDose.first) + " – " + fmt(perDose.second) + " $unit",
+                (if (arabic) "الجرعة الواحدة: " else "Per dose: ") +
+                    (if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)) +
+                    " $unit",
                 style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                 else YpType.Body.copy(fontWeight = FontWeight.Bold)
             )
             daily?.let { d ->
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    (if (arabic) "المجموع اليومي: " else "Daily total: ") + fmt(d.first) + " – " + fmt(d.second) + " $unit" +
+                    (if (arabic) "المجموع اليومي: " else "Daily total: ") + fmt(d.first) + " – " + fmt(d.second) + " $unitDaily" +
                         (if (rule.isPerDay) (if (arabic) "  (من النشرة كمبلغ يومي)" else "  (the label states a daily amount)") else ""),
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )
             }
-            if (concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+            if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     (if (arabic) "الحجم: " else "Volume: ") +
@@ -566,7 +593,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.MintDark)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.MintDark)
                 )
-            } else {
+            } else if (rule.doseUnit == "mg") {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     if (arabic) "الحجم غير متاح لهذا المستحضر: التركيز غير مذكور في بيانات الكتالوج."
@@ -578,7 +605,8 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             rule.maxSingleMg?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    (if (arabic) "سقف الجرعة الواحدة: " else "Per-dose ceiling: ") + fmt(it) + " $unit",
+                    (if (arabic) "سقف الجرعة الواحدة: " else "Per-dose ceiling: ") + fmt(it) + " " +
+                        unitLabel(rule.doseUnit, it, arabic),
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )
@@ -586,7 +614,8 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             rule.maxDailyMg?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    (if (arabic) "سقف اليوم: " else "Daily ceiling: ") + fmt(it) + " $unit",
+                    (if (arabic) "سقف اليوم: " else "Daily ceiling: ") + fmt(it) + " " +
+                        unitLabel(rule.doseUnit, it, arabic),
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )

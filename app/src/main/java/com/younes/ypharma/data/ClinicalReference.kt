@@ -24,6 +24,13 @@ data class DoseRule(
     val ingredientLabel: String,
     val route: String,
     val formFilter: String,
+    /**
+     * The unit the label doses this rule in: mg, ml, puff, application, drop or injection.
+     * The amount fields carry the number in this unit, so an inhaler rule reads "2 puffs" and a
+     * cream reads "1 application". Nothing is converted to milligrams: a puff has no mg value
+     * unless the label states the strength per puff.
+     */
+    val doseUnit: String,
     val strengthRatio: String?,
     val unitStrengthMg: Double?,
     val indicationKey: String,
@@ -83,6 +90,9 @@ data class DoseRule(
         }
         return true
     }
+
+    /** True when the rule doses in a countable unit rather than in milligrams or millilitres. */
+    val isUnitDose: Boolean get() = doseUnit != "mg" && doseUnit != "ml"
 
     /** Amount for one administration, given how many doses per day the user is working with. */
     fun amountPerDose(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
@@ -176,7 +186,7 @@ data class InteractionIngredient(
     val datasetName: String?
 )
 
-/** One recorded pair. A blank [management] means the label states no action for it. */
+/** One recorded pair. A blank [management] means no action is stated for it. */
 data class InteractionPair(
     val a: String,
     val b: String,
@@ -187,8 +197,25 @@ data class InteractionPair(
     val sourceName: String,
     val sourceVersion: String,
     val sourceSetId: String?,
-    val evidenceLevel: String?
-)
+    val evidenceLevel: String?,
+    /**
+     * Where the pair comes from: "label" (the product's own label text), "label_via_dataset"
+     * (the pair was extracted from official labels by a published dataset) or "external_dataset"
+     * (a curated interaction dataset that is not the label). The screen states which one it is, so
+     * an external entry is never read as something the label says.
+     */
+    val sourceKind: String = "label_via_dataset",
+    val sourceLicence: String? = null,
+    val sourceAttribution: String? = null
+) {
+    /** True when the label is not the source of this pair. */
+    val isExternal: Boolean get() = sourceKind == "external_dataset"
+
+    /** The dataset that supplied an external pair, with its licence, in one line. */
+    fun externalSourceLine(): String =
+        listOfNotNull(sourceName.ifBlank { null }, sourceLicence, sourceVersion.ifBlank { null })
+            .joinToString(" · ")
+}
 
 /**
  * What the interaction dataset records for one product.
@@ -238,6 +265,13 @@ object ClinicalReference {
     private fun catalogUrl(path: String): String =
         BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/') + "/rest/v1/" + path
 
+    /**
+     * Dose rules and interaction pairs live in their own project once CLINICAL_URL is set; until
+     * then this resolves to the primary catalogue project and nothing changes for the app.
+     */
+    private fun clinicalUrl(path: String): String =
+        BuildConfig.CLINICAL_URL.trimEnd('/') + "/rest/v1/" + path
+
     private fun detailsUrl(path: String): String =
         BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
 
@@ -263,7 +297,7 @@ object ClinicalReference {
     suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
         try {
             val body = "{\"p_product_id\":$productId}"
-            val json = post(catalogUrl("rpc/product_interactions_for"), body, BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val json = post(clinicalUrl("rpc/product_interactions_for"), body, BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
             val o = JSONObject(json)
             val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
@@ -295,7 +329,10 @@ object ClinicalReference {
                             sourceName = x.optString("source_name"),
                             sourceVersion = x.optString("source_version"),
                             sourceSetId = x.s("source_setid"),
-                            evidenceLevel = x.s("evidence_level")
+                            evidenceLevel = x.s("evidence_level"),
+                            sourceKind = x.optString("source_kind", "label_via_dataset").ifBlank { "label_via_dataset" },
+                            sourceLicence = x.s("source_licence"),
+                            sourceAttribution = x.s("source_attribution")
                         )
                     },
                     dataset = o.optString("dataset"),
@@ -315,8 +352,8 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(catalogUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
+                BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
             if (mapArr.length() == 0) return@withContext DoseLookup.NotCovered
@@ -334,8 +371,8 @@ object ClinicalReference {
                 }
                 return@withContext DoseLookup.NotApplicable(key, why, formNote)
             }
-            val rulesJson = get(catalogUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
+            val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
+                BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")
             val arr = JSONArray(rulesJson)
             val formClass = mapRow.optString("form_class")
@@ -376,18 +413,39 @@ object ClinicalReference {
         }
     }
 
+    /** Form filters met in the data that this build does not recognise. Fails closed, keeps a trace. */
+    private val unknownFormFilters = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /**
+     * Whether a rule written for [formFilter] may be applied to a product whose catalog form is
+     * [formClass]. Every value is listed explicitly and an unrecognised filter fails closed: in a
+     * dosing screen, applying an inhalation rule to a tablet is worse than showing no result. The
+     * value is recorded in [unknownFormFilters] and logged so a missing mapping leaves a trace
+     * instead of disappearing.
+     */
     private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
         "oral_solid" -> formClass == "solid"
         "oral_liquid" -> formClass == "liquid"
         "injection" -> formClass == "injection"
-        else -> true
+        "inhalation" -> formClass == "inhalation"
+        "topical" -> formClass == "topical"
+        "ophthalmic" -> formClass == "ophthalmic"
+        "otic" -> formClass == "otic"
+        "rectal" -> formClass == "rectal"
+        "vaginal" -> formClass == "vaginal"
+        else -> {
+            if (unknownFormFilters.add(formFilter)) {
+                android.util.Log.w("DoseForm", "unrecognised dose rule form_filter: $formFilter")
+            }
+            false
+        }
     }
 
     suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
         try {
-            val json = get(catalogUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
+                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext null
             val o = arr.getJSONObject(0)
@@ -410,8 +468,8 @@ object ClinicalReference {
      */
     suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
         try {
-            val json = get(catalogUrl("dose_calc_status?select=status&limit=1"),
-                BuildConfig.SUPABASE_PRIMARY_ANON_KEY) ?: return@withContext null
+            val json = get(clinicalUrl("dose_calc_status?select=status&limit=1"),
+                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
         } catch (e: Exception) {
@@ -433,6 +491,7 @@ object ClinicalReference {
         ingredientLabel = o.optString("ingredient_label"),
         route = o.optString("route"),
         formFilter = o.optString("form_filter", "oral_any"),
+        doseUnit = o.optString("dose_unit", "mg").ifBlank { "mg" },
         strengthRatio = o.s("strength_ratio"),
         unitStrengthMg = o.d("unit_strength_mg"),
         indicationKey = o.optString("indication_key", "general"),

@@ -279,7 +279,12 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
         )
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
-            Text(if (arabic) "نص النشرة (بالإنجليزية كما ورد)" else "Label sentence (quoted)",
+            Text(
+                if (p.isExternal) {
+                    if (arabic) "ملاحظة من قاعدة بيانات خارجية (ليست من النشرة)" else "Dataset note (not from the label)"
+                } else {
+                    if (arabic) "نص النشرة (بالإنجليزية كما ورد)" else "Label sentence (quoted)"
+                },
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
                 else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
             Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = YpColor.Text))
@@ -287,8 +292,13 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
         Spacer(Modifier.height(YpSpace.S8))
         val management = p.management?.takeIf { it.isNotBlank() }
         Text(
-            management ?: if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
-            else "No action is stated in the label for this interaction.",
+            management ?: if (p.isExternal) {
+                if (arabic) "لا يوجد إجراء مذكور في قاعدة البيانات لهذا التداخل."
+                else "No action is stated in the dataset for this interaction."
+            } else {
+                if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
+                else "No action is stated in the label for this interaction."
+            },
             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = if (management == null) YpColor.TextMuted else YpColor.Text)
             else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -298,21 +308,33 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
             Spacer(Modifier.height(YpSpace.S8))
             Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
         }
-        Spacer(Modifier.height(YpSpace.S8))
-        val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
-            java.net.URLEncoder.encode(p.a, "UTF-8")
-        Text(
-            if (arabic) "ابحث عن النشرة في DailyMed (رابط بحث)" else "Search DailyMed for the label (search link)",
-            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold)
-            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold),
-            modifier = Modifier.clickable {
-                runCatching {
-                    context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    )
+        // Provenance line: an external pair says so here, in its own words, never as label text.
+        if (p.isExternal) {
+            Spacer(Modifier.height(YpSpace.S8))
+            Text(
+                if (arabic) "المصدر ليس النشرة: " + p.externalSourceLine()
+                else "Not from the label: " + p.externalSourceLine(),
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.Warning)
+                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.Warning)
+            )
+        }
+        if (!p.isExternal) {
+            Spacer(Modifier.height(YpSpace.S8))
+            val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
+                java.net.URLEncoder.encode(p.a, "UTF-8")
+            Text(
+                if (arabic) "ابحث عن النشرة في DailyMed (رابط بحث)" else "Search DailyMed for the label (search link)",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold)
+                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold),
+                modifier = Modifier.clickable {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        )
+                    }
                 }
-            }
-        )
+            )
+        }
     }
 }
 
