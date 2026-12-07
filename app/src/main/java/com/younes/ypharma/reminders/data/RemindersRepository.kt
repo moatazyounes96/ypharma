@@ -35,8 +35,13 @@ class RemindersRepository(
      * [InteractionCheck.Failed], which the UI shows as "the check could not run" - never as
      * "no interactions found". Wire a cloud lookup here when one exists.
      */
-    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { ids ->
-        com.younes.ypharma.data.CloudCatalogRepository.checkInteractions(ids)
+    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { _ ->
+        // Pair-level interaction data is not licensed for production, so there is no pair source to
+        // query. Fail loudly rather than return an empty list: the UI turns this into "the check
+        // could not run", and the medicine's own leaflet interactions text stays the reference.
+        throw IllegalStateException(
+            "Pair interaction checking is not available. Read the medicine's leaflet interactions section instead."
+        )
     }
 ) {
     private val planDao = db.medicationPlanDao()

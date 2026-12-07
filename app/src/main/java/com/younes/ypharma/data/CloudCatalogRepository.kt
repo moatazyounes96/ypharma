@@ -1036,37 +1036,4 @@ object CloudCatalogRepository {
         out
     }
 
-    /**
-     * Drug-drug interaction lookup (DDInter 2.0, CC BY-NC-SA 4.0) through the read-only server
-     * function `check_interactions(ids bigint[])`. Throws on any HTTP, transport or parse failure so
-     * the caller reports "check failed" and never mistakes a failure for "no interactions".
-     * The function only returns pairs that exist in the dataset; an empty list is not proof of safety.
-     */
-    fun checkInteractions(ids: List<Long>): List<com.younes.ypharma.InteractionRow> {
-        if (ids.size < 2) return emptyList()
-        val body = JSONObject().put("ids", JSONArray(ids)).toString()
-            .toRequestBody("application/json".toMediaType())
-        val request = newRequestBuilder(db1, "rpc/check_interactions").post(body).build()
-        httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IOException("Interaction service failed (HTTP ${response.code}).")
-            }
-            val text = response.body?.string()
-                ?: throw IOException("Interaction service returned an empty response.")
-            val arr = JSONArray(text)
-            return (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                val a = o.getLong("a_id"); val b = o.getLong("b_id")
-                com.younes.ypharma.InteractionRow(
-                    id = a * 100000L + b,
-                    ingredientAId = a, ingredientBId = b,
-                    ingredientA = o.optString("a_name"), ingredientB = o.optString("b_name"),
-                    severity = o.optString("level", "Unknown"),
-                    status = "matched",
-                    sourceRef = "DDInter 2.0", sourceVersion = "2.0",
-                    notice = "DDInter 2.0 (CC BY-NC-SA 4.0). Severity category only, machine-extracted, not reviewed by a pharmacist. Not finding a pair does not mean there is no interaction."
-                )
-            }
-        }
-    }
 }
