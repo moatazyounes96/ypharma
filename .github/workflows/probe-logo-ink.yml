@@ -1,0 +1,32 @@
+name: probe logo ink
+on:
+  push:
+    paths:
+      - '.github/workflows/probe-logo-ink.yml'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Query company_logo_ink as anon
+        env:
+          P_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          P_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          S_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          S_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -uo pipefail
+          probe() {
+            local name="$1" url="$2" key="$3" q="$4"
+            if [ -z "${url:-}" ] || [ -z "${key:-}" ]; then echo "$name: secret missing"; return; fi
+            local code body
+            body=$(curl -s -w '\n%{http_code}' -H "apikey: $key" -H "Authorization: Bearer $key" "$url/rest/v1/$q")
+            code=$(printf '%s' "$body" | tail -1)
+            echo "== $name  $url/rest/v1/$q"
+            echo "HTTP $code"
+            printf '%s' "$body" | head -c 1200
+            echo
+          }
+          probe primary "$P_URL" "$P_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&limit=5"
+          probe primary_count "$P_URL" "$P_KEY" "company_logo_ink?select=ink&limit=1000"
+          probe secondary "$S_URL" "$S_KEY" "company_logo_ink?select=logo_url,file,luminance,ink&limit=3"
