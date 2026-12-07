@@ -175,7 +175,9 @@ def _open_tool(pat, tag, key):
 def _full_tools():
     _open_tool(r'^(Dose calc|حاسبة الجرعات)$', 'f14_dose_calc', 'tool_dose_calc')
     t = ' | '.join(texts(dump()))
-    _v('dose_calc_disabled', bool(re.search(r'No Cloud Source Yet|قيد التجهيز', t)))
+    # The calculator used to say the dose source was missing. The reviewed rules shipped, so the
+    # old placeholder must be gone; the dose numbers themselves are asserted by the dose leg.
+    _v('dose_calc_live', not bool(re.search(r'No Cloud Source Yet|قيد التجهيز', t)))
     _v('dose_calc_no_fake_doses', not bool(re.search(r'\d+(\.\d+)?\s*(mg|ml|mcg|مل|مجم)\b', t, re.I)))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _open_tool(r'^(Interactions|التداخلات)$', 'f15_interactions', 'tool_interactions')
@@ -1232,11 +1234,17 @@ def ensure_ime():
         if not os.path.exists(path):
             import urllib.request
             urllib.request.urlretrieve('https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk', path)
-        out = adb('install', '-r', '--bypass-low-target-sdk-block', path)
-        log('  ime install:', (out or '').strip()[:160])
-        listed = adb('shell', 'ime', 'list', '-s') or ''
+        out = adb('install', '-r', '-d', '-t', '--bypass-low-target-sdk-block', path)
+        log('  ime install:', (out or '').strip()[:400])
+        if 'Success' not in (out or ''):
+            # One retry without the SDK bypass: on some images the flag itself is what it rejects.
+            out2 = adb('install', '-r', '-t', path)
+            log('  ime install retry:', (out2 or '').strip()[:400])
+        pkgs = adb('shell', 'pm', 'list', 'packages') or ''
+        log('  adbkeyboard package present:', 'adbkeyboard' in pkgs.lower())
+        listed = adb('shell', 'ime', 'list', '-s', '-a') or ''
         if 'com.android.adbkeyboard/.AdbIME' not in listed:
-            log('  ime not listed after install:', listed.strip()[:160])
+            log('  ime not listed after install:', listed.strip()[:300])
             return False
         adb('shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME')
         adb('shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME')
