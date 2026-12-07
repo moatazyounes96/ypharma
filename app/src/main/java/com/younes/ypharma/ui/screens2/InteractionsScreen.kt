@@ -116,8 +116,8 @@ fun InteractionsScreen(
                     )
                     Spacer(Modifier.height(YpSpace.S2))
                     Text(
-                        text = if (arabic) "ما تسجله النشرات الرسمية لكل مستحضر"
-                        else "What the official labels record for each product",
+                        text = if (arabic) "ما تسجله النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة لكل مستحضر"
+                        else "What the official labels and licensed interaction datasets record for each product",
                         style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                         else YpType.Body.copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                     )
@@ -132,8 +132,8 @@ fun InteractionsScreen(
         ) {
             Card {
                 Text(
-                    if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية، وغياب السجل لا يعني أن الدواءين آمنان معًا."
-                    else "This screen does not compute interactions. It shows what the official labels record; a missing record does not mean two medicines are safe together.",
+                    if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة، وغياب السجل لا يعني أن الدواءين آمنان معًا."
+                    else "This screen does not compute interactions. It shows what the official labels and licensed interaction datasets record; a missing record does not mean two medicines are safe together.",
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )
@@ -218,8 +218,8 @@ fun InteractionsScreen(
                             when {
                                 d.pairs.isNotEmpty() -> {
                                     Text(
-                                        if (arabic) "تداخلات مسجّلة في النشرة (${d.pairs.size})"
-                                        else "Interactions recorded in the label (${d.pairs.size})",
+                                        if (arabic) "التداخلات المسجلة (${d.pairs.size})"
+                                        else "Recorded interactions (${d.pairs.size})",
                                         style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                                         else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                                     )
