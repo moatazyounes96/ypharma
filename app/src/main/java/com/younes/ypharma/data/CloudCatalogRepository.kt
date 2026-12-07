@@ -832,9 +832,9 @@ object CloudCatalogRepository {
                 item.copy(manufacturerEn = f("manufacturer_en"), manufacturerAr = f("manufacturer_ar"))
             }
         } catch (e: Exception) { item }
-        // Only where there is no manufacturer at all. The applicant is not the factory, so the card
-        // shows it under a neutral "Company" label and never as the manufacturer.
-        if (!base.manufacturerEn.isNullOrBlank() || !base.manufacturerAr.isNullOrBlank()) return base
+        // Always looked up: the table only carries products whose manufacturer is unknown to the
+        // card, so a product with a real manufacturer finds no row here. The card shows the company
+        // only when every manufacturer source came up empty.
         return withCompanyFallback(shard, base, key)
     }
 
