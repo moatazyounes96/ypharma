@@ -273,6 +273,53 @@ def _full_signin_keeps_language():
        'Arabic kept' if (ar and not en) else t[:200])
     _set_language_english()
 
+def _cf_texts(tag, shots=2):
+    """Card text from the detail page, scrolling a little between dumps. The card sits below the
+    fold, so one dump is not enough; the frames double as the screenshots main asked for."""
+    out = []
+    for i in range(shots):
+        ns = step('%s_%d' % (tag, i))
+        out += [x for x in texts(ns) if x]
+        if i + 1 < shots:
+            swipe_up(0.35); time.sleep(1)
+    return out
+
+def _full_company_fallback():
+    """Main's company-fallback checks. When a product has no manufacturer the card shows the
+    applicant labelled Company (الشركة); a product that does resolve one keeps Manufacturer.
+    Every open also pays the new extra request, so a slow open shows up here."""
+    has = lambda t, pat: any(re.search(pat, x) for x in t)
+    cases = [
+        ('company_lamidine', 'Lamidine', 'f_cf_lamidine', r'^Company$', r'Eva', False),
+        ('company_gazyvaro', 'Gazyvaro', 'f_cf_gazyvaro', r'^Company$', r'Hoffmann La Roche', False),
+        ('company_sunscru', 'Sunscru', 'f_cf_sunscru', r'^Company$', r'El Romeyan', False),
+        ('company_label_control', 'Yasmin', 'f_cf_manufacturer_kept', r'^Manufacturer$', None, True),
+    ]
+    for key, q, tag, label, value, forbid_company in cases:
+        _ensure_home()
+        _b140_search(q, tag, {})
+        if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+            _v(key, False, 'could not open %s' % q); continue
+        t = _cf_texts(tag)
+        ok = has(t, label)
+        if value:
+            ok = ok and has(t, value)
+        if forbid_company:
+            ok = ok and not has(t, r'\bCompany\b')
+        _v(key, ok, '' if ok else ' | '.join(t)[:240])
+        if q == 'Gazyvaro':
+            # Arabic page: الشركة with the Arabic company name and no Latin name leaking in.
+            if tap(r'^ع$', wait=4):
+                time.sleep(2)
+                ta = _cf_texts(tag + '_ar', shots=2)
+                okar = has(ta, r'^الشركة$') and has(ta, r'هوفمان') and not has(ta, r'Hoffmann|La Roche')
+                _v('company_gazyvaro_ar', okar, '' if okar else ' | '.join(ta)[:240])
+                tap(r'^EN$', wait=4); time.sleep(2)
+            else:
+                log('  HARNESS MISS: no language toggle on the Gazyvaro page')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home()
+
 def _full_talk():
     _ensure_home()
     _b139e_tab('talk', 'f24_talk_feed')
@@ -587,6 +634,7 @@ def suite_full159():
                      ('settings', _full_settings), ('saved', _full_saved),
                      ('alternatives', _full_alternatives),
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
+                     ('company', _full_company_fallback),
                      ('interactions', _full_interactions),
                      ('offline', _full_offline)]:
         _try(name, fn)
