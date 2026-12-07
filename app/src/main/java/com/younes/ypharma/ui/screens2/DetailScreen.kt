@@ -551,6 +551,8 @@ fun DetailScreen(
                     var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
                     var claimsOpen by remember(rowNo) { mutableStateOf(false) }
                     var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
+                    // Same ingredient at another strength: only filled when the exact-strength query has nothing.
+                    var altsSame by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
                     var live by remember(rowNo) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
                     var liveLoading by remember(rowNo) { mutableStateOf(false) }
                     var liveFailed by remember(rowNo) { mutableStateOf(false) }
@@ -570,8 +572,14 @@ fun DetailScreen(
                         }
                     }
                     LaunchedEffect(rowNo, p.category) {
-                        alts = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
-                               else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        val exact = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
+                                    else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        alts = exact
+                        // No exact-strength peer is not the same as no same-ingredient product: the catalog
+                        // holds dozens for most ingredients, so list those with their own strength shown
+                        // instead of leaving the tile and the sheet on a dead end.
+                        altsSame = if (!isCos && exact.isEmpty() && (p.category.equals("drugs", true) || p.category.equals("drug", true)))
+                            CloudCatalogRepository.fetchSameIngredient(p) else emptyList()
                         pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
                     }
                     val availState = when {
@@ -609,6 +617,7 @@ fun DetailScreen(
                                 alts?.let { a ->
                                     when {
                                         a.isNotEmpty() -> if (ar) "${a.size} بديل" else "${a.size} found"
+                                        altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} same ingredient"
                                         isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) ->
                                             if (ar) "لا توجد بدائل" else "No alternatives"
                                         // The catalog keeps no alternative data outside drugs and cosmetics (the RPC
@@ -631,7 +640,7 @@ fun DetailScreen(
                             }
                         }
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)))
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
@@ -1422,15 +1431,34 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
 private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
 
 @Composable
-private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit, unlisted: Boolean = false) {
+private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit, unlisted: Boolean = false,
+                              same: List<CloudCatalogRepository.AltRow> = emptyList()) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات بدائل لهذا القسم بعد" else "The catalog does not hold alternative data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
-        if (items.isEmpty()) {
+        if (items.isEmpty() && same.isEmpty()) {
             Text(if (unlisted) (if (ar) "لم نبحث عن بدائل لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
                 else (if (ar) "لا توجد بدائل مؤكدة بنفس المادة الفعالة والتركيز." else "No alternatives with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
+        }
+        if (items.isEmpty() && same.isNotEmpty()) {
+            // No exact strength match, but the ingredient is in the catalog. Show the products and their
+            // own strength: what to substitute is the pharmacist's call, not a label this screen invents.
+            Text(if (ar) "نفس المادة الفعالة بتركيز مختلف" else "Same active ingredient, different strength",
+                style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+            same.forEach { a ->
+                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr, if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).joinToString(" · "),
+                            style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(egp(a.price, ar), style = st(13f, FontWeight.SemiBold, DC.Ink))
+                }
+            }
+            Text(if (ar) "نفس المادة فقط، والتكافؤ يرجع للصيدلي." else "Same ingredient only; equivalence is the pharmacist's call.",
+                style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 10.dp))
         }
         var shownOther = false
         items.forEach { a ->

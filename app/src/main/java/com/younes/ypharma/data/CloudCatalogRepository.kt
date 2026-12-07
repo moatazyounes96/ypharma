@@ -629,7 +629,10 @@ object CloudCatalogRepository {
     }
 
     data class AltRow(val rowNo: Long, val nameEn: String?, val nameAr: String?, val formEn: String?, val formAr: String?,
-                      val price: Double?, val availability: String?, val sameForm: Boolean)
+                      val price: Double?, val availability: String?, val sameForm: Boolean,
+                      /** Only set by [fetchSameIngredient]: the peer's own strength, shown so a different
+                       *  strength is visible instead of being read as an interchangeable substitute. */
+                      val strengthEn: String? = null, val strengthAr: String? = null)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
@@ -656,6 +659,64 @@ object CloudCatalogRepository {
                         if (o.isNull("price")) null else o.optDouble("price"),
                         if (o.isNull("availability")) null else o.optString("availability"),
                         o.optBoolean("same_form")) }
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** Percent-encodes one PostgREST filter value; a literal space must reach the server as %20. */
+    private fun q(v: String): String = URLEncoder.encode(v, StandardCharsets.UTF_8.toString()).replace("+", "%20")
+
+    /**
+     * Same active ingredient, any strength, read straight from packages.
+     *
+     * alternatives_for matches the exact strength string, so a drug whose strength is a four-part
+     * combination comes back empty (Yasmin, row 2974) even though the catalog holds dozens of other
+     * products on the same ingredient. An empty list is a dead end on a drug page, so this lists the
+     * real same-ingredient products with their own strength attached. Nothing here is called
+     * interchangeable: same ingredient, strength shown, substitution left to the pharmacist.
+     */
+    suspend fun fetchSameIngredient(item: PackageDetail, limit: Int = 24): List<AltRow> = withContext(Dispatchers.IO) {
+        var ing = item.activeIngredientEn?.trim().orEmpty()
+        if (ing.equals("null", true)) ing = ""
+        try {
+            if (ing.isEmpty()) {
+                // A search row carries the name and strength but not always the ingredient, so read it
+                // from the row itself before giving up: otherwise the list would look empty for a drug
+                // that does have same-ingredient peers.
+                val lookup = newRequestBuilder(db1, "packages?select=active_ingredient_en&category=eq.${q(item.category)}&row_no=eq.${item.rowNo}&limit=1").get().build()
+                httpClient.newCall(lookup).execute().use { lr ->
+                    if (lr.isSuccessful) {
+                        val arr = JSONArray(lr.body?.string().orEmpty())
+                        ing = arr.optJSONObject(0)?.optString("active_ingredient_en").orEmpty().trim()
+                        if (ing.equals("null", true)) ing = ""
+                    }
+                }
+            }
+            if (ing.isEmpty()) return@withContext emptyList()
+            val path = "packages?select=row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar," +
+                "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar" +
+                "&category=eq.${q(item.category)}&active_ingredient_en=eq.${q(ing)}&row_no=neq.${item.rowNo}" +
+                "&order=price_egp.asc.nullsfirst&limit=$limit"
+            val req = newRequestBuilder(db1, path).get().build()
+            httpClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@withContext emptyList()
+                val a = JSONArray(r.body?.string().orEmpty())
+                (0 until a.length()).mapNotNull { i ->
+                    val o = a.optJSONObject(i) ?: return@mapNotNull null
+                    val nameEn = o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") }
+                    val nameAr = o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") }
+                    if (nameEn == null && nameAr == null) return@mapNotNull null
+                    val form = o.optString("dosage_form_short_en").takeIf { it.isNotBlank() }
+                        ?: o.optString("form_manufacturer_en").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_en") }
+                    val formAr = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() }
+                        ?: o.optString("form_manufacturer_ar").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_ar") }
+                    AltRow(o.optLong("row_no"), nameEn, nameAr, form, formAr,
+                        if (o.isNull("price_egp")) null else o.optDouble("price_egp"),
+                        null,
+                        form != null && item.dosageFormShortEn != null && form.equals(item.dosageFormShortEn, ignoreCase = true),
+                        o.optString("name_strength_en").takeIf { it.isNotBlank() && !o.isNull("name_strength_en") },
+                        o.optString("name_strength_ar").takeIf { it.isNotBlank() && !o.isNull("name_strength_ar") })
+                }
             }
         } catch (e: Exception) { emptyList() }
     }

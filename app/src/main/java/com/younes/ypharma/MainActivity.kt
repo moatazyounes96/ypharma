@@ -707,7 +707,6 @@ fun AppNav(lang: AppLanguage) {
 
                 composable("alternatives") {
                     AlternativesScreen2(
-                        wired = true,
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
