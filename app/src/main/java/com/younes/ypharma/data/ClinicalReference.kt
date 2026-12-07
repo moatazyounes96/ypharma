@@ -24,6 +24,13 @@ data class DoseRule(
     val ingredientLabel: String,
     val route: String,
     val formFilter: String,
+    /**
+     * The unit the label doses this rule in: mg, ml, puff, application, drop or injection.
+     * The amount fields carry the number in this unit, so an inhaler rule reads "2 puffs" and a
+     * cream reads "1 application". Nothing is converted to milligrams: a puff has no mg value
+     * unless the label states the strength per puff.
+     */
+    val doseUnit: String,
     val strengthRatio: String?,
     val unitStrengthMg: Double?,
     val indicationKey: String,
@@ -83,6 +90,9 @@ data class DoseRule(
         }
         return true
     }
+
+    /** True when the rule doses in a countable unit rather than in milligrams or millilitres. */
+    val isUnitDose: Boolean get() = doseUnit != "mg" && doseUnit != "ml"
 
     /** Amount for one administration, given how many doses per day the user is working with. */
     fun amountPerDose(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
@@ -454,6 +464,7 @@ object ClinicalReference {
         ingredientLabel = o.optString("ingredient_label"),
         route = o.optString("route"),
         formFilter = o.optString("form_filter", "oral_any"),
+        doseUnit = o.optString("dose_unit", "mg").ifBlank { "mg" },
         strengthRatio = o.s("strength_ratio"),
         unitStrengthMg = o.d("unit_strength_mg"),
         indicationKey = o.optString("indication_key", "general"),
