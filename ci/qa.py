@@ -291,6 +291,44 @@ def _cf_texts(tag, shots=2):
             swipe_up(0.35); time.sleep(1)
     return out
 
+def _full_interactions_v2():
+    """The interactions screen against the DailyMed pair dataset. Products are the ones the data side
+    verified: 4351 Haemocomplex (14 pairs, 8 of 10 ingredients covered), 56556 Dolcyl M (0 pairs, 2 of
+    2 covered), 44 Hibiotic N (0 pairs, 1 of 2 covered), and Polvomidine for a product the dataset does
+    not cover at all. The screen must never turn a missing record into reassurance."""
+    _ensure_english()
+    cases = [
+        ('int_pairs', 'Haemocomplex', 'f_int_pairs',
+         r'Interactions recorded in the label', r'Label sentence', r'No action is stated in the label'),
+        ('int_covered_no_pair', 'Dolcyl M', 'f_int_covered',
+         r'records no interaction between them', r'gap in the data', None),
+        ('int_covered_partial', 'Hibiotic', 'f_int_partial',
+         r'records no interaction between them', r'gap in the data', None),
+        ('int_not_covered', 'Polvomidine', 'f_int_notcovered',
+         r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
+    ]
+    for key, q, tag, pat1, pat2, pat3 in cases:
+        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+            _v(key, False, 'interactions tool not found'); continue
+        ns = _pick_in_list(q, q.split()[0], min_y=250)
+        ns = step(tag) if ns is None else ns
+        t = ' | '.join(texts(ns))
+        ok = bool(re.search(pat1, t)) and bool(re.search(pat2, t))
+        if pat3:
+            # a blank management line has to say so, never render as silence
+            ok = ok and bool(re.search(pat3, t, re.I))
+        _v(key, ok, '' if ok else t[:300])
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    # Arabic: UI labels Arabic, the quoted label sentence still English.
+    if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+        _v('int_arabic', False, 'interactions tool not found'); return
+    ns = _pick_in_list('Haemocomplex', 'Haemocomplex', min_y=250)
+    ns = step('f_int_pairs_ar') if ns is None else ns
+    t = ' | '.join(texts(ns))
+    _v('int_arabic', bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0651\u0644\u0629|\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0645\u0633\u062c\u0644\u0629', t)),
+       'Arabic labels: ' + t[:200])
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
 def _full_company_fallback():
     """Main's company-fallback checks. When a product has no manufacturer the card shows the
     applicant labelled Company (الشركة); a product that does resolve one keeps Manufacturer.
@@ -786,6 +824,7 @@ def suite_full159():
                      ('company', _full_company_fallback),
                      ('logo_tile', _full_logo_tile),
                      ('interactions', _full_interactions),
+                     ('interactions_v2', _full_interactions_v2),
                      ('offline', _full_offline)]:
         _try(name, fn)
     save_logcat('full159')
