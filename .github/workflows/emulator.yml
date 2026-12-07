@@ -262,4 +262,4 @@ jobs:
           path: /tmp/emulator-out
           if-no-files-found: warn
 
-# Retry marker: re-runs the smoke job when the workflow file changes (removed once a green run lands).
+# Retry marker 2: fires a run to prove the DetailScreen fix compiles (removed once a green run lands).
