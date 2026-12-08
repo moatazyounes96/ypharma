@@ -523,10 +523,14 @@ fun DoseScreen(
                             } else {
                                 val applicable = pool.filter { it.matchesKnownPatient(ageMonths, weight) }
                                 val blockedByWeight = weight == null && pool.any { it.needsWeight || it.hasWeightBand }
+                                // An age floor is tested against a typed age, so a pool whose rules
+                                // carry one and a patient with no age typed is a question, not an
+                                // answer: ask for the age instead of saying no rule applies.
+                                val blockedByAge = ageMonths == null && pool.any { it.hasAgeBand || it.isChildPopulation }
                                 when {
                                     // A weight the rule needs and does not have is a question, not an
                                     // answer: the weight prompt below comes before "nothing applies".
-                                    applicable.isEmpty() && !blockedByWeight -> Card {
+                                    applicable.isEmpty() && !blockedByWeight && !blockedByAge -> Card {
                                         Text(
                                             if (arabic) "لا توجد قاعدة تنطبق على هذا العمر أو الوزن"
                                             else "No rule applies to this age or weight",
@@ -552,6 +556,21 @@ fun DoseScreen(
                                         Text(
                                             if (arabic) "أدخل وزن الجسم لحساب الجرعة لهذه القواعد."
                                             else "Enter a body weight to calculate the dose for these rules.",
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                        )
+                                    }
+
+                                    applicable.isEmpty() && blockedByAge -> Card {
+                                        Text(
+                                            if (arabic) "أدخل العمر" else "Enter the age",
+                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            if (arabic) "أدخل عمر المريض لحساب الجرعة لهذه القواعد."
+                                            else "Enter the patient's age to calculate the dose for these rules.",
                                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                                         )
