@@ -67,6 +67,8 @@ data class DoseRule(
     val sourceUrl: String?,
     val sourceSection: String?,
     val sourceQuote: String?,
+    /** The excerpt in Arabic, when the dose side has cut one. Null means the rule has none yet. */
+    val sourceQuoteAr: String?,
     val reviewStatus: String
 ) {
     val isApproved: Boolean get() = reviewStatus.equals("approved", ignoreCase = true)
@@ -611,6 +613,7 @@ object ClinicalReference {
         sourceUrl = o.s("source_url"),
         sourceSection = o.s("source_section"),
         sourceQuote = o.s("source_quote"),
+        sourceQuoteAr = o.s("source_quote_ar"),
         reviewStatus = o.optString("review_status", "pending")
     )
 

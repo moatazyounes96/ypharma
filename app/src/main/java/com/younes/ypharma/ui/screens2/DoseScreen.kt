@@ -55,6 +55,15 @@ internal fun isEgyptianSource(publisher: String?): Boolean {
         p.contains("Egyptian catalogue", ignoreCase = true)
 }
 
+/**
+ * The rule's own excerpt in the card's language: Arabic prefers source_quote_ar and falls back to the
+ * English quote, English prefers the English quote. Null (or blank) means no excerpt line at all.
+ */
+internal fun sourceQuoteFor(rule: com.younes.ypharma.data.DoseRule, arabic: Boolean): String? {
+    val q = if (arabic) (rule.sourceQuoteAr ?: rule.sourceQuote) else (rule.sourceQuote ?: rule.sourceQuoteAr)
+    return q?.takeIf { it.isNotBlank() }
+}
+
 /** The source badge for a publisher line, in the app's language. */
 internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
     isEgyptianSource(publisher) -> if (arabic) "نشرة مصرية" else "Egyptian leaflet"
@@ -778,7 +787,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
             else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
         )
-        rule.sourceQuote?.let {
+        // The excerpt in the card's language, with the same fallback the frequency and note lines use:
+        // an Arabic card shows source_quote_ar when the rule has one and the English quote otherwise.
+        // A rule with no excerpt at all shows no excerpt line, never an empty one.
+        sourceQuoteFor(rule, arabic)?.let {
             Spacer(Modifier.height(2.dp))
             // The label's own text, shown as an excerpt. No quotation marks: the card cannot
             // guarantee that a future rule's text is contiguous verbatim, so it does not make a
