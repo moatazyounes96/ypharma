@@ -189,6 +189,27 @@ class DoseRuleSelectionTest {
         assertTrue("an adult rule with no band is unchanged", plain.matchesKnownPatient(null, null))
     }
 
+    /**
+     * The pool is what decides whether the age is asked for. A pool holding a child rule and an adult
+     * rule needs the age, because the age is what chooses between them, and neither rule renders
+     * until it is typed. The adult-only pool with no bands above is the other side of the same rule.
+     */
+    @Test
+    fun aMixedPoolNeedsTheAgeAndChoosesByIt() {
+        val child = rule(910, null).copy(population = "child", ageMinMonths = 24.0, ageMaxMonths = 144.0)
+        val adult = rule(911, null).copy(ageMinMonths = 144.0)
+        assertTrue(
+            "a child rule must not render with no age typed",
+            !child.matchesKnownPatient(null, 30.0)
+        )
+        assertTrue(
+            "an adult rule with a floor must not render with no age typed",
+            !adult.matchesKnownPatient(null, 30.0)
+        )
+        assertTrue("a typed age picks the child rule", child.matchesKnownPatient(48.0, 30.0))
+        assertTrue("a typed age excludes the adult rule", !adult.matchesKnownPatient(48.0, 30.0))
+    }
+
     /** With no patient supplied the old lowest-id behaviour is unchanged. */
     @Test
     fun noPatientSuppliedKeepsLowestId() {

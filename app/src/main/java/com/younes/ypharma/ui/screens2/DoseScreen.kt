@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -89,6 +90,8 @@ fun DoseScreen(
     var indication by remember { mutableStateOf<String?>(null) }
     var dosesPerDay by remember { mutableStateOf(1) }
     var weightConfirmed by remember { mutableStateOf(false) }
+    // The liver-risk variant is opt-in: off means the plain rule set, which is the safe default.
+    var liverRisk by remember { mutableStateOf(false) }
     // The package's own record, used only for the leaflet-directions block: the dosage section text
     // and the source it came from. It is not used for any calculation.
     var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
@@ -129,7 +132,7 @@ fun DoseScreen(
     // A weight band needs the weight box as much as a per-kg dose does (rule 350 is a fixed 1 g for
     // over 50 kg), and a child-only rule needs the age box even when it carries no age band.
     val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.hasWeightBand }
-    val showAge = rulePool.isEmpty() ||
+    val hasLiverRiskVariant = rulePool.any { it.indicationKey.endsWith("_liver_risk") }
         rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null || it.isChildPopulation }
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
@@ -313,6 +316,16 @@ fun DoseScreen(
                             )
                         }
                     }
+                    if (hasLiverRiskVariant) {
+                        Spacer(Modifier.height(YpSpace.S8))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (arabic) "عوامل خطر على الكبد" else "Liver risk factors",
+                                style = if (arabic) YpType.Body.ar() else YpType.Body
+                            )
+                            Switch(checked = liverRisk, onCheckedChange = { liverRisk = it })
+                        }
+                    }
                     if (needsConfirm && !weightConfirmed) {
                         Spacer(Modifier.height(YpSpace.S8))
                         Text(
@@ -482,8 +495,13 @@ fun DoseScreen(
                                 indications.size == 1 -> indications.first()
                                 else -> indication
                             }
-                            val pool = state.rules.filter { chosen == null || it.indicationKey == chosen }
-                            val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            // The toggle prefers the risk-factor variant and falls back to the plain
+                            // rule set when the pool has no variant, so it is never a dead control.
+                            val riskRules = if (liverRisk && hasLiverRiskVariant)
+                                state.rules.filter { it.indicationKey.endsWith("_liver_risk") }
+                            else
+                                state.rules.filter { !it.indicationKey.endsWith("_liver_risk") }
+                            val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }                            val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
                             // The count comes from the rule, never from a constant. A hardcoded 2 divided
                             // every once-daily amount by two, and with the selector hidden (maxDoses 1)
                             // there was no control on screen to undo it: Aziwok at 20 kg printed 100 mg
@@ -526,7 +544,13 @@ fun DoseScreen(
                                 // An age floor is tested against a typed age, so a pool whose rules
                                 // carry one and a patient with no age typed is a question, not an
                                 // answer: ask for the age instead of saying no rule applies.
-                                val blockedByAge = ageMonths == null && pool.any { it.hasAgeBand || it.isChildPopulation }
+                                // Ask for the age only when typing one can change the answer: a pool
+                                // holding more than one population, where the age chooses between
+                                // them, or a pool holding a rule with an age band of its own. An
+                                // adult-only pool with no bands renders without asking.
+                                val populations = pool.map { it.population.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+                                val blockedByAge = ageMonths == null &&
+                                    (populations.size > 1 || pool.any { it.hasAgeBand })
                                 when {
                                     // A weight the rule needs and does not have is a question, not an
                                     // answer: the weight prompt below comes before "nothing applies".
