@@ -42,6 +42,25 @@ import java.util.Locale
  * written for, a combination product, or an age or weight outside the label's bands all produce a
  * stated refusal with no number.
  */
+/**
+ * True when a rule's publisher names an Egyptian source. Two shapes count, because the catalogue now
+ * carries its own dosage text: the leaflet publisher line ("Egyptian leaflet - Ketofan") and the
+ * catalogue line ("Package leaflet dosage text carried in the Egyptian catalogue, row 1594"). Both
+ * are Egyptian, so neither may be badged as a non-Egyptian source (main, 18:57).
+ */
+internal fun isEgyptianSource(publisher: String?): Boolean {
+    val p = publisher?.trim().orEmpty()
+    if (p.isEmpty()) return false
+    return p.startsWith("Egyptian leaflet", ignoreCase = true) ||
+        p.contains("Egyptian catalogue", ignoreCase = true)
+}
+
+/** The source badge for a publisher line, in the app's language. */
+internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
+    isEgyptianSource(publisher) -> if (arabic) "نشرة مصرية" else "Egyptian leaflet"
+    else -> if (arabic) "مصدر غير مصري" else "Non-Egyptian source"
+}
+
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -742,10 +761,8 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         Spacer(Modifier.height(YpSpace.S8))
         val publisher = rule.sourcePublisher?.trim().orEmpty()
         if (publisher.isNotEmpty()) {
-            val egyptian = publisher.startsWith("Egyptian leaflet", ignoreCase = true)
             Text(
-                if (arabic) (if (egyptian) "نشرة مصرية" else "مصدر غير مصري")
-                else (if (egyptian) "Egyptian leaflet" else "Non-Egyptian source"),
+                sourceBadge(publisher, arabic),
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
                 else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
             )
