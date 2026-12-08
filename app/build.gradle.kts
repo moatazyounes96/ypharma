@@ -192,6 +192,9 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging-ktx")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // A real org.json on the unit-test classpath: DoseMapReplayTest parses the live views with the
+    // same parser the app uses, and the mockable android.jar stub would throw instead.
+    testImplementation("org.json:json:20240303")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")

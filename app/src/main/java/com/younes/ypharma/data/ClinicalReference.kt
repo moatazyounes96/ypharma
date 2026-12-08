@@ -609,7 +609,7 @@ object ClinicalReference {
     private fun JSONObject.s(k: String): String? =
         if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
 
-    private fun parseRule(o: JSONObject) = DoseRule(
+    internal fun parseRule(o: JSONObject) = DoseRule(
         id = o.optLong("id"),
         ingredientKey = o.optString("ingredient_key"),
         ingredientLabel = o.optString("ingredient_label"),
