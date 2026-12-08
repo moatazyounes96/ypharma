@@ -20,11 +20,24 @@ which wraps the text in quotation marks in the composable rather than in the dat
 Consequence for that work: the quote marks are one expression in `DoseScreen.kt`. No other surface
 has to change, and no admin-side edit can put words in a leaflet's mouth.
 
+## Why the card carries no quotation marks (2026-12-08, approved by Moataz)
+
+The card shows the label's own text as an excerpt under the source line and does not wrap it in
+quotation marks. The reason is durable rather than typographic: the card cannot guarantee that a
+future rule's `source_quote` is contiguous verbatim text, and a pair of quotation marks asserts
+exactly that. A paraphrase inside quotes tells a pharmacist the label said words it did not, and
+one writer adding a rule later can break the claim without touching the card. Without the marks,
+the block reads as the excerpt it is.
+
+The 86 paraphrased quotes still get replaced with the label's own sentences in the data; that work
+stands on its own, because a paraphrase is worse evidence than the sentence whether or not it is
+quoted.
+
 ## Sample frames
 
 `app/src/test/java/com/younes/ypharma/SourceExcerptShotTest.kt` renders the real card from a
 `source_quote` supplied in the test, through `ClinicalReference.parseRule`, with no network and no
 database. Strings come from `app/src/test/resources/source-quotes.txt`, one block per string,
 separated by a line of dashes; line breaks inside a block are kept, so a table-shaped excerpt
-renders as it really would. `DoseExcerptQuoted` (test scaffolding in `DoseScreen.kt`, always true in
-the app) switches the quotation marks, so both variants come from one code path.
+renders as it really would. One frame per string, from the shipping path: there is no switch on the
+quotation marks any more, and the frames are what the app renders.

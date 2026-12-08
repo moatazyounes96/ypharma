@@ -15,7 +15,6 @@ import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
-import com.younes.ypharma.ui.screens2.DoseExcerptQuoted
 import com.younes.ypharma.ui.screens2.DosePreviewOverride
 import com.younes.ypharma.ui.screens2.DoseScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -36,8 +35,8 @@ import java.io.File
  *
  * The excerpt text is supplied directly: the rule is built through the parser the app uses on the
  * real table, with source_quote set from a text file, so nothing here reads the live column and
- * nothing writes it. The screen adds the quotation marks itself (DoseScreen, the sourceQuote block),
- * so the only difference between the two frames of one string is DoseExcerptQuoted.
+ * nothing writes it. One frame per string, from the shipping path: the card shows the label's text
+ * as an excerpt, with no quotation marks.
  *
  * Strings come from app/src/test/resources/source-quotes.txt, one block per string, blocks separated
  * by a line of dashes. Line breaks inside a block are kept exactly as given, so a table-shaped
@@ -82,12 +81,11 @@ class SourceExcerptScreenShotTest {
         }
     )
 
-    private fun shot(index: Int, quoted: Boolean, name: String) {
+    private fun shot(index: Int, name: String) {
         val b = blocks()
         if (index >= b.size) return
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.style = ThemeStyle.STANDARD
-        DoseExcerptQuoted = quoted
         DosePreviewOverride = DoseLookup.Rules(
             ingredientKey = "excerpt_stub",
             ingredientLabel = "Sample",
@@ -106,20 +104,14 @@ class SourceExcerptScreenShotTest {
         rule.onRoot().captureRoboImage(name)
     }
 
-    @Test fun excerpt1Quoted() = shot(0, true, "vr-excerpt-1-a-quoted.png")
-    @Test fun excerpt1Unquoted() = shot(0, false, "vr-excerpt-1-b-unquoted.png")
-    @Test fun excerpt2Quoted() = shot(1, true, "vr-excerpt-2-a-quoted.png")
-    @Test fun excerpt2Unquoted() = shot(1, false, "vr-excerpt-2-b-unquoted.png")
-    @Test fun excerpt3Quoted() = shot(2, true, "vr-excerpt-3-a-quoted.png")
-    @Test fun excerpt3Unquoted() = shot(2, false, "vr-excerpt-3-b-unquoted.png")
-    @Test fun excerpt5Quoted() = shot(4, true, "vr-excerpt-5-a-quoted.png")
-    @Test fun excerpt5Unquoted() = shot(4, false, "vr-excerpt-5-b-unquoted.png")
-    @Test fun excerpt4Quoted() = shot(3, true, "vr-excerpt-4-a-quoted.png")
-    @Test fun excerpt4Unquoted() = shot(3, false, "vr-excerpt-4-b-unquoted.png")
+    @Test fun excerpt1() = shot(0, "vr-excerpt-1.png")
+    @Test fun excerpt2() = shot(1, "vr-excerpt-2.png")
+    @Test fun excerpt3() = shot(2, "vr-excerpt-3.png")
+    @Test fun excerpt5() = shot(4, "vr-excerpt-5.png")
+    @Test fun excerpt4() = shot(3, "vr-excerpt-4.png")
 
     @After fun clearOverride() {
         DosePreviewOverride = null
-        DoseExcerptQuoted = true
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.style = ThemeStyle.STANDARD
     }

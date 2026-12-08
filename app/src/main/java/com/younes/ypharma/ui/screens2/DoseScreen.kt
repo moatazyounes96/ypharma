@@ -47,14 +47,6 @@ import kotlin.math.sqrt
  */
 internal var DosePreviewOverride: DoseLookup? = null
 
-/**
- * Test scaffolding for the source-excerpt frames, and nothing else: when false the card shows the
- * label's text as an excerpt without quotation marks. The app always runs with this true; the only
- * place it is set false is SourceExcerptShotTest, so a reviewer can see the two renders side by side
- * before any visible change ships.
- */
-internal var DoseExcerptQuoted: Boolean = true
-
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -850,7 +842,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         )
         rule.sourceQuote?.let {
             Spacer(Modifier.height(2.dp))
-            Text(if (DoseExcerptQuoted) "\"" + it + "\"" else it,
+            // The label's own text, shown as an excerpt. No quotation marks: the card cannot
+            // guarantee that a future rule's text is contiguous verbatim, so it does not make a
+            // typographic claim a later writer could break.
+            Text(it,
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
                 else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
         }
