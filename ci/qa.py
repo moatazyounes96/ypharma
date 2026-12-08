@@ -1578,6 +1578,57 @@ def _full_remind_me():
     _v('remind_me', bool(re.search(r'Yasmin', t)), 'listed=%s' % bool(re.search(r'Yasmin', t)))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
+def _dose_label_texts(tag, swipes=3):
+    """The dose screen's visible text plus what a few swipes below the fold add: the leaflet block
+    sits under the refusal card, so it is never on the first screen."""
+    ns = step(tag)
+    t = ' | '.join(texts(ns))
+    for _ in range(swipes):
+        swipe_up(0.35); time.sleep(1)
+        t += ' | ' + ' | '.join(texts(dump()))
+    return t
+
+
+def _full_dose_label_directions():
+    """The leaflet-directions block under a refusal (Moa, 8 Dec 2026).
+
+    One product for each direction of the guard. Biotin (row 62458) takes its dosage section from the
+    Evigrade biotin page, which names the product, so the block must show with its brand and its
+    source under a refusal and carry no number we computed. Atlantositol (row 62223) takes its dosage
+    section from the RxList inositol page, which does not name it, so the same refusal must come with
+    no block at all: that is the case the guard exists for, a leaflet that belongs to something else.
+    """
+    _ensure_english()
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        _hskip('dose_label_shown', 'the Dose calculator tool did not open'); return
+
+    ns = _pick_in_list('Biotin', r'Biotin')
+    if ns is None:
+        _hskip('dose_label_shown', 'the Biotin product (row 62458) was not found in the calculator search')
+    else:
+        _dose_fill_patient(weight='20', age='60')
+        t = _dose_label_texts('f66_dose_label_shown')
+        heading = bool(re.search(r"leaflet's own directions|إرشادات النشرة نفسها", t))
+        source = bool(re.search(r'Source:[^|]*(Evigrade|biotin)', t, re.I))
+        refused = bool(re.search(r'No reviewed dosing rule|No rule applies|not covered by the rule', t))
+        _v('dose_label_shown', heading and source and refused,
+           'refused=%s heading=%s source=%s' % (refused, heading, source))
+
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        _hskip('dose_label_hidden', 'the Dose calculator tool did not reopen for the second product'); return
+    ns = _pick_in_list('Atlantositol', r'Atlantositol')
+    if ns is None:
+        _hskip('dose_label_hidden', 'the Atlantositol product (row 62223) was not found in the calculator search'); return
+    _dose_fill_patient(weight='20', age='60')
+    t = _dose_label_texts('f67_dose_label_hidden')
+    heading = bool(re.search(r"leaflet's own directions|إرشادات النشرة نفسها", t))
+    source = bool(re.search(r'Source:', t))
+    refused = bool(re.search(r'No reviewed dosing rule|No rule applies|not covered by the rule', t))
+    _v('dose_label_hidden', refused and not heading and not source,
+       'refused=%s heading=%s source=%s' % (refused, heading, source))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -1596,6 +1647,7 @@ def suite_full159():
                      ('dose_approval_ar', _full_dose_approval_ar),
                      ('dose_source_kind', _full_dose_source_kind),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
+                     ('dose_label', _full_dose_label_directions),
                      ('interactions_provenance', _full_interactions_provenance),
                      ('company', _full_company_fallback),
                      ('logo_tile', _full_logo_tile),
@@ -1702,6 +1754,7 @@ def suite_dosefix():
                      ('dose_approval_ar', _full_dose_approval_ar),
                      ('dose_source_kind', _full_dose_source_kind),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
+                     ('dose_label', _full_dose_label_directions),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
                      ('tools_hub', _full_tools_hub)]:
