@@ -70,7 +70,6 @@ data class DetailSectionItem(
  * Full registered package row from public.packages (41 columns introspected from schema)
  * Primary Key: (category, row_no)
  */
-@Serializable
 /**
  * Removes the catalogue's own notes about itself from a package section before it is shown.
  *
@@ -101,6 +100,7 @@ internal fun stripCatalogueNotes(text: String?): String? {
     return t.trim().ifBlank { null }
 }
 
+@Serializable
 data class PackageDetail(
     @SerialName("category") val category: String,
     @SerialName("row_no") val rowNo: Long,
