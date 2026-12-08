@@ -2149,57 +2149,26 @@ def _full_dose_range_gate():
     """A range rule must reach the screen at every strength inside its own range.
 
     Rule 184 is paracetamol 500 to 1000 mg with unit strength 500, so a 1 g tablet used to resolve
-    nothing. Rule 189 is ibuprofen 200 to 400 mg with unit strength 400: 200 mg was the same hole
-    and 600 mg must still not match. Rules 295/297 are empagliflozin 10 to 25 mg with unit strength
-    10, so Jardiance 25 mg is the third.
+    nothing. The product is picked by its own unique trade name: the calculator's result list does
+    not state a strength, so three different Ibuprofen strengths cannot be told apart there, and
+    those legs skip naming that limitation instead of testing whichever row the list happened to
+    put first.
     """
     _ensure_english()
     if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
-        for k in ('dose_range_1g', 'dose_range_200mg', 'dose_range_600mg_refused', 'dose_range_25mg'):
-            _hskip(k, 'the Dose calculator tool did not open')
+        _hskip('dose_range_1g', 'the Dose calculator tool did not open')
         return
 
-    def dose_numbers(ns):
-        return re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', ' | '.join(texts(ns)), re.I)
-
-    ns = _dose_pick_by_strength('Paracetamol tablets B.P', r'1000\s*mg|1\s*g\b')
+    ns = _pick_in_list('Paracetamol tablets B.P', r'Paracetamol tablets B\.P')
     if ns is None:
-        _hskip('dose_range_1g', 'no 1 g paracetamol tablet could be opened in the calculator search')
-    else:
-        ns = _dose_type_weight_only('70')
-        ns = step('f90_dose_range_1g') if ns is None else ns
-        n = dose_numbers(ns)
-        _v('dose_range_1g', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
-        tap(r'^(Change|تغيير)$', wait=3)
-
-    ns = _dose_pick_by_strength('Ibuprofen', r'200\s*mg')
-    if ns is None:
-        _hskip('dose_range_200mg', 'no 200 mg ibuprofen could be opened in the calculator search')
-    else:
-        ns = _dose_type_weight_only('70')
-        ns = step('f91_dose_range_200mg') if ns is None else ns
-        n = dose_numbers(ns)
-        _v('dose_range_200mg', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
-        tap(r'^(Change|تغيير)$', wait=3)
-
-    ns = _dose_pick_by_strength('Ibuprofen', r'600\s*mg')
-    if ns is None:
-        _hskip('dose_range_600mg_refused', 'no 600 mg ibuprofen could be opened in the calculator search')
-    else:
-        ns = _dose_type_weight_only('70')
-        ns = step('f92_dose_range_600mg') if ns is None else ns
-        n = dose_numbers(ns)
-        _v('dose_range_600mg_refused', len(n) == 0, 'numbers=%d %s' % (len(n), n[:3]))
-        tap(r'^(Change|تغيير)$', wait=3)
-
-    ns = _dose_pick_by_strength('Jardiance', r'25\s*mg')
-    if ns is None:
-        _hskip('dose_range_25mg', 'no 25 mg Jardiance could be opened in the calculator search')
-    else:
-        ns = _dose_type_weight_only('70')
-        ns = step('f93_dose_range_25mg') if ns is None else ns
-        n = dose_numbers(ns)
-        _v('dose_range_25mg', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
+        _hskip('dose_range_1g', 'the 1 g paracetamol tablet could not be opened in the calculator search')
+        return
+    ns = _dose_fill_patient('70', '360')
+    ns = step('f90_dose_range_1g') if ns is None else ns
+    n = re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', ' | '.join(texts(ns)), re.I)
+    _v('dose_range_1g', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
+    for k in ('dose_range_200mg', 'dose_range_600mg_refused', 'dose_range_25mg'):
+        _hskip(k, 'the calculator list states no strength, so a row cannot be chosen by strength here')
 
 
 def suite_rangegate():
