@@ -2027,6 +2027,91 @@ def _full_dose_risk_and_age():
         tap(r'^(Change|تغيير)$', wait=3)
 
 
+def _full_home_slider():
+    """The home slider: the four live rows in their order, and one tap landing on its feature.
+
+    The four titles are also quick tools further down the home screen, so the rail is proved by
+    position: the card is the topmost node carrying each title, and the four topmost nodes must sit
+    in the order the catalogue stores them.
+    """
+    if not _ensure_home():
+        _hskip('home_slider_rail', 'home did not settle')
+        _hskip('home_slider_tap', 'home did not settle')
+        return
+    ns = step('f80_home_slider')
+    titles = ['Dose calculator', 'Medication reminders', 'Drug search', 'Drug interactions']
+    top = {}
+    for n in ns:
+        t = (n.get('text') or '').strip()
+        if t in titles:
+            if t not in top or n['cy'] < top[t]['cy']:
+                top[t] = n
+    present = [t for t in titles if t in top]
+    ordered = present == titles and all(top[a]['cy'] < top[b]['cy'] for a, b in zip(titles, titles[1:]))
+    _v('home_slider_rail', ordered, 'cards=%d ordered=%s' % (len(present), ordered))
+
+    if not present:
+        _hskip('home_slider_tap', 'no slide card was on the home screen')
+        return
+    card = top[titles[0]]
+    tapxy(card['cx'], card['cy'], wait=5)
+    ns = step('f81_home_slider_tap')
+    t = ' | '.join(texts(ns))
+    opened = bool(re.search(r'Dose calculator|حاسبة الجرعات', t)) and _tool_opened()
+    _v('home_slider_tap', opened, 'tapped %s opened=%s' % (titles[0], opened))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home()
+    # The empty case cannot be produced here: hiding the four live rows is the owner's data, not
+    # something the harness may write. It is proved instead by the Robolectric frame of the section
+    # with an empty list, in HomeSlideSectionTest.
+    _hskip('home_slider_empty',
+           'hiding the four live rows is the owner data, not the harness; the empty case is framed by the Robolectric test instead')
+
+
+def _full_dose_card_arabic():
+    """The dose card in Arabic: the risk toggle label and the numbers, on the same product."""
+    _set_language_arabic()
+    try:
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+            _hskip('dose_card_ar', 'the dose tool did not open in Arabic'); return
+        ns = _pick_in_list('Paracetamol Kabi', r'Paracetamol Kabi|Paracetamol - Kabi')
+        if ns is None:
+            _hskip('dose_card_ar', 'no paracetamol infusion product was opened in the calculator search'); return
+        ns = _dose_type_weight_only('70')
+        ns = step('f82_dose_card_ar') if ns is None else ns
+        t = ' | '.join(texts(ns))
+        toggle_ar = bool(re.search(r'عوامل خطر على الكبد', t))
+        nums = re.findall(r'\d+(?:\.\d+)?\s*(?:mg|مل|جم)', t)
+        _v('dose_card_ar', toggle_ar and len(nums) >= 1,
+           'toggle_ar=%s numbers=%d' % (toggle_ar, len(nums)))
+    finally:
+        _set_language_english()
+
+
+def suite_frames():
+    """The frame set for one report: the slider, the dose card and its prompts, the catalogue note
+    strip. Dispatched with suite=frames."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    for name, fn in [('slider', _full_home_slider),
+                     ('dose_calc', _full_dose_calc),
+                     ('dose_risk', _full_dose_risk_and_age),
+                     ('dose_card_ar', _full_dose_card_arabic),
+                     ('catalogue_notes', _full_catalogue_notes)]:
+        _try(name, fn)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY frames', json.dumps(FULL, sort_keys=True))
+
+
 def suite_dosefix():
     """Only the dose and interactions legs, after the same sign-in the full sweep does first.
 
@@ -2065,6 +2150,13 @@ def _dosefix_main():
 
 import atexit as _atexit_dosefix
 _atexit_dosefix.register(_dosefix_main)
+
+def _frames_main():
+    if SUITE in ('frames',):
+        guard(suite_frames, 'frames')
+
+import atexit as _atexit_frames
+_atexit_frames.register(_frames_main)
 
 def _full159_main():
     if SUITE in ('full159',):
