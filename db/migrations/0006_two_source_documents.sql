@@ -1,21 +1,29 @@
 -- 0006: the two-source gate counts source documents, not publisher strings.
 --
--- 0003's companion, NOT APPLIED. dose_rule_require_two_sources counted distinct
--- publisher text, so one label recorded under two spellings satisfied it: the same
--- US DailyMed label appears as both "DailyMed (FDA label)" and "U.S. FDA / DailyMed".
--- That is one document and two sources by the current test.
+-- Companion to 0003. dose_rule_require_two_sources counted distinct publisher text, so one
+-- label recorded under two spellings satisfied it, and two catalogue rows of one trade name
+-- satisfied it too.
 --
--- This version counts distinct source documents, keyed on the identifier each source
--- already carries: dose_rule_source.setid holds catalogue:<row> for Egyptian leaflets,
--- emc:<product id> for UK SmPCs and the DailyMed set id for US labels, with the url as
--- the fallback. A source carrying neither identifier cannot count toward the two, and
--- the publisher test is kept on top of it.
+-- A document is now the product the source points at:
+--   * Egyptian leaflet rows: the trade name as recorded in the publisher, i.e. the publisher
+--     with the "Egyptian leaflet - " prefix and the " (catalogue row N)" suffix removed,
+--     lowercased. Two catalogue rows of the same trade name are one document, whether or not
+--     they carry different setid values.
+--   * every other row: the setid it carries (a DailyMed set id, or emc:<product id>), with a
+--     non-empty url as the fallback.
+-- A row that resolves to no document at all cannot count toward the two.
+--
+-- What a source row must carry to count:
+--   * Egyptian leaflet: publisher in the form "Egyptian leaflet - <trade name> (catalogue row <n>)".
+--     No setid or url is needed; if present they are not what the gate reads.
+--   * DailyMed: setid = the label's set id (a uuid), as already stored.
+--   * emc (UK) SmPC: setid = 'emc:<product id>', as already stored, or the url.
 --
 -- What it does not do: it gates approvals that happen after it is installed. It does not
--- unapprove anything already approved, and it does not fire on an INSERT that arrives
--- with review_status = 'approved' (the trigger it replaces is BEFORE UPDATE only).
+-- unapprove anything already approved, and it does not fire on an INSERT that arrives already
+-- approved (0007 adds that side).
 --
--- Idempotent: create or replace of the existing function body. The trigger on
+-- Idempotent: create or replace of the existing function body. The BEFORE UPDATE trigger on
 -- public.dose_rule keeps pointing at it.
 
 create or replace function public.dose_rule_require_two_sources()
@@ -28,7 +36,13 @@ declare
   bad int;
 begin
   if new.review_status = 'approved' and (old.review_status is distinct from 'approved') then
-    select count(distinct coalesce(nullif(btrim(setid), ''), nullif(btrim(url), ''))),
+    select count(distinct case
+                     when lower(publisher) like 'egyptian leaflet%'
+                       then 'eg:' || lower(btrim(regexp_replace(
+                              regexp_replace(publisher, '^[Ee]gyptian leaflet\s*-\s*', ''),
+                              '\s*\(catalogue row [0-9]+\)\s*$', '')))
+                     else coalesce(nullif(btrim(setid), ''), nullif(btrim(url), ''))
+                   end),
            count(distinct publisher),
            count(*) filter (where agrees is false)
       into n_docs, n_pub, bad
@@ -46,9 +60,3 @@ begin
   end if;
   return new;
 end $$;
-
--- Verification (run after installing; expect the two-document message on a rule whose
--- only two sources are the two DailyMed publisher spellings of one set id):
---   select id, review_status from public.dose_rule where id = <a rule with two sources of one setid>;
---   update public.dose_rule set review_status = 'pending' where id = <that rule>;
---   update public.dose_rule set review_status = 'approved' where id = <that rule>;
