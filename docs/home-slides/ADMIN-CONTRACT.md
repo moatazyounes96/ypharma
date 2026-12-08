@@ -43,11 +43,17 @@ Index: `home_slides_visible_order_idx on (sort_order) where is_hidden = false` â
 ### Access
 
 ```sql
-alter table public.home_slides enable row level security;          -- already on
-grant select on public.home_slides to anon, authenticated;          -- the app's publishable key
+alter table public.home_slides enable row level security;                      -- already on
+grant select on public.home_slides to anon, authenticated;                      -- the app's publishable key
+grant select, insert, update, delete on public.home_slides to service_role;     -- the edge function's key
 create policy home_slides_public_read on public.home_slides
   for select using (is_hidden = false);
 ```
+
+Both grants are load-bearing and they fail differently. Without the `anon` grant the app's read is
+`401 permission denied for table home_slides`; without the `service_role` grant the admin's write is
+`502 catalogue_error`, because the service key can read the table but not write it. RLS then narrows
+the anon grant to the visible rows.
 
 The app's publishable key can therefore read **visible rows only**, and cannot insert, update or
 delete anything. The service key, held only by the edge function, is the only writer.
@@ -128,8 +134,9 @@ returns `[]`), so images do **not** go there. They go in the admin project's own
 
 ## 5. Sample rows are marked, and they never ship
 
-The three rows in `home-slides.sql` (and the three in the live table today) are **sample data**: their
-titles are prefixed `[SAMPLE] ` so nothing can mistake them for a design decision, and their images are
+The three rows in `home-slides.sql` (and the three in the live table today) are **sample data**: both
+titles on every row are prefixed `[SAMPLE] `, in English and in Arabic, so nothing can mistake them for
+a design decision in either language, and their images are
 placeholder stock photos, not artwork for this app. A medical app showing random stock photography on
 its home screen is worse than showing no image at all.
 
