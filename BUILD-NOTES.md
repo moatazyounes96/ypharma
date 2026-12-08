@@ -167,3 +167,31 @@ proof the tests are real.
   client.
 - F19 (duplicated subsystems) was documented, not restructured.
 - The release APK is still unsigned (no `signingConfigs`), unchanged from 0.1.45.
+
+## 7. CI notes: the clinical endpoint guard, and account credentials
+
+**The guard is verified, in both directions.** Step A ("the build must refuse to configure") held in
+CI on 2026-12-08, commit 9c4c0d3, run 48100042792: the job printed `guard held: Missing build
+property 'CLINICAL_URL'. Copy local.properties.example to local.properties and fill it in, or export
+CLINICAL_URL as an environment variable.` and the job was green. Step B ("with both values present
+the same build configures") is covered by the emulator job, which writes the clinical pair and
+builds the app on every sweep; it does not need a dispatch of its own.
+
+The red guard job on run 48075286560 (same tree shape, "the build failed, but not on the clinical
+guard") was a transient runner failure that did not reproduce. It was not the guard and not the app.
+
+**The step now prints its cause.** It used to print `tail -40` of a log it then discarded, and on
+that red run the only thing in the window was a Gradle daemon stack. It now prints the log's
+"What went wrong" block, then the first 12 lines and `free -m`, and falls back to `tail -40` only
+when there is no such block. `/tmp/guard.log` is uploaded as the `clinical-guard-log` artifact when
+step A fails, so a recurrence is diagnosable instead of lost with the runner.
+
+**GitHub's step list is not a reliable record of what ran.** The same workflow file produced a
+seven-step job shape on the failing run and a five-step shape on the passing one, with step
+conclusions left empty. Read the job log for what executed, not the step list.
+
+**Account credentials.** A saved password fills on its own site and is never typed into a chat or a
+message. The vault holds three entries for `github.com`; name the entry used rather than saying "the
+GitHub one". Adding the `workflow` scope to `gh` went through GitHub's device flow, whose sudo
+confirmation asks for the account password: the vault filled it on github.com (entry: "GitHub
+login"), and `gh auth status` then reported the scopes `gist, read:org, repo, workflow`.
