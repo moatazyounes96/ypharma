@@ -195,3 +195,14 @@ message. The vault holds three entries for `github.com`; name the entry used rat
 GitHub one". Adding the `workflow` scope to `gh` went through GitHub's device flow, whose sudo
 confirmation asks for the account password: the vault filled it on github.com (entry: "GitHub
 login"), and `gh auth status` then reported the scopes `gist, read:org, repo, workflow`.
+
+**Key traps (each of these cost real time).** `row_no` is TEXT in both `packages` and
+`merged_redirect` in the catalogue project. Comparing it to integers does not raise a type error in
+the SQL editor; it returns `Error: Unable to reach the server. Please check your network or try again
+later.`, which reads like an outage. Always cast: `row_no::text in ('60','102')`. A merge map exists
+(`merged_redirect`: category, row_no, merged_into, 3,991 rows), so a product that is not in
+`packages` may be merged rather than missing: follow one hop, and treat a target that is itself
+absent as a data defect to report, not as a row to drop. Two examples from the provenance sample:
+`171 -> 81051` lands on a combination product (Dilozole, diloxanide + metronidazole) while the
+leaflet describes plain metronidazole, and `60 -> 79174` points at a row that exists in neither
+table.
