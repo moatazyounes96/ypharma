@@ -33,5 +33,17 @@ create index if not exists home_slides_visible_order_idx
 -- 3. row level security: anyone may read the visible slides, only the service role may write
 alter table public.home_slides enable row level security;
 
+-- 4. the app's publishable key. Without this grant the read answers 401 "permission denied for table
+--    home_slides", not an empty list, so the app's acceptance read fails outright. RLS alone grants
+--    nothing: this grant gives the key the privilege, and the policy then narrows it to visible rows.
+grant select on public.home_slides to anon, authenticated;
+
+-- 5. and RLS, which narrows that grant to the visible rows
 create policy home_slides_public_read on public.home_slides
   for select using (is_hidden = false);
+
+-- 6. the three cards the app's read was proven against (the admin owns these rows from here on)
+insert into public.home_slides (sort_order, title_en, title_ar, body_en, body_ar, image_url, category_id) values
+  (10, 'Human Medications', 'الأدوية البشرية', 'Every EDA-registered drug, searchable by substance', 'كل دواء مسجل في هيئة الدواء، بالبحث بالمادة الفعالة', 'https://picsum.photos/seed/ypharma-drugs/1200/800', 'drugs'),
+  (20, 'Cosmetics & Personal Care', 'مستحضرات التجميل والعناية', 'Registered cosmetics and personal care products', 'مستحضرات التجميل والعناية الشخصية المسجلة', 'https://picsum.photos/seed/ypharma-cosmetics/1200/800', 'cosmetics'),
+  (30, 'Biocides & Disinfectants', 'المبيدات والمطهرات الحيوية', 'Pesticides, disinfectants and biocide products', 'المبيدات والمطهرات والمنتجات الحيوية', null, 'biocides');
