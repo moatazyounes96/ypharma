@@ -157,7 +157,12 @@ jobs:
     #   B. The same build with both values present must configure.
     #
     # Dispatch with: gh workflow run emu-full.yml --ref <branch> -f suite=guard
-    if: ${{ github.event.inputs.suite == 'guard' }}
+    #
+    # 2026-12-08: this used to run only on a suite=guard dispatch, and the sweep job above is gated
+    # to suite != guard, so a full sweep could never produce this signal. Run 48019496258 finished
+    # its sweep with the guard skipped, which is how it was noticed. The guard costs a Gradle
+    # configure twice, no emulator, so it now runs on every trigger: a full sweep and a push both
+    # get the proof alongside the walk, not instead of it. With no if: at all, every trigger runs it.
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
