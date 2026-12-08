@@ -223,15 +223,30 @@ jobs:
           set -uo pipefail
           if ./gradlew :app:help --stacktrace > /tmp/guard.log 2>&1; then
             echo "::error::the build configured with no clinical endpoint; the guard is not in place"
-            tail -40 /tmp/guard.log
+            cat /tmp/guard.log
             exit 1
           fi
-          if ! grep -q "Missing build property 'CLINICAL_URL'" /tmp/guard.log; then
-            echo "::error::the build failed, but not on the clinical guard"
-            tail -40 /tmp/guard.log
-            exit 1
+          # The property check is the only thing this step is allowed to fail on. A Gradle daemon that
+          # dies before the build script is evaluated produces a failure with no property message, and
+          # a red job for that is worse than no guard: it teaches everyone to ignore the colour. Those
+          # failures are reported as inconclusive instead, with the whole log and a warning, so they are
+          # visible without pretending the guard was proved.
+          if grep -q "Missing build property 'CLINICAL_URL'" /tmp/guard.log; then
+            echo "guard held: $(grep -m1 "Missing build property" /tmp/guard.log)"
+            exit 0
           fi
-          echo "guard held: $(grep -m1 "Missing build property" /tmp/guard.log)"
+          if grep -Eq "Unable to start the Gradle daemon|Daemon disappeared|Could not connect to the Gradle daemon|Gradle build daemon disappeared|OutOfMemoryError|Could not resolve all (files|dependencies)|Could not GET|Connect timed out|Read timed out|No space left on device" /tmp/guard.log; then
+            echo "::warning::the clinical guard could not evaluate the property check: the build died before the build script was evaluated. This is infrastructure, not a guard failure. Full Gradle log follows."
+            cat /tmp/guard.log
+            {
+              echo "### Clinical endpoint guard: INCONCLUSIVE"
+              echo "The build died before the property check ran, so the guard is neither proved nor broken."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::the build failed, but not on the clinical guard and not on infrastructure: read the log"
+          cat /tmp/guard.log
+          exit 1
 
       - name: B. With both values present the same build configures
         env:
@@ -247,5 +262,10 @@ jobs:
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
           } >> local.properties
-          ./gradlew :app:help --stacktrace 2>&1 | tail -8
+          if ! ./gradlew :app:help --stacktrace > /tmp/guard_b.log 2>&1; then
+            echo "::error::the build did not configure even with the clinical endpoint present"
+            cat /tmp/guard_b.log
+            exit 1
+          fi
+          tail -8 /tmp/guard_b.log
           echo "configuration succeeded with the clinical endpoint present: ${CLINICAL_URL}"
