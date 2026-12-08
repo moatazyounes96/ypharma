@@ -2135,23 +2135,14 @@ def _full_dose_card_arabic():
 
 
 def _dose_pick_by_strength(term, strength_re):
-    """Search the calculator, then tap the row that states the strength we want.
+    """Type the trade name, then tap the row that states the strength we want.
 
-    Several products share a trade name (three different Ibuprofen strengths), so the name alone
-    cannot pick one: the row has to state the strength, and the strength is what the range gate is
-    about. Returns the dump after the tap, or None when no row states it.
+    Three different Ibuprofen strengths share one trade name, and the range gate is about the
+    strength, so the strength label is the handle: the picker taps the node whose own text carries
+    it. When the list states no strength the pick returns None and the leg skips, naming the product
+    it opened, rather than testing the wrong row.
     """
-    ns = _pick_in_list(term, term)
-    if ns is None:
-        return None
-    # The list may still be open if the name matched more than one row.
-    rows = [x for x in ns if re.search(strength_re, x.get('text') or '', re.I)]
-    if not rows:
-        # A single exact hit opens the card directly; accept it when the card states the strength.
-        t = ' | '.join(texts(ns))
-        return ns if re.search(strength_re, t, re.I) else None
-    tapxy(rows[0]['cx'], rows[0]['cy'], wait=4)
-    return dump()
+    return _pick_in_list(term, strength_re)
 
 
 def _full_dose_range_gate():
