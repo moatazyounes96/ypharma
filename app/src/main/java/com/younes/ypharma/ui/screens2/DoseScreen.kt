@@ -654,6 +654,22 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
         }
         Spacer(Modifier.height(YpSpace.S8))
+        val publisher = rule.sourcePublisher?.trim().orEmpty()
+        if (publisher.isNotEmpty()) {
+            val egyptian = publisher.startsWith("Egyptian leaflet", ignoreCase = true)
+            Text(
+                if (arabic) (if (egyptian) "نشرة مصرية" else "مصدر غير مصري")
+                else (if (egyptian) "Egyptian leaflet" else "Non-Egyptian source"),
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
+                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                publisher,
+                style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Text(
             (if (arabic) "المصدر: " else "Source: ") + (rule.sourceTitle ?: "") + " · " + (rule.sourceSection ?: ""),
             style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
