@@ -1927,6 +1927,20 @@ def _full_update_offer():
         log('  [update] screen held: %s' % t[:500])
 
 
+def _full_nav_ar_labels():
+    """The bottom bar in Arabic. Moa asked for the reminders tab to read الإشعارات, not التنبيهات
+    (main, 01:02), so the bar is read off the screen in Arabic and the old word must be gone."""
+    _set_language_arabic()
+    time.sleep(3)
+    ns = step('f98_nav_ar')
+    bar = [x for x in ns if x['b'][1] > 1900]
+    t = ' | '.join(texts(bar)) if bar else ' | '.join(texts(ns))
+    _v('nav_ar_reminders_label', bool(re.search(r'الإشعارات', t)) and not re.search(r'التنبيهات', t),
+       'bottom bar read: %s' % t[:200])
+    _set_language_english()
+    time.sleep(2)
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -1954,7 +1968,8 @@ def suite_full159():
                      ('interactions_v2', _full_interactions_v2),
                      ('availability', _full_availability),
                      ('remind_me', _full_remind_me),
-                     ('offline', _full_offline), ('update_offer', _full_update_offer)]:
+                     ('offline', _full_offline), ('update_offer', _full_update_offer),
+                     ('nav_ar', _full_nav_ar_labels)]:
         _try(name, fn)
     save_logcat('full159')
     lc = adb('logcat', '-d')

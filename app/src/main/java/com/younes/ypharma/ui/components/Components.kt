@@ -394,7 +394,7 @@ data class YpNavItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, 
 
 val YpNavItems = listOf(
     YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
-    YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
+    YpNavItem(YpIcons.DoseClock, "Reminders", "الإشعارات", "dose"),
     YpNavItem(YpIcons.Community, "Talk", "توك", "community"),
     YpNavItem(YpIcons.Tools, "Tools", "أدوات", "tools"),
     YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
