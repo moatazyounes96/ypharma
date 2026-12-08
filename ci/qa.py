@@ -27,10 +27,20 @@ def _v(key, cond, note=''):
     log('  VERDICT %-28s %s %s' % (key, 'PASS' if cond else 'FAIL', note))
     return bool(cond)
 
+_LAST_PICK = [None]
+
+
 def _hskip(key, reason):
     """A harness precondition that could not be met. Main's rule (8 Dec): a step that cannot be made
     deterministic is skipped with its reason, never failed, so one flaky navigation does not paint a
-    whole run red while the app itself is fine."""
+    whole run red while the app itself is fine.
+
+    The reason names the precondition and the product the harness last managed to open, so a skip
+    can never read like a pass and never leaves the reader guessing what the screen actually held."""
+    if _LAST_PICK[0]:
+        reason = '%s [last product opened: %s]' % (reason, _LAST_PICK[0])
+    else:
+        reason = '%s [no product opened]' % reason
     log('  [harness skip] %s: %s' % (key, reason))
     _skip(key, 'harness precondition not met: ' + reason)
 
@@ -974,10 +984,30 @@ def _pick_in_list(q, want, min_y=300, tries=3):
         after = dump()
         at = ' | '.join(texts(after))
         if re.search(r'Change|تغيير|Weight and age|الوزن والعمر', at):
+            # A pick is only proof of the row it opened, so the log names that row's product on
+            # every leg, not only the two that assert on it (main, 8 Dec).
+            _LAST_PICK[0] = _card_title(after)
+            log('  [pick] query %r opened %r' % (q, _LAST_PICK[0]))
             return after
         log('  [pick] the row tap did not open the product, retrying')
         time.sleep(2)
     return None
+
+def _card_title(ns):
+    """The product name on the opened calculator card, for the log line that says which row a pick
+    opened. Chrome and the tool's own subtitle are skipped; this is a log aid, never an assertion."""
+    skip = {'Back', 'رجوع', 'Change', 'تغيير', 'Weight and age', 'الوزن والعمر',
+            'Selected medicine', 'الدواء المحدد', 'Dose calculator', 'حاسبة الجرعات'}
+    for x in ns or []:
+        t = (x['text'] or '').strip()
+        if not t or 'EditText' in x['cls'] or t in skip:
+            continue
+        if re.search(r'Label-sourced|مصدرها النشرة|with the source', t):
+            continue
+        if len(t) <= 60:
+            return t
+    return None
+
 
 def _opened_product_name(ns, want):
     """The product name the calculator actually opened, when it is a full match for `want`.
@@ -1037,6 +1067,8 @@ def _pick_strength(q, name_pat, strength_pat, tries=3):
             tapxy(row['cx'], row['cy'], wait=5)
             after = dump()
             if re.search(r'Change|تغيير|Weight and age|الوزن والعمر', ' | '.join(texts(after))):
+                _LAST_PICK[0] = _card_title(after)
+                log('  [pick] %r on %s opened %r' % (q, strength_pat, _LAST_PICK[0]))
                 return after
             log('  [pick] the %s %s row did not open the product' % (q, strength_pat))
             tap(r'^(Change|تغيير)$', wait=2)
@@ -1091,6 +1123,8 @@ def _pick_form(q, name_pat, form_pat, tries=3):
             after = dump()
             at = ' | '.join(texts(after))
             if re.search(form_pat, at, re.I) and re.search(r'Change|تغيير|Weight and age|الوزن والعمر', at):
+                _LAST_PICK[0] = _card_title(after)
+                log('  [pick] %r on %s opened %r' % (q, form_pat, _LAST_PICK[0]))
                 return after
             log('  [pick] the %s row did not open on a %s product' % (q, form_pat))
             tap(r'^(Change|تغيير)$', wait=2)
