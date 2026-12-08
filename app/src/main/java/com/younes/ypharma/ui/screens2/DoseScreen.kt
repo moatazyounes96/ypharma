@@ -128,7 +128,9 @@ fun DoseScreen(
     val refused = when (val st = lookup) {
         null -> false
         is DoseLookup.NotCovered, is DoseLookup.NotApplicable -> true
-        is DoseLookup.Rules -> !(!reviewPending && st.approval?.isApproved == true)
+        // Per form, not per ingredient: a rule that is not approved never reaches st.rules, so a
+        // form that has rules at all is a form whose rules are all approved.
+        is DoseLookup.Rules -> !(!reviewPending && st.rules.isNotEmpty() && st.rules.all { it.isApproved })
         is DoseLookup.Failed -> false
     }
 
@@ -326,16 +328,19 @@ fun DoseScreen(
                         val multi = state.reason == "multi_ingredient"
                         val conflict = state.reason == "form_conflict"
                         val strengthMiss = state.reason == "strength_not_matched"
+                        val suspended = state.reason == "rule_suspended"
                         val title = when {
                             multi -> if (arabic) "هذا المستحضر يحتوي على أكثر من مادة فعالة" else "This medicine has more than one active ingredient"
                             conflict -> if (arabic) "بيانات شكل المستحضر في الكتالوج تتعارض مع نص تركيزه" else "The catalog's form and strength disagree for this product"
                             strengthMiss -> if (arabic) "القاعدة المراجعة مكتوبة لقوة مختلفة" else "The reviewed rule is written for a different strength"
+                            suspended -> if (arabic) "قاعدة هذا الشكل مكتوبة لكنها لم تُعتمد بعد" else "A rule for this form is written but not approved yet"
                             else -> if (arabic) "شكل هذا المستحضر غير مشمول في القاعدة" else "This product's form is not covered by the rule"
                         }
                         val body = when {
                             multi -> if (arabic) "قاعدة الجرعة المراجعة مكتوبة لمستحضر يحتوي هذه المادة وحدها، ولا تنطبق على الخليط. لم تُحسب جرعة." else "The reviewed rule is written for a product carrying this ingredient alone, so it does not apply to the combination. No dose was calculated."
                             conflict -> if (arabic) "الكتالوج يسجل شكل هذا المستحضر كأقراص أو كبسولات، ومكتوب تركيزه لكل مليلتر. لا يمكن الحكم بأي الحقلين صحيح، فلم تُطبق قاعدة ولم تُحسب جرعة حتى يُصحح الكتالوج." else "The catalog records this product as a tablet or capsule, while its strength is written per millilitre. Neither reading can be trusted as it stands, so no rule was applied and no dose was calculated until the catalog is corrected."
                             strengthMiss -> if (arabic) "قاعدة هذه المادة مكتوبة لقوة معينة، وقوة هذا المستحضر ليست هي، فلم تُحسب جرعة من قاعدة لا تنطبق عليه." else "The rule for this ingredient assumes a specific tablet strength, and this product's strength is not that one, so no dose was calculated from a rule that does not fit it."
+                            suspended -> if (arabic) "القاعدة المكتوبة لهذا الشكل لم تُعتمد بعد، فلم تُحسب جرعة منها." else "The rule written for this form is not approved yet, so no dose was calculated from it."
                             else -> if (arabic) "القاعدة المراجعة مكتوبة لطريق إعطاء أو شكل آخر (أقراص أو حقن مثلًا)، ولا تنطبق على هذا المستحضر. لم تُحسب جرعة." else "The reviewed rule was written for a different route or form (tablets or injection, for example) and does not apply to this product. No dose was calculated."
                         }
                         Text(
@@ -349,10 +354,11 @@ fun DoseScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                         )
-                        if ((conflict || strengthMiss) && !state.detail.isNullOrBlank()) {
+                        if ((conflict || strengthMiss || suspended) && !state.detail.isNullOrBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                (if (strengthMiss) (if (arabic) "القاعدة مكتوبة لقوة: " else "Rule written for: ")
+                                (if (suspended) (if (arabic) "ملاحظة القاعدة: " else "The rule's note: ")
+                                 else if (strengthMiss) (if (arabic) "القاعدة مكتوبة لقوة: " else "Rule written for: ")
                                  else (if (arabic) "سجل الكتالوج: " else "Catalog record: ")) + state.detail,
                                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
                                 else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
@@ -371,7 +377,12 @@ fun DoseScreen(
 
                     is DoseLookup.Rules -> {
                         val approval = state.approval
-                        val approved = !reviewPending && approval?.isApproved == true
+                        // The ingredient record counts every form's rules, so one pending injection
+                        // rule used to dark the approved tablets. The gate is this form's own rules:
+                        // the resolver drops unapproved ones, so rules in hand are rules approved.
+                        val formRules = state.rules
+                        val formApproved = formRules.isNotEmpty() && formRules.all { it.isApproved }
+                        val approved = !reviewPending && formApproved
                         if (!approved) {
                             Card {
                                 Text(
@@ -391,7 +402,7 @@ fun DoseScreen(
                         } else {
                             Card {
                                 Text(
-                                    if (arabic) "اعتماد هذه المادة" else "Approval for this ingredient",
+                                    if (arabic) "اعتماد هذا الشكل" else "Approval for this form",
                                     style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     else YpType.Body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 )
@@ -402,10 +413,10 @@ fun DoseScreen(
                                     if (approval?.isApproved == true)
                                         (if (arabic) "معتمدة" else "Approved") +
                                             " · " + (approval.approvedAt?.take(10) ?: "") + " · v" + approval.rulesVersion
-                                    else if (arabic) "لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة)"
-                                    else "Not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules)",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = if (approval?.isApproved == true) YpColor.MintDark else YpColor.Warning)
+                                    else if (arabic) "قواعد هذا الشكل معتمدة (${formRules.count { it.isApproved }} من ${formRules.size} قاعدة). أشكال أخرى من هذه المادة لم تُعتمد بعد."
+                                    else "This form's rules are approved (${formRules.count { it.isApproved }} of ${formRules.size}). Other forms of this ingredient are not approved yet.",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (formApproved) YpColor.MintDark else YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = if (formApproved) YpColor.MintDark else YpColor.Warning)
                                 )
                             }
 

@@ -383,8 +383,22 @@ object ClinicalReference {
             val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
             val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
-            val rules = selectRules(allRules, formClass, unitStrength, ratio)
+            // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
+            // until now nothing read review_status on the way to a dose. A rule that is not approved
+            // may never produce a number, whatever the ingredient's own approval says.
+            val approvedRules = allRules.filter { it.isApproved }
+            val rules = selectRules(approvedRules, formClass, unitStrength, ratio)
             if (rules.isEmpty()) {
+                // Rules for this form exist but none of them is approved. That is a different fact
+                // from "no rule was written", so it gets its own state and quotes the rule's own
+                // note - Arabic first, because the Arabic note is what a pharmacist reads.
+                val suspended = selectRules(allRules.filter { !it.isApproved }, formClass, unitStrength, ratio)
+                if (suspended.isNotEmpty()) {
+                    val note = suspended.firstNotNullOfOrNull { r ->
+                        r.noteAr?.takeIf { it.isNotBlank() } ?: r.noteEn?.takeIf { it.isNotBlank() }
+                    }
+                    return@withContext DoseLookup.NotApplicable(key, "rule_suspended", note)
+                }
                 // A rule exists for this ingredient and this form, but none for this product's
                 // strength: 600 mg tablets must not be dosed from a 400 mg tablet rule.
                 val strengths = allRules.mapNotNull { it.unitStrengthMg }.distinct().sorted()
