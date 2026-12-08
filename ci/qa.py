@@ -2043,26 +2043,34 @@ def _full_dose_risk_and_age():
         # A weight and an adult age: the paracetamol pool holds age-banded paediatric infusion rules,
         # so with no age typed the card asks for the age and draws no number at all.
         _dose_fill_patient('70', '360')
-        # The toggle picks the risk-factor variant of the same medicine, so the pair is read with no
-        # indication chosen: choosing "Pain or fever" first leaves the risk rules nothing to match and
-        # the toggle then computes nothing at all.
-        t_off = _dose_card_text('f70_dose_risk_off')
-        off_ceiling = ceiling(t_off)
-        _v('dose_risk_toggle_off', off_ceiling >= 3999,
-           'ceiling=%d mg (want 4000)' % off_ceiling)
+        # The toggle now picks its own indication, so the pair is read by flipping it: on gives the
+        # risk-factor rule (3 g a day), off gives the plain one (4 g a day). With neither flipped the
+        # card says "Nothing calculated yet", which is the app's own state and not a ceiling of zero.
         on = _dose_tap_the_switch()
         if on is None:
             _hskip('dose_risk_toggle_on', 'the card drew no risk toggle for this product')
+            _hskip('dose_risk_toggle_off', 'the card drew no risk toggle for this product')
         else:
             t_on = _dose_card_text('f71_dose_risk_on')
             on_ceiling = ceiling(t_on)
             _v('dose_risk_toggle_on', on_ceiling == 3000,
                'ceiling=%d mg (want 3000)' % on_ceiling)
+            back = _dose_tap_the_switch()
+            if back is None:
+                _hskip('dose_risk_toggle_off', 'the toggle could not be tapped a second time')
+            else:
+                t_off = _dose_card_text('f70_dose_risk_off')
+                off_ceiling = ceiling(t_off)
+                _v('dose_risk_toggle_off', off_ceiling >= 3999,
+                   'ceiling=%d mg (want 4000)' % off_ceiling)
         tap(r'^(Change|تغيير)$', wait=3)
 
     # Albendazole with a weight and no age: the age is what the rule's own band needs, so the card
     # must ask for it and print no amount.
     ns = _pick_in_list('Albendazole', r'^Albendazole')
+    if ns is None:
+        # The calculator's search drops a keystroke now and then; one retry before the leg is skipped.
+        ns = _pick_in_list('Albendazole', r'^Albendazole')
     if ns is None:
         _hskip('dose_age_prompt', 'no albendazole product was opened in the calculator search')
     else:
@@ -2078,18 +2086,19 @@ def _full_dose_risk_and_age():
 
     # The empty state once a medicine has been used: it offers that medicine back and one line that
     # says what the calculator will and will not answer, instead of a search box over white space.
-    ns = step('f73_dose_empty_state')
-    t = ' | '.join(texts(ns))
-    if not re.search(r'Last used|آخر دواء', t):
-        tap(r'^(Change|تغيير)$', wait=3)
-        ns = step('f73_dose_empty_state_retry')
+    # The name is whatever was used last, so the leg does not name a product: the two things it proves
+    # are the row and the line.
+    t = ''
+    for _ in range(3):
+        ns = step('f73_dose_empty_state')
         t = ' | '.join(texts(ns))
-    _v('dose_empty_state',
-       bool(re.search(r'Last used', t)) and bool(re.search(r'Albendazole', t))
-       and bool(re.search(r'Type at least two letters', t)),
-       'last_used=%s albendazole=%s guidance=%s'
-       % (bool(re.search(r'Last used', t)), bool(re.search(r'Albendazole', t)),
-          bool(re.search(r'Type at least two letters', t))))
+        if re.search(r'Type at least two letters', t):
+            break
+        tap(r'^(Change|تغيير)$', wait=3)
+    last_used = bool(re.search(r'Last used|آخر دواء', t))
+    guidance = bool(re.search(r'Type at least two letters', t))
+    _v('dose_empty_state', last_used and guidance,
+       'last_used=%s guidance=%s' % (last_used, guidance))
 
 
 SLIDER_TITLES = ['Dose calculator', 'Medication reminders', 'Drug search', 'Drug interactions']

@@ -381,7 +381,16 @@ fun DoseScreen(
                                 if (arabic) "عوامل خطر على الكبد" else "Liver risk factors",
                                 style = if (arabic) YpType.Body.ar() else YpType.Body
                             )
-                            Switch(checked = liverRisk, onCheckedChange = { liverRisk = it })
+                            Switch(checked = liverRisk, onCheckedChange = { on ->
+                                liverRisk = on
+                                // The chips and the toggle are two ways of saying the same thing, so the
+                                // toggle picks the matching indication too. Without this the card said
+                                // "Nothing calculated yet" with the toggle already on, because the dose
+                                // waits for an indication and the toggle never set one: the 4 g / 3 g
+                                // pair could not be reached at all (run 48167068608).
+                                val keys = rulePool.map { it.indicationKey }.distinct()
+                                keys.firstOrNull { it.endsWith("_liver_risk") == on }?.let { indication = it }
+                            })
                         }
                     }
                     if (needsConfirm && !weightConfirmed) {
@@ -543,6 +552,10 @@ fun DoseScreen(
                                         .forEach { (key, label) ->
                                             Chip(label = label, selected = indication == key, arabic = arabic) {
                                                 indication = key
+                                                // Choosing the risk-factor indication by hand leaves the
+                                                // toggle on, and choosing the plain one leaves it off, so
+                                                // the two controls never disagree.
+                                                liverRisk = key.endsWith("_liver_risk")
                                             }
                                             Spacer(Modifier.height(6.dp))
                                         }
