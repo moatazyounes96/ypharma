@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +72,27 @@ internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
     else -> if (arabic) "مصدر غير مصري" else "Non-Egyptian source"
 }
 
+/**
+ * The medicine last opened in the calculator, kept on the phone.
+ *
+ * The empty state used to be a search box over white space, which reads as a broken screen (main,
+ * 23:35). A repeat user usually wants the same medicine again, so the card offers it back instead.
+ * Nothing clinical is stored: only the row number and the name that was already on screen.
+ */
+private object DoseLastUsed {
+    private const val PREFS = "yp_dose"
+    fun read(ctx: android.content.Context): Pair<Long, String>? {
+        val p = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        val id = p.getLong("last_id", -1L)
+        val name = p.getString("last_name", null)?.takeIf { it.isNotBlank() }
+        return if (id > 0 && name != null) id to name else null
+    }
+    fun save(ctx: android.content.Context, id: Long, name: String) {
+        ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putLong("last_id", id).putString("last_name", name).apply()
+    }
+}
+
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -95,6 +117,8 @@ fun DoseScreen(
     // The package's own record, used only for the leaflet-directions block: the dosage section text
     // and the source it came from. It is not used for any calculation.
     var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
+    val ctx = LocalContext.current
+    var lastUsed by remember { mutableStateOf(DoseLastUsed.read(ctx)) }
 
     LaunchedEffect(Unit) {
         val status = ClinicalReference.reviewStatus()
@@ -113,6 +137,10 @@ fun DoseScreen(
 
     LaunchedEffect(selectedId) {
         val id = selectedId ?: return@LaunchedEffect
+        selectedName?.takeIf { it.isNotBlank() }?.let { n ->
+            DoseLastUsed.save(ctx, id, n)
+            lastUsed = id to n
+        }
         lookup = null
         indication = null
         weightConfirmed = false
@@ -237,6 +265,35 @@ fun DoseScreen(
                             cursorBrush = SolidColor(YpColor.MintDark),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (query.trim().isEmpty()) {
+                        // Not a blank page: the medicine opened last time comes back as one row, and a
+                        // line says what the calculator will and will not answer.
+                        Spacer(Modifier.height(YpSpace.S10))
+                        lastUsed?.let { last ->
+                            Text(
+                                if (arabic) "آخر دواء استخدمته" else "Last used",
+                                style = (if (arabic) YpType.Body.ar() else YpType.Body)
+                                    .copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                            )
+                            Spacer(Modifier.height(YpSpace.S2))
+                            Text(
+                                last.second,
+                                style = (if (arabic) YpType.Body.ar() else YpType.Body)
+                                    .copy(fontWeight = FontWeight.SemiBold),
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedId = last.first
+                                    selectedName = last.second
+                                }.padding(vertical = 4.dp)
+                            )
+                            Spacer(Modifier.height(YpSpace.S8))
+                        }
+                        Text(
+                            if (arabic) "اكتب حرفين على الأقل. تُحسب الجرعة للدواء الذي له قاعدة مراجعة، ولغيره تقول البطاقة ذلك صريحًا."
+                            else "Type at least two letters. A dose is calculated only for a medicine with a reviewed rule; for anything else the card says so plainly.",
+                            style = (if (arabic) YpType.Body.ar() else YpType.Body)
+                                .copy(fontSize = 12.sp, color = YpColor.TextMuted)
                         )
                     }
                     results.forEach { row ->

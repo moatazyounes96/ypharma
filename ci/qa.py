@@ -2076,6 +2076,21 @@ def _full_dose_risk_and_age():
            'asked=%s numbers=%d' % (asks, len(nums)))
         tap(r'^(Change|تغيير)$', wait=3)
 
+    # The empty state once a medicine has been used: it offers that medicine back and one line that
+    # says what the calculator will and will not answer, instead of a search box over white space.
+    ns = step('f73_dose_empty_state')
+    t = ' | '.join(texts(ns))
+    if not re.search(r'Last used|آخر دواء', t):
+        tap(r'^(Change|تغيير)$', wait=3)
+        ns = step('f73_dose_empty_state_retry')
+        t = ' | '.join(texts(ns))
+    _v('dose_empty_state',
+       bool(re.search(r'Last used', t)) and bool(re.search(r'Albendazole', t))
+       and bool(re.search(r'Type at least two letters', t)),
+       'last_used=%s albendazole=%s guidance=%s'
+       % (bool(re.search(r'Last used', t)), bool(re.search(r'Albendazole', t)),
+          bool(re.search(r'Type at least two letters', t))))
+
 
 def _full_home_slider():
     """The home slider: the four live rows in their order, and one tap landing on its feature.
