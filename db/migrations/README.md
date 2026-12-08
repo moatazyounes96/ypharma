@@ -15,7 +15,7 @@ record of file names.
 | 3 | `0003_lock_dose_tables.sql` | not applied | Revokes write on the dose tables and views from anon, and usage, select and update on the dose and interaction sequences. Waits on the owner's word. |
 | 4 | `0004_revoke_anon_approve_function.sql` | 2026-12-08 06:30 EET | Revokes EXECUTE on `dose_approve_ingredient` from public, anon and authenticated, leaving service_role. Ran from `/tmp/m0004.sql`, byte-identical to this file. Verified: acl is `postgres` and `service_role` only. |
 | 5 | `0006_two_source_documents.sql` | 2026-12-08 06:34 EET, replaced 06:36 EET | Replaces `dose_rule_require_two_sources` so the gate counts source documents rather than publisher strings. The first version keyed a document on setid or url and was replaced two minutes later by the product-level key now in the file, because it refused Egyptian rows that carry neither. |
-| 6 | `0007_insert_trigger.sql` | not applied | Adds the insert side of the gate, so a rule cannot arrive already approved. |
+| 6 | `0007_insert_trigger.sql` | 2026-12-08 06:39 EET | Adds the insert side of the gate as a deferrable constraint trigger, so a rule cannot arrive already approved; the gate function gained the tg_op branch it needs for that. Proof: an approved insert carrying one source failed with "rule 339 needs two independent source documents, has 1" and rolled back; the same insert with two named documents committed; both scratch rows were deleted and the table is back to 144 rules with none of them scratch. |
 
 `0005` is unused: it was the number proposed for the sequence revokes, which went into 0003
 before 0003 ran.
