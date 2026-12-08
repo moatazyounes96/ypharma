@@ -87,6 +87,16 @@ fun DoseScreen(
     val weight = weightText.replace(',', '.').toDoubleOrNull()
     val ageMonths = ageMonthsText.replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
+    // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
+    // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
+    // shown, and the value it last held is cleared so a hidden field can never reach the calculation.
+    val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
+    val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight }
+    val showAge = rulePool.isEmpty() || rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }
+    LaunchedEffect(showWeight, showAge) {
+        if (!showWeight) { weightText = ""; weightConfirmed = false }
+        if (!showAge) ageMonthsText = ""
+    }
 
     Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
         YpHeader {
@@ -197,22 +207,44 @@ fun DoseScreen(
 
                 Card {
                     Text(
-                        if (arabic) "الوزن والعمر" else "Weight and age",
+                        when {
+                            !showWeight && showAge -> if (arabic) "العمر" else "Age"
+                            showWeight && !showAge -> if (arabic) "الوزن" else "Weight"
+                            else -> if (arabic) "الوزن والعمر" else "Weight and age"
+                        },
                         style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                         else YpType.Body.copy(fontWeight = FontWeight.Bold)
                     )
+                    if (!showWeight || !showAge) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when {
+                                !showWeight && showAge -> if (arabic) "جرعة هذا المستحضر تُحسب بالعمر وحده، فلا حاجة لكتابة الوزن."
+                                else "This product is dosed by age alone, so there is no weight to enter."
+                                showWeight && !showAge -> if (arabic) "جرعة هذا المستحضر تُحسب بالوزن وحده، فلا حاجة لكتابة العمر."
+                                else "This product is dosed by weight alone, so there is no age to enter."
+                                else -> ""
+                            },
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                        )
+                    }
                     Spacer(Modifier.height(YpSpace.S8))
                     Row(horizontalArrangement = Arrangement.spacedBy(YpSpace.S12)) {
-                        NumberField(
-                            label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
-                            value = weightText, onValue = { weightText = it; weightConfirmed = false }, arabic = arabic,
-                            modifier = Modifier.weight(1f)
-                        )
-                        NumberField(
-                            label = if (arabic) "العمر (شهور)" else "Age (months)",
-                            value = ageMonthsText, onValue = { ageMonthsText = it; weightConfirmed = false }, arabic = arabic,
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (showWeight) {
+                            NumberField(
+                                label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
+                                value = weightText, onValue = { weightText = it; weightConfirmed = false }, arabic = arabic,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (showAge) {
+                            NumberField(
+                                label = if (arabic) "العمر (شهور)" else "Age (months)",
+                                value = ageMonthsText, onValue = { ageMonthsText = it; weightConfirmed = false }, arabic = arabic,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                     if (needsConfirm && !weightConfirmed) {
                         Spacer(Modifier.height(YpSpace.S8))

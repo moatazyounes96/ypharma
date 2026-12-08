@@ -45,6 +45,7 @@ private data class HubRow(
     val showBadge: Boolean = false
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ToolsHubScreen(
     arabic: Boolean,
