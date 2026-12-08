@@ -70,6 +70,7 @@ class DoseRuleSelectionTest {
         sourceUrl = null,
         sourceSection = null,
         sourceQuote = null,
+        sourceQuoteAr = null,
         reviewStatus = "approved"
     )
 
