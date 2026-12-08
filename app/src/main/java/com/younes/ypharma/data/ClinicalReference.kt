@@ -108,6 +108,25 @@ data class DoseRule(
         get() = ageMinMonths != null || ageMaxMonths != null
 
     /**
+     * True when a product's unit strength is one this rule's own numbers can be dosed for.
+     *
+     * A rule written for a single strength needs that strength, which is what the gate did before.
+     * A rule written as a range needs any strength inside its range: rule 184 is 500 to 1000 mg with
+     * unit strength 500, so a 1 g tablet is dosed by exactly the same numbers and used to match
+     * nothing. Rule 189 is 200 to 400 mg with unit strength 400, so a 200 mg tablet was the same
+     * hole. The exact comparison is kept first, so a product that resolves a rule today still does;
+     * anything above the range's top still does not match.
+     */
+    fun strengthFits(unitStrength: Double): Boolean {
+        val exact = unitStrengthMg ?: return true
+        if (Math.abs(unitStrength - exact) <= 1.0) return true
+        val low = fixedMgLow ?: return false
+        val high = fixedMgHigh ?: return false
+        if (high <= low) return false
+        return unitStrength >= low - 1.0 && unitStrength <= high + 1.0
+    }
+
+    /**
      * [matches] for a screen where the patient may not be typed in yet, which is the only place a
      * band can be tested at all: the resolver runs before anyone has typed anything, so it keeps
      * every rule in the pool and this decides what may render.
@@ -509,10 +528,11 @@ object ClinicalReference {
         .filter { r -> formAllowed(r.formFilter, formClass) }
         .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
         .filter { r ->
-            // A tablet or capsule rule only applies when the unit strength is the one the label's
-            // numbers assume; otherwise 480 mg would be dosed from a 500 mg tablet.
+            // A tablet or capsule rule only applies when the unit strength is one the label's
+            // numbers allow; otherwise 480 mg would be dosed from a 500 mg tablet. A range rule
+            // allows any strength inside its own range, which is what strengthFits decides.
             r.unitStrengthMg == null || formClass != "solid" ||
-                (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
+                (unitStrength != null && r.strengthFits(unitStrength))
         }
         .sortedWith(
             compareBy<DoseRule> {
