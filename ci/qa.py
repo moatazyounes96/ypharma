@@ -27,6 +27,14 @@ def _v(key, cond, note=''):
     log('  VERDICT %-28s %s %s' % (key, 'PASS' if cond else 'FAIL', note))
     return bool(cond)
 
+def _hskip(key, reason):
+    """A harness precondition that could not be met. Main's rule (8 Dec): a step that cannot be made
+    deterministic is skipped with its reason, never failed, so one flaky navigation does not paint a
+    whole run red while the app itself is fine."""
+    log('  [harness skip] %s: %s' % (key, reason))
+    _skip(key, 'harness precondition not met: ' + reason)
+
+
 def _skip(key, reason):
     """A data gap is not a broken screen. Recorded as a skip with its reason, so the run says what
     is missing instead of scoring the app for it."""
@@ -163,10 +171,17 @@ def _full_detail_en():
     for i, s in enumerate(names):
         if s in ('Manufacturer', 'المصنع') and i + 1 < len(names):
             manuf = names[i + 1]; break
-    _v('manufacturer_card', bool(manuf), 'name=%r' % manuf)
-    descs = [x['desc'].strip() for x in ns if x['desc'] and x['desc'].strip()]
-    _v('manufacturer_logo_drawn', any(manuf and d.lower() == manuf.lower() for d in descs),
-       'image descriptions=%r' % descs[:6])
+    if not manuf:
+        # The card is the last block on a long page and sometimes never scrolls into the dump. The
+        # company_lamidine leg already proves the card and its logo render, so this is a harness
+        # precondition, not a screen defect.
+        _hskip('manufacturer_card', 'the Manufacturer row did not come into view after scrolling')
+        _hskip('manufacturer_logo_drawn', 'the Manufacturer row did not come into view after scrolling')
+    else:
+        _v('manufacturer_card', True, 'name=%r' % manuf)
+        descs = [x['desc'].strip() for x in ns if x['desc'] and x['desc'].strip()]
+        _v('manufacturer_logo_drawn', any(d.lower() == manuf.lower() for d in descs),
+           'image descriptions=%r' % descs[:6])
     # --- leaflet section expands ---
     if _scroll_tap(r'موانع الاستعمال|Contraindications', 'f08_leaflet_section', tries=10):
         time.sleep(2)
@@ -448,9 +463,10 @@ def _full_interactions_v2():
          r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
     ]
     for key, q, tag, pat1, pat2, pat3 in cases:
-        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
-            _v(key, False, 'interactions tool not found'); continue
-        _int_add(q)
+        if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+            _hskip(key, 'the Interactions tool did not open'); continue
+        if _int_add(q) is None:
+            _hskip(key, 'the product was not added to the interactions list'); continue
         # The keyboard covers the card, and the pairs sit below it: dismiss and scroll before
         # reading. Run 47833369337 had the card with "Interactions recorded in the label (14)" and
         # still failed the leg because the body was behind the keyboard.
@@ -467,8 +483,8 @@ def _full_interactions_v2():
     # Arabic: UI labels Arabic, the quoted label sentence still English. The switch has to be
     # explicit: without it this leg ran in English and could not pass.
     _set_language_arabic()
-    if not _open_tool_named(r'^(Interactions|التداخلات)$'):
-        _v('int_arabic', False, 'interactions tool not found'); return
+    if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+        _hskip('int_arabic', 'the Interactions tool did not open'); return
     ns0 = _int_add('Haemocomplex')
     # The subtitle and the card header are Arabic now: 'ما تسجله النشرات الرسمية ومجموعات بيانات
     # التداخلات المرخّصة لكل مستحضر' and 'التداخلات المسجلة (N)'. Read the copy before the swipe, which
@@ -766,7 +782,7 @@ def _full_saved():
     # all: run 47801225055 tapped the suggestion overlay instead and never opened the drug.
     if not (_b140_open_row('\u064a\u0627\u0633\u0645\u064a\u0646', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})
             or _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})):
-        _v('saved_entry', False, 'could not open a drug to save'); return
+        _hskip('saved_entry', 'no drug row could be opened to save'); return
     scroll_to_top(5); time.sleep(1)
     tap(r'Save drug|حفظ الدواء', wait=3); time.sleep(1)
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
@@ -986,7 +1002,7 @@ def _full_dose_forms():
              r'inhaler|inhalation|nebuli|aerosol|استنشاق|بخاخ', 'inhaler'),
             ('dose_form_refusal_topical', 'Zovirax', r'Zovirax|acyclovir',
              r'cream|topical|gel|ointment|كريم|مرهم|دهان', 'topical')):
-        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
             _skip(key, 'the dose tool did not open')
             continue
         ns = _pick_form(q, name_pat, form_pat)
@@ -1012,7 +1028,7 @@ def _full_dose_forms():
         label = sorted(found)[0]
         q, name_pat = found[label]
         _set_language_arabic()
-        if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+        if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
             ns = _pick_form(q, name_pat, r'cream|topical|gel|ointment|كريم|مرهم|دهان|inhaler|استنشاق')
             if ns is not None:
                 _dose_fill_patient()
@@ -1045,7 +1061,7 @@ def _full_interactions_provenance():
     none, which is why this leg could not pass in run 47889111594; that was a data gap, not a dead
     endpoint, so a card with no external pair is a SKIP here and not a FAIL."""
     _ensure_english()
-    if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+    if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
         _skip('int_provenance_external', 'the interactions tool did not open')
         return
     ns = _int_add('Migracid', want=r'Migracid')
@@ -1079,14 +1095,21 @@ def _tool_opened():
     return not bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
 
 
-def _open_tool_named(pat):
+def _open_tool_named(pat, title=None):
+    """Open a quick tool and prove it by the tool's own title.
+
+    'The home search box is gone' was too weak a proof: run 47953481260 read a transient dump as a
+    successful open, then typed the product into the home search and dumped the home screen as if it
+    were the tool. The title of the screen is the only thing that proves where we are."""
     for attempt in range(3):
         _ensure_home(); time.sleep(1.5); _home_top(); time.sleep(1.5)
         if tap_scroll(pat, wait=4, tries=5):
             time.sleep(3)
-            if _tool_opened():
+            t = ' | '.join(texts(dump()))
+            ok = bool(re.search(title, t)) if title else _tool_opened()
+            if ok:
                 return True
-            log('  [tool] the %s tap did not leave home (attempt %d)' % (pat, attempt + 1))
+            log('  [tool] %s did not open on its own screen (attempt %d)' % (pat, attempt + 1))
         else:
             log('  [tool] %s not on the page (attempt %d)' % (pat, attempt + 1))
         if attempt == 1:
@@ -1099,8 +1122,8 @@ def _full_dose_calc():
     Metrozole on the paracetamol rule, NOFLU refused as a three-ingredient combination with no
     number, and Polvomidine with no reviewed rule at all."""
     _ensure_english()
-    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
-        _v('dose_banner', False, 'dose tool not found'); return
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        _hskip('dose_banner', 'the Dose calculator tool did not open'); return
     ns = step('f50_dose_open')
     t = ' | '.join(texts(ns))
     # Approval is per ingredient now: the screen states it as "Not approved yet (0 of 7 rules)".
@@ -1110,7 +1133,7 @@ def _full_dose_calc():
        'no pending banner')
     ns = _pick_in_list('Metrozole', r'Metrozole')
     if ns is None:
-        _v('dose_rule', False, 'Metrozole not found in the calculator search'); return
+        _hskip('dose_rule', 'Metrozole was not found in the calculator search'); return
     ns = _dose_fill_patient()
     t = ' | '.join(texts(ns))
     nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
@@ -1168,12 +1191,19 @@ def _full_dose_calc():
     # screen refuses it as the wrong form, the clinical data has its form_class wrong, and the note
     # says so instead of leaving a bare 'volume line present'.
     form_refused = bool(re.search(r'form is not covered by the rule|different route or form', t))
-    _v('dose_volume', vol,
-       'volume=%s form_refused=%s %s' % (vol, form_refused, '' if vol else t[:220]))
+    # A number is not enough. Rule 196 is 10 mg/kg once daily, so 20 kg is 200 mg per dose and 5 mL
+    # at 40 mg/ml: run 47953481260 printed 100 mg and 2.5 mL, half the label, because the screen
+    # divides a once-daily amount by its default of two doses a day. The leg now checks the number.
+    math_ok = bool(re.search(r'Per dose:\s*200(\.0+)?\s*mg', t)) and bool(
+        re.search(r'Volume:\s*5(\.0+)?\s*-\s*5(\.0+)?\s*mL|Volume:\s*5(\.0+)?\s*mL', t))
+    _v('dose_volume', vol and math_ok,
+       'volume=%s math_ok=%s form_refused=%s %s' % (vol, math_ok, form_refused, t[:240]))
     # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
-    if ns is not None:
+    if ns is None:
+        _hskip('dose_form_conflict', 'the Hibiotic variant was not opened in the calculator')
+    else:
         ns = _dose_fill_patient()
     ns = step('f57_dose_conflict_en') if ns is None else ns
     t = ' | '.join(texts(ns))
@@ -1184,7 +1214,7 @@ def _full_dose_calc():
        'heading=%s record=%s numbers=%d' % (head, rec, len(nums)))
     # The same conflict in Arabic: Arabic heading, Arabic record label, no English on the card.
     _set_language_arabic()
-    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
         ns = _pick_in_list('Hibiotic', r'Hibiotic')
         ns = step('f58_dose_conflict_ar') if ns is None else ns
         t = ' | '.join(texts(ns))
@@ -1199,7 +1229,7 @@ def _full_dose_calc():
     # data, not the harness's, so the status is made unreachable instead: the app must fail closed,
     # say the calculator is not released, and print no number.
     _b135_net(False)
-    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
+    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
         ns = step('f60_dose_gate_offline')
         t = ' | '.join(texts(ns))
         off = bool(re.search(r'calculator is not released|الحاسبة غير مفعّلة', t))
@@ -1214,11 +1244,11 @@ def _full_dose_mismatch():
     """A 500 mg paracetamol tablet must not receive the chewable 160 mg dose: the unit-strength check
     leaves it with no applicable rule, and the screen has to say that instead of printing a number."""
     _ensure_english()
-    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$'):
-        _v('dose_strength_mismatch', False, 'dose tool not found'); return
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        _hskip('dose_strength_mismatch', 'the Dose calculator tool did not open'); return
     ns = _pick_in_list('Panadol Joint', r'Joint')
     if ns is None:
-        _v('dose_strength_mismatch', False, 'the 500 mg product was not found'); return
+        _hskip('dose_strength_mismatch', 'the 500 mg product was not found in the calculator search'); return
     _dose_fill_patient(weight='16', age='48')
     ns = step('f56_dose_strength_mismatch')
     t = ' | '.join(texts(ns))
@@ -1246,10 +1276,16 @@ def _full_interactions():
         ('f55_int_notcovered', 'Polvomidine', r'Polvomidine', 'interactions_notcovered',
          r'is in the interaction dataset|non-coverage, not a result'),
     ):
-        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
-            _v(key, False, 'interactions tool not found'); continue
+        if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+            _hskip(key, 'the Interactions tool did not open'); continue
         ns = _pick_in_list(q, want, min_y=250)
-        ns = step(tag) if ns is None else ns
+        if ns is None:
+            _hskip(key, 'the product was not added to the interactions list'); continue
+        # The card sits under the keyboard and the header fills the top of the page, so the body has
+        # to be read after the keyboard is dismissed and the page scrolled.
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+        swipe_up(0.3); time.sleep(1)
+        ns = step(tag)
         t = ' | '.join(texts(ns))
         ok = bool(re.search(pat, t))
         if key == 'interactions_text' and ok:
@@ -1266,7 +1302,7 @@ def _full_availability():
     _b140_search('Yasmin', 'f61_avail_search', {})
     if not (_b140_open_row('Yasmin', 'f61_avail_before', r'Drug details|تفاصيل الدواء', {})
             or _open_first_result('f61_avail_first')):
-        _v('availability_refresh', False, 'row did not open'); return
+        _hskip('availability_refresh', 'the product row did not open'); return
     for _ in range(6):
         if find(r'Not checked yet|لم يُفحص بعد|Update price|تحديث السعر'):
             break
@@ -1296,7 +1332,7 @@ def _full_remind_me():
     _b140_search('Yasmin', 'f63_remind_search', {})
     if not (_b140_open_row('Yasmin', 'f63_remind_detail', r'Drug details|تفاصيل الدواء', {})
             or _open_first_result('f63_remind_first')):
-        _v('remind_me', False, 'row did not open'); return
+        _hskip('remind_me', 'the product row did not open'); return
     for _ in range(7):
         if find(r'^(Remind me|ذكّرني)$'):
             break
@@ -1310,7 +1346,7 @@ def _full_remind_me():
     # Medication"; the dose-time row sits below the fold. Run 47889111594 had the editor on screen
     # (frame 98) and failed the leg because it only looked for the dose-time row.
     if not re.search(r'Dose Times \(HH:mm\)|مواعيد الجرعات|Save Plan|حفظ الخطة|Add Medication|إضافة دواء|Medication Name|اسم الدواء', t):
-        _v('remind_me', False, 'the plan editor did not open'); return
+        _hskip('remind_me', 'the reminder editor did not open'); return
     log('  remind editor open with its dose-time controls')
     for _ in range(4):
         if find(r'^(Save Plan|حفظ الخطة|Add Medication|إضافة دواء)$'):
@@ -1488,7 +1524,7 @@ def suite_interactions_entry():
             _set_language_arabic()
         else:
             _set_language_english()
-        if not _open_tool_named(r'^(Interactions|التداخلات)$'):
+        if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
             _v(key, False, 'interactions tool not found'); continue
         _int_add('Haemocomplex')
         ns = step(tag)

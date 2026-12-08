@@ -58,7 +58,7 @@ fun DoseScreen(
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
     var indication by remember { mutableStateOf<String?>(null) }
-    var dosesPerDay by remember { mutableStateOf(2) }
+    var dosesPerDay by remember { mutableStateOf(1) }
     var weightConfirmed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -372,6 +372,11 @@ fun DoseScreen(
                             }
                             val pool = state.rules.filter { chosen == null || it.indicationKey == chosen }
                             val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            // The count comes from the rule, never from a constant. A hardcoded 2 divided
+                            // every once-daily amount by two, and with the selector hidden (maxDoses 1)
+                            // there was no control on screen to undo it: Aziwok at 20 kg printed 100 mg
+                            // and 2.5 mL where the label's 10 mg/kg once daily is 200 mg and 5 mL.
+                            LaunchedEffect(chosen, maxDoses) { dosesPerDay = maxDoses }
                             if (maxDoses > 1 && pool.any { (it.dosesPerDayMin ?: it.dosesPerDayMax ?: 1) != maxDoses }) {
                                 Card {
                                     Text(
