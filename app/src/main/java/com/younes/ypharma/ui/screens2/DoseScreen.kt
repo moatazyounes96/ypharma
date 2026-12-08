@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.DoseLookup
+import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
@@ -60,6 +61,9 @@ fun DoseScreen(
     var indication by remember { mutableStateOf<String?>(null) }
     var dosesPerDay by remember { mutableStateOf(1) }
     var weightConfirmed by remember { mutableStateOf(false) }
+    // The package's own record, used only for the leaflet-directions block: the dosage section text
+    // and the source it came from. It is not used for any calculation.
+    var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
 
     LaunchedEffect(Unit) {
         val status = ClinicalReference.reviewStatus()
@@ -81,7 +85,10 @@ fun DoseScreen(
         lookup = null
         indication = null
         weightConfirmed = false
+        leaflet = null
         lookup = ClinicalReference.doseRulesForProduct(id)
+        val detail = CloudCatalogRepository.fetchPackageDetail("drugs", id)
+        leaflet = if (detail is Resource.Success) detail.data else null
     }
 
     val weight = weightText.replace(',', '.').toDoubleOrNull()
@@ -96,6 +103,27 @@ fun DoseScreen(
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
         if (!showAge) ageMonthsText = ""
+    }
+
+    // The leaflet-directions block (Moa, 2026-12-08): it appears only under the "no reviewed rule
+    // applies" cards, never beside a calculated dose, and only when the dosage section's own source
+    // text names this product. The scope marker on the same row is deliberately not used: a shared
+    // "substance" scope says nothing about whose leaflet the words came from, and a name that does
+    // not match this product must keep another brand's dosing off this medicine.
+    val labelBlock = leaflet?.let { d ->
+        val text = (if (arabic) (d.dosageAr ?: d.dosageEn) else d.dosageEn)?.trim()
+        val source = d.sectionSources[if (arabic) "dosage_ar" else "dosage_en"]
+            ?: d.sectionSources[if (arabic) "dosage_en" else "dosage_ar"]
+        val brand = (if (arabic) (d.tradeNameAr ?: d.tradeNameEn) else d.tradeNameEn).trim()
+        if (text.isNullOrBlank() || source == null) null
+        else if (!sourceNamesProduct(source.second, d.tradeNameEn, d.tradeNameAr)) null
+        else LabelBlock(text = text, brand = brand, source = source.second)
+    }
+    val refused = when (val st = lookup) {
+        null -> false
+        is DoseLookup.NotCovered, is DoseLookup.NotApplicable -> true
+        is DoseLookup.Rules -> !(!reviewPending && st.approval?.isApproved == true)
+        is DoseLookup.Failed -> false
     }
 
     Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
@@ -495,6 +523,8 @@ fun DoseScreen(
                 }
             }
 
+            if (refused && labelBlock != null) LabelDirectionsCard(labelBlock, arabic)
+
             Spacer(Modifier.height(YpSpace.S8))
         }
 
@@ -718,4 +748,86 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             Text(it, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.MintDark))
         }
     }
+}
+
+/** The leaflet's own directions, with the source they came from. Shown only where nothing was
+ *  calculated, so every number on this card is the leaflet's, never ours. */
+private data class LabelBlock(val text: String, val brand: String, val source: String)
+
+@Composable
+private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean) {
+    Card {
+        Text(
+            if (arabic) "إرشادات النشرة نفسها، وليست حسابًا من عندنا"
+            else "The leaflet's own directions, not a calculation of ours",
+            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            block.brand,
+            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            else YpType.Body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        )
+        Spacer(Modifier.height(6.dp))
+        block.text.lines().filter { it.isNotBlank() }.forEach { line ->
+            Text(
+                line.trim(),
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 13.sp)
+                else YpType.Body.copy(fontSize = 13.sp)
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        Text(
+            (if (arabic) "المصدر: " else "Source: ") + block.source,
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
+            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+        )
+    }
+}
+
+/**
+ * True only when the dosage section's own source text names this product.
+ *
+ * The source strings are written by hand ("DailyMed Benadryl Extra Strength Itch Stopping Cream
+ * label", "Merck Neurobion SmPC 2017"), so the comparison ignores case, punctuation and spacing, and
+ * accepts a truncated tail such as "Plu" for "Plus". A source that names no brand, or a different
+ * brand, returns false: the block then stays hidden rather than putting another product's leaflet
+ * dosing under this medicine. The scope marker on the same row is not consulted on purpose.
+ */
+internal fun sourceNamesProduct(source: String, tradeNameEn: String?, tradeNameAr: String?): Boolean {
+    val hay = matchWords(source)
+    if (hay.isEmpty()) return false
+    return listOfNotNull(tradeNameEn, tradeNameAr).any { name ->
+        val needle = matchWords(name)
+        // A one-word name shorter than four letters is too generic to prove anything.
+        if (needle.isEmpty()) false
+        else if (needle.size == 1 && needle[0].length < 4) false
+        else wordsNameProduct(hay, needle)
+    }
+}
+
+/** Letters and digits only, lowercased, split into words. */
+private fun matchWords(value: String): List<String> {
+    val sb = StringBuilder()
+    value.lowercase(Locale.ROOT).forEach { c -> sb.append(if (c.isLetterOrDigit()) c else ' ') }
+    return sb.toString().split(' ').filter { it.isNotBlank() }
+}
+
+/** Whether the source's words contain the product name's words in order, tolerating a source word
+ *  that is a truncation of the name's last word. */
+private fun wordsNameProduct(hay: List<String>, needle: List<String>): Boolean {
+    if (needle.isEmpty() || needle.size > hay.size) return false
+    for (start in 0..hay.size - needle.size) {
+        var hit = true
+        for (j in needle.indices) {
+            val h = hay[start + j]
+            val n = needle[j]
+            val last = j == needle.size - 1
+            val wordHit = h == n || (last && h.length >= 3 && n.startsWith(h))
+            if (!wordHit) { hit = false; break }
+        }
+        if (hit) return true
+    }
+    return false
 }

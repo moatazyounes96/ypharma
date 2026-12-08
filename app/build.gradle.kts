@@ -131,7 +131,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // Material3's TopAppBar and its siblings are still experimental. Opting in here means a new
+        // screen cannot fail the build on an annotation someone forgot to add, which is what cost the
+        // tools hub a run (compile error on TopAppBar, 2026-12-08). Per-file @OptIn stays where it is.
+        freeCompilerArgs = freeCompilerArgs + "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
+    }
 }
 
 // Room schema export: every schema version is written to app/schemas and must be committed,
