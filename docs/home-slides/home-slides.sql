@@ -42,8 +42,10 @@ grant select on public.home_slides to anon, authenticated;
 create policy home_slides_public_read on public.home_slides
   for select using (is_hidden = false);
 
--- 6. the three cards the app's read was proven against (the admin owns these rows from here on)
+-- 6. SAMPLE rows only: they prove the read and the image path. Titles are prefixed so nobody mistakes
+--    them for a design decision, the images are stock placeholders, and they are deleted (or hidden)
+--    before any build is handed to Moa. The admin's own upload is the only way a real image gets in.
 insert into public.home_slides (sort_order, title_en, title_ar, body_en, body_ar, image_url, category_id) values
-  (10, 'Human Medications', 'الأدوية البشرية', 'Every EDA-registered drug, searchable by substance', 'كل دواء مسجل في هيئة الدواء، بالبحث بالمادة الفعالة', 'https://picsum.photos/seed/ypharma-drugs/1200/800', 'drugs'),
-  (20, 'Cosmetics & Personal Care', 'مستحضرات التجميل والعناية', 'Registered cosmetics and personal care products', 'مستحضرات التجميل والعناية الشخصية المسجلة', 'https://picsum.photos/seed/ypharma-cosmetics/1200/800', 'cosmetics'),
-  (30, 'Biocides & Disinfectants', 'المبيدات والمطهرات الحيوية', 'Pesticides, disinfectants and biocide products', 'المبيدات والمطهرات والمنتجات الحيوية', null, 'biocides');
+  (10, '[SAMPLE] Human Medications', 'الأدوية البشرية', 'Every EDA-registered drug, searchable by substance', 'كل دواء مسجل في هيئة الدواء، بالبحث بالمادة الفعالة', 'https://picsum.photos/seed/ypharma-drugs/1200/800', 'drugs'),
+  (20, '[SAMPLE] Cosmetics & Personal Care', 'مستحضرات التجميل والعناية', 'Registered cosmetics and personal care products', 'مستحضرات التجميل والعناية الشخصية المسجلة', 'https://picsum.photos/seed/ypharma-cosmetics/1200/800', 'cosmetics'),
+  (30, '[SAMPLE] Biocides & Disinfectants', 'المبيدات والمطهرات الحيوية', 'Pesticides, disinfectants and biocide products', 'المبيدات والمطهرات والمنتجات الحيوية', null, 'biocides');

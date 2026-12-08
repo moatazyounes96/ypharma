@@ -126,7 +126,23 @@ returns `[]`), so images do **not** go there. They go in the admin project's own
 - Suggested size: 1200×800 or wider, JPEG/WebP, under 300 KB. The card crops to a 2:1.3 box with a
   dark gradient over the bottom third, so keep the subject out of the bottom-left corner.
 
-## 5. What the app does with a card
+## 5. Sample rows are marked, and they never ship
+
+The three rows in `home-slides.sql` (and the three in the live table today) are **sample data**: their
+titles are prefixed `[SAMPLE] ` so nothing can mistake them for a design decision, and their images are
+placeholder stock photos, not artwork for this app. A medical app showing random stock photography on
+its home screen is worse than showing no image at all.
+
+- The samples exist to prove the image path loads and the rail lays out. Nothing more.
+- **Before any build is handed to Moa, the sample rows are deleted** (or hidden) and the admin's own
+  cards replace them. A build that still shows `[SAMPLE]` cards is not ready to be handed over.
+- **The admin screen's upload is the only way a real slide image gets in.** The function refuses an
+  `image_url` that is not under the admin project's own public storage prefix
+  (`https://uzzjhfreypqxzswfkqgf.supabase.co/storage/v1/object/public/home-slides/`), so a stock photo,
+  a hotlink or a competitor's asset cannot become a card by pasting a URL. The database constraint only
+  enforces `https://`; the function enforces the host.
+
+## 6. What the app does with a card
 
 - Tap opens `category_id`'s category; a card with no `category_id` is not tappable in effect (nothing
   happens), so do not publish one unless it is decorative.
