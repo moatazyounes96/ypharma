@@ -98,8 +98,11 @@ fun DoseScreen(
     // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
     // shown, and the value it last held is cleared so a hidden field can never reach the calculation.
     val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
-    val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight }
-    val showAge = rulePool.isEmpty() || rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }
+    // A weight band needs the weight box as much as a per-kg dose does (rule 350 is a fixed 1 g for
+    // over 50 kg), and a child-only rule needs the age box even when it carries no age band.
+    val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.hasWeightBand }
+    val showAge = rulePool.isEmpty() ||
+        rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null || it.isChildPopulation }
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
         if (!showAge) ageMonthsText = ""
@@ -490,10 +493,12 @@ fun DoseScreen(
                                     )
                                 }
                             } else {
-                                val applicable = pool.filter { it.matches(ageMonths, weight) }
-                                val blockedByWeight = weight == null && pool.any { it.needsWeight }
+                                val applicable = pool.filter { it.matchesKnownPatient(ageMonths, weight) }
+                                val blockedByWeight = weight == null && pool.any { it.needsWeight || it.hasWeightBand }
                                 when {
-                                    applicable.isEmpty() -> Card {
+                                    // A weight the rule needs and does not have is a question, not an
+                                    // answer: the weight prompt below comes before "nothing applies".
+                                    applicable.isEmpty() && !blockedByWeight -> Card {
                                         Text(
                                             if (arabic) "لا توجد قاعدة تنطبق على هذا العمر أو الوزن"
                                             else "No rule applies to this age or weight",
@@ -517,8 +522,8 @@ fun DoseScreen(
                                         )
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            if (arabic) "هذه القواعد محسوبة بالوزن، فلا تُحسب جرعة بدونه."
-                                            else "These rules are dosed by body weight, so no dose is calculated without it.",
+                                            if (arabic) "أدخل وزن الجسم لحساب الجرعة لهذه القواعد."
+                                            else "Enter a body weight to calculate the dose for these rules.",
                                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                                         )

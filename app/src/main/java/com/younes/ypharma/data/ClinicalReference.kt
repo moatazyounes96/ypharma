@@ -94,6 +94,31 @@ data class DoseRule(
         return true
     }
 
+    /** True when this rule was written for children only, which may be the only guard it has. */
+    val isChildPopulation: Boolean get() = population.equals("child", ignoreCase = true)
+
+    /** True when this rule carries a weight band that has to be tested against a real weight. */
+    val hasWeightBand: Boolean
+        get() = weightMinKg != null || weightMaxKg != null || weightFloorKg != null
+
+    /**
+     * [matches] for a screen where the patient may not be typed in yet, which is the only place a
+     * band can be tested at all: the resolver runs before anyone has typed anything, so it keeps
+     * every rule in the pool and this decides what may render.
+     *
+     * With no age typed the patient is an adult, so a child-only rule may not render: montelukast
+     * 4 mg and the oseltamivir liquid bands are numbers that exist for children alone and they were
+     * printing on an adult card. With no weight typed no weight band can be tested, so a
+     * weight-banded rule may not render either: paracetamol injection rule 350 carries the over-50-kg
+     * gram dose and matched everyone. An adult rule with no band, or a band the typed data
+     * satisfies, matches exactly as it did before.
+     */
+    fun matchesKnownPatient(ageMonths: Double?, weightKg: Double?): Boolean {
+        if (ageMonths == null && isChildPopulation) return false
+        if (weightKg == null && hasWeightBand) return false
+        return matches(ageMonths, weightKg)
+    }
+
     /** True when the rule doses in a countable unit rather than in milligrams or millilitres. */
     val isUnitDose: Boolean get() = doseUnit != "mg" && doseUnit != "ml"
 

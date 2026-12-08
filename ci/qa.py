@@ -1089,6 +1089,21 @@ def _dose_fill_patient(weight='20', age='60'):
     return dump()
 
 
+def _dose_type_first_field(value):
+    """Type into the first patient field on the card, whatever it is.
+
+    A rule set that needs an age but no weight draws the age box alone, so _dose_fill_patient would
+    put the weight into the age field: montelukast is dosed by age band and never by weight."""
+    ns = dump()
+    flds = [x for x in ns if 'EditText' in x['cls']]
+    if not flds:
+        return ns
+    tapxy(flds[0]['cx'], flds[0]['cy'], wait=1)
+    clear_all(); typ_slow(value); time.sleep(1)
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    return dump()
+
+
 def _pick_form(q, name_pat, form_pat, tries=3):
     """Type a product into the calculator search and open the row whose own form line matches.
 
@@ -1352,6 +1367,87 @@ def _full_dose_calc():
     # The approval line names no one (owner, 8 Dec): the date and rule version stay, the person goes.
     named = bool(re.search(r'(?:Approved|معتمدة)\s*·\s*[^\d\s]', t))
     _v('dose_approval_unnamed', not named, '' if not named else t[:200])
+    # --- The three dose-card legs from the 8 Dec defects (main, 18:46 and 18:48).
+    # (1) ketoprofen 396 is one 150 mg long-acting tablet once a day. The screen started at two doses
+    # a day and the daily cap clamped only the top, so this card read "Per dose: 150 mg" beside
+    # "Daily total: 300 - 150 mg". No patient is typed: an adult rule with no band has to render for
+    # someone who has typed nothing.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Ketorest', r'Ketorest|Bi-Alcofan')
+    if ns is None:
+        _hskip('dose_once_daily_ketoprofen', 'no ketoprofen 150 mg long-acting row in the calculator search')
+    else:
+        ns = step('f70_dose_ketoprofen')
+        t = ' | '.join(texts(ns))
+        for _ in range(2):
+            swipe_up(0.35); time.sleep(1)
+            t += ' | ' + ' | '.join(texts(dump()))
+        per = bool(re.search(r'Per dose:\s*150\s*mg', t))
+        daily = bool(re.search(r'Daily total:\s*150\s*[–-]\s*150\s*mg', t))
+        _v('dose_once_daily_ketoprofen', per and daily,
+           'per_150=%s daily_150_150=%s %s' % (per, daily, t[:240]))
+    # (2) paracetamol injection rule 350 is a fixed 1 g written for over 50 kg. With no weight typed
+    # it must ask for the weight and print no dose; at 60 kg it must print the gram.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Doliprane', r'Doliprane|Stavrogesic')
+    if ns is None:
+        _hskip('dose_weight_band_unknown', 'no paracetamol 1 g infusion row in the calculator search')
+        _hskip('dose_weight_band_60kg', 'no paracetamol 1 g infusion row in the calculator search')
+    else:
+        ns = step('f71_dose_paracetamol_noweight')
+        t = ' | '.join(texts(ns))
+        gram = bool(re.search(r'Per dose:\s*1000\s*mg', t))
+        asks = bool(re.search(r'Enter the weight|أدخل الوزن', t))
+        _v('dose_weight_band_unknown', (not gram) and asks,
+           'gram_printed=%s asks_for_weight=%s %s' % (gram, asks, t[:200]))
+        ns = _dose_fill_patient(weight='60', age='')
+        ns = step('f72_dose_paracetamol_60kg')
+        t2 = ' | '.join(texts(ns))
+        for _ in range(2):
+            swipe_up(0.35); time.sleep(1)
+            t2 += ' | ' + ' | '.join(texts(dump()))
+        gram2 = bool(re.search(r'Per dose:\s*1000\s*mg', t2))
+        _v('dose_weight_band_60kg', gram2, 'per_1000=%s %s' % (gram2, t2[:240]))
+    # (4) rule 329: paracetamol 15 mg/kg with a 1000 mg single-dose cap. At 70 kg the raw per-dose
+    # amount is 1050 mg, so the cap has to bite: before the fix the card printed "Per dose: 1050 -
+    # 1000 mg" and "Daily total: 4200 - 4000 mg", both running backwards. Main, 18:51: the frame is a
+    # test frame, not a card the user sees, and the child rule needs an age typed in any case.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_form('paracetamol', r'paracetamol|Panadol', r'syrup|suspension|liquid|drops|شراب|معلق')
+    if ns is None:
+        _hskip('dose_cap_bites', 'no paracetamol oral liquid row in the calculator search')
+    else:
+        ns = _dose_fill_patient(weight='70', age='120')
+        ns = step('f75_dose_paracetamol_cap')
+        t = ' | '.join(texts(ns))
+        for _ in range(2):
+            swipe_up(0.35); time.sleep(1)
+            t += ' | ' + ' | '.join(texts(dump()))
+        capped = bool(re.search(r'Per dose:\s*1000\s*mg', t))
+        raw = bool(re.search(r'1050|4200', t))
+        _v('dose_cap_bites', capped and not raw,
+           'per_1000=%s raw_over_cap=%s %s' % (capped, raw, t[:240]))
+    # (3) montelukast 4 mg rule 257 is child-only, fixed dose, no kg: age band 24 to 71 months. With
+    # no age typed it must not render; at 30 months it must.
+    tap(r'^(Change|تغيير)$', wait=3)
+    ns = _pick_in_list('Montelair', r'Montelair')
+    if ns is None:
+        _hskip('dose_child_rule_no_age', 'no montelukast 4 mg row in the calculator search')
+        _hskip('dose_child_rule_with_age', 'no montelukast 4 mg row in the calculator search')
+    else:
+        ns = step('f73_dose_montelukast_noage')
+        t = ' | '.join(texts(ns))
+        four = bool(re.search(r'Per dose:\s*4\s*mg', t))
+        _v('dose_child_rule_no_age', not four, 'four_mg_without_age=%s %s' % (four, t[:200]))
+        ns = _dose_type_first_field('30')
+        ns = step('f74_dose_montelukast_30m')
+        t2 = ' | '.join(texts(ns))
+        for _ in range(2):
+            swipe_up(0.35); time.sleep(1)
+            t2 += ' | ' + ' | '.join(texts(dump()))
+        four2 = bool(re.search(r'Per dose:\s*4\s*mg', t2))
+        _v('dose_child_rule_with_age', four2, 'four_mg_at_30m=%s %s' % (four2, t2[:240]))
+
     # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
