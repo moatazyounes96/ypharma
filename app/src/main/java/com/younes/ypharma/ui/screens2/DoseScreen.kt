@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,6 +34,7 @@ import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.sqrt
 
 /**
  * Dose calculator.
@@ -42,6 +45,16 @@ import java.util.Locale
  * written for, a combination product, or an age or weight outside the label's bands all produce a
  * stated refusal with no number.
  */
+internal var DosePreviewOverride: DoseLookup? = null
+
+/**
+ * Test scaffolding for the source-excerpt frames, and nothing else: when false the card shows the
+ * label's text as an excerpt without quotation marks. The app always runs with this true; the only
+ * place it is set false is SourceExcerptShotTest, so a reviewer can see the two renders side by side
+ * before any visible change ships.
+ */
+internal var DoseExcerptQuoted: Boolean = true
+
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -55,6 +68,7 @@ fun DoseScreen(
     var selectedId by remember { mutableStateOf(productId) }
     var selectedName by remember { mutableStateOf(productName) }
     var weightText by remember { mutableStateOf("") }
+    var heightText by remember { mutableStateOf("") }
     var ageMonthsText by remember { mutableStateOf("") }
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
@@ -66,6 +80,9 @@ fun DoseScreen(
     var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
 
     LaunchedEffect(Unit) {
+        // A capture supplies its own lookup, so it also stands in for the review-status read: with
+        // no network there is no status, and the screen would otherwise show the pending card.
+        DosePreviewOverride?.let { reviewPending = false; return@LaunchedEffect }
         val status = ClinicalReference.reviewStatus()
         reviewPending = status?.equals("approved", ignoreCase = true) != true
     }
@@ -85,7 +102,11 @@ fun DoseScreen(
         lookup = null
         indication = null
         weightConfirmed = false
+        heightText = ""
         leaflet = null
+        // The same shape as SearchPreviewOverride and DetailPreviewOverride: a capture renders a
+        // dose state the network cannot produce in the harness. Null in the app.
+        DosePreviewOverride?.let { lookup = it; return@LaunchedEffect }
         lookup = ClinicalReference.doseRulesForProduct(id)
         val detail = CloudCatalogRepository.fetchPackageDetail("drugs", id)
         leaflet = if (detail is Resource.Success) detail.data else null
@@ -94,14 +115,21 @@ fun DoseScreen(
     val weight = weightText.replace(',', '.').toDoubleOrNull()
     val ageMonths = ageMonthsText.replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
+    // Mosteller, the surface-area formula the labels themselves use: sqrt(height in cm x weight in
+    // kg / 3600). Shown as information beside the inputs, never used to derive a dose until a rule
+    // states its dose per square metre, and never estimated from age or weight alone: without a
+    // height there is no number on the screen, only the line saying the height is what it needs.
+    val heightCm = heightText.replace(',', '.').toDoubleOrNull()
+    val bsaM2 = if (weight != null && heightCm != null && heightCm > 0)
+        sqrt(weight * heightCm / 3600.0) else null
     // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
     // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
     // shown, and the value it last held is cleared so a hidden field can never reach the calculation.
     val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
-    val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight }
+    val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.isPerM2 }
     val showAge = rulePool.isEmpty() || rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }
     LaunchedEffect(showWeight, showAge) {
-        if (!showWeight) { weightText = ""; weightConfirmed = false }
+        if (!showWeight) { weightText = ""; weightConfirmed = false; heightText = "" }
         if (!showAge) ageMonthsText = ""
     }
 
@@ -273,6 +301,11 @@ fun DoseScreen(
                                 value = weightText, onValue = { weightText = it; weightConfirmed = false }, arabic = arabic,
                                 modifier = Modifier.weight(1f)
                             )
+                            NumberField(
+                                label = if (arabic) "الطول (سم)" else "Height (cm)",
+                                value = heightText, onValue = { heightText = it; weightConfirmed = false }, arabic = arabic,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                         if (showAge) {
                             NumberField(
@@ -281,6 +314,19 @@ fun DoseScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                    }
+                    if (showWeight) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (bsaM2 != null)
+                                (if (arabic) "مساحة سطح الجسم: " else "Body surface area: ") +
+                                    String.format(Locale.US, "%.2f", bsaM2) +
+                                    (if (arabic) " م² (مستلر)" else " m² (Mosteller)")
+                            else if (arabic) "مساحة سطح الجسم تحتاج الطول بالسنتيمتر، والجرعة المكتوبة لكل متر مربع لا يمكن عرضها بدونه. لا تُقدَّر من الوزن وحده."
+                            else "Body surface area needs the height in cm, and a dose written per square metre cannot be shown without it. It is not estimated from weight alone.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (bsaM2 != null) YpColor.TextMuted else YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 12.sp, color = if (bsaM2 != null) YpColor.TextMuted else YpColor.Warning)
+                        )
                     }
                     if (needsConfirm && !weightConfirmed) {
                         Spacer(Modifier.height(YpSpace.S8))
@@ -533,7 +579,7 @@ fun DoseScreen(
                                     }
 
                                     else -> applicable.forEach { rule ->
-                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic)
+                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, bsaM2, arabic)
                                     }
                                 }
                             }
@@ -598,7 +644,9 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
                 textStyle = YpType.Body.copy(color = YpColor.Text),
                 cursorBrush = SolidColor(YpColor.MintDark),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
+                // The visible label is a sibling Text, so the field itself carried no name: a screen
+                // reader read a bare text box, and a test could only find it by position.
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
             )
         }
     }
@@ -633,9 +681,9 @@ private fun unitLabel(unit: String, count: Double, arabic: Boolean): String {
 }
 
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean) {
-    val perDose = rule.amountPerDose(weightKg, dosesPerDay)
-    val daily = rule.dailyAmount(weightKg, dosesPerDay)
+private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, bsaM2: Double?, arabic: Boolean) {
+    val perDose = rule.amountPerDose(weightKg, dosesPerDay, bsaM2)
+    val daily = rule.dailyAmount(weightKg, dosesPerDay, bsaM2)
     val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
     val unitDaily = unitLabel(rule.doseUnit, daily?.second ?: 1.0, arabic)
     Card {
@@ -653,6 +701,26 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             )
         }
         Spacer(Modifier.height(YpSpace.S8))
+        if (rule.isPerM2 && bsaM2 == null) {
+            // The rule is written per square metre and there is no height. Say that on the dose
+            // line itself, so nobody reads a missing number as a rule that does not apply.
+            Text(
+                if (arabic) "لا يمكن عرض الجرعة بدون الطول: هذه القاعدة مكتوبة لكل متر مربع من مساحة سطح الجسم."
+                else "The dose cannot be shown without the height: this rule is written per square metre of body surface area.",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+            )
+        } else if (perDose == null && rule.isPerM2) {
+            // A different sentence for a different fact: the height is there, the rule simply has no
+            // per-square-metre amount to multiply. Conflating the two would tell a user to measure a
+            // child again when measuring would not help.
+            Text(
+                if (arabic) "هذه القاعدة مكتوبة لكل متر مربع لكنها لا تحمل مبلغًا لكل متر مربع، فلا يمكن حساب جرعة منها."
+                else "This rule is written per square metre but carries no per-square-metre amount, so no dose can be worked out from it.",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+            )
+        }
         if (perDose != null) {
             val single = Math.abs(perDose.first - perDose.second) < 0.001
             Text(
@@ -662,14 +730,34 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                 else YpType.Body.copy(fontWeight = FontWeight.Bold)
             )
-            daily?.let { d ->
+            if (rule.perDoseCapped(weightKg, dosesPerDay, bsaM2)) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    (if (arabic) "المجموع اليومي: " else "Daily total: ") + fmt(d.first) + " – " + fmt(d.second) + " $unitDaily" +
+                    if (arabic) "المبلغ المحسوب أعلى من الحد الأقصى في النشرة، والرقم المعروض هو الحد الأقصى وليس ناتج الحساب."
+                    else "The calculated amount is above the label's maximum, so the figure shown is the maximum, not the calculation.",
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
+                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
+                )
+            }
+            daily?.let { d ->
+                Spacer(Modifier.height(2.dp))
+                val dailySingle = Math.abs(d.first - d.second) < 0.001
+                Text(
+                    (if (arabic) "المجموع اليومي: " else "Daily total: ") +
+                        (if (dailySingle) fmt(d.first) else fmt(d.first) + " – " + fmt(d.second)) + " $unitDaily" +
                         (if (rule.isPerDay) (if (arabic) "  (من النشرة كمبلغ يومي)" else "  (the label states a daily amount)") else ""),
                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                 )
+                if (rule.dailyCapped(weightKg, dosesPerDay, bsaM2)) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (arabic) "المجموع المحسوب أعلى من الحد الأقصى اليومي في النشرة، والرقم المعروض هو الحد الأقصى."
+                        else "The calculated daily total is above the label's daily maximum, so the figure shown is the maximum.",
+                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
+                        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
+                    )
+                }
             }
             if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
                 Spacer(Modifier.height(2.dp))
@@ -758,7 +846,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         )
         rule.sourceQuote?.let {
             Spacer(Modifier.height(2.dp))
-            Text("\"" + it + "\"",
+            Text(if (DoseExcerptQuoted) "\"" + it + "\"" else it,
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
                 else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
         }

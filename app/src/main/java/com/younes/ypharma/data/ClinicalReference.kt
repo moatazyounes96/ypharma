@@ -51,6 +51,12 @@ data class DoseRule(
     val weightFloorNote: String?,
     val mgPerKgLow: Double?,
     val mgPerKgHigh: Double?,
+    // A rule may express its dose per square metre of body surface instead of per kilogram. The
+    // resolver multiplies by the BSA the screen computed from the height and the weight, and where
+    // there is no height it refuses rather than falling back to weight: a weight-based number on a
+    // per-m2 rule is a wrong dose that looks right.
+    val mgPerM2Low: Double? = null,
+    val mgPerM2High: Double? = null,
     val fixedMgLow: Double?,
     val fixedMgHigh: Double?,
     val intervalHours: Double?,
@@ -67,13 +73,24 @@ data class DoseRule(
     val sourceUrl: String?,
     val sourceSection: String?,
     val sourceQuote: String?,
-    val reviewStatus: String
+    val reviewStatus: String,
+    // Whether the amount is per dose or per day. This is the `per` column, not dose_basis: dose_basis
+    // now also says 'per_m2', so reading both answers from it made every per-m2 rule per-dose.
+    val per: String? = null
 ) {
     val isApproved: Boolean get() = reviewStatus.equals("approved", ignoreCase = true)
-    val isPerDay: Boolean get() = doseBasis.equals("per_day", ignoreCase = true)
+    val isPerDay: Boolean get() = when (per?.trim()?.lowercase()) {
+        "day", "per_day" -> true
+        "dose", "per_dose" -> false
+        else -> doseBasis.equals("per_day", ignoreCase = true)
+    }
+    val isPerM2: Boolean get() = doseBasis.equals("per_m2", ignoreCase = true)
 
     /** Rules that need a body weight to produce a number. */
     val needsWeight: Boolean get() = mgPerKgLow != null || mgPerKgHigh != null
+
+    /** Rules that need a height, because the amount is stated per square metre of body surface. */
+    val needsHeight: Boolean get() = isPerM2
 
     fun indication(language: String): String =
         if (language == "ar") indicationAr.ifBlank { indicationEn } else indicationEn.ifBlank { indicationAr }
@@ -97,13 +114,19 @@ data class DoseRule(
     /** True when the rule doses in a countable unit rather than in milligrams or millilitres. */
     val isUnitDose: Boolean get() = doseUnit != "mg" && doseUnit != "ml"
 
-    /** Amount for one administration, given how many doses per day the user is working with. */
-    fun amountPerDose(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
+    /** The pair before any ceiling is applied. Null when the rule cannot produce a number. */
+    private fun rawPerDose(weightKg: Double?, dosesPerDay: Int, bsaM2: Double?): Pair<Double, Double>? {
         val low: Double
         val high: Double
         if (fixedMgLow != null) {
             low = fixedMgLow
             high = fixedMgHigh ?: fixedMgLow
+        } else if (isPerM2) {
+            // No height, no number. Never a weight-based fallback.
+            val bsa = bsaM2 ?: return null
+            val perM2Low = mgPerM2Low ?: return null
+            low = perM2Low * bsa
+            high = (mgPerM2High ?: perM2Low) * bsa
         } else if (mgPerKgLow != null && weightKg != null) {
             low = mgPerKgLow * weightKg
             high = (mgPerKgHigh ?: mgPerKgLow) * weightKg
@@ -117,18 +140,60 @@ data class DoseRule(
             lo /= n
             hi /= n
         }
-        maxSingleMg?.let { hi = minOf(hi, it) }
         return lo to hi
     }
 
-    /** The label's daily total, before any per-dose split. */
-    fun dailyAmount(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
-        val per = amountPerDose(weightKg, dosesPerDay) ?: return null
-        val n = if (isPerDay) dosesPerDay.coerceAtLeast(1) else dosesPerDay.coerceAtLeast(1)
-        var lo = per.first * n
-        var hi = per.second * n
-        maxDailyMg?.let { hi = minOf(hi, it) }
+    /**
+     * The ceiling a single dose cannot pass: the rule's own per-dose maximum, and never more than
+     * the whole day's allowance. Rules that state a daily ceiling and no per-dose one are common, and
+     * without the second term the card could show one dose larger than everything the label allows
+     * in a day.
+     */
+    private val perDoseCeiling: Double?
+        get() = listOfNotNull(maxSingleMg, maxDailyMg).minOrNull()
+
+    /** Amount for one administration, given how many doses per day the user is working with. */
+    fun amountPerDose(weightKg: Double?, dosesPerDay: Int, bsaM2: Double? = null): Pair<Double, Double>? {
+        val raw = rawPerDose(weightKg, dosesPerDay, bsaM2) ?: return null
+        var lo = raw.first
+        var hi = raw.second
+        // Both ends, not just the high one: a clamp that only moves hi turns a wide range into an
+        // inverted one (2450 - 750), which reads like a considered range and is not.
+        perDoseCeiling?.let { c -> lo = minOf(lo, c); hi = minOf(hi, c) }
+        if (lo > hi) lo = hi
         return lo to hi
+    }
+
+    /** True when a label ceiling lowered the per-dose figure the card shows. */
+    fun perDoseCapped(weightKg: Double?, dosesPerDay: Int, bsaM2: Double? = null): Boolean {
+        val raw = rawPerDose(weightKg, dosesPerDay, bsaM2) ?: return false
+        val c = perDoseCeiling ?: return false
+        return raw.first > c || raw.second > c
+    }
+
+    /** The daily ceiling in force for this patient: the label's, and the per-kilogram one if stated. */
+    private fun dailyCeiling(weightKg: Double?): Double? {
+        val perKg = if (weightKg != null) maxMgPerKgPerDay?.let { it * weightKg } else null
+        return listOfNotNull(maxDailyMg, perKg).minOrNull()
+    }
+
+    /** The label's daily total, before any per-dose split. */
+    fun dailyAmount(weightKg: Double?, dosesPerDay: Int, bsaM2: Double? = null): Pair<Double, Double>? {
+        val each = amountPerDose(weightKg, dosesPerDay, bsaM2) ?: return null
+        val n = dosesPerDay.coerceAtLeast(1)
+        var lo = each.first * n
+        var hi = each.second * n
+        dailyCeiling(weightKg)?.let { c -> lo = minOf(lo, c); hi = minOf(hi, c) }
+        if (lo > hi) lo = hi
+        return lo to hi
+    }
+
+    /** True when a label ceiling lowered the daily figure the card shows. */
+    fun dailyCapped(weightKg: Double?, dosesPerDay: Int, bsaM2: Double? = null): Boolean {
+        val each = amountPerDose(weightKg, dosesPerDay, bsaM2) ?: return false
+        val c = dailyCeiling(weightKg) ?: return false
+        val n = dosesPerDay.coerceAtLeast(1)
+        return each.first * n > c || each.second * n > c
     }
 }
 
@@ -532,7 +597,7 @@ object ClinicalReference {
     private fun JSONObject.s(k: String): String? =
         if (isNull(k)) null else optString(k).takeIf { it.isNotBlank() }
 
-    private fun parseRule(o: JSONObject) = DoseRule(
+    internal fun parseRule(o: JSONObject) = DoseRule(
         id = o.optLong("id"),
         ingredientKey = o.optString("ingredient_key"),
         ingredientLabel = o.optString("ingredient_label"),
@@ -559,6 +624,8 @@ object ClinicalReference {
         weightFloorNote = o.s("weight_floor_note"),
         mgPerKgLow = o.d("mg_per_kg_low"),
         mgPerKgHigh = o.d("mg_per_kg_high"),
+        mgPerM2Low = o.d("mg_per_m2_low"),
+        mgPerM2High = o.d("mg_per_m2_high"),
         fixedMgLow = o.d("fixed_mg_low"),
         fixedMgHigh = o.d("fixed_mg_high"),
         intervalHours = o.d("interval_hours"),
@@ -575,7 +642,8 @@ object ClinicalReference {
         sourceUrl = o.s("source_url"),
         sourceSection = o.s("source_section"),
         sourceQuote = o.s("source_quote"),
-        reviewStatus = o.optString("review_status", "pending")
+        reviewStatus = o.optString("review_status", "pending"),
+        per = o.s("per")
     )
 
     /**
