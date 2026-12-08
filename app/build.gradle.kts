@@ -79,6 +79,12 @@ val appVersionName: String = when {
     else -> "1.0.$ciRunNumber-dev"
 }
 
+// Test-only overrides for the in-app update proof: the emulator run has to install a build that
+// reports an older versionCode than the published row, because that is exactly what an installed
+// older phone looks like to AppUpdater.check(). Delivery builds never set these.
+val versionCodeOverride: Int? = (project.findProperty("ypharmaVersionCode") as String?)?.toIntOrNull()
+val versionNameOverride: String? = project.findProperty("ypharmaVersionName") as String?
+
 android {
     namespace = "com.younes.ypharma"
     compileSdk = 34
@@ -87,8 +93,8 @@ android {
         applicationId = "com.ypharma.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1000 + (ciRunNumber ?: 49)
-        versionName = appVersionName
+        versionCode = versionCodeOverride ?: (1000 + (ciRunNumber ?: 49))
+        versionName = versionNameOverride ?: appVersionName
         // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
         if (!project.hasProperty("universalApk")) {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

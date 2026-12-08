@@ -1841,6 +1841,75 @@ def _full_catalogue_notes():
         _v(tag, not leaked, 'note_on_screen=%s len=%d %s' % (leaked, len(t), t[:180]))
 
 
+def _published_version():
+    """The version row the app's own updater reads, fetched with the same URL and key the build
+    carries in local.properties. Returns (version_code, version_name) or None."""
+    import urllib.request
+    try:
+        props = {}
+        for line in open('local.properties'):
+            line = line.strip()
+            if '=' in line and not line.startswith('#'):
+                k, v = line.split('=', 1)
+                props[k] = v
+        url = (props['AUTH_URL'].rstrip('/') + '/rest/v1/app_versions'
+               '?select=version_code,version_name&is_active=eq.true'
+               '&order=version_code.desc&limit=1')
+        key = props['AUTH_PUBLISHABLE_KEY']
+        req = urllib.request.Request(url, headers={'apikey': key, 'Authorization': 'Bearer ' + key})
+        rows = json.load(urllib.request.urlopen(req, timeout=30))
+        if rows:
+            return int(rows[0]['version_code']), str(rows[0]['version_name'])
+        log('  [update] the endpoint returned no active version row')
+    except Exception as e:
+        log('  [update] the endpoint could not be read:', repr(e))
+    return None
+
+
+def _installed_version():
+    out = adb('shell', 'dumpsys', 'package', 'com.ypharma.app')
+    m = re.search(r'versionCode=(\d+)', out)
+    n = re.search(r'versionName=(\S+)', out)
+    return (int(m.group(1)) if m else None, n.group(1) if n else None)
+
+
+def _full_update_offer():
+    """The in-app update path end to end on the device: the app's own check reads the published row
+    and offers the newer build. This leg is only meaningful on a build stamped below the published
+    code (the workflow's version_code_override), which is what an installed older phone looks like
+    to AppUpdater.check(); on any other build it skips with that precondition named."""
+    pub = _published_version()
+    inst_code, inst_name = _installed_version()
+    if not pub:
+        _skip('update_offer', 'the published version row could not be read from the endpoint'); return
+    if inst_code is None:
+        _hskip('update_offer', 'the installed versionCode could not be read off the device'); return
+    if pub[0] <= inst_code:
+        _skip('update_offer', 'precondition: the published %s (%d) is not newer than the installed %s (%d)'
+              % (pub[1], pub[0], inst_name, inst_code)); return
+    _ensure_english()
+    _open_settings('f95_settings_update')
+    if not tap_scroll(r'^Check for update$', wait=4, tries=10):
+        _hskip('update_offer', 'no Check for update control on Settings'); return
+    time.sleep(8)
+    t = ''
+    for attempt in range(3):
+        ns = step('f96_updates_screen' if attempt == 0 else 'f96b_updates_again')
+        t = ' | '.join(texts(ns))
+        if re.search(r'New version', t):
+            break
+        if not tap(r'^Check for update$', wait=2):
+            break
+        time.sleep(8)
+    ns = step('f97_update_offer')
+    t = ' | '.join(texts(ns))
+    ok = (bool(re.search(r'New version:\s*' + re.escape(pub[1]), t))
+          and bool(re.search(r'Download update', t)))
+    _v('update_offer', ok, 'installed %s (%d) -> offered %s (%d)' % (inst_name, inst_code, pub[1], pub[0]))
+    if not ok:
+        log('  [update] screen held: %s' % t[:500])
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -1868,7 +1937,7 @@ def suite_full159():
                      ('interactions_v2', _full_interactions_v2),
                      ('availability', _full_availability),
                      ('remind_me', _full_remind_me),
-                     ('offline', _full_offline)]:
+                     ('offline', _full_offline), ('update_offer', _full_update_offer)]:
         _try(name, fn)
     save_logcat('full159')
     lc = adb('logcat', '-d')

@@ -12,6 +12,12 @@ on:
       suite:
         description: 'qa.py suite to run (full159, b140, b139e, ...), or guard for the clinical endpoint proof'
         default: 'full159'
+      version_code_override:
+        description: 'Force the installed versionCode (in-app update proof only; empty = normal build)'
+        default: ''
+      version_name_override:
+        description: 'Force the installed versionName (in-app update proof only; empty = normal build)'
+        default: ''
 
 permissions:
   contents: read
@@ -101,9 +107,16 @@ jobs:
       # -PuniversalApk adds x86_64: without it the APK carries only the phone ABIs and cannot
       # install on the emulator image.
       - name: Build the emulator debug APK
+        env:
+          VC: ${{ github.event.inputs.version_code_override }}
+          VN: ${{ github.event.inputs.version_name_override }}
         run: |
           set -o pipefail
-          ./gradlew assembleDebug -PuniversalApk --stacktrace 2>&1 | tee gradle-build.log
+          extra=""
+          if [ -n "${VC:-}" ]; then extra="$extra -PypharmaVersionCode=${VC}"; fi
+          if [ -n "${VN:-}" ]; then extra="$extra -PypharmaVersionName=${VN}"; fi
+          echo "version override:${extra:- none}"
+          ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log
 
       - name: Enable KVM for the emulator
         run: |
