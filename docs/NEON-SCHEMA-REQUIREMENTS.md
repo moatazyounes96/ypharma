@@ -94,3 +94,36 @@ product 1107 Cefaxone.
 Requirement: the dose map keys on the per-product surrogate key; every table that carries a product
 reference names which key it is in its own column name; and no list is handed to anyone, human or
 agent, without saying which space it is in.
+
+## 8. The dose gate reads the clinical map, not the catalogue form column
+
+`ClinicalReference.doseRulesForProduct` fetches `dose_product_public` and reads `form_class` from
+that row; the catalogue's `product_form_route.dosage_form_std_en` is not read anywhere in the dose
+path. Every catalogue form repair made on 2026-12-08 was therefore display-only as far as dosing is
+concerned, and the counts offered as proof were whole-table counts of the catalogue, not dose-side
+counts.
+
+The same separation holds for switching a product off: `products` has no refusal column,
+`product_flags` carries only category and name checks, and the switch that darkens a product lives
+on the dose side. A catalogue repair cannot darken a product by itself, which is the right
+separation and should not be undone by adding a flag to `products`.
+
+Requirement: a catalogue write is reported as display-only unless a count on the dose side says
+otherwise, and that count names the gate it came from.
+
+## 9. The form vocabulary needs the two inhalation classes on both sides
+
+The catalogue now carries `Nebuliser solution` (29 rows) and `Metered-dose inhaler` (1 row).
+`formAllowed` and the map's `form_class` have a single `inhalation` value, so neither new class has
+a counterpart the gate can match. Until the map's vocabulary gains them, those two values are
+display text.
+
+Also: the `Aerosol` value now has 48 rows and every one is category `biocides` - insecticides,
+repellents and one insecticide paper - so it has no medical users and should leave the rule
+vocabulary.
+
+## 10. A brand-family key can hold two rows of one product
+
+`products.id` 1107 holds two Cefaxone 250 mg rows, one intramuscular and one intravenous. Anything
+that treats `id` as a product key silently merges them; batch writes must be proved by whole-table
+counts rather than by returned row counts.
