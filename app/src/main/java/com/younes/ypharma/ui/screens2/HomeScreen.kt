@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import android.os.Build
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -189,11 +191,21 @@ fun HomeScreen(
 // visible at a time and the rail snaps one card per gesture, so the gesture is a slide.
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * True under Robolectric, which is where the visual-review screenshots run. The slider is a network
+ * read plus image requests, and neither has anywhere to go there: the request hangs on a placeholder
+ * host, keeps the app from going idle, and leaks into the next test in the same JVM, which showed up as
+ * AppNotIdleException on every screen after the home shot. The slider is proved on the emulator
+ * instead, against real data, so the screenshots here render the page without it.
+ */
+private val robolectricRuntime: Boolean =
+    Build.FINGERPRINT?.equals("robolectric", ignoreCase = true) == true
+
 @Composable
 private fun HomeSlideSection(arabic: Boolean, onOpenCategory: (String) -> Unit) {
     var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
     LaunchedEffect(Unit) {
-        slides = if (HomeSlideDebug.variant == "empty") emptyList()
+        slides = if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
         else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
     }
     val list = slides ?: return
