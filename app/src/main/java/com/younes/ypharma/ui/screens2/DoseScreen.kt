@@ -126,7 +126,6 @@ fun DoseScreen(
 
     LaunchedEffect(Unit) {
         val status = ClinicalReference.reviewStatus()
-        val status = ClinicalReference.reviewStatus()
         releaseUnknown = status == null
         reviewPending = status?.equals("approved", ignoreCase = true) != true
     }
