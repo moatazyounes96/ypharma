@@ -180,3 +180,17 @@ the build stopped at configure time before any test ran. The allowance went into
 `app/build.gradle.kts` instead, and only when the run carries `-Proborazzi.test.record=true`.
 Proven still guarded: with the clinical pair removed from `local.properties` and no record flag, a
 normal configure fails with `Missing build property 'CLINICAL_URL'`.
+
+## Known defect: the guard step cannot explain its own failure (2026-12-08)
+
+The "Clinical endpoint guard" job in `emu-full.yml` prints the last 40 lines of the Gradle log as
+its evidence. Gradle's failure message sits above that window, so when the build fails for a reason
+other than the guard, the step prints a bare daemon stack trace and says only "the build failed,
+but not on the clinical guard". Seen on run 48075286560 job 147508521718: 29-second failure, no
+message in the evidence, an hour of reading to work out why.
+
+One-line fix, for whoever holds a token with `workflow` scope: replace `tail -40 /tmp/guard.log`
+with a grep for the property name, for example `grep -n -m1 -A3 "Missing build property"
+/tmp/guard.log || tail -40 /tmp/guard.log`, so a failure prints the line it matched, and a
+non-guard failure still prints something useful. Cannot be done from an agent session: see the
+token note above.
