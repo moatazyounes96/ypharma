@@ -2118,7 +2118,7 @@ def _dose_pick_by_strength(term, strength_re):
     cannot pick one: the row has to state the strength, and the strength is what the range gate is
     about. Returns the dump after the tap, or None when no row states it.
     """
-    ns = _pick_in_list(term, re.compile(term, re.I))
+    ns = _pick_in_list(term, term)
     if ns is None:
         return None
     # The list may still be open if the name matched more than one row.
