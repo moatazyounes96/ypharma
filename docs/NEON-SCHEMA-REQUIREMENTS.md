@@ -80,3 +80,17 @@ Requirement: distinct form classes for a metered-dose inhaler and a nebuliser so
 product's form column and in the rule's form filter, with the resolver treating them as different.
 A new filter value fails closed today (an unknown filter is refused and traced), so the app must
 know the new value before any rule uses it.
+
+## 7. Three id spaces, named everywhere
+
+Three identifiers are live at once: `products.id` (the brand-family key, 1 to 65006), `products.row_no`
+(the per-pack row, which runs above 65006), and the dose map's `product_id`, which is the row the app
+joins on. Lists have been handed between people and agents without saying which space they were in,
+and the result was a batch of fifteen ids that matched nothing until they were read as row numbers.
+
+Produced by: row_no 80798, which looked like a missing product id and was really row 80798 under
+product 1107 Cefaxone.
+
+Requirement: the dose map keys on the per-product surrogate key; every table that carries a product
+reference names which key it is in its own column name; and no list is handed to anyone, human or
+agent, without saying which space it is in.
