@@ -2092,76 +2092,95 @@ def _full_dose_risk_and_age():
           bool(re.search(r'Type at least two letters', t))))
 
 
-def _full_home_slider():
-    """The home slider: the four live rows in their order, and one tap landing on its feature.
+SLIDER_TITLES = ['Dose calculator', 'Medication reminders', 'Drug search', 'Drug interactions']
 
-    The four titles are also quick tools further down the home screen, so the rail is proved by
-    position: the card is the topmost node carrying each title, and the four topmost nodes must sit
-    in the order the catalogue stores them.
+
+def _slider_card():
+    """The one card the rail is showing, by its title.
+
+    One card fills the rail now, so the title nearest the middle of the screen is the card on show: a
+    dump taken mid-flip carries two titles, and the one being pushed out is not the answer.
+    """
+    ns = dump()
+    cand = [n for n in ns if (n.get('text') or '').strip() in SLIDER_TITLES]
+    if not cand:
+        return None
+    width = max([n['b'][2] for n in ns] or [1080])
+    best = min(cand, key=lambda n: abs(n['cx'] - width / 2))
+    return (best.get('text') or '').strip()
+
+
+def _full_home_slider():
+    """The home slider: one card across the width, flipping by itself through the four rows in the
+    catalogue's order, wrapping at the end, stopping under a finger, and one tap landing on its feature.
+
+    The four titles are also quick tools further down the home screen, but those read "Dose calc",
+    "Interactions" and so on, so a title on the rail is unambiguous.
     """
     if not _ensure_home():
-        _hskip('home_slider_rail', 'home did not settle')
-        _hskip('home_slider_tap', 'home did not settle')
+        for k in ('home_slider_rail', 'home_slider_pause', 'home_slider_tap'):
+            _hskip(k, 'home did not settle')
         return
     # The cards carry a photo from storage; the frame has to wait for it or it catches the plain
     # fallback layout and reads as a card with no image.
     time.sleep(5)
-    ns = step('f80_home_slider')
-    titles = ['Dose calculator', 'Medication reminders', 'Drug search', 'Drug interactions']
-    top = {}
-    for n in ns:
-        t = (n.get('text') or '').strip()
-        if t in titles:
-            if t not in top or n['cy'] < top[t]['cy']:
-                top[t] = n
-    # The rail is horizontal: two cards fit the viewport, the rest are a swipe away. The proof is the
-    # visible cards in the catalogue's order, plus the ones the swipe reveals.
-    visible = [t for t in titles if t in top]
-    # The cards sit side by side, so they share one y: the rail's order is the catalogue's order,
-    # which the discovery sequence proves, not a vertical comparison.
-    ordered = len(visible) >= 2 and visible == titles[:len(visible)]
-    revealed = []
-    for _ in range(3):
-        if len(visible) + len(revealed) >= len(titles):
-            break
-        swipe_left()
-        time.sleep(2)
-        ns2 = dump()
-        seen = {(n.get('text') or '').strip() for n in ns2}
-        for t in titles:
-            if t in seen and t not in visible and t not in revealed:
-                revealed.append(t)
-    _v('home_slider_rail', ordered and len(visible) + len(revealed) >= 3,
-       'visible=%s revealed=%s ordered=%s' % (visible, revealed, ordered))
-    _ensure_home()
+    step('f80_home_slider')
 
-    if not visible:
-        _hskip('home_slider_tap', 'no slide card was on the home screen')
-        return
-    # The rail leg above swipes the carousel to reveal the cards that were off to the right, so the
-    # bounds captured before those swipes no longer point at the first card: run 48143169860 tapped
-    # them, landed on the second card and opened Today's Doses, which read as a broken slider tap.
-    # Push the rail back to the start and re-read the card's own bounds before tapping it.
-    for _ in range(4):
-        swipe_right()
-    time.sleep(1)
-    ns = dump()
-    back = {}
-    for n in ns:
-        t = (n.get('text') or '').strip()
-        if t in titles and (t not in back or n['cy'] < back[t]['cy']):
-            back[t] = n
-    if titles[0] not in back:
-        _hskip('home_slider_tap', 'the first slide card was not on screen after the rail was pushed back')
+    # The rail flips by itself every four seconds. Sample it across a full lap: the sequence has to
+    # walk the catalogue's order and come back round to the first card. Two seconds between samples
+    # is under the flip interval, so a card cannot be stepped over between reads.
+    seq = []
+    for _ in range(9):
+        t = _slider_card()
+        if t and (not seq or seq[-1] != t):
+            seq.append(t)
+        time.sleep(2.2)
+    step('f80_home_slider_lap')
+    idx = [SLIDER_TITLES.index(t) for t in seq if t in SLIDER_TITLES]
+    ordered = (len(set(seq)) == len(SLIDER_TITLES)
+               and all((idx[i - 1] + 1) % len(SLIDER_TITLES) == idx[i] for i in range(1, len(idx))))
+    _v('home_slider_rail', ordered, 'sequence=%s' % seq)
+
+    # A finger on the rail stops the flip, and it starts again a few seconds after the finger lifts.
+    # Both holds are small drags, never a still press: a still press on the card is a tap, and a tap
+    # opens the feature, which would end the leg on another screen.
+    adb('shell', 'input', 'swipe', '540', '1050', '500', '1050', '300'); time.sleep(0.5)
+    c1 = _slider_card()
+    adb('shell', 'input', 'swipe', '540', '1050', '480', '1050', '6000')
+    c2 = _slider_card()
+    time.sleep(5.5)
+    c3 = _slider_card()
+    step('f82_home_slider_held')
+    held = c1 is not None and c1 == c2
+    resumed = c2 is not None and c3 is not None and c3 != c2
+    _v('home_slider_pause', held and resumed,
+       'before=%r while_held=%r after_release=%r' % (c1, c2, c3))
+
+    # Wait for the first card to come round, then tap it: the card on show is the one a finger would
+    # land on, and the tap has to open its own feature.
+    got = False
+    for _ in range(14):
+        if _slider_card() == SLIDER_TITLES[0]:
+            got = True
+            break
+        time.sleep(1.2)
+    if not got:
+        _hskip('home_slider_tap', 'the first card did not come round while waiting')
         _ensure_home()
         _full_home_slider_empty()
         return
-    card = back[titles[0]]
-    tapxy(card['cx'], card['cy'], wait=5)
+    ns = dump()
+    cand = [n for n in ns if (n.get('text') or '').strip() == SLIDER_TITLES[0]]
+    if not cand:
+        _hskip('home_slider_tap', 'the first card was named but had no node to tap')
+        _ensure_home()
+        _full_home_slider_empty()
+        return
+    tapxy(cand[0]['cx'], cand[0]['cy'], wait=5)
     ns = step('f81_home_slider_tap')
     t = ' | '.join(texts(ns))
     opened = bool(re.search(r'Dose calculator|حاسبة الجرعات', t)) and _tool_opened()
-    _v('home_slider_tap', opened, 'tapped %s opened=%s' % (titles[0], opened))
+    _v('home_slider_tap', opened, 'tapped %s opened=%s' % (SLIDER_TITLES[0], opened))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home()
     _full_home_slider_empty()

@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +40,7 @@ import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -263,14 +267,40 @@ private fun HomeSlideRail(
     onOpenTarget: (String) -> Unit
 ) {
     val state = rememberLazyListState()
+    // Moa, 23:36: one slide across the full width, flipping by itself every four seconds and wrapping
+    // from the last card back to the first. It stops while a finger is down and starts again four
+    // seconds after the finger lifts, and a hand swipe and a tap work as they always did. No page dots:
+    // the card says what it is and the row below it is untouched.
+    var touching by remember { mutableStateOf(false) }
+    LaunchedEffect(slides.size, touching) {
+        // Never under Robolectric: an auto-advancing loop keeps a screenshot test from ever going
+        // idle. The rail is not even drawn there (the slide list is emptied for that runtime).
+        if (touching || slides.size < 2 || robolectricRuntime) return@LaunchedEffect
+        while (true) {
+            delay(4000)
+            state.animateScrollToItem((state.firstVisibleItemIndex + 1) % slides.size)
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = YpSpace.S10
-        // "wide" is the frames-only alternative width: one card plus a peek of the next.
-        val cardWidth: Dp = if (HomeSlideDebug.variant == "wide") maxWidth * 0.86f else (maxWidth - gap) / 2f
+        // One card fills the rail, so there is no second card to peek at and the "wide" frames-only
+        // variant is the same width as the default now.
+        val cardWidth: Dp = maxWidth
         LazyRow(
             state = state,
             horizontalArrangement = Arrangement.spacedBy(gap),
-            flingBehavior = rememberSnapFlingBehavior(lazyListState = state)
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+            modifier = Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touching = true
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        if (e.changes.none { it.pressed }) break
+                    }
+                    touching = false
+                }
+            }
         ) {
             items(slides, key = { it.id }) { slide ->
                 HomeSlideCard(slide, arabic, cardWidth) {
