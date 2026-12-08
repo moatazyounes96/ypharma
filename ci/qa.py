@@ -1805,17 +1805,6 @@ def _full_dose_label_directions():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
-def _type_home_query(q):
-    """Type the query into the home search box and let the results settle."""
-    ns = dump()
-    fld = next((x for x in ns if 'EditText' in x['cls']), None)
-    if not fld:
-        return False
-    tapxy(fld['cx'], fld['cy'], wait=1)
-    clear_all(); typ_slow(q); time.sleep(4)
-    return True
-
-
 def _full_catalogue_notes():
     """The catalogue's notes about itself must never reach the patient (main, 19:00). Three rows, one
     per note shape, each opened on the drug details screen with its dosage section expanded. The
@@ -1830,10 +1819,10 @@ def _full_catalogue_notes():
         # The dose legs leave the app on the calculator or on Talk, and these legs need Home with the
         # product searched for: _b140_open_row only taps a row that is already on screen, so run
         # 48143169860 looked for 'Atoreza' on an empty home screen and skipped all three rows as
-        # unopenable. Type the query first.
+        # unopenable. The home box is a placeholder that opens the search screen, so this goes through
+        # the same _b140_search the English search leg uses.
         _ensure_home()
-        if not _type_home_query(q):
-            _hskip(tag, 'the home search box did not take %r' % q); continue
+        _b140_search(q, tag + '_search', {})
         if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
             _hskip(tag, 'could not open %r in the app' % q)
             continue
@@ -1985,14 +1974,37 @@ def _dose_clear_age():
     return dump()
 
 
+def _dose_card_text(tag=None):
+    """Every text on the dose card, scrolled to the bottom.
+
+    The amounts sit below the patient fields and the indication chips, so a single dump read a real
+    dose as 0 mg in runs 48143169860 and 48155859112 and looked like a broken ceiling.
+    """
+    if tag:
+        step(tag)
+    seen = ' | '.join(texts(dump()))
+    for _ in range(3):
+        swipe_up(0.4); time.sleep(1)
+        seen += ' | ' + ' | '.join(texts(dump()))
+    if tag:
+        step(tag + '_bottom')
+    return seen
+
 def _dose_tap_the_switch():
-    """Tap the one switch on the dose card. The card carries no other switch, and the release gate
-    is a server switch that is not drawn here, so the first Switch in the dump is the risk toggle."""
+    """Tap the liver-risk toggle.
+
+    Compose's Switch is not exposed to uiautomator as a 'Switch' node: run 48155859112 found the
+    'Liver risk factors' label with no switch beside it in the dump and skipped the leg. The label is
+    the anchor, and the switch sits at the right edge of its row.
+    """
+    scroll_to_top()
     ns = dump()
-    sw = [x for x in ns if 'Switch' in x.get('cls', '')]
-    if not sw:
+    lab = next((x for x in ns if (x.get('text') or '').strip() in
+                ('Liver risk factors', 'عوامل خطر على الكبد')), None)
+    if not lab:
         return None
-    tapxy(sw[0]['cx'], sw[0]['cy'], wait=4)
+    width = max([x['b'][2] for x in ns] or [1080])
+    tapxy(int(width * 0.86), lab['cy'], wait=4)
     return dump()
 
 
@@ -2031,13 +2043,10 @@ def _full_dose_risk_and_age():
         # A weight and an adult age: the paracetamol pool holds age-banded paediatric infusion rules,
         # so with no age typed the card asks for the age and draws no number at all.
         _dose_fill_patient('70', '360')
-        # Paracetamol Kabi carries two indications, so the card prints no amount until one is chosen:
-        # run 48143169860 read ceiling=0 mg here and it looked like a ceiling defect when the card was
-        # simply waiting for an indication. Choose the plain pain-or-fever rule (not the risk-factor
-        # variant, which is the toggle's own job) and read the ceiling after it resolves.
-        tap(r'^Pain or fever$', wait=4)
-        ns = step('f70_dose_risk_off')
-        t_off = ' | '.join(texts(ns))
+        # The toggle picks the risk-factor variant of the same medicine, so the pair is read with no
+        # indication chosen: choosing "Pain or fever" first leaves the risk rules nothing to match and
+        # the toggle then computes nothing at all.
+        t_off = _dose_card_text('f70_dose_risk_off')
         off_ceiling = ceiling(t_off)
         _v('dose_risk_toggle_off', off_ceiling >= 3999,
            'ceiling=%d mg (want 4000)' % off_ceiling)
@@ -2045,8 +2054,7 @@ def _full_dose_risk_and_age():
         if on is None:
             _hskip('dose_risk_toggle_on', 'the card drew no risk toggle for this product')
         else:
-            on = step('f71_dose_risk_on') if on is None else on
-            t_on = ' | '.join(texts(on))
+            t_on = _dose_card_text('f71_dose_risk_on')
             on_ceiling = ceiling(t_on)
             _v('dose_risk_toggle_on', on_ceiling == 3000,
                'ceiling=%d mg (want 3000)' % on_ceiling)
