@@ -17,5 +17,7 @@ record of file names.
 | 5 | `0006_two_source_documents.sql` | 2026-12-08 06:34 EET, replaced 06:36 EET | Replaces `dose_rule_require_two_sources` so the gate counts source documents rather than publisher strings. The first version keyed a document on setid or url and was replaced two minutes later by the product-level key now in the file, because it refused Egyptian rows that carry neither. |
 | 6 | `0007_insert_trigger.sql` | 2026-12-08 06:39 EET | Adds the insert side of the gate as a deferrable constraint trigger, so a rule cannot arrive already approved; the gate function gained the tg_op branch it needs for that. Proof: an approved insert carrying one source failed with "rule 339 needs two independent source documents, has 1" and rolled back; the same insert with two named documents committed; both scratch rows were deleted and the table is back to 144 rules with none of them scratch. |
 
+| 7 | `0008_product_interactions_for_both_sources.sql` | not applied | Returns label-derived interaction pairs first and DDInter pairs after them, in the same jsonb shape; the only change is the order the pairs are aggregated in. |
+
 `0005` is unused: it was the number proposed for the sequence revokes, which went into 0003
 before 0003 ran.
