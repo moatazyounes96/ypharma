@@ -1,0 +1,170 @@
+-- dose-0089: the 42 live "excipient with a stated amount" rows cleared against their own leaflets,
+-- plus four amoxicillin/clavulanate rows whose composition line is a 1:1 blend with silicon dioxide.
+--
+-- Why these rows had to go: an excipient that the leaflet quantifies in its "excipient(s) with known
+-- effect" section was stored in product_ingredients as if it were an active, so the product's
+-- ingredient_count and its combination flag were wrong, and the row was feeding the dose engine a
+-- second "active" that has no dose.
+--
+-- These are data changes, applied through the REST API on 2026-12-08 because DDL is unavailable on the
+-- project (see dose-0086). This file records them so the state can be rebuilt from migrations.
+-- Backup of the removed rows: /downloads/dose-0089-backup.json
+
+-- 2208
+--   leaflet (EDA-24210-NEXIUM 20 mg): "Excipient(s) with known effect: each 20 mg tablet contains 28 mg sucrose"
+--   removed: Sucrose 28 mg per tablet (position 2)
+-- 2209
+--   leaflet (EDA-24211-NEXIUM 40 mg): "Excipients(s) with known effect: 40 mg tablet contains 30 mg sucrose"
+--   removed: Sucrose 30 mg per tablet (position 2)
+-- 79919
+--   leaflet (EDA-24211-NEXIUM 40 mg): "Excipients(s) with known effect: 40 mg tablet contains 30 mg sucrose"
+--   removed: Sucrose 28 mg per tablet (position 2)
+-- 82024
+--   leaflet (EDA-24210-NEXIUM 20 mg): "Excipient(s) with known effect: each 20 mg tablet contains 28 mg sucrose"
+--   removed: Sucrose 28 mg per tablet (position 2)
+-- 82025
+--   leaflet (EDA-24211-NEXIUM 40 mg): "Excipients(s) with known effect: 40 mg tablet contains 30 mg sucrose"
+--   removed: Sucrose 28 mg per tablet (position 2)
+-- 6041
+--   leaflet (EDA-26946-Lepticure 300 mg): "Each 100 mg capsule contains 5 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 5 mg per capsule (position 2)
+-- 81690
+--   leaflet (EDA-26946-Lepticure 300 mg): "Each 100 mg capsule contains 5 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 20 mg per None (position 2)
+-- 4529
+--   leaflet (EDA-26946-Lepticure 300 mg): "Each 300 mg capsule contains 15 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 15 mg per None (position 2)
+-- 83391
+--   leaflet (EDA-26946-Lepticure 300 mg): "Each 300 mg capsule contains 15 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 20 mg per None (position 2)
+-- 4528
+--   leaflet (EDA-26947-LEPTICURE 400 mg): "Each 400 mg capsule contains 20 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 20 mg per None (position 2)
+-- 83392
+--   leaflet (EDA-26947-LEPTICURE 400 mg): "Each 400 mg capsule contains 20 mg lactose (as monohydrate)"
+--   removed: Lactose monohydrate 20 mg per None (position 2)
+-- 4662
+--   leaflet (EDA-26744-Vronogabic 75 mg): "Excipients with known effect: each 75 mg capsule contains 5 mg lactose monohydrate"
+--   removed: Lactose monohydrate 5 mg per None (position 2)
+-- 80307
+--   leaflet (EDA-26744-Vronogabic 75 mg): "Excipients with known effect: each 75 mg capsule contains 5 mg lactose monohydrate"
+--   removed: Lactose monohydrate 5 mg per None (position 2)
+-- 4663
+--   leaflet (EDA-26743-Vronogabic 150 mg): "Excipients with known effect: each 150 mg capsule contains 2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 2 mg per None (position 2)
+-- 80306
+--   leaflet (EDA-26743-Vronogabic 150 mg): "Excipients with known effect: each 150 mg capsule contains 2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 5 mg per None (position 2)
+-- 4843
+--   leaflet (EDA-26481-ESTERO-MAP 10 mg): "Excipient(s) with known effect: each 10 mg tablet contains lactose monohydrate 42.800 mg"
+--   removed: Lactose monohydrate 42.8 mg per film coated tablet (position 2)
+-- 4842
+--   leaflet (EDA-26482-ESTERO-MAP 20 mg): "Excipient(s) with known effect: each 20 mg tablet contains lactose monohydrate 74.850 mg"
+--   removed: Lactose monohydrate 74.85 mg per film coated tablet (position 2)
+-- 81199
+--   leaflet (EDA-26481-ESTERO-MAP 10 mg): "Excipient(s) with known effect: each tablet contains lactose monohydrate 42.800 mg"
+--   removed: Lactose monohydrate 74.85 mg per film coated tablet (position 2)
+-- 81200
+--   leaflet (EDA-26482-ESTERO-MAP 20 mg): "Excipient(s) with known effect: each tablet contains lactose monohydrate 74.850 mg"
+--   removed: Lactose monohydrate 74.85 mg per film coated tablet (position 2)
+-- 83192
+--   leaflet (EDA-26589-Nexirozova 5 mg): "Each 5 mg tablet contains 38.29 mg lactose monohydrate"
+--   removed: Lactose monohydrate 38.29 mg per tablet (position 1)
+-- 79061
+--   leaflet (EDA-33143-Nexirozova 10 mg): "Excipients with known effect: lactose monohydrate, 76.58 mg on the 10 mg tablet"
+--   removed: Lactose monohydrate 38.29 mg per tablet (position 1)
+-- 79676
+--   leaflet (EDA-33144-Nexirozova 20 mg): "Excipients with known effect: lactose monohydrate, 153.16 mg on the 20 mg tablet"
+--   removed: Lactose monohydrate 38.29 mg per tablet (position 1)
+-- 58008
+--   leaflet (EDA-36538-Rosuvastatin-October Pharma 10 mg): "Each 10 mg tablet contains lactose monohydrate 91.1 mg"
+--   removed: Lactose monohydrate 91.1 mg per Film Coated tablet (position 3)
+-- 58007
+--   leaflet (EDA-36539-Rosuvastatin-October Pharma 20 mg): "Each 20 mg tablet contains lactose monohydrate 182.2 mg"
+--   removed: Lactose monohydrate 182.2 mg per Film Coated tablet (position 3)
+-- 56327
+--   leaflet (EDA-33490-Zyrovazet 10-10 mg): "Excipients with known effect: Zyrovazet tablets contain 173.6 to 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 173.6 mg per None (position 3)
+-- 80145
+--   leaflet (EDA-33490-Zyrovazet 10-10 mg): "Excipients with known effect: Zyrovazet tablets contain 173.6 to 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 173.6 mg per None (position 3)
+-- 83077
+--   leaflet (EDA-33490-Zyrovazet 10-10 mg): "Excipients with known effect: Zyrovazet tablets contain 173.6 to 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 173.6 mg per None (position 3)
+-- 83078
+--   leaflet (EDA-33490-Zyrovazet 10-10 mg): "Excipients with known effect: Zyrovazet tablets contain 173.6 to 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 173.6 mg per None (position 3)
+-- 56443
+--   leaflet (EDA-33490-Zyrovazet 10-10 mg): "Excipients with known effect: Zyrovazet tablets contain 173.6 to 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 189.2 mg per None (position 3)
+-- 58739
+--   leaflet (EDA-35835-Cholerose plus 5-10 mg): "Excipients with known effect: Cholerose Plus 5/10 contains 189.2 mg lactose monohydrate"
+--   removed: Lactose monohydrate 189.2 mg per film-coated tablet (position 2)
+-- 61318
+--   leaflet (EDA-33674-Cholerose Plus 10-10 mg): "Excipients with known effect: Cholerose Plus 10/10 contains 184 mg lactose monohydrate"
+--   removed: Lactose monohydrate 184 mg per film-coated tablet (position 2)
+-- 61319
+--   leaflet (EDA-36282-Cholerose Plus 40-10 mg): "Excipients with known effect: Cholerose Plus 40/10 contains 173.6 mg lactose monohydrate"
+--   removed: Lactose monohydrate 173.6 mg per film-coated tablet (position 2)
+-- 58749
+--   leaflet (EDA-35825-Larosuzet 10-10 mg): "Excipients with known effects: Larosuzet 10/10 contains 202.0 mg lactose monohydrate"
+--   removed: Lactose monohydrate 202 mg per film-coated tablet (position 2)
+-- 61320
+--   leaflet (EDA-35824-Larosuzet 20-10 mg): "Excipients with known effects: Larosuzet 20/10 contains 263.0 mg lactose monohydrate"
+--   removed: Lactose monohydrate 263 mg per film-coated tablet (position 2)
+-- 61321
+--   leaflet (EDA-35826-Larosuzet 40-10 mg): "Excipients with known effects: Larosuzet 40/10 contains 385.0 mg lactose monohydrate"
+--   removed: Lactose monohydrate 385 mg per film-coated tablet (position 2)
+-- 80420
+--   leaflet (EDA-35826-Larosuzet 40-10 mg): "Excipients with known effects: Larosuzet tablets contain 202.0 to 385.0 mg lactose monohydrate"
+--   removed: Lactose monohydrate 202 mg per film-coated tablet (position 2)
+-- 80709
+--   leaflet (EDA-35824-Larosuzet 20-10 mg): "Excipients with known effects: Larosuzet tablets contain 202.0 to 385.0 mg lactose monohydrate"
+--   removed: Lactose monohydrate 202 mg per film-coated tablet (position 2)
+-- 58974
+--   leaflet (EDA-35897-Advochol 5 mg): "Excipient(s) with known effect: each 5 mg tablet contains 20 mg lactose monohydrate"
+--   removed: Lactose monohydrate 20 mg per None (position 2)
+-- 61368
+--   leaflet (EDA-35607-Advochol 20 mg): "Excipient(s) with known effect: each 20 mg tablet contains 80 mg lactose monohydrate"
+--   removed: Lactose monohydrate 80 mg per None (position 2)
+-- 55074
+--   leaflet (EDA-33094-Enhantin 400 mg): "Excipients with known effect: each hard gelatin capsule contains lactose monohydrate 80 mg"
+--   removed: Lactose monohydrate 80 mg per None (position 2)
+-- 83133
+--   leaflet (EDA-33094-Enhantin 400 mg): "Excipients with known effect: each hard gelatin capsule contains lactose monohydrate 80 mg"
+--   removed: Lactose monohydrate 80 mg per None (position 2)
+-- 6030
+--   leaflet (EDA-31042-Gedimadel 4 mg): "Excipients with known effect: each 4 mg tablet contains 90 mg lactose monohydrate"
+--   removed: Lactose monohydrate 90 mg per tablet (position 2)
+
+-- dose_product_map was recomputed from the surviving rows for every affected product
+-- (ingredient_count = count of rows, is_combo = count > 1). Five products needed a correction.
+--
+-- Left in place, deliberately, not deleted on a name match:
+--   2379  E-Moxclav 875/125 tablet
+--         row: "Clavulanic acid potassium clavulanate with microcrystalline cellulose 125 mg"
+--         The clavulanate in that line is an active. The line is the leaflet's crushed composition
+--         line, not an excipient statement. Deleting it would leave the product without its second
+--         active. It stays as written until the leaflet wording is settled with the owner.
+--
+-- Amoxicillin/clavulanate 1:1 blend rows (silicon dioxide is the carrier half of the active premix):
+--   4659, 81359  Gardinova 457 mg/5 ml - silicon dioxide 67.9 mg row removed; the surviving rows are
+--                amoxicillin trihydrate 459.16 + clavulanate potassium 67.9, strength_ratio 7:1.
+--                Leaflet line: "potassium clavulanate : silicon dioxide (1:1) 135.8 mg".
+--   5594   Mediclave 457 mg/5 ml - silicon dioxide 135.8 mg row removed and replaced by
+--          clavulanate potassium 67.9 mg (equivalent to 57 mg clavulanic acid); the map moved from
+--          rule_key amoxicillin to amoxicillin_clavulanate with strength_ratio 7:1, because the leaflet
+--          is a combination and the catalogue had lost the clavulanate half.
+--          Leaflet: EDA-28405, "potassium clavulanate : silicon dioxide (1:1) 135.8 mg Eq. to
+--          potassium clavulanate 57 mg".
+--   60909  Mediclave 642.9 mg/5 ml - silicon dioxide 102.2 mg row removed and replaced by
+--          clavulanate potassium 51.1 mg (equivalent to 42.9 mg clavulanic acid); rule_key moved to
+--          amoxicillin_clavulanate with strength_ratio 14:1.
+--          Leaflet: EDA-37649, "potassium clavulanate : silicon dioxide (1:1) 102.2 mg".
+--          Note: no 14:1 rule exists in dose_rule for this key (rules 193 = 7:1, 194 = 4:1,
+--          195 = no ratio). The product falls to rule 195, which is ratio-agnostic.
+--
+-- Still outstanding after this file: the 36 labelled rows on nine live products
+-- (Clinacyn 69476/69477, Clindacin 69478/69485, Clindacin Adco 69482/69483, Esomelodan 71599,
+-- Yaty Verfe 76539/76540) wait on their leaflets, and the 65 name-lookalike rows are never deleted
+-- on a name match.

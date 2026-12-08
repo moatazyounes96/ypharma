@@ -108,3 +108,28 @@ Load it back the same way, in one transaction, with `COPY ... FROM STDIN`.
 Publish the index: build the file from the catalog, write the version file with the row
 count and the sha256, upload both to the site root, and check them over the public URL
 (http 200, size and sha match, and the row count survives a `zcat | wc -l`).
+
+## Source type and document id are separate fields (2026-12-08)
+
+`dose_rule_source` now carries `source_type`, and it must stay separate from the document
+identifier. Two classes exist:
+
+- `leaflet_document` - a real document we hold or can name: an Egyptian leaflet (identified by
+  its publisher line and EDA number), a DailyMed setid, an emc product id. The identifier goes
+  in `setid` and, where there is one, the link in `url`.
+- `catalogue_row_dosage_text` - the dosage sentence the catalogue carries on a product row, when
+  the document itself was not located. It has **no** `setid`. The rows it covers are named in
+  `publisher` and the note on the rule says the document was not located and that a leaflet, if
+  one turns up, overrides the row text.
+
+The approval gate `dose_rule_require_two_sources` counts a document id or an Egyptian leaflet
+publisher as a document, and a `catalogue_row_dosage_text` row as a weaker source. Two
+independent sources and two independent publishers are still required, so a rule cannot be
+approved on row text alone.
+
+Never put a fake document id in `setid` to satisfy the gate. A setid that is not a document
+identifier makes the gate accept something it was built to refuse, and the next reader cannot
+tell the two classes apart. This is the reason the column exists.
+
+For the Neon build: carry source type and document id as two columns from the start, with the
+gate reading the type rather than inferring it from which field happens to be filled.

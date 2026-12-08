@@ -1,0 +1,23 @@
+-- dose-0096: the two Amoxilanic packs settled, and the result of the whole 86-row salt pass written down.
+--
+--   3749 and 80525 Amoxilanic 228.5 mg/5 mL   45.9 -> 40.0
+--     leaflet (EDA 25101, section 2): "Each 5 ml reconstituted suspension of amoxilanic 200 mg/28.5 mg/5 ml
+--     powder for oral suspension ... Amoxicillin trihydrate 229.5 mg corresponding to 200 mg amoxicillin",
+--     so the concentration is 200/5. The old 45.9 was the trihydrate weight per mL.
+--
+-- RESULT OF THE 86-ROW PASS, which changes how the class should be read:
+--   Of the 86 rows, only 26 are the product's primary (concentration) ingredient - the one the app divides the
+--   dose by. The other 60 are secondary components of a combination (chlorpheniramine, pseudoephedrine,
+--   dextromethorphan, clavulanate and so on), and their salt weight has no bearing on the printed volume at all.
+--   Of the 26 primary rows: 20 carry a concentration and print an mL line, 6 have none and print none.
+--   Of the 20 that print a volume:
+--     6 were wrong and are now fixed - 1949, 80524, 80823, 54714, 3749, 80525 (this file and dose-0094/0095);
+--     12 were already right - 372, 380, 508, 668, 727, 2712, 6506, 6507, 6516, 78516, 78829, 82950;
+--     1 is held for a hand read - 3207 Augmentin Es-600;
+--     1 has the right concentration but a prose ingredient row - 56335 Deltaclav, whose row reads
+--       "Supplying amoxicillin trihydrate 357.735" and belongs to the junk/cleanup pass, not to this one.
+--   So the "86 unresolved rows" were not 86 potential defects: they were 20 candidate volume lines, of which 6
+--   were wrong. The audit's first pass over-counted because it treated every salt row as if the concentration
+--   were about it.
+
+update public.dose_product_map set concentration_mg_per_ml = 40.0 where product_id in (3749, 80525);
