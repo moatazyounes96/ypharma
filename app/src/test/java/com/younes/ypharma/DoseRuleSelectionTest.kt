@@ -159,6 +159,36 @@ class DoseRuleSelectionTest {
         assertTrue("an empty pool must stay empty, not fall back", picked.isEmpty())
     }
 
+    /**
+     * An age floor is not decoration. Loratadine is population any with a six-year floor, and any is
+     * the right population for it: it applies to everyone above that age. But the floor can only be
+     * tested against a typed age, so with no age typed the rule may not render and the screen asks
+     * for an age rather than printing a dose to a patient whose age nobody entered.
+     */
+    @Test
+    fun ageFloorWithoutATypedAgeDoesNotRender() {
+        val withFloor = rule(900, null, ageMin = 72.0)
+        assertTrue(
+            "no age typed must not satisfy an age floor",
+            !withFloor.matchesKnownPatient(null, 70.0)
+        )
+        assertTrue(
+            "a typed age above the floor must render",
+            withFloor.matchesKnownPatient(96.0, 70.0)
+        )
+        assertTrue(
+            "a typed age below the floor must not render",
+            !withFloor.matchesKnownPatient(24.0, 70.0)
+        )
+    }
+
+    /** The guard must not swallow the ordinary adult rule that carries no band at all. */
+    @Test
+    fun ruleWithNoBandsStillRendersWithNothingTyped() {
+        val plain = rule(901, null)
+        assertTrue("an adult rule with no band is unchanged", plain.matchesKnownPatient(null, null))
+    }
+
     /** With no patient supplied the old lowest-id behaviour is unchanged. */
     @Test
     fun noPatientSuppliedKeepsLowestId() {

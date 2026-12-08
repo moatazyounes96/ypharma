@@ -103,6 +103,10 @@ data class DoseRule(
     val hasWeightBand: Boolean
         get() = weightMinKg != null || weightMaxKg != null || weightFloorKg != null
 
+    /** True when this rule carries an age floor or ceiling that has to be tested against a real age. */
+    val hasAgeBand: Boolean
+        get() = ageMinMonths != null || ageMaxMonths != null
+
     /**
      * [matches] for a screen where the patient may not be typed in yet, which is the only place a
      * band can be tested at all: the resolver runs before anyone has typed anything, so it keeps
@@ -114,9 +118,17 @@ data class DoseRule(
      * weight-banded rule may not render either: paracetamol injection rule 350 carries the over-50-kg
      * gram dose and matched everyone. An adult rule with no band, or a band the typed data
      * satisfies, matches exactly as it did before.
+     *
+     * An age band is the same rule as a weight band, and it was decoration until this guard: the
+     * population is not a substitute for it. Salbutamol at four years, loratadine at six,
+     * topical hydrocortisone at two and albendazole at two with a sixty-kilogram floor are all
+     * population any, which is right for them, because they apply to everyone above that age. With
+     * no age typed the floor cannot be tested, so none of them may render; the screen asks for an
+     * age instead of printing a number to a patient whose age nobody entered. Population child is a
+     * second check on top of the band, never a replacement for it.
      */
     fun matchesKnownPatient(ageMonths: Double?, weightKg: Double?): Boolean {
-        if (ageMonths == null && isChildPopulation) return false
+        if (ageMonths == null && (isChildPopulation || hasAgeBand)) return false
         if (weightKg == null && hasWeightBand) return false
         return matches(ageMonths, weightKg)
     }
