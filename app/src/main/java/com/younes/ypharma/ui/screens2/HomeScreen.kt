@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -260,6 +261,17 @@ private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     HomeSlideRail(list, arabic, onOpenTarget)
 }
 
+/** Lets a child paint across the screen's horizontal padding, for the full-bleed slide option. */
+private fun Modifier.fullBleed(): Modifier = layout { measurable, constraints ->
+    val pad = YpSpace.ScreenPadding.roundToPx()
+    val wide = constraints.copy(
+        minWidth = constraints.maxWidth + 2 * pad,
+        maxWidth = constraints.maxWidth + 2 * pad
+    )
+    val placeable = measurable.measure(wide)
+    layout(placeable.width - 2 * pad, placeable.height) { placeable.place(-pad, 0) }
+}
+
 @Composable
 private fun HomeSlideRail(
     slides: List<CloudCatalogRepository.HomeSlide>,
@@ -281,7 +293,11 @@ private fun HomeSlideRail(
             state.animateScrollToItem((state.firstVisibleItemIndex + 1) % slides.size)
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // The full-bleed option (Moa asked for "full width"): the card starts at the screen edge instead
+    // of inside the page padding. It is a frames-only variant until he answers, so the shipped
+    // default stays exactly as the approved sample.
+    val bleed = HomeSlideDebug.variant == "bleed"
+    BoxWithConstraints(if (bleed) Modifier.fillMaxWidth().fullBleed() else Modifier.fillMaxWidth()) {
         val gap = YpSpace.S10
         // One card fills the rail, so there is no second card to peek at and the "wide" frames-only
         // variant is the same width as the default now.

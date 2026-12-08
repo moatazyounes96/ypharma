@@ -109,6 +109,10 @@ fun DoseScreen(
     var ageMonthsText by remember { mutableStateOf("") }
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
+    // Whether the release switch could not be read at all (no connection, server down). The gate fails
+    // closed either way, but the reason has to be told apart: telling a patient with no connection
+    // that the calculator "is not released" is the app lying to him (main, 00:24).
+    var releaseUnknown by remember { mutableStateOf(false) }
     var indication by remember { mutableStateOf<String?>(null) }
     var dosesPerDay by remember { mutableStateOf(1) }
     var weightConfirmed by remember { mutableStateOf(false) }
@@ -122,6 +126,8 @@ fun DoseScreen(
 
     LaunchedEffect(Unit) {
         val status = ClinicalReference.reviewStatus()
+        val status = ClinicalReference.reviewStatus()
+        releaseUnknown = status == null
         reviewPending = status?.equals("approved", ignoreCase = true) != true
     }
 
@@ -227,14 +233,19 @@ fun DoseScreen(
             if (reviewPending) {
                 Card {
                     Text(
-                        if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review",
+                        if (releaseUnknown) (if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable")
+                        else (if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"),
                         style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
                         else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
-                        else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on.",
+                        if (releaseUnknown)
+                            (if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من الاتصال ثم افتح هذه الشاشة مرة أخرى."
+                             else "The app could not check the release state just now, so no dose is calculated. Check your connection and open this screen again.")
+                        else
+                            (if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
+                             else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on."),
                         style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                         else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                     )

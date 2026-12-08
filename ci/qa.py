@@ -1484,16 +1484,20 @@ def _full_dose_calc():
             _hskip('dose_form_conflict_ar', 'the dose tool did not open')
         _set_language_english()
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    # The switch-off direction of the gate. Flipping the server's release switch is the owner's
-    # data, not the harness's, so the status is made unreachable instead: the app must fail closed,
-    # say the calculator is not released, and print no number.
+    # The switch-off direction of the gate. Flipping the server's release switch is the owner's data,
+    # not the harness's, so the status is made unreachable instead: the app must fail closed, say it
+    # could not check the release state, and print no number. The "not released" copy belongs to the
+    # other cause, the switch read and found off; showing it to a patient with no connection was the
+    # app lying to him (main, 00:24), so that copy must NOT appear here.
     _b135_net(False)
     if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
         ns = step('f60_dose_gate_offline')
         t = ' | '.join(texts(ns))
-        off = bool(re.search(r'calculator is not released|الحاسبة غير مفعّلة', t))
+        unreachable = bool(re.search(r'Release state unavailable|could not check the release state|تعذّر التحقق من حالة الإصدار', t))
+        wrong_copy = bool(re.search(r'calculator is not released|الحاسبة غير مفعّلة', t))
         nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
-        _v('dose_gate_switch_off', off and len(nums) == 0, 'notice=%s numbers=%d' % (off, len(nums)))
+        _v('dose_gate_switch_off', unreachable and not wrong_copy and len(nums) == 0,
+           'unreachable=%s wrong_copy=%s numbers=%d' % (unreachable, wrong_copy, len(nums)))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
     _b135_net(True)
     time.sleep(3)
@@ -2193,6 +2197,37 @@ def _full_home_slider():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home()
     _full_home_slider_empty()
+    _full_home_slider_bleed()
+
+
+def _full_home_slider_bleed():
+    """The full-bleed option, as a frame for the owner: the card starts at the screen edge instead of
+    inside the page padding. It is not the shipped default and he has not answered yet, so this leg
+    exists to show him the choice, not to judge the app."""
+    started = False
+    for comp in ('%s/com.younes.ypharma.MainActivity' % PKG, '%s/.MainActivity' % PKG):
+        adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+        adb('shell', 'am', 'start', '-n', comp, '--es', 'slide_variant', 'bleed')
+        time.sleep(7); dismiss()
+        if re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(dump()))):
+            started = True
+            break
+    if not started:
+        _hskip('home_slider_bleed', 'home did not settle in the bleed variant')
+        adb('shell', 'am', 'force-stop', PKG); time.sleep(1); launch(); time.sleep(4)
+        return
+    time.sleep(4)
+    ns = step('f84_home_slider_bleed')
+    cand = [n for n in ns if (n.get('text') or '').strip() in SLIDER_TITLES]
+    if not cand:
+        _hskip('home_slider_bleed', 'no slide card was on the home screen in the bleed variant')
+    else:
+        left = min(n['b'][0] for n in cand)
+        # The title sits one card-padding inside the card: about 42 px from the edge when the card is
+        # full-bleed, about 84 px when it keeps the page padding.
+        _v('home_slider_bleed', left < 60,
+           'title_left=%d px (inset default is about 84)' % left)
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1); launch(); time.sleep(4)
 
 
 def _full_home_slider_empty():
