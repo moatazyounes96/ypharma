@@ -314,13 +314,19 @@ private fun HomeSlideCard(
             )
             .clickable(onClick = onClick)
     ) {
-        if (onImage) {
+        // The image is drawn whatever its state. Coil starts the request when the painter is drawn,
+        // so gating the Image on State.Success meant the request never started and every card stayed
+        // a white box (run 48143169860, four cards with the photo area blank). An empty or failed
+        // painter draws nothing, and the card keeps its plain layout underneath.
+        if (imageUrl != null) {
             Image(
                 painter = painter,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
+        }
+        if (onImage) {
             // The text sits on the photo, so it carries its own scrim to stay readable on a bright image.
             Box(
                 Modifier.matchParentSize().background(
@@ -347,7 +353,10 @@ private fun HomeSlideCard(
                     text = body,
                     style = (if (arabic) YpType.Caption.ar() else YpType.Caption)
                         .copy(color = if (onImage) Color.White.copy(alpha = 0.88f) else YpColor.Mint),
-                    maxLines = 2,
+                    // Three lines, not two: the body is the owner's own sentence and it was being cut
+                    // mid-word ("...by weight and concentration, in..."). The words are never
+                    // shortened; the card gives them the room to finish.
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }

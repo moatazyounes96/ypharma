@@ -60,6 +60,11 @@ object NameIndex {
 
     private const val ALIAS = "yp_name_index_key"
     private const val FILE = "names.v2.enc"
+    // The shipped seed is no longer packaged (main, 22:36): the delivery APK was 862,123 bytes over
+    // the 25 MB Drive cap and this was the largest single asset (14,872,129 bytes raw, 3,301,489
+    // packed). The build stores a .gz asset decompressed and under a different name, so this lookup
+    // had been missing anyway and a fresh install already relied on the download below. A brand-new
+    // install with no network searches once it has reached the server.
     private const val ASSET = "names.v1.tsv.gz"
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
     private const val NEAR_CANDIDATES = 8000

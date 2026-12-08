@@ -1805,19 +1805,35 @@ def _full_dose_label_directions():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _type_home_query(q):
+    """Type the query into the home search box and let the results settle."""
+    ns = dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not fld:
+        return False
+    tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow(q); time.sleep(4)
+    return True
+
+
 def _full_catalogue_notes():
     """The catalogue's notes about itself must never reach the patient (main, 19:00). Three rows, one
     per note shape, each opened on the drug details screen with its dosage section expanded. The
     screenshot is the proof: leaflet text on the section, no self-referential note, and a section that
     was nothing but a note disappears instead of showing an empty accordion. A row that will not open is
     a SKIP naming it, never a FAIL: a harness miss must not reach the owner as a broken app."""
-    # The dose legs leave the app on the calculator or on Talk; the details legs need Home.
-    _ensure_home()
     for q, tag, note in [
         ('Atoreza', 'f90_note_strength', r'not mentioned in the main leaflet'),
         ('Concentrated acid solution for haemodialysis', 'f91_note_own', r"not this product.s own leaflet"),
         ('Paramol Flu', 'f92_note_other', r'comes from the leaflet of another product'),
     ]:
+        # The dose legs leave the app on the calculator or on Talk, and these legs need Home with the
+        # product searched for: _b140_open_row only taps a row that is already on screen, so run
+        # 48143169860 looked for 'Atoreza' on an empty home screen and skipped all three rows as
+        # unopenable. Type the query first.
+        _ensure_home()
+        if not _type_home_query(q):
+            _hskip(tag, 'the home search box did not take %r' % q); continue
         if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
             _hskip(tag, 'could not open %r in the app' % q)
             continue
