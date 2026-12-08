@@ -18,6 +18,9 @@ on:
       version_name_override:
         description: 'Force the installed versionName (in-app update proof only; empty = normal build)'
         default: ''
+      update_proof_from:
+        description: 'URL of the previous build to install for the in-app update proof (empty = skip that leg)'
+        default: ''
 
 permissions:
   contents: read
@@ -130,6 +133,7 @@ jobs:
           QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
           QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
           SUITE: ${{ github.event.inputs.suite || 'full159' }}
+          UPDATE_PROOF_FROM: ${{ github.event.inputs.update_proof_from }}
         with:
           api-level: 30
           arch: x86_64

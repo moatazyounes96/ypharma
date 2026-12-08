@@ -1878,6 +1878,7 @@ def _full_update_offer():
     and offers the newer build. This leg is only meaningful on a build stamped below the published
     code (the workflow's version_code_override), which is what an installed older phone looks like
     to AppUpdater.check(); on any other build it skips with that precondition named."""
+    import os
     pub = _published_version()
     inst_code, inst_name = _installed_version()
     if not pub:
@@ -1885,8 +1886,24 @@ def _full_update_offer():
     if inst_code is None:
         _hskip('update_offer', 'the installed versionCode could not be read off the device'); return
     if pub[0] <= inst_code:
-        _skip('update_offer', 'precondition: the published %s (%d) is not newer than the installed %s (%d)'
-              % (pub[1], pub[0], inst_name, inst_code)); return
+        # The run's own build is newer than the published row, so it cannot be the older phone this
+        # leg is about. Install the real previous build the owner already has, then check again.
+        prev = os.environ.get('UPDATE_PROOF_FROM', '').strip()
+        if not prev:
+            _skip('update_offer', 'precondition: the published %s (%d) is not newer than the installed %s (%d)'
+                  % (pub[1], pub[0], inst_name, inst_code)); return
+        f = '/tmp/update-proof.apk'
+        if subprocess.call(['curl', '-fsSL', '-o', f, prev]) != 0:
+            _hskip('update_offer', 'the previous build could not be downloaded from %s' % prev); return
+        out = adb('install', '-r', '-d', '--no-incremental', f)
+        if 'Success' not in out:
+            _hskip('update_offer', 'the previous build would not install over the current one: %s' % out.strip()[:200]); return
+        _relaunch(); time.sleep(4)
+        inst_code, inst_name = _installed_version()
+        log('  [update] installed the previous build off the site: %s (%s)' % (inst_name, inst_code))
+        if inst_code is None or pub[0] <= inst_code:
+            _hskip('update_offer', 'after installing the previous build the device reports %s (%s)'
+                   % (inst_name, inst_code)); return
     _ensure_english()
     _open_settings('f95_settings_update')
     if not tap_scroll(r'^Check for update$', wait=4, tries=10):
