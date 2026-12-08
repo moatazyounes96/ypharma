@@ -56,8 +56,16 @@ val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_
  * break the dose card and the interactions card with nothing in the build pointing at the cause.
  * Missing means the build stops here and names the property.
  */
-val clinicalUrl: String = requiredProperty("CLINICAL_URL")
-val clinicalAnonKey: String = requiredProperty("CLINICAL_ANON_KEY")
+/**
+ * The Roborazzi render never opens a socket: its tests build rules from JSON in the test itself. So
+ * that run alone may go without the clinical endpoints; every other build still stops here, which is
+ * the whole point of the required-property check above.
+ */
+val renderOnly: Boolean = providers.gradleProperty("roborazzi.test.record").orNull == "true"
+fun clinicalProperty(name: String): String =
+    if (renderOnly) "https://placeholder.invalid" else requiredProperty(name)
+val clinicalUrl: String = clinicalProperty("CLINICAL_URL")
+val clinicalAnonKey: String = clinicalProperty("CLINICAL_ANON_KEY")
 val authUrl: String = requiredProperty("AUTH_URL")
 val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
 
