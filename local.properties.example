@@ -15,5 +15,11 @@ DETAILS_ANON_KEY=<details publishable key>
 AUTH_URL=https://<auth-project-ref>.supabase.co
 AUTH_PUBLISHABLE_KEY=<rotated auth publishable key>
 
+# Required: the project that holds dose rules and interaction pairs. No fallback: a build without
+# it stops at configure time and names the property, because a silent fallback is how the clinical
+# reads would drift back to the catalogue project while its old clinical tables are dropped.
+CLINICAL_URL=https://<clinical-project-ref>.supabase.co
+CLINICAL_ANON_KEY=<clinical anon key>
+
 # Required by the Android Gradle plugin as well:
 sdk.dir=/path/to/Android/sdk
