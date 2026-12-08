@@ -126,6 +126,7 @@ fun DoseScreen(
     // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
     // shown, and the value it last held is cleared so a hidden field can never reach the calculation.
     val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
+    val anyPerM2 = rulePool.any { it.isPerM2 }
     val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.isPerM2 }
     val showAge = rulePool.isEmpty() || rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }
     LaunchedEffect(showWeight, showAge) {
@@ -315,7 +316,10 @@ fun DoseScreen(
                             )
                         }
                     }
-                    if (showWeight) {
+                    // Information when the height is there, a warning only when a rule on this card is
+                    // actually dosed per square metre. On a card dosed by weight alone it is neither,
+                    // so it does not render at all: a standing warning teaches people to ignore it.
+                    if (showWeight && (bsaM2 != null || anyPerM2)) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (bsaM2 != null)

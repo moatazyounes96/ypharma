@@ -74,7 +74,7 @@ class SourceExcerptScreenShotTest {
             put("freq_ar", "كل ٨ ساعات")
             put("population", "child")
             put("doses_per_day_max", 3)
-            put("source_title", "Sample source title")
+            put("source_title", "Sample product, sample strength, film-coated tablets")
             put("source_publisher", "Egyptian leaflet")
             put("source_section", "4.2 Posology and method of administration")
             put("source_quote", quote)
@@ -112,6 +112,8 @@ class SourceExcerptScreenShotTest {
     @Test fun excerpt2Unquoted() = shot(1, false, "vr-excerpt-2-b-unquoted.png")
     @Test fun excerpt3Quoted() = shot(2, true, "vr-excerpt-3-a-quoted.png")
     @Test fun excerpt3Unquoted() = shot(2, false, "vr-excerpt-3-b-unquoted.png")
+    @Test fun excerpt5Quoted() = shot(4, true, "vr-excerpt-5-a-quoted.png")
+    @Test fun excerpt5Unquoted() = shot(4, false, "vr-excerpt-5-b-unquoted.png")
     @Test fun excerpt4Quoted() = shot(3, true, "vr-excerpt-4-a-quoted.png")
     @Test fun excerpt4Unquoted() = shot(3, false, "vr-excerpt-4-b-unquoted.png")
 
