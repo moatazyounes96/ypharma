@@ -132,8 +132,9 @@ fun DoseScreen(
     // A weight band needs the weight box as much as a per-kg dose does (rule 350 is a fixed 1 g for
     // over 50 kg), and a child-only rule needs the age box even when it carries no age band.
     val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.hasWeightBand }
-    val hasLiverRiskVariant = rulePool.any { it.indicationKey.endsWith("_liver_risk") }
+    val showAge = rulePool.isEmpty() ||
         rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null || it.isChildPopulation }
+    val hasLiverRiskVariant = rulePool.any { it.indicationKey.endsWith("_liver_risk") }
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
         if (!showAge) ageMonthsText = ""
@@ -501,7 +502,8 @@ fun DoseScreen(
                                 state.rules.filter { it.indicationKey.endsWith("_liver_risk") }
                             else
                                 state.rules.filter { !it.indicationKey.endsWith("_liver_risk") }
-                            val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }                            val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }
+                            val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
                             // The count comes from the rule, never from a constant. A hardcoded 2 divided
                             // every once-daily amount by two, and with the selector hidden (maxDoses 1)
                             // there was no control on screen to undo it: Aziwok at 20 kg printed 100 mg
