@@ -329,8 +329,10 @@ fun DoseScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
+                                    // No approver's name on the screen (owner, 8 Dec 2026). The date and
+                                    // the rule version stay: they are what make a rule auditable later.
                                     if (approval?.isApproved == true)
-                                        (if (arabic) "معتمدة" else "Approved") + " · " + (approval.approvedBy ?: "") +
+                                        (if (arabic) "معتمدة" else "Approved") +
                                             " · " + (approval.approvedAt?.take(10) ?: "") + " · v" + approval.rulesVersion
                                     else if (arabic) "لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة)"
                                     else "Not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules)",

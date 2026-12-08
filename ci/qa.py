@@ -1223,6 +1223,9 @@ def _full_dose_calc():
         re.search(r'Volume:\s*5(\.0+)?\s*-\s*5(\.0+)?\s*mL|Volume:\s*5(\.0+)?\s*mL', t))
     _v('dose_volume', vol and math_ok,
        'volume=%s math_ok=%s form_refused=%s %s' % (vol, math_ok, form_refused, t[:240]))
+    # The approval line names no one (owner, 8 Dec): the date and rule version stay, the person goes.
+    named = bool(re.search(r'(?:Approved|معتمدة)\s*·\s*[^\d\s]', t))
+    _v('dose_approval_unnamed', not named, '' if not named else t[:200])
     # Hibiotic N (product 44): the catalog's form and strength disagree, so nothing is calculated.
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
@@ -1272,6 +1275,35 @@ def _full_dose_calc():
         adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
     _b135_net(True)
     time.sleep(3)
+
+
+def _full_dose_approval_ar():
+    """The dose card in Arabic: the approval line carries the date and the rule version, no name.
+
+    The owner asked for the approver's name off the screen on 8 Dec 2026. dose_volume reads the same
+    card in English; this leg is the Arabic half of the before/after he asked to see."""
+    _set_language_arabic()
+    try:
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+            _hskip('dose_approval_ar', 'the dose tool did not open in Arabic'); return
+        ns = _pick_in_list('Aziwok', r'Aziwok')
+        if ns is None:
+            # Arabic mode prints the Arabic trade name, so the Latin query can match nothing.
+            ns = _pick_in_list('أزيوك', r'أزيوك')
+        if ns is None:
+            _hskip('dose_approval_ar', 'Aziwok was not opened in the calculator in Arabic'); return
+        _dose_fill_patient()
+        for chip in (r'^التهاب الجيوب البكتيري الحاد$', r'^التهاب الأذن الوسطى$', r'^الالتهاب الرئوي$'):
+            if tap(chip, wait=4):
+                time.sleep(2); break
+        ns = step('f56_dose_volume_ar')
+        t = ' | '.join(texts(ns))
+        line = bool(re.search(r'معتمدة\s*·\s*\d{4}-\d{2}-\d{2}\s*·\s*v\d+', t))
+        named = bool(re.search(r'معتمدة\s*·\s*[^\d\s]', t))
+        _v('dose_approval_ar', line and not named, 'line=%s named=%s %s' % (line, named, t[:220]))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    finally:
+        _set_language_english()
 
 
 def _full_dose_mismatch():
@@ -1445,6 +1477,7 @@ def suite_full159():
                      ('alternatives', _full_alternatives),
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
                      ('dose_forms', _full_dose_forms),
+                     ('dose_approval_ar', _full_dose_approval_ar),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
                      ('interactions_provenance', _full_interactions_provenance),
                      ('company', _full_company_fallback),
