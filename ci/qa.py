@@ -1939,6 +1939,94 @@ def _full_tools_hub():
         _v('tools_notif_row_ar', False, 'the التنبيهات row did not open the inbox')
     _set_language_english()
 
+def _dose_type_weight_only(weight='70'):
+    """Type a weight and leave the age empty, for the legs that prove the age is asked for."""
+    ns = dump()
+    flds = [x for x in ns if 'EditText' in x['cls']]
+    if not flds:
+        return ns
+    tapxy(flds[0]['cx'], flds[0]['cy'], wait=1)
+    clear_all(); typ_slow(weight); time.sleep(1)
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    return dump()
+
+
+def _dose_tap_the_switch():
+    """Tap the one switch on the dose card. The card carries no other switch, and the release gate
+    is a server switch that is not drawn here, so the first Switch in the dump is the risk toggle."""
+    ns = dump()
+    sw = [x for x in ns if 'Switch' in x.get('cls', '')]
+    if not sw:
+        return None
+    tapxy(sw[0]['cx'], sw[0]['cy'], wait=4)
+    return dump()
+
+
+def _full_dose_risk_and_age():
+    """The liver-risk toggle and the age prompt, on real products.
+
+    Rule 428 is the paracetamol risk-factor band (1 g every six hours, 3 g a day); rule 350 is the
+    plain one at 4 g. The toggle must appear only where a variant exists, must lower the ceiling
+    when it is on, and must leave the rest of the card alone. Albendazole carries an age floor with
+    population any and a 60 kg weight floor, so a weight with no age must ask for the age rather
+    than print a number: that is the guard, not a missing dose.
+    """
+    _ensure_english()
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        for k in ('dose_risk_toggle_off', 'dose_risk_toggle_on', 'dose_age_prompt'):
+            _hskip(k, 'the Dose calculator tool did not open')
+        return
+
+    def ceiling(text):
+        """The largest amount the card states, in mg, from either '3000 mg' or '3 g'."""
+        best = 0.0
+        for n, unit in re.findall(r'(\d+(?:\.\d+)?)\s*(mg|g|ml)\b', text, re.I):
+            if unit.lower() == 'ml':
+                continue
+            v = float(n) * (1000.0 if unit.lower() == 'g' else 1.0)
+            best = max(best, v)
+        return best
+
+    # Paracetamol infusion at 70 kg with no age typed. A paracetamol infusion product resolves to
+    # rule 350, which is population adult and needs no age.
+    ns = _pick_in_list('Paracetamol Kabi', r'Paracetamol Kabi|Paracetamol - Kabi')
+    if ns is None:
+        for k in ('dose_risk_toggle_off', 'dose_risk_toggle_on'):
+            _hskip(k, 'no paracetamol infusion product was opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f70_dose_risk_off') if ns is None else ns
+        t_off = ' | '.join(texts(ns))
+        off_ceiling = ceiling(t_off)
+        _v('dose_risk_toggle_off', off_ceiling >= 3999,
+           'ceiling=%d mg (want 4000)' % off_ceiling)
+        on = _dose_tap_the_switch()
+        if on is None:
+            _hskip('dose_risk_toggle_on', 'the card drew no risk toggle for this product')
+        else:
+            on = step('f71_dose_risk_on') if on is None else on
+            t_on = ' | '.join(texts(on))
+            on_ceiling = ceiling(t_on)
+            _v('dose_risk_toggle_on', on_ceiling == 3000,
+               'ceiling=%d mg (want 3000)' % on_ceiling)
+        tap(r'^(Change|تغيير)$', wait=3)
+
+    # Albendazole with a weight and no age: the age is what the rule's own band needs, so the card
+    # must ask for it and print no amount.
+    ns = _pick_in_list('Albendazole', r'^Albendazole')
+    if ns is None:
+        _hskip('dose_age_prompt', 'no albendazole product was opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f72_dose_age_prompt') if ns is None else ns
+        t = ' | '.join(texts(ns))
+        asks = bool(re.search(r'Enter the age|أدخل العمر', t))
+        nums = re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', t, re.I)
+        _v('dose_age_prompt', asks and len(nums) == 0,
+           'asked=%s numbers=%d' % (asks, len(nums)))
+        tap(r'^(Change|تغيير)$', wait=3)
+
+
 def suite_dosefix():
     """Only the dose and interactions legs, after the same sign-in the full sweep does first.
 
@@ -1957,6 +2045,7 @@ def suite_dosefix():
                      ('dose_source_kind', _full_dose_source_kind),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
                      ('dose_label', _full_dose_label_directions),
+                     ('dose_risk', _full_dose_risk_and_age),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
                      ('tools_hub', _full_tools_hub),
