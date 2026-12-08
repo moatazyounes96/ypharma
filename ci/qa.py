@@ -445,6 +445,31 @@ def _int_add(q, want=None):
         time.sleep(2)
     return None
 
+
+def _int_screen_open():
+    return bool(re.search(r'Drug interactions|التداخلات الدوائية', ' | '.join(texts(dump()))))
+
+
+def _int_add_and_read(q, want=None):
+    """Add a medicine on the interactions screen and leave that screen readable.
+
+    dismiss_kb presses back only while the keyboard is up. Run 47969867691 pressed back blindly after
+    the add, the keyboard was already closed, so the back left the tool: four legs then read the home
+    screen and reported it as a failure of the interactions screen. The screen is proven here, and the
+    product is re-added once if the tool was lost."""
+    if _int_add(q, want) is None:
+        return None
+    dismiss_kb()
+    if _int_screen_open():
+        return dump()
+    log('  [int] the screen was lost after adding %r; reopening' % (want or q))
+    if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+        return None
+    if _int_add(q, want) is None:
+        return None
+    dismiss_kb()
+    return dump() if _int_screen_open() else None
+
 def _full_interactions_v2():
     """The interactions screen against the DailyMed pair dataset. Products are the ones the data side
     verified: 4351 Haemocomplex (14 pairs, 8 of 10 ingredients covered), 56556 Dolcyl M (0 pairs, 2 of
@@ -465,12 +490,11 @@ def _full_interactions_v2():
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
             _hskip(key, 'the Interactions tool did not open'); continue
-        if _int_add(q) is None:
+        if _int_add_and_read(q) is None:
             _hskip(key, 'the product was not added to the interactions list'); continue
-        # The keyboard covers the card, and the pairs sit below it: dismiss and scroll before
-        # reading. Run 47833369337 had the card with "Interactions recorded in the label (14)" and
-        # still failed the leg because the body was behind the keyboard.
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+        # The card sits under the keyboard and the pairs sit below it, so scroll before reading.
+        # Run 47833369337 had the card with "Interactions recorded in the label (14)" and still
+        # failed the leg because the body was behind the keyboard.
         swipe_up(0.3); time.sleep(1)
         ns = step(tag)
         t = ' | '.join(texts(ns))
@@ -485,7 +509,7 @@ def _full_interactions_v2():
     _set_language_arabic()
     if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
         _hskip('int_arabic', 'the Interactions tool did not open'); return
-    ns0 = _int_add('Haemocomplex')
+    ns0 = _int_add_and_read('Haemocomplex')
     # The subtitle and the card header are Arabic now: 'ما تسجله النشرات الرسمية ومجموعات بيانات
     # التداخلات المرخّصة لكل مستحضر' and 'التداخلات المسجلة (N)'. Read the copy before the swipe, which
     # can push the header off the screen.
@@ -493,7 +517,6 @@ def _full_interactions_v2():
     _v('int_copy_arabic', bool(re.search(r'مجموعات بيانات التداخلات', t0))
        and not bool(re.search(r'Recorded interactions|licensed interaction datasets', t0)),
        'Arabic copy: ' + t0[:200])
-    adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
     swipe_up(0.3); time.sleep(1)
     ns = step('f_int_pairs_ar')
     t = ' | '.join(texts(ns))
@@ -1194,6 +1217,8 @@ def _full_dose_calc():
     # A number is not enough. Rule 196 is 10 mg/kg once daily, so 20 kg is 200 mg per dose and 5 mL
     # at 40 mg/ml: run 47953481260 printed 100 mg and 2.5 mL, half the label, because the screen
     # divides a once-daily amount by its default of two doses a day. The leg now checks the number.
+    # Exact, from run 72 on: 20 kg at 10 mg/kg once daily is 200 mg, and at 40 mg/mL that is 5.0 mL.
+    # A band would pass a 4.6 mL regression without a word.
     math_ok = bool(re.search(r'Per dose:\s*200(\.0+)?\s*mg', t)) and bool(
         re.search(r'Volume:\s*5(\.0+)?\s*-\s*5(\.0+)?\s*mL|Volume:\s*5(\.0+)?\s*mL', t))
     _v('dose_volume', vol and math_ok,
@@ -1202,28 +1227,37 @@ def _full_dose_calc():
     tap(r'^(Change|تغيير)$', wait=3)
     ns = _pick_in_list('Hibiotic', r'Hibiotic')
     if ns is None:
+        # Run 47969867691 logged this skip and then asserted the Aziwok card anyway, because the flow
+        # fell through with ns=None: a verdict overwrote the skip with a failure that was never about
+        # the conflict screen. A skipped precondition ends the leg.
         _hskip('dose_form_conflict', 'the Hibiotic variant was not opened in the calculator')
+        _hskip('dose_form_conflict_ar', 'the Hibiotic variant was not opened in the calculator')
     else:
         ns = _dose_fill_patient()
-    ns = step('f57_dose_conflict_en') if ns is None else ns
-    t = ' | '.join(texts(ns))
-    head = bool(re.search(r'form and strength disagree', t))
-    rec = bool(re.search(r'Catalog record:', t))
-    nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
-    _v('dose_form_conflict', head and rec and len(nums) == 0,
-       'heading=%s record=%s numbers=%d' % (head, rec, len(nums)))
-    # The same conflict in Arabic: Arabic heading, Arabic record label, no English on the card.
-    _set_language_arabic()
-    if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
-        ns = _pick_in_list('Hibiotic', r'Hibiotic')
-        ns = step('f58_dose_conflict_ar') if ns is None else ns
+        ns = step('f57_dose_conflict_en') if ns is None else ns
         t = ' | '.join(texts(ns))
-        ar_head = bool(re.search(r'تتعارض مع نص تركيزه', t))
-        ar_rec = bool(re.search(r'سجل الكتالوج:', t))
-        no_en = not bool(re.search(r'Catalog record:|disagree', t))
-        _v('dose_form_conflict_ar', ar_head and ar_rec and no_en,
-           'heading=%s record=%s no_english=%s' % (ar_head, ar_rec, no_en))
-    _set_language_english()
+        head = bool(re.search(r'form and strength disagree', t))
+        rec = bool(re.search(r'Catalog record:', t))
+        nums = re.findall(r'\d+(\.\d+)?\s*(mg|ml|mcg)', t, re.I)
+        _v('dose_form_conflict', head and rec and len(nums) == 0,
+           'heading=%s record=%s numbers=%d' % (head, rec, len(nums)))
+        # The same conflict in Arabic: Arabic heading, Arabic record label, no English on the card.
+        _set_language_arabic()
+        if _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+            ns = _pick_in_list('Hibiotic', r'Hibiotic')
+            if ns is None:
+                _hskip('dose_form_conflict_ar', 'the Hibiotic variant was not opened in the calculator')
+            else:
+                ns = step('f58_dose_conflict_ar') if ns is None else ns
+                t = ' | '.join(texts(ns))
+                ar_head = bool(re.search(r'تتعارض مع نص تركيزه', t))
+                ar_rec = bool(re.search(r'سجل الكتالوج:', t))
+                no_en = not bool(re.search(r'Catalog record:|disagree', t))
+                _v('dose_form_conflict_ar', ar_head and ar_rec and no_en,
+                   'heading=%s record=%s no_english=%s' % (ar_head, ar_rec, no_en))
+        else:
+            _hskip('dose_form_conflict_ar', 'the dose tool did not open')
+        _set_language_english()
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # The switch-off direction of the gate. Flipping the server's release switch is the owner's
     # data, not the harness's, so the status is made unreachable instead: the app must fail closed,
@@ -1259,6 +1293,40 @@ def _full_dose_mismatch():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _full_dose_no_volume_without_concentration():
+    """A liquid whose catalogue concentration is missing must print milligrams and no volume.
+
+    Fail-closed, the rule agreed with main on 8 Dec: a volume needs a concentration, so a null one
+    must leave the volume line off rather than print 0.0 mL or divide by nothing. Farconcil oral drops
+    (product 81235) is amoxicillin with its concentration deliberately cleared while its rule applies,
+    which is exactly that case; 81236 and 81237 are the same family if a second data point is wanted."""
+    _ensure_english()
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        _hskip('dose_no_volume_without_concentration', 'the Dose calculator tool did not open'); return
+    ns = _pick_in_list('Farconcil', r'Farconcil')
+    if ns is None:
+        _hskip('dose_no_volume_without_concentration',
+               'Farconcil was not found in the calculator search'); return
+    _dose_fill_patient(weight='20', age='60')
+    # Amoxicillin carries a rule per indication, so the card may wait for one before it prints mg.
+    for chip in (r'^(Acute otitis media|التهاب الأذن الوسطى)$',
+                 r'^(Community-acquired pneumonia|الالتهاب الرئوي)$',
+                 r'^(Acute bacterial sinusitis|التهاب الجيوب البكتيري الحاد)$'):
+        if tap(chip, wait=4):
+            time.sleep(2); break
+    ns = step('f_dose_no_volume')
+    t = ' | '.join(texts(ns))
+    for _ in range(2):
+        swipe_up(0.35); time.sleep(1)
+        t += ' | ' + ' | '.join(texts(dump()))
+    mg = bool(re.search(r'\d+(\.\d+)?\s*mg', t))
+    vol = bool(re.search(r'\d+(\.\d+)?\s*mL', t))
+    zero = bool(re.search(r'\b0(\.0+)?\s*mL', t))
+    _v('dose_no_volume_without_concentration', mg and not vol and not zero,
+       'mg=%s volume=%s zero=%s %s' % (mg, vol, zero, t[:240]))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def _full_interactions():
     """Three leaflet states, each with a real product: Cetal has leaflet text, Metrozole's leaflet
     has no interactions section, Polvomidine is not in the leaflet dataset at all."""
@@ -1278,12 +1346,13 @@ def _full_interactions():
     ):
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
             _hskip(key, 'the Interactions tool did not open'); continue
-        ns = _pick_in_list(q, want, min_y=250)
-        if ns is None:
+        # _pick_in_list belongs to the dose calculator: it looks for a Change control and a product
+        # screen that this list does not have, which is why these three legs kept skipping as "not
+        # added" while the same products added fine through _int_add.
+        if _int_add_and_read(q, want) is None:
             _hskip(key, 'the product was not added to the interactions list'); continue
         # The card sits under the keyboard and the header fills the top of the page, so the body has
         # to be read after the keyboard is dismissed and the page scrolled.
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
         swipe_up(0.3); time.sleep(1)
         ns = step(tag)
         t = ' | '.join(texts(ns))
@@ -1376,6 +1445,7 @@ def suite_full159():
                      ('alternatives', _full_alternatives),
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
                      ('dose_forms', _full_dose_forms),
+                     ('dose_no_volume', _full_dose_no_volume_without_concentration),
                      ('interactions_provenance', _full_interactions_provenance),
                      ('company', _full_company_fallback),
                      ('logo_tile', _full_logo_tile),
