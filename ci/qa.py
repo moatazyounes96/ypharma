@@ -202,7 +202,14 @@ def _full_language():
 
 def _full_ar_search():
     ok_ime = ensure_ime()
-    _v('arabic_ime', ok_ime, 'ADBKeyboard installed' if ok_ime else 'ADBKeyboard unavailable, typing the Latin name instead')
+    if ok_ime:
+        _v('arabic_ime', True, 'ADBKeyboard installed and selected as the active keyboard')
+    else:
+        # Not an app result: the harness could not get a keyboard that sends Arabic into the field.
+        # A FAIL here reads to the owner as a broken bilingual app, which is the opposite of the
+        # truth, so it is recorded as a skip with its reason (main, 8 Dec).
+        _skip('arabic_ime', 'harness could not install or select ADBKeyboard, so the Arabic typing path '
+                            'was not exercised: a known gap in the sweep, not an app result')
     _ensure_home(); time.sleep(1)
     ns = dump()
     hint = next((x for x in ns if re.search(r'عن ماذا تبحث|Trade name', x['text'] or '')), None)
@@ -953,7 +960,16 @@ def _pick_in_list(q, want, min_y=300, tries=3):
                 and floor < x['b'][1] < 1900]
         if not rows:
             time.sleep(2); continue
-        row = sorted(rows, key=lambda z: z['b'][1])[0]
+        # A name that is a prefix of another product's name is not a handle. The list is
+        # order=row_no.asc, so typing 'Biotin' opened 'Biotin Forte' (row 3890) before 'Biotin'
+        # (row 62458), and dose_label_shown scored a FAIL against a row that carries no section
+        # source while the row the check was written for would have passed (run 48075286560).
+        # Prefer a row whose own text is a full match for the pattern; fall back to the first
+        # substring match only when no exact one exists.
+        exact = [z for z in rows if re.fullmatch(want, (z['text'] or '').strip(), re.I)]
+        if exact and len(exact) < len(rows):
+            log('  [pick] exact match %r preferred over %d looser row(s)' % (exact[0]['text'], len(rows) - len(exact)))
+        row = sorted(exact or rows, key=lambda z: z['b'][1])[0]
         tapxy(row['cx'], row['cy'], wait=5)
         after = dump()
         at = ' | '.join(texts(after))
@@ -962,6 +978,32 @@ def _pick_in_list(q, want, min_y=300, tries=3):
         log('  [pick] the row tap did not open the product, retrying')
         time.sleep(2)
     return None
+
+def _opened_product_name(ns, want):
+    """The product name the calculator actually opened, when it is a full match for `want`.
+
+    A pick is only proof of the row it opened, so a leg records the name it got. None means the
+    screen is not showing the product the check asked for: the leg then skips with what it did see,
+    instead of scoring the app for the harness's own mistake (run 48075286560 opened 'Biotin Forte',
+    row 3890, for a check written about 'Biotin', row 62458)."""
+    if not ns:
+        return None
+    for x in ns:
+        t = (x['text'] or '').strip()
+        if t and 'EditText' not in x['cls'] and re.fullmatch(want, t, re.I):
+            return t
+    return None
+
+
+def _seen_products(ns, needle):
+    """The lines on screen that mention `needle`, so a skip reason says what the harness opened."""
+    seen = []
+    for x in ns or []:
+        t = (x['text'] or '').strip()
+        if needle.lower() in t.lower() and 'EditText' not in x['cls'] and t not in seen:
+            seen.append(t)
+    return ', '.join(seen[:3]) if seen else 'nothing matching'
+
 
 def _pick_strength(q, name_pat, strength_pat, tries=3):
     """Type a product into the calculator search and open the row whose own strength line matches.
@@ -1603,8 +1645,10 @@ def _full_dose_label_directions():
         _hskip('dose_label_shown', 'the Dose calculator tool did not open'); return
 
     ns = _pick_in_list('Biotin', r'Biotin')
-    if ns is None:
-        _hskip('dose_label_shown', 'the Biotin product (row 62458) was not found in the calculator search')
+    opened = _opened_product_name(ns, r'Biotin')
+    if ns is None or opened is None:
+        _hskip('dose_label_shown', 'the Biotin row 62458 was not the product opened in the calculator search'
+               ' (opened: %s)' % _seen_products(ns, 'Biotin'))
     else:
         _dose_fill_patient(weight='20', age='60')
         t = _dose_label_texts('f66_dose_label_shown')
@@ -1612,13 +1656,15 @@ def _full_dose_label_directions():
         source = bool(re.search(r'Source:[^|]*(Evigrade|biotin)', t, re.I))
         refused = bool(re.search(r'No reviewed dosing rule|No rule applies|not covered by the rule', t))
         _v('dose_label_shown', heading and source and refused,
-           'refused=%s heading=%s source=%s' % (refused, heading, source))
+           'opened=%r refused=%s heading=%s source=%s' % (opened, refused, heading, source))
 
     if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
         _hskip('dose_label_hidden', 'the Dose calculator tool did not reopen for the second product'); return
     ns = _pick_in_list('Atlantositol', r'Atlantositol')
-    if ns is None:
-        _hskip('dose_label_hidden', 'the Atlantositol product (row 62223) was not found in the calculator search'); return
+    opened = _opened_product_name(ns, r'Atlantositol')
+    if ns is None or opened is None:
+        _hskip('dose_label_hidden', 'the Atlantositol row 62223 was not the product opened in the calculator search'
+               ' (opened: %s)' % _seen_products(ns, 'Atlantositol')); return
     _dose_fill_patient(weight='20', age='60')
     t = _dose_label_texts('f67_dose_label_hidden')
     heading = bool(re.search(r"leaflet's own directions|إرشادات النشرة نفسها", t))
@@ -2367,11 +2413,11 @@ def ensure_ime():
             import urllib.request
             urllib.request.urlretrieve('https://github.com/senzhk/ADBKeyBoard/raw/master/ADBKeyboard.apk', path)
         out = adb('install', '-r', '-d', '-t', '--bypass-low-target-sdk-block', path)
-        log('  ime install:', (out or '').strip()[:400])
+        log('  ime install:', (out or '').strip()[:400], '...', (out or '').strip()[-200:])
         if 'Success' not in (out or ''):
             # One retry without the SDK bypass: on some images the flag itself is what it rejects.
             out2 = adb('install', '-r', '-t', path)
-            log('  ime install retry:', (out2 or '').strip()[:400])
+            log('  ime install retry:', (out2 or '').strip()[:400], '...', (out2 or '').strip()[-200:])
         pkgs = adb('shell', 'pm', 'list', 'packages') or ''
         log('  adbkeyboard package present:', 'adbkeyboard' in pkgs.lower())
         # `ime list -s -a` on this image lists only the active IME, so its absence proves nothing:
@@ -2379,10 +2425,25 @@ def ensure_ime():
         # judge by the setting that actually decides which keyboard types.
         listed = adb('shell', 'ime', 'list', '-s', '-a') or ''
         log('  ime list before enable:', listed.strip()[:300])
-        adb('shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME')
-        adb('shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME')
+        comp = 'com.android.adbkeyboard/.AdbIME'
+        # A package can be installed and still never become the keyboard: in run 48075286560 the
+        # package was present, `ime enable` and `ime set` both returned without complaint, and
+        # default_input_method was still LatinIME. On this image the enabled list is what decides
+        # it, so put the component in that list and then set the default explicitly.
+        cur = (adb('shell', 'settings', 'get', 'secure', 'enabled_input_methods') or '').strip()
+        log('  enabled_input_methods before:', cur[:300])
+        if 'adbkeyboard' not in cur.lower():
+            val = comp if cur in ('', 'null') else cur + ':' + comp
+            log('  enabled_input_methods put:', (adb('shell', 'settings', 'put', 'secure', 'enabled_input_methods', val) or '').strip()[:200])
+        log('  ime enable:', (adb('shell', 'ime', 'enable', comp) or '').strip()[:200])
+        log('  ime set:', (adb('shell', 'ime', 'set', comp) or '').strip()[:200])
         time.sleep(2)
         o = adb('shell', 'settings', 'get', 'secure', 'default_input_method')
+        if 'adbkeyboard' not in (o or '').lower():
+            log('  ime set did not take, writing default_input_method directly')
+            log('  put:', (adb('shell', 'settings', 'put', 'secure', 'default_input_method', comp) or '').strip()[:200])
+            time.sleep(1.5)
+            o = adb('shell', 'settings', 'get', 'secure', 'default_input_method')
         log('  ime:', (o or '').strip())
         return 'adbkeyboard' in (o or '').lower()
     except Exception as e:
