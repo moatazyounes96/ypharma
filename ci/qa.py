@@ -2061,11 +2061,34 @@ def _full_home_slider():
     _v('home_slider_tap', opened, 'tapped %s opened=%s' % (titles[0], opened))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home()
-    # The empty case cannot be produced here: hiding the four live rows is the owner's data, not
-    # something the harness may write. It is proved instead by the Robolectric frame of the section
-    # with an empty list, in HomeSlideSectionTest.
-    _hskip('home_slider_empty',
-           'hiding the four live rows is the owner data, not the harness; the empty case is framed by the Robolectric test instead')
+    _full_home_slider_empty()
+
+
+def _full_home_slider_empty():
+    """The empty case: the section is absent, not a gap of the same height.
+
+    The debug build reads the variant from the launch intent, so the harness can empty the list
+    without writing to the owner's rows. 'Cloud database' is drawn only by the slide header, which
+    makes its absence a proof that the section is gone rather than scrolled away.
+    """
+    started = False
+    for comp in ('%s/com.younes.ypharma.MainActivity' % PKG, '%s/.MainActivity' % PKG):
+        adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+        adb('shell', 'am', 'start', '-n', comp, '--es', 'slide_variant', 'empty')
+        time.sleep(7); dismiss()
+        if re.search(r'What are you looking for|عن ماذا تبحث', ' | '.join(texts(dump()))):
+            started = True
+            break
+    if not started:
+        _hskip('home_slider_empty', 'the app did not open on the empty-slide variant')
+        return
+    ns = step('f83_home_slider_empty')
+    t = ' | '.join(texts(ns))
+    gone = not bool(re.search(r'Cloud database|قاعدة البيانات السحابية', t))
+    home_ok = bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
+    _v('home_slider_empty', gone and home_ok, 'section_absent=%s home_intact=%s' % (gone, home_ok))
+    # Leave a normal launch behind for whatever runs next.
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1); launch(); time.sleep(4)
 
 
 def _full_dose_card_arabic():
