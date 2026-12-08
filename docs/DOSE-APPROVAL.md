@@ -84,3 +84,5 @@ Worked example, 16 kg child, two divided doses:
 
 The rule's note states on the card that the mg figures are trimethoprim and that the volume comes
 from the trimethoprim concentration, so the two components are not confused.
+
+The dose card prints the newest `rules_version` among an ingredient's rules, not the version that was approved. Read it as the rule's revision, never as a claim about the approval itself.
