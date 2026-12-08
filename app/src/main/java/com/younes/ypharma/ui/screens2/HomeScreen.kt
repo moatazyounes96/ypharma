@@ -1,7 +1,13 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,16 +17,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.HomeSlideDebug
 import com.younes.ypharma.SearchHit
 import com.younes.ypharma.data.CategoryInfo
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.launch
 
 /**
@@ -108,44 +121,7 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(YpSpace.S16))
 
-            // CATEGORIES SECTION
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (arabic) "الأقسام المعتمدة (EDA)" else "OFFICIAL EDA CATEGORIES",
-                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-                )
-                Text(
-                    text = if (arabic) "قاعدة البيانات السحابية" else "Cloud database",
-                    style = if (arabic) YpType.Caption.ar().copy(color = YpColor.MintText)
-                    else YpType.Caption.copy(color = YpColor.MintText)
-                )
-            }
-            Spacer(Modifier.height(YpSpace.S10))
-
-            // 2x2 Grid for categories
-            categories.chunked(2).forEach { rowList ->
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)
-                ) {
-                    rowList.forEach { cat ->
-                        YpCategoryGridCard(
-                            category = cat,
-                            arabic = arabic,
-                            onClick = { onSelectCategory(cat.id) },
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        )
-                    }
-                    if (rowList.size == 1) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-                Spacer(Modifier.height(YpSpace.S10))
-            }
+            HomeSlideSection(arabic = arabic, onOpenCategory = onSelectCategory)
 
             Spacer(Modifier.height(YpSpace.S10))
 
@@ -203,5 +179,136 @@ fun HomeScreen(
         }
 
         YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// HOME SLIDER
+// The four fixed category cards are now an admin-managed slider: the admin platform owns the
+// home_slides table (see docs/home-slides/ADMIN-CONTRACT.md), the app only reads it. Two cards are
+// visible at a time and the rail snaps one card per gesture, so the gesture is a slide.
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun HomeSlideSection(arabic: Boolean, onOpenCategory: (String) -> Unit) {
+    var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
+    LaunchedEffect(Unit) {
+        slides = if (HomeSlideDebug.variant == "empty") emptyList()
+        else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
+    }
+    val list = slides ?: return
+    if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (arabic) "الأقسام المعتمدة (EDA)" else "OFFICIAL EDA CATEGORIES",
+            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
+        )
+        Text(
+            text = if (arabic) "قاعدة البيانات السحابية" else "Cloud database",
+            style = if (arabic) YpType.Caption.ar().copy(color = YpColor.MintText)
+            else YpType.Caption.copy(color = YpColor.MintText)
+        )
+    }
+    Spacer(Modifier.height(YpSpace.S10))
+    HomeSlideRail(list, arabic, onOpenCategory)
+}
+
+@Composable
+private fun HomeSlideRail(
+    slides: List<CloudCatalogRepository.HomeSlide>,
+    arabic: Boolean,
+    onOpenCategory: (String) -> Unit
+) {
+    val state = rememberLazyListState()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = YpSpace.S10
+        // "wide" is the frames-only alternative width: one card plus a peek of the next.
+        val cardWidth: Dp = if (HomeSlideDebug.variant == "wide") maxWidth * 0.86f else (maxWidth - gap) / 2f
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = state)
+        ) {
+            items(slides, key = { it.id }) { slide ->
+                HomeSlideCard(slide, arabic, cardWidth) {
+                    slide.categoryId?.takeIf { it.isNotBlank() }?.let(onOpenCategory)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSlideCard(
+    slide: CloudCatalogRepository.HomeSlide,
+    arabic: Boolean,
+    width: Dp,
+    onClick: () -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val shape = RoundedCornerShape(YpRadius.Card)
+    val title = if (arabic) slide.titleAr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleAr }
+    val body = if (arabic) (slide.bodyAr ?: slide.bodyEn) else (slide.bodyEn ?: slide.bodyAr)
+    val imageUrl = slide.imageUrl
+    // Coil owns the pipeline (memory + disk cache, cancellation when the card scrolls away). While
+    // the image is loading, or if it fails, the card renders the plain layout rather than white
+    // text on nothing.
+    val painter = rememberAsyncImagePainter(model = imageUrl)
+    val onImage = imageUrl != null && painter.state is AsyncImagePainter.State.Success
+
+    Box(
+        Modifier
+            .width(width)
+            .height(152.dp)
+            .clip(shape)
+            .then(if (onImage) Modifier.background(YpColor.SurfaceSubtle) else Modifier.ypCardBackground(theme))
+            .then(
+                if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, shape)
+                else Modifier
+            )
+            .clickable(onClick = onClick)
+    ) {
+        if (onImage) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            // The text sits on the photo, so it carries its own scrim to stay readable on a bright image.
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))
+                )
+            )
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(YpSpace.CardPadding)
+        ) {
+            Text(
+                text = title,
+                style = (if (arabic) YpType.BodyStrong16.ar() else YpType.BodyStrong16)
+                    .copy(color = if (onImage) Color.White else YpColor.Text),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!body.isNullOrBlank()) {
+                Spacer(Modifier.height(YpSpace.S2))
+                Text(
+                    text = body,
+                    style = (if (arabic) YpType.Caption.ar() else YpType.Caption)
+                        .copy(color = if (onImage) Color.White.copy(alpha = 0.88f) else YpColor.Mint),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

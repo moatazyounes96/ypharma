@@ -44,6 +44,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HomeSlideDebug.apply(intent)
         AppSettings.init(this)
         com.younes.ypharma.ui.screens2.SplashPlants.pick(this)
         Recents.init(this)

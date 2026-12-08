@@ -82,6 +82,57 @@ object CloudCatalogRepository {
         CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 818, "dna")
     )
 
+    /**
+     * One card in the home slider. The admin platform owns these rows; the app only reads them.
+     * `categoryId` is the deep-link target and must be one of [knownCategories] ids, otherwise the
+     * card opens nothing (the admin form enforces the same list).
+     */
+    data class HomeSlide(
+        val id: String,
+        val sortOrder: Int,
+        val titleEn: String,
+        val titleAr: String,
+        val bodyEn: String?,
+        val bodyAr: String?,
+        val imageUrl: String?,
+        val categoryId: String?
+    )
+
+    /**
+     * The slider as the admin left it: visible rows only, in the admin's order. An empty result is a
+     * normal state (the admin hid everything) and is not an error, so this never throws.
+     */
+    suspend fun fetchHomeSlides(): List<HomeSlide> = withContext(Dispatchers.IO) {
+        try {
+            val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,category_id" +
+                "&is_hidden=eq.false&order=sort_order.asc&limit=20"
+            val request = newRequestBuilder(db1, path).get().build()
+            httpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext emptyList()
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) return@withContext emptyList()
+                val arr = org.json.JSONArray(body)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optString("id").orEmpty()
+                    if (id.isBlank()) return@mapNotNull null
+                    HomeSlide(
+                        id = id,
+                        sortOrder = o.optInt("sort_order", 0),
+                        titleEn = o.optString("title_en").orEmpty(),
+                        titleAr = o.optString("title_ar").orEmpty(),
+                        bodyEn = o.optString("body_en").ifBlank { null },
+                        bodyAr = o.optString("body_ar").ifBlank { null },
+                        imageUrl = o.optString("image_url").ifBlank { null },
+                        categoryId = o.optString("category_id").ifBlank { null }
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     /** F13: a category is a fixed enum on the server; anything else is a bug or an injection attempt. */
     fun isKnownCategory(category: String): Boolean = knownCategories.any { it.id == category }
 
