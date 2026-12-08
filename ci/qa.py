@@ -1959,7 +1959,8 @@ def suite_dosefix():
                      ('dose_label', _full_dose_label_directions),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
-                     ('tools_hub', _full_tools_hub)]:
+                     ('tools_hub', _full_tools_hub),
+                     ('catalogue_notes', _full_catalogue_notes)]:
         _try(name, fn)
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
