@@ -1,0 +1,184 @@
+# Leaflet heading-split repair: per-line marks, chunk 2b (every candidate line)
+# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# created: 2026-12-08T09:36:00+02:00
+# scope: leaflet_text.id in 9985..14000
+# closes the per-line gap left by the chunk result record, which marked only written rows.
+# a candidate line is a line longer than 60 characters that ends in ':' or ';' and has a space
+#   after a sentence delimiter (. ! ? ؟ ؛ ،) with a trailing clause after it.
+# W = written: the space at the recorded byte offset became a newline. Line number and byte offset
+#   refer to the pre-write text. Source: the pre-write plan and leaflet-offsets-chunk2b-20261206.txt.
+# R = refused: the line was left exactly as it was, so its line number is valid in the current text.
+#   reasons: TAIL_LEN = trailing clause under 3 or over 60 characters; ABBREV = the split would fall
+#   after a known abbreviation or a single letter; PUNCT = the clause starts with closing punctuation;
+#   LOWER = the clause starts with a lowercase continuation word; COLON = the clause holds another
+#   colon; WS = the line carries leading or trailing whitespace; NO_LETTERS = the clause holds no
+#   letters; OTHER = failed more than one of these tests.
+# not candidates: 1800 lines in this range end in ':' or ';' but have no space after a sentence
+#   delimiter, so there is nothing to replace. Counted here, not listed.
+# totals for this chunk: 163 candidate lines, 103 written, 60 refused.
+# format: leaflet_text_id | line | byte offset (W) or - (R) | W/R | reason (R only) | trailing clause
+[written]
+9985|6|1134|W||Children:
+10048|4|391|W||Special populations:
+10052|14|1361|W||Renal and hepatic impairment:
+10069|5|1587|W||Give twice a day, about 12 hours apart, by actual weight:
+10084|17|1779|W||Hepatic Impairment:
+10108|16|1362|W||Use with other medicines:
+10108|18|1643|W||Children:
+10116|35|3814|W||Patients with hepatic insufficiency:
+10149|4|545|W||Pediatric patients:
+10221|64|6660|W||Nelfinavir:
+10221|66|7042|W||Saquinavir:
+10322|4|336|W||Elderly:
+10359|2|100|W||Neuropathic pain:
+10359|10|1048|W||Discontinuation of Normolepsy:
+10359|15|1604|W||Elderly:
+10359|31|3252|W||Renal failure:
+10359|48|5352|W||Suicidal ideation and behavior:
+10360|2|100|W||Neuropathic pain:
+10360|7|762|W||Generalized Anxiety Disorder:
+10360|9|1264|W||Discontinuation of Normolepsy:
+10360|10|1486|W||Children:
+10360|11|1643|W||Elderly (Over 65 years of age) population:
+10360|12|1822|W||Administration:
+10360|13|1921|W||Renal and hepatic impairment:
+10360|22|3357|W||Renal impairment:
+10360|25|3815|W||Patients with hepatic impairment:
+10360|26|3922|W||Hepatic impairment:
+10608|47|7394|W||Renal and hepatic impairment:
+10694|32|3584|W||Renal and hepatic impairment:
+10701|35|3698|W||Renal and hepatic impairment:
+10701|37|3860|W||Hepatic impairment:
+10727|7|764|W||Elderly:
+10727|12|1495|W||Elderly:
+10727|44|3752|W||Renal Impairment:
+10727|49|4597|W||Hepatic Impairment:
+10757|3|492|W||Treatment and duration:
+10757|11|2689|W||Ribavirin dose:
+10757|25|4903|W||Laboratory values:
+10816|13|2342|W||Day 15 of first 2 cycles:
+10816|15|2733|W||Grade 3 At any time:
+10816|32|5017|W||Elderly:
+10817|13|2373|W||Day 15 of first 2 cycles:
+10877|13|1001|W||Chronic bacterial prostatitis:
+10889|21|2828|W||Renal impairment:
+10889|45|6690|W||Hepatic impairment:
+10959|23|1874|W||Children:
+10990|22|2990|W||Hepatic impairment:
+10990|23|3100|W||Male and female patients:
+10990|25|3262|W||Elderly patients:
+11012|15|1696|W||Ongoing monitoring:
+11033|4|398|W||Treatment of TIH in adults and older people:
+11096|5|537|W||Children:
+11216|18|2968|W||Creatinine clearance:
+11223|25|3768|W||Renal and hepatic impairment:
+11236|23|3980|W||Renal and hepatic impairment:
+11370|22|1945|W||Recommended intra-articular doses:
+11447|35|3612|W||Ribavirin is split into two daily doses and given with food:
+11509|9|969|W||Elderly:
+11533|37|4094|W||Other Antiepileptic Drugs:
+11537|13|1827|W||Elderly:
+11537|40|5337|W||Renal and hepatic impairment:
+11548|2|292|W||Elderly:
+11785|15|1852|W||Therefore:
+11827|17|2623|W||Ampoules for Intramuscular use:
+11827|32|4843|W||Renal impairment:
+11855|13|1972|W||Elderly:
+11932|36|4820|W||Intravenous dosage, adults:
+11945|6|540|W||Adults and children 12 years and over:
+12029|4|364|W||Adults and children over 12 years of age (50 kg or more):
+12032|28|3801|W||Pre-operative prophylaxis of surgical site infections:
+12070|14|1209|W||Impaired kidney function (creatinine clearance ≤ 50 ml/min):
+12129|17|1947|W||Elderly:
+12148|16|1004|W||These are general guidelines:
+12235|64|4898|W||Preparation and administration of Daptomycin for injection:
+12298|104|4659|W||Maintenance doses should be based on creatinine clearance:
+12299|33|2901|W||Pregabalin dose adjustment based on kidney function:
+12335|8|1186|W||Children:
+12505|12|1663|W||Renal and hepatic impairment:
+12558|25|2448|W||Elderly:
+12579|32|6247|W||Table 5:
+12609|5|565|W||Take these precautions when taking the medicine:
+12746|21|2399|W||Elderly:
+12747|22|2402|W||Elderly:
+12748|16|3612|W||Treatment initiation:
+12748|19|4234|W||Special populations:
+12751|36|3369|W||Cerebral oedema:
+12899|6|931|W||Elderly:
+12985|7|489|W||Elderly:
+12993|3|338|W||Dose:
+12993|69|10253|W||Microbiology:
+12994|23|4781|W||Intravenous Administration:
+12994|36|7331|W||Elderly:
+12994|50|9494|W||The urinary:
+13159|17|1643|W||Kidney and liver impairment:
+13312|17|1350|W||Renal and hepatic impairment:
+13449|3|278|W||recommended dosage schedule for adults is:
+13465|18|2058|W||Other symptoms include:
+13496|17|2985|W||Peripheral neuropathic pain:
+13501|6|301|W||induced prevention of rebleeding of peptic ulcers:
+13550|16|1926|W||Elderly:
+13826|2|336|W||a) Wilson's disease:
+13874|24|2075|W||If they cannot be avoided:
+13875|24|2075|W||If they cannot be avoided:
+[refused]
+10388|6|-|R|ABBREV|pylori to reduce the risk of duodenal ulcer recurrence (*):
+10389|6|-|R|ABBREV|pylori to reduce the risk of duodenal ulcer recurrence (*):
+10517|8|-|R|TAIL_LEN|Ondansetron was shown to work equally well with following dose schedules over first 24 hours of chemotherapy:
+10644|146|-|R|TAIL_LEN|Isotretinoin must not be used in women able to bear children unless the patient meets all of these conditions:
+10652|78|-|R|TAIL_LEN|October Pharma Local Marketed Valid Tablets ORALLY Posology: Adults:
+10696|7|-|R|TAIL_LEN|To lower the risk of unwanted effects, the maintenance dose is reached by raising the dose 5 mg each week during the first 3 weeks, as follows:
+10727|23|-|R|TAIL_LEN|BSA subject (m2): Table 1: Dosage Adjustment Regimen for Adult Patients with Renal Impairment:
+10833|12|-|R|ABBREV|pylori:
+10833|26|-|R|ABBREV|pylori, these dosing guidelines apply to pantoprazole alone:
+10885|1|-|R|TAIL_LEN|Chemo- and radiotherapy-induced nausea and vomiting (CINV and RINV):
+11040|7|-|R|TAIL_LEN|The timing depends on whether the clinical procedure is done with or without general anaesthesia, as below:
+11195|31|-|R|TAIL_LEN|So in patients with reduced kidney function, adjust the dose for each person using creatinine clearance (CLcr), as shown in Table 1, worked out with this formula:
+11246|4|-|R|ABBREV|parvum:
+11254|16|-|R|TAIL_LEN|Watch every patient closely for signs of toxicity, and adjust the dose and interval accordingly:
+11398|36|-|R|TAIL_LEN|other than Shigella dysenteriae type 1, and empirical treatment of severe travellers' diarrhoea:
+11482|19|-|R|TAIL_LEN|CLcr in ml/min may be estimated from serum creatinine (mg/dl) with the following formula:
+11493|11|-|R|TAIL_LEN|Prevention of gastric and duodenal ulcers associated with NSAID therapy in patients at risk:
+11533|45|-|R|TAIL_LEN|The following calculation should be used to determine the appropriate daily dose of INADILVOX injection for pediatric patients:
+11621|12|-|R|ABBREV|neoplasia, Lesch-Nyhan syndrome):
+11694|116|-|R|TAIL_LEN|Withdrawal of medicinal products that do NOT inhibit or induce lamotrigine glucuronidation:
+11694|124|-|R|TAIL_LEN|based on interaction studies with other medicinal products, after recommendations can be made:
+11694|141|-|R|TAIL_LEN|Addition of inducers of lamotrigine glucuronidation in pts NOT taking valproate, depending on original dose of lamotrigine:
+11694|156|-|R|TAIL_LEN|Addition of medicinal products that do NOT inhibit or induce lamotrigine glucuronidation:
+11796|8|-|R|ABBREV|Maintenance therapy:
+11923|5|-|R|TAIL_LEN|Adults (including the elderly) and children aged 16 years and over:
+11979|23|-|R|ABBREV|neoplasia, Lesch-Nyhan syndrome):
+12209|27|-|R|ABBREV|pylori infection (a):
+12209|43|-|R|ABBREV|pylori infection:
+12230|1|-|R|TAIL_LEN|How long to treat depends on the infection, as detailed below:
+12235|9|-|R|TAIL_LEN|Dosage in pediatric patients (1 to 17 years of age) for cSSSI:
+12235|27|-|R|TAIL_LEN|Dosage in adult patients with Staphylococcus aureus bloodstream infections (bacteremia), including those with right-sided infective endocarditis, caused by methicillin-susceptible and methicillin-resistant isolates:
+12235|31|-|R|TAIL_LEN|Dosage in pediatric patients (1 to 17 years of age) with Staphylococcus aureus bloodstream infections (bacteremia):
+12235|104|-|R|TAIL_LEN|Compatible intravenous solution for reconstitution and dilution:
+12319|10|-|R|ABBREV|pylori:
+12319|21|-|R|ABBREV|pylori, these doses apply to Pangestazol alone:
+12338|61|-|R|TAIL_LEN|for adults and children over 12 years of age (≥50 kg) that require specific dosage schedules:
+12450|41|-|R|TAIL_LEN|loading dose in the above groups should be given according to the following schedule:
+12484|26|-|R|TAIL_LEN|Pediatric Dosing The recommended dose in children over 2 years of age for the following evaluations is:
+12526|20|-|R|TAIL_LEN|Watch each patient closely for signs of drug toxicity, and adjust the dose and the interval between doses accordingly:
+12526|41|-|R|TAIL_LEN|Watch each patient closely for signs of drug toxicity, and adjust the dose and the interval between doses accordingly:
+12710|9|-|R|ABBREV|Elderly:
+12751|44|-|R|TAIL_LEN|Palliative management of recurrent or inoperable brain tumours:
+12813|11|-|R|ABBREV|pylori:
+12813|22|-|R|ABBREV|pylori, these doses apply to pantoprazole alone:
+12894|53|-|R|TAIL_LEN|How the different nebulisers deliver the drug in laboratory studies is shown in the table below:
+12898|1|-|R|TAIL_LEN|nausea or somnolence or efficacy) when taking Atomoxon as a single daily dose might benefit from taking it as twice daily evenly divided doses in the morning and late afternoon or early evening, Pediatric population Dosing of pediatric population up to 70 kg Body Weight:
+12994|15|-|R|ABBREV|2gm every 8h:
+13165|4|-|R|TAIL_LEN|10 to 14 days.‡ Complicated Urinary Tract Infections including pyelonephritis:
+13219|22|-|R|TAIL_LEN|Lactation Special care has to be taken in the following cases:
+13282|36|-|R|TAIL_LEN|other than Shigella dysenteriae type 1, and empirical treatment of severe travellers' diarrhoea:
+13352|10|-|R|TAIL_LEN|White Blood Cells (WBC) ≥ 3.0 x 10⁹/L and ANC ≥ 1.5 x 10⁹/L, and platelets ≥ 75.0 x 10⁹/L) prior to the first treatment:
+13352|19|-|R|TAIL_LEN|WBC < 3.0 x 10⁹/L or ANC < 1.5 x 10⁹/L or platelets < 75.0 x 10⁹/L) prior to the first treatment:
+13366|22|-|R|TAIL_LEN|pylori Eradication to Reduce the Risk of Duodenal Ulcer Recurrence (Triple Therapy):
+13382|14|-|R|TAIL_LEN|having taken aripiprazole previously), the starting dose can be administered using either initiation regimen:
+13483|5|-|R|TAIL_LEN|Adults and adolescents aged 12 years and above - indication/procedure, dose and application time:
+13653|7|-|R|ABBREV|pylori in combination with two appropriate antibiotics:
+13653|10|-|R|ABBREV|pylori:
+13653|17|-|R|TAIL_LEN|pylori, the following dose guidelines apply for pantoprazole monotherapy:
+13832|26|-|R|TAIL_LEN|Dose change for patients taking moderate CYP3A inhibitors: in patients taking moderate CYP3A inhibitors, reduce the tolvaptan dose as follows:
+13857|16|-|R|TAIL_LEN|Indications for neonates 0-14 days that require specific dose schedules:
