@@ -2108,7 +2108,8 @@ def _full_home_slider_empty():
         return
     ns = step('f83_home_slider_empty')
     t = ' | '.join(texts(ns))
-    gone = not bool(re.search(r'Cloud database|قاعدة البيانات السحابية', t))
+    # The section carries no header any more, so the card's own body line is the marker.
+    gone = not bool(re.search(r'Fast dose calculation|Medication reminders', t))
     home_ok = bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
     _v('home_slider_empty', gone and home_ok, 'section_absent=%s home_intact=%s' % (gone, home_ok))
     # Leave a normal launch behind for whatever runs next.

@@ -250,21 +250,8 @@ private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     }
     val list = slides ?: return
     if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = if (arabic) "الأقسام المعتمدة (EDA)" else "OFFICIAL EDA CATEGORIES",
-            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-        )
-        Text(
-            text = if (arabic) "قاعدة البيانات السحابية" else "Cloud database",
-            style = if (arabic) YpType.Caption.ar().copy(color = YpColor.MintText)
-            else YpType.Caption.copy(color = YpColor.MintText)
-        )
-    }
+    // No header and no badge (main, 20:31): the four cards say what they are, and the categories
+    // header that used to sit here named the wrong thing. A wrong header costs more than none.
     Spacer(Modifier.height(YpSpace.S10))
     HomeSlideRail(list, arabic, onOpenTarget)
 }

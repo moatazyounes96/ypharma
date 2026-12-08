@@ -10,6 +10,10 @@ on:
         description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
         type: boolean
         default: false
+      arm64_only:
+        description: 'Delivery build for an arm64 phone (-Parm64Only, drops the 32-bit library)'
+        type: boolean
+        default: false
   push:
     branches: [ main, master ]
 
@@ -125,7 +129,7 @@ jobs:
       - name: Assemble release APK (unsigned)
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace 2>&1 | tee -a gradle-build.log
+          ./gradlew assembleRelease ${{ inputs.arm64_only && '-Parm64Only' || '' }} --stacktrace 2>&1 | tee -a gradle-build.log
 
       # Surfaces compiler/test errors on the run page: step logs get truncated, the summary does not.
       - name: Show build errors in the job summary

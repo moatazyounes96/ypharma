@@ -93,6 +93,10 @@ android {
         if (!project.hasProperty("universalApk")) {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
+        // Delivery build for a phone that is arm64: the same APK without the 32-bit SQLCipher library.
+        if (project.hasProperty("arm64Only")) {
+            ndk { abiFilters.clear(); abiFilters += listOf("arm64-v8a") }
+        }
 
         buildConfigField("String", "SUPABASE_PRIMARY_URL", "\"$supabasePrimaryUrl\"")
         buildConfigField("String", "SUPABASE_PRIMARY_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
