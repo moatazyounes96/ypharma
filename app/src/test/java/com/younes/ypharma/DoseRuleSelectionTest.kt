@@ -7,9 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pins the dose-rule resolution order. These are the three cases that decided the change:
- * a rule that states the product's unit strength must outrank a rule that states none, and a
- * product whose rules all leave the strength null must resolve exactly as it did before.
+ * Pins the dose-rule resolution order.
+ *
+ * Three things are pinned here, because each of them was a live defect or a near miss:
+ * a rule that states the product's unit strength must outrank a rule that states none;
+ * a rule whose own age or weight band excludes the patient must not win, however specific it is;
+ * and a product whose rules all leave the strength null must resolve exactly as it did before,
+ * which is why the famotidine rows are unchanged by this and stay dark until their data is fixed.
  */
 class DoseRuleSelectionTest {
 
@@ -17,7 +21,12 @@ class DoseRuleSelectionTest {
         id: Long,
         strength: Double?,
         formFilter: String = "oral_solid",
-        ratio: String? = null
+        ratio: String? = null,
+        ageMin: Double? = null,
+        ageMax: Double? = null,
+        weightMin: Double? = null,
+        weightMax: Double? = null,
+        fixedMg: Double = 500.0
     ) = DoseRule(
         id = id,
         ingredientKey = "probe",
@@ -36,17 +45,17 @@ class DoseRuleSelectionTest {
         doseBasis = "per_dose",
         dosesPerDayMin = 2,
         dosesPerDayMax = 2,
-        ageMinMonths = null,
-        ageMaxMonths = null,
+        ageMinMonths = ageMin,
+        ageMaxMonths = ageMax,
         ageFloorAssumed = false,
-        weightMinKg = null,
-        weightMaxKg = null,
+        weightMinKg = weightMin,
+        weightMaxKg = weightMax,
         weightFloorKg = null,
         weightFloorNote = null,
         mgPerKgLow = null,
         mgPerKgHigh = null,
-        fixedMgLow = 500.0,
-        fixedMgHigh = 500.0,
+        fixedMgLow = fixedMg,
+        fixedMgHigh = fixedMg,
         intervalHours = null,
         maxDosesPerDay = null,
         maxSingleMg = null,
@@ -91,7 +100,7 @@ class DoseRuleSelectionTest {
     /**
      * The famotidine shape: every rule for the ingredient leaves the strength null, so nothing is
      * more specific than anything else and lowest id still wins. These products stay exactly as
-     * they are - the resolver is not the fix for them.
+     * they are - the resolver is not the fix for them, their data is.
      */
     @Test
     fun allNullStrengthsStillResolveByLowestId() {
@@ -103,5 +112,99 @@ class DoseRuleSelectionTest {
         )
         assertEquals(400L, picked.first().id)
         assertTrue("a null-strength rule still matches every strength", picked.size == 2)
+    }
+
+    // --- the age-aware half, on the paracetamol oral liquid shape -----------------------------
+
+    private val paracetamolLiquid = listOf(
+        rule(329, null, formFilter = "oral_liquid", ageMin = 24.0, ageMax = 143.0),
+        rule(346, null, formFilter = "oral_liquid", ageMin = 0.0, ageMax = 24.0)
+    )
+
+    private fun resolveLiquid(ageMonths: Double, weightKg: Double) = ClinicalReference.selectRules(
+        paracetamolLiquid,
+        formClass = "liquid",
+        unitStrength = null,
+        ratio = null,
+        ageMonths = ageMonths,
+        weightKg = weightKg
+    )
+
+    @Test
+    fun eightMonthOldGetsTheInfantRule() {
+        val picked = resolveLiquid(8.0, 8.0)
+        assertEquals(346L, picked.first().id)
+    }
+
+    @Test
+    fun sixteenMonthOldGetsTheInfantRuleNotTheNoRuleCard() {
+        val picked = resolveLiquid(16.0, 10.0)
+        assertEquals(346L, picked.first().id)
+    }
+
+    @Test
+    fun fourYearOldGetsTheChildRule() {
+        val picked = resolveLiquid(48.0, 16.0)
+        assertEquals(329L, picked.first().id)
+    }
+
+    /**
+     * The genuine gap must stay a gap: an adult has no rule in this pool, so resolution returns
+     * nothing and the screen keeps showing "No rule applies to this age or weight". The change must
+     * never fall back to the nearest rule.
+     */
+    @Test
+    fun adultWithNoMatchingBandResolvesToNothing() {
+        val picked = resolveLiquid(360.0, 70.0)
+        assertTrue("an empty pool must stay empty, not fall back", picked.isEmpty())
+    }
+
+    /** With no patient supplied the old lowest-id behaviour is unchanged. */
+    @Test
+    fun noPatientSuppliedKeepsLowestId() {
+        val picked = ClinicalReference.selectRules(
+            paracetamolLiquid,
+            formClass = "liquid",
+            unitStrength = null,
+            ratio = null
+        )
+        assertEquals(329L, picked.first().id)
+    }
+
+    // --- the two traps that would have broken the age-aware change -----------------------------
+
+    /**
+     * Montelukast rule 257 states no unit strength, so it matches every pack: a 10 mg chewable
+     * resolves to a rule written for 4 mg and would print 4 mg. This test records the danger, and
+     * it is why the age-aware change lands only with unit strengths filled on 255-258.
+     */
+    @Test
+    fun nullStrengthRuleStillMatchesAWrongPack() {
+        val picked = ClinicalReference.selectRules(
+            listOf(rule(257, null, formFilter = "oral_any")),
+            formClass = "solid",
+            unitStrength = 10.0,
+            ratio = null,
+            ageMonths = 60.0,
+            weightKg = 18.0
+        )
+        assertEquals(257L, picked.first().id)
+    }
+
+    /**
+     * Oseltamivir, same shape: a null-strength rule matches a 75 mg pack and would print the
+     * 30-45 mg figures it was written for. Recorded for the same reason as the montelukast case.
+     */
+    @Test
+    fun nullStrengthOseltamivirRuleMatchesASeventyFivePack() {
+        val picked = ClinicalReference.selectRules(
+            listOf(rule(218, null, formFilter = "oral_solid")),
+            formClass = "solid",
+            unitStrength = 75.0,
+            ratio = null,
+            ageMonths = 60.0,
+            weightKg = 18.0
+        )
+        assertEquals(218L, picked.first().id)
     }
 }

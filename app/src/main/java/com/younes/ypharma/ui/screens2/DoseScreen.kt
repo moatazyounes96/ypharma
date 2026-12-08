@@ -119,6 +119,12 @@ fun DoseScreen(
         else if (!sourceNamesProduct(source.second, d.tradeNameEn, d.tradeNameAr)) null
         else LabelBlock(text = text, brand = brand, source = source.second)
     }
+    // Moa, 2026-12-08: a product with no leaflet at all gets its own state. The "no reviewed rule"
+    // card tells the reader the product's label dosing is on its medicine page, which is true only
+    // when a leaflet exists. Where the record is null or carries no section, that sentence sends
+    // him to a page with no leaflet block on it, so this state says plainly that there is no leaflet
+    // yet and promises nothing.
+    val leafletMissing = leaflet?.let { d -> d.buildClinicalSections().none { it.hasContent } } ?: true
     val refused = when (val st = lookup) {
         null -> false
         is DoseLookup.NotCovered, is DoseLookup.NotApplicable -> true
@@ -299,16 +305,18 @@ fun DoseScreen(
                     }
 
                     is DoseLookup.NotCovered -> Card {
+                        // Two states, never one: with a leaflet the label-dosing sentence is true and
+                        // useful; without one there is no label text to point at, so the card says so.
                         Text(
-                            if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء"
-                            else "No reviewed dosing rule for this medicine",
+                            if (leafletMissing) (if (arabic) "لا تتوفر نشرة دوائية لهذا المستحضر بعد." else "No leaflet is available for this medicine yet.")
+                            else (if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء" else "No reviewed dosing rule for this medicine"),
                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else YpType.Body.copy(fontWeight = FontWeight.Bold)
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (arabic) "لم تُحسب أي جرعة. جرعة هذا المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب."
-                            else "Nothing is calculated here. This product's own label dosing is shown on its medicine page, and it is not a substitute for a prescriber's decision.",
+                            if (leafletMissing) (if (arabic) "لا توجد نشرة لهذا المستحضر، فلا يوجد نص نشرة ولا قاعدة جرعة. لا يُحسب أي شيء هنا." else "We have no leaflet for this product, so there is no label text and no dosing rule for it. Nothing is calculated here.")
+                            else (if (arabic) "لم تُحسب أي جرعة. جرعة هذا المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب." else "Nothing is calculated here. This product's own label dosing is shown on its medicine page, and it is not a substitute for a prescriber's decision."),
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
                         )

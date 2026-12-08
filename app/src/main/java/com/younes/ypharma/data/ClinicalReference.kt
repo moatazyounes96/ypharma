@@ -423,16 +423,23 @@ object ClinicalReference {
      * strength outranks a rule that states none, whatever the ids are, because a null strength
      * matches every pack; lowest id decides only between rules of the same specificity.
      *
-     * Age and weight are deliberately not applied here. They are tested at render against whichever
-     * rule won, which is why a child rule can be unreachable when the winner's band excludes the
-     * patient - that is the age-aware change still to be made, and it is not part of this function.
+     * Age and weight are applied first, when the caller knows the patient. Passing them null keeps
+     * the old behaviour, which is what the network path does today; the screen has to pass them for
+     * the age-aware ordering to take effect, and that one-line call site change is not in this file.
      */
     internal fun selectRules(
         allRules: List<DoseRule>,
         formClass: String,
         unitStrength: Double?,
-        ratio: String?
+        ratio: String?,
+        ageMonths: Double? = null,
+        weightKg: Double? = null
     ): List<DoseRule> = allRules
+        // The patient first: a rule whose own age or weight band excludes this patient cannot win,
+        // however specific its strength is. Leaving this out let a 16-month-old resolve to a
+        // 24-143 month rule, fail its own gate at render, and read "no rule applies to this age or
+        // weight" while the rule written for that band sat unused in the same table.
+        .filter { r -> r.matches(ageMonths, weightKg) }
         .filter { r -> formAllowed(r.formFilter, formClass) }
         .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
         .filter { r ->
