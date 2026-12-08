@@ -95,7 +95,8 @@ object CloudCatalogRepository {
         val bodyEn: String?,
         val bodyAr: String?,
         val imageUrl: String?,
-        val categoryId: String?
+        /** Where the card goes: feature:<name> or category:<slug>. Anything else does not navigate. */
+        val target: String?
     )
 
     /**
@@ -104,7 +105,7 @@ object CloudCatalogRepository {
      */
     suspend fun fetchHomeSlides(): List<HomeSlide> = withContext(Dispatchers.IO) {
         try {
-            val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,category_id" +
+            val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,target" +
                 "&is_hidden=eq.false&order=sort_order.asc&limit=20"
             val request = newRequestBuilder(db1, path).get().build()
             httpClient.newCall(request).execute().use { response ->
@@ -124,7 +125,7 @@ object CloudCatalogRepository {
                         bodyEn = o.optString("body_en").ifBlank { null },
                         bodyAr = o.optString("body_ar").ifBlank { null },
                         imageUrl = o.optString("image_url").ifBlank { null },
-                        categoryId = o.optString("category_id").ifBlank { null }
+                        target = o.optString("target").ifBlank { null }
                     )
                 }
             }

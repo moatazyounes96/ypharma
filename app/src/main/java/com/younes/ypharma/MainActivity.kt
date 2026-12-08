@@ -200,6 +200,23 @@ fun AppNav(lang: AppLanguage) {
                                 else -> nav.navigate("dose")
                             }
                         },
+                        onOpenTarget = { target ->
+                            // The slider's contract, in one place: the routes live here, and anything
+                            // outside the four features and a known category slug does nothing.
+                            when {
+                                target == "feature:dose_calculator" -> nav.navigate("dose_calc") { launchSingleTop = true }
+                                target == "feature:reminders" -> nav.navigate("dose") { launchSingleTop = true }
+                                target == "feature:drug_search" -> nav.navigate("search?q=")
+                                target == "feature:interactions" -> nav.navigate("interactions") { launchSingleTop = true }
+                                target.startsWith("category:") -> {
+                                    val slug = target.removePrefix("category:")
+                                    if (com.younes.ypharma.data.CloudCatalogRepository.isKnownCategory(slug)) {
+                                        nav.navigate("search?category=${Uri.encode(slug)}")
+                                    }
+                                }
+                                else -> Unit
+                            }
+                        },
                         onOpenHit = { hit ->
                             nav.navigate("search?q=${Uri.encode(hit.name)}")
                         },

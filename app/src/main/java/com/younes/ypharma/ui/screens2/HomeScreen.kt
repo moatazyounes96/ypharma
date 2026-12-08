@@ -53,6 +53,8 @@ fun HomeScreen(
     onScan: () -> Unit = {},
     onSelectCategory: (String) -> Unit = {},
     onTool: (String) -> Unit = {},
+    /** A slider card's target: feature:<name> or category:<slug>. The route lives in the host. */
+    onOpenTarget: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
     onCycleLanguage: () -> Unit = {}
@@ -123,7 +125,7 @@ fun HomeScreen(
         ) {
             Spacer(Modifier.height(YpSpace.S16))
 
-            HomeSlideSection(arabic = arabic, onOpenCategory = onSelectCategory)
+            HomeSlideSection(arabic = arabic, onOpenTarget = onOpenTarget)
 
             Spacer(Modifier.height(YpSpace.S10))
 
@@ -202,7 +204,7 @@ private val robolectricRuntime: Boolean =
     Build.FINGERPRINT?.equals("robolectric", ignoreCase = true) == true
 
 @Composable
-private fun HomeSlideSection(arabic: Boolean, onOpenCategory: (String) -> Unit) {
+private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
     LaunchedEffect(Unit) {
         slides = if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
@@ -226,14 +228,14 @@ private fun HomeSlideSection(arabic: Boolean, onOpenCategory: (String) -> Unit) 
         )
     }
     Spacer(Modifier.height(YpSpace.S10))
-    HomeSlideRail(list, arabic, onOpenCategory)
+    HomeSlideRail(list, arabic, onOpenTarget)
 }
 
 @Composable
 private fun HomeSlideRail(
     slides: List<CloudCatalogRepository.HomeSlide>,
     arabic: Boolean,
-    onOpenCategory: (String) -> Unit
+    onOpenTarget: (String) -> Unit
 ) {
     val state = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -247,7 +249,8 @@ private fun HomeSlideRail(
         ) {
             items(slides, key = { it.id }) { slide ->
                 HomeSlideCard(slide, arabic, cardWidth) {
-                    slide.categoryId?.takeIf { it.isNotBlank() }?.let(onOpenCategory)
+                    // An unknown or empty target does nothing at all: no dead navigation, no crash.
+                    slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)
                 }
             }
         }
@@ -264,7 +267,9 @@ private fun HomeSlideCard(
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     val shape = RoundedCornerShape(YpRadius.Card)
     val title = if (arabic) slide.titleAr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleAr }
-    val body = if (arabic) (slide.bodyAr ?: slide.bodyEn) else (slide.bodyEn ?: slide.bodyAr)
+    // The body never crosses languages: an English card with no body_en shows no body line rather than
+    // the Arabic one. The title may fall back, because a blank title is worse than a translated one.
+    val body = if (arabic) slide.bodyAr else slide.bodyEn
     val imageUrl = slide.imageUrl
     // Coil owns the pipeline (memory + disk cache, cancellation when the card scrolls away). While
     // the image is loading, or if it fails, the card renders the plain layout rather than white
