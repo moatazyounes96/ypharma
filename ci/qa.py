@@ -1306,6 +1306,66 @@ def _full_dose_approval_ar():
         _set_language_english()
 
 
+def _full_dose_source_kind():
+    """The card says which kind of source the rule rests on, in both languages.
+
+    The owner asked for it on 8 Dec 2026: a rule built on an Egyptian leaflet and a rule built on a
+    foreign label read the same on screen, because the card showed the source title and section but
+    never the publisher. Aziwok's rule names an Egyptian leaflet, so it is the Egyptian example. The
+    foreign example comes from the first of a short candidate list that opens in the calculator
+    search; if none opens the leg skips rather than guessing at a product."""
+
+    def shot(queries, kind_re, frame, verdict):
+        opened = None
+        for q in queries:
+            if _pick_in_list(q, re.escape(q)) is not None:
+                opened = q
+                break
+        if opened is None:
+            _hskip(verdict, 'no candidate product opened in the calculator search (%s)' % ', '.join(queries))
+            return
+        _dose_fill_patient()
+        for chip in (r'^Acute bacterial sinusitis$', r'^التهاب الجيوب البكتيري الحاد$',
+                     r'^Otitis media$', r'^التهاب الأذن الوسطى$',
+                     r'^Community-acquired pneumonia$', r'^الالتهاب الرئوي$'):
+            if tap(chip, wait=4):
+                time.sleep(2)
+                break
+        ns = step(frame)
+        t = ' | '.join(texts(ns))
+        for _ in range(2):
+            swipe_up(0.35)
+            time.sleep(1)
+            t += ' | ' + ' | '.join(texts(dump()))
+        kind = bool(re.search(kind_re, t))
+        publisher = bool(re.search(r'Egyptian leaflet\s*-\s*\S|DailyMed|emc \(UK\)|FDA', t))
+        _v(verdict, kind and publisher,
+           'product=%s kind=%s publisher=%s %s' % (opened, kind, publisher, t[:200]))
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(1)
+
+    _set_language_english()
+    try:
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+            for k in ('dose_source_eg_en', 'dose_source_foreign_en',
+                      'dose_source_eg_ar', 'dose_source_foreign_ar'):
+                _hskip(k, 'the dose tool did not open')
+            return
+        shot(['Aziwok'], r'Egyptian leaflet', 'f61_dose_source_eg_en', 'dose_source_eg_en')
+        shot(['Xarelto', 'Cialis', 'Viagra'], r'Non-Egyptian source',
+             'f62_dose_source_foreign_en', 'dose_source_foreign_en')
+        _set_language_arabic()
+        if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+            for k in ('dose_source_eg_ar', 'dose_source_foreign_ar'):
+                _hskip(k, 'the dose tool did not open in Arabic')
+            return
+        shot(['Aziwok', 'أزيوك'], r'نشرة مصرية', 'f63_dose_source_eg_ar', 'dose_source_eg_ar')
+        shot(['Xarelto', 'Cialis', 'Viagra'], r'مصدر غير مصري',
+             'f64_dose_source_foreign_ar', 'dose_source_foreign_ar')
+    finally:
+        _set_language_english()
+
+
 def _full_dose_mismatch():
     """A 500 mg paracetamol tablet must not receive the chewable 160 mg dose: the unit-strength check
     leaves it with no applicable rule, and the screen has to say that instead of printing a number."""
@@ -1478,6 +1538,7 @@ def suite_full159():
                      ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
                      ('dose_forms', _full_dose_forms),
                      ('dose_approval_ar', _full_dose_approval_ar),
+                     ('dose_source_kind', _full_dose_source_kind),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
                      ('interactions_provenance', _full_interactions_provenance),
                      ('company', _full_company_fallback),
