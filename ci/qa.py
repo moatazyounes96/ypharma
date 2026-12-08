@@ -951,6 +951,44 @@ def _pick_in_list(q, want, min_y=300, tries=3):
         time.sleep(2)
     return None
 
+def _pick_strength(q, name_pat, strength_pat, tries=3):
+    """Type a product into the calculator search and open the row whose own strength line matches.
+
+    The calculator search is order=row_no.asc over the catalog, so typing 'Farconcil' opens row 634
+    ('1 ml + 114.78 mg + 100 mg', a real 100 mg/mL) long before the concentration-cleared row 81235
+    ('1 gm'). Run 47996118299 read the justified volume printed for 634 as the app printing a
+    volume it could not justify, which is why this leg now names its product by strength instead of
+    taking the first row that carries the trade name."""
+    ns = dump()
+    if not any('EditText' in x['cls'] and x['b'][1] < 350 for x in ns):
+        tap(r'^(Change|تغيير)$', wait=3); ns = dump()
+    fld = min([x for x in ns if 'EditText' in x['cls'] and x['b'][1] < 600],
+              key=lambda z: z['b'][1], default=None)
+    if not fld:
+        return None
+    tapxy(fld['cx'], fld['cy'], wait=1)
+    clear_all(); typ_slow(q); time.sleep(4)
+    for _ in range(tries):
+        ns = dump()
+        rows = [x for x in ns if re.search(name_pat, x['text'] or '', re.I)
+                and 'EditText' not in x['cls'] and 250 < x['b'][1] < 1900]
+        want = []
+        for r in rows:
+            near = [x for x in ns if abs(x['b'][1] - r['b'][1]) < 80
+                    and re.search(strength_pat, x['text'] or '', re.I)]
+            if near:
+                want.append(r)
+        if want:
+            row = sorted(want, key=lambda z: z['b'][1])[0]
+            tapxy(row['cx'], row['cy'], wait=5)
+            after = dump()
+            if re.search(r'Change|تغيير|Weight and age|الوزن والعمر', ' | '.join(texts(after))):
+                return after
+            log('  [pick] the %s %s row did not open the product' % (q, strength_pat))
+            tap(r'^(Change|تغيير)$', wait=2)
+        time.sleep(2)
+    return None
+
 def _dose_fill_patient(weight='20', age='60'):
     """Fill the calculator's own patient fields and confirm them. A weight-dosed approved rule
     reads 'Enter the weight' until this happens, and that is not a missing dose."""
@@ -1395,10 +1433,10 @@ def _full_dose_no_volume_without_concentration():
     _ensure_english()
     if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
         _hskip('dose_no_volume_without_concentration', 'the Dose calculator tool did not open'); return
-    ns = _pick_in_list('Farconcil', r'Farconcil')
+    ns = _pick_strength('Farconcil', r'Farconcil', r'1\s*gm')
     if ns is None:
         _hskip('dose_no_volume_without_concentration',
-               'Farconcil was not found in the calculator search'); return
+               'the concentration-cleared Farconcil (1 gm, row 81235) was not opened in the calculator search'); return
     _dose_fill_patient(weight='20', age='60')
     # Amoxicillin carries a rule per indication, so the card may wait for one before it prints mg.
     for chip in (r'^(Acute otitis media|التهاب الأذن الوسطى)$',
@@ -1418,8 +1456,10 @@ def _full_dose_no_volume_without_concentration():
     # without a second run: run 72's verdict was truncated at 240 characters and the mL that
     # tripped it was not visible anywhere in the report.
     hits = re.findall(r'.{0,40}\d+(?:\.\d+)?\s*mL.{0,40}', t)[:3]
-    _v('dose_no_volume_without_concentration', mg and not vol and not zero,
-       'mg=%s volume=%s zero=%s hits=%r %s' % (mg, vol, zero, hits, t[:240]))
+    # The fail-closed sentence the card owes this product, in the screen's own words.
+    nvol = bool(re.search(r'Volume is not available for this product|الحجم غير متاح لهذا المستحضر', t))
+    _v('dose_no_volume_without_concentration', mg and not vol and not zero and nvol,
+       'mg=%s volume=%s zero=%s nvol=%s hits=%r %s' % (mg, vol, zero, nvol, hits, t[:240]))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
