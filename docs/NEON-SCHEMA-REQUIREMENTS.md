@@ -61,3 +61,22 @@ which was wrong.
 
 Rule for both sides: keep every statement under about 600 characters, clear the box, read the box
 back and compare it with the intended text, then Run, then verify with a separate query.
+
+## 6. A form class that merges two things a user would never confuse
+
+The catalogue's form column carries one value, "Inhalation", for 296 rows, and "Aerosol" for another
+48. There is no nebuliser value at all, and the clinical map's `form_class` has the same single
+"inhalation" class, so a rule written for a metered-dose inhaler ("2 puffs every 4 to 6 hours")
+resolves onto a nebuliser ampoule and would print a puff card next to a nebulised dose. The
+unit-strength gate cannot separate them because it only applies to solid forms.
+
+This is the fourth column today that is coarse enough to merge two different things: the active
+column (salt beside base, brand beside molecule), the form column on the two Virustat rows, the
+strength column carrying a salt or a pellet figure, and now this one. The pattern is the point: a
+column coarse enough to merge two things a user would never confuse is a wrong-instruction
+generator.
+
+Requirement: distinct form classes for a metered-dose inhaler and a nebuliser solution, in the
+product's form column and in the rule's form filter, with the resolver treating them as different.
+A new filter value fails closed today (an unknown filter is refused and traced), so the app must
+know the new value before any rule uses it.
