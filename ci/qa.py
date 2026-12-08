@@ -1952,6 +1952,22 @@ def _dose_type_weight_only(weight='70'):
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     return dump()
 
+def _dose_clear_age():
+    """Empty the age box and leave the weight typed.
+
+    The box keeps whatever the previous leg typed, so the age-prompt legs were reading a card that
+    already had an age in it: run 48143169860 reported asked=False with 360 still in the field, which
+    is the app answering a question that was already answered, not a missing prompt.
+    """
+    ns = dump()
+    flds = [x for x in ns if 'EditText' in x['cls']]
+    if len(flds) < 2:
+        return ns
+    tapxy(flds[1]['cx'], flds[1]['cy'], wait=1)
+    clear_all(); time.sleep(1)
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    return dump()
+
 
 def _dose_tap_the_switch():
     """Tap the one switch on the dose card. The card carries no other switch, and the release gate
@@ -1999,6 +2015,11 @@ def _full_dose_risk_and_age():
         # A weight and an adult age: the paracetamol pool holds age-banded paediatric infusion rules,
         # so with no age typed the card asks for the age and draws no number at all.
         _dose_fill_patient('70', '360')
+        # Paracetamol Kabi carries two indications, so the card prints no amount until one is chosen:
+        # run 48143169860 read ceiling=0 mg here and it looked like a ceiling defect when the card was
+        # simply waiting for an indication. Choose the plain pain-or-fever rule (not the risk-factor
+        # variant, which is the toggle's own job) and read the ceiling after it resolves.
+        tap(r'^Pain or fever$', wait=4)
         ns = step('f70_dose_risk_off')
         t_off = ' | '.join(texts(ns))
         off_ceiling = ceiling(t_off)
@@ -2022,6 +2043,7 @@ def _full_dose_risk_and_age():
         _hskip('dose_age_prompt', 'no albendazole product was opened in the calculator search')
     else:
         _dose_type_weight_only('70')
+        ns = _dose_clear_age()
         ns = step('f72_dose_age_prompt')
         t = ' | '.join(texts(ns))
         asks = bool(re.search(r'Enter the age|أدخل العمر', t))
@@ -2077,7 +2099,25 @@ def _full_home_slider():
     if not visible:
         _hskip('home_slider_tap', 'no slide card was on the home screen')
         return
-    card = top[titles[0]]
+    # The rail leg above swipes the carousel to reveal the cards that were off to the right, so the
+    # bounds captured before those swipes no longer point at the first card: run 48143169860 tapped
+    # them, landed on the second card and opened Today's Doses, which read as a broken slider tap.
+    # Push the rail back to the start and re-read the card's own bounds before tapping it.
+    for _ in range(4):
+        swipe_right()
+    time.sleep(1)
+    ns = dump()
+    back = {}
+    for n in ns:
+        t = (n.get('text') or '').strip()
+        if t in titles and (t not in back or n['cy'] < back[t]['cy']):
+            back[t] = n
+    if titles[0] not in back:
+        _hskip('home_slider_tap', 'the first slide card was not on screen after the rail was pushed back')
+        _ensure_home()
+        _full_home_slider_empty()
+        return
+    card = back[titles[0]]
     tapxy(card['cx'], card['cy'], wait=5)
     ns = step('f81_home_slider_tap')
     t = ' | '.join(texts(ns))
@@ -2703,6 +2743,10 @@ def swipe_down(dist=0.5):
 def swipe_left(x1=900, y=1050, x2=180):
     """A horizontal swipe, for a rail: the home slider shows two cards and the rest are off to the
     right, so the only way to see them is to push the rail leftward at its own height."""
+    adb('shell', 'input', 'swipe', str(x1), str(y), str(x2), str(y), '350'); time.sleep(1)
+
+def swipe_right(x1=180, y=1050, x2=900):
+    """The same swipe the other way: push the rail back to its first card after a reveal."""
     adb('shell', 'input', 'swipe', str(x1), str(y), str(x2), str(y), '350'); time.sleep(1)
 
 def scroll_to_end(name, max_swipes=8):

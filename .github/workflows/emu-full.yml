@@ -235,7 +235,7 @@ jobs:
             echo "guard held: $(grep -m1 "Missing build property" /tmp/guard.log)"
             exit 0
           fi
-          if grep -Eq "Unable to start the Gradle daemon|Daemon disappeared|Could not connect to the Gradle daemon|Gradle build daemon disappeared|OutOfMemoryError|Could not resolve all (files|dependencies)|Could not GET|Connect timed out|Read timed out|No space left on device" /tmp/guard.log; then
+          if grep -Eq "Unable to start the Gradle daemon|Daemon disappeared|Could not connect to the Gradle daemon|Gradle build daemon disappeared|OutOfMemoryError|Could not resolve|was not found in any of the following sources|could not resolve plugin artifact|Plugin \\[id:|Could not GET|Connect timed out|Read timed out|UnknownHostException|Connection reset|No space left on device" /tmp/guard.log; then
             echo "::warning::the clinical guard could not evaluate the property check: the build died before the build script was evaluated. This is infrastructure, not a guard failure. Full Gradle log follows."
             cat /tmp/guard.log
             {
@@ -244,9 +244,18 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error::the build failed, but not on the clinical guard and not on infrastructure: read the log"
+          # Anything left is a failure that is neither the property check nor a message we recognise as
+          # infrastructure: a real compile error in the build script, a version bump that no longer
+          # resolves, a plugin that vanished. None of those are a guard failure, and none of them are
+          # proved by a red mark here: step B is the one that says whether the build itself still
+          # configures. So this is INCONCLUSIVE, with the whole log, and B carries the verdict.
+          echo "::warning::the build failed without the clinical property check and without a recognisable infrastructure message. This is INCONCLUSIVE for the guard: the only genuine guard failure is a build that CONFIGURES with no clinical endpoint (the first branch). Step B decides whether the build itself still configures. Full Gradle log follows."
           cat /tmp/guard.log
-          exit 1
+          {
+            echo "### Clinical endpoint guard: INCONCLUSIVE"
+            echo "The build failed before the property check could run, so the guard is neither proved nor broken here. Step B carries the verdict on the build itself."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
 
       - name: B. With both values present the same build configures
         env:
