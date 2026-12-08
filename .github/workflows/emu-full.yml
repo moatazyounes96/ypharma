@@ -221,17 +221,45 @@ jobs:
       - name: A. The build must refuse to configure
         run: |
           set -uo pipefail
+          # Print the cause, not the last 40 lines. On 2026-12-08 this step printed only a Gradle
+          # daemon stack while the real message sat above that window, so a red guard job said
+          # nothing about the app. Grep the "What went wrong" block when there is one, and fall
+          # back to the tail only when there is not.
+          cause() {
+            if grep -q "What went wrong" /tmp/guard.log; then
+              echo "--- What went wrong:"
+              sed -n '/What went wrong/,/^\* Try:/p' /tmp/guard.log | head -25
+            else
+              echo "--- no 'What went wrong' block in the log; last 40 lines:"
+              tail -40 /tmp/guard.log
+            fi
+            echo "--- first 12 lines (client and daemon setup):"
+            head -12 /tmp/guard.log
+            echo "--- memory:"
+            free -m || true
+          }
           if ./gradlew :app:help --stacktrace > /tmp/guard.log 2>&1; then
             echo "::error::the build configured with no clinical endpoint; the guard is not in place"
-            tail -40 /tmp/guard.log
+            cause
             exit 1
           fi
           if ! grep -q "Missing build property 'CLINICAL_URL'" /tmp/guard.log; then
             echo "::error::the build failed, but not on the clinical guard"
-            tail -40 /tmp/guard.log
+            cause
             exit 1
           fi
           echo "guard held: $(grep -m1 "Missing build property" /tmp/guard.log)"
+
+      # The runner is thrown away, so a guard failure that is not the guard has to leave its log
+      # behind. Without this, every recurrence costs another day of guessing.
+      - name: Guard log, when step A fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-guard-log
+          path: /tmp/guard.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: B. With both values present the same build configures
         env:
