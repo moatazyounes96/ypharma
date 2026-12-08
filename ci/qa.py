@@ -661,10 +661,22 @@ def _full_talk():
         tap(r'Discard|إلغاء|Cancel'); time.sleep(2)
 
 def _full_notifications():
+    """The fourth tab is the tools hub now, so the inbox is reached through it and still reads the
+    same. Moa, 09:03:11: the notifications list, interactions and the dose calculator all live in
+    the hub, and nothing that was reachable becomes unreachable."""
     _ensure_home()
-    _b139e_tab('Notifications', 'f27_notifications')
+    _b139e_tab('Tools', 'f27_tools_hub')
+    hub = ' | '.join(texts(dump()))
+    _v('tools_hub', bool(re.search(r'أدوات|Tools', hub))
+       and bool(re.search(r'التنبيهات|Notifications', hub))
+       and bool(re.search(r'التداخلات|Drug interactions', hub))
+       and bool(re.search(r'حساب الجرعة|Dose calculator', hub)), hub[:240])
+    if not tap(r'^(التنبيهات|Notifications)$', wait=5):
+        _v('notifications', False, 'the notifications row was not found in the tools hub'); return
+    step('f28_notifications')
     t = ' | '.join(texts(dump()))
     _v('notifications', bool(re.search(r'Notification|New update|إشعار|تحديث', t)))
+    key(4); time.sleep(2)
 
 def _full_settings():
     _ensure_home()
@@ -707,7 +719,7 @@ def _write_language_pref(lang):
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(9)
 
-RTL_NAVX = {'Medicines': 972, 'Reminders': 756, 'talk': 540, 'Notifications': 324, 'Settings': 108}
+RTL_NAVX = {'Medicines': 972, 'Reminders': 756, 'talk': 540, 'Tools': 324, 'Settings': 108}
 
 def _tap_tab(name):
     """Bottom-bar tap that also works in Arabic. The bar mirrors in RTL: the label lookup finds the
@@ -1632,6 +1644,47 @@ def _tiles_main():
 import atexit as _atexit_tiles
 _atexit_tiles.register(_tiles_main)
 
+def _full_tools_hub():
+    """The fourth tab is the tools hub (Moa, 09:03:11): it opens in both languages, names every tool
+    that was buried behind another entry point, and its rows still reach those screens."""
+    _relaunch()
+    _ensure_english()
+    _ensure_home()
+    if not tap(r'^(Tools)$', wait=5):
+        _hskip('tools_hub_en', 'the Tools tab was not on the bottom bar'); return
+    ns = step('f_tools_hub_en')
+    t = ' | '.join(texts(ns))
+    _v('tools_hub_en', bool(re.search(r'Notifications', t)) and bool(re.search(r'Drug interactions', t))
+       and bool(re.search(r'Dose calculator', t)) and bool(re.search(r'Alternatives', t)), t[:240])
+    if tap(r'^(Notifications)$', wait=5):
+        nt = ' | '.join(texts(dump()))
+        _v('tools_notif_row_en', bool(re.search(r'Notification|New update', nt)), nt[:160])
+        key(4); time.sleep(2)
+    else:
+        _v('tools_notif_row_en', False, 'the notifications row did not open the inbox')
+    if tap(r'^(Drug interactions)$', wait=5):
+        it = ' | '.join(texts(dump()))
+        _v('tools_interactions_row_en', bool(re.search(r'Drug interactions|Add a medicine', it)), it[:160])
+        key(4); time.sleep(2)
+    else:
+        _v('tools_interactions_row_en', False, 'the interactions row did not open the screen')
+    _set_language_arabic()
+    _ensure_home()
+    if not tap(r'^(أدوات)$', wait=5):
+        _hskip('tools_hub_ar', 'the أدوات tab was not on the bottom bar in Arabic'); _set_language_english(); return
+    ans = step('f_tools_hub_ar')
+    at = ' | '.join(texts(ans))
+    # the Arabic build carries no English word on this screen
+    _v('tools_hub_ar', bool(re.search(r'التنبيهات', at)) and bool(re.search(r'التداخلات', at))
+       and bool(re.search(r'حساب الجرعة', at)) and not re.search(r'Notifications|Drug interactions|Dose calculator|Tools', at), at[:240])
+    if tap(r'^(التنبيهات)$', wait=5):
+        ant = ' | '.join(texts(dump()))
+        _v('tools_notif_row_ar', bool(re.search(r'إشعار|تحديث', ant)), ant[:160])
+        key(4); time.sleep(2)
+    else:
+        _v('tools_notif_row_ar', False, 'the التنبيهات row did not open the inbox')
+    _set_language_english()
+
 def suite_dosefix():
     """Only the dose and interactions legs, after the same sign-in the full sweep does first.
 
@@ -1650,7 +1703,8 @@ def suite_dosefix():
                      ('dose_source_kind', _full_dose_source_kind),
                      ('dose_no_volume', _full_dose_no_volume_without_concentration),
                      ('interactions', _full_interactions),
-                     ('interactions_v2', _full_interactions_v2)]:
+                     ('interactions_v2', _full_interactions_v2),
+                     ('tools_hub', _full_tools_hub)]:
         _try(name, fn)
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
@@ -2211,7 +2265,7 @@ def fg():
     m = re.search(r'mCurrentFocus=.*?(\S+)\}', o)
     return m.group(1) if m else '?'
 
-NAVX = {'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972}
+NAVX = {'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972}
 NAVY = 2054
 def nav(name, wait=3):
     tapxy(NAVX[name], NAVY, wait=wait)
@@ -2924,7 +2978,7 @@ def walk_b110(tag):
             step(p(nm), scroll=1)
             key(4); time.sleep(2)
     # every other tab
-    for tab, nm in (('Reminders', 'reminders'), ('talk', 'talk'), ('Notifications', 'notifications')):
+    for tab, nm in (('Reminders', 'reminders'), ('talk', 'talk'), ('Tools', 'tools_hub')):
         bar_tap(tab, wait=5); dismiss()
         step(p(nm), scroll=1)
     # settings and the account screen behind it
@@ -3104,7 +3158,7 @@ if SUITE in ('newui2',):
 
 
 def suite_newui3():
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not ensure():
         log('!! not on home, aborting')
         return
@@ -3165,7 +3219,7 @@ if SUITE in ('newui4',):
 
 
 def suite_newui5():
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not ensure():
         log('!! not on home, aborting')
         return
@@ -3211,7 +3265,7 @@ if SUITE in ('newui6',):
 
 
 def suite_newui7():
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return
@@ -3259,7 +3313,7 @@ def suite_newui8():
     """Frames for the redesigned Talk home: three feed tabs, poll card,
     hashtag chips, and the bottom bar with Talk selected / not selected,
     plus the DM inbox and thread."""
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return
@@ -3325,7 +3379,7 @@ if SUITE in ('newui8',):
 def suite_newui10():
     """Talk home frames: bottom bar both states, three feed tabs, hashtag chips,
     poll card, DM inbox + thread, then the same home in Arabic."""
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return
@@ -3421,7 +3475,7 @@ if SUITE in ('newui10',):
 def suite_newui11():
     """Frames of the Talk home in ARABIC (his app's language): header with the full
     logo, chips on one line, three tabs, poll card, tab bar both states, DM."""
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return
@@ -3494,7 +3548,7 @@ if SUITE in ('newui11',):
 
 def suite_newui12():
     """Arabic frames by coordinate: language toggle, three tabs, chips, poll, DM."""
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return
@@ -3528,7 +3582,7 @@ if SUITE in ('newui12',):
 
 def suite_newui13():
     """Arabic frames. Coordinates are PIXELS (tapxy takes px), taken off the 1080x2280 frames."""
-    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Notifications': 756, 'Settings': 972})
+    NAVX.update({'Medicines': 108, 'Reminders': 324, 'talk': 540, 'Tools': 756, 'Settings': 972})
     if not login_qa():
         log('!! login failed, aborting')
         return

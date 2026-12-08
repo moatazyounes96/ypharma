@@ -520,6 +520,21 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.BlockedUsersScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
 
+                composable("tools") {
+                    com.younes.ypharma.ui.screens2.ToolsHubScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        onOpen = { dest -> nav.navigate(dest) { launchSingleTop = true } }
+                    )
+                }
+
                 composable("notifications") {
                     com.younes.ypharma.ui.screens2.NotificationsScreen(
                         arabic = lang == AppLanguage.ARABIC,

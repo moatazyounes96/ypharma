@@ -396,7 +396,7 @@ val YpNavItems = listOf(
     YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
     YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
     YpNavItem(YpIcons.Community, "Talk", "توك", "community"),
-    YpNavItem(YpIcons.Bell, "Notifications", "الإشعارات", "notifications"),
+    YpNavItem(YpIcons.Tools, "Tools", "أدوات", "tools"),
     YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
@@ -503,7 +503,7 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                             YpIcon(item.icon, contentDescription = null,
                                 tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
                         }
-                        if (item.id == "notifications" && notifBadge > 0) {
+                        if (item.id == "tools" && notifBadge > 0) {
                             Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
                                 .defaultMinSize(minWidth = 16.dp).height(16.dp)
                                 .clip(RoundedCornerShape(8.dp)).background(Color(0xFFD81B60))

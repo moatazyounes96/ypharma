@@ -245,6 +245,7 @@ object YpIcons {
     // ==========================================
 
     /** Pill / Capsule (أقراص أو كبسولات) */
+    val Tools = yp("M4,4 h6 v6 h-6 Z M14,4 h6 v6 h-6 Z M4,14 h6 v6 h-6 Z M14,14 h6 v6 h-6 Z")
     val Pill = yp("M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l9,9 a4.2,4.2 0 0 1 -6,6 l-9,-9 Z M8,14 L14,8")
 
     /** Injection / Syringe (حقن وسرنجات) */

@@ -349,8 +349,18 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
                 color = if (management == null) YpColor.TextMuted else YpColor.Text)
         )
         p.citation?.let { c ->
-            Spacer(Modifier.height(YpSpace.S8))
-            Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+            // Moa, 09:01:50: drop the repeated excerpt ("شيل المكرر"), but only when the excerpt says
+            // nothing the quoted sentence does not already say. Compared after trimming and collapsing
+            // whitespace, with the [Section: ...] marker set aside, because the marker stays either way.
+            if (!sameAsQuotedSentence(c, p.mechanism)) {
+                Spacer(Modifier.height(YpSpace.S8))
+                Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+            } else {
+                sectionMarker(c)?.let { m ->
+                    Spacer(Modifier.height(YpSpace.S8))
+                    Text(m, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+                }
+            }
         }
         // Provenance line: an external pair says so here, in its own words, never as label text.
         if (p.isExternal) {
@@ -380,6 +390,20 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
             )
         }
     }
+}
+
+
+private val SECTION_MARKER = Regex("""\[\s*Section\s*:[^\]]*\]""")
+
+/** The citation's own [Section: ...] marker, which is kept even when the excerpt text is dropped. */
+private fun sectionMarker(citation: String): String? = SECTION_MARKER.find(citation)?.value
+
+/** True when the citation adds no words beyond the quoted sentence, so printing it would repeat it. */
+private fun sameAsQuotedSentence(citation: String, quote: String?): Boolean {
+    if (quote.isNullOrBlank()) return false
+    fun norm(s: String) = SECTION_MARKER.replace(s, " ").replace(Regex("\\s+"), " ").trim()
+    val a = norm(citation); val b = norm(quote)
+    return a.isNotEmpty() && a == b
 }
 
 /** Which of the product's ingredients the dataset knows, in the catalog's own Arabic name when available. */
