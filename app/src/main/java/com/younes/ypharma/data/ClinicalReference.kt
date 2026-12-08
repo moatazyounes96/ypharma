@@ -117,7 +117,13 @@ data class DoseRule(
             lo /= n
             hi /= n
         }
-        maxSingleMg?.let { hi = minOf(hi, it) }
+        // A ceiling that bites on one end has to bite on both. Clamping only the top printed a range
+        // that runs backwards ("Per dose: 1200 - 1000 mg"), which is not a smaller dose, it is a
+        // broken line, and the low end was the number a reader would act on.
+        maxSingleMg?.let { cap ->
+            hi = minOf(hi, cap)
+            lo = minOf(lo, hi)
+        }
         return lo to hi
     }
 
@@ -127,7 +133,12 @@ data class DoseRule(
         val n = if (isPerDay) dosesPerDay.coerceAtLeast(1) else dosesPerDay.coerceAtLeast(1)
         var lo = per.first * n
         var hi = per.second * n
-        maxDailyMg?.let { hi = minOf(hi, it) }
+        // Same reason as the per-dose ceiling: when the cap sits below the low end, the cap is the
+        // answer, never a reversed range.
+        maxDailyMg?.let { cap ->
+            hi = minOf(hi, cap)
+            lo = minOf(lo, hi)
+        }
         return lo to hi
     }
 }
