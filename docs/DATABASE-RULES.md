@@ -127,6 +127,22 @@ publisher as a document, and a `catalogue_row_dosage_text` row as a weaker sourc
 independent sources and two independent publishers are still required, so a rule cannot be
 approved on row text alone.
 
+### A column that looks like a document id is not one (2026-12-08)
+
+`products.eg_id` is an integer, populated on 21,196 of 83,404 rows and unique among them, and it
+is **not** the EDA leaflet number. Checked against the Drive library by name, not by shape:
+`eg_id` 1066 is Jointinal ointment while the file `EDA-1066` is Mebendazole 100 mg; `eg_id` 1126
+is Augmentin 1 g while `EDA-1126` is Pharmorubicin 2 mg/mL; 39, 1078 and 117264 have no row at
+all. `products.id` is text and 15,628 rows look like `NEDA-#####`, but `NEDA-00039` is
+Andropalmetto while `EDA-00039` is Epifenac 100 mg.
+
+So the catalogue carries no EDA id. The EDA numbers exist only in the Drive filenames
+(`EDA-<number>-<product>-<strength>-VERIFIED.txt`), and the only per-product document pointer we
+have is the details project's leaflet text keyed by `products.seq`. Pair a rule to an Egyptian
+leaflet by that row key plus name and strength checked by eye, never by joining a column that
+happens to be shaped like a number. Same class as the pack-cell rule: a key that identifies
+something, just not the thing you need, and a join that succeeds is the failure nobody re-reads.
+
 Never put a fake document id in `setid` to satisfy the gate. A setid that is not a document
 identifier makes the gate accept something it was built to refuse, and the next reader cannot
 tell the two classes apart. This is the reason the column exists.

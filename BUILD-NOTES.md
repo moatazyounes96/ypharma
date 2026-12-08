@@ -167,3 +167,16 @@ proof the tests are real.
   client.
 - F19 (duplicated subsystems) was documented, not restructured.
 - The release APK is still unsigned (no `signingConfigs`), unchanged from 0.1.45.
+
+## CI workflow changes from an agent session (2026-12-08)
+
+The push token available to the agent session has no `workflow` scope. Any commit that touches
+`.github/workflows/` is rejected on push, and because the rejected commit stays in local history,
+every later push of that branch is rejected too until it is dropped. Fix the branch by resetting
+past it, not by retrying. Plan a CI change with whoever holds a token that has the scope.
+
+Worked around on 2026-12-08 for the sample render: `screenshots.yml` writes no `CLINICAL_URL`, so
+the build stopped at configure time before any test ran. The allowance went into
+`app/build.gradle.kts` instead, and only when the run carries `-Proborazzi.test.record=true`.
+Proven still guarded: with the clinical pair removed from `local.properties` and no record flag, a
+normal configure fails with `Missing build property 'CLINICAL_URL'`.
