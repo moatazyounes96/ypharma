@@ -758,7 +758,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         )
         rule.sourceQuote?.let {
             Spacer(Modifier.height(2.dp))
-            Text("\"" + it + "\"",
+            // The label's own text, shown as an excerpt. No quotation marks: the card cannot
+            // guarantee that a future rule's text is contiguous verbatim, so it does not make a
+            // typographic claim a later writer could break.
+            Text(it,
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
                 else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
         }
