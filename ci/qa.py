@@ -1805,13 +1805,39 @@ def _full_dose_label_directions():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _full_catalogue_notes():
+    """The catalogue's notes about itself must never reach the patient (main, 19:00). Three rows, one
+    per note shape, each opened on the drug details screen with its dosage section expanded. The
+    screenshot is the proof: leaflet text on the section, no self-referential note, and a section that
+    was nothing but a note disappears instead of showing an empty accordion. A row that will not open is
+    a SKIP naming it, never a FAIL: a harness miss must not reach the owner as a broken app."""
+    for q, tag, note in [
+        ('Atoreza', 'f90_note_strength', r'not mentioned in the main leaflet'),
+        ('Concentrated acid solution for haemodialysis', 'f91_note_own', r"not this product.s own leaflet"),
+        ('Paramol Flu', 'f92_note_other', r'comes from the leaflet of another product'),
+    ]:
+        if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+            _hskip(tag, 'could not open %r in the app' % q)
+            continue
+        step(tag + '_closed')
+        tap_scroll(r'^(Dosage & Administration|الجرعة وطريقة الاستعمال)$', wait=2)
+        t = ' | '.join(texts(dump()))
+        for _ in range(3):
+            swipe_up(0.4); time.sleep(1)
+            t += ' | ' + ' | '.join(texts(dump()))
+        step(tag)
+        leaked = bool(re.search(note, t, re.I))
+        _v(tag, not leaked, 'note_on_screen=%s len=%d %s' % (leaked, len(t), t[:180]))
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
     categories, a signed-in pass with Talk, notifications and settings, and offline behaviour."""
     log('=== full159 start ===')
     for name, fn in [('guest', _full_guest), ('search_en', _full_search_en),
-                     ('detail_en', _full_detail_en), ('language', _full_language),
+                     ('detail_en', _full_detail_en), ('catalogue_notes', _full_catalogue_notes),
+                     ('language', _full_language),
                      ('ar_search', _full_ar_search), ('tools', _full_tools),
                      ('categories', _full_categories), ('signed_in', _full_signed_in),
                      ('signin_language', _full_signin_keeps_language),
