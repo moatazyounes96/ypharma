@@ -54,7 +54,7 @@ fun ToolsHubScreen(
 ) {
     val rows = listOf(
         HubRow(YpIcons.Bell,
-            if (arabic) "التنبيهات" else "Notifications",
+            if (arabic) "الإشعارات" else "Notifications",
             if (arabic) "تحديثات وإشعارات" else "Alerts and updates",
             "notifications", showBadge = true),
         HubRow(YpIcons.Interactions,

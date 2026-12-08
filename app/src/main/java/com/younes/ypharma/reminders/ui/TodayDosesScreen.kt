@@ -109,7 +109,7 @@ fun TodayDosesScreen(
         },
         bottomBar = {
             YpBottomNav(
-                activeId = "dose",
+                activeId = "tools",
                 arabic = arabic,
                 onSelect = onSelectTab
             )

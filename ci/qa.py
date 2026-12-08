@@ -1941,6 +1941,42 @@ def _full_nav_ar_labels():
     time.sleep(2)
 
 
+def _tap_bar(label):
+    """Tap a bottom-bar item by its exact label, so the bar is driven the way a thumb drives it."""
+    for x in dump():
+        if x['b'][1] > 1900 and (x['text'] or '').strip().lower() == label.lower():
+            adb('shell', 'input', 'tap', str(x['cx']), str(x['cy']))
+            time.sleep(2)
+            return True
+    log('  [bar tap miss]', label)
+    return False
+
+
+def _full_nav_bar():
+    """The bar after the swap (Moa via main, 01:09): Reminders leaves the bar and Notifications takes
+    its place, the Tools screen still carries the Reminders row, and the new tab opens the real inbox."""
+    _set_language_english()
+    time.sleep(3)
+    top()
+    ns = step('f98_nav_home')
+    bt = [t.strip() for t in texts([x for x in ns if x['b'][1] > 1900])]
+    want = ['Medicines', 'Notifications', 'Talk', 'Tools', 'Settings']
+    have = [w for w in want if any(t.lower() == w.lower() for t in bt)]
+    _v('nav_bar_items', len(have) == 5 and not any(t.lower() == 'reminders' for t in bt),
+       'bar read (%d/5): %s' % (len(have), ' | '.join(bt)[:200]))
+    _tap_bar('Notifications')
+    ns = step('f99_nav_notifications')
+    t = ' | '.join(texts(ns))
+    _v('nav_notifications_tab', bool(re.search(r'^Notifications', t)) and
+       bool(re.search(r'No notifications yet|New update|Delete all|Sign in to see notifications', t)),
+       'inbox held: %s' % t[:300])
+    _tap_bar('Tools')
+    ns = step('f100_nav_tools')
+    tt = ' | '.join(texts(ns))
+    _v('nav_tools_reminders_row', bool(re.search(r'Reminders', tt)) and bool(re.search(r'Your daily doses', tt)),
+       'tools held: %s' % tt[:300])
+
+
 def suite_full159():
     """Guest pass, English and Arabic search, the drug page with the manufacturer card and its
     logo, the bookmark, the leaflet, the quick tools (dose calculator included), the four
@@ -1969,7 +2005,7 @@ def suite_full159():
                      ('availability', _full_availability),
                      ('remind_me', _full_remind_me),
                      ('offline', _full_offline), ('update_offer', _full_update_offer),
-                     ('nav_ar', _full_nav_ar_labels)]:
+                     ('nav_ar', _full_nav_ar_labels), ('nav_bar', _full_nav_bar)]:
         _try(name, fn)
     save_logcat('full159')
     lc = adb('logcat', '-d')

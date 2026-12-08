@@ -129,9 +129,6 @@ fun NotificationsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(if (arabic) "الإشعارات" else "Notifications", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) }
-                },
                 actions = {
                     if (items.isNotEmpty()) {
                         TextButton(onClick = { confirmAll = true }) {

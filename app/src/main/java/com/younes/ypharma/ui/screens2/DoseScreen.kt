@@ -705,7 +705,7 @@ fun DoseScreen(
             Spacer(Modifier.height(YpSpace.S8))
         }
 
-        YpBottomNav(activeId = "dose", arabic = arabic, onSelect = onSelectTab)
+        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
     }
 }
 
