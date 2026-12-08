@@ -10,6 +10,15 @@ create or replace function public.jsonb_bullets(j jsonb) returns text language s
   select nullif(string_agg(case when e->>'type'='heading' then e->>'text' else '• '||(e->>'text') end, E'\n' order by o),'')
   from jsonb_array_elements(case when jsonb_typeof(j)='array' then j else '[]'::jsonb end) with ordinality as t(e,o) $$;
 
+-- 2026-12-08: the deployed view renders claims with this function, not jsonb_bullets. It accepts
+-- arrays of plain strings as well as the heading/text objects jsonb_bullets expects.
+create or replace function public.jsonb_lines(j jsonb) returns text language sql immutable as $$
+  select nullif(string_agg(
+    case when jsonb_typeof(e) = 'string' then '• ' || (e #>> '{}')
+         when jsonb_typeof(e) = 'object' then case when e->>'type'='heading' then e->>'text' else '• '||(e->>'text') end
+         else null end, E'\n' order by o), '')
+  from jsonb_array_elements(case when jsonb_typeof(j)='array' then j else '[]'::jsonb end) with ordinality as t(e,o) $$;
+
 -- compatibility view: same columns the app reads from search_idx today
 create or replace view public.search_idx with (security_invoker=false) as
 select case p.category when 'drug' then 'drugs' when 'cosmetic' then 'cosmetics' when 'biocide' then 'biocides' else p.category end as category, p.seq as row_no, p.id as product_id, p.trade_name_en,
@@ -18,6 +27,12 @@ select case p.category when 'drug' then 'drugs' when 'cosmetic' then 'cosmetics'
 from public.products p;
 
 -- compatibility view: same columns the app reads from packages today (dropped leaflet sections are NULL)
+-- 2026-12-08: this file had drifted from production. The deployed view was read back with
+-- pg_get_viewdef and it carries 62 columns: it joins product_form_route for the standardised form
+-- and route, exposes the registration, marketing, licence, pricing and shelf-life columns, and
+-- renders claims with jsonb_lines. The definition below now matches production column for column.
+-- product_form_route has no DDL anywhere in this repo, so this view cannot be rebuilt from these
+-- files alone.
 create or replace view public.packages with (security_invoker=false) as
 select case p.category when 'drug' then 'drugs' when 'cosmetic' then 'cosmetics' when 'biocide' then 'biocides' else p.category end as category, p.seq as row_no, p.id as product_id, p.trade_name_en,
   p.strength_text_en as name_strength_en, p.strength_text_ar as name_strength_ar,
@@ -39,12 +54,19 @@ select case p.category when 'drug' then 'drugs' when 'cosmetic' then 'cosmetics'
   p.trade_name_ar, p.active_ingredients_en as active_ingredient_en, p.active_ingredients_ar as active_ingredient_ar,
   p.active_ingredients_en as ingredients_summary_en, p.active_ingredients_ar as ingredients_summary_ar,
   null::bigint[] as ingredient_ids,
+  -- standardised form and route: the app reads these, so product_form_route is part of the
+  -- protected surface along with products.active_ingredients_* and products.strength_text_en
+  f.dosage_form_std_en as dosage_form_std, f.dosage_form_std_ar as dosage_form_std_ar,
+  f.route_std_en as route_std, f.route_std_ar as route_std_ar,
+  p.registration_no, p.registration_type, p.marketing_type, p.license_status, p.pricing_status,
+  p.shelf_life_months, p.legacy_storage_shelf_life_en,
   -- 1.0.154: product-page fields that already lived in products but were never exposed here.
   p.atc_group_en as atc_group_en, p.atc_group_ar as atc_group_ar,
   p.composition_text_en as composition_text_en, p.composition_text_ar as composition_text_ar,
   p.description_en as product_description_en, p.description_ar as product_description_ar,
-  jsonb_bullets(p.claims_en) as claims_en, jsonb_bullets(p.claims_ar) as claims_ar
-from public.products p;
+  jsonb_lines(p.claims_en) as claims_en, jsonb_lines(p.claims_ar) as claims_ar
+from public.products p
+left join public.product_form_route f on f.product_id = p.seq;
 
 -- access: no direct table access for anon; the compatibility views and the RPC are the public surface
 alter table public.products enable row level security;
