@@ -2111,6 +2111,101 @@ def _full_dose_card_arabic():
         _set_language_english()
 
 
+def _dose_pick_by_strength(term, strength_re):
+    """Search the calculator, then tap the row that states the strength we want.
+
+    Several products share a trade name (three different Ibuprofen strengths), so the name alone
+    cannot pick one: the row has to state the strength, and the strength is what the range gate is
+    about. Returns the dump after the tap, or None when no row states it.
+    """
+    ns = _pick_in_list(term, re.compile(term, re.I))
+    if ns is None:
+        return None
+    # The list may still be open if the name matched more than one row.
+    rows = [x for x in ns if re.search(strength_re, x.get('text') or '', re.I)]
+    if not rows:
+        # A single exact hit opens the card directly; accept it when the card states the strength.
+        t = ' | '.join(texts(ns))
+        return ns if re.search(strength_re, t, re.I) else None
+    tapxy(rows[0]['cx'], rows[0]['cy'], wait=4)
+    return dump()
+
+
+def _full_dose_range_gate():
+    """A range rule must reach the screen at every strength inside its own range.
+
+    Rule 184 is paracetamol 500 to 1000 mg with unit strength 500, so a 1 g tablet used to resolve
+    nothing. Rule 189 is ibuprofen 200 to 400 mg with unit strength 400: 200 mg was the same hole
+    and 600 mg must still not match. Rules 295/297 are empagliflozin 10 to 25 mg with unit strength
+    10, so Jardiance 25 mg is the third.
+    """
+    _ensure_english()
+    if not _open_tool_named(r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات'):
+        for k in ('dose_range_1g', 'dose_range_200mg', 'dose_range_600mg_refused', 'dose_range_25mg'):
+            _hskip(k, 'the Dose calculator tool did not open')
+        return
+
+    def dose_numbers(ns):
+        return re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', ' | '.join(texts(ns)), re.I)
+
+    ns = _dose_pick_by_strength('Paracetamol tablets B.P', r'1000\s*mg|1\s*g\b')
+    if ns is None:
+        _hskip('dose_range_1g', 'no 1 g paracetamol tablet could be opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f90_dose_range_1g') if ns is None else ns
+        n = dose_numbers(ns)
+        _v('dose_range_1g', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
+        tap(r'^(Change|تغيير)$', wait=3)
+
+    ns = _dose_pick_by_strength('Ibuprofen', r'200\s*mg')
+    if ns is None:
+        _hskip('dose_range_200mg', 'no 200 mg ibuprofen could be opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f91_dose_range_200mg') if ns is None else ns
+        n = dose_numbers(ns)
+        _v('dose_range_200mg', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
+        tap(r'^(Change|تغيير)$', wait=3)
+
+    ns = _dose_pick_by_strength('Ibuprofen', r'600\s*mg')
+    if ns is None:
+        _hskip('dose_range_600mg_refused', 'no 600 mg ibuprofen could be opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f92_dose_range_600mg') if ns is None else ns
+        n = dose_numbers(ns)
+        _v('dose_range_600mg_refused', len(n) == 0, 'numbers=%d %s' % (len(n), n[:3]))
+        tap(r'^(Change|تغيير)$', wait=3)
+
+    ns = _dose_pick_by_strength('Jardiance', r'25\s*mg')
+    if ns is None:
+        _hskip('dose_range_25mg', 'no 25 mg Jardiance could be opened in the calculator search')
+    else:
+        ns = _dose_type_weight_only('70')
+        ns = step('f93_dose_range_25mg') if ns is None else ns
+        n = dose_numbers(ns)
+        _v('dose_range_25mg', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
+
+
+def suite_rangegate():
+    """Only the range-gate legs, for a quick answer on the strength gate."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    _try('range_gate', _full_dose_range_gate)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY rangegate', json.dumps(FULL, sort_keys=True))
+
+
 def suite_frames():
     """The frame set for one report: the slider, the dose card and its prompts, the catalogue note
     strip. Dispatched with suite=frames."""
@@ -2177,6 +2272,8 @@ _atexit_dosefix.register(_dosefix_main)
 def _frames_main():
     if SUITE in ('frames',):
         guard(suite_frames, 'frames')
+    if SUITE in ('rangegate',):
+        guard(suite_rangegate, 'rangegate')
 
 import atexit as _atexit_frames
 _atexit_frames.register(_frames_main)
