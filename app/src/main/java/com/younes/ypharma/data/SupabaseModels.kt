@@ -71,6 +71,36 @@ data class DetailSectionItem(
  * Primary Key: (category, row_no)
  */
 @Serializable
+/**
+ * Removes the catalogue's own notes about itself from a package section before it is shown.
+ *
+ * Three exact shapes only, because genuine leaflet sentences also start with "Notice:":
+ *   1. "This strength was not mentioned in the main leaflet for this medicine in the EDA leaflets."
+ *   2. "It is not this product's own leaflet."
+ *   3. "Notice: this text comes from the leaflet of another product with the same active substance, X."
+ *      The live rows also say "same active ingredient", and name the product and its company, so both
+ *      words are accepted; the rest of the sentence must still be exact.
+ * The third names a different product, so the product name is matched loosely but the sentence
+ * itself must be exact. A section that is nothing but a note becomes null, and the section drops.
+ */
+internal fun stripCatalogueNotes(text: String?): String? {
+    if (text.isNullOrBlank()) return text
+    var t = text
+    t = t.replace(
+        Regex("""[ \t]*This strength was not mentioned in the main leaflet for this medicine in the EDA leaflets\.?""", RegexOption.IGNORE_CASE),
+        ""
+    )
+    t = t.replace(
+        Regex("""[ \t]*It is not this product['\u2019]s own leaflet\.?""", RegexOption.IGNORE_CASE),
+        ""
+    )
+    t = t.replace(
+        Regex("""[ \t]*Notice:\s*this text comes from the leaflet of another product with the same active (?:substance|ingredient),?[^.\n]{0,160}\.""", RegexOption.IGNORE_CASE),
+        ""
+    )
+    return t.trim().ifBlank { null }
+}
+
 data class PackageDetail(
     @SerialName("category") val category: String,
     @SerialName("row_no") val rowNo: Long,
@@ -242,8 +272,13 @@ data class PackageDetail(
             val leaflet = key in leafletKeys
             val en = if (leaflet) LeafletText.normalize(enVal) else enVal?.trim()
             val ar = if (leaflet) LeafletText.localizeArabic(LeafletText.normalize(arVal)) else arVal?.trim()
-            if (!en.isNullOrBlank() || !ar.isNullOrBlank()) {
-                list.add(DetailSectionItem(key, enLabel, arLabel, en, ar))
+            // The catalogue appends notes about itself to some rows' own text. They are not leaflet
+            // prose and a patient must never read one, so they are dropped here, at display time,
+            // for every screen that renders sections. The stored catalogue text is untouched.
+            val enClean = stripCatalogueNotes(en)
+            val arClean = stripCatalogueNotes(ar)
+            if (!enClean.isNullOrBlank() || !arClean.isNullOrBlank()) {
+                list.add(DetailSectionItem(key, enLabel, arLabel, enClean, arClean))
             }
         }
 
