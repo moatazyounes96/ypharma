@@ -82,7 +82,9 @@ data class DoseRule(
     fun matches(ageMonths: Double?, weightKg: Double?): Boolean {
         if (ageMonths != null) {
             ageMinMonths?.let { if (ageMonths < it) return false }
-            ageMaxMonths?.let { if (ageMonths > it) return false }
+            // Half-open, like the weight band below and like the docstring above: a band ends
+            // before its maximum, so two bands that touch at a boundary never both match.
+            ageMaxMonths?.let { if (ageMonths >= it) return false }
         }
         if (weightKg != null) {
             weightMinKg?.let { if (weightKg < it) return false }
