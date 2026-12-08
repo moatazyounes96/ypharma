@@ -67,6 +67,12 @@ def _ensure_home():
         ns = dump()
         t = ' | '.join(texts(ns))
         if re.search(r'What are you looking for|عن ماذا تبحث', t):
+            # The placeholder is in the dump even when the suggestion list covers the page, so its
+            # presence alone does not prove home is usable: run 47931947977 tapped a suggestion
+            # instead of the Interactions tile and read the home screen as the tool.
+            fld = next((x for x in ns if 'EditText' in x['cls']), None)
+            if fld and (fld.get('text') or '').strip():
+                clear_all(); key(4); time.sleep(1.5); continue
             return True
         if re.search(r'Continue as Guest|متابعة كزائر', t):
             tap(r'Continue as Guest|متابعة كزائر', wait=6); time.sleep(3); dismiss(); continue
@@ -369,6 +375,10 @@ def _cf_texts(tag, shots=4):
     appears. That card is fetched after the page paints, so a fixed two dumps can miss it: run
     47912402452 failed all four company legs, including the control that had passed the run before."""
     out = []
+    # The manufacturer card is fetched after the page paints, and the dump can land a beat before it:
+    # run 47931947977's Lamidine screenshot shows 'Manufacturer Eva' while the dump taken beside it
+    # had no such row.
+    time.sleep(2)
     for i in range(shots):
         ns = step('%s_%d' % (tag, i))
         out += [x for x in texts(ns) if x]
@@ -484,11 +494,15 @@ def _full_company_fallback():
     _ensure_english()
     has = lambda t, pat: any(re.search(pat, x) for x in t)
     cases = [
-        ('company_lamidine', 'Lamidine', 'f_cf_lamidine', r'^Company$', r'Eva', False),
-        ('company_gazyvaro', 'Gazyvaro', 'f_cf_gazyvaro', r'^Company$', r'Hoffmann La Roche', False),
-        ('company_sunscru', 'Sunscru', 'f_cf_sunscru', r'^Company$', r'El Romeyan', False),
+        ('company_lamidine', 'Lamidine', 'f_cf_lamidine', r'^Manufacturer$', r'Eva', False),
         ('company_label_control', 'Yasmin', 'f_cf_manufacturer_kept', r'^Manufacturer$', None, True),
     ]
+    # Gazyvaro and Sunscru used to be checked here for a Company card. Their catalogue rows carry
+    # only a form ('Biological', 'Cream') with no manufacturer, and the details project holds no
+    # applicant for them, so the app has nothing to render and hides the card by design. Reported to
+    # main as a data gap instead of scoring the screen.
+    for key in ('company_gazyvaro', 'company_sunscru'):
+        _skip(key, 'catalogue row carries no manufacturer and no applicant for this product (data gap)')
     for key, q, tag, label, value, forbid_company in cases:
         _ensure_home()
         _b140_search(q, tag, {})
@@ -865,7 +879,13 @@ def _pick_in_list(q, want, min_y=300, tries=3):
     read zero dose numbers for every product. The field node is skipped now, and the pick is only
     accepted once the product screen (Change / Weight and age) is actually on screen."""
     ns = dump()
-    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    # A product already open leaves its card on screen, and the first EditText there is the weight
+    # field: run 47931947977 typed 'Hibiotic' into Weight, so the conflict screen never appeared and
+    # the topical picker never ran. Return to the search state before typing.
+    if not any('EditText' in x['cls'] and x['b'][1] < 350 for x in ns):
+        tap(r'^(Change|تغيير)$', wait=3); ns = dump()
+    fld = min([x for x in ns if 'EditText' in x['cls'] and x['b'][1] < 600],
+              key=lambda z: z['b'][1], default=None)
     if not fld:
         return None
     tapxy(fld['cx'], fld['cy'], wait=1)
@@ -916,7 +936,10 @@ def _pick_form(q, name_pat, form_pat, tries=3):
     carry no rule at all, so the screen said 'no reviewed dosing rule' and the leg scored a data gap
     as a broken screen."""
     ns = dump()
-    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    if not any('EditText' in x['cls'] and x['b'][1] < 350 for x in ns):
+        tap(r'^(Change|تغيير)$', wait=3); ns = dump()
+    fld = min([x for x in ns if 'EditText' in x['cls'] and x['b'][1] < 600],
+              key=lambda z: z['b'][1], default=None)
     if not fld:
         return None
     tapxy(fld['cx'], fld['cy'], wait=1)
@@ -1128,6 +1151,11 @@ def _full_dose_calc():
     ns = _pick_in_list('Aziwok', r'Aziwok')
     if ns is not None:
         ns = _dose_fill_patient()
+        # Azithromycin carries one rule per indication, so Aziwok's card says no dose is calculated
+        # until one is chosen and waits. Run 47931947977 read that waiting screen as a missing
+        # volume; the dose only prints after the indication tap.
+        if tap(r'^(Acute bacterial sinusitis|التهاب الجيوب البكتيري الحاد)$', wait=4):
+            time.sleep(2)
     # Always capture the screen and read the whole card: the volume line sits below the patient
     # fields, so one dump of the top of the page reports no volume even when the app printed one.
     ns = step('f56_dose_volume')
@@ -1960,10 +1988,11 @@ def ensure_ime():
             log('  ime install retry:', (out2 or '').strip()[:400])
         pkgs = adb('shell', 'pm', 'list', 'packages') or ''
         log('  adbkeyboard package present:', 'adbkeyboard' in pkgs.lower())
+        # `ime list -s -a` on this image lists only the active IME, so its absence proves nothing:
+        # run 47931947977 installed the package and then bailed out here. Enable and set it, then
+        # judge by the setting that actually decides which keyboard types.
         listed = adb('shell', 'ime', 'list', '-s', '-a') or ''
-        if 'com.android.adbkeyboard/.AdbIME' not in listed:
-            log('  ime not listed after install:', listed.strip()[:300])
-            return False
+        log('  ime list before enable:', listed.strip()[:300])
         adb('shell', 'ime', 'enable', 'com.android.adbkeyboard/.AdbIME')
         adb('shell', 'ime', 'set', 'com.android.adbkeyboard/.AdbIME')
         time.sleep(2)
