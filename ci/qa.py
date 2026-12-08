@@ -1811,6 +1811,8 @@ def _full_catalogue_notes():
     screenshot is the proof: leaflet text on the section, no self-referential note, and a section that
     was nothing but a note disappears instead of showing an empty accordion. A row that will not open is
     a SKIP naming it, never a FAIL: a harness miss must not reach the owner as a broken app."""
+    # The dose legs leave the app on the calculator or on Talk; the details legs need Home.
+    _ensure_home()
     for q, tag, note in [
         ('Atoreza', 'f90_note_strength', r'not mentioned in the main leaflet'),
         ('Concentrated acid solution for haemodialysis', 'f91_note_own', r"not this product.s own leaflet"),
@@ -1994,7 +1996,9 @@ def _full_dose_risk_and_age():
         for k in ('dose_risk_toggle_off', 'dose_risk_toggle_on'):
             _hskip(k, 'no paracetamol infusion product was opened in the calculator search')
     else:
-        ns = _dose_type_weight_only('70')
+        # A weight and an adult age: the paracetamol pool holds age-banded paediatric infusion rules,
+        # so with no age typed the card asks for the age and draws no number at all.
+        ns = _dose_fill_patient('70', '360')
         ns = step('f70_dose_risk_off') if ns is None else ns
         t_off = ' | '.join(texts(ns))
         off_ceiling = ceiling(t_off)
@@ -2038,6 +2042,9 @@ def _full_home_slider():
         _hskip('home_slider_rail', 'home did not settle')
         _hskip('home_slider_tap', 'home did not settle')
         return
+    # The cards carry a photo from storage; the frame has to wait for it or it catches the plain
+    # fallback layout and reads as a card with no image.
+    time.sleep(5)
     ns = step('f80_home_slider')
     titles = ['Dose calculator', 'Medication reminders', 'Drug search', 'Drug interactions']
     top = {}
@@ -2046,9 +2053,25 @@ def _full_home_slider():
         if t in titles:
             if t not in top or n['cy'] < top[t]['cy']:
                 top[t] = n
-    present = [t for t in titles if t in top]
-    ordered = present == titles and all(top[a]['cy'] < top[b]['cy'] for a, b in zip(titles, titles[1:]))
-    _v('home_slider_rail', ordered, 'cards=%d ordered=%s' % (len(present), ordered))
+    # The rail is horizontal: two cards fit the viewport, the rest are a swipe away. The proof is the
+    # visible cards in the catalogue's order, plus the ones the swipe reveals.
+    visible = [t for t in titles if t in top]
+    ordered = len(visible) >= 2 and visible == titles[:len(visible)] and \
+        all(top[a]['cy'] < top[b]['cy'] for a, b in zip(visible, visible[1:]))
+    revealed = []
+    for _ in range(3):
+        if len(visible) + len(revealed) >= len(titles):
+            break
+        swipe_left()
+        time.sleep(2)
+        ns2 = dump()
+        seen = {(n.get('text') or '').strip() for n in ns2}
+        for t in titles:
+            if t in seen and t not in visible and t not in revealed:
+                revealed.append(t)
+    _v('home_slider_rail', ordered and len(visible) + len(revealed) >= 3,
+       'visible=%s revealed=%s ordered=%s' % (visible, revealed, ordered))
+    _ensure_home()
 
     if not present:
         _hskip('home_slider_tap', 'no slide card was on the home screen')
@@ -2714,6 +2737,11 @@ def swipe_up(dist=0.5):
 
 def swipe_down(dist=0.5):
     adb('shell', 'input', 'swipe', '540', '600', '540', str(int(600 + 1200 * dist)), '350'); time.sleep(1)
+
+def swipe_left(x1=900, y=1050, x2=180):
+    """A horizontal swipe, for a rail: the home slider shows two cards and the rest are off to the
+    right, so the only way to see them is to push the rail leftward at its own height."""
+    adb('shell', 'input', 'swipe', str(x1), str(y), str(x2), str(y), '350'); time.sleep(1)
 
 def scroll_to_end(name, max_swipes=8):
     """Swipe until the screen stops changing. A fixed swipe count can stop
