@@ -265,7 +265,7 @@ private fun HomeSlideCard(
             .width(width)
             .height(152.dp)
             .clip(shape)
-            .then(if (onImage) Modifier.background(YpColor.SurfaceSubtle) else Modifier.ypCardBackground(theme))
+            .background(if (onImage) YpColor.SurfaceSubtle else YpColor.Surface)
             .then(
                 if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, shape)
                 else Modifier
