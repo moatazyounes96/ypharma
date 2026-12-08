@@ -46,7 +46,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2600dp-port-mdpi-keyshidden-nonav")
-class SourceExcerptShotTest {
+class SourceExcerptScreenShotTest {
     @get:Rule val rule = createComposeRule()
 
     private fun blocks(): List<String> {
