@@ -41,7 +41,7 @@ NO_VOLUME_FORM = re.compile(
     r'patch|implant|powder for (?:injection|infusion)|dry powder for injection|ointment|cream|gel\b|'
     r'shampoo|lotion|nail|eye drop|ear drop|nasal spray|pessary|lozenge|pastille',
     re.I)
-LIQUID_FORM = re.compile(r'susp|syrup|solut|drop|reconstitut|elixir|emulsion|infusion', re.I)
+LIQUID_FORM = re.compile(r'susp|syr\b|syrup|solut|drop|reconstitut|elixir|emulsion|infusion', re.I)
 TWO_PRESENTATIONS = re.compile(
     r'tablet.*(?:susp|syrup|solut|infusion|injection)|(?:susp|syrup|solut|infusion|injection).*tablet|'
     r'capsule.*(?:susp|solut|infusion|injection)|(?:susp|solut|infusion|injection).*capsule',
@@ -90,17 +90,30 @@ def check_row(product: dict, concentration, rule_key: str | None = None) -> str:
     if concentration is None:
         return 'ok'
     form = ' '.join(filter(None, [product.get('dosage_form_en'), product.get('dosage_form_short_en')]))
-    if TWO_PRESENTATIONS.search(form):
-        raise Refused(f"form names two presentations ({form.strip()}); a concentration cannot be "
-                      f"attributed to one of them")
-    if NO_VOLUME_FORM.search(form) and not LIQUID_FORM.search(form):
+    # Catalogue form text carries editorial asides in brackets ("printed 'Tablets'; appearance
+    # describes an oral suspension") and those asides are not a second presentation.
+    primary = re.sub(r'\([^)]*\)', ' ', form)
+    two_presentations = bool(TWO_PRESENTATIONS.search(primary))
+    if NO_VOLUME_FORM.search(primary) and not LIQUID_FORM.search(primary):
         raise Refused(f"form cannot hold a volume ({form.strip()}); it must carry no mg/mL")
     candidates = stated_per_ml_candidates(product.get('strength_text_en'), product.get('composition_text_en'))
+    if two_presentations:
+        # the row covers two presentations; the figure is attributable only when the row's own
+        # strength states it, which means it belongs to the presentation that holds a volume
+        if any(abs(float(concentration) - c) <= 0.02 * max(1.0, c) for c in candidates):
+            return 'ok'
+        return 'ambiguous'
+    strength = product.get('strength_text_en') or ''
+    comp_text = product.get('composition_text_en') or ''
+    multi_component = (strength.count('+') >= 1 and len(re.findall(r'\d+(?:\.\d+)?\s*(?:mg|g)\b', strength)) >= 2) \
+        or bool(re.search(r'clavulan|sulphamethoxazole|sulfamethoxazole|trimethoprim|neomycin|polymyxin|gentamicin|diloxanide', comp_text, re.I))
     if not candidates:
         return 'unverified'
     if any(abs(float(concentration) - c) <= 0.02 * max(1.0, c) for c in candidates):
         return 'ok'
     if len(candidates) > 1:
+        return 'ambiguous'
+    if multi_component:
         return 'ambiguous'
     if rule_key and '_' in rule_key:
         # a combination rule doses in one component (amoxicillin of amoxicillin-clavulanate,
