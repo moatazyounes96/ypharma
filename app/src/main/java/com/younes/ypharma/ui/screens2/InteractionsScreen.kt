@@ -29,6 +29,7 @@ import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.InteractionPair
 import com.younes.ypharma.data.InteractionsLookup
+import com.younes.ypharma.data.LabelInteraction
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.ui.components.*
@@ -68,6 +69,9 @@ fun InteractionsScreen(
         )
     }
     var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
+    // The product's own leaflet text, read separately from the pair dataset: a product can be in
+    // the pair dataset and still carry label sentences the pair record does not quote.
+    var labelStates by remember { mutableStateOf<Map<Long, LabelInteraction>>(emptyMap()) }
 
     val focus = LocalFocusManager.current
     val view = LocalView.current
@@ -99,6 +103,9 @@ fun InteractionsScreen(
         selected.forEach { (id, _) ->
             if (!states.containsKey(id)) {
                 states = states + (id to ClinicalReference.productInteractions(id))
+            }
+            if (!labelStates.containsKey(id)) {
+                labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic))
             }
         }
     }
@@ -198,6 +205,7 @@ fun InteractionsScreen(
                             modifier = Modifier.clickable {
                                 selected = selected.filterNot { it.first == id }
                                 states = states - id
+                                labelStates = labelStates - id
                             })
                     }
                     Spacer(Modifier.height(YpSpace.S8))
@@ -250,6 +258,42 @@ fun InteractionsScreen(
                                 else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
                             )
                         }
+                    }
+                    Spacer(Modifier.height(YpSpace.S8))
+                    when (val li = labelStates[id]) {
+                        null -> Unit
+
+                        is LabelInteraction.Text -> {
+                            Text(
+                                if (arabic) "نص النشرة الرسمية" else "Official leaflet text",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
+                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(li.text,
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 13.sp)
+                                else YpType.Body.copy(fontSize = 13.sp))
+                        }
+
+                        is LabelInteraction.NoSection -> Text(
+                            if (arabic) "نشرة هذا المستحضر في قاعدة البيانات لا تحتوي على قسم للتداخلات. هذا نقص في البيانات، وليس تأكيدًا لعدم وجود تداخل."
+                            else "This product's leaflet in the dataset has no interactions section. That is a gap in the data, not a confirmation that no interaction exists.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                        )
+
+                        is LabelInteraction.NotCovered -> Text(
+                            if (arabic) "هذا المستحضر غير مشمول في بيانات النشرات، فلا توجد معلومات تداخلات له."
+                            else "This product is not in the leaflet dataset, so no interaction information exists for it.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                        )
+
+                        is LabelInteraction.Failed -> Text(
+                            if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
+                        )
                     }
                 }
             }

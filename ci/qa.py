@@ -1414,8 +1414,12 @@ def _full_dose_no_volume_without_concentration():
     mg = bool(re.search(r'\d+(\.\d+)?\s*mg', t))
     vol = bool(re.search(r'\d+(\.\d+)?\s*mL', t))
     zero = bool(re.search(r'\b0(\.0+)?\s*mL', t))
+    # The assertion is unchanged; this only names the text that matched, so a fail is readable
+    # without a second run: run 72's verdict was truncated at 240 characters and the mL that
+    # tripped it was not visible anywhere in the report.
+    hits = re.findall(r'.{0,40}\d+(?:\.\d+)?\s*mL.{0,40}', t)[:3]
     _v('dose_no_volume_without_concentration', mg and not vol and not zero,
-       'mg=%s volume=%s zero=%s %s' % (mg, vol, zero, t[:240]))
+       'mg=%s volume=%s zero=%s hits=%r %s' % (mg, vol, zero, hits, t[:240]))
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
@@ -1587,6 +1591,41 @@ def _tiles_main():
 
 import atexit as _atexit_tiles
 _atexit_tiles.register(_tiles_main)
+
+def suite_dosefix():
+    """Only the dose and interactions legs, after the same sign-in the full sweep does first.
+
+    Dispatch with suite=dosefix to read one leg's own text without waiting behind a 90-minute
+    sweep. It changes nothing about what the full sweep runs."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    for name, fn in [('signed_in', _full_signed_in),
+                     ('dose_calc', _full_dose_calc), ('dose_mismatch', _full_dose_mismatch),
+                     ('dose_forms', _full_dose_forms),
+                     ('dose_approval_ar', _full_dose_approval_ar),
+                     ('dose_source_kind', _full_dose_source_kind),
+                     ('dose_no_volume', _full_dose_no_volume_without_concentration),
+                     ('interactions', _full_interactions),
+                     ('interactions_v2', _full_interactions_v2)]:
+        _try(name, fn)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL, 'login_screen_after_failure': LOGIN_ERR}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY dosefix', json.dumps(FULL, sort_keys=True))
+
+def _dosefix_main():
+    if SUITE in ('dosefix',):
+        guard(suite_dosefix, 'dosefix')
+
+import atexit as _atexit_dosefix
+_atexit_dosefix.register(_dosefix_main)
 
 def _full159_main():
     if SUITE in ('full159',):
