@@ -134,10 +134,10 @@ cef = [r for r in RULES if r['ingredient_key'] == 'ceftriaxone']
 check('ceftriaxone refuses a 0-month-old', not [r for r in cef if matches(r, 0, 3.5)],
       'lowest age floor: ' + str(min(float(r['age_min_months']) for r in cef)) + ' months')
 
-# 7. adult paracetamol never exceeds 3 g per day
+# 7. adult paracetamol never exceeds 4 g per day (the Egyptian ceiling set 2026-12-08)
 para_adult = [r for r in RULES if r['ingredient_key'] == 'paracetamol' and r['population'] == 'adult']
 tot = max(daily(r, 70.0) or 0 for r in para_adult)
-check('adult paracetamol daily total never exceeds 3000 mg', tot <= 3000.0, f'computed {tot:.0f} mg')
+check('adult paracetamol daily total never exceeds 4000 mg', tot <= 4000.0, f'computed {tot:.0f} mg')
 
 # 8. every per_day rule: per-dose x doses per day equals the daily amount (before caps)
 bad8 = []
