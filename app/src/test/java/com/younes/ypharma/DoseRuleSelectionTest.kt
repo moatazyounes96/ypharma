@@ -26,7 +26,8 @@ class DoseRuleSelectionTest {
         ageMax: Double? = null,
         weightMin: Double? = null,
         weightMax: Double? = null,
-        fixedMg: Double = 500.0
+        fixedMg: Double = 500.0,
+        fixedHigh: Double? = null
     ) = DoseRule(
         id = id,
         ingredientKey = "probe",
@@ -55,7 +56,7 @@ class DoseRuleSelectionTest {
         mgPerKgLow = null,
         mgPerKgHigh = null,
         fixedMgLow = fixedMg,
-        fixedMgHigh = fixedMg,
+        fixedMgHigh = fixedHigh ?: fixedMg,
         intervalHours = null,
         maxDosesPerDay = null,
         maxSingleMg = null,
@@ -209,6 +210,58 @@ class DoseRuleSelectionTest {
         )
         assertTrue("a typed age picks the child rule", child.matchesKnownPatient(48.0, 30.0))
         assertTrue("a typed age excludes the adult rule", !adult.matchesKnownPatient(48.0, 30.0))
+    }
+
+    /**
+     * Rule 184 is paracetamol 500 to 1000 mg with unit strength 500. A 1 g tablet is dosed by
+     * exactly those numbers and matched nothing, because the gate demanded the rule's single unit
+     * strength. Anything above the top of the range must still not match.
+     */
+    @Test
+    fun aRangeRuleAcceptsTheTopOfItsOwnRange() {
+        val paracetamol = rule(184, 500.0, fixedMg = 500.0, fixedHigh = 1000.0)
+        assertTrue("1 g must match the 500 to 1000 mg rule", paracetamol.strengthFits(1000.0))
+        assertTrue("500 mg still matches", paracetamol.strengthFits(500.0))
+        assertTrue("2 g is above the range", !paracetamol.strengthFits(2000.0))
+    }
+
+    /** Rule 189 is ibuprofen 200 to 400 mg with unit strength 400: a 200 mg tablet was the same hole. */
+    @Test
+    fun aRangeRuleAcceptsTheBottomOfItsOwnRange() {
+        val ibuprofen = rule(189, 400.0, fixedMg = 200.0, fixedHigh = 400.0)
+        assertTrue("200 mg must match the 200 to 400 mg rule", ibuprofen.strengthFits(200.0))
+        assertTrue("600 mg is above the range", !ibuprofen.strengthFits(600.0))
+        assertTrue("800 mg is above the range", !ibuprofen.strengthFits(800.0))
+    }
+
+    /** Rules 295 and 297 are empagliflozin 10 to 25 mg with unit strength 10. */
+    @Test
+    fun aRangeRuleAcceptsTheTwentyFiveMilligramTablet() {
+        val empagliflozin = rule(295, 10.0, fixedMg = 10.0, fixedHigh = 25.0)
+        assertTrue("25 mg must match the 10 to 25 mg rule", empagliflozin.strengthFits(25.0))
+        assertTrue("10 mg still matches", empagliflozin.strengthFits(10.0))
+    }
+
+    /** A rule written for one strength keeps demanding that strength, which is today's behaviour. */
+    @Test
+    fun anExactRuleStillNeedsItsOwnStrength() {
+        val exact = rule(300, 500.0, fixedMg = 500.0)
+        assertTrue(exact.strengthFits(500.0))
+        assertTrue("250 mg is a different tablet", !exact.strengthFits(250.0))
+        assertTrue("1 g is a different tablet", !exact.strengthFits(1000.0))
+    }
+
+    /** The range rule has to reach the screen, not only the predicate. */
+    @Test
+    fun aOneGramTabletResolvesTheRangeRule() {
+        val picked = ClinicalReference.selectRules(
+            listOf(rule(184, 500.0, fixedMg = 500.0, fixedHigh = 1000.0)),
+            formClass = "solid",
+            unitStrength = 1000.0,
+            ratio = null
+        )
+        assertEquals(1, picked.size)
+        assertEquals(184L, picked.first().id)
     }
 
     /** With no patient supplied the old lowest-id behaviour is unchanged. */
