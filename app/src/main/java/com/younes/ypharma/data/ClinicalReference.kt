@@ -381,15 +381,7 @@ object ClinicalReference {
             val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
             val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
-            val rules = allRules
-                .filter { r -> formAllowed(r.formFilter, formClass) }
-                .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
-                .filter { r ->
-                    // A tablet or capsule rule only applies when the unit strength is the one the
-                    // label's numbers assume; otherwise 480 mg would be dosed from a 500 mg tablet.
-                    r.unitStrengthMg == null || formClass != "solid" ||
-                        (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
-                }
+            val rules = selectRules(allRules, formClass, unitStrength, ratio)
             if (rules.isEmpty()) {
                 // A rule exists for this ingredient and this form, but none for this product's
                 // strength: 600 mg tablets must not be dosed from a 400 mg tablet rule.
@@ -424,6 +416,37 @@ object ClinicalReference {
      * value is recorded in [unknownFormFilters] and logged so a missing mapping leaves a trace
      * instead of disappearing.
      */
+    /**
+     * The resolution order in one place, so a test can pin it instead of describing it.
+     *
+     * Form, then strength ratio, then unit strength. A rule that states this product's unit
+     * strength outranks a rule that states none, whatever the ids are, because a null strength
+     * matches every pack; lowest id decides only between rules of the same specificity.
+     *
+     * Age and weight are deliberately not applied here. They are tested at render against whichever
+     * rule won, which is why a child rule can be unreachable when the winner's band excludes the
+     * patient - that is the age-aware change still to be made, and it is not part of this function.
+     */
+    internal fun selectRules(
+        allRules: List<DoseRule>,
+        formClass: String,
+        unitStrength: Double?,
+        ratio: String?
+    ): List<DoseRule> = allRules
+        .filter { r -> formAllowed(r.formFilter, formClass) }
+        .filter { r -> r.strengthRatio == null || ratio == null || r.strengthRatio == ratio }
+        .filter { r ->
+            // A tablet or capsule rule only applies when the unit strength is the one the label's
+            // numbers assume; otherwise 480 mg would be dosed from a 500 mg tablet.
+            r.unitStrengthMg == null || formClass != "solid" ||
+                (unitStrength != null && Math.abs(unitStrength - r.unitStrengthMg) <= 1.0)
+        }
+        .sortedWith(
+            compareBy<DoseRule> {
+                if (formClass == "solid" && unitStrength != null && it.unitStrengthMg != null) 0 else 1
+            }.thenBy { it.id }
+        )
+
     private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
         "oral_solid" -> formClass == "solid"

@@ -8,7 +8,11 @@ reads produces the required behaviour. Failures print the rule rows involved.
 import json, os, sys, urllib.request
 
 TOK = os.environ.get('SUPABASE_ACCESS_TOKEN') or open('/tmp/sb_pat').read().strip()
-REF = 'xxqtzwfiegbyzxysgnna'
+# The app reads the clinical project (CLINICAL_URL, ref vrbpheasgvcfutedohlo), not the catalogue
+# project xxqtzwfiegbyzxysgnna. These checks exist to mirror what the app does with the same data,
+# so they must query the same project the app queries; the catalogue copy of dose_product_map has
+# drifted and would give a false pass. Override with CLINICAL_REF only if the project moves.
+REF = os.environ.get('CLINICAL_REF', 'vrbpheasgvcfutedohlo')
 
 
 def q(sql):

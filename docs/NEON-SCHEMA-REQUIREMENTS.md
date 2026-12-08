@@ -1,0 +1,63 @@
+# Neon schema requirements carried from the December 2026 repairs
+
+One place for schema gaps that each cost a repair or a wrong screen. Every item here is a
+structural gap, not a data mistake, and each names the case that produced it.
+
+## 1. The resolved rule id on the product map
+
+`dose_product_map` carries `rule_key` and no rule id, so nothing downstream can say which rule the
+app actually used for a product. Every check that wants to compare behaviour has to join on the key
+and then reason about *all* rules sharing it, which cannot tell an oral rule from an injection rule
+under the same key, or a 40 mg rule from a null-strength one.
+
+Produced by: acceptance check 4, which reports a pass or fail it cannot actually distinguish; and
+by the rule-precedence work on 75438 and 82624.
+
+Requirement: `dose_product_map.resolved_rule_id bigint references dose_rule(id)`, written whenever
+the map is rebuilt, so a check can assert on the rule the app resolved.
+
+## 2. Per-ingredient strength
+
+A combination product stores one strength string and one unit strength, so the second ingredient's
+figure is either lost or mistaken for the first. Two bicarbonate sachets carry 1100 and 1680 in the
+strength column, which are the bicarbonate figures, not the active the rule is written for.
+
+Produced by: the omeprazole/bicarbonate sachet rows; the amoxicillin/clavulanate ratio column is the
+same problem solved once, for one pair only.
+
+Requirement: a child table, one row per ingredient: `product_ingredient(product_id, ingredient_key,
+strength_mg, strength_unit, salt_form, row_no)`. The single strength column on `products` then
+becomes display text rather than the matching key.
+
+## 3. A per-product surrogate key
+
+`products.id` is a brand-family key, not a product key: 83,403 rows share 78,064 ids. Id 3859 alone
+holds a cream, a 200 mg tablet and a 200 mg/5 mL row stored as Cream; id 1458 holds one pack but its
+row number and its id are the same number, which is coincidence rather than a rule.
+
+Produced by: every id-keyed write in the December batches, which is why they are proven by
+whole-table counts instead of by returned row counts.
+
+Requirement: an immutable surrogate per row (`products.product_uid`), with `id` kept only as the
+brand-family grouping. Every write, every map row and every check keys on the surrogate.
+
+## 4. One copy of the clinical map
+
+Both the catalogue project (`xxqtzwfiegbyzxysgnna`) and the clinical project
+(`vrbpheasgvcfutedohlo`) hold a `dose_product_map` and a `dose_product_public` with 4,883 rows, and
+they disagree: product 71499 is `ingredient_count` 12 / `is_combo` true in the catalogue copy and 1
+/ false in the clinical one. The app reads the clinical copy. `tools/dose_acceptance.py` read the
+catalogue copy until it was repointed.
+
+Requirement: one database for the clinical map. Until then, any tool that reads it must name the
+project it reads in its own output, so a green result cannot come from the wrong copy.
+
+## 5. Standing rule for the catalogue SQL editor
+
+The Supabase SQL editor truncates a filled statement at roughly 650 characters. A longer statement
+arrives cut off and runs malformed, and the error then looks like a syntax problem in a query that
+was written correctly. This replaced an earlier note that blamed stale text left in the editor,
+which was wrong.
+
+Rule for both sides: keep every statement under about 600 characters, clear the box, read the box
+back and compare it with the intended text, then Run, then verify with a separate query.
