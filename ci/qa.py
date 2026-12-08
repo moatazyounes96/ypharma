@@ -1998,8 +1998,8 @@ def _full_dose_risk_and_age():
     else:
         # A weight and an adult age: the paracetamol pool holds age-banded paediatric infusion rules,
         # so with no age typed the card asks for the age and draws no number at all.
-        ns = _dose_fill_patient('70', '360')
-        ns = step('f70_dose_risk_off') if ns is None else ns
+        _dose_fill_patient('70', '360')
+        ns = step('f70_dose_risk_off')
         t_off = ' | '.join(texts(ns))
         off_ceiling = ceiling(t_off)
         _v('dose_risk_toggle_off', off_ceiling >= 3999,
@@ -2021,8 +2021,8 @@ def _full_dose_risk_and_age():
     if ns is None:
         _hskip('dose_age_prompt', 'no albendazole product was opened in the calculator search')
     else:
-        ns = _dose_type_weight_only('70')
-        ns = step('f72_dose_age_prompt') if ns is None else ns
+        _dose_type_weight_only('70')
+        ns = step('f72_dose_age_prompt')
         t = ' | '.join(texts(ns))
         asks = bool(re.search(r'Enter the age|أدخل العمر', t))
         nums = re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', t, re.I)
@@ -2056,8 +2056,9 @@ def _full_home_slider():
     # The rail is horizontal: two cards fit the viewport, the rest are a swipe away. The proof is the
     # visible cards in the catalogue's order, plus the ones the swipe reveals.
     visible = [t for t in titles if t in top]
-    ordered = len(visible) >= 2 and visible == titles[:len(visible)] and \
-        all(top[a]['cy'] < top[b]['cy'] for a, b in zip(visible, visible[1:]))
+    # The cards sit side by side, so they share one y: the rail's order is the catalogue's order,
+    # which the discovery sequence proves, not a vertical comparison.
+    ordered = len(visible) >= 2 and visible == titles[:len(visible)]
     revealed = []
     for _ in range(3):
         if len(visible) + len(revealed) >= len(titles):
@@ -2073,7 +2074,7 @@ def _full_home_slider():
        'visible=%s revealed=%s ordered=%s' % (visible, revealed, ordered))
     _ensure_home()
 
-    if not present:
+    if not visible:
         _hskip('home_slider_tap', 'no slide card was on the home screen')
         return
     card = top[titles[0]]
@@ -2163,8 +2164,8 @@ def _full_dose_range_gate():
     if ns is None:
         _hskip('dose_range_1g', 'the 1 g paracetamol tablet could not be opened in the calculator search')
         return
-    ns = _dose_fill_patient('70', '360')
-    ns = step('f90_dose_range_1g') if ns is None else ns
+    _dose_fill_patient('70', '360')
+    ns = step('f90_dose_range_1g')
     n = re.findall(r'\d+(?:\.\d+)?\s*(?:mg|ml|mcg)\b', ' | '.join(texts(ns)), re.I)
     _v('dose_range_1g', len(n) >= 1, 'numbers=%d %s' % (len(n), n[:3]))
     for k in ('dose_range_200mg', 'dose_range_600mg_refused', 'dose_range_25mg'):
