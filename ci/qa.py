@@ -9365,6 +9365,70 @@ def suite_v3tier():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+def suite_v3muted():
+    """The five screens that carry most of the muted text, in standard light and in glass light.
+
+    The muted token answers to the style now (0918628), so the question is no longer whether glass is
+    still grey. It is whether some muted line has become unreadable against a surface nobody measured: a
+    caption on a coloured chip, a hint on a photo, a secondary line on a tinted card. A whole-frame
+    percentage cannot answer that, so each screen is photographed in both themes and the frames are read.
+
+    DoseScreen, Interactions, Profile, EditAccount and Settings between them carry most of the muted text
+    in the app, which is why these five and not a sweep.
+    """
+    rec = []
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3m_launch_failed'); save_logcat('v3m_launch_failed')
+        _v('v3m_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    def shoot(tag):
+        time.sleep(2)
+        f = shot(tag)
+        rec.append('%s -> %s  texts=%r' % (tag, f, ' | '.join(texts(dump()))[:160]))
+        _v(tag, True, 'frame captured')
+
+    for tag, style in (('std', 0), ('glass', 1)):
+        ok, got = _write_appearance(style, 0, 0)
+        _v('v3m_pref_%s' % tag, ok, 'the app is holding style=%d mode=0 bg=0' % style)
+        rec.append('prefs %s:\n%s\n' % (tag, got))
+
+        _ensure_home(); _tap_tab('Settings'); time.sleep(4)
+        shoot('v3m_%s_settings' % tag)
+
+        if tap_scroll(r'My profile|^Profile$|Public profile|الملف العام', wait=4):
+            shoot('v3m_%s_profile' % tag)
+            if tap_scroll(r'^(Edit|Edit profile|Edit account|تعديل)$', wait=3):
+                shoot('v3m_%s_editaccount' % tag)
+                adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+            else:
+                _hskip('v3m_%s_editaccount' % tag, 'no edit control on the profile screen')
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        else:
+            _hskip('v3m_%s_profile' % tag, 'no profile row on the settings screen')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+        for tool, ready, slug in (
+                (r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات', 'dose'),
+                (r'^(Interactions|التفاعلات|تفاعلات)$', r'Interactions|التفاعلات', 'interactions')):
+            if _open_tool_named(tool, ready):
+                shoot('v3m_%s_%s' % (tag, slug))
+            else:
+                _hskip('v3m_%s_%s' % (tag, slug), 'the tool did not open')
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    _write_appearance(0, 0, 0)
+    save_logcat('v3m_end')
+    with open(OUT + '/v3muted.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9407,6 +9471,8 @@ def _dispatch_suite():
         guard(suite_v3remember, 'v3remember')
     if SUITE in ('v3tier',):
         guard(suite_v3tier, 'v3tier')
+    if SUITE in ('v3muted',):
+        guard(suite_v3muted, 'v3muted')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
