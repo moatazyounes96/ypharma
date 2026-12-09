@@ -78,3 +78,20 @@ interaction and leaflet paths before settings and account screens. Main set that
 - Arabic register (colloquial versus MSA): main is putting it to the user. Screens named: SettingsScreen, DoseScreen, I18n.kt, values-ar/strings.xml, the quota message in DetailScreen, DetailScreen.kt:1328.
 - ENFORCE_DAILY_LIMIT stays false with its server override.
 - The slider variant stays as shipped until the user picks.
+
+## Verification ledger corrections (main, 20:15, from /downloads/antigravity-verification-6d072e96.md)
+
+- **B-08 confirmed and worse than reported**: AddEditPlanScreen.kt:618-632 draws FIXED_TIMES dose times
+  as plain Text chips with no click handler and no field, while EVERY_N_HOURS below has a text field.
+  A daily plan's times cannot be edited after creation. Open, and it is the feature not working.
+- **H-01 confirmed and fixed** (61dc293): MainActivity navigated every alternative to
+  detail/drugs/$rn with the category hardcoded. Proof owed: a frame of an item opened from a
+  non-drug department.
+- **H-06 dropped, do not carry it**: SearchScreen.kt:85-95 clearing to an empty list under two
+  characters with no category and no filter is the shipped behaviour, not a defect.
+- **Crash claims from unsafe assertions dropped**: HomeScreen.kt:206, SearchScreen.kt:496,
+  StorageScreen.kt:96 and the DetailScreen.kt:230 division are all guarded.
+- **H-14 stays probable, not confirmed**: read the drug-filter call site before fixing; do not fix blind.
+- **StorageScreen Arabic filter**: already fixed, and the pattern is the "English, labelled as English"
+  tag from the detail page (ui/components/LanguageTag.kt), never a raw English fallback. Check for
+  regression when touching that screen.
