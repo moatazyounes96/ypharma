@@ -63,7 +63,7 @@ fun AdherenceHistoryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -74,7 +74,7 @@ fun AdherenceHistoryScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -95,7 +95,7 @@ fun AdherenceHistoryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -104,7 +104,7 @@ fun AdherenceHistoryScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -191,7 +191,7 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -244,7 +244,7 @@ fun AdherenceHistoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = YpColor.Surface)
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     ) {
                         Row(
                             modifier = Modifier

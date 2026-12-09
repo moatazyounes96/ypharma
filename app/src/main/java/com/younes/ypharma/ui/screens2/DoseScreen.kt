@@ -205,7 +205,7 @@ fun DoseScreen(
         is DoseLookup.Failed -> false
     }
 
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)
@@ -263,7 +263,7 @@ fun DoseScreen(
                     )
                     Spacer(Modifier.height(YpSpace.S8))
                     Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YpColor.Bg)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                             .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
@@ -715,7 +715,7 @@ fun DoseScreen(
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YpColor.Surface)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
             .padding(YpSpace.S14),
         content = content
@@ -749,7 +749,7 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
         else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
         Spacer(Modifier.height(4.dp))
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YpColor.Bg)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                 .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {

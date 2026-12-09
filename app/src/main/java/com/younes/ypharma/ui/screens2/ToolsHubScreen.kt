@@ -88,7 +88,7 @@ fun ToolsHubScreen(
                     Text(if (arabic) "أدوات" else "Tools",
                         fontWeight = FontWeight.Bold, color = YpColor.Navy)
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = YpColor.Bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
     ) { pad ->
@@ -105,7 +105,7 @@ fun ToolsHubScreen(
             Spacer(Modifier.height(12.dp))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(YpRadius.Card))
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .border(1.dp, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             ) {
                 rows.forEachIndexed { i, row ->
@@ -128,7 +128,7 @@ private fun HubRowItem(row: HubRow, arabic: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(YpColor.Bg),
+            Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
             YpIcon(row.icon, contentDescription = null, tint = YpColor.MintDark, size = 20.dp)

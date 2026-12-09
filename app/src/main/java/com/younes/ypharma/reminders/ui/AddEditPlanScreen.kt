@@ -138,7 +138,7 @@ fun AddEditPlanScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -149,7 +149,7 @@ fun AddEditPlanScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -170,7 +170,7 @@ fun AddEditPlanScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(16.dp),
@@ -214,7 +214,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -270,7 +270,7 @@ fun AddEditPlanScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .padding(4.dp)
                         ) {
                             cloudHits.forEach { hit ->
@@ -382,7 +382,7 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(YpColor.Surface)
+                                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                     .padding(10.dp)
                             ) {
                                 Column {
@@ -463,7 +463,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -571,7 +571,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -699,7 +699,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {

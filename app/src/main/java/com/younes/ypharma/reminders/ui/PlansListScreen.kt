@@ -42,7 +42,7 @@ fun PlansListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -55,7 +55,7 @@ fun PlansListScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .clickable { onBack() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -89,7 +89,7 @@ fun PlansListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(YpColor.Bg)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                     .padding(padding)
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -109,7 +109,7 @@ fun PlansListScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(YpColor.Bg)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                     .padding(padding)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -159,7 +159,7 @@ fun PlanCardItem(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

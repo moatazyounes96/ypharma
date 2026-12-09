@@ -185,7 +185,7 @@ fun ReportErrorDialog(
         Column(
             Modifier
                 .clip(RoundedCornerShape(20.dp))
-                .background(YpColor.Surface)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                 .border(1.dp, YpColor.Border, RoundedCornerShape(20.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -208,7 +208,7 @@ fun ReportErrorDialog(
                     .fillMaxWidth()
                     .height(100.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(YpColor.Bg)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                     .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
                     .padding(12.dp)
             )

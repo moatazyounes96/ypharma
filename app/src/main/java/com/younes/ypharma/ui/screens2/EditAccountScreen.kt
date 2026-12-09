@@ -204,10 +204,10 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         )
     }
 
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         // Top bar
         Row(
-            Modifier.fillMaxWidth().background(YpColor.Surface).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(YpColor.SurfaceSubtle).clickable { onBack() }, contentAlignment = Alignment.Center) {

@@ -45,7 +45,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = YpColor.Surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (arabic) "عن التطبيق" else "About the app", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     Text(
@@ -55,7 +55,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     )
                 }
             }
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = YpColor.Surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (arabic) "لماذا الدعم" else "Why support", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     Text(
@@ -65,7 +65,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     )
                 }
             }
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = YpColor.Surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (arabic) "قنوات الدعم" else "Support channels", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     OutlinedButton(onClick = { runCatching { uri.openUri("https://ipn.eg/S/moatazyounes96/instapay/8MONrB") } }, modifier = Modifier.fillMaxWidth()) {

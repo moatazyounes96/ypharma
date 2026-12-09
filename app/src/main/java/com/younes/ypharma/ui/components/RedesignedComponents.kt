@@ -66,7 +66,7 @@ fun YpSearchItemSkeleton() {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .padding(YpSpace.CardPadding)
     ) {
         Column {

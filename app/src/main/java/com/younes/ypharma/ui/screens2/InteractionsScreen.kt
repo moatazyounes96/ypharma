@@ -110,7 +110,7 @@ fun InteractionsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)
@@ -152,7 +152,7 @@ fun InteractionsScreen(
                     else YpType.Body.copy(fontWeight = FontWeight.Bold))
                 Spacer(Modifier.height(YpSpace.S8))
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YpColor.Bg)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                         .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
@@ -311,7 +311,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Spacer(Modifier.height(YpSpace.S10))
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YpColor.Bg)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
             .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp)).padding(YpSpace.S12)
     ) {
         Text("${p.a} + ${p.b}",
@@ -447,7 +447,7 @@ private fun severityColor(severity: String): Color = when (severity.lowercase())
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YpColor.Surface)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
             .padding(YpSpace.S14),
         content = content

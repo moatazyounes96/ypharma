@@ -214,7 +214,7 @@ fun ProfileScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -226,7 +226,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -245,7 +245,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onOpenSettings() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -258,7 +258,7 @@ fun ProfileScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
                 .padding(padding)
         ) {
             // COVER BANNER + PROFILE HEADER (same style as another member's profile)
@@ -278,13 +278,13 @@ fun ProfileScreen(
                 }
             }
             item {
-                Column(Modifier.fillMaxWidth().background(YpColor.Bg).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) {
                     // Outer box is NOT clipped: the edit badge is drawn last, on top of the avatar ring,
                     // and only the avatar disc itself is clipped to the circle.
                     Box(
                         Modifier.offset(y = (-48).dp).size(96.dp)
                     ) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).background(YpColor.Bg).padding(4.dp)) {
+                        Box(Modifier.fillMaxSize().clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(4.dp)) {
                         Box(
                             Modifier.fillMaxSize().clip(CircleShape)
                                 .background(Brush.linearGradient(listOf(YpColor.Mint, YpColor.Navy))),
@@ -349,7 +349,7 @@ fun ProfileScreen(
                     }
                     Row(
                         Modifier.offset(y = (-28).dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(YpColor.Surface).border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface).border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
                             .padding(vertical = 10.dp)
                     ) {
                         ProfileStat(if (arabic) "منشور" else "Posts", if (myPostsLoaded) myPosts.size.toString() + (if (myPostsMore) "+" else "") else "…", Modifier.weight(1f))
@@ -422,7 +422,7 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(YpColor.Surface)
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 16.dp)
                 ) {
                     val tabs = listOf(

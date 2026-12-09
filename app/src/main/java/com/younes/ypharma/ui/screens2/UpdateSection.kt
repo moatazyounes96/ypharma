@@ -84,7 +84,7 @@ fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
     }
 
     Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(YpColor.Surface).padding(14.dp)
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)
     ) {
         Text(if (arabic) "إصدار التطبيق" else "App version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
         Text(current, fontSize = 12.sp, color = YpColor.TextMuted)

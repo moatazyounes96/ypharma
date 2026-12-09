@@ -164,7 +164,7 @@ fun YpSearchFieldCompact(value: String, onClear: () -> Unit, modifier: Modifier 
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .padding(horizontal = YpSpace.S14),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -269,7 +269,7 @@ fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, c
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, borderColor, RoundedCornerShape(YpRadius.Card))
             .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
         content = content
@@ -337,7 +337,7 @@ fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Tool
         modifier
             .defaultMinSize(minHeight = 64.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             .clickable(onClick = onClick)
             .padding(vertical = YpSpace.S10, horizontal = YpSpace.S12),
@@ -375,7 +375,7 @@ fun YpListRow(name: String, subLine: String, chip: YpChipKind?, chipText: String
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             .clickable(onClick = onClick)
             .padding(vertical = YpSpace.S8, horizontal = YpSpace.S14),
@@ -560,7 +560,7 @@ fun YpToggle(checked: Boolean, onChange: (Boolean) -> Unit, contentDescription: 
             .clickable { onChange(!checked) },
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
     ) {
-        Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(YpColor.Surface))
+        Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.surface))
     }
 }
 
@@ -591,7 +591,7 @@ fun YpOutlineButton2(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             .fillMaxWidth()
             .height(48.dp)
             .clip(com.younes.ypharma.ui.theme.YpShape.button)
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.BorderStrong, com.younes.ypharma.ui.theme.YpShape.button)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

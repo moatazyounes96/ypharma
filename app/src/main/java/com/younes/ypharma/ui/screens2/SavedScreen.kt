@@ -34,7 +34,7 @@ fun SavedScreen(
     onSelectTab: (String) -> Unit
 ) {
     val items = Recents.saved
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)

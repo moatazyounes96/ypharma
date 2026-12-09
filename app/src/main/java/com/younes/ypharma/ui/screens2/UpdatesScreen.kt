@@ -162,7 +162,7 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YpColor.Surface).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)) {
                 Text(if (arabic) "الإصدار المثبّت" else "Installed version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
                 Text(current, fontSize = 13.sp, color = YpColor.TextMuted)
                 Spacer(Modifier.height(8.dp))
@@ -203,7 +203,7 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             val shown = if (remoteReleases.isNotEmpty()) remoteReleases
                         else RELEASES.map { it.version to (if (arabic) it.ar else it.en) }
             shown.forEach { rel ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YpColor.Surface).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)) {
                     Text((if (arabic) "إصدار " else "Version ") + rel.first, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
                     Spacer(Modifier.height(6.dp))
                     rel.second.forEach { line ->

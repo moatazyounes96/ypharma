@@ -67,9 +67,9 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
         }
     }
 
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().background(YpColor.Surface).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(YpColor.SurfaceSubtle).clickable { onBack() }, contentAlignment = Alignment.Center) {

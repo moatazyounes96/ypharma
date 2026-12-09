@@ -76,7 +76,7 @@ fun AlternativesScreen(
         peersLoading = false; peersLoaded = true
     }
 
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = { if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack() })
@@ -96,7 +96,7 @@ fun AlternativesScreen(
             Spacer(Modifier.height(YpSpace.S14))
             if (picked == null) {
                 Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(YpColor.Surface)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                         .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     if (query.isEmpty()) Text(if (arabic) "ابحث باسم الدواء" else "Search by drug name", style = YpType.Body.copy(color = YpColor.TextMuted))

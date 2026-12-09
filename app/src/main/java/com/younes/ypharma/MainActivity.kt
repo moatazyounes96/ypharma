@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.graphics.Color
 
 /**
  * The route to one product. A recent or a saved row that carries a product_id opens by it, because
@@ -273,7 +274,7 @@ fun AppNav(lang: AppLanguage) {
     }
 
 
-    Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
+    Scaffold(containerColor = Color.Transparent) { padding ->
         Box(Modifier.padding(padding)) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {

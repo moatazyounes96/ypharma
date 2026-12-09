@@ -59,7 +59,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         }.sortedBy { lev(myBase, baseName(it.name)) }.take(20)
         loading = false
     }
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)
@@ -70,7 +70,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = YpSpace.ScreenPadding)) {
             Spacer(Modifier.height(YpSpace.S14))
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(YpColor.Surface)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 if (query.isEmpty()) Text(if (arabic) "اكتب اسم الدواء بالإنجليزية" else "Type a drug name", style = YpType.Body.copy(color = YpColor.TextMuted))

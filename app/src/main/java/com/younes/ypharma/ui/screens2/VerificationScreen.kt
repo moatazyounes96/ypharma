@@ -101,7 +101,7 @@ fun VerificationScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             TopAppBar(
                 title = { Text(if (arabic) "توثيق الحساب" else "Verify your account", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
                 navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = YpColor.Bg)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
     ) { pad ->
