@@ -605,9 +605,12 @@ DEPT_HEADER_EN = ('Human Medicines', 'Cosmetics', 'Supplements', 'Herbal', 'Biol
                   'Medical Devices')
 DEPT_HEADER_AR = ('الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
                   'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية')
-HEADER_EN = r'(?i)(' + '|'.join(re.escape(x) for x in DEPT_HEADER_EN + ('Product details', 'Drug details')) + r')'
+# Built from plain strings on purpose: this block sits above the import of re in this file, and run
+# 48402448430 died on exactly that - NameError at import time, one second into the sweep, no report and
+# a red job that looked like a failing screen. None of these names carries a regex metacharacter.
+HEADER_EN = r'(?i)(' + '|'.join(DEPT_HEADER_EN + ('Product details', 'Drug details')) + r')'
 HEADER_ANY = r'(?i)(' + '|'.join(
-    re.escape(x) for x in DEPT_HEADER_EN + DEPT_HEADER_AR
+    DEPT_HEADER_EN + DEPT_HEADER_AR
     + ('Product details', 'تفاصيل المستحضر', 'Drug details', 'تفاصيل الدواء')) + r')'
 # The bookmark in the detail header is described on every product page and on no other screen, so it is
 # what "a detail screen is showing" means. The header text alone cannot answer it: the same seven names
