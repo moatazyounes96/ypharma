@@ -332,9 +332,9 @@ private fun IconTile(icon: ImageVector, size: Dp, radius: Dp, bg: Color, tint: C
 /** Marks text that is shown in English on the Arabic page rather than hidden. */
 @Composable
 private fun EnTag() {
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(DC.Soft).padding(horizontal = 5.dp, vertical = 1.dp)) {
-        Text("EN", style = st(9.5f, FontWeight.Bold, DC.Muted).copy(textDirection = TextDirection.Ltr))
-    }
+    // One definition, in ui/components/LanguageTag.kt: the storage screen needs the same chip, and two
+    // copies would drift. The detail page keeps its own font so the chip matches the text beside it.
+    com.younes.ypharma.ui.components.EnTag(LocalDetailFont.current)
 }
 
 /**

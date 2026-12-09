@@ -100,7 +100,12 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
                 YpCard {
                     Text(if (arabic) (h.nameAr ?: h.name) else h.name, style = (if (arabic) YpType.BodyStrong.ar() else YpType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                     Spacer(modifier = Modifier.height(YpSpace.S6))
-                    Text(storageText(h)?.take(400).orEmpty(), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    // An English line on an Arabic screen is labelled as English, with the same chip the
+                    // detail page uses: foreign text may appear only when it says it is foreign.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (arabic && h.storageAr.isNullOrBlank()) Box(Modifier.padding(top = 2.dp)) { EnTag() }
+                        Text(storageText(h)?.take(400).orEmpty(), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+                    }
                 }
                 Spacer(modifier = Modifier.height(YpSpace.S8))
             }
