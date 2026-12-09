@@ -81,16 +81,22 @@ internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
  * Nothing clinical is stored: only the row number and the name that was already on screen.
  */
 private object DoseLastUsed {
+    data class Entry(val id: Long, val category: String, val name: String)
     private const val PREFS = "yp_dose"
-    fun read(ctx: android.content.Context): Pair<Long, String>? {
+    fun read(ctx: android.content.Context): Entry? {
         val p = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         val id = p.getLong("last_id", -1L)
+        val cat = p.getString("last_category", "drugs")?.ifBlank { "drugs" } ?: "drugs"
         val name = p.getString("last_name", null)?.takeIf { it.isNotBlank() }
-        return if (id > 0 && name != null) id to name else null
+        return if (id > 0 && name != null) Entry(id, cat, name) else null
     }
-    fun save(ctx: android.content.Context, id: Long, name: String) {
+    fun save(ctx: android.content.Context, id: Long, category: String, name: String) {
+        if (id <= 0L) return
         ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
-            .putLong("last_id", id).putString("last_name", name).apply()
+            .putLong("last_id", id)
+            .putString("last_category", category.ifBlank { "drugs" })
+            .putString("last_name", name)
+            .apply()
     }
 }
 
@@ -105,6 +111,8 @@ fun DoseScreen(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var selectedId by remember { mutableStateOf(productId) }
+    var selectedCategory by remember { mutableStateOf("drugs") }
+    var selectedProductId by remember { mutableStateOf<String?>(null) }
     var selectedName by remember { mutableStateOf(productName) }
     var weightText by remember { mutableStateOf("") }
     var ageMonthsText by remember { mutableStateOf("") }
@@ -141,19 +149,51 @@ fun DoseScreen(
         }
     }
 
-    LaunchedEffect(selectedId) {
-        val id = selectedId ?: return@LaunchedEffect
-        selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-            DoseLastUsed.save(ctx, id, n)
-            lastUsed = id to n
-        }
+    val selectedKey = selectedId?.takeIf { it > 0L }?.let { "$selectedCategory:$it" } ?: selectedProductId
+    LaunchedEffect(selectedKey) {
+        if (selectedKey == null) return@LaunchedEffect
+        val id = selectedId?.takeIf { it > 0L }
+        val pid = selectedProductId
+        val cat = selectedCategory.ifBlank { "drugs" }
         lookup = null
         indication = null
+        dosesPerDay = 1
         weightConfirmed = false
+        liverRisk = false
         leaflet = null
-        lookup = ClinicalReference.doseRulesForProduct(id)
-        val detail = CloudCatalogRepository.fetchPackageDetail("drugs", id)
-        leaflet = if (detail is Resource.Success) detail.data else null
+        if (id != null) {
+            selectedName?.takeIf { it.isNotBlank() }?.let { n ->
+                DoseLastUsed.save(ctx, id, cat, n)
+                lastUsed = DoseLastUsed.Entry(id, cat, n)
+            }
+            lookup = ClinicalReference.doseRulesForProduct(id)
+            val detail = CloudCatalogRepository.fetchPackageDetail(cat, id)
+            leaflet = if (detail is Resource.Success) detail.data else null
+        } else if (pid != null) {
+            val detail = com.younes.ypharma.data.v3.YpCatalog.detail(
+                productId = pid,
+                lang = if (arabic) "ar" else "en",
+                category = cat,
+                rowNo = 0L
+            )
+            when (detail) {
+                is Resource.Success -> {
+                    val pkg = detail.data
+                    leaflet = pkg
+                    if (pkg.rowNo > 0L) {
+                        selectedName?.takeIf { it.isNotBlank() }?.let { n ->
+                            DoseLastUsed.save(ctx, pkg.rowNo, cat, n)
+                            lastUsed = DoseLastUsed.Entry(pkg.rowNo, cat, n)
+                        }
+                        lookup = ClinicalReference.doseRulesForProduct(pkg.rowNo)
+                    } else {
+                        lookup = com.younes.ypharma.data.DoseLookup.NotCovered
+                    }
+                }
+                is Resource.Error -> lookup = com.younes.ypharma.data.DoseLookup.Failed(detail.message)
+                Resource.Loading -> Unit
+            }
+        }
     }
 
     // B-02: an Arabic keyboard types Arabic-Indic digits, and "\u0667\u0660".toDoubleOrNull() is null
@@ -254,7 +294,7 @@ fun DoseScreen(
                 }
             }
 
-            if (selectedId == null) {
+            if (selectedKey == null) {
                 Card {
                     Text(
                         if (arabic) "ابحث عن الدواء" else "Search for a medicine",
@@ -292,12 +332,14 @@ fun DoseScreen(
                             )
                             Spacer(Modifier.height(YpSpace.S2))
                             Text(
-                                last.second,
+                                last.name,
                                 style = (if (arabic) YpType.Body.ar() else YpType.Body)
                                     .copy(fontWeight = FontWeight.SemiBold),
                                 modifier = Modifier.fillMaxWidth().clickable {
-                                    selectedId = last.first
-                                    selectedName = last.second
+                                    selectedCategory = last.category
+                                    selectedProductId = null
+                                    selectedId = last.id
+                                    selectedName = last.name
                                 }.padding(vertical = 4.dp)
                             )
                             Spacer(Modifier.height(YpSpace.S8))
@@ -316,9 +358,13 @@ fun DoseScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.SemiBold)
                             else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
                             modifier = Modifier.fillMaxWidth().clickable {
-                                selectedId = row.rowNo
-                                selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                                query = ""; results = emptyList()
+                                if (row.rowNo > 0L || !row.productId.isNullOrBlank()) {
+                                    selectedCategory = row.category.ifBlank { "drugs" }
+                                    selectedProductId = row.productId
+                                    selectedId = row.rowNo.takeIf { it > 0L }
+                                    selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
+                                    query = ""; results = emptyList()
+                                }
                             }.padding(vertical = 4.dp)
                         )
                     }
@@ -339,8 +385,10 @@ fun DoseScreen(
                             if (arabic) "تغيير" else "Change",
                             style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark),
                             modifier = Modifier.clickable {
-                                selectedId = null; selectedName = null; lookup = null
-                                indication = null; weightConfirmed = false
+                                selectedId = null; selectedProductId = null; selectedCategory = "drugs"
+                                selectedName = null; lookup = null
+                                indication = null; dosesPerDay = 1; weightConfirmed = false
+                                liverRisk = false; leaflet = null
                             }
                         )
                     }
