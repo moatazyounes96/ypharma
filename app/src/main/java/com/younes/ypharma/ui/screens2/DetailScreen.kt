@@ -490,7 +490,7 @@ fun DetailScreen(
                     }, contentAlignment = Alignment.Center) {
                         val isSavedNow = if (savedProductId != null) com.younes.ypharma.Recents.saved.any { it.productId == savedProductId }
                             else com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
-                        YpIcon(YpIcons.Bookmark, if (ar) "حفظ الدواء" else "Save drug", if (isSavedNow || saved) DC.Mint else Color.White, size = 22.dp)
+                        YpIcon(YpIcons.Bookmark, if (ar) "حفظ المنتج" else "Save product", if (isSavedNow || saved) DC.Mint else Color.White, size = 22.dp)
                     }
                 }
                 if (pkg != null && facts != null) {
@@ -888,8 +888,8 @@ fun DetailScreen(
                     // not from the leaflet, so the section list was never empty and the sentence could
                     // never render (run 48367393214, frame 14). The state decides, not the section count.
                     val leafletMsg = when (p.leafletState) {
-                        "not_usable" -> if (ar) "النشرة غير متاحة لهذا المستحضر" else "The leaflet is not available for this medicine"
-                        "none" -> if (ar) "لا توجد نشرة لهذا المستحضر" else "No leaflet for this medicine"
+                        "not_usable" -> if (ar) "النشرة غير متاحة لهذا المنتج" else "The leaflet is not available for this product"
+                        "none" -> if (ar) "لا توجد نشرة لهذا المنتج" else "No leaflet for this product"
                         else -> null
                     }
                     if (leafletMsg != null) {
@@ -1261,7 +1261,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
                 androidx.compose.material3.OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp), minLines = 3,
                     shape = RoundedCornerShape(14.dp),
                     textStyle = st(15f, FontWeight.Normal, RC.Ink),
-                    placeholder = { Text(if (ar) "اكتب تعليقك على الدواء" else "Write a comment about this drug", style = st(15f, FontWeight.Normal, RC.Placeholder)) },
+                    placeholder = { Text(if (ar) "اكتب تعليقك على هذا المنتج" else "Write a comment about this product", style = st(15f, FontWeight.Normal, RC.Placeholder)) },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = RC.Field, unfocusedContainerColor = RC.Field,
                         focusedBorderColor = RC.Ink, unfocusedBorderColor = RC.FieldBorder, cursorColor = RC.Ink))
@@ -1359,7 +1359,7 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                             .padding(horizontal = 8.dp, vertical = 3.dp)) {
                             Text(
                                 if (substance) (if (ar) "عن المادة الفعالة" else "Active substance info")
-                                else (if (ar) "عن الدواء" else "Product info"),
+                                else (if (ar) "معلومات المنتج" else "Product info"),
                                 style = st(10.5f, FontWeight.Bold, if (substance) DC.MintDark else DC.Peri), maxLines = 1)
                         }
                         if (src.second.isNotBlank()) {
@@ -1881,7 +1881,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 // Nothing came back from anywhere: say so once instead of printing an empty heading per source.
                 // A category with no public source keeps its own sentence.
                 val ln1 = if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
-                    else (if (ar) "لا توجد أسعار متاحة لهذا الدواء الآن." else "No prices found for this medicine right now.")
+                    else (if (ar) "لا توجد أسعار متاحة لهذا المنتج الآن." else "No prices found for this product right now.")
                 Text(ln1, style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 14.dp))
                 if (!bio) Text(if (ar) "اضغط تحديث السعر للتحقق مرة أخرى." else "Tap Update price to check again.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
             }
