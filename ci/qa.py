@@ -596,11 +596,27 @@ def _set_theme(name):
     _ensure_home()
     return True
 
-def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء'):
-    """Open the first result card by position instead of by name. Main asked to stop patching the name
-    tap one product at a time: the row text differs from the query often enough (Arabic mode, a trade
-    name with a suffix) that the name match keeps missing and costs a whole run."""
-    for y in (1650, 1450, 1250, 1050):
+def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء', q=None):
+    """Open the first result card, from the dump when the query is known.
+
+    Main asked to stop patching the name tap one product at a time, and that is still right: the row
+    text differs from the query often enough that a name match misses. Four hardcoded heights are just
+    as brittle the other way. Run 48374415265 tapped 1650/1450/1250/1050 on a results screen whose
+    first card sat above every one of them, so the leg never left the results list and reported "no
+    interactions section" against a screen that never had one (frame 26_v3d_drug.png). With the query
+    in hand, tap the lowest node carrying it: that is the card, not the suggestion row above it.
+    """
+    if q:
+        ns = dump()
+        cands = [x for x in ns if re.search(re.escape(q), x['text'] or '', re.I)
+                 and x['cy'] > 700 and 0 < (x['b'][3] - x['b'][1]) < 400]
+        if cands:
+            c = max(cands, key=lambda z: z['cy'])
+            adb('shell', 'input', 'tap', str(c['cx']), str(c['cy'])); time.sleep(4)
+            if find(header):
+                return True
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    for y in (1050, 950, 900, 1650, 1450, 1250):
         adb('shell', 'input', 'tap', '540', str(y)); time.sleep(4)
         if find(header):
             return True
@@ -8517,8 +8533,10 @@ def suite_v3dept():
 
     def tap_chip(label):
         """Tap a chip by its own label, scrolling the row sideways until the label is on screen.
-        A positional tap is wrong here: the row scrolls, and All sits at the head of it."""
-        for _ in range(5):
+        A positional tap is wrong here: the row scrolls, and All sits at the head of it.
+        Nine swipes, not five: run 48374415265 gave up two chips short and recorded "chip not found"
+        for biocides and devices, which reads like a missing department rather than a scroll."""
+        for _ in range(9):
             ns = dump()
             hit = next((x for x in ns if (x.get('text') or '').strip() == label
                         and 0 < (x['b'][3] - x['b'][1]) < 200), None)
@@ -8563,7 +8581,9 @@ def suite_v3dept():
         if not tap_chip(label):
             chip_results.append((label, 'chip not found'))
             continue
-        time.sleep(1.5)
+        # The keyboard covers the list, and the frame is the evidence: run 48374415265 photographed a
+        # biological page whose results were entirely behind the keyboard and it read as blank.
+        dismiss_kb(); time.sleep(1.5)
         t = ' | '.join(texts(dump()))
         dumps.append(('chip_empty_%s' % label, t))
         bad = [w for w in ERR_PHRASES if w in t.lower()]
@@ -8605,7 +8625,7 @@ def suite_v3dept():
         step(tag + '_cards')
         # The header title follows the department (57b6806), so a supplements page no longer
         # carries 'Drug details': the row has to be recognised by the department that was asked for.
-        if not _open_first_result(tag + '_open', header=r'(?i)' + re.escape(chip)):
+        if not _open_first_result(tag + '_open', header=r'(?i)' + re.escape(chip), q=q):
             return None, ''
         return page_text_until(r'(?i)' + re.escape(q), tag=tag + '_page')
 
@@ -9054,7 +9074,7 @@ def suite_v3badges():
         return '640'
 
     def tap_chip(label):
-        for _ in range(5):
+        for _ in range(9):
             ns = dump()
             hit = next((x for x in ns if (x.get('text') or '').strip() == label
                         and 0 < (x['b'][3] - x['b'][1]) < 200), None)
@@ -9080,7 +9100,7 @@ def suite_v3badges():
         step(tag + '_suggest')
         key(4); time.sleep(2)
         step(tag + '_cards')
-        if not _open_first_result(tag + '_open', header=HEADER_ANY):
+        if not _open_first_result(tag + '_open', header=HEADER_ANY, q=q):
             return None
         time.sleep(2)
         return step(tag)
