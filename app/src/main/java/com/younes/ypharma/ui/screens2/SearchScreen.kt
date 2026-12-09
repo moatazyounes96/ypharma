@@ -230,14 +230,7 @@ fun SearchScreen(
                         }
                     }
                 }
-                Spacer(Modifier.width(40.dp))
-            }
-            Box(Modifier.matchParentSize().background(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    0f to chipRowBg, 0.05f to chipRowBg.copy(alpha = 0f),
-                    0.95f to chipRowBg.copy(alpha = 0f), 1f to chipRowBg
-                )
-            ))
+                }
             }
 
             Spacer(Modifier.height(YpSpace.S12))
@@ -328,6 +321,17 @@ fun SearchScreen(
                         }
                     }
                 }
+                // Room at the end so the last chip can come fully into view.
+                Spacer(Modifier.width(40.dp))
+            }
+            // A fade at both edges, in the colour the row sits on, so a label meeting the edge reads as
+            // more content rather than as a broken word. Both ends because the row runs either way.
+            Box(Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    0f to chipRowBg, 0.05f to chipRowBg.copy(alpha = 0f),
+                    0.95f to chipRowBg.copy(alpha = 0f), 1f to chipRowBg
+                )
+            ))
             }
 
             Spacer(Modifier.height(YpSpace.S8))
@@ -527,7 +531,7 @@ fun SearchScreen(
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
-                                itemsIndexed(hits, key = { _, h -> h.productId ?: "${h.entityType}:${h.entityId}" }) { idx, item ->
+                                itemsIndexed(hits, key = { i, h -> h.productId ?: "row-$i" }) { idx, item ->
                                     // Parse fields cleanly for the reference card layout
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
                                     // Substance names come from packages.active_ingredient_* (enriched); the older
