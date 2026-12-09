@@ -690,7 +690,7 @@ fun DetailScreen(
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen
                     // never lets a missing record look like safety. The tile opens either way and the
                     // interactions screen states which of the three cases applies.
-                    var interactionPairs by remember(rowNo) { mutableStateOf<Int?>(null) }
+                    var interactionPairs by remember(stateKey) { mutableStateOf<Int?>(null) }
                     // One rule for the whole screen: drugs and biological carry interactions, the other
                     // five departments do not (catalog.department.is_drug), so the tile is not drawn at
                     // all rather than drawn empty with a sentence explaining why.
