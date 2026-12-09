@@ -80,7 +80,9 @@ object AppSettings {
         val locale = if (arabic) Locale("ar", "EG") else Locale.ENGLISH
         val digits = SimpleDateFormat(pattern, locale).format(Date(epochMillis))
         val marker = SimpleDateFormat("a", locale).format(Date(epochMillis))
-        val label = "$digits $marker"
+        // A no-break space: the label is two pieces joined here, and on a narrow row a plain space
+        // would let the marker wrap away from the time it belongs to. It cannot cause a wrap.
+        val label = digits + "\u00A0" + marker
         return if (arabic) label else "\u2066" + label + "\u2069"
     }
 }
