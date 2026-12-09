@@ -40,6 +40,8 @@ fun ReminderSettingsScreen(
     val repository = remember { RemindersRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
 
+    var backupStatusMessage by remember { mutableStateOf<String?>(null) }
+
     // A real export (main, 2026-12-09 20:13). The file leaves app storage through the system save
     // sheet so it can land in Drive or be sent anywhere, and the passphrase is typed here, at export
     // and again at restore, so nothing is compiled in and a backup survives an uninstall. Scope is
@@ -101,7 +103,6 @@ fun ReminderSettingsScreen(
     var newProfileName by remember { mutableStateOf("") }
 
     // Backup
-    var backupStatusMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
