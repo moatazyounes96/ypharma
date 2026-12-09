@@ -960,11 +960,21 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             )
             Spacer(Modifier.height(4.dp))
         }
-        Text(
-            (if (arabic) "المصدر: " else "Source: ") + (rule.sourceTitle ?: "") + " · " + (rule.sourceSection ?: ""),
-            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
-        )
+        // M-07: the source line is two optional parts joined by a separator, so a missing section
+        // must not leave a trailing " · " and a missing title must not open with an empty name.
+        // A rule that names neither has no source line to show at all, so it gets no "Source:"
+        // label: a label with nothing after it claims a source the card cannot name.
+        val sourceLine = listOfNotNull(
+            rule.sourceTitle?.trim()?.takeIf { it.isNotEmpty() },
+            rule.sourceSection?.trim()?.takeIf { it.isNotEmpty() }
+        ).joinToString(" · ")
+        if (sourceLine.isNotEmpty()) {
+            Text(
+                (if (arabic) "المصدر: " else "Source: ") + sourceLine,
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
+                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+            )
+        }
         // The excerpt in the card's language, with the same fallback the frequency and note lines use:
         // an Arabic card shows source_quote_ar when the rule has one and the English quote otherwise.
         // A rule with no excerpt at all shows no excerpt line, never an empty one.
