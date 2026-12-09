@@ -118,7 +118,6 @@ fun TodayDosesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.bgPage)
                 .padding(padding)
         ) {
             // TOP HEADER

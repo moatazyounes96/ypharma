@@ -88,7 +88,7 @@ fun HomeScreen(
 
     val theme = LocalAppTheme.current
 
-    Column(Modifier.fillMaxSize().background(theme.bgPage)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader(home = true) {
             Row(
                 Modifier.fillMaxWidth(),

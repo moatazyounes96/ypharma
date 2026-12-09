@@ -118,7 +118,7 @@ fun SearchScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(theme.bgPage)) {
+    Column(Modifier.fillMaxSize()) {
         // TOP NAVY BAR WITH FULL "ypharma" WORDMARK & LANGUAGE TOGGLE
         CatalogTopBar(
             title = "ypharma",

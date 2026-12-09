@@ -63,7 +63,7 @@ fun PostCreateScreen(
 
     val cairo = if (arabic) YpFont.Cairo else YpFont.Quicksand
     Column(
-        Modifier.fillMaxSize().background(theme.bgPage).verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = YpDs.Inset, vertical = 14.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
