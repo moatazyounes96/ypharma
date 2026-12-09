@@ -99,7 +99,12 @@ object YpCatalog {
     suspend fun search(query: String, dept: String? = null, limit: Int = 25): Resource<List<SearchIdxRow>> =
         withContext(Dispatchers.IO) {
             val q = query.trim()
-            if (q.isEmpty() && dept == null) return@withContext Resource.Success(emptyList<SearchIdxRow>())
+            // A blank query is not a browse. api.search with no text scans the whole department, and the
+            // cosmetics department alone is 53,857 rows: measured 2026-12-09, that call dies with 57014
+            // statement timeout after about forty seconds and comes back as a 500, which the user would
+            // read as "the catalogue is down" the moment he taps a chip with an empty box. The screen
+            // already shows the category's own recents for a blank search, so nothing is lost by not asking.
+            if (q.isEmpty()) return@withContext Resource.Success(emptyList<SearchIdxRow>())
             try {
                 val raw = if (dept != null) {
                     callSearch(q, dept, limit)
@@ -121,6 +126,16 @@ object YpCatalog {
                     if (out.size >= limit) break
                 }
                 Resource.Success(out)
+            } catch (e: com.younes.ypharma.data.v3.YpApiException) {
+                // 400 + SQLSTATE 22023 means the app asked for a department the catalogue does not have,
+                // and the body names it. That is a bug on this side, never an empty result: an empty
+                // array from a valid department is "nothing matched", and the two must not look alike.
+                android.util.Log.e("YpSearch", "search rejected (${e.code}): ${e.body.take(300)}")
+                Resource.Error(
+                    if (e.code == 400) "The medicine catalog could not answer this search."
+                    else "The medicine catalog is temporarily unavailable. Please retry.",
+                    isOffline = false
+                )
             } catch (e: Exception) {
                 Resource.Error(
                     "The medicine catalog is temporarily unavailable. Please retry.",
