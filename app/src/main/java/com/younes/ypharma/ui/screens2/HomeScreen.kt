@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
 import com.younes.ypharma.HomeSlideDebug
+import com.younes.ypharma.L10n
 import com.younes.ypharma.SearchHit
 import com.younes.ypharma.data.CategoryInfo
 import com.younes.ypharma.data.CloudCatalogRepository
@@ -203,18 +204,20 @@ fun HomeScreen(
                 style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
             )
             Spacer(Modifier.height(YpSpace.S8))
+            val toolLang = AppSettings.language
             val tools = listOf(
-                Triple("Dose calc", "حاسبة الجرعات", Triple(YpIcons.Calculator, ToolTint.Green, "dose")),
-                Triple("Interactions", "التداخلات", Triple(YpIcons.Interactions, ToolTint.Green, "interact")),
+                "tool_dose" to Triple(YpIcons.Calculator, ToolTint.Green, "dose"),
+                "tool_interactions" to Triple(YpIcons.Interactions, ToolTint.Green, "interact"),
                 // LASA alerts, Controlled schedules and Storage have no screen of their own yet, so they are not listed.
-                Triple("Alternatives", "البدائل", Triple(YpIcons.SwapArrows, ToolTint.Green, "alternatives")),
-                Triple("Look-alike names", "تنبيه التشابه", Triple(YpIcons.WarningTriangle, ToolTint.Green, "lasa")),
-                Triple("Storage", "التخزين", Triple(YpIcons.Thermometer, ToolTint.Green, "storage")),
+                "tool_alternatives" to Triple(YpIcons.SwapArrows, ToolTint.Green, "alternatives"),
+                "tool_lookalike" to Triple(YpIcons.WarningTriangle, ToolTint.Green, "lasa"),
+                "tool_storage" to Triple(YpIcons.Thermometer, ToolTint.Green, "storage"),
             )
             tools.chunked(2).forEach { rowItems ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)) {
-                    rowItems.forEach { (en, ar, meta) ->
-                        YpToolCard(meta.first, meta.second, en, ar, { onTool(meta.third) }, Modifier.weight(1f).fillMaxHeight(), arabic = arabic)
+                    rowItems.forEach { (key, meta) ->
+                        val (title, sub) = L10n.pair(key, toolLang)
+                        YpToolCard(meta.first, meta.second, title, sub.orEmpty(), { onTool(meta.third) }, Modifier.weight(1f).fillMaxHeight(), arabic = arabic)
                     }
                     if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }

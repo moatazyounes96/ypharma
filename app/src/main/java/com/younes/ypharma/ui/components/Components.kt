@@ -35,6 +35,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppLanguage
+import com.younes.ypharma.AppSettings
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
 import com.younes.ypharma.ui.theme.YpRadius
@@ -353,8 +355,11 @@ fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Tool
             } else {
                 Text(titleEn, style = YpType.Body.copy(fontWeight = FontWeight.W600, color = YpColor.Text),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(titleAr, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // One language per mode: the Arabic second line belongs to BOTH mode only, never to English mode.
+                if (AppSettings.language == AppLanguage.BOTH && titleAr.isNotBlank()) {
+                    Text(titleAr, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

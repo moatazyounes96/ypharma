@@ -7963,3 +7963,79 @@ if SUITE == 'b139':
 if SUITE in ('b137c', 'b137e', 'b137g', 'b137h', 'b137i', 'b137j', 'b138'):
     guard({'b137c': suite_b137c, 'b137e': suite_b137e, 'b137g': suite_b137g, 'b137h': suite_b137h,
            'b137i': suite_b137i, 'b137j': suite_b137j, 'b138': suite_b138}[SUITE], SUITE)
+
+
+# ---------------- suite bilingual: the 1.0.190 one-language change (main, 9 Dec 2026) ----------------
+# English mode must be English only, Arabic mode Arabic only: the tool cards lose their Arabic
+# subtitle outside BOTH mode, the home tool list reads its labels from I18n instead of hardcoded
+# pairs, and a drug's Arabic name is not printed as a second line in English mode.
+# Dispatch with suite=bilingual.
+
+def _bi_home(tag):
+    _goto_medicines(tag)
+    time.sleep(3)
+    return step(tag)
+
+
+def _bi_tools(tag):
+    _goto_medicines(tag)
+    time.sleep(2)
+    if not tap(r'^(Tools|الأدوات)$', wait=5):
+        log('  !! Tools tab not found in the bottom bar')
+        return step(tag)
+    time.sleep(3)
+    return step(tag)
+
+
+def _bi_drug_row(tag):
+    _b140_search('Yasmin', tag + '_search', {})
+    return step(tag)
+
+
+def suite_bilingual():
+    """The frames the bilingual change needs: English home, English Tools, Arabic home, and the
+    same drug row in both modes."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+
+    _set_language_english()
+    _ensure_home()
+    ns = _bi_home('bi01_en_home')
+    t = ' | '.join(texts(ns))
+    _v('bi_en_home', bool(re.search(r'What are you looking for', t)))
+    _v('bi_en_home_tools_english', not bool(re.search(r'[\u0600-\u06FF]', t)),
+       'no Arabic glyph on the English home screen')
+
+    ns = _bi_tools('bi02_en_tools')
+    t = ' | '.join(texts(ns))
+    _v('bi_en_tools', bool(re.search(r'(?i)tools', t)))
+    _v('bi_en_tools_no_arabic', not bool(re.search(r'[\u0600-\u06FF]', t)),
+       'no Arabic glyph anywhere on the English Tools screen')
+
+    ns = _bi_drug_row('bi03_en_drug_row')
+    t = ' | '.join(texts(ns))
+    _v('bi_en_drug_row_found', bool(re.search(r'Yasmin', t)))
+
+    _set_language_arabic()
+    _ensure_home()
+    ns = _bi_home('bi04_ar_home')
+    t = ' | '.join(texts(ns))
+    _v('bi_ar_home', bool(re.search(r'عن ماذا تبحث', t)))
+    _v('bi_ar_home_no_latin_label', not bool(re.search(r'QUICK TOOLS|What are you looking for', t)),
+       'no English label on the Arabic home screen')
+
+    ns = _bi_drug_row('bi05_ar_drug_row')
+    t = ' | '.join(texts(ns))
+    _v('bi_ar_drug_row_found', bool(re.search(r'ياسمين|Yasmin', t)))
+
+
+def _bilingual_main():
+    if SUITE in ('bilingual',):
+        guard(suite_bilingual, 'bilingual')
+
+import atexit as _atexit_bilingual
+_atexit_bilingual.register(_bilingual_main)
