@@ -215,7 +215,7 @@ fun InteractionsScreen(
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted))
 
                         is InteractionsLookup.Failed -> Text(
-                            if (arabic) "تعذر تحميل بيانات التداخلات: ${s.message}"
+                            if (arabic) "تعذر تحميل بيانات التداخلات. حاول مرة أخرى."
                             else "Interaction data could not be loaded: ${s.message}",
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)

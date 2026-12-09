@@ -544,7 +544,9 @@ fun DoseScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else YpType.Body.copy(fontWeight = FontWeight.Bold)
                         )
-                        Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                        // The lookup's own message comes from the data layer in English; it belongs
+                        // in the English UI only, not under an Arabic heading.
+                        if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
                     }
 
                     is DoseLookup.Rules -> {
