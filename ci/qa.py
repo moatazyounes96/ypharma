@@ -2944,8 +2944,14 @@ def log(*a):
     REP.write(s + '\n'); REP.flush()
 
 def adb(*a, binary=False):
-    r = subprocess.run(['adb'] + list(a), capture_output=True)
-    return r.stdout if binary else r.stdout.decode('utf8', 'ignore')
+    # A call that never returns froze run 48277115605 for 56 minutes right after the shipped build was
+    # installed; every adb call now has a ceiling, and a timeout reads as an empty answer.
+    try:
+        r = subprocess.run(['adb'] + list(a), capture_output=True, timeout=(300 if a and a[0] == 'install' else 90))
+        return r.stdout if binary else r.stdout.decode('utf8', 'ignore')
+    except subprocess.TimeoutExpired:
+        log('  !! adb timed out:', ' '.join(str(x) for x in a)[:120])
+        return b'' if binary else ''
 
 def shot(name):
     global n
