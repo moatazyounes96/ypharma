@@ -852,7 +852,7 @@ fun DetailScreen(
                             YpCard(Modifier.padding(horizontal = 20.dp)) {
                                 Text(
                                     msg,
-                                    style = (if (ar) YpType.Body.ar() else YpType.Body).copy(color = theme.textMuted),
+                                    style = (if (ar) YpType.Body.ar() else YpType.Body).copy(color = YpColor.TextMuted),
                                     modifier = Modifier.padding(14.dp)
                                 )
                             }
