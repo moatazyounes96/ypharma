@@ -128,9 +128,12 @@ object YpCatalog {
     }
 
     /**
-     * A text column as the UI should see it. org.json hands back the four letters "null" for a JSON
-     * null in some optString paths, and that string then renders as a word on the card (the v3path
-     * frames show "Null" under the trade name). Anything that is not real text is absent.
+     * A text column as the UI should see it.
+     *
+     * TRAP, and the reason this exists: org.json's optString returns the four letters "null" for a
+     * JSON null on some paths instead of an empty string, and that word then renders on the card and
+     * on the detail header (the v3path frames show "Null" under the trade name). Any new field read
+     * from this API goes through text() (or isNull() first), never through optString directly.
      */
     private fun JSONObject.text(key: String): String? =
         optString(key).trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
