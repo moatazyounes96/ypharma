@@ -149,12 +149,12 @@ def _full_search_en():
     _v('search_en_price', bool(re.search(r'EGP|ج\.م', t)))
 
 def _full_detail_en():
-    if not _b140_open_row('Yasmin', 'f05_en_detail', r'Drug details|تفاصيل الدواء', {}):
+    if not _b140_open_row('Yasmin', 'f05_en_detail', DETAIL_OPEN, {}):
         _v('detail_en', False, 'row did not open'); return
     time.sleep(3)
     ns = step('f06_en_detail_top')
     t = ' | '.join(texts(ns))
-    _v('detail_en', bool(re.search(r'Drug details|تفاصيل الدواء', t)))
+    _v('detail_en', bool(re.search(DETAIL_OPEN, t)))
     _v('detail_active_ingredients', bool(re.search(r'Active ingredients|المواد الفعالة', t)))
     _v('detail_route_form', bool(re.search(r'Route|طريقة التناول', t)))
     # --- the bookmark lives in the scrolling header, so take it from the top ---
@@ -562,7 +562,7 @@ def _full_company_fallback():
     for key, q, tag, label, value, forbid_company in cases:
         _ensure_home()
         _b140_search(q, tag, {})
-        if not (_b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {})
+        if not (_b140_open_row(q, tag + '_open', DETAIL_OPEN, {})
                 or _open_first_result(tag + '_first')):
             _v(key, False, 'could not open %s' % q); continue
         t = _cf_texts(tag)
@@ -596,7 +596,31 @@ def _set_theme(name):
     _ensure_home()
     return True
 
-def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء', q=None):
+# Every detail screen names its department in the header now: the user asked for the seven to agree on
+# the department name (2026-12-09 22:43), so Medicines and Biologicals read "Human Medicines" and
+# "Biologicals" instead of "Drug details". The harness had used that one string as its "a detail screen
+# opened" probe in about twenty places, which would have made a copy change look like a navigation
+# failure, so the probe lives here once and the header text is a separate question.
+DEPT_HEADER_EN = ('Human Medicines', 'Cosmetics', 'Supplements', 'Herbal', 'Biologicals', 'Biocides',
+                  'Medical Devices')
+DEPT_HEADER_AR = ('الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
+                  'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية')
+HEADER_EN = r'(?i)(' + '|'.join(re.escape(x) for x in DEPT_HEADER_EN + ('Product details', 'Drug details')) + r')'
+HEADER_ANY = r'(?i)(' + '|'.join(
+    re.escape(x) for x in DEPT_HEADER_EN + DEPT_HEADER_AR
+    + ('Product details', 'تفاصيل المستحضر', 'Drug details', 'تفاصيل الدواء')) + r')'
+# The bookmark in the detail header is described on every product page and on no other screen, so it is
+# what "a detail screen is showing" means. The header text alone cannot answer it: the same seven names
+# are the chips on the search screen, so a header match would pass on a results list.
+DETAIL_OPEN = r'Save product|حفظ المنتج|Product details|تفاصيل المستحضر|Drug details|تفاصيل الدواء'
+
+
+def detail_open(text):
+    """True when the visible text is a detail screen rather than a list that happens to name a department."""
+    return bool(re.search(DETAIL_OPEN, text or '', re.I))
+
+
+def _open_first_result(tag, header=DETAIL_OPEN, q=None):
     """Open the first result card, from the dump when the query is known.
 
     Main asked to stop patching the name tap one product at a time, and that is still right: the row
@@ -627,7 +651,7 @@ def _open_product_card(name, tag):
     """Open a product and photograph the manufacturer card twice, scrolling between the frames."""
     _ensure_home()
     _b140_search(name, tag + '_search', {})
-    if not (_b140_open_row(name, tag + '_open', r'Drug details|تفاصيل الدواء', {})
+    if not (_b140_open_row(name, tag + '_open', DETAIL_OPEN, {})
             or _open_first_result(tag + '_first')):
         return False
     # Scroll until the manufacturer card is actually on screen. A product with several ingredients
@@ -848,8 +872,8 @@ def _full_saved():
     _b140_search('Yasmin', 'f34_saved_search', {})
     # In Arabic mode the result card carries the Arabic name, so the Latin row text is not there at
     # all: run 47801225055 tapped the suggestion overlay instead and never opened the drug.
-    if not (_b140_open_row('\u064a\u0627\u0633\u0645\u064a\u0646', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})
-            or _b140_open_row('Yasmin', 'f35_saved_detail', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {})):
+    if not (_b140_open_row('\u064a\u0627\u0633\u0645\u064a\u0646', 'f35_saved_detail', DETAIL_OPEN, {})
+            or _b140_open_row('Yasmin', 'f35_saved_detail', DETAIL_OPEN, {})):
         _hskip('saved_entry', 'no drug row could be opened to save'); return
     scroll_to_top(5); time.sleep(1)
     tap(r'Save drug|حفظ الدواء', wait=3); time.sleep(1)
@@ -1709,7 +1733,7 @@ def _full_availability():
     the tap is the failure the owner would see."""
     _ensure_english()
     _b140_search('Yasmin', 'f61_avail_search', {})
-    if not (_b140_open_row('Yasmin', 'f61_avail_before', r'Drug details|تفاصيل الدواء', {})
+    if not (_b140_open_row('Yasmin', 'f61_avail_before', DETAIL_OPEN, {})
             or _open_first_result('f61_avail_first')):
         _hskip('availability_refresh', 'the product row did not open'); return
     for _ in range(6):
@@ -1739,7 +1763,7 @@ def _full_remind_me():
     Reminders. Whether the alarm actually fires is not part of this assertion."""
     _ensure_english()
     _b140_search('Yasmin', 'f63_remind_search', {})
-    if not (_b140_open_row('Yasmin', 'f63_remind_detail', r'Drug details|تفاصيل الدواء', {})
+    if not (_b140_open_row('Yasmin', 'f63_remind_detail', DETAIL_OPEN, {})
             or _open_first_result('f63_remind_first')):
         _hskip('remind_me', 'the product row did not open'); return
     for _ in range(7):
@@ -1843,7 +1867,7 @@ def _full_catalogue_notes():
         # the same _b140_search the English search leg uses.
         _ensure_home()
         _b140_search(q, tag + '_search', {})
-        if not _b140_open_row(q, tag + '_open', r'Drug details|تفاصيل الدواء', {}):
+        if not _b140_open_row(q, tag + '_open', DETAIL_OPEN, {}):
             _hskip(tag, 'could not open %r in the app' % q)
             continue
         step(tag + '_closed')
@@ -2641,7 +2665,7 @@ def _scroll_to_tile():
 def _open_product_for_tile(q, tag):
     _ensure_home(); scroll_to_top(2)
     _b140_search(q, tag, {})
-    return (_b140_open_row(q, tag + '_row', r'Drug details|تفاصيل الدواء', {})
+    return (_b140_open_row(q, tag + '_row', DETAIL_OPEN, {})
             or _open_first_result(tag + '_first'))
 
 def suite_interactions_entry():
@@ -3786,7 +3810,7 @@ def open_row_by_text(q, tag):
     for (x, y) in targets:
         tapxy(x, y, wait=4)
         s2 = ' | '.join(z['text'] or '' for z in dump())
-        if 'Drug details' in s2:
+        if detail_open(s2):
             log('  row opened at', x, y, 'box', t['b'])
             return True
         log('  [tap miss]', tag, x, y, '|', s2[:70])
@@ -3804,7 +3828,7 @@ def open_first_result(tag, tries=2):
         t = ' | '.join(x['text'] or '' for x in dump())
         # A tap that lands on the search field or an empty row leaves us on the list; only
         # report success when a detail screen actually opened.
-        if 'Drug details' in t or '\u062a\u0641\u0627\u0635\u064a\u0644' in t or 'Prices' in t or 'Pharmacy prices' in t:
+        if detail_open(t) or '\u062a\u0641\u0627\u0635\u064a\u0644' in t or 'Prices' in t or 'Pharmacy prices' in t:
             return True
         log('  [result tap did not open]', tag, '|', t[:120])
         time.sleep(1.5)
@@ -5714,7 +5738,7 @@ def suite_b122():
             seen += texts(dump())
             swipe_up(0.45); time.sleep(1)
         t = ' | '.join(seen)
-        res['drug_detail_opened'] = bool(re.search(r'Drug details', t, re.I))
+        res['drug_detail_opened'] = detail_open(t)
         res['drug_availability_tile'] = bool(re.search(r'Availability', t))
         res['drug_avail_worded'] = bool(re.search(r'In stock at \d+ pharmac|Not checked yet|Not in stock at the pharmacies checked', t))
         res['drug_alternatives_tile'] = bool(re.search(r'Alternatives', t))
@@ -6261,7 +6285,7 @@ def open_row_exact(q, tag):
         tapxy(x, y, wait=4)
         ns2 = dump()
         s2 = ' | '.join(z['text'] or '' for z in ns2)
-        if 'Drug details' in s2:
+        if detail_open(s2):
             same = q.strip().lower() in s2.lower()
             log('  opened at', x, y, 'same_drug=', same)
             return same
@@ -6661,7 +6685,7 @@ def open_row_exact(q, tag, expect=None, avoid=None):
             for (x, y) in ((t['cx'], t['cy']), (t['cx'], min(t['cy'] + 30, t['b'][3]))):
                 tapxy(x, y, wait=4)
                 s2 = ' | '.join(z['text'] or '' for z in dump())
-                if 'Drug details' in s2:
+                if detail_open(s2):
                     if expect and not re.search(expect, s2, re.I):
                         log('  [wrong row]', tag, expect, '|', s2[:90])
                         key(4); time.sleep(1.5)
@@ -7902,7 +7926,7 @@ def suite_b140():
 
     def _en_sheet():
         _b140_search('Yasmin', 'b140_en_search', res)
-        if not _b140_open_row('Yasmin', 'b140_en_detail', r'Drug details', res, avoid=r'COSMETIC'):
+        if not _b140_open_row('Yasmin', 'b140_en_detail', HEADER_EN, res, avoid=r'COSMETIC'):
             return
         time.sleep(4)
         step('b140_en_detail_top')
@@ -7961,7 +7985,7 @@ def suite_b140():
         _b139c_to_bar(res)
         bar_tap('Medicines', wait=5); time.sleep(2)
         _b140_search('Yasmin', 'b140_ar_search', res)
-        if not _b140_open_row('Yasmin', 'b140_ar_detail', r'Drug details|تفاصيل الدواء', res, avoid=r'COSMETIC|مستحضر'):
+        if not _b140_open_row('Yasmin', 'b140_ar_detail', DETAIL_OPEN, res, avoid=r'COSMETIC|مستحضر'):
             return
         time.sleep(4)
         step('b140_ar_detail_top')
@@ -8130,7 +8154,7 @@ def suite_v3path():
     shot('v3_search')
     _v('v3_search_results', found, 'the result list names the product' if found else 'no Torvast in the result list')
 
-    opened = _b140_open_row('Torvast', 'v3_open', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {}) \
+    opened = _b140_open_row('Torvast', 'v3_open', DETAIL_OPEN, {}) \
         or _open_first_result('v3_first')
     _v('v3_detail_opened', opened, 'detail page header found' if opened else 'no detail page')
     if not opened:
@@ -8209,7 +8233,7 @@ def suite_torvast():
     time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
     # 1. the detail page
     _b140_search('Torvast', 'tv_search', {})
-    opened = _b140_open_row('Torvast', 'tv_open', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {}) or _open_first_result('tv_first')
+    opened = _b140_open_row('Torvast', 'tv_open', DETAIL_OPEN, {}) or _open_first_result('tv_first')
     rec.append('detail opened: %s' % opened)
     for i in range(7):
         ns = step('tv_detail_%d' % i); note('detail_%d' % i, ns)
@@ -8254,7 +8278,7 @@ def suite_v3keys():
     """
     import html as _html
     rec = []
-    HEADER_RE = r'Drug details|تفاصيل الدواء'
+    HEADER_RE = DETAIL_OPEN
 
     def keep(tag, ns):
         t = ' | '.join(texts(ns))
@@ -8705,7 +8729,7 @@ def suite_v3leaflet():
     cannot pass this leg. Frames: the suppressed page and an available leaflet. Text to v3leaflet.txt.
     """
     rec = []
-    HEADER = r'Drug details|تفاصيل الدواء'
+    HEADER = DETAIL_OPEN
     NOT_USABLE = r'not available for this medicine'
     NOT_USABLE_AR = r'النشرة غير متاحة لهذا المستحضر'
     # Leaflet-only section titles: if one of these is on the page, a leaflet was rendered.
@@ -9076,9 +9100,6 @@ DEPTS = [('Human Medicines', 'torvast', 'Medicines'),
          ('Biologicals', 'a', 'Biologicals'),
          ('Biocides', 'a', 'Biocides'),
          ('Medical Devices', 'a', 'Devices')]
-HEADER_ANY = (r'(?i)(Human Medicines|Cosmetics|Supplements|Herbal|Biologicals|Biocides|'
-              r'Medical Devices|Product details|Drug details)')
-
 
 def suite_v3badges():
     """One capture per department, each reached through its own chip, so the badge on the page belongs
@@ -9158,14 +9179,15 @@ def suite_v3badges():
         others = [d[2] for d in DEPTS if d[2] != badge and d[2].upper() in words]
         _v('v3g_%s_badge' % badge.lower(), bool(seen_badge) and not others,
            'badge=%s other departments on the page=%s' % (bool(seen_badge), others))
-        # The header band only: the title is one node near the top, and a whole-page search for
-        # 'Drug details' would also match a nav label or a suggestion row and read as a defect that
-        # is not there. Drugs and biological legitimately carry that title (isDrugDepartment), so
-        # only the other five are asked to follow their department.
+        # The header band only: the title is one node near the top, and a whole-page search for a
+        # department name would also match a nav label or a suggestion row and read as a defect that is
+        # not there. All seven read their department name now (user, 2026-12-09 22:43). Medicines and
+        # Biologicals used to be exempted here because they said "Drug details", which is how a header
+        # that ignored the department passed a suite that exists to check it.
         hdr = ' | '.join((x['text'] or '') for x in ns if x['b'][1] < 420)
-        if chip not in ('Human Medicines', 'Biologicals'):
-            _v('v3g_%s_title' % badge.lower(), not re.search(r'Drug details', hdr),
-               'header=%r' % hdr[:80])
+        _v('v3g_%s_title' % badge.lower(),
+           bool(re.search(re.escape(chip), hdr, re.I)) and not re.search(r'Drug details|تفاصيل الدواء', hdr),
+           'header=%r' % hdr[:80])
 
     # the Arabic header of a non-drug page
     try:
