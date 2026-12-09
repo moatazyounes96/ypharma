@@ -198,7 +198,15 @@ fun HomeScreen(
                     // no Arabic name yet: a Latin drug name is data, an English category label is not.
                     val catLabel = com.younes.ypharma.categoryLabelAr(hit.subtitle)
                     val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
-                    YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (arabic) catLabel else hit.subtitle, null, null, { onOpenHit(hit) })
+                    // English mode printed the raw code ("drugs") where the Arabic mode printed a label.
+                    // Both languages come from the one table now, and a subtitle that is not a department
+                    // is left exactly as it is.
+                    val enLabel = com.younes.ypharma.CategoryLabels.categoryLabelEn(hit.subtitle)
+                    YpListRow(
+                        if (arabicHit) hit.nameAr!! else hit.name,
+                        if (arabic) catLabel else enLabel.ifBlank { hit.subtitle },
+                        null, null, { onOpenHit(hit) }
+                    )
                     Spacer(Modifier.height(YpSpace.S8))
                 }
                 Spacer(Modifier.height(YpSpace.S10))

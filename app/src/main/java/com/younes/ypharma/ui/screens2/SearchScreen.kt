@@ -477,7 +477,8 @@ fun SearchScreen(
                                             // Arabic name yet: the name is data, the category label is UI text.
                                             val catLabel = com.younes.ypharma.categoryLabelAr(hit.subtitle)
                                             val arabicHit = isArabicView && !hit.nameAr.isNullOrBlank()
-                                            YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (isArabicView) catLabel else hit.subtitle, null, null, { onOpenHit(hit) })
+                                            val enLabel = com.younes.ypharma.CategoryLabels.categoryLabelEn(hit.subtitle)
+                                            YpListRow(if (arabicHit) hit.nameAr!! else hit.name, if (isArabicView) catLabel else enLabel.ifBlank { hit.subtitle }, null, null, { onOpenHit(hit) })
                                             Spacer(Modifier.height(YpSpace.S8))
                                         }
                                     }

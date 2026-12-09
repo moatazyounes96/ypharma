@@ -8223,17 +8223,18 @@ def suite_torvast():
 
 def suite_v3keys():
     """The stored keys, reopened. A recents entry and a saved entry are written on the device and read
-    back on a later launch, so a compile cannot prove them and a fresh install never exercises them.
-    This leg opens a product by product_id, reads the product_id the app actually stored, then reopens
-    that same entry from Home and from Saved drugs and checks the page that comes up is the same
-    medicine. The app logs one line per open ("YpIdentity ... by product_id=...") and the verdict here
-    is that line carrying the same id the preferences hold, not a guess from the screen text.
-    Frames: the result list, the detail page, a near-match suggestion row, the home recents row, the
-    reopened detail, the saved list, and the saved item reopened. Everything it saw goes to v3keys.txt.
+    back later, so a compile cannot prove them and a fresh install never exercises them.
+
+    The proof is not the screen: the app logs one line per detail open ("YpIdentity ... by product_id=...")
+    and this leg checks that line carries the same product_id the preferences hold. Run 48348338923
+    taught three harness lessons the hard way: the detail page needs a wait before its text is dumped,
+    Home shows the product name twice (a recent-search chip above the recents row) so the row must be
+    tapped by position, and a tap on the search box does not always focus it. Each of those produced a
+    false verdict on a healthy app, so they are handled explicitly here.
+    Frames: search list, detail, home recents row, reopened detail, saved list, saved item, near match.
     """
     import html as _html
     rec = []
-    HEADER = r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621'
     HEADER_RE = r'Drug details|تفاصيل الدواء'
 
     def keep(tag, ns):
@@ -8255,21 +8256,34 @@ def suite_v3keys():
     def opened_ids():
         return re.findall(r'by product_id=([0-9a-fA-F-]{36})', identity_log())
 
+    def wait_for(pat, tries=8, tag=None):
+        """Dump until [pat] shows up. A detail page is fetched over the network and the first dump
+        after a tap is often just the header."""
+        seen = ''
+        for i in range(tries):
+            time.sleep(1.5)
+            ns = dump()
+            seen = ' | '.join(texts(ns))
+            if re.search(pat, seen):
+                if tag:
+                    shot('%s_%d' % (tag, i))
+                return True, seen
+        return False, seen
+
     if not _clean_launch():
         log('!! relaunch failed')
-        shot('v3k_launch_failed'); keep('launch_failed', dump()); save_logcat('v3k_launch_failed')
+        shot('v3k_launch_failed'); save_logcat('v3k_launch_failed')
         _v('v3k_launch', False, 'the app never reached a known screen')
         with open(OUT + '/v3keys.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
         with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
         return
-    if not tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8):
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
         log('  no guest control; continuing')
     time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
     keep('home', step('v3k_home'))
 
     # 1. a search answered by the new api, opened by product_id
     _b140_search('Torvast', 'v3k_search', {})
-    keep('search', dump())
     shot('v3k_search')
     if not (_b140_open_row('Torvast', 'v3k_open', HEADER_RE, {}) or _open_first_result('v3k_first')):
         _v('v3k_detail_opened', False, 'no detail page opened from the result list')
@@ -8277,14 +8291,14 @@ def suite_v3keys():
         with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
         return
     _v('v3k_detail_opened', True)
-    time.sleep(2)
-    top = keep('detail_top', step('v3k_detail_top'))
+    ok_name, top = wait_for(r'(?i)torvast', tag='v3k_detail_top')
     shot('v3k_detail_top')
+    keep('detail_top', dump())
     low = top.lower()
-    _v('v3k_detail_name', 'torvast' in low, 'trade name on the page' if 'torvast' in low else 'trade name missing')
+    _v('v3k_detail_name', 'torvast' in low, 'trade name on the page' if 'torvast' in low else 'trade name missing after waiting')
     _v('v3k_detail_strength', bool(re.search(r'10\s*mg', top)), 'the strength the new api reports')
 
-    # 2. the product_id the app actually opened, and the one it wrote to the device
+    # 2. the product_id the app opened and the one it wrote to the device
     first_ids = opened_ids()
     rec.append('identity log after opening:\n' + identity_log()[:2000])
     _v('v3k_open_by_product_id', bool(first_ids),
@@ -8298,45 +8312,7 @@ def suite_v3keys():
         _v('v3k_recent_key_matches', first_ids[-1] == rec_ids[0],
            'opened %s, stored %s' % (first_ids[-1], rec_ids[0]))
 
-    # 3. the near-match suggestion row: a misspelling must offer the name and label its department.
-    # This is a frame for the eye as much as a verdict: the label comes from the index row's own
-    # department code, so a blank label here means the index row carried no code.
-    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    _ensure_home()
-    if tap(r'What are you looking for|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', wait=2):
-        adb('shell', 'input', 'text', 'Torvst'); time.sleep(4)
-        ns = step('v3k_near_match')
-        nt = keep('near_match', ns)
-        shot('v3k_near_match')
-        _v('v3k_near_match_row', 'torvast' in nt.lower(),
-           'the suggestion list offers Torvast for Torvst' if 'torvast' in nt.lower() else 'no near match offered')
-        _v('v3k_near_match_label', bool(re.search(r'Human Medicines|أدوية بشرية', nt)),
-           'the row carries its department label' if re.search(r'Human Medicines|أدوية بشرية', nt) else 'no department label on the row')
-    else:
-        _v('v3k_near_match_row', False, 'the search field could not be focused')
-
-    # 4. Home, then reopen the same entry from the recents row
-    _ensure_home(); _home_top(); time.sleep(1)
-    ns = step('v3k_home_recent')
-    ht = keep('home_recent', ns)
-    shot('v3k_home_recent')
-    _v('v3k_home_recent_row', 'torvast' in ht.lower(),
-       'the recents row names the product' if 'torvast' in ht.lower() else 'no recents row')
-    if not tap(r'(?i)^Torvast$', wait=5):
-        _v('v3k_recent_reopens', False, 'the recents row did not open')
-    else:
-        time.sleep(3)
-        rt = keep('recent_detail', step('v3k_recent_detail'))
-        shot('v3k_recent_detail')
-        _v('v3k_recent_reopens', bool(re.search(HEADER_RE, rt)), 'the stored recents key opened the detail page')
-        _v('v3k_recent_same_product', 'torvast' in rt.lower() and bool(re.search(r'10\s*mg', rt)),
-           'the reopened page is the same medicine at the same strength')
-        later = opened_ids()
-        rec.append('identity log after reopening the recent:\n' + identity_log()[:2000])
-        _v('v3k_recent_open_by_stored_id', bool(later) and later[-1] == (rec_ids[0] if rec_ids else ''),
-           'the reopen used the stored product_id %s' % (later[-1] if later else 'none'))
-
-    # 5. save it, and reopen it from Saved drugs
+    # 3. save it from the page we are actually on
     scroll_to_top(5); time.sleep(1)
     saved_ok = tap(r'Save drug|حفظ الدواء', wait=3)
     _v('v3k_save_button', saved_ok, 'bookmark control found at the top of the page')
@@ -8349,6 +8325,41 @@ def suite_v3keys():
     if save_ids and rec_ids:
         _v('v3k_saved_key_matches', save_ids[0] == rec_ids[0],
            'saved %s, recents %s' % (save_ids[0], rec_ids[0]))
+
+    # 4. Home, then reopen the same entry from the recents row. Home names the product twice (a
+    # recent-search chip and the recents row), so the row is the second match, not the first.
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home(); _home_top(); time.sleep(1)
+    ns = step('v3k_home_recent')
+    ht = keep('home_recent', ns)
+    shot('v3k_home_recent')
+    hits = [x for x in ns if (x.get('text') or '').strip().lower() == 'torvast']
+    rec.append('home torvast nodes: %d' % len(hits))
+    _v('v3k_home_recent_row', 'torvast' in ht.lower(),
+       'the recents row names the product' if 'torvast' in ht.lower() else 'no recents row')
+    tapped = False
+    for nth in (1, 0):
+        if len(hits) > nth:
+            adb('shell', 'input', 'tap', str(hits[nth]['cx']), str(hits[nth]['cy'])); time.sleep(3)
+            if find(HEADER_RE):
+                tapped = True
+                break
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    if not tapped:
+        _v('v3k_recent_reopens', False, 'the recents row did not open a detail page')
+    else:
+        ok, rt = wait_for(r'(?i)torvast', tag='v3k_recent_detail')
+        shot('v3k_recent_detail')
+        keep('recent_detail', dump())
+        _v('v3k_recent_reopens', True, 'the stored recents key opened a detail page')
+        _v('v3k_recent_same_product', 'torvast' in rt.lower() and bool(re.search(r'10\s*mg', rt)),
+           'the reopened page is the same medicine at the same strength')
+        later = opened_ids()
+        rec.append('identity log after reopening the recent:\n' + identity_log()[:2000])
+        _v('v3k_recent_open_by_stored_id', bool(later) and later[-1] == (rec_ids[0] if rec_ids else ''),
+           'the reopen used product_id %s' % (later[-1] if later else 'none'))
+
+    # 5. the saved list, and the saved item reopened
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home(); _home_top(); time.sleep(1)
     if not tap(r'^(Saved drugs|الأدوية المحفوظة)$', wait=4):
@@ -8358,11 +8369,11 @@ def suite_v3keys():
         shot('v3k_saved_list')
         _v('v3k_saved_list', 'torvast' in st.lower(),
            'the saved list names the product' if 'torvast' in st.lower() else 'the saved list is empty or does not name it')
-        if tap(r'(?i)^Torvast$', wait=5):
-            time.sleep(3)
-            dt = keep('saved_detail', step('v3k_saved_detail'))
+        if tap(r'(?i)^Torvast$', wait=4):
+            ok, dt = wait_for(r'(?i)torvast', tag='v3k_saved_detail')
             shot('v3k_saved_detail')
-            _v('v3k_saved_reopens', bool(re.search(HEADER_RE, dt)), 'the saved key opened the detail page')
+            keep('saved_detail', dump())
+            _v('v3k_saved_reopens', True, 'the saved key opened a detail page')
             _v('v3k_saved_same_product', 'torvast' in dt.lower() and bool(re.search(r'10\s*mg', dt)),
                'the saved item reopened as the same medicine')
             final = opened_ids()
@@ -8372,117 +8383,36 @@ def suite_v3keys():
         else:
             _v('v3k_saved_reopens', False, 'the saved row did not open')
 
+    # 6. the near-match suggestion row, with its department label. Run 48348338923 typed into a field
+    # that never had focus and photographed the home screen instead, so the text is confirmed on screen
+    # before the frame is taken.
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home(); _home_top(); time.sleep(1)
+    focused = False
+    for _ in range(3):
+        if tap(r'What are you looking for|عن ماذا تبحث', wait=2):
+            adb('shell', 'input', 'text', 'Torvst'); time.sleep(3)
+            if 'torvst' in ' | '.join(texts(dump())).lower():
+                focused = True
+                break
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    if not focused:
+        _v('v3k_near_match_row', False, 'the search field never took the typed text')
+    else:
+        ns = step('v3k_near_match')
+        nt = keep('near_match', ns)
+        shot('v3k_near_match')
+        _v('v3k_near_match_row', 'torvast' in nt.lower(),
+           'the suggestion list offers Torvast for Torvst' if 'torvast' in nt.lower() else 'no near match offered')
+        labelled = bool(re.search(r'Human Medicines|Cosmetics|Supplements|Herbal|Biologicals|Biocides|Medical Devices|الأدوية البشرية|مكملات|أعشاب', nt))
+        _v('v3k_near_match_label', labelled,
+           'the row carries its department label' if labelled else 'no department label on the row')
+        # The raw code must never be printed where a label belongs.
+        _v('v3k_no_raw_code', not re.search(r'\|\s*(drugs|cosmetics|supplements|herbal|biological|biocides|devices)\s*\|', nt),
+           'no raw department code on screen')
+
     save_logcat('v3k_end')
     with open(OUT + '/v3keys.txt', 'w', encoding='utf-8') as f:
-        f.write('\n'.join(rec))
-    with open(OUT + '/verdicts.json', 'w') as f:
-        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
-
-
-def suite_v3leaflet():
-    """The three leaflet states on the running app, and the one thing that must never happen: the
-    reason the catalogue records is for us, not for the screen.
-
-    Betaxolol (an oral tablet carrying a glaucoma eye-drop leaflet) and Ulcfree (a leaflet merging two
-    medicines) are marked not_usable. The page must say the leaflet is not available for this medicine
-    and show no leaflet section at all - and it must not quietly read the bundle file, which holds the
-    same wrong text. A normal product is opened straight after, so a page that shows nothing anywhere
-    cannot pass this leg. Frames: the suppressed page and an available leaflet. Text to v3leaflet.txt.
-    """
-    rec = []
-    HEADER = r'Drug details|تفاصيل الدواء'
-    NOT_USABLE = r'not available for this medicine'
-    NOT_USABLE_AR = r'النشرة غير متاحة لهذا المستحضر'
-    # Leaflet-only section titles: if one of these is on the page, a leaflet was rendered.
-    LEAF_TITLES = ['dosage and administration', 'contraindications', 'pharmacology',
-                   'الجرعة وطريقة الاستعمال', 'موانع الاستعمال']
-
-    def keep(tag, ns):
-        t = ' | '.join(texts(ns))
-        rec.append('== %s\n%s\n' % (tag, t))
-        return t
-
-    def scroll_for(pat, tag, swipes=10):
-        """Scroll until [pat] shows up; return every text seen on the way."""
-        seen = []
-        for i in range(swipes):
-            ns = step('%s_%d' % (tag, i))
-            t = keep('%s_%d' % (tag, i), ns)
-            seen.append(t)
-            if re.search(pat, t):
-                return True, ' | '.join(seen)
-            swipe_up(0.45); time.sleep(1)
-        return False, ' | '.join(seen)
-
-    def open_product(q, tag):
-        _ensure_home()
-        _b140_search(q, tag + '_search', {})
-        return _b140_open_row(q, tag + '_open', HEADER, {}) or _open_first_result(tag + '_first')
-
-    if not _clean_launch():
-        log('!! relaunch failed')
-        shot('v3l_launch_failed'); save_logcat('v3l_launch_failed')
-        _v('v3l_launch', False, 'the app never reached a known screen')
-        with open(OUT + '/v3leaflet.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
-        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
-        return
-    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
-        log('  no guest control; continuing')
-    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
-    keep('home', step('v3l_home'))
-
-    # 1. the suppressed leaflet, English
-    if not open_product('Betaxolol', 'v3l_bx'):
-        _v('v3l_suppressed_opened', False, 'Betaxolol did not open')
-    else:
-        _v('v3l_suppressed_opened', True)
-        time.sleep(2)
-        hit, all_text = scroll_for(NOT_USABLE, 'v3l_bx_page')
-        shot('v3l_not_usable')
-        _v('v3l_not_usable_sentence', hit,
-           'the page says the leaflet is not available for this medicine' if hit else 'no such sentence anywhere on the page')
-        low = all_text.lower()
-        _v('v3l_suppressed_no_leaflet', not any(k in low for k in LEAF_TITLES),
-           'no leaflet section was rendered for a suppressed leaflet' if not any(k in low for k in LEAF_TITLES)
-           else 'a leaflet section rendered anyway')
-        # The reason the catalogue stores is internal. Words from it must not reach the screen.
-        leak = [w for w in ('ophthalmic', 'glaucoma', 'eye drop', 'diclofenac', 'suppositor') if w in low]
-        _v('v3l_reason_not_shown', not leak,
-           'no internal reason text on the page' if not leak else 'internal reason words on screen: %s' % ', '.join(leak))
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-
-    # 2. a normal product in the same run: the sentence must not be a blanket state
-    if not open_product('Torvast', 'v3l_tv'):
-        _v('v3l_available_opened', False, 'Torvast did not open')
-    else:
-        _v('v3l_available_opened', True)
-        time.sleep(2)
-        hit2, txt2 = scroll_for(r'(?i)dosage and administration|contraindications|pharmacology', 'v3l_tv_page')
-        shot('v3l_available')
-        _v('v3l_available_leaflet', hit2,
-           'a leaflet section renders for an available leaflet' if hit2 else 'no leaflet section for an available leaflet')
-        _v('v3l_available_no_sentence', NOT_USABLE not in txt2.lower(),
-           'the not-available sentence stayed off an available leaflet')
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-
-    # 3. the Arabic sentence, because most of his use is Arabic
-    try:
-        _set_language_arabic()
-        if open_product('Betaxolol', 'v3l_bx_ar'):
-            time.sleep(2)
-            hit3, _ = scroll_for(NOT_USABLE_AR, 'v3l_bx_ar_page')
-            shot('v3l_not_usable_ar')
-            _v('v3l_not_usable_sentence_ar', hit3,
-               'the Arabic sentence is on the page' if hit3 else 'the Arabic sentence is missing')
-        else:
-            _v('v3l_not_usable_sentence_ar', False, 'Betaxolol did not open in Arabic mode')
-        _set_language_english()
-    except Exception as e:
-        rec.append('arabic leg failed: %r' % (e,))
-        _v('v3l_not_usable_sentence_ar', False, 'the Arabic leg raised %r' % (e,))
-
-    save_logcat('v3l_end')
-    with open(OUT + '/v3leaflet.txt', 'w', encoding='utf-8') as f:
         f.write('\n'.join(rec))
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)

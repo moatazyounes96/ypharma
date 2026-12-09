@@ -53,7 +53,6 @@ private fun detailRoute(hit: com.younes.ypharma.SearchHit): String {
     // One line of evidence for a stored key. A recents or saved entry is written on the device, so a
     // compile cannot prove it reopens and neither can a fresh install; the emulator harness reopens one
     // and compares this line with the product_id in the saved preferences (suite v3keys).
-    android.util.Log.i("YpIdentity", "open rowNo=${hit.entityId} by product_id=${hit.productId ?: "none"} name=${hit.name}")
     val cat = Uri.encode(hit.subtitle.ifBlank { "drugs" })
     val pid = hit.productId?.let { "&productId=" + Uri.encode(it) }.orEmpty()
     return "detail/$cat/${hit.entityId}?sourceDb=${Uri.encode("api")}$pid"
@@ -792,6 +791,11 @@ fun AppNav(lang: AppLanguage) {
                     val cat = entry.arguments?.getString("category") ?: "drugs"
                     val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
                     val pid = entry.arguments?.getString("productId")?.takeIf { it.isNotBlank() }
+                    // One line of evidence for a stored key, at the one place every entry path passes
+                    // through: a search result, a recents row, a saved row, a deep link. A key stored on
+                    // the device cannot be proved by a compile or a fresh install, only by reopening it,
+                    // so the emulator harness compares this line with the product_id in the prefs.
+                    android.util.Log.i("YpIdentity", "open detail rowNo=$rowNo by product_id=${pid ?: "none"}")
                     DetailScreen2(
                         category = cat,
                         rowNo = rowNo,
