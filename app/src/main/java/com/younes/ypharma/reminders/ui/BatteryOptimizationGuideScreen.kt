@@ -79,7 +79,7 @@ fun BatteryOptimizationGuideScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(16.dp),

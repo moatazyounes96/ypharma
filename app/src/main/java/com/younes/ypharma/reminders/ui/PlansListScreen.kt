@@ -89,7 +89,7 @@ fun PlansListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                    
                     .padding(padding)
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -109,7 +109,7 @@ fun PlansListScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                    
                     .padding(padding)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

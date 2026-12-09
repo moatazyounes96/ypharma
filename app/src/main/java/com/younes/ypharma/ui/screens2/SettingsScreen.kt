@@ -135,7 +135,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                
                 .padding(padding)
         ) {
             // TOP BAR

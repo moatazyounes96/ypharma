@@ -208,7 +208,7 @@ fun ReportErrorDialog(
                     .fillMaxWidth()
                     .height(100.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                    
                     .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
                     .padding(12.dp)
             )

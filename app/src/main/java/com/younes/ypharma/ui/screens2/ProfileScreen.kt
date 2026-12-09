@@ -258,7 +258,7 @@ fun ProfileScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                
                 .padding(padding)
         ) {
             // COVER BANNER + PROFILE HEADER (same style as another member's profile)
