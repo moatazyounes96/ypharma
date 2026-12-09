@@ -8079,6 +8079,76 @@ def suite_update():
     log('  SUMMARY update', json.dumps(FULL, sort_keys=True))
 
 
+def suite_v3path():
+    """The new identity path on its own: a search answered by the new api schema, then the detail page
+    it opens by product_id. Nothing else is asserted, so a red verdict here means the identity path
+    itself is broken and not a card stacked on top of it. Frames: the result list, the top of the
+    detail page, and the leaflet below it. Every text it saw goes to v3path.txt."""
+    rec = []
+    def keep(tag, ns):
+        t = ' | '.join(texts(ns))
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+    keep('home', step('v3_home'))
+
+    sug, cards = _b140_search('Torvast', 'v3_search', {})
+    seen = keep('search', cards if cards else dump())
+    found = 'torvast' in seen.lower()
+    shot('v3_search')
+    _v('v3_search_results', found, 'the result list names the product' if found else 'no Torvast in the result list')
+
+    opened = _b140_open_row('Torvast', 'v3_open', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {}) \
+        or _open_first_result('v3_first')
+    _v('v3_detail_opened', opened, 'detail page header found' if opened else 'no detail page')
+    if not opened:
+        with open(OUT + '/v3path.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    time.sleep(2)
+
+    top_ns = step('v3_detail_top')
+    top = keep('detail_top', top_ns)
+    shot('v3_detail_top')
+    low = top.lower()
+    _v('v3_detail_name', 'torvast' in low, 'trade name on the page' if 'torvast' in low else 'trade name missing')
+    _v('v3_detail_strength', bool(re.search(r'10\s*mg', top)), 'the product strength shows')
+    _v('v3_detail_ingredient', 'atorvastatin' in low, 'active substance on the page' if 'atorvastatin' in low else 'active substance missing')
+
+    # The leaflet: scroll until one of the section titles the payload carries shows up, and photograph
+    # the first one. Titles come from the payload's own name_en, so this is the new text, not the old.
+    titles = ['indications', 'dosage and administration', 'contraindications', 'warnings',
+              'side effects', 'storage', 'pregnancy', 'overdose', 'pharmacology', 'interactions']
+    body = [top]
+    leaflet_at = None
+    for i in range(9):
+        swipe_up(0.45); time.sleep(1)
+        ns = step('v3_detail_%d' % i)
+        t = keep('detail_%d' % i, ns)
+        body.append(t)
+        if leaflet_at is None and any(k in t.lower() for k in titles):
+            leaflet_at = i
+            shot('v3_detail_leaflet')
+    everything = ' | '.join(body).lower()
+    _v('v3_detail_leaflet', leaflet_at is not None,
+       'leaflet section shown at frame %d' % leaflet_at if leaflet_at is not None else 'no leaflet section found')
+    # The old catalogue's own note must not come back through the new path.
+    _v('v3_no_catalogue_note', 'not mentioned in the main leaflet' not in everything,
+       'no catalogue note on the page')
+
+    with open(OUT + '/v3path.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY v3path', json.dumps(FULL, sort_keys=True))
+
+
 def suite_torvast():
     """Read-only look at the SHIPPED build (UPDATE_PROOF_FROM = the published APK) on one product:
     the ingredient list on the detail page, the dose calculator and the interactions tool, with every
@@ -8147,6 +8217,8 @@ def _update_main():
         guard(suite_update, 'update')
     if SUITE in ('torvast',):
         guard(suite_torvast, 'torvast')
+    if SUITE in ('v3path',):
+        guard(suite_v3path, 'v3path')
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
