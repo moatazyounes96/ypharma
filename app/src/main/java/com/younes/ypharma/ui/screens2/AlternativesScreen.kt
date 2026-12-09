@@ -54,7 +54,9 @@ fun AlternativesScreen(
         if (query.trim().length < 2) { hits = emptyList(); loading = false; return@LaunchedEffect }
         loading = true
         delay(300)
-        val r = CloudCatalogRepository.searchLocal(query.trim(), "drugs", 20)
+        // Any department: a biological product's alternatives are biological products, and the
+        // picker used to ask for "drugs" only, so it could never find them (M-14).
+        val r = CloudCatalogRepository.searchLocal(query.trim(), null, 20)
         hits = if (r is Resource.Success) r.data else emptyList()
         loading = false
     }
