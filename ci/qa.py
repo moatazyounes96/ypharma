@@ -596,11 +596,27 @@ def _set_theme(name):
     _ensure_home()
     return True
 
-def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء'):
-    """Open the first result card by position instead of by name. Main asked to stop patching the name
-    tap one product at a time: the row text differs from the query often enough (Arabic mode, a trade
-    name with a suffix) that the name match keeps missing and costs a whole run."""
-    for y in (1650, 1450, 1250, 1050):
+def _open_first_result(tag, header=r'Drug details|تفاصيل الدواء', q=None):
+    """Open the first result card, from the dump when the query is known.
+
+    Main asked to stop patching the name tap one product at a time, and that is still right: the row
+    text differs from the query often enough that a name match misses. Four hardcoded heights are just
+    as brittle the other way. Run 48374415265 tapped 1650/1450/1250/1050 on a results screen whose
+    first card sat above every one of them, so the leg never left the results list and reported "no
+    interactions section" against a screen that never had one (frame 26_v3d_drug.png). With the query
+    in hand, tap the lowest node carrying it: that is the card, not the suggestion row above it.
+    """
+    if q:
+        ns = dump()
+        cands = [x for x in ns if re.search(re.escape(q), x['text'] or '', re.I)
+                 and x['cy'] > 700 and 0 < (x['b'][3] - x['b'][1]) < 400]
+        if cands:
+            c = max(cands, key=lambda z: z['cy'])
+            adb('shell', 'input', 'tap', str(c['cx']), str(c['cy'])); time.sleep(4)
+            if find(header):
+                return True
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+    for y in (1050, 950, 900, 1650, 1450, 1250):
         adb('shell', 'input', 'tap', '540', str(y)); time.sleep(4)
         if find(header):
             return True
@@ -8517,8 +8533,10 @@ def suite_v3dept():
 
     def tap_chip(label):
         """Tap a chip by its own label, scrolling the row sideways until the label is on screen.
-        A positional tap is wrong here: the row scrolls, and All sits at the head of it."""
-        for _ in range(5):
+        A positional tap is wrong here: the row scrolls, and All sits at the head of it.
+        Nine swipes, not five: run 48374415265 gave up two chips short and recorded "chip not found"
+        for biocides and devices, which reads like a missing department rather than a scroll."""
+        for _ in range(9):
             ns = dump()
             hit = next((x for x in ns if (x.get('text') or '').strip() == label
                         and 0 < (x['b'][3] - x['b'][1]) < 200), None)
@@ -8559,11 +8577,32 @@ def suite_v3dept():
     # never an error sentence.
     ERR_PHRASES = ('temporarily unavailable', 'could not answer', 'please retry', 'إعادة المحاولة')
     chip_results = []
+    kb_results = []
+    vis_results = []
     for label in ARABIC_LABELS:
         if not tap_chip(label):
             chip_results.append((label, 'chip not found'))
             continue
-        time.sleep(1.5)
+        # Two things belong to the TAP, and both are read before this harness closes anything:
+        # 2c0f6fa makes the chip row clear focus and drop the keyboard itself, and the proof is a
+        # keyboard that is not there. Checking after our own dismiss_kb would be testing our own
+        # back press instead of the app.
+        ns_after = dump()
+        kb_results.append((label, keyboard_open()))
+        # ...and the list has to be on screen under the chip row without scrolling past anything.
+        # A frame that hides the answer behind the keyboard reads as a blank screen to whoever opens
+        # it next (run 48374415265 photographed exactly that on a biological page), so count the rows
+        # visible in the band between the chip row and the bottom bar.
+        h = max([x['b'][3] for x in ns_after] or [1280])
+        chip_ys = [x['cy'] for x in ns_after
+                   if (x.get('text') or '').strip() in ARABIC_LABELS + EN_LABELS]
+        band_top = (max(chip_ys) + 120) if chip_ys else 280
+        band = [x for x in ns_after if (x.get('text') or '').strip()
+                and band_top <= x['cy'] <= h - 160 and 0 < (x['b'][3] - x['b'][1]) < 200]
+        vis_results.append((label, len(band)))
+        # The keyboard covers the list, and the frame is the evidence: run 48374415265 photographed a
+        # biological page whose results were entirely behind the keyboard and it read as blank.
+        dismiss_kb(); time.sleep(1.5)
         t = ' | '.join(texts(dump()))
         dumps.append(('chip_empty_%s' % label, t))
         bad = [w for w in ERR_PHRASES if w in t.lower()]
@@ -8573,6 +8612,15 @@ def suite_v3dept():
     rec.append('chips tapped empty: %s' % chip_results)
     _v('v3d_chip_empty_ok', len(ok_chips) == len(ARABIC_LABELS),
        '%d of %d chips settled with no error: %s' % (len(ok_chips), len(ARABIC_LABELS), chip_results))
+    stuck = [l for l, k in kb_results if k]
+    _v('v3d_chip_kb_closed', len(kb_results) == len(ARABIC_LABELS) and not stuck,
+       'keyboard up after the tap on %d of %d chips (read before the harness dismissed it): %s'
+       % (len(stuck), len(kb_results), ', '.join(stuck) or 'none'))
+    thin = ['%s=%d' % (l, n) for l, n in vis_results if n < 3]
+    _v('v3d_chip_list_visible', len(vis_results) == len(ARABIC_LABELS) and not thin,
+       'rows visible between the chip row and the bottom bar per chip: %s%s'
+       % (', '.join('%s=%d' % (l, n) for l, n in vis_results) or 'none',
+          ('; under 3 on ' + ', '.join(thin)) if thin else ''))
 
     adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
     _relaunch(); dismiss(); _ensure_home()
@@ -8605,7 +8653,7 @@ def suite_v3dept():
         step(tag + '_cards')
         # The header title follows the department (57b6806), so a supplements page no longer
         # carries 'Drug details': the row has to be recognised by the department that was asked for.
-        if not _open_first_result(tag + '_open', header=r'(?i)' + re.escape(chip)):
+        if not _open_first_result(tag + '_open', header=r'(?i)' + re.escape(chip), q=q):
             return None, ''
         return page_text_until(r'(?i)' + re.escape(q), tag=tag + '_page')
 
@@ -9054,7 +9102,7 @@ def suite_v3badges():
         return '640'
 
     def tap_chip(label):
-        for _ in range(5):
+        for _ in range(9):
             ns = dump()
             hit = next((x for x in ns if (x.get('text') or '').strip() == label
                         and 0 < (x['b'][3] - x['b'][1]) < 200), None)
@@ -9080,7 +9128,7 @@ def suite_v3badges():
         step(tag + '_suggest')
         key(4); time.sleep(2)
         step(tag + '_cards')
-        if not _open_first_result(tag + '_open', header=HEADER_ANY):
+        if not _open_first_result(tag + '_open', header=HEADER_ANY, q=q):
             return None
         time.sleep(2)
         return step(tag)
@@ -9222,11 +9270,19 @@ def suite_v3glass():
         frames.append(settings_shot('v3gl_%s' % tag))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
-    # the four background styles, all in glass light where the pattern is strongest
+    # the four background styles in glass light, where the pattern is meant to be strongest
     for i, name in enumerate(BG_NAMES):
         ok, got = _write_appearance(1, 0, i)
         _v('v3gl_pref_bg_%s' % name, ok, 'bg=%d' % i)
         frames.append(home_shot('v3gl_bg%d_%s' % (i, name)))
+
+    # ...and the same four in standard light, because a pattern drawn in one style only is exactly
+    # what this suite exists to catch. Run 48382328731 photographed them in glass only, so a pattern
+    # that standard mode does not draw would have read as "the backgrounds do nothing".
+    for i, name in enumerate(BG_NAMES):
+        ok, got = _write_appearance(0, 0, i)
+        _v('v3gl_pref_stbg_%s' % name, ok, 'style=0 bg=%d' % i)
+        frames.append(home_shot('v3gl_stbg%d_%s' % (i, name)))
 
     # leave the app as it was found
     _write_appearance(0, 0, 0)
