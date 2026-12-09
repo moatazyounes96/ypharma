@@ -125,7 +125,21 @@ jobs:
           if [ -n "${VC:-}" ]; then extra="$extra -PypharmaVersionCode=${VC}"; fi
           if [ -n "${VN:-}" ]; then extra="$extra -PypharmaVersionName=${VN}"; fi
           echo "version override:${extra:- none}"
-          ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log
+          # One retry, for one known failure: the KSP plugin artifact sometimes fails to resolve on the
+          # first attempt on a cold runner (com.google.devtools.ksp 2.0.20-1.0.25, run 48365586505 failed
+          # at 17:46 in 30 s while two other runs of the same commit built fine). A retry turns that into
+          # a slow build instead of a red run that means nothing; a second failure is a real failure and
+          # the job stays red, which is the point (main, 2026-12-09 18:16 authorised the cache-or-retry
+          # fix; a third attempt is not added here on purpose).
+          if ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log; then
+            exit 0
+          fi
+          if grep -q "could not resolve plugin artifact" gradle-build.log; then
+            echo "::warning::KSP plugin resolution failed on the first attempt; retrying once"
+            ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log
+          else
+            exit 1
+          fi
 
       - name: Enable KVM for the emulator
         run: |
