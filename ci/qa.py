@@ -8507,6 +8507,37 @@ def suite_v3dept():
         seen = [l for l in ARABIC_LABELS if l in (first + ' | ' + second)]
         _v('v3d_chips_visible', len(seen) >= 6,
            '%d of 7 approved Arabic labels seen across two swipes: %s' % (len(seen), ', '.join(seen)))
+    # 2b. every chip, tapped with an EMPTY search box. This is the shape that bit us: api.search with no
+    # text scans the whole department, cosmetics died on a 53,857 row scan with a 500 after forty seconds,
+    # and the screen said "the catalogue is down" to anyone who tapped that chip. No leg tapped a chip with
+    # an empty box, so nothing caught it. Each chip must now settle within a few seconds and show a screen,
+    # never an error sentence.
+    ERR_PHRASES = ('temporarily unavailable', 'could not answer', 'please retry', 'إعادة المحاولة')
+    chip_results = []
+    for label in ARABIC_LABELS:
+        if not tap(r'^(مسح|Clear)$', wait=1):
+            adb('shell', 'input', 'keyevent', '123')
+            for _ in range(14):
+                adb('shell', 'input', 'keyevent', '67')
+            time.sleep(1)
+        found = tap(re.escape(label), wait=1)
+        if not found:
+            adb('shell', 'input', 'swipe', '600', '700', '200', '700', '300'); time.sleep(1.5)
+            found = tap(re.escape(label), wait=1)
+        if not found:
+            chip_results.append((label, 'chip not found'))
+            continue
+        time.sleep(3.5)
+        t = ' | '.join(texts(dump()))
+        dumps.append(('chip_empty_%s' % label, t))
+        bad = [w for w in ERR_PHRASES if w in t.lower()]
+        chip_results.append((label, ('error: %s' % bad[0]) if bad else 'ok'))
+        shot('v3d_chip_empty_%d' % len(chip_results))
+    ok_chips = [c for c in chip_results if c[1] == 'ok']
+    rec.append('chips tapped empty: %s' % chip_results)
+    _v('v3d_chip_empty_ok', len(ok_chips) == len(ARABIC_LABELS),
+       '%d of %d chips settled with no error: %s' % (len(ok_chips), len(ARABIC_LABELS), chip_results))
+
     adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
     _relaunch(); dismiss(); _ensure_home()
 
