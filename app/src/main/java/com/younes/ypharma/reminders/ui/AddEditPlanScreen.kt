@@ -913,17 +913,4 @@ private fun showTimePicker(
     ).show()
 }
 
-private fun normalizeNumericInput(raw: String): String {
-    val sb = StringBuilder(raw.length)
-    for (ch in raw) {
-        sb.append(
-            when (ch) {
-                in '\u0660'..'\u0669' -> ('0'.code + (ch.code - '\u0660'.code)).toChar()
-                in '\u06F0'..'\u06F9' -> ('0'.code + (ch.code - '\u06F0'.code)).toChar()
-                '\u066B', '\u060C', ',' -> '.'
-                else -> ch
-            }
-        )
-    }
-    return sb.toString().trim()
-}
+private fun normalizeNumericInput(raw: String): String = com.younes.ypharma.Digits.ascii(raw)

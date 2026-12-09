@@ -129,7 +129,7 @@ fun OtpCodeScreen(
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     BasicTextField(
                         value = code,
-                        onValueChange = { v -> code = v.filter { it.isDigit() }.take(OTP_LENGTH); if (isError) { isError = false; message = null } },
+                        onValueChange = { v -> code = com.younes.ypharma.Digits.digitsOnly(v).take(OTP_LENGTH); if (isError) { isError = false; message = null } },
                         modifier = Modifier.focusRequester(focus),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -188,7 +188,7 @@ fun OtpCodeScreen(
             }
             Spacer(Modifier.height(14.dp))
             TextButton(onClick = onBack) {
-                Text(if (arabic) "← رجوع" else "← Back", color = mint, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = ff)
+                Text(if (arabic) "→ رجوع" else "← Back", color = mint, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFamily = ff)
             }
         }
     }

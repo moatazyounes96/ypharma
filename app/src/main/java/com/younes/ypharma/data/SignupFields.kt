@@ -50,7 +50,7 @@ object Countries {
     val default: Country = all.first()
 
     /** Digits after the country code, without the leading trunk zero(s). */
-    fun national(digits: String): String = digits.filter { it.isDigit() }.trimStart('0')
+    fun national(digits: String): String = com.younes.ypharma.Digits.digitsOnly(digits).trimStart('0')
 
     fun isValid(c: Country, digits: String): Boolean = national(digits).length in c.minLen..c.maxLen
 
