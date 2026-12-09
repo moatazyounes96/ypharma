@@ -9432,6 +9432,83 @@ def suite_v3muted():
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
 
+def suite_v3band():
+    """The two 320dp proposals, photographed where they are most likely to break.
+
+    be89a2b makes the Background Style chips two rows of two and 5625b5f makes the signup avatar picker
+    derive its row count from the width, so both are width-sensitive and both are judged at the narrow
+    end. The fold question is answered by a number rather than an impression: how many swipes it takes to
+    reach the Accent Color row, and where that row sits when it arrives. A frame alone cannot say whether
+    something moved, so the same suite runs on a head without the proposals and the two are compared.
+    """
+    rec = []
+    ACCENT = r'اللون المميز|Accent Color'
+    CREATE = r'Create Account|إنشاء حساب'
+
+    def shot_at(tag, scrolls=0):
+        for i in range(scrolls):
+            swipe_up(0.45); time.sleep(1.2)
+        time.sleep(1)
+        f = shot(tag)
+        rec.append('%s -> %s  texts=%r' % (tag, f, ' | '.join(texts(dump()))[:220]))
+        return f
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3b_launch_failed'); save_logcat('v3b_launch_failed')
+        _v('v3b_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home()
+    _set_language_arabic()
+    _v('v3b_arabic', _home_is_arabic(), 'the app is in Arabic for both widths')
+
+    for label, px in (('320dp', '640x1280'), ('360dp', '720x1280')):
+        adb('shell', 'wm', 'size', px); adb('shell', 'wm', 'density', '320'); time.sleep(2)
+        _relaunch(); dismiss(); time.sleep(2)
+        if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+            log('  no guest control at %s; continuing' % label)
+        time.sleep(4); dismiss(); _ensure_home(); time.sleep(2)
+
+        # 1. Settings: the background chips, then the fold below them
+        _tap_tab('Settings'); time.sleep(4)
+        shot_at('v3b_%s_settings_top' % label)
+        swipes = None
+        for i in range(9):
+            t = ' | '.join(texts(dump()))
+            if re.search(ACCENT, t):
+                swipes = i
+                break
+            swipe_up(0.45); time.sleep(1.5)
+        f = shot_at('v3b_%s_settings_accent' % label)
+        ys = [x['cy'] for x in dump() if re.search(ACCENT, x['text'] or '')]
+        rec.append('== %s accent row after %s swipes at y=%s' % (label, swipes, ys))
+        _v('v3b_%s_accent' % label, swipes is not None,
+           'accent row reached after %s swipes at y=%s' % (swipes, ys))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+        # 2. Signup: the avatar picker, which derives its rows from the width
+        adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+        adb('shell', 'am', 'start', '-n', PKG + '/com.younes.ypharma.MainActivity'); time.sleep(9)
+        dismiss(); time.sleep(1)
+        if tap(CREATE, wait=4):
+            time.sleep(3)
+            shot_at('v3b_%s_signup_top' % label, scrolls=0)
+            shot_at('v3b_%s_signup_avatars' % label, scrolls=2)
+            _v('v3b_%s_signup' % label, True, 'signup reached and photographed')
+        else:
+            _hskip('v3b_%s_signup' % label, 'the Create Account tab was not found on the login screen')
+
+    adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
+    _write_language_pref('english')
+    save_logcat('v3b_end')
+    with open(OUT + '/v3band.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9476,6 +9553,8 @@ def _dispatch_suite():
         guard(suite_v3tier, 'v3tier')
     if SUITE in ('v3muted',):
         guard(suite_v3muted, 'v3muted')
+    if SUITE in ('v3band',):
+        guard(suite_v3band, 'v3band')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
