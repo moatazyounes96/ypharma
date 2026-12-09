@@ -41,13 +41,13 @@ object YpCatalog {
         return STRENGTH.containsMatchIn(t)
     }
 
-    /** Department code the app's category maps to on the new schema. */
-    fun deptForAppCategory(appCategory: String?): String? = when (appCategory?.lowercase()) {
-        null, "" -> null
-        "pesticides", "disinfectants", "biocides" -> "biocides"
-        in APP_DEPTS -> appCategory.lowercase()
-        // The old app had no category for these, so it never showed them.
-        else -> null
+    /** Department code the app's category maps to on the new schema. Null means "no category chosen". */
+    fun deptForAppCategory(appCategory: String?): String? {
+        val c = appCategory?.trim()?.lowercase().orEmpty()
+        if (c.isEmpty()) return null
+        if (c == "pesticides" || c == "disinfectants" || c == "biocides") return "biocides"
+        // The old app had no category for supplements, herbal, devices or other, so it never showed them.
+        return c.takeIf { it in APP_DEPTS }
     }
 
     /** App category for a search row: the old category when it is one the app can render, else the department. */
@@ -87,7 +87,7 @@ object YpCatalog {
     suspend fun search(query: String, dept: String? = null, limit: Int = 25): Resource<List<SearchIdxRow>> =
         withContext(Dispatchers.IO) {
             val q = query.trim()
-            if (q.isEmpty() && dept == null) return@withContext Resource.Success(emptyList())
+            if (q.isEmpty() && dept == null) return@withContext Resource.Success(emptyList<SearchIdxRow>())
             try {
                 val raw = if (dept != null) {
                     callSearch(q, dept, limit)
