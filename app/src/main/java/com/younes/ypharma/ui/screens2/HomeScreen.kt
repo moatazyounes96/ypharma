@@ -36,7 +36,6 @@ import com.younes.ypharma.AppSettings
 import com.younes.ypharma.HomeSlideDebug
 import com.younes.ypharma.L10n
 import com.younes.ypharma.SearchHit
-import com.younes.ypharma.data.CategoryInfo
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
@@ -72,20 +71,11 @@ fun HomeScreen(
     onCycleLanguage: () -> Unit = {},
     onOpenSaved: () -> Unit = {}
 ) {
-    var categories by remember { mutableStateOf(CloudCatalogRepository.knownCategories) }
-
-    // Fetch live counts in parallel on load
-    LaunchedEffect(Unit) {
-        categories = coroutineScope {
-            categories.map { cat ->
-                async {
-                    val count = CloudCatalogRepository.fetchCategoryCount(cat.id)
-                    cat.copy(count = count)
-                }
-            }.awaitAll()
-        }
-    }
-
+    // No category-count fetch here. This screen used to fire one live count query per category on
+    // every mount and never draw the result: the state it wrote was not read again, so the only
+    // thing the four requests produced was mobile-data cost and latency on the first frame.
+    // The deletion is deliberate, not a lost feature. Showing counts on the home screen is a
+    // visual change that needs a design sample first, so it is a separate decision from this fix.
     val theme = LocalAppTheme.current
 
     Column(Modifier.fillMaxSize()) {
