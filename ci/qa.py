@@ -7988,6 +7988,10 @@ def _bi_tools(tag):
 
 
 def _bi_drug_row(tag):
+    # The search box only exists on home: the first attempt shot the Tools screen because this leg
+    # started wherever the previous one ended.
+    _goto_medicines(tag)
+    time.sleep(2)
     _b140_search('Yasmin', tag + '_search', {})
     return step(tag)
 

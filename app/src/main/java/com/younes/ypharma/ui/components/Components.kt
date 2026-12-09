@@ -350,7 +350,8 @@ fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Tool
         }
         Column {
             if (arabic) {
-                Text(titleAr, style = YpType.Body.ar().copy(fontWeight = FontWeight.W600, color = YpColor.Text),
+                // Arabic mode: the Arabic title, but never an empty card if a caller only has one string.
+                Text(if (titleAr.isNotBlank()) titleAr else titleEn, style = YpType.Body.ar().copy(fontWeight = FontWeight.W600, color = YpColor.Text),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Text(titleEn, style = YpType.Body.copy(fontWeight = FontWeight.W600, color = YpColor.Text),
