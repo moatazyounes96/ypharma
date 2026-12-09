@@ -9152,7 +9152,7 @@ def suite_v3badges():
         step(tag + '_suggest')
         key(4); time.sleep(2)
         step(tag + '_cards')
-        if not _open_first_result(tag + '_open', header=HEADER_ANY, q=q):
+        if not _open_first_result(tag + '_open', header=DETAIL_OPEN, q=q):
             return None
         time.sleep(2)
         return step(tag)
