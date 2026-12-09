@@ -38,7 +38,13 @@ object NameIndex {
         val rowNo: Long,
         val sourceDb: String,
         val ingEn: String? = null,
-        val ingAr: String? = null
+        val ingAr: String? = null,
+        /**
+         * The catalogue product_id from the new api's name_index view. This is what a near-match hit
+         * opens; the old numeric id stays for a cache written before the cutover, and a row with
+         * neither is dropped rather than guessed at.
+         */
+        val productId: String? = null
     ) {
         internal val enLower = en.lowercase()
         internal val arNorm = ar?.let { norm(it) }
@@ -117,13 +123,14 @@ object NameIndex {
         return c.doFinal(blob, 12, blob.size - 12)
     }
 
-    /** sourceDb, category, rowNo, name en, name ar, active ingredient en, active ingredient ar. */
+    /** sourceDb, category, rowNo, name en, name ar, active ingredient en, active ingredient ar, product_id. */
     private fun serialize(list: List<Entry>): ByteArray {
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).bufferedWriter(Charsets.UTF_8).use { w ->
             for (e in list) w.append(e.sourceDb).append('\t').append(e.category).append('\t').append(e.rowNo.toString()).append('\t')
                 .append(e.en.replace('\t', ' ')).append('\t').append((e.ar ?: "").replace('\t', ' ')).append('\t')
-                .append((e.ingEn ?: "").replace('\t', ' ')).append('\t').append((e.ingAr ?: "").replace('\t', ' ')).append('\n')
+                .append((e.ingEn ?: "").replace('\t', ' ')).append('\t').append((e.ingAr ?: "").replace('\t', ' ')).append('\t')
+                .append(e.productId ?: "").append('\n')
         }
         return bos.toByteArray()
     }
@@ -137,7 +144,8 @@ object NameIndex {
                 val rowNo = p[2].toLongOrNull() ?: continue
                 if (p[3].isBlank()) continue
                 out += Entry(p[3], p[4].ifBlank { null }, p[1], rowNo, p[0],
-                    p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null })
+                    p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null },
+                    p.getOrNull(7)?.ifBlank { null })
             }
         }
         return out
@@ -284,7 +292,9 @@ object NameIndex {
         val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
         if (age < REST_FALLBACK_AFTER_MS) return null
         return try {
-            CloudCatalogRepository.fetchAllNames().ifEmpty { null }
+            // The names come from the new project's api.name_index view now (81,231 rows, one row per
+            // product, keyed by product_id). The old tables are no longer read for this.
+            com.younes.ypharma.data.v3.YpCatalog.allNames().ifEmpty { null }
         } catch (_: Exception) {
             null
         }

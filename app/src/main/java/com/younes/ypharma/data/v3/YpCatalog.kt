@@ -391,6 +391,53 @@ object YpCatalog {
         } catch (e: Exception) { null }
     }
 
+    // ---- the name index ---------------------------------------------------------------------------
+
+    /**
+     * Every name the catalogue has, from api.name_index: one row per product, keyed by product_id.
+     * 81,231 rows on 2026-12-09, about 180 bytes each as tab-separated text (14.6 MB raw, 6.6 MB
+     * gzipped), which is why the caller keeps it compressed on the device and loads it in the
+     * background rather than before the first search.
+     *
+     * Keyset walk, never offset: order by product_id and ask for product_id=gt.<the last id seen>,
+     * 1,000 rows at a time. name_index has no department column, so an entry carries no category; a
+     * near-match hit opens by product_id and the detail page resolves the rest from the record.
+     */
+    suspend fun allNames(pageSize: Int = 1000): List<com.younes.ypharma.data.NameIndex.Entry> =
+        withContext(Dispatchers.IO) {
+            val out = ArrayList<com.younes.ypharma.data.NameIndex.Entry>(90000)
+            var last = ""
+            while (true) {
+                val path = "name_index?select=product_id,trade_name_en,trade_name_ar,ingredient_names" +
+                    "&order=product_id.asc&limit=$pageSize" +
+                    if (last.isEmpty()) "" else "&product_id=gt.$last"
+                val arr = try { YpApi.get(path) } catch (e: Exception) {
+                    if (out.isEmpty()) throw e else break   // keep what arrived; the next refresh retries
+                }
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val pid = o.text("product_id") ?: continue
+                    val en = o.text("trade_name_en") ?: continue
+                    out.add(
+                        com.younes.ypharma.data.NameIndex.Entry(
+                            en = en,
+                            ar = o.text("trade_name_ar"),
+                            // name_index carries no department; the hit opens by product_id.
+                            category = "",
+                            rowNo = 0L,
+                            sourceDb = "api",
+                            ingEn = o.text("ingredient_names"),
+                            ingAr = null,
+                            productId = pid
+                        )
+                    )
+                    last = pid
+                }
+                if (arr.length() < pageSize) break
+            }
+            out
+        }
+
     // ---- legacy ---------------------------------------------------------------------------------
 
     /**
