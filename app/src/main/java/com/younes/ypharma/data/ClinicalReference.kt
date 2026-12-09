@@ -9,6 +9,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 /**
@@ -351,6 +353,12 @@ object ClinicalReference {
     private fun clinicalUrl(path: String): String =
         BuildConfig.CLINICAL_URL.trimEnd('/') + "/rest/v1/" + path
 
+    /** L-03: any value that reaches a PostgREST filter is percent-encoded, never interpolated raw.
+     *  A rule key is ASCII today, but a key with an ampersand or a space would otherwise end the
+     *  filter early and the request would quietly match the wrong rows instead of failing. */
+    private fun enc(v: String): String =
+        URLEncoder.encode(v, StandardCharsets.UTF_8.toString())
+
     private fun detailsUrl(path: String): String =
         BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
 
@@ -450,7 +458,7 @@ object ClinicalReference {
                 }
                 return@withContext DoseLookup.NotApplicable(key, why, formNote)
             }
-            val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq.$key&order=id"),
+            val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq." + enc(key) + "&order=id"),
                 BuildConfig.CLINICAL_ANON_KEY)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")
             val arr = JSONArray(rulesJson)
@@ -568,7 +576,7 @@ object ClinicalReference {
 
     suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
         try {
-            val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq.$ingredientKey&limit=1"),
+            val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq." + enc(ingredientKey) + "&limit=1"),
                 BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext null
