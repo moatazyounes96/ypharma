@@ -151,10 +151,10 @@ object NameIndex {
                 if (p.size < 5) continue
                 val rowNo = p[2].toLongOrNull() ?: continue
                 if (p[3].isBlank()) continue
-                out += Entry(p[3], p[4].ifBlank { null }, p[1], rowNo, p[0],
+                out += Entry(p[3], p[4].ifBlank { null }, com.younes.ypharma.CategoryLabels.normalizeDepartment(p[1]), rowNo, p[0],
                     p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null },
                     p.getOrNull(7)?.ifBlank { null },
-                    p.getOrNull(8)?.ifBlank { null })
+                    p.getOrNull(8)?.ifBlank { null }?.let { com.younes.ypharma.CategoryLabels.normalizeDepartment(it) })
             }
         }
         return out

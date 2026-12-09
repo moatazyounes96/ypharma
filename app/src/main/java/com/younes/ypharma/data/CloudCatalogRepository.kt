@@ -141,8 +141,8 @@ object CloudCatalogRepository {
         }
     }
 
-    /** F13: a category is a fixed enum on the server; anything else is a bug or an injection attempt. */
-    fun isKnownCategory(category: String): Boolean = knownCategories.any { it.id == category }
+    /** F13: a category is one of the catalog's seven departments; anything else is invalid or injection. */
+    fun isKnownCategory(category: String): Boolean = com.younes.ypharma.CategoryLabels.isDepartmentCode(category)
 
     /** F13: every category that reaches a PostgREST filter is percent-encoded, never interpolated raw. */
     private fun encodeCategory(category: String): String =
@@ -331,15 +331,20 @@ object CloudCatalogRepository {
     suspend fun searchLocal(query: String, category: String? = null, limit: Int = 40): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 2 || !NameIndex.ready) return@withContext Resource.Success(emptyList())
-        val hits = NameIndex.ranked(q, limit).filter { (category == null || it.entry.category == category) && it.entry.category in allCategories }
+        val targetCat = category?.let { com.younes.ypharma.CategoryLabels.normalizeDepartment(it) }
+        val hits = NameIndex.ranked(q, limit).filter { h ->
+            val cat = com.younes.ypharma.CategoryLabels.normalizeDepartment(h.entry.dept ?: h.entry.category)
+            (targetCat == null || cat == targetCat) && cat in allCategories
+        }
         if (hits.isEmpty()) return@withContext Resource.Success(emptyList())
         val guardCheck = AntiScrapingGuard.validateRequest(1)
         if (guardCheck.isFailure) {
             return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
         }
         val stubs = hits.map { h ->
+            val cat = com.younes.ypharma.CategoryLabels.normalizeDepartment(h.entry.dept ?: h.entry.category)
             SearchIdxRow(
-                category = h.entry.category,
+                category = cat,
                 rowNo = h.entry.rowNo,
                 tradeNameEn = h.entry.en,
                 tradeNameAr = h.entry.ar,
@@ -349,12 +354,15 @@ object CloudCatalogRepository {
             )
         }
         val rows = withPriceFinal(SearchDedupe.group(withStrengths(withShortForms(stubs))))
-        val nearKeys = hits.filter { it.near }.map { "${it.entry.category}-${it.entry.rowNo}" }.toSet()
+        val nearKeys = hits.filter { it.near }.map {
+            val cat = com.younes.ypharma.CategoryLabels.normalizeDepartment(it.entry.dept ?: it.entry.category)
+            "$cat-${it.entry.rowNo}"
+        }.toSet()
         if (nearKeys.isNotEmpty()) rows.forEach { r -> if ("${r.category}-${r.rowNo}" in nearKeys) r.nearMatch = true }
         Resource.Success(rows)
     }
 
-    private val allCategories = listOf("drugs", "cosmetics", "biocides", "biological")
+    private val allCategories = com.younes.ypharma.CategoryLabels.DEPARTMENTS
 
     /**
      * Home search across every category (Moa, msg 47582874): one small query per category in parallel, so a big

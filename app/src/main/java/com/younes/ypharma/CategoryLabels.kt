@@ -22,7 +22,8 @@ object CategoryLabels {
     /** Department codes as the catalogue's api reports them, in the order the chips show them. */
     val DEPARTMENTS = listOf("drugs", "cosmetics", "supplements", "herbal", "biological", "biocides", "devices")
 
-    private fun key(key: String?): String = when (val k = key?.trim()?.lowercase().orEmpty()) {
+    /** Normalize singular or synonym department codes to the canonical seven catalog department IDs. */
+    fun normalizeDepartment(key: String?): String = when (val k = key?.trim()?.lowercase().orEmpty()) {
         "drug" -> "drugs"
         "cosmetic" -> "cosmetics"
         "supplement" -> "supplements"
@@ -30,6 +31,8 @@ object CategoryLabels {
         "device" -> "devices"
         else -> k
     }
+
+    private fun key(key: String?): String = normalizeDepartment(key)
 
     /** The full Arabic name of a department, or "" for a string that is not a department. */
     fun categoryLabelAr(key: String?): String = when (key(key)) {
