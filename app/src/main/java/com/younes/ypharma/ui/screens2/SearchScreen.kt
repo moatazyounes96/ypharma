@@ -243,6 +243,8 @@ fun SearchScreen(
             // so the last chip can come fully into view, and a fade at both edges, which says the row
             // continues whichever way the language runs. His approved names are not touched.
             val chipRowBg = if (theme.isDark) theme.bgSurface else YpColor.NavyFill
+            // A chip tap asks for a new list: drop the keyboard so the list it asked for is visible.
+            val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
             Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -276,7 +278,7 @@ fun SearchScreen(
                         Modifier
                             .clip(RoundedCornerShape(YpRadius.Pill))
                             .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
-                            .clickable { selectedCategory = null; doSearch() }
+                            .clickable { focusMgr.clearFocus(); selectedCategory = null; doSearch() }
                             .padding(horizontal = YpSpace.S12, vertical = 6.dp)
                     ) {
                         Text(
@@ -294,6 +296,7 @@ fun SearchScreen(
                             .clip(RoundedCornerShape(YpRadius.Pill))
                             .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
                             .clickable {
+                                focusMgr.clearFocus()
                                 selectedCategory = if (isSelected) null else catId
                                 doSearch()
                             }
