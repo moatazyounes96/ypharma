@@ -8535,14 +8535,17 @@ def suite_v3dept():
     if not open_search_field():
         _v('v3d_chips_visible', False, 'the search screen never opened on the narrow profile')
     else:
-        first = keep('chips_row_1', step('v3d_chips_row_1'))
+        ns1 = step('v3d_chips_row_1')
+        first = keep('chips_row_1', ns1)
         shot('v3d_chips_row_1')
-        # The row is RTL on this profile, so the chips continue to the LEFT and a right-to-left swipe
-        # moved nothing: both dumps came back byte-identical (48366512237). Swipe, and if the row did
-        # not move, swipe the other way before calling it a failure.
-        adb('shell', 'input', 'swipe', '650', chip_y(), '120', chip_y(), '400'); time.sleep(2)
-        if dump() == first:
-            adb('shell', 'input', 'swipe', '120', chip_y(), '650', chip_y(), '400'); time.sleep(2)
+        # The row is RTL on this profile, so the chips continue to the LEFT and the swipe that reveals
+        # them runs left to right. Run 48373866094 scored "2 of 7" because this comparison was made
+        # against the joined TEXT rather than the dump, so `dump() == first` was always false and the
+        # second, correct direction was never tried - while tap_chip, which does try both, reached all
+        # seven labels in the same run. Compare node text lists, and always try both directions.
+        adb('shell', 'input', 'swipe', '650', chip_y(ns1), '120', chip_y(ns1), '400'); time.sleep(2)
+        if [x['text'] for x in dump()] == [x['text'] for x in ns1]:
+            adb('shell', 'input', 'swipe', '120', chip_y(ns1), '650', chip_y(ns1), '400'); time.sleep(2)
         second = keep('chips_row_2', step('v3d_chips_row_2'))
         shot('v3d_chips_row_2')
         seen = [l for l in ARABIC_LABELS if l in (first + ' | ' + second)]
