@@ -45,6 +45,11 @@ import com.younes.ypharma.ui.theme.YpStroke
 import com.younes.ypharma.ui.theme.YpType
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.ar
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 
 private val NoIndication = null
 
@@ -86,8 +91,10 @@ fun YpHeader(home: Boolean = false, modifier: Modifier = Modifier, content: @Com
 @Composable
 fun YpBackChevron(tint: Color = Color.White, size: androidx.compose.ui.unit.Dp = 22.dp) {
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // The label follows the same direction the chevron does, so a screen reader in Arabic does not
+    // announce an English word for a control that already points the other way.
     YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
-        contentDescription = "Back", tint = tint, size = size)
+        contentDescription = if (rtl) "رجوع" else "Back", tint = tint, size = size)
 }
 
 /** 44x44 radius 12 navy-2 back button with white chevron (points right in RTL via auto-mirror). */
@@ -561,15 +568,29 @@ fun YpVerificationStatus(kind: VerificationKind, text: String, modifier: Modifie
 /** Toggle (spec 3): 46x28 r14, knob 22 white; off BorderStrong, on mint. Row min-h44. */
 @Composable
 fun YpToggle(checked: Boolean, onChange: (Boolean) -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    // The parameter used to be accepted and dropped, so a screen reader got an unlabelled box with no
+    // role; and the tap area was the 46x28 switch itself. The outer box is the 48dp target and the
+    // switch keeps exactly the size it is drawn at.
     Box(
         modifier
-            .size(width = 46.dp, height = 28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (checked) YpColor.Mint else YpColor.BorderStrong)
-            .clickable { onChange(!checked) },
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable { onChange(!checked) }
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+                role = Role.Switch
+                stateDescription = if (checked) "On" else "Off"
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.surface))
+        Box(
+            Modifier
+                .size(width = 46.dp, height = 28.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (checked) YpColor.Mint else YpColor.BorderStrong),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.surface))
+        }
     }
 }
 
