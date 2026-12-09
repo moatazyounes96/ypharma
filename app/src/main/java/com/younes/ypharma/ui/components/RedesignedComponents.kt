@@ -180,7 +180,8 @@ fun YpSearchResultCard(
                         .padding(horizontal = YpSpace.S8, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (arabic) catNameAr else category.uppercase(),
+                        text = if (arabic) catNameAr
+                        else com.younes.ypharma.CategoryLabels.categoryShortEn(category).ifEmpty { category }.uppercase(),
                         style = if (arabic) YpType.Caption.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         else YpType.Caption.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
                         color = catBadgeColor.second
