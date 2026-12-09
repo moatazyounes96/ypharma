@@ -23,7 +23,9 @@ import com.younes.ypharma.reminders.data.DoseStatus
 import com.younes.ypharma.reminders.data.RemindersRepository
 import com.younes.ypharma.reminders.export.MedicationReportPdfGenerator
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 @Composable
@@ -289,15 +291,22 @@ fun AdherenceHistoryScreen(
                 Button(
                     onClick = {
                         showExportConfirmDialog = false
-                        val pdfFile = MedicationReportPdfGenerator.generateAndSharePdf(
-                            context = context,
-                            profileName = if (arabic) "المستخدم (أنا)" else "Patient",
-                            adherenceRate = adherencePercent,
-                            activePlans = activePlans,
-                            recentDoses = dosesLast30Days
-                        )
-                        if (pdfFile != null) {
-                            MedicationReportPdfGenerator.sharePdf(context, pdfFile)
+                        // The PDF is built off the main thread: a 30-day history is enough drawing
+                        // to drop frames while the dialog closes. Sharing starts an activity, so it
+                        // stays on the scope's main dispatcher once the file exists.
+                        scope.launch {
+                            val pdfFile = withContext(Dispatchers.IO) {
+                                MedicationReportPdfGenerator.generateAndSharePdf(
+                                    context = context,
+                                    profileName = if (arabic) "المستخدم (أنا)" else "Patient",
+                                    adherenceRate = adherencePercent,
+                                    activePlans = activePlans,
+                                    recentDoses = dosesLast30Days
+                                )
+                            }
+                            if (pdfFile != null) {
+                                MedicationReportPdfGenerator.sharePdf(context, pdfFile)
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
