@@ -9329,6 +9329,8 @@ def _dispatch_suite():
         guard(suite_v3badges, 'v3badges')
     if SUITE in ('v3glass',):
         guard(suite_v3glass, 'v3glass')
+    if SUITE in ('v3pub',):
+        guard(suite_v3pub, 'v3pub')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
@@ -9368,3 +9370,106 @@ _atexit_verdicts.register(_fail_on_failed_verdicts)
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
+
+
+# ---------------- suite v3pub: the published build, on a device, against its own database --------------
+# Every other suite here installs the CI debug build, whose new-API catalogue points at the unified
+# project (YP_API_URL). The published 1.0.190 does not contain that host at all: it reads the four
+# older projects, and the catalogue view there stores 'supplement' singular while the app's department
+# code is 'supplements'. A dex shows what the app would ask for; only a device shows what it gets back.
+# So this suite installs the published APK and asks the supplements department directly.
+PUB_APK_URL = 'https://ypharma.kineticegypt.com/releases/ypharma-1190.apk'
+PUB_EMPTY = ('no results', 'nothing found', 'no products', 'لا توجد نتائج', 'لا نتائج', 'لم يتم العثور')
+
+
+def suite_v3pub():
+    rec = []
+    path = '/tmp/published.apk'
+    try:
+        if os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+    r = subprocess.run(['curl', '-sSL', '-o', path, '--max-time', '300', PUB_APK_URL], capture_output=True)
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    ok = r.returncode == 0 and size > 10 * 1024 * 1024
+    _v('v3p_download', ok, 'curl exit=%d bytes=%d' % (r.returncode, size))
+    if not ok:
+        return
+    # The published build is signed with the release key and the CI build with the CI key, so the old
+    # package has to go first or the install fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+    adb('uninstall', PKG)
+    time.sleep(2)
+    out = adb('install', '-r', path)
+    installed = 'Success' in out
+    _v('v3p_install', installed, (out.strip().splitlines()[-1] if out.strip() else 'no output'))
+    if not installed:
+        return
+    ver = adb('shell', 'dumpsys', 'package', PKG)
+    line = next((l.strip() for l in ver.splitlines() if 'versionName' in l), 'no versionName line')
+    rec.append('installed: %s' % line)
+    log('  installed published build:', line)
+
+    if not _clean_launch():
+        shot('v3p_launch_failed'); save_logcat('v3p_launch')
+        _v('v3p_launch', False, 'the published build never reached a known screen')
+        return
+    _v('v3p_launch', True, line)
+    tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8)
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    if not open_search_field():
+        shot('v3p_no_search'); _v('v3p_search_open', False, 'no search field on the published build'); return
+    _v('v3p_search_open', True)
+
+    def rows(ns):
+        """Result rows: text nodes with a trade-name shape, excluding the field and the chip row."""
+        out = []
+        for x in ns:
+            t = (x.get('text') or '').strip()
+            if not t or 'EditText' in x['cls']:
+                continue
+            if t in ARABIC_LABELS + EN_LABELS or t in ('All', 'الكل'):
+                continue
+            if 0 < (x['b'][3] - x['b'][1]) < 200:
+                out.append(t)
+        return out
+
+    def state(tag):
+        ns = step(tag)
+        shot(tag)
+        t = ' | '.join(texts(ns))
+        empty = [w for w in PUB_EMPTY if w in t.lower()]
+        return ns, t, empty, rows(ns)
+
+    # 1. the same word with no department chosen: does a supplement show up at all?
+    clear_all(); typ_slow('Melatonin'); time.sleep(4)
+    ns, t, empty, rw = state('v3p_all_melatonin')
+    rec.append('== v3p_all_melatonin\n%s\n' % t[:1200])
+    _v('v3p_all_melatonin_rows', bool(rw) and not empty,
+       '%d row(s), empty-state=%s' % (len(rw), empty or 'none'))
+
+    # 2. the supplements department itself, with a query
+    if tap(r'^Supplements$|^المكملات الغذائية$', wait=4):
+        time.sleep(2)
+        ns, t, empty, rw = state('v3p_supp_chip_melatonin')
+        rec.append('== v3p_supp_chip_melatonin\n%s\n' % t[:1200])
+        _v('v3p_supp_chip_tapped', True)
+        _v('v3p_supp_chip_rows', bool(rw) and not empty,
+           '%d row(s), empty-state=%s' % (len(rw), empty or 'none'))
+    else:
+        _v('v3p_supp_chip_tapped', False, 'no supplements chip on the published search screen')
+        _hskip('v3p_supp_chip_rows', 'the chip was never found')
+
+    # 3. the department with an empty box: absent, or an empty screen that apologises
+    clear_all(); time.sleep(2)
+    ns, t, empty, rw = state('v3p_supp_chip_empty')
+    rec.append('== v3p_supp_chip_empty\n%s\n' % t[:1200])
+    _v('v3p_supp_empty_box', True,
+       '%d row(s), empty-state=%s' % (len(rw), empty or 'none'))
+
+    save_logcat('v3p_end')
+    with open(OUT + '/v3pub.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
