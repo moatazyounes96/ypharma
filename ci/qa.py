@@ -8043,3 +8043,35 @@ def _bilingual_main():
 
 import atexit as _atexit_bilingual
 _atexit_bilingual.register(_bilingual_main)
+
+
+# ---------------- suite update: the in-app update offer on its own (main, 9 Dec 2026) ----------------
+# The offer leg lives inside the full sweep, and full159 with the proof leg does not fit inside the
+# emulator job's 110-minute limit (two attempts were killed by it). This suite runs that one leg so
+# the proof can finish in minutes. Dispatch with suite=update, update_proof_from=<previous build>,
+# version_code_override / version_name_override set to that previous build.
+
+def suite_update():
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    for name, fn in [('update_offer', _full_update_offer)]:
+        _try(name, fn)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY update', json.dumps(FULL, sort_keys=True))
+
+
+def _update_main():
+    if SUITE in ('update',):
+        guard(suite_update, 'update')
+
+import atexit as _atexit_update
+_atexit_update.register(_update_main)
