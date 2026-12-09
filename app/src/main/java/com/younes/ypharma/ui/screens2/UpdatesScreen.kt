@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.graphics.Color
 
 /** One released version and what changed in it. Kept in the app so the list works offline. */
 private data class ReleaseNote(val version: String, val ar: List<String>, val en: List<String>)
@@ -151,7 +152,7 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
-    Scaffold(containerColor = YpColor.Bg, topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(if (arabic) "التحديثات" else "Updates", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
             navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }

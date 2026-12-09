@@ -116,8 +116,7 @@ fun NotificationsScreen(
         loading = false
         refreshing = false
     }
-    Scaffold(
-        containerColor = YpColor.Bg,
+    Scaffold(containerColor = Color.Transparent,
         bottomBar = {
             // The bottom bar stays on the inbox too: opening notifications must not drop navigation.
             com.younes.ypharma.ui.components.YpBottomNav(

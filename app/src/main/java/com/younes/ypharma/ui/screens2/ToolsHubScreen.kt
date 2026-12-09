@@ -78,8 +78,7 @@ fun ToolsHubScreen(
             if (arabic) "الأدوية التي حفظتها" else "Medicines you saved",
             "saved")
     )
-    Scaffold(
-        containerColor = YpColor.Bg,
+    Scaffold(containerColor = Color.Transparent,
         bottomBar = {
             YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         },

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.YpColor
+import androidx.compose.ui.graphics.Color
 
 /**
  * Support page: what the app is, why support matters, and the public support channels.
@@ -34,7 +35,7 @@ import com.younes.ypharma.ui.theme.YpColor
 @Composable
 fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val uri = LocalUriHandler.current
-    Scaffold(containerColor = YpColor.Bg, topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(if (arabic) "دعم التطبيق" else "Support the app", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
             navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }

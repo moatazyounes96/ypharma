@@ -21,6 +21,7 @@ import com.younes.ypharma.ui.theme.YpColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.Color
 
 private data class PickedDoc(val uri: Uri, val name: String, val mime: String, val size: Long)
 
@@ -95,8 +96,7 @@ fun VerificationScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     }
 
     val pendingLike = status == "pending" || status == "under_review"
-    Scaffold(
-        containerColor = YpColor.Bg,
+    Scaffold(containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(if (arabic) "توثيق الحساب" else "Verify your account", fontWeight = FontWeight.Bold, color = YpColor.Navy) },

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.YpColor
+import androidx.compose.ui.graphics.Color
 
 private fun sections(which: String, arabic: Boolean): Pair<String, List<Pair<String, String>>> = when (which) {
     "community" -> if (arabic) "معايير المجتمع" to listOf(
@@ -59,7 +60,7 @@ private fun sections(which: String, arabic: Boolean): Pair<String, List<Pair<Str
 @Composable
 fun PolicyScreen(which: String, arabic: Boolean = false, onBack: () -> Unit = {}) {
     val (title, body) = sections(which, arabic)
-    Scaffold(containerColor = YpColor.Bg, topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(title, fontWeight = FontWeight.Bold, color = YpColor.Navy) },
             navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.CommunityApi
 import com.younes.ypharma.ui.theme.YpColor
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
 
 /** Users the signed-in person blocked in Talk, with unblock. Names are first names only. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,8 +34,7 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         loading = false
     }
     LaunchedEffect(Unit) { load() }
-    Scaffold(
-        containerColor = YpColor.Bg,
+    Scaffold(containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(if (arabic) "المستخدمون المحظورون" else "Blocked users", fontWeight = FontWeight.Bold, color = YpColor.Navy) },

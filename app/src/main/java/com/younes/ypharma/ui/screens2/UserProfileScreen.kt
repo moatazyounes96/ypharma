@@ -105,7 +105,7 @@ fun UserProfileScreen(
     val authorObj = author
     val authorVariant = if (authorObj == null || authorObj.isNull("avatar_variant")) null else authorObj.optInt("avatar_variant")
 
-    Scaffold(containerColor = theme.bgPage) { pad ->
+    Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             // Top bar
             Row(
