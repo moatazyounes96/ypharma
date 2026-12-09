@@ -2944,8 +2944,14 @@ def log(*a):
     REP.write(s + '\n'); REP.flush()
 
 def adb(*a, binary=False):
-    r = subprocess.run(['adb'] + list(a), capture_output=True)
-    return r.stdout if binary else r.stdout.decode('utf8', 'ignore')
+    # A call that never returns froze run 48277115605 for 56 minutes right after the shipped build was
+    # installed; every adb call now has a ceiling, and a timeout reads as an empty answer.
+    try:
+        r = subprocess.run(['adb'] + list(a), capture_output=True, timeout=(300 if a and a[0] == 'install' else 90))
+        return r.stdout if binary else r.stdout.decode('utf8', 'ignore')
+    except subprocess.TimeoutExpired:
+        log('  !! adb timed out:', ' '.join(str(x) for x in a)[:120])
+        return b'' if binary else ''
 
 def shot(name):
     global n
@@ -8073,9 +8079,74 @@ def suite_update():
     log('  SUMMARY update', json.dumps(FULL, sort_keys=True))
 
 
+def suite_torvast():
+    """Read-only look at the SHIPPED build (UPDATE_PROOF_FROM = the published APK) on one product:
+    the ingredient list on the detail page, the dose calculator and the interactions tool, with every
+    text saved to torvast.txt. It asserts nothing about the data; it records what a user sees."""
+    import os
+    rec = []
+    def note(tag, ns):
+        t = ' | '.join(texts(ns)); rec.append('== %s\n%s\n' % (tag, t)); log('  [torvast] %s: %s' % (tag, t[:400]))
+    apk = os.environ.get('UPDATE_PROOF_FROM', '').strip()
+    if apk:
+        f = '/tmp/shipped.apk'
+        if subprocess.call(['curl', '-fsSL', '-o', f, apk]) != 0:
+            rec.append('!! could not download %s\n' % apk)
+        else:
+            out = adb('install', '-r', '-d', '--no-incremental', f)
+            if 'Success' not in out:
+                # a build signed with another key will not install over the CI build: remove it first,
+                # which is also what a fresh user has (no previous install)
+                rec.append('first install attempt: %s' % out.strip()[:300])
+                adb('uninstall', 'com.ypharma.app')
+                out = adb('install', '-d', f)
+            rec.append('install shipped build: %s' % out.strip()[:300])
+            log('  [torvast] install:', out.strip()[:200])
+    code, name = _installed_version()
+    rec.append('installed version: %s (%s)' % (name, code))
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+    # 1. the detail page
+    _b140_search('Torvast', 'tv_search', {})
+    opened = _b140_open_row('Torvast', 'tv_open', r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621', {}) or _open_first_result('tv_first')
+    rec.append('detail opened: %s' % opened)
+    for i in range(7):
+        ns = step('tv_detail_%d' % i); note('detail_%d' % i, ns)
+        swipe_up(0.45); time.sleep(1)
+    # 2. the dose calculator
+    _ensure_home()
+    if _open_tool_named(r'^(Dose calc|\u062d\u0627\u0633\u0628\u0629 \u0627\u0644\u062c\u0631\u0639\u0627\u062a)$', r'Dose calculator|\u062d\u0627\u0633\u0628\u0629 \u0627\u0644\u062c\u0631\u0639\u0627\u062a'):
+        ns = _pick_in_list('Torvast', r'Torvast')
+        rec.append('dose picked: %s' % (ns is not None))
+        rec.append('== dose card\n' + _dose_card_text('tv_dose'))
+    else:
+        rec.append('dose tool did not open')
+    # 3. the interactions tool
+    _ensure_home()
+    if _open_tool_named(r'^(Interactions|\u0627\u0644\u062a\u062f\u0627\u062e\u0644\u0627\u062a)$', r'Drug interactions|\u0627\u0644\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0627\u0644\u062f\u0648\u0627\u0626\u064a\u0629'):
+        r = _int_add_and_read('Torvast', r'Torvast')
+        rec.append('interactions added: %s' % (r is not None))
+        for i in range(4):
+            ns = step('tv_int_%d' % i); note('interactions_%d' % i, ns)
+            swipe_up(0.35); time.sleep(1)
+    else:
+        rec.append('interactions tool did not open')
+    with open(OUT + '/torvast.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    _v('torvast_recorded', True, 'read-only record, see torvast.txt')
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    log('  SUMMARY torvast done')
+
+
 def _update_main():
     if SUITE in ('update',):
         guard(suite_update, 'update')
+    if SUITE in ('torvast',):
+        guard(suite_torvast, 'torvast')
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
