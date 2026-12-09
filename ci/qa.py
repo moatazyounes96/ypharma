@@ -8753,6 +8753,261 @@ def suite_v3leaflet():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+
+# ---------------- suite v3backup: the backup leaves the app and comes back (H-09) ----------------
+# Main's requirement (2026-12-09 20:15): prove the restore against an open database, not only the
+# round trip in a unit test. CI never runs the unit tests (the workflow builds with assembleDebug and
+# `:app:help` only), so the only proof that exists is this leg on the emulator.
+BACKUP_PASS = 'ypharma-backup-2026'
+BACKUP_BAD = 'ypharma-wrong-1234'
+
+
+def _edit_nodes(ns=None):
+    ns = ns if ns is not None else dump()
+    return [x for x in ns if 'EditText' in x['cls']]
+
+
+def _fill_field(f, s):
+    adb('shell', 'input', 'tap', str(f['cx']), str(f['cy'])); time.sleep(0.8)
+    adb('shell', 'input', 'text', shlex.quote(s)); time.sleep(0.7)
+
+
+def _tap_header_gear():
+    """The reminders header draws three 36dp glyph buttons with no text and no content description, so
+    the gear is found by shape: the rightmost square clickable node in the top band. A labelled control
+    would be better for the app and for the harness; this is the harness side of that gap."""
+    ns = dump()
+    cands = [x for x in ns if x['click'] and x['b'][1] < 420
+             and 50 <= x['b'][2] - x['b'][0] <= 220 and 50 <= x['b'][3] - x['b'][1] <= 220
+             and abs((x['b'][2] - x['b'][0]) - (x['b'][3] - x['b'][1])) <= 40]
+    if not cands:
+        return False
+    x = max(cands, key=lambda z: z['cx'])
+    tapxy(x['cx'], x['cy'], wait=3)
+    return True
+
+
+def _open_reminder_settings(tag):
+    """Tools -> Reminders -> the gear. The bottom bar no longer carries a Reminders tab (Notifications
+    took that place), so the row on the Tools hub is the way in."""
+    _ensure_english()
+    _tap_tab('Tools'); time.sleep(3)
+    if not tap_scroll(r'^Reminders$', wait=5, tries=6):
+        return False, ''
+    time.sleep(3)
+    if not _tap_header_gear():
+        return False, ' | '.join(texts(dump()))
+    time.sleep(2)
+    return True, ' | '.join(texts(step(tag)))
+
+
+def _backup_card(tag, swipes=8):
+    """The backup card is section 5, below the fold. Anchored on the two buttons, because the card title
+    also contains the word backup."""
+    for i in range(swipes):
+        t = ' | '.join(texts(step('%s_%d' % (tag, i))))
+        if re.search(r'(?m)^(Backup|نسخ احتياطي)$', t) and re.search(r'(?m)^(Restore|استرجاع)$', t):
+            return True, t
+        swipe_up(0.35); time.sleep(1)
+    return False, ' | '.join(texts(dump()))
+
+
+def _saf_choose_folder(want=r'(?i)^downloads$'):
+    """DocumentsUI opens wherever it was last used, and a create-document sheet there can be Recent,
+    which asks for a folder instead of saving. Open the roots drawer and pick Downloads when it is
+    offered; when it is not offered, the sheet is already in a folder and the caller just saves."""
+    if tap(r'(?i)^show roots$', wait=2):
+        time.sleep(1.5)
+        if tap(want, wait=2):
+            time.sleep(1.5)
+            return True
+        key(4); time.sleep(1)
+    return False
+
+
+def _backup_files():
+    out = adb('shell', 'find', '/sdcard', '-name', 'ypharma-reminders-*.ypbackup')
+    return [p.strip() for p in out.splitlines() if p.strip().endswith('.ypbackup')]
+
+
+def _first_bytes(path, n=8):
+    """The magic, read off the device. dd is toybox on the emulator and answers on stdout."""
+    b = adb('shell', 'dd', 'if=%s' % path, 'bs=1', 'count=%d' % n, '2>/dev/null', binary=True)
+    return b
+
+
+def _file_has(path, needle):
+    """True when [needle] appears in the file on the device. A SQLite database starts with a plain
+    'SQLite format 3' header, so its absence in the exported file is what proves the export is
+    encrypted and not a copy of reminders.db."""
+    b = adb('shell', 'grep', '-c', '-a', '-F', needle, path)
+    try:
+        return int((b or '0').strip().splitlines()[0]) > 0
+    except Exception:
+        return False
+
+
+def _restore_from_settings(tag, passphrase, picker_name=None):
+    """Restore from the settings card: passphrase first, then the file picker, as the screen asks.
+    Returns the text of the settings screen after the attempt."""
+    ok, t = _backup_card(tag)
+    if not ok:
+        return None
+    if not tap(r'(?m)^(Restore|استرجاع)$', wait=3):
+        return None
+    time.sleep(2)
+    flds = _edit_nodes()
+    if not flds:
+        return None
+    _fill_field(flds[0], passphrase)
+    shot(tag + '_pass_typed')
+    if not tap(r'(?i)^(Choose file|اختر الملف)$', wait=4):
+        return None
+    time.sleep(4)
+    ns = step(tag + '_picker')
+    t = ' | '.join(texts(ns))
+    if picker_name and not re.search(picker_name, t):
+        # The picker may open on Recents with nothing listed; go to Downloads and look again.
+        _saf_choose_folder()
+        ns = step(tag + '_picker_downloads')
+        t = ' | '.join(texts(ns))
+    if picker_name:
+        if not tap(picker_name, wait=4):
+            return t
+    time.sleep(5)
+    return ' | '.join(texts(dump()))
+
+
+def suite_v3backup():
+    """H-09: the reminders backup has to leave the app as a real file and come back over a database the
+    app is holding open.
+
+    The plan comes from the ordinary Remind me path, so the row the restore has to bring back is one
+    the user made, not a fixture. Export writes through the system save sheet; the file is then read
+    off the device for its magic and for the absence of a SQLite header. Then the app's data is wiped
+    (pm clear - the reminders database is gone and a fresh one is open behind the settings screen), and
+    the file is restored through the app: the plan must be back. A wrong passphrase is tried after that
+    and must be refused, so a restore that ignores the passphrase cannot pass this leg.
+    """
+    rec = []
+
+    def keep(tag, t):
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3b_launch_failed'); save_logcat('v3b_launch_failed')
+        _v('v3b_launch', False, 'the app never reached a known screen')
+        with open(OUT + '/v3backup.txt', 'w', encoding='utf-8') as f:
+            f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f:
+            json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    # 1. a plan to prove the restore with, made the way a user makes one
+    _full_remind_me()
+    _tap_tab('Reminders'); time.sleep(3)
+    t = ' | '.join(texts(dump()))
+    if not re.search(r'Yasmin', t):
+        # The bar swap means Reminders may live on the Tools hub instead of the bar.
+        _tap_tab('Tools'); time.sleep(2)
+        tap_scroll(r'^Reminders$', wait=5, tries=6); time.sleep(4)
+        t = ' | '.join(texts(dump()))
+    keep('plan_before_export', t)
+    _v('v3b_plan_created', bool(re.search(r'Yasmin', t)), 'the plan the restore has to bring back')
+
+    # 2. export through the app's own dialog and the system save sheet
+    ok, t = _open_reminder_settings('v3b_settings')
+    keep('settings', t)
+    if not ok:
+        _v('v3b_export_writes_file', False, 'the reminder settings screen did not open'); return
+    ok, t = _backup_card('v3b_card')
+    keep('backup_card', t)
+    if not ok:
+        _v('v3b_export_writes_file', False, 'the backup card was not found'); return
+    if not tap(r'(?m)^(Backup|نسخ احتياطي)$', wait=3):
+        _v('v3b_export_writes_file', False, 'the Backup button was not tapped'); return
+    time.sleep(2)
+    flds = _edit_nodes()
+    if len(flds) < 2:
+        shot('v3b_export_dialog_missing')
+        _v('v3b_export_writes_file', False, 'the passphrase dialog did not show two fields'); return
+    _fill_field(flds[0], BACKUP_PASS)
+    _fill_field(flds[1], BACKUP_PASS)
+    shot('v3b_export_pass_typed')
+    if not tap(r'(?m)^(Save|حفظ)$', wait=4):
+        _v('v3b_export_writes_file', False, 'the dialog had no enabled Save'); return
+    time.sleep(4)
+    t = ' | '.join(texts(step('v3b_save_sheet')))
+    keep('save_sheet', t)
+    _saf_choose_folder()
+    shot('v3b_save_sheet_ready')
+    if not tap(r'(?i)^(save|SAVE)$', wait=6):
+        keep('save_sheet_miss', ' | '.join(texts(dump())))
+    time.sleep(4)
+    files = _backup_files()
+    keep('files_on_device', '\n'.join(files) or '(none)')
+    _v('v3b_export_writes_file', bool(files), 'found=%d' % len(files))
+    if not files:
+        return
+    path = sorted(files)[-1]
+    magic = _first_bytes(path, 4)
+    size = adb('shell', 'stat', '-c', '%s', path).strip()
+    plaintext = _file_has(path, 'SQLite format 3')
+    keep('file_check', 'path=%s magic=%r size=%s sqlite_header=%s' % (path, magic, size, plaintext))
+    _v('v3b_file_is_encrypted', magic == b'YPBK' and not plaintext,
+       'magic=%r sqlite_header=%s size=%s' % (magic, plaintext, size))
+    name_re = re.escape(path.rsplit('/', 1)[-1])
+
+    # 3. wipe the app's data, then restore over the fresh database the app opens for itself
+    adb('shell', 'pm', 'clear', PKG); time.sleep(3)
+    _relaunch(); time.sleep(3); dismiss()
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control after the wipe; continuing')
+    time.sleep(4); _ensure_home(); _ensure_english()
+    ok, t = _open_reminder_settings('v3b_settings_after_wipe')
+    keep('settings_after_wipe', t)
+    if not ok:
+        _v('v3b_restore_brings_plan_back', False, 'settings did not open after the wipe'); return
+    t = _restore_from_settings('v3b_restore', BACKUP_PASS, name_re)
+    keep('restore_result', t or '(no settings screen)')
+    if t is None:
+        _v('v3b_restore_brings_plan_back', False, 'the restore dialog or picker never opened'); return
+    restored_msg = bool(re.search(r'Reminders restored\.|تم استرجاع', t))
+    _v('v3b_restore_reports_success', restored_msg, 'the status line after the restore')
+    # the plan has to be readable in the app, not only announced
+    _relaunch(); time.sleep(3); dismiss()
+    _tap_tab('Reminders'); time.sleep(3)
+    t = ' | '.join(texts(dump()))
+    if not re.search(r'Yasmin', t):
+        _tap_tab('Tools'); time.sleep(2)
+        tap_scroll(r'^Reminders$', wait=5, tries=6); time.sleep(4)
+        t = ' | '.join(texts(dump()))
+    keep('plan_after_restore', t)
+    _v('v3b_restore_brings_plan_back', bool(re.search(r'Yasmin', t)),
+       'the plan the export contained is listed after the restore')
+
+    # 4. the passphrase gates the file: a wrong one must be refused
+    ok, t = _open_reminder_settings('v3b_settings_wrongpass')
+    if ok:
+        t = _restore_from_settings('v3b_wrongpass', BACKUP_BAD, name_re)
+        keep('wrongpass_result', t or '(no settings screen)')
+        _v('v3b_wrong_pass_refused',
+           bool(t) and bool(re.search(r'not right|تعذر|غير صحيح', t or '')) and not bool(re.search(r'Reminders restored\.', t or '')),
+           'the wrong passphrase must not restore')
+    else:
+        _hskip('v3b_wrong_pass_refused', 'the settings screen did not open for the second attempt')
+
+    save_logcat('v3b_end')
+    with open(OUT + '/v3backup.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
 _DISPATCH_ERROR = [None]
 
 
@@ -8783,6 +9038,8 @@ def _dispatch_suite():
         guard(suite_v3leaflet, 'v3leaflet')
     if SUITE in ('v3dept',):
         guard(suite_v3dept, 'v3dept')
+    if SUITE in ('v3backup',):
+        guard(suite_v3backup, 'v3backup')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
