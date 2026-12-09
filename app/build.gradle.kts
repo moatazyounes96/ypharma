@@ -56,6 +56,10 @@ val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_
  * break the dose card and the interactions card with nothing in the build pointing at the cause.
  * Missing means the build stops here and names the property.
  */
+// New unified project (schema "api"). Anon key now; swap to the sb_publishable_ key by changing this one property.
+val ypApiUrl: String = requiredProperty("YP_API_URL")
+val ypApiKey: String = requiredProperty("YP_API_KEY")
+val ypLeafletBaseUrl: String = optionalProperty("YP_LEAFLET_BASE_URL").ifBlank { "https://ypharma.kineticegypt.com/leaflets/" }
 val clinicalUrl: String = requiredProperty("CLINICAL_URL")
 val clinicalAnonKey: String = requiredProperty("CLINICAL_ANON_KEY")
 val authUrl: String = requiredProperty("AUTH_URL")
@@ -110,6 +114,9 @@ android {
         buildConfigField("String", "SUPABASE_SECONDARY_ANON_KEY", "\"$supabaseSecondaryAnonKey\"")
         buildConfigField("String", "DETAILS_URL", "\"$detailsUrl\"")
         buildConfigField("String", "DETAILS_ANON_KEY", "\"$detailsAnonKey\"")
+        buildConfigField("String", "YP_API_URL", "\"$ypApiUrl\"")
+        buildConfigField("String", "YP_API_KEY", "\"$ypApiKey\"")
+        buildConfigField("String", "YP_LEAFLET_BASE_URL", "\"$ypLeafletBaseUrl\"")
         buildConfigField("String", "CLINICAL_URL", "\"$clinicalUrl\"")
         buildConfigField("String", "CLINICAL_ANON_KEY", "\"$clinicalAnonKey\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
