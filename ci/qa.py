@@ -9141,6 +9141,99 @@ def suite_v3badges():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+
+# ---------------- suite v3glass: does the glass style and the page pattern reach the screen? ----------
+# Moataz's report (main, 2026-12-09 20:43): the liquid glass style does nothing anywhere and neither do
+# the background styles. The cause was opaque pages painted over the theme's pattern, so every screen
+# buried it. A verdict cannot see this: the only evidence is the picture, so this suite writes the
+# appearance prefs directly (AppThemeState.init reads shared_prefs/yp_appearance.xml) and photographs
+# Home and Settings in each state, plus Home in each of the four background styles.
+GLASS_STATES = [
+    # (tag, style 0 standard / 1 glass, mode 0 light / 1 dark / 2 auto, bg 0..3)
+    ('std_light', 0, 0, 0),
+    ('glass_light', 1, 0, 0),
+    ('glass_dark', 1, 1, 0),
+]
+BG_NAMES = ['mesh', 'silk', 'plain', 'dots']
+
+
+def _write_appearance(style, mode, bg):
+    """Write the app's own appearance prefs and relaunch. run-as writes them as the app itself, the same
+    way the language pref is written; a root cp into /data/data fails on this image."""
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1.5)
+    xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n'
+           '    <int name="style" value="%d" />\n'
+           '    <int name="mode" value="%d" />\n'
+           '    <int name="bg" value="%d" />\n'
+           '    <int name="shape" value="0" />\n'
+           '    <int name="accent" value="0" />\n</map>\n' % (style, mode, bg))
+    import base64 as _b64
+    b64 = _b64.b64encode(xml.encode('utf-8')).decode('ascii')
+    adb('shell', 'run-as', PKG, 'sh', '-c',
+        "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/yp_appearance.xml'" % b64)
+    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_appearance.xml') or ''
+    ok = 'name="style"' in got and ('value="%d"' % style) in got
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+    time.sleep(9)
+    return ok, got
+
+
+def suite_v3glass():
+    """Frames, not verdicts: Home and Settings in standard light, glass light and glass dark, then Home
+    in each of the four background styles (mesh, silk, plain, dots).
+
+    The only assertion this suite makes on its own is that the app is holding the prefs it was given, so
+    a frame can never be labelled "glass" while the app was still standard. Whether the pattern and the
+    glass are actually visible is settled by looking at the frames.
+    """
+    rec = []
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3gl_launch_failed'); save_logcat('v3gl_launch_failed')
+        _v('v3gl_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    def home_shot(tag):
+        _ensure_home(); _home_top(); time.sleep(2)
+        f = shot(tag + '_home')
+        rec.append('%s -> %s' % (tag, f))
+        return f
+
+    def settings_shot(tag):
+        _tap_tab('Settings'); time.sleep(4)
+        t = ' | '.join(texts(dump()))
+        f = shot(tag + '_settings')
+        rec.append('%s -> %s  texts=%r' % (tag, f, t[:120]))
+        return f
+
+    frames = []
+    for tag, style, mode, bg in GLASS_STATES:
+        ok, got = _write_appearance(style, mode, bg)
+        _v('v3gl_pref_%s' % tag, ok, 'the app is holding style=%d mode=%d bg=%d' % (style, mode, bg))
+        rec.append('prefs %s:\n%s\n' % (tag, got))
+        frames.append(home_shot('v3gl_%s' % tag))
+        frames.append(settings_shot('v3gl_%s' % tag))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    # the four background styles, all in glass light where the pattern is strongest
+    for i, name in enumerate(BG_NAMES):
+        ok, got = _write_appearance(1, 0, i)
+        _v('v3gl_pref_bg_%s' % name, ok, 'bg=%d' % i)
+        frames.append(home_shot('v3gl_bg%d_%s' % (i, name)))
+
+    # leave the app as it was found
+    _write_appearance(0, 0, 0)
+    rec.append('frames:\n' + '\n'.join(frames))
+    save_logcat('v3gl_end')
+    with open(OUT + '/v3glass.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9175,6 +9268,8 @@ def _dispatch_suite():
         guard(suite_v3backup, 'v3backup')
     if SUITE in ('v3badges',):
         guard(suite_v3badges, 'v3badges')
+    if SUITE in ('v3glass',):
+        guard(suite_v3glass, 'v3glass')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
