@@ -362,26 +362,33 @@ fun SettingsScreen(
                             color = YpColor.Navy
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).forEach { bg ->
-                                val active = bgStyle == bg
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .ypChoice(active)
-                                        .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
+                        // Two rows of two. Four across leaves 68dp per chip at 360dp and the Arabic
+                        // labels need about 78dp, so they wrapped onto a second line and made the row
+                        // ragged; at 320dp every Arabic label wrapped. 144dp each fits both languages.
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = if (arabic) bg.labelAr else bg.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    )
+                                    pair.forEach { bg ->
+                                        val active = bgStyle == bg
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .ypChoice(active)
+                                                .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (arabic) bg.labelAr else bg.labelEn,
+                                                color = if (active) Color.White else YpColor.Navy,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
