@@ -587,7 +587,11 @@ fun DetailScreen(
                                 IconTile(YpIcons.Molecule, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(if (ar) "الشكل والعلامات" else "Shape & markings", style = st(11f, FontWeight.Normal, DC.Muted))
+                                        // The card shows products.description_*, a free-text column that
+                                        // holds physical descriptions, indications, addresses and marketing
+                                        // lines. Titling it "Shape & markings" claimed something the column
+                                        // does not promise; it says what it holds now (main, 2026-12-09 19:49).
+                                        Text(if (ar) "نبذة" else "About", style = st(11f, FontWeight.Normal, DC.Muted))
                                         if (shape.second) EnTag()
                                     }
                                     Text(shape.first, style = st(13f, FontWeight.Medium, DC.Ink).copy(textDirection = TextDirection.Content))
@@ -1983,7 +1987,9 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.PanelMint).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (ar) "عن المنتج" else "About", style = st(13f, FontWeight.Bold, DC.Green))
+                // Same column, same heading as the description card on a medicine page: one column, one
+                // word per language (main, 2026-12-09 19:49). The Arabic used to read عن المنتج here.
+                Text(if (ar) "نبذة" else "About", style = st(13f, FontWeight.Bold, DC.Green))
                 Text(
                     if (!desc.isNullOrBlank()) desc
                     else if (ar) "لا يوجد وصف لهذا المستحضر في الكتالوج بعد. نعرض ما تجده الصيدليات ومنتجات نفس الماركة."
