@@ -1,6 +1,7 @@
 package com.younes.ypharma.data
 
 import com.younes.ypharma.BuildConfig
+import com.younes.ypharma.CategoryLabels
 import com.younes.ypharma.security.AntiScrapingGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -77,12 +78,16 @@ object CloudCatalogRepository {
 
     val allShards = if (singleProject) listOf(db1) else listOf(db1, db2)
 
-    val knownCategories = listOf(
-        CategoryInfo("drugs", "Human Medications", "الأدوية البشرية", 0, "pill"),
-        CategoryInfo("cosmetics", "Cosmetics & Personal Care", "مستحضرات التجميل والعناية", 0, "sparkles"),
-        CategoryInfo("biocides", "Biocides & Disinfectants", "المبيدات والمطهرات الحيوية", 0, "shield"),
-        CategoryInfo("biological", "Biological Products", "المستحضرات الحيوية واللقاحات", 0, "dna")
+    // One list, from the one table that names a department: four literals here rejected supplements,
+    // herbal and devices (B-06). Only the icon is local, since the table does not carry one.
+    private val CATEGORY_ICONS = mapOf(
+        "drugs" to "pill", "cosmetics" to "sparkles", "biocides" to "shield", "biological" to "dna",
+        "supplements" to "pill", "herbal" to "herbal", "devices" to "devices"
     )
+    val knownCategories = CategoryLabels.DEPARTMENTS.map { code ->
+        CategoryInfo(code, CategoryLabels.categoryLabelEn(code), CategoryLabels.categoryLabelAr(code),
+            0, CATEGORY_ICONS[code] ?: "pill")
+    }
 
     /**
      * One card in the home slider. The admin platform owns these rows; the app only reads them.

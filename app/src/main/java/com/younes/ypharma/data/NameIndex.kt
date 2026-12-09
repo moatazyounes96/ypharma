@@ -171,8 +171,10 @@ object NameIndex {
                     val rowNo = p[0].toLongOrNull() ?: continue
                     if (p[2].isBlank()) continue
                     val category = when (p[1]) {
+                        // The catalogue's codes are plural. "supplement" and "device" matched no
+                        // department, so every supplement and device suggestion carried a wrong badge.
                         "d" -> "drugs"; "c" -> "cosmetics"; "b" -> "biocides"; "l" -> "biological"
-                        "s" -> "supplement"; "h" -> "herbal"; "v" -> "device"; else -> continue
+                        "s" -> "supplements"; "h" -> "herbal"; "v" -> "devices"; else -> continue
                     }
                     out += Entry(p[2], p[3].ifBlank { null }, category, rowNo, "primary",
                         p[4].ifBlank { null }, p[5].ifBlank { null })

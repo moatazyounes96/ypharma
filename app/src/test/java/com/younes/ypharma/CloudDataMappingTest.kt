@@ -118,7 +118,7 @@ class CloudDataMappingTest {
     @Test
     fun testKnownCategoriesDivision() {
         val cats = CloudCatalogRepository.knownCategories
-        assertEquals(4, cats.size)
+        assertEquals(CategoryLabels.DEPARTMENTS.size, cats.size)
         assertTrue(cats.any { it.id == "drugs" })
         assertTrue(cats.any { it.id == "cosmetics" })
         assertTrue(cats.any { it.id == "biocides" })

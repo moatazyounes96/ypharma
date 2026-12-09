@@ -427,7 +427,7 @@ fun DetailScreen(
     }
 
     LaunchedEffect(category, rowNo, sourceDb, productId, if (productId != null) isArabicView else null) {
-        val key = "$sourceDb/$category/$rowNo"
+        val key = if (productId != null) "$sourceDb/p/$productId" else "$sourceDb/$category/$rowNo"
         if (chargedKey != key) {
             if (!com.younes.ypharma.data.UserTierManager.consumeSearch()) { quotaBlocked = true } else { chargedKey = key; quotaBlocked = false }
         }
@@ -545,13 +545,18 @@ fun DetailScreen(
                     val p = state.data
                     val f = facts!!
                     val isCos = isCosCategory(p.category)
+                    // B-04: every piece of state below belongs to ONE product, so it is keyed on that
+                    // product's own identity. rowNo is 0 for a product that has no legacy id, and keying
+                    // on it made two different products share one slot (one medicine's prices under
+                    // another) while firing the legacy RPCs with rowNo 0.
+                    val stateKey: Any = productId ?: "$category:$rowNo"
                     // Cosmetics: one worker call gives the product image, its description and the per-shop prices,
                     // so the card and the price sheet both fill from it. It is cached 24h server-side.
-                    var cos by remember(rowNo) { mutableStateOf<CloudCatalogRepository.CosPrices?>(null) }
-                    var cosLoading by remember(rowNo) { mutableStateOf(false) }
-                    var cosFailed by remember(rowNo) { mutableStateOf(false) }
-                    var cosTick by remember(rowNo) { mutableStateOf(0) }
-                    LaunchedEffect(rowNo, cosTick) {
+                    var cos by remember(stateKey) { mutableStateOf<CloudCatalogRepository.CosPrices?>(null) }
+                    var cosLoading by remember(stateKey) { mutableStateOf(false) }
+                    var cosFailed by remember(stateKey) { mutableStateOf(false) }
+                    var cosTick by remember(stateKey) { mutableStateOf(0) }
+                    LaunchedEffect(stateKey, cosTick) {
                         if (isCos) {
                             cosLoading = true; cosFailed = false
                             val res = CloudCatalogRepository.fetchCosPrices(p.tradeNameEn, cosPackSize(p.tradeNameEn), cosTick > 0)
@@ -563,7 +568,7 @@ fun DetailScreen(
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
                     // The shop rows load for every product; the card shows the shop's own photo when one exists,
                     // so an antiseptic reads as the product it is and the form icon stays only where no shop has one.
-                    var pharm by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
+                    var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar, shopPhoto)
 
@@ -601,21 +606,21 @@ fun DetailScreen(
                     }
 
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
-                    var sheet by remember(rowNo) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
-                    var claimsOpen by remember(rowNo) { mutableStateOf(false) }
-                    var alts by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
+                    var sheet by remember(stateKey) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
+                    var claimsOpen by remember(stateKey) { mutableStateOf(false) }
+                    var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
-                    var altsSame by remember(rowNo) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
-                    var live by remember(rowNo) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
-                    var liveLoading by remember(rowNo) { mutableStateOf(false) }
-                    var liveFailed by remember(rowNo) { mutableStateOf(false) }
-                    var liveTick by remember(rowNo) { mutableStateOf(0) }
-                    LaunchedEffect(rowNo, sheet == 2, liveTick) {
+                    var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
+                    var live by remember(stateKey) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
+                    var liveLoading by remember(stateKey) { mutableStateOf(false) }
+                    var liveFailed by remember(stateKey) { mutableStateOf(false) }
+                    var liveTick by remember(stateKey) { mutableStateOf(0) }
+                    LaunchedEffect(stateKey, sheet == 2, liveTick) {
                         // Biocides are antiseptics and disinfectants, and the price worker answers for them
                         // too (Betadine 10 g/100 ml comes back with live Drug Eye offers), so the sheet opens
                         // here as it does for drugs. The Egypt-only rule and the 25-second throttle stay in
                         // the worker, not here.
-                        if (sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) ||
+                        if (rowNo > 0L && sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) ||
                                 p.category.equals("biological", true) || p.category.equals("biocides", true))) {
                             liveLoading = true; liveFailed = false
                             var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
@@ -624,7 +629,8 @@ fun DetailScreen(
                             liveLoading = false
                         }
                     }
-                    LaunchedEffect(rowNo, p.category) {
+                    LaunchedEffect(stateKey, p.category) {
+                        if (rowNo <= 0L) return@LaunchedEffect
                         val exact = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
                                     else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
                         alts = exact
@@ -673,8 +679,8 @@ fun DetailScreen(
                     // five departments do not (catalog.department.is_drug), so the tile is not drawn at
                     // all rather than drawn empty with a sentence explaining why.
                     val isDrugDept = com.younes.ypharma.CategoryLabels.isDrugDepartment(p.category)
-                    LaunchedEffect(rowNo, p.category) {
-                        val lookupHere = DetailPreviewOverride == null && isDrugDept
+                    LaunchedEffect(stateKey, p.category) {
+                        val lookupHere = DetailPreviewOverride == null && isDrugDept && rowNo > 0L
                         interactionPairs = if (!lookupHere) null else
                             when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo)) {
                                 is com.younes.ypharma.data.InteractionsLookup.Loaded -> r.data.pairs.size.takeIf { it > 0 }
@@ -943,7 +949,9 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
                 // The drug's own strength sits under the name (Moa, 2026-12-04), in a small chip.
                 val nameSp = (if (titleText.length > 14) 16f else 20f) + if (humanOrBio) 2f else 0f
                 val nameStyle = if (ar) st(nameSp, FontWeight.Bold, DC.Ink).let {
-                    if (humanOrBio) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.End) else it
+                    // H-12: TextAlign.End resolves to the visual left inside an RTL paragraph, so the Arabic
+                    // trade name was pushed to the wrong edge. Start is the reading edge in both languages.
+                    if (humanOrBio) it.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Start) else it
                 } else st(nameSp, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded)
                 // Total strength only (Moa, msg 44615936); the full breakdown stays in the leaflet's
                 // Composition & Strength section.

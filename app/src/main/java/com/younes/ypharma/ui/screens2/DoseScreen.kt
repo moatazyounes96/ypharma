@@ -1,5 +1,21 @@
 package com.younes.ypharma.ui.screens2
 
+
+/** Arabic-Indic and Persian digits as ASCII, so a number typed on an Arabic keyboard parses
+ *  the same as one typed on a Latin keyboard. */
+private fun normalizeDigits(s: String): String {
+    if (s.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return s
+    val out = StringBuilder(s.length)
+    for (ch in s) out.append(
+        when (ch) {
+            in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+            in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+            else -> ch
+        }
+    )
+    return out.toString()
+}
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -155,8 +171,10 @@ fun DoseScreen(
         leaflet = if (detail is Resource.Success) detail.data else null
     }
 
-    val weight = weightText.replace(',', '.').toDoubleOrNull()
-    val ageMonths = ageMonthsText.replace(',', '.').toDoubleOrNull()
+    // B-02: an Arabic keyboard types Arabic-Indic digits, and "\u0667\u0660".toDoubleOrNull() is null
+    // with no error, so the dose silently never calculated. Normalise the digits, keep the comma rule.
+    val weight = normalizeDigits(weightText).replace(',', '.').toDoubleOrNull()
+    val ageMonths = normalizeDigits(ageMonthsText).replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
     // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
     // rule with an age band needs an age; when no applicable rule needs one of them, that box is not

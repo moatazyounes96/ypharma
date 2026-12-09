@@ -512,7 +512,7 @@ fun SearchScreen(
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
-                                itemsIndexed(hits, key = { _, h -> h.id }) { idx, item ->
+                                itemsIndexed(hits, key = { _, h -> h.productId ?: "${h.entityType}:${h.entityId}" }) { idx, item ->
                                     // Parse fields cleanly for the reference card layout
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
                                     // Substance names come from packages.active_ingredient_* (enriched); the older

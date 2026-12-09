@@ -227,9 +227,14 @@ class RemindersRepository(
                     }
                 }
                 ScheduleType.EVERY_N_HOURS -> {
-                    val interval = plan.intervalHours ?: 8
+                    // B-05: guarded where it is read, so every caller is safe. An interval of 0 never
+                    // advanced the cursor below and the loop grew the list until the process died; a
+                    // negative one walked backwards for ever.
+                    val interval = (plan.intervalHours ?: 8).coerceAtLeast(1)
                     val baseCal = Calendar.getInstance().apply {
                         timeInMillis = plan.startDate
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
                     }
                     val firstTime = item.times.firstOrNull()?.timeOfDay ?: "08:00"
                     val (h, m) = parseHoursMinutes(firstTime)
