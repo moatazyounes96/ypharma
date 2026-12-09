@@ -60,8 +60,7 @@ fun CatalogTopBar(
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
-                    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                    YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft, "Back", Color.White, size = 20.dp)
+                    YpBackChevron(size = 20.dp)
                 }
             }
 

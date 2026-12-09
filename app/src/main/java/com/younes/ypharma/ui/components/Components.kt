@@ -79,6 +79,17 @@ fun YpHeader(home: Boolean = false, modifier: Modifier = Modifier, content: @Com
     )
 }
 
+/**
+ * The one back chevron. Points right in RTL and left in LTR, decided here and nowhere
+ * else, so an RTL fix cannot land in one header and miss another.
+ */
+@Composable
+fun YpBackChevron(tint: Color = Color.White, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
+        contentDescription = "Back", tint = tint, size = size)
+}
+
 /** 44x44 radius 12 navy-2 back button with white chevron (points right in RTL via auto-mirror). */
 @Composable
 fun YpBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -90,9 +101,7 @@ fun YpBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-        YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
-            contentDescription = "Back", tint = Color.White, size = 22.dp)
+        YpBackChevron()
     }
 }
 
