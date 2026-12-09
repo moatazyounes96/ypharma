@@ -2989,7 +2989,10 @@ def dump():
                 b = list(map(int, re.findall(r'\d+', e.get('bounds'))))
                 out.append(dict(text=e.get('text') or '', desc=e.get('content-desc') or '', cls=e.get('class') or '',
                                 click=e.get('clickable') == 'true', b=b, cx=(b[0]+b[2])//2, cy=(b[1]+b[3])//2,
-                                focused=e.get('focused') == 'true'))
+                                focused=e.get('focused') == 'true',
+                                # The Remember me leg cannot prove anything without these: the
+                                # label text never says whether the box is ticked.
+                                checkable=e.get('checkable') == 'true', checked=e.get('checked') == 'true'))
             return out
         except Exception:
             time.sleep(1)
@@ -9331,6 +9334,8 @@ def _dispatch_suite():
         guard(suite_v3glass, 'v3glass')
     if SUITE in ('v3pub',):
         guard(suite_v3pub, 'v3pub')
+    if SUITE in ('v3remember',):
+        guard(suite_v3remember, 'v3remember')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
@@ -9470,6 +9475,129 @@ def suite_v3pub():
 
     save_logcat('v3p_end')
     with open(OUT + '/v3pub.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
+# ---------------- suite v3remember: the Remember me checkbox across a cold start ----------------
+# The one screen where a mistake makes the app unusable for everyone. Unchecked has to mean the
+# session is cleared at cold start and the stored biometric entry goes with it; checked has to mean
+# you are still inside the app. The proof is a kill and a relaunch, which no code reading can give.
+# Credentials are the CI's own QA account (QA_EMAIL / QA_PW, repo secrets). The password is never
+# printed: the only thing logged about it is its length, the same way login_qa() does it.
+
+def _remember_node(ns=None):
+    """The Remember me checkbox. Compose surfaces it as a checkable node; the label sits beside it."""
+    ns = ns if ns is not None else dump()
+    box = next((x for x in ns if x.get('checkable')), None)
+    if box:
+        return box
+    lab = find(r'Remember me|\u062a\u0630\u0643\u0631 \u0627\u0644\u062d\u0633\u0627\u0628', ns=ns)
+    return lab
+
+
+def _remember_state(ns=None):
+    box = _remember_node(ns)
+    if not box:
+        return None
+    return bool(box.get('checked'))
+
+
+def _set_remember(want):
+    """Click the box until it reads what we want. Returns the state afterwards, or None."""
+    for _ in range(4):
+        box = _remember_node()
+        if box is None:
+            return None
+        if bool(box.get('checked')) == want:
+            return want
+        tapxy(box['cx'], box['cy'], wait=1.5)
+        time.sleep(1.2)
+    box = _remember_node()
+    return bool(box.get('checked')) if box else None
+
+
+def _bio_stored():
+    """The stored biometric entry: yp_bio.xml holds a 'blob' string while biometric sign-in is enrolled."""
+    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_bio.xml') or ''
+    return 'blob' in out
+
+
+def _cold_start():
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(2)
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(10)
+    dismiss(); time.sleep(1)
+
+
+def _on_home(ns=None):
+    return bool(find(r'What are you looking for|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', ns=ns))
+
+
+def suite_v3remember():
+    rec = []
+    if not QA_EMAIL or not QA_PW:
+        _hskip('remember_unchecked', 'no QA_EMAIL/QA_PW in this environment')
+        _hskip('remember_checked', 'no QA_EMAIL/QA_PW in this environment')
+        return
+
+    def leg(tag, want_checked):
+        if not _clean_launch():
+            _v(tag + '_launch', False, 'the app never reached a known screen after pm clear'); return
+        time.sleep(2); dismiss()
+        ns = dump()
+        if not _on_login_screen(ns):
+            _v(tag + '_login_screen', False, 'pm clear did not land on the login screen'); return
+        _v(tag + '_login_screen', True)
+        bio_before = _bio_stored()
+        got = _set_remember(want_checked)
+        shot(tag + '_box')
+        _v(tag + '_box_state', got == want_checked, 'checked=%s wanted=%s' % (got, want_checked))
+        if got != want_checked:
+            return
+        if not _login_any_lang():
+            _v(tag + '_signin', False, 'sign-in did not complete'); return
+        _v(tag + '_signin', True)
+        if not _on_home():
+            _v(tag + '_home_after_signin', False, 'sign-in finished but home never appeared'); return
+        _v(tag + '_home_after_signin', True)
+        _cold_start()
+        ns = dump()
+        shot(tag + '_cold_start')
+        home = _on_home(ns)
+        login = _on_login_screen(ns)
+        bio_after = _bio_stored()
+        rec.append('== %s: wanted_checked=%s home=%s login=%s bio_stored_before=%s bio_stored_after=%s'
+                   % (tag, want_checked, home, login, bio_before, bio_after))
+        if want_checked:
+            _v(tag + '_cold_start_home', home and not login, 'home=%s login=%s' % (home, login))
+        else:
+            _v(tag + '_cold_start_login', login and not home, 'home=%s login=%s' % (home, login))
+            # The biometric entry has to be gone with the session. Two proofs: the stored blob is
+            # cleared, and the quick sign-in button cannot get you in.
+            _v(tag + '_biometric_cleared', not bio_after,
+               'yp_bio blob before=%s after=%s' % (bio_before, bio_after))
+            if tap(r'Biometric Quick Sign In|\u062f\u062e\u0648\u0644 \u0633\u0631\u064a\u0639 \u0628\u0627\u0644\u0628\u0635\u0645\u0629', wait=3):
+                time.sleep(3); dismiss(); time.sleep(1)
+                ns2 = dump()
+                shot(tag + '_biometric_tap')
+                _v(tag + '_biometric_denied', not _on_home(ns2),
+                   'home after tapping the biometric button=%s' % _on_home(ns2))
+            else:
+                _hskip(tag + '_biometric_denied', 'no biometric button on the login screen to tap')
+
+    leg('remember_unchecked', False)
+    # Back to a clean, signed-out guest state for whatever runs next.
+    _clean_launch()
+    tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8)
+    time.sleep(3); dismiss(); _ensure_home()
+    leg('remember_checked', True)
+    _clean_launch()
+    tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8)
+    time.sleep(3); dismiss(); _ensure_home()
+
+    save_logcat('v3r_end')
+    with open(OUT + '/v3remember.txt', 'w', encoding='utf-8') as f:
         f.write('\n'.join(rec))
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
