@@ -519,7 +519,7 @@ fun CommunityScreen(
                         CommunityPostCard(
                             post = post,
                             arabic = arabic,
-                            onOpenDrug = { post.drugCode?.let { c -> drugFilter = c to (DrugNameCache[c] ?: (if (arabic) "الدواء" else "Drug")) } },
+                            onOpenDrug = { post.drugCode?.let { c -> drugFilter = c to (DrugNameCache[c + (if (arabic) "#ar" else "")] ?: DrugNameCache[c] ?: (if (arabic) "الدواء" else "Drug")) } },
                             myVote = post.myVote, saved = post.saved,
                             onVote = { v -> scope.launch { com.younes.ypharma.data.CommunityApi.vote("post", post.id, v); reload++ } },
                             onSave = { want -> scope.launch { com.younes.ypharma.data.CommunityApi.save(post.id, want); reload++ } },
