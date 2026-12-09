@@ -1906,7 +1906,11 @@ def _full_update_offer():
                    % (inst_name, inst_code)); return
     _ensure_english()
     _open_settings('f95_settings_update')
-    if not tap_scroll(r'^Check for update$', wait=4, tries=10):
+    # Settings is long: the update section sits far below the appearance block, and ten swipes did not
+    # reach it (run 48232741403 skipped with "no Check for update control on Settings"). Go to the top
+    # first and give the scroll room to reach the bottom.
+    scroll_to_top(3)
+    if not tap_scroll(r'^Check for update$', wait=4, tries=25):
         _hskip('update_offer', 'no Check for update control on Settings'); return
     time.sleep(8)
     t = ''
