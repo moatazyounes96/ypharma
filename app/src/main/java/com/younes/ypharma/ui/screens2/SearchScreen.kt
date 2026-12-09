@@ -210,7 +210,17 @@ fun SearchScreen(
                         ) {
                             YpIcon(YpIcons.Search, contentDescription = null, tint = theme.textMuted, size = 14.dp)
                             Spacer(Modifier.width(YpSpace.S10))
-                            Text(label, style = (if (isArabicView) YpType.Body.ar() else YpType.Body).copy(color = theme.textMain), maxLines = 1)
+                            Text(label, style = (if (isArabicView) YpType.Body.ar() else YpType.Body).copy(color = theme.textMain), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                            // The department, from the index row itself, so a name that is a cosmetic is not
+                            // read as a medicine before anything opens. Absent when the row carries no code.
+                            com.younes.ypharma.data.v3.YpCatalog.deptLabel(sg.entry.dept)?.let { (ar, en) ->
+                                Spacer(Modifier.width(YpSpace.S8))
+                                Text(
+                                    if (isArabicView) ar else en,
+                                    style = (if (isArabicView) YpType.Caption.ar() else YpType.Caption).copy(color = theme.textMuted),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

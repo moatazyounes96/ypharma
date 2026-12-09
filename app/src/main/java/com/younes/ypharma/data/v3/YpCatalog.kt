@@ -28,6 +28,9 @@ import org.json.JSONObject
 object YpCatalog {
     val APP_DEPTS = listOf("drugs", "cosmetics", "biocides", "biological")
 
+    private const val NAME_INDEX_COLS = "product_id,trade_name_en,trade_name_ar,ingredient_names,department_code"
+    private const val NAME_INDEX_COLS_PLAIN = "product_id,trade_name_en,trade_name_ar,ingredient_names"
+
     private val STRENGTH = Regex("""^[\d.,]+\s*(mg|mcg|µg|ug|g|ml|iu|%|units?)$""", RegexOption.IGNORE_CASE)
 
     /**
@@ -42,6 +45,19 @@ object YpCatalog {
         if (t.isEmpty() || t.length > 24) return false
         if (t.contains('\n') || t.contains('+')) return false
         return STRENGTH.matches(t)
+    }
+
+    /**
+     * The label for a department code, in both languages, from the same four names the category chips
+     * already show. One table, so a suggestion row and a chip cannot disagree. Null for a code the app
+     * cannot render, and the row then shows no label rather than a guessed one.
+     */
+    fun deptLabel(code: String?): Pair<String, String>? = when (code?.trim()?.lowercase()) {
+        "drugs" -> "أدوية بشرية" to "Human Medicines"
+        "cosmetics" -> "مستحضرات تجميل" to "Cosmetics"
+        "biocides" -> "مبيدات ومطهرات" to "Biocides"
+        "biological" -> "مستحضرات حيوية" to "Biologicals"
+        else -> null
     }
 
     /** Department code the app's category maps to on the new schema. Null means "no category chosen". */
@@ -400,18 +416,24 @@ object YpCatalog {
      * background rather than before the first search.
      *
      * Keyset walk, never offset: order by product_id and ask for product_id=gt.<the last id seen>,
-     * 1,000 rows at a time. name_index has no department column, so an entry carries no category; a
-     * near-match hit opens by product_id and the detail page resolves the rest from the record.
+     * 1,000 rows at a time. Each row carries the department code, the same vocabulary api.search uses,
+     * so a suggestion row labels itself without a second call.
      */
     suspend fun allNames(pageSize: Int = 1000): List<com.younes.ypharma.data.NameIndex.Entry> =
         withContext(Dispatchers.IO) {
             val out = ArrayList<com.younes.ypharma.data.NameIndex.Entry>(90000)
+            var cols = NAME_INDEX_COLS
+            var degraded = false
             var last = ""
             while (true) {
-                val path = "name_index?select=product_id,trade_name_en,trade_name_ar,ingredient_names" +
+                val path = "name_index?select=$cols" +
                     "&order=product_id.asc&limit=$pageSize" +
                     if (last.isEmpty()) "" else "&product_id=gt.$last"
                 val arr = try { YpApi.get(path) } catch (e: Exception) {
+                    // A view without department_code yet answers the whole request with an error. Ask once
+                    // more without it rather than leaving the device with no index at all; the label comes
+                    // back on the next refresh after the column exists.
+                    if (out.isEmpty() && !degraded) { degraded = true; cols = NAME_INDEX_COLS_PLAIN; continue }
                     if (out.isEmpty()) throw e else break   // keep what arrived; the next refresh retries
                 }
                 for (i in 0 until arr.length()) {
@@ -428,7 +450,8 @@ object YpCatalog {
                             sourceDb = "api",
                             ingEn = o.text("ingredient_names"),
                             ingAr = null,
-                            productId = pid
+                            productId = pid,
+                            dept = if (degraded) null else o.text("department_code")?.lowercase()
                         )
                     )
                     last = pid

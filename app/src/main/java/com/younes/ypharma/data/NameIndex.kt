@@ -44,7 +44,13 @@ object NameIndex {
          * opens; the old numeric id stays for a cache written before the cutover, and a row with
          * neither is dropped rather than guessed at.
          */
-        val productId: String? = null
+        val productId: String? = null,
+        /**
+         * The catalogue's own department code ('drugs', 'cosmetics', 'biocides', 'biological'), the
+         * same vocabulary api.search reports, so the row can label itself before anything opens it.
+         * Null on a cache written before the column existed, and the label is simply left off then.
+         */
+        val dept: String? = null
     ) {
         internal val enLower = en.lowercase()
         internal val arNorm = ar?.let { norm(it) }
@@ -65,7 +71,9 @@ object NameIndex {
     }
 
     private const val ALIAS = "yp_name_index_key"
-    private const val FILE = "names.v2.enc"
+    // v4: the entry grew product_id and then the department code. The name is the version marker, so
+    // a cache written by an older build is not read at all rather than parsed into half-filled rows.
+    private const val FILE = "names.v4.enc"
     // The shipped seed is no longer packaged (main, 22:36): the delivery APK was 862,123 bytes over
     // the 25 MB Drive cap and this was the largest single asset (14,872,129 bytes raw, 3,301,489
     // packed). The build stores a .gz asset decompressed and under a different name, so this lookup
@@ -123,14 +131,14 @@ object NameIndex {
         return c.doFinal(blob, 12, blob.size - 12)
     }
 
-    /** sourceDb, category, rowNo, name en, name ar, active ingredient en, active ingredient ar, product_id. */
+    /** sourceDb, category, rowNo, name en, name ar, active ingredient en, active ingredient ar, product_id, department. */
     private fun serialize(list: List<Entry>): ByteArray {
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).bufferedWriter(Charsets.UTF_8).use { w ->
             for (e in list) w.append(e.sourceDb).append('\t').append(e.category).append('\t').append(e.rowNo.toString()).append('\t')
                 .append(e.en.replace('\t', ' ')).append('\t').append((e.ar ?: "").replace('\t', ' ')).append('\t')
                 .append((e.ingEn ?: "").replace('\t', ' ')).append('\t').append((e.ingAr ?: "").replace('\t', ' ')).append('\t')
-                .append(e.productId ?: "").append('\n')
+                .append(e.productId ?: "").append('\t').append(e.dept ?: "").append('\n')
         }
         return bos.toByteArray()
     }
@@ -145,7 +153,8 @@ object NameIndex {
                 if (p[3].isBlank()) continue
                 out += Entry(p[3], p[4].ifBlank { null }, p[1], rowNo, p[0],
                     p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null },
-                    p.getOrNull(7)?.ifBlank { null })
+                    p.getOrNull(7)?.ifBlank { null },
+                    p.getOrNull(8)?.ifBlank { null })
             }
         }
         return out
@@ -206,10 +215,12 @@ object NameIndex {
             if (cacheMissingOrStale && retryWindowPassed) {
                 lastRefreshAttemptMs = now
                 try {
-                    val fresh = when (val r = fetchStatic(ctx, f)) {
+                    // The new project's api.name_index is the source now: one row per product, keyed by
+                    // product_id, so every entry can open its own record. The old host's static file is
+                    // kept only as the offline path, and it writes rows without a product_id.
+                    val fresh = newApiNames() ?: when (val r = fetchStatic(ctx, f)) {
                         is StaticResult.New -> r.entries
                         StaticResult.UpToDate -> null
-                        // Only a phone whose cache is a month old falls back to the paged REST read.
                         StaticResult.Failed -> fallbackRest(f, now)
                     }
                     if (fresh != null && fresh.isNotEmpty()) {
@@ -288,6 +299,12 @@ object NameIndex {
     }
 
     /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
+    private suspend fun newApiNames(): List<Entry>? = try {
+        com.younes.ypharma.data.v3.YpCatalog.allNames().ifEmpty { null }
+    } catch (_: Exception) {
+        null
+    }
+
     private suspend fun fallbackRest(cache: File, now: Long): List<Entry>? {
         val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
         if (age < REST_FALLBACK_AFTER_MS) return null
