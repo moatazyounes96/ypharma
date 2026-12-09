@@ -70,16 +70,18 @@ object AppSettings {
 
     /**
      * A clock time in the app's own conventions, which for Arabic is what the reminder screens have
-     * always shown: Locale("ar") digits and the Arabic marker from the same locale. The digits are
-     * isolated so the marker cannot be laid out ahead of them: in a right-to-left line showing
-     * Latin digits, "08:00 AM" otherwise draws as "AM 08:00". The isolate is invisible in the
-     * normal case and changes nothing about which digits or which marker are used.
+     * always shown: Locale("ar") digits and the Arabic marker from the same locale, marker after the
+     * time in reading order. The English label is isolated as one unit, because a right-to-left line
+     * carrying Latin digits otherwise lays out "08:00 AM" as "AM 08:00", with the marker in front of
+     * the time it belongs to. The Arabic label needs no isolate: the right-to-left line already puts
+     * the marker after the time.
      */
     fun time(epochMillis: Long, arabic: Boolean, pattern: String = "hh:mm"): String {
         val locale = if (arabic) Locale("ar", "EG") else Locale.ENGLISH
         val digits = SimpleDateFormat(pattern, locale).format(Date(epochMillis))
         val marker = SimpleDateFormat("a", locale).format(Date(epochMillis))
-        return "\u2066" + digits + "\u2069 " + marker
+        val label = "$digits $marker"
+        return if (arabic) label else "\u2066" + label + "\u2069"
     }
 }
 
