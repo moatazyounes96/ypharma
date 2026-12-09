@@ -47,19 +47,6 @@ object YpCatalog {
         return STRENGTH.matches(t)
     }
 
-    /**
-     * The label for a department code, in both languages, from the same four names the category chips
-     * already show. One table, so a suggestion row and a chip cannot disagree. Null for a code the app
-     * cannot render, and the row then shows no label rather than a guessed one.
-     */
-    fun deptLabel(code: String?): Pair<String, String>? = when (code?.trim()?.lowercase()) {
-        "drugs" -> "أدوية بشرية" to "Human Medicines"
-        "cosmetics" -> "مستحضرات تجميل" to "Cosmetics"
-        "biocides" -> "مبيدات ومطهرات" to "Biocides"
-        "biological" -> "مستحضرات حيوية" to "Biologicals"
-        else -> null
-    }
-
     /** Department code the app's category maps to on the new schema. Null means "no category chosen". */
     fun deptForAppCategory(appCategory: String?): String? {
         val c = appCategory?.trim()?.lowercase().orEmpty()

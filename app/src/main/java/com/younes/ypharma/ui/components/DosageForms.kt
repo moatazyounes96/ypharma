@@ -217,7 +217,18 @@ data class CategoryStyle(val labelAr: String, val labelEn: String, val strong: C
 
 object CategoryStyles {
     private fun c(rgb: Long) = Color(0xFF000000 or rgb)
-    fun of(category: String?): CategoryStyle = when (category?.lowercase()) {
+    /**
+     * The catalogue's department codes are plural ("supplements", "devices") and this table was written
+     * with the old singular keys, so a plural code fell through to the else branch and the row printed
+     * the raw key. Both spellings now land on the same style.
+     */
+    private fun key(category: String?): String? = when (category?.trim()?.lowercase()) {
+        "supplements" -> "supplement"
+        "devices" -> "device"
+        else -> category?.trim()?.lowercase()
+    }
+
+    fun of(category: String?): CategoryStyle = when (key(category)) {
         "drugs" -> CategoryStyle("أدوية بشرية", "Human medicines", c(0x0C915B), c(0xE3F6EC))
         "supplement" -> CategoryStyle("مكملات", "Supplements", c(0xA16207), c(0xFFF1BF))
         "herbal" -> CategoryStyle("أعشاب", "Herbal", c(0x5F7A00), c(0xEAF3CC))
