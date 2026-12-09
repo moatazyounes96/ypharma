@@ -171,15 +171,23 @@ fun SearchScreen(
                     )
                 }
                 if (text.isNotEmpty()) {
+                    // The clear button is drawn 24dp but has to be tappable: 48dp of hit area
+                    // around the same circle, so nothing moves on screen.
                     Box(
                         Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(theme.borderCard)
+                            .size(48.dp)
                             .clickable { text = "" },
                         contentAlignment = Alignment.Center
                     ) {
-                        YpIcon(YpIcons.Close, contentDescription = "Clear", tint = theme.textMain, size = 12.dp)
+                        Box(
+                            Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(theme.borderCard),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            YpIcon(YpIcons.Close, contentDescription = if (isArabicView) "مسح" else "Clear", tint = theme.textMain, size = 12.dp)
+                        }
                     }
                 }
             }

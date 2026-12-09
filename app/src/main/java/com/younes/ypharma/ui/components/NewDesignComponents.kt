@@ -53,9 +53,10 @@ fun CatalogTopBar(
                 Modifier.width(64.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
+                // 48dp of tap area around the same 36dp circle: the visible size is unchanged.
                 Box(
                     Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
