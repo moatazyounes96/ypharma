@@ -183,7 +183,7 @@ fun SignupCropScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
-                        .background(theme.accent)
+                        .background(com.younes.ypharma.ui.theme.YpColor.MintSurface)
                         .clickable {
                             val frame = framePx
                             if (frame > 0f) {

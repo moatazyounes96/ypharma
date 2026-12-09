@@ -134,10 +134,14 @@ fun YpSearchResultCard(
         "drug" -> (if (theme.isDark) Color(0xFF1E3A2F) else YpColor.MintTint) to theme.accent
         "cosmetic" -> (if (theme.isDark) Color(0xFF3B1D28) else Color(0xFFFCE4EC)) to Color(0xFFF06292)
         "biocide" -> (if (theme.isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)) to Color(0xFF4CAF50)
-        "biological" -> (if (theme.isDark) Color(0xFF261D3B) else Color(0xFFEDE7F6)) to Color(0xFF9575CD)
-        "supplement" -> (if (theme.isDark) Color(0xFF3A2A10) else Color(0xFFFFF1BF)) to Color(0xFFA16207)
-        "herbal" -> (if (theme.isDark) Color(0xFF26300F) else Color(0xFFEAF3CC)) to Color(0xFF5F7A00)
-        "device" -> (if (theme.isDark) Color(0xFF16243D) else Color(0xFFDFEBFD)) to Color(0xFF2F6FEB)
+        "biological" -> (if (theme.isDark) Color(0xFF261D3B) else Color(0xFFEDE7F6)) to
+            (if (theme.isDark) Color(0xFFB39DDB) else Color(0xFF9575CD))
+        "supplement" -> (if (theme.isDark) Color(0xFF3A2A10) else Color(0xFFFFF1BF)) to
+            (if (theme.isDark) Color(0xFFD9A521) else Color(0xFFA16207))
+        "herbal" -> (if (theme.isDark) Color(0xFF26300F) else Color(0xFFEAF3CC)) to
+            (if (theme.isDark) Color(0xFFA8C93A) else Color(0xFF5F7A00))
+        "device" -> (if (theme.isDark) Color(0xFF16243D) else Color(0xFFDFEBFD)) to
+            (if (theme.isDark) Color(0xFF7EA6F5) else Color(0xFF2F6FEB))
         else -> theme.bgPage to theme.textMuted
     }
 
@@ -306,7 +310,7 @@ fun YpHonestStateCard(
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(YpRadius.Pill))
-                        .background(theme.accent)
+                        .background(YpColor.MintSurface)
                         .clickable(onClick = onAction)
                         .padding(horizontal = YpSpace.S20, vertical = YpSpace.S8)
                 ) {

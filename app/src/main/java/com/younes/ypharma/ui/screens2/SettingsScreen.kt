@@ -470,7 +470,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(YpColor.Mint)
+                                .background(YpColor.MintSurface)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {

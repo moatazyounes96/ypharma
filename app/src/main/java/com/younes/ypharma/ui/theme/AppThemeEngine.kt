@@ -91,7 +91,9 @@ val GlassLightPalette = YpharmaPalette(
     borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
-    textSoft = Color(0xFF8596AA),
+    // 5.04:1 on the frosted card (#F4F8F7), against 2.83:1 for the old #8596AA. The hint text was
+    // the washed-out thing in glass light; the card fill itself was fine.
+    textSoft = Color(0xFF5A6C80),
     accent = Color(0xFF0E9F66),
     accentTint = Color(0x330E9F66),
     goldPrice = Color(0xFF8F5B00),
@@ -110,7 +112,8 @@ val GlassDarkPalette = YpharmaPalette(
     borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    textSoft = Color(0xFF737373),
+    // 5.10:1 on the frosted card (#070707), against 4.25:1 for the old #737373.
+    textSoft = Color(0xFF808080),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),

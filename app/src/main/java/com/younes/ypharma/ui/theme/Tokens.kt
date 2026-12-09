@@ -24,6 +24,13 @@ object YpColor {
     // Brand
     val Mint: Color get() = AppThemeState.accent          // Emerald 600 (Accents, icons, indicators)
     val MintDark: Color get() = androidx.compose.ui.graphics.lerp(AppThemeState.accent, Color.Black, 0.25f)      // Emerald 700 (Buttons and links with white text)
+    /**
+     * Mint used as a surface behind white text. The accent itself is an accent: white on it is
+     * 3.40:1 in the light theme and 1.89:1 in the dark one. This value carries white at 5.37:1 in
+     * both, so banners and pills that hold white labels use it and leave the accent to icons,
+     * indicators and the active toggle.
+     */
+    val MintSurface: Color get() = Color(0xFF0A7A4F)
     val MintLight: Color get() = androidx.compose.ui.graphics.lerp(AppThemeState.accent, Color.White, 0.25f)     // Mint On Dark
     val MintTint: Color get() = if (AppThemeState.isDark) Color(0xFF0F2A1F) else Color(0xFFDDF3E9)      // Emerald Tint
     val MintTintSoft: Color get() = if (AppThemeState.isDark) Color(0xFF0A1A13) else Color(0xFFEFF8F3)  // Mint 50
