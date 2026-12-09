@@ -47,8 +47,15 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
         hits = CloudCatalogRepository.searchStorage(query, f.patterns)
         loading = false
     }
+    // One rule for the filter and the row below it. Arabic mode reads storageAr and falls back to
+    // storageEn when the catalogue has no Arabic text, instead of dropping the row: reading storageAr
+    // alone hid a product from an Arabic search that an English search showed, and Arabic mode is where
+    // the user will be looking (main, 2026-12-09 19:53). This is the one place the app shows English text
+    // in Arabic mode; the detail page hides a field with no Arabic source instead.
+    fun storageText(h: CloudCatalogRepository.StorageHit): String? =
+        if (arabic) (h.storageAr?.takeIf { it.isNotBlank() } ?: h.storageEn) else h.storageEn
     val shown = hits.filter { h ->
-        val t = (if (arabic) h.storageAr else h.storageEn)
+        val t = storageText(h)
         t != null && t.length >= 15 && !t.equals(h.name, true)
     }
     Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
@@ -93,7 +100,7 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
                 YpCard {
                     Text(if (arabic) (h.nameAr ?: h.name) else h.name, style = (if (arabic) YpType.BodyStrong.ar() else YpType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                     Spacer(modifier = Modifier.height(YpSpace.S6))
-                    Text((if (arabic) h.storageAr else h.storageEn)!!.take(400), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    Text(storageText(h)?.take(400).orEmpty(), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
                 Spacer(modifier = Modifier.height(YpSpace.S8))
             }
