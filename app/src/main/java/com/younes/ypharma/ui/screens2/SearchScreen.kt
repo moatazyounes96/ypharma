@@ -230,6 +230,14 @@ fun SearchScreen(
                         }
                     }
                 }
+                Spacer(Modifier.width(40.dp))
+            }
+            Box(Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    0f to chipRowBg, 0.05f to chipRowBg.copy(alpha = 0f),
+                    0.95f to chipRowBg.copy(alpha = 0f), 1f to chipRowBg
+                )
+            ))
             }
 
             Spacer(Modifier.height(YpSpace.S12))
@@ -237,6 +245,13 @@ fun SearchScreen(
             // 1. ONE CHIP PER CATALOGUE DEPARTMENT, DIRECTLY UNDER SEARCH. Seven, because the catalogue
             // has seven and a department the user cannot filter is a department he cannot find: three of
             // them (supplements, herbal, devices) had no chip and no search behind them at all.
+            // The row is wider than the screen in every language, and a label sliced through the
+            // middle of a word at the edge reads as a rendering bug rather than as "there is more
+            // to the side" (main, 2026-12-09 20:12). Two things fix that at the row: room at the end
+            // so the last chip can come fully into view, and a fade at both edges, which says the row
+            // continues whichever way the language runs. His approved names are not touched.
+            val chipRowBg = if (theme.isDark) theme.bgSurface else YpColor.NavyFill
+            Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
                     .fillMaxWidth()

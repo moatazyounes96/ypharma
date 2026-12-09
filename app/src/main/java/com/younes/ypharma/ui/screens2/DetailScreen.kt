@@ -461,7 +461,15 @@ fun DetailScreen(
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
                         YpIcon(if (ar) YpIcons.ChevronRight else YpIcons.ChevronLeft, if (ar) "رجوع" else "Back", Color.White, size = 22.dp)
                     }
-                    Text(if (ar) "تفاصيل الدواء" else "Drug details", style = st(17f, FontWeight.SemiBold, Color.White),
+                    // The title follows the department: a melatonin supplement is not a drug, and this is
+                    // a pharmacist-facing app where that word is not decoration (main, 2026-12-09 20:12).
+                    // Same table everything else names a department from.
+                    Text(
+                        if (com.younes.ypharma.CategoryLabels.isDrugDepartment(category))
+                            (if (ar) "تفاصيل الدواء" else "Drug details")
+                        else com.younes.ypharma.CategoryLabels.categoryLabelAr(category).ifBlank { "تفاصيل المستحضر" }
+                            .takeIf { ar } ?: com.younes.ypharma.CategoryLabels.categoryLabelEn(category).ifBlank { "Product details" },
+                        style = st(17f, FontWeight.SemiBold, Color.White),
                         modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp))
                     Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(DC.Mint).clickable { com.younes.ypharma.AppSettings.updateLanguage(if (ar) com.younes.ypharma.AppLanguage.ENGLISH else com.younes.ypharma.AppLanguage.ARABIC) }.padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center) {
@@ -495,11 +503,16 @@ fun DetailScreen(
                             } else {
                                 badgeEn.uppercase() to badgeAr
                             }
-                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(formStyleFor(pkg, facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
+                            // Legible for all seven departments on the navy header (main, 2026-12-09 20:12):
+                            // the badge used the department's own hue as its foreground, and a dark one
+                            // (MEDICINES was slate grey) disappeared on navy while SUPPLEMENTS' green read
+                            // fine. A fixed light foreground on the tinted container is one rule that
+                            // cannot fail per department.
+                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(formStyleFor(pkg, facts?.form).color.copy(alpha = 0.22f)).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val fsChip = formStyleFor(pkg, facts?.form)
-                                YpIcon(fsChip.icon, null, fsChip.color, size = 14.dp)
-                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, fsChip.color, if (ar) 0f else 1f))
+                                YpIcon(fsChip.icon, null, Color.White, size = 14.dp)
+                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, Color.White, if (ar) 0f else 1f))
                             }
                             val fr = listOfNotNull(facts.form, facts.route).joinToString(" · ")
                             if (fr.isNotBlank()) {
