@@ -8453,7 +8453,10 @@ def suite_v3dept():
         hits = []
         for tag, t in dumps:
             for node in t.split(' | '):
-                if node.strip().lower() in CODES:
+                # Case-sensitive on purpose: a badge prints the department's English label in capitals
+                # (SUPPLEMENTS) and a raw code is the literal lowercase value from the catalogue, so
+                # lowercasing here turned every badge on an English page into a false hit (48366512237).
+                if node.strip() in CODES:
                     hits.append('%s: %s' % (tag, node.strip()))
         return hits
 
@@ -8530,7 +8533,12 @@ def suite_v3dept():
     else:
         first = keep('chips_row_1', step('v3d_chips_row_1'))
         shot('v3d_chips_row_1')
+        # The row is RTL on this profile, so the chips continue to the LEFT and a right-to-left swipe
+        # moved nothing: both dumps came back byte-identical (48366512237). Swipe, and if the row did
+        # not move, swipe the other way before calling it a failure.
         adb('shell', 'input', 'swipe', '650', chip_y(), '120', chip_y(), '400'); time.sleep(2)
+        if dump() == first:
+            adb('shell', 'input', 'swipe', '120', chip_y(), '650', chip_y(), '400'); time.sleep(2)
         second = keep('chips_row_2', step('v3d_chips_row_2'))
         shot('v3d_chips_row_2')
         seen = [l for l in ARABIC_LABELS if l in (first + ' | ' + second)]
@@ -8641,7 +8649,11 @@ def suite_v3leaflet():
     NOT_USABLE = r'not available for this medicine'
     NOT_USABLE_AR = r'النشرة غير متاحة لهذا المستحضر'
     # Leaflet-only section titles: if one of these is on the page, a leaflet was rendered.
+    # The two titles a suppressed product still shows come from the product record, not the leaflet
+    # (Composition & Strength, ATC Classification), so they belong here: without them the "no leaflet
+    # section was rendered" verdict passed on a page that had one (48367393214).
     LEAF_TITLES = ['dosage and administration', 'contraindications', 'pharmacology',
+                   'composition & strength', 'atc classification',
                    'الجرعة وطريقة الاستعمال', 'موانع الاستعمال']
 
     def keep(tag, ns):
@@ -8693,7 +8705,10 @@ def suite_v3leaflet():
            'no leaflet section was rendered for a suppressed leaflet' if not any(k in low for k in LEAF_TITLES)
            else 'a leaflet section rendered anyway')
         # The reason the catalogue stores is internal. Words from it must not reach the screen.
-        leak = [w for w in ('ophthalmic', 'glaucoma', 'eye drop', 'diclofenac', 'suppositor') if w in low]
+        # glaucoma and eye drop were in this list and hit the product's own description ("Cardioselective
+        # beta1 blocker eye drops for glaucoma"), which is data the page is supposed to show. Only words
+        # that can come from the stored suppression reason are left.
+        leak = [w for w in ('ophthalmic', 'diclofenac', 'suppositor') if w in low]
         _v('v3l_reason_not_shown', not leak,
            'no internal reason text on the page' if not leak else 'internal reason words on screen: %s' % ', '.join(leak))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)

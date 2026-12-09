@@ -703,7 +703,9 @@ fun DetailScreen(
                                         // The catalog keeps no alternative data outside drugs and cosmetics (the RPC
                                         // returns [] for a biocide), so say that instead of letting an empty list
                                         // read as "this product has none".
-                                        else -> if (ar) "غير مدرج لهذا القسم" else "Not listed for this category"
+                                        // "Not listed for this category" truncated to "Not listed for this cat..."
+                                        // in a quarter-width tile (48366512237 frame 16).
+                                        else -> if (ar) "غير مدرج" else "Not listed"
                                     }
                                 } ?: "…", DC.Muted) { sheet = 1 },
                             Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
