@@ -46,6 +46,7 @@ import com.younes.ypharma.ui.theme.photoPanelFill
 import com.younes.ypharma.ui.theme.GlassDarkPalette
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
+import androidx.compose.foundation.layout.BoxWithConstraints
 
 enum class UserPersona(val labelAr: String, val labelEn: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PATIENT("مستخدم", "User", YpIcons.User),
@@ -900,6 +901,12 @@ fun LoginScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         val maleIdx = com.younes.ypharma.ui.components.RoleAvatars.maleIndices(role).filter { it < faces }
                         val femaleIdx = (0 until faces).filter { it !in maleIdx }
+                        // How many avatars fit across the card, instead of a hardcoded four. Four 60dp
+                        // circles with 10dp gaps need 270dp; the card gives 268dp at 360dp, so the last
+                        // one overhung by 2dp, and at 320dp it overhung by 42dp.
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val avatarGap = 10.dp
+                        val perRow = ((maxWidth + avatarGap) / (60.dp + avatarGap)).toInt().coerceAtLeast(1)
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf((if (arabic) "رجال" else "Men") to maleIdx, (if (arabic) "نساء" else "Women") to femaleIdx).forEach { (groupLabel, idxs) ->
                                 if (idxs.isNotEmpty()) {
@@ -907,8 +914,13 @@ fun LoginScreen(
                                         text = groupLabel, color = theme.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                                         fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
                                     )
-                                    idxs.chunked(4).forEach { rowIdx ->
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    idxs.chunked(perRow).forEach { rowIdx ->
+                                        // Centred, so a short last row (3 then 2 at 320dp) reads as a
+                                        // deliberate block rather than a row that ran out of circles.
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                                        ) {
                                             rowIdx.forEach { idx ->
                                                 val picked = avatarVariant == idx
                                                 Box(
@@ -928,6 +940,7 @@ fun LoginScreen(
                                     }
                                 }
                             }
+                        }
                         }
                         Spacer(modifier = Modifier.height(18.dp))
                     }
