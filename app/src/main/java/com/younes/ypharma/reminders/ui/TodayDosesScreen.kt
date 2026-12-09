@@ -351,8 +351,7 @@ fun DoseEventCard(
     val theme = LocalAppTheme.current
     val event = item.event
     val plan = item.plan
-    val timeStr = SimpleDateFormat("hh:mm a", if (arabic) Locale("ar") else Locale.ENGLISH)
-        .format(Date(event.effectiveAt()))
+    val timeStr = com.younes.ypharma.AppSettings.time(event.effectiveAt(), arabic)
 
     val statusColor = when (event.status) {
         DoseStatus.TAKEN -> theme.accent
@@ -529,14 +528,14 @@ private fun SnoozeDialog(
     val theme = LocalAppTheme.current
     val context = LocalContext.current
     var shiftRest by remember { mutableStateOf(true) }
-    val fmt = remember(arabic) { SimpleDateFormat("hh:mm a", if (arabic) Locale("ar") else Locale.ENGLISH) }
+    val fmt: (Long) -> String = { com.younes.ypharma.AppSettings.time(it, arabic) }
     val cur = item.event.effectiveAt()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (arabic) "تأجيل أو تعديل الميعاد" else "Snooze or change time", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text((if (arabic) "الميعاد الحالي: " else "Current time: ") + fmt.format(Date(cur)), fontSize = 13.sp, color = theme.textMuted)
+                Text((if (arabic) "الميعاد الحالي: " else "Current time: ") + fmt(cur), fontSize = 13.sp, color = theme.textMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(10, 30, 60).forEach { m ->
                         OutlinedButton(

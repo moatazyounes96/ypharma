@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 enum class AppLanguage(val raw: String) {
@@ -64,6 +67,20 @@ object AppSettings {
         return f.format(value)
     }
     fun num(value: Int): String = num(value.toDouble(), 0)
+
+    /**
+     * A clock time in the app's own conventions. The digits follow the Arabic-Indic switch, the
+     * marker follows the language, and the digits are isolated so the marker cannot be laid out
+     * ahead of them: in a right-to-left line showing Latin digits, "08:00 AM" otherwise draws as
+     * "AM 08:00", with the marker in front of the time it belongs to.
+     */
+    fun time(epochMillis: Long, arabic: Boolean, pattern: String = "hh:mm"): String {
+        val digits = SimpleDateFormat(pattern, Locale.US).format(Date(epochMillis))
+            .let { if (arabicIndicNumerals && arabic) I18n.formatNumerals(it, true) else it }
+        val isAm = Calendar.getInstance().apply { timeInMillis = epochMillis }.get(Calendar.AM_PM) == Calendar.AM
+        val marker = if (arabic) (if (isAm) "ص" else "م") else (if (isAm) "AM" else "PM")
+        return "\u2066" + digits + "\u2069 " + marker
+    }
 }
 
 object L10n {
