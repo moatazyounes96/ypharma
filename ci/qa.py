@@ -8088,7 +8088,13 @@ def suite_torvast():
             rec.append('!! could not download %s\n' % apk)
         else:
             out = adb('install', '-r', '-d', '--no-incremental', f)
-            rec.append('install shipped build: %s' % out.strip()[:200])
+            if 'Success' not in out:
+                # a build signed with another key will not install over the CI build: remove it first,
+                # which is also what a fresh user has (no previous install)
+                rec.append('first install attempt: %s' % out.strip()[:300])
+                adb('uninstall', 'com.younes.ypharma')
+                out = adb('install', '-d', f)
+            rec.append('install shipped build: %s' % out.strip()[:300])
             log('  [torvast] install:', out.strip()[:200])
     code, name = _installed_version()
     rec.append('installed version: %s (%s)' % (name, code))
