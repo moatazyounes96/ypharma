@@ -44,6 +44,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import androidx.lifecycle.lifecycleScope
 
+/**
+ * The route to one product. A recent or a saved row that carries a product_id opens by it, because
+ * that is the identity now; a row saved before the cutover carries only the old numeric id and keeps
+ * the old route, which the detail screen resolves through resolve_legacy.
+ */
+private fun detailRoute(hit: com.younes.ypharma.SearchHit): String {
+    val cat = Uri.encode(hit.subtitle.ifBlank { "drugs" })
+    val pid = hit.productId?.let { "&productId=" + Uri.encode(it) }.orEmpty()
+    return "detail/$cat/${hit.entityId}?sourceDb=${Uri.encode("api")}$pid"
+}
+
 class MainActivity : ComponentActivity() {
     private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
     private var presenceJob: kotlinx.coroutines.Job? = null
@@ -685,7 +696,7 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
-                        onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb, productId ->
                             val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
@@ -712,7 +723,7 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
-                        onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
                         onClearRecents = { Recents.clearRecents() },
                         onOpenDetail = { category, rowNo, sourceDb, productId ->
                             val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()

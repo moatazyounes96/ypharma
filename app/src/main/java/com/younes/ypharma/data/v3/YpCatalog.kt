@@ -200,6 +200,9 @@ object YpCatalog {
                 ?: return@withContext Resource.Error("This product is not in the catalogue.")
             val prod = page.optJSONObject("product")
                 ?: return@withContext Resource.Error("This product is not in the catalogue.")
+            // Keep the record on the device under its product id, so this product opens again with no
+            // network. The leaflet text is fetched separately and is not part of the stored record.
+            com.younes.ypharma.data.DeviceCache.putDetailByProduct(productId, page.toString())
             val sections = leafletFor(page, productId, lang)
             val company = companyOf(prod)
             Resource.Success(mapDetail(page, prod, sections, lang, category, rowNo, company))

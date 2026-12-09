@@ -49,6 +49,29 @@ object DeviceCache {
         return runCatching { f.readText() }.getOrNull()
     }
 
+    /**
+     * The same record keyed by the new identity. A product has one product_id for life, so this key
+     * survives the old numeric id changing; the category|rowNo files are left to expire.
+     */
+    fun getDetailByProduct(productId: String): String? = read(DETAIL_DIR, "p|$productId")
+
+    fun putDetailByProduct(productId: String, body: String) {
+        if (body.length < 20) return
+        val d = dir(DETAIL_DIR) ?: return
+        runCatching {
+            File(d, name("p|$productId") + ".json").writeText(body)
+            trim(d, DETAIL_CAP)
+        }
+    }
+
+    private fun read(dirName: String, key: String): String? {
+        val d = dir(dirName) ?: return null
+        val f = File(d, name(key) + ".json")
+        if (!f.isFile) return null
+        if (System.currentTimeMillis() - f.lastModified() > DETAIL_TTL_MS) return null
+        return runCatching { f.readText() }.getOrNull()
+    }
+
     fun putDetail(category: String, rowNo: Long, body: String) {
         if (body.length < 20) return
         val d = dir(DETAIL_DIR) ?: return

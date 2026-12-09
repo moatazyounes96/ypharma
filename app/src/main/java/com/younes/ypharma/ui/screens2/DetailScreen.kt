@@ -432,7 +432,7 @@ fun DetailScreen(
             // 1051: a product opened from anywhere (search, alternatives, interactions, saved) goes into Home's recent list.
             // The recent list is still keyed by the old numeric id, so a product that has none is not pushed there yet.
             LaunchedEffect(detailPkgName, pkg?.tradeNameAr) {
-                if (!detailPkgName.isNullOrBlank() && rowNo > 0) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, "", pkg?.tradeNameAr))
+                if (!detailPkgName.isNullOrBlank() && (rowNo > 0 || pkg?.productId != null)) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, "", pkg?.tradeNameAr, pkg?.productId ?: productId))
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 

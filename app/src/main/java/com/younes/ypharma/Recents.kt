@@ -72,7 +72,8 @@ object Recents {
         list.forEach { h ->
             a.put(JSONObject()
                 .put("t", h.entityType.raw).put("i", h.entityId)
-                .put("n", h.name).put("s", h.subtitle).put("v", h.status).put("na", h.nameAr ?: ""))
+                .put("n", h.name).put("s", h.subtitle).put("v", h.status).put("na", h.nameAr ?: "")
+                .put("p", h.productId ?: ""))
         }
         return a.toString()
     }
@@ -84,7 +85,8 @@ object Recents {
             (0 until a.length()).mapNotNull { i ->
                 val o = a.getJSONObject(i)
                 val t = EntityType.from(o.getString("t")) ?: return@mapNotNull null
-                SearchHit(t, o.getLong("i"), o.getString("n"), o.optString("s"), o.optString("v"), o.optString("na").ifBlank { null })
+                SearchHit(t, o.getLong("i"), o.getString("n"), o.optString("s"), o.optString("v"), o.optString("na").ifBlank { null },
+                    o.optString("p").ifBlank { null })
             }
         } catch (_: Throwable) { emptyList() }
     }

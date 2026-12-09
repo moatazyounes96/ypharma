@@ -479,6 +479,8 @@ fun SearchScreen(
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
                                     // Substance names come from packages.active_ingredient_* (enriched); the older
                                     // s_en/s_ar strength text is only a fallback.
+                                    // No fallback to the strength text or the trade name here: the card's
+                                    // pill line is substances only, and an empty list hides the line.
                                     val activeIng = if (isArabicView) {
                                         item.ingredientAr?.takeIf { it.isNotBlank() }
                                             ?: item.sAr?.lineSequence()
@@ -553,7 +555,7 @@ fun SearchScreen(
                                             onClick = {
                                                 com.younes.ypharma.Recents.pushQuery(text)
                                                 com.younes.ypharma.data.v3.YpCatalog.rememberRow(item)
-                                                if (item.rowNo > 0) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
+                                                if (item.rowNo > 0 || item.productId != null) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr, item.productId))
                                                 onOpenDetail(item.category, item.rowNo, item.sourceDb, item.productId)
                                             }
                                         )

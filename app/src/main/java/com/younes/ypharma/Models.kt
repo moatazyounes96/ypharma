@@ -16,9 +16,16 @@ data class SearchHit(
     val name: String,
     val subtitle: String,
     val status: String,
-    val nameAr: String? = null
+    val nameAr: String? = null,
+    /**
+     * The catalogue product's product_id on the new api. This is the identity now: a recent or a saved
+     * row opens by it. [entityId] stays as the old numeric key, which is what a row saved before the
+     * cutover still carries; such a row goes through resolve_legacy once when it is opened, and a row
+     * that does not resolve is dropped from the list rather than shown blank.
+     */
+    val productId: String? = null
 ) {
-    val id: String get() = "${entityType.raw}-$entityId"
+    val id: String get() = "${entityType.raw}-${productId ?: entityId}"
 }
 
 data class MarketItem(
