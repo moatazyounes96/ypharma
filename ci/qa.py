@@ -8379,6 +8379,115 @@ def suite_v3keys():
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
 
+def suite_v3leaflet():
+    """The three leaflet states on the running app, and the one thing that must never happen: the
+    reason the catalogue records is for us, not for the screen.
+
+    Betaxolol (an oral tablet carrying a glaucoma eye-drop leaflet) and Ulcfree (a leaflet merging two
+    medicines) are marked not_usable. The page must say the leaflet is not available for this medicine
+    and show no leaflet section at all - and it must not quietly read the bundle file, which holds the
+    same wrong text. A normal product is opened straight after, so a page that shows nothing anywhere
+    cannot pass this leg. Frames: the suppressed page and an available leaflet. Text to v3leaflet.txt.
+    """
+    rec = []
+    HEADER = r'Drug details|تفاصيل الدواء'
+    NOT_USABLE = r'not available for this medicine'
+    NOT_USABLE_AR = r'النشرة غير متاحة لهذا المستحضر'
+    # Leaflet-only section titles: if one of these is on the page, a leaflet was rendered.
+    LEAF_TITLES = ['dosage and administration', 'contraindications', 'pharmacology',
+                   'الجرعة وطريقة الاستعمال', 'موانع الاستعمال']
+
+    def keep(tag, ns):
+        t = ' | '.join(texts(ns))
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+
+    def scroll_for(pat, tag, swipes=10):
+        """Scroll until [pat] shows up; return every text seen on the way."""
+        seen = []
+        for i in range(swipes):
+            ns = step('%s_%d' % (tag, i))
+            t = keep('%s_%d' % (tag, i), ns)
+            seen.append(t)
+            if re.search(pat, t):
+                return True, ' | '.join(seen)
+            swipe_up(0.45); time.sleep(1)
+        return False, ' | '.join(seen)
+
+    def open_product(q, tag):
+        _ensure_home()
+        _b140_search(q, tag + '_search', {})
+        return _b140_open_row(q, tag + '_open', HEADER, {}) or _open_first_result(tag + '_first')
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3l_launch_failed'); save_logcat('v3l_launch_failed')
+        _v('v3l_launch', False, 'the app never reached a known screen')
+        with open(OUT + '/v3leaflet.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+    keep('home', step('v3l_home'))
+
+    # 1. the suppressed leaflet, English
+    if not open_product('Betaxolol', 'v3l_bx'):
+        _v('v3l_suppressed_opened', False, 'Betaxolol did not open')
+    else:
+        _v('v3l_suppressed_opened', True)
+        time.sleep(2)
+        hit, all_text = scroll_for(NOT_USABLE, 'v3l_bx_page')
+        shot('v3l_not_usable')
+        _v('v3l_not_usable_sentence', hit,
+           'the page says the leaflet is not available for this medicine' if hit else 'no such sentence anywhere on the page')
+        low = all_text.lower()
+        _v('v3l_suppressed_no_leaflet', not any(k in low for k in LEAF_TITLES),
+           'no leaflet section was rendered for a suppressed leaflet' if not any(k in low for k in LEAF_TITLES)
+           else 'a leaflet section rendered anyway')
+        # The reason the catalogue stores is internal. Words from it must not reach the screen.
+        leak = [w for w in ('ophthalmic', 'glaucoma', 'eye drop', 'diclofenac', 'suppositor') if w in low]
+        _v('v3l_reason_not_shown', not leak,
+           'no internal reason text on the page' if not leak else 'internal reason words on screen: %s' % ', '.join(leak))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    # 2. a normal product in the same run: the sentence must not be a blanket state
+    if not open_product('Torvast', 'v3l_tv'):
+        _v('v3l_available_opened', False, 'Torvast did not open')
+    else:
+        _v('v3l_available_opened', True)
+        time.sleep(2)
+        hit2, txt2 = scroll_for(r'(?i)dosage and administration|contraindications|pharmacology', 'v3l_tv_page')
+        shot('v3l_available')
+        _v('v3l_available_leaflet', hit2,
+           'a leaflet section renders for an available leaflet' if hit2 else 'no leaflet section for an available leaflet')
+        _v('v3l_available_no_sentence', NOT_USABLE not in txt2.lower(),
+           'the not-available sentence stayed off an available leaflet')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    # 3. the Arabic sentence, because most of his use is Arabic
+    try:
+        _set_language_arabic()
+        if open_product('Betaxolol', 'v3l_bx_ar'):
+            time.sleep(2)
+            hit3, _ = scroll_for(NOT_USABLE_AR, 'v3l_bx_ar_page')
+            shot('v3l_not_usable_ar')
+            _v('v3l_not_usable_sentence_ar', hit3,
+               'the Arabic sentence is on the page' if hit3 else 'the Arabic sentence is missing')
+        else:
+            _v('v3l_not_usable_sentence_ar', False, 'Betaxolol did not open in Arabic mode')
+        _set_language_english()
+    except Exception as e:
+        rec.append('arabic leg failed: %r' % (e,))
+        _v('v3l_not_usable_sentence_ar', False, 'the Arabic leg raised %r' % (e,))
+
+    save_logcat('v3l_end')
+    with open(OUT + '/v3leaflet.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 def _update_main():
     if SUITE in ('update',):
         guard(suite_update, 'update')
@@ -8388,6 +8497,8 @@ def _update_main():
         guard(suite_v3path, 'v3path')
     if SUITE in ('v3keys',):
         guard(suite_v3keys, 'v3keys')
+    if SUITE in ('v3leaflet',):
+        guard(suite_v3leaflet, 'v3leaflet')
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
