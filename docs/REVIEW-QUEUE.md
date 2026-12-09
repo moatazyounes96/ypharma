@@ -1,0 +1,80 @@
+---
+id: review-queue
+type: workqueue
+---
+# The review, as a queue
+
+One row per finding from the independent review (45). A finding is closed only when a frame or a
+log line shows it, not when the code changed. `proof` names what shows it: a run id and frame, a
+log line, or a query result.
+
+Order is by what a user meets first: crashes and wrong data before cosmetic, and the dose,
+interaction and leaflet paths before settings and account screens. Main set that order at 20:14.
+
+| id | severity | finding | state | commit | proof |
+|---|---|---|---|---|---|
+| B-01 | Blocker | Root `MaterialTheme` omits `colorScheme`, breaking dark mode across all Material3 widgets | fixed, proof owed | ef890c0-ish |  |
+| B-02 | Blocker | `DoseScreen` accepts Arabic-Indic digits from Android keyboards and fails numeric parsing | fixed, proof owed | 8b7a6d3 |  |
+| B-03 | Blocker | `SearchIdxRow.id` collides at `rowNo == 0L` for v3 catalog products, crashing `LazyColumn` | fixed, proof owed | 8b7a6d3 |  |
+| B-04 | Blocker | `DetailScreen` keys state on `rowNo` instead of `productId ?: rowNo`, mixing products and hitting `rowNo = 0` endpoints | fixed, proof owed | 8b7a6d3 |  |
+| B-05 | Blocker | `RemindersRepository.generateWindowForPlan` enters an infinite loop / OOM on `intervalHours <= 0` | fixed, proof owed | 8b7a6d3 |  |
+| B-06 | Blocker | `CloudCatalogRepository` and `NameIndex` reject/mismatch 3 of the 7 departments (`supplements`, `herbal`, `devices`) | fixed, proof owed | 8b7a6d3 |  |
+| B-07 | Blocker | `MainActivity.handlePushIntent` ignores `"route" == "reminders"` from notifications and widget | fixed, proof owed | 5d8b4d7 |  |
+| B-08 | Blocker | `AddEditPlanScreen` dose times (`FIXED_TIMES`) and weekday selection (`SPECIFIC_WEEKDAYS`) are non-editable static UI | open |  |  |
+| H-01 | High | Alternatives sheet navigation hardcodes `"detail/drugs/$rn"`, breaking cosmetic and other-department items | open |  |  |
+| H-02 | High | Unencoded route parameters in `MainActivity.kt` and broken `DR<code>` navigation from Community/Profile | open |  |  |
+| H-03 | High | `AuthStore.refreshSession()` races on rotating refresh tokens, and `verifyOtp`/`loginWithRefresh` drop `phone` | open |  |  |
+| H-04 | High | `LoginScreen` cancels signup avatar upload on navigation and skips avatar upload after OTP verification | open |  |  |
+| H-05 | High | `DoseScreen` retains `liverRisk` across medicine switches and hardcodes `"drugs"` for leaflet lookup | open |  |  |
+| H-06 | High | `SearchScreen` keeps stale results when query is cleared and puts trade name inside active-ingredient pill | open |  |  |
+| H-07 | High | `CommunityScreen` / `ProfileScreen` cache ignores language & user, `editPost` leaves `version` stale, and delete error dialogs self-dismiss | open |  |  |
+| H-08 | High | `PlansListScreen` deletes/pauses active plans without cancelling `AlarmManager` alarms or confirming deletion | open |  |  |
+| H-09 | High | `EncryptedBackupManager` copies/overwrites a live Room WAL database on the main thread | open |  |  |
+| H-10 | High | `ReminderSettingsScreen` snooze/meal settings are ephemeral state, and `BatteryOptimizationGuideScreen` never refreshes on resume | open |  |  |
+| H-11 | High | `AlarmScheduler.scheduleSnoozeAlarm` lacks `SecurityException` catch on Android 12+ | open |  |  |
+| H-12 | High | `DetailScreen` left-aligns Arabic titles (`TextAlign.End`), renders low-contrast header badges, and shows blank Arabic badge on unmapped categories | open |  |  |
+| H-13 | High | Backend SQL schema/RLS defects: `new_catalog_views.sql`, `home-slides.sql`, and `anti_scraping_policies_v2.sql` | open |  |  |
+| H-14 | High | `CommunityScreen` drug filter drops `drugId` by calling `feed2("drug")` instead of `feed("drug", drugId)` | open |  |  |
+| M-01 | Medium | Home-screen widget hardcodes Arabic strings even when app/device is in English | open |  |  |
+| M-02 | Medium | `RedesignedComponents` shows raw `category.uppercase()` in English and low-contrast dark-mode badges | open |  |  |
+| M-03 | Medium | Arabic-Indic digits accepted then fail in `OtpCodeScreen`, `Countries`, `AddEditPlanScreen`; wrong RTL back arrow in OTP | open |  |  |
+| M-04 | Medium | `SettingsScreen` dead `"Online status"` switch, unmirrored RTL `>` chevrons, 360dp BgStyle crowding, and Mint contrast | open |  |  |
+| M-05 | Medium | `DmScreens` unimplemented `"groups"` filter & `+` button, silent send failure, hardcoded `"Today"`, and header truncation | open |  |  |
+| M-06 | Medium | `LoginScreen` dead `"Remember me"` checkbox and 360dp avatar-grid horizontal clipping | open |  |  |
+| M-07 | Medium | `DoseScreen` volume unit & range formatting and dangling ` · ` source separator; `InteractionsScreen` mixed RTL ingredient text | open |  |  |
+| M-08 | Medium | `ClinicalReference` hardcodes English error strings surfaced directly in Arabic UI | open |  |  |
+| M-09 | Medium | Sub-48dp touch targets and missing accessibility semantics across screens and components | open |  |  |
+| M-10 | Medium | Screens and components using static light `YpColor.*` tokens instead of `LocalAppTheme.current` | open |  |  |
+| M-11 | Medium | Schema/RPC drift between `db/talk/` SQL scripts and Android `CommunityApi` / `PostCreateScreen` | open |  |  |
+| M-12 | Medium | Unmanaged `Thread` / `CoroutineScope` spawns and missing `goAsync()` in `NextDoseWidgetProvider` | open |  |  |
+| M-13 | Medium | `UserIdentityRow` can push verified badge off-screen when names are long | open |  |  |
+| M-14 | Medium | Clinical tools (`DoseScreen`, `InteractionsScreen`, `PostCreateScreen`, `AlternativesScreen`) query legacy shards only, missing v3-only / `biological` products | open |  |  |
+| M-15 | Medium | PDF adherence report runs on main thread & hardcodes English; minor Arabic typo in `DetailScreen` | open |  |  |
+| L-01 | Low | `HomeScreen` fetches category counts on every mount even though `categories` is unused | open |  |  |
+| L-02 | Low | `AntiScrapingGuard` sends hardcoded stale version `"ypharma-android-0.1.49"` | open |  |  |
+| L-03 | Low | Unencoded query parameters in `ClinicalReference` and `YpCatalog` | open |  |  |
+| L-04 | Low | Cloudflare `prices.js` runs live 5-shop fetches even on fresh cache hits; `cookieOf` misses valueless cookies | open |  |  |
+| L-05 | Low | Silent exception swallowing in `DeviceCache`, `NextDoseWidgetProvider`, and `HomeScreen` | open |  |  |
+| L-06 | Low | `MainActivity` `Scaffold` uses light `YpColor.Bg` and fires an unmanaged FCM token coroutine | open |  |  |
+| L-07 | Low | `db/interaction/` & `db/` lack base DDL matching current `product_interactions_for` and clinical `dose_*_public` views | open |  |  |
+| L-08 | Low | Duplicate legacy color definitions (`Ui.kt` `YpColors` alongside `Tokens.kt` `YpColor` and `AppThemeEngine`) | open |  |  |
+
+## Ordered work queue
+
+1. The frames from the runs in the emulator (chip row, badges, titles, leaflet sentence).
+2. Dose, interaction and leaflet findings.
+3. Crashes and wrong data.
+4. Cosmetic, then settings and account screens.
+
+## Ordered outside the review
+
+- ingredient_ids: fix the whole chain and prove a reminder check answers instead of Unavailable.
+- AppSettings.arabicIndicNumerals must actually apply in DoseScreen and Reminders.
+- Delete the [SAMPLE] block in docs/home-slides/home-slides.sql.
+- Restore must close and reset Room before writing over reminders.db (H-09).
+
+## Not ours to change
+
+- Arabic register (colloquial versus MSA): main is putting it to the user. Screens named: SettingsScreen, DoseScreen, I18n.kt, values-ar/strings.xml, the quota message in DetailScreen, DetailScreen.kt:1328.
+- ENFORCE_DAILY_LIMIT stays false with its server override.
+- The slider variant stays as shipped until the user picks.
