@@ -377,6 +377,20 @@ object YpCatalog {
         )
     }
 
+    /**
+     * Just the two trade names for a product, for the places that only need a label (a recent whose
+     * Arabic name was never stored, a community post naming its drug). One drug_page call, no leaflet
+     * and no company read, so it is cheap enough to run for a card.
+     */
+    suspend fun nameOf(productId: String): Pair<String?, String?>? = withContext(Dispatchers.IO) {
+        try {
+            val page = YpApi.rpcObjectOrNull("drug_page", JSONObject().put("p_product_id", productId))
+                ?: return@withContext null
+            val prod = page.optJSONObject("product") ?: return@withContext null
+            prod.text("trade_name_en") to prod.text("trade_name_ar")
+        } catch (e: Exception) { null }
+    }
+
     // ---- legacy ---------------------------------------------------------------------------------
 
     /**

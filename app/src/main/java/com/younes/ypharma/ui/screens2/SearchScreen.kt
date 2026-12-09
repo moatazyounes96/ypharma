@@ -416,8 +416,14 @@ fun SearchScreen(
                                     if (isArabicView && !recents.isNullOrEmpty()) {
                                         LaunchedEffect(recents.map { it.id }) {
                                             recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
-                                                val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
-                                                val n = (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                                                // A recent pushed since the cutover carries its product_id, so the name comes from the
+                                                // new api; an older entry only has the numeric id and keeps the old read.
+                                                val n = if (h.productId != null) {
+                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                                                } else {
+                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                                                    (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                                                }
                                                 if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
                                             }
                                         }

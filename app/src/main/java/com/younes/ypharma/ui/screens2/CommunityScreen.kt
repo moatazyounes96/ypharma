@@ -625,9 +625,18 @@ fun CommunityPostCard(
                     var tries = 0
                     while (value == null && tries < 5) {
                         DrugNameCache[key]?.let { value = it; return@withLock }
-                        val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail("drugs", row, null) } catch (_: Exception) { null }
-                        val d = (res as? com.younes.ypharma.data.Resource.Success)?.data
-                        val n = (if (arabic) d?.tradeNameAr?.takeIf { it.isNotBlank() } else null) ?: d?.tradeNameEn
+                        // The post names its drug with the old DR code, which is the row number. That is
+                        // resolved to a product_id and the name comes from the new api; the old host is
+                        // only asked when the code no longer resolves.
+                        val pid = com.younes.ypharma.data.v3.YpCatalog.resolveLegacy("drugs", row)
+                        val names = if (pid != null) {
+                            try { com.younes.ypharma.data.v3.YpCatalog.nameOf(pid) } catch (_: Exception) { null }
+                        } else {
+                            val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail("drugs", row, null) } catch (_: Exception) { null }
+                            val d = (res as? com.younes.ypharma.data.Resource.Success)?.data
+                            d?.tradeNameEn to d?.tradeNameAr
+                        }
+                        val n = (if (arabic) names?.second?.takeIf { it.isNotBlank() } else null) ?: names?.first
                         if (!n.isNullOrBlank()) { DrugNameCache[key] = n; value = n }
                         else { tries++; kotlinx.coroutines.delay(450) }
                     }
