@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -31,6 +33,7 @@ object AuthStore {
     }
 
     private val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private val refreshMutex = Mutex()
 
     var backend: Backend = object : Backend {
         override fun post(path: String, json: JSONObject, bearer: String?): Pair<Int, JSONObject> {
@@ -96,6 +99,23 @@ object AuthStore {
         val ar = prefs.getString("name_ar", "").orEmpty(); val en = prefs.getString("name_en", "").orEmpty()
         return (if (arabic) ar.ifBlank { en } else en.ifBlank { ar }).ifBlank { null }
     }
+    private fun persistUserSession(
+        email: String,
+        body: JSONObject,
+        fallbackRole: String? = null,
+        extra: Map<String, String> = emptyMap()
+    ) {
+        val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
+        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() } ?: fallbackRole
+        saveSession(email, body, role)
+        val nameAr = um?.optString("name_ar")?.takeIf { it.isNotBlank() } ?: extra["name_ar"]
+        val nameEn = um?.optString("name_en")?.takeIf { it.isNotBlank() } ?: extra["name_en"]
+        if (nameAr != null || nameEn != null || extra.containsKey("name_ar") || extra.containsKey("name_en")) {
+            saveNames(nameAr, nameEn)
+        }
+        savePhone(um?.optString("phone")?.takeIf { it.isNotBlank() } ?: extra["phone"])
+    }
+
     private fun saveSession(email: String, body: JSONObject, role: String?) {
         if (!ready()) return
         tokens.putString("access", body.optString("access_token"))
@@ -149,7 +169,7 @@ object AuthStore {
                     // Existing confirmed address: Supabase answers 200 with an empty identities list.
                     val ids = body.optJSONArray("identities") ?: body.optJSONObject("user")?.optJSONArray("identities")
                     if (ids != null && ids.length() == 0) return@withContext Result.EXISTS
-                    if (body.optString("access_token").isNotEmpty()) { saveSession(email, body, role); saveNames(extra["name_ar"], extra["name_en"]); Result.OK }
+                    if (body.optString("access_token").isNotEmpty()) { persistUserSession(email, body, role, extra); Result.OK }
                     else Result.CONFIRM_EMAIL
                 } else mapError(code, body)
             }
@@ -164,10 +184,7 @@ object AuthStore {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password))
                 if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
-                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                    saveSession(email, body, role)
-                    val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-                    saveNames(um?.optString("name_ar"), um?.optString("name_en")); savePhone(um?.optString("phone")); Result.OK
+                    persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -181,8 +198,7 @@ object AuthStore {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh))
                 if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
-                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                    saveSession(email, body, role); Result.OK
+                    persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -190,10 +206,15 @@ object AuthStore {
 
     /** Silent refresh of an expired access token using the stored refresh token. */
     suspend fun refreshSession(): Boolean {
-        val r = refreshToken ?: return false
-        val email = if (ready()) prefs.getString("email", null) else null
-        if (email == null || r.isBlank()) return false
-        return loginWithRefresh(email, r) == Result.OK
+        val tokenAtEntry = accessToken
+        return refreshMutex.withLock {
+            val currentToken = accessToken
+            if (currentToken != null && currentToken != tokenAtEntry) return@withLock true
+            val r = refreshToken ?: return@withLock false
+            val email = if (ready()) prefs.getString("email", null) else null
+            if (email == null || r.isBlank()) return@withLock false
+            loginWithRefresh(email, r) == Result.OK
+        }
     }
 
     /**
@@ -213,10 +234,7 @@ object AuthStore {
                     if (type == "recovery") {
                         startRecovery(body.optString("access_token"), body.optString("refresh_token"))
                     } else {
-                        val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-                        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                        saveSession(email, body, role)
-                        saveNames(um?.optString("name_ar"), um?.optString("name_en"))
+                        persistUserSession(email, body)
                     }
                     Result.OK
                 } else if (status in 200..299) Result.VALIDATION else mapError(status, body)
