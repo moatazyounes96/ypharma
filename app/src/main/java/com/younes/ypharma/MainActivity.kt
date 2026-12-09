@@ -69,7 +69,8 @@ class MainActivity : ComponentActivity() {
         // RESUMED only: no background heartbeat, service or worker.
         presenceJob = lifecycleScope.launch {
             while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-                if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+                // The Settings switch decides whether this device announces presence at all.
+                if (com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.AppSettings.onlineStatus) {
                     try { com.younes.ypharma.data.CommunityApi.dmHeartbeat() }
                     catch (e: kotlinx.coroutines.CancellationException) { throw e }
                     catch (_: Exception) { }

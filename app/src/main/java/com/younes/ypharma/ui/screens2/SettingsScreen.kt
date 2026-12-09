@@ -121,7 +121,8 @@ fun SettingsScreen(
         notifLifecycle.lifecycle.addObserver(obs)
         onDispose { notifLifecycle.lifecycle.removeObserver(obs) }
     }
-    var onlineStatus by remember { mutableStateOf(true) }
+    // Persisted, and read by the presence heartbeat: this switch used to change nothing.
+    val onlineStatus = com.younes.ypharma.AppSettings.onlineStatus
 
     Scaffold(containerColor = Color.Transparent, 
         bottomBar = {
@@ -730,7 +731,7 @@ fun SettingsScreen(
                             )
                             Switch(
                                 checked = onlineStatus,
-                                onCheckedChange = { onlineStatus = it },
+                                onCheckedChange = { com.younes.ypharma.AppSettings.updateOnlineStatus(it) },
                                 colors = ypSwitchColors()
                             )
                         }
