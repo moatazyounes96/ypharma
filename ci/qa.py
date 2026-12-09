@@ -8221,6 +8221,164 @@ def suite_torvast():
     log('  SUMMARY torvast done')
 
 
+def suite_v3keys():
+    """The stored keys, reopened. A recents entry and a saved entry are written on the device and read
+    back on a later launch, so a compile cannot prove them and a fresh install never exercises them.
+    This leg opens a product by product_id, reads the product_id the app actually stored, then reopens
+    that same entry from Home and from Saved drugs and checks the page that comes up is the same
+    medicine. The app logs one line per open ("YpIdentity ... by product_id=...") and the verdict here
+    is that line carrying the same id the preferences hold, not a guess from the screen text.
+    Frames: the result list, the detail page, a near-match suggestion row, the home recents row, the
+    reopened detail, the saved list, and the saved item reopened. Everything it saw goes to v3keys.txt.
+    """
+    import html as _html
+    rec = []
+    HEADER = r'Drug details|\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u062f\u0648\u0627\u0621'
+    HEADER_RE = r'Drug details|تفاصيل الدواء'
+
+    def keep(tag, ns):
+        t = ' | '.join(texts(ns))
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+
+    def prefs_block(name):
+        p = _saved_prefs()
+        m = re.search(r'name="%s"[^>]*>(.*?)</string>' % name, p, re.S)
+        return _html.unescape(m.group(1)) if m else ''
+
+    def stored_ids(block):
+        return re.findall(r'"p":"([0-9a-fA-F-]{36})"', block)
+
+    def identity_log():
+        return adb('logcat', '-d', '-s', 'YpIdentity:I')
+
+    def opened_ids():
+        return re.findall(r'by product_id=([0-9a-fA-F-]{36})', identity_log())
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3k_launch_failed'); keep('launch_failed', dump()); save_logcat('v3k_launch_failed')
+        _v('v3k_launch', False, 'the app never reached a known screen')
+        with open(OUT + '/v3keys.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    if not tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+    keep('home', step('v3k_home'))
+
+    # 1. a search answered by the new api, opened by product_id
+    _b140_search('Torvast', 'v3k_search', {})
+    keep('search', dump())
+    shot('v3k_search')
+    if not (_b140_open_row('Torvast', 'v3k_open', HEADER_RE, {}) or _open_first_result('v3k_first')):
+        _v('v3k_detail_opened', False, 'no detail page opened from the result list')
+        with open(OUT + '/v3keys.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    _v('v3k_detail_opened', True)
+    time.sleep(2)
+    top = keep('detail_top', step('v3k_detail_top'))
+    shot('v3k_detail_top')
+    low = top.lower()
+    _v('v3k_detail_name', 'torvast' in low, 'trade name on the page' if 'torvast' in low else 'trade name missing')
+    _v('v3k_detail_strength', bool(re.search(r'10\s*mg', top)), 'the strength the new api reports')
+
+    # 2. the product_id the app actually opened, and the one it wrote to the device
+    first_ids = opened_ids()
+    rec.append('identity log after opening:\n' + identity_log()[:2000])
+    _v('v3k_open_by_product_id', bool(first_ids),
+       'the open logged a product_id (%s)' % (first_ids[-1] if first_ids else 'none'))
+    recents = prefs_block('yp_recents')
+    rec.append('yp_recents=%r' % recents[:600])
+    rec_ids = stored_ids(recents)
+    _v('v3k_recent_stored_product_id', bool(rec_ids),
+       'yp_recents holds product_id %s' % (rec_ids[0] if rec_ids else 'none'))
+    if first_ids and rec_ids:
+        _v('v3k_recent_key_matches', first_ids[-1] == rec_ids[0],
+           'opened %s, stored %s' % (first_ids[-1], rec_ids[0]))
+
+    # 3. the near-match suggestion row: a misspelling must offer the name and label its department.
+    # This is a frame for the eye as much as a verdict: the label comes from the index row's own
+    # department code, so a blank label here means the index row carried no code.
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home()
+    if tap(r'What are you looking for|\u0639\u0646 \u0645\u0627\u0630\u0627 \u062a\u0628\u062d\u062b', wait=2):
+        adb('shell', 'input', 'text', 'Torvst'); time.sleep(4)
+        ns = step('v3k_near_match')
+        nt = keep('near_match', ns)
+        shot('v3k_near_match')
+        _v('v3k_near_match_row', 'torvast' in nt.lower(),
+           'the suggestion list offers Torvast for Torvst' if 'torvast' in nt.lower() else 'no near match offered')
+        _v('v3k_near_match_label', bool(re.search(r'Human Medicines|أدوية بشرية', nt)),
+           'the row carries its department label' if re.search(r'Human Medicines|أدوية بشرية', nt) else 'no department label on the row')
+    else:
+        _v('v3k_near_match_row', False, 'the search field could not be focused')
+
+    # 4. Home, then reopen the same entry from the recents row
+    _ensure_home(); _home_top(); time.sleep(1)
+    ns = step('v3k_home_recent')
+    ht = keep('home_recent', ns)
+    shot('v3k_home_recent')
+    _v('v3k_home_recent_row', 'torvast' in ht.lower(),
+       'the recents row names the product' if 'torvast' in ht.lower() else 'no recents row')
+    if not tap(r'(?i)^Torvast$', wait=5):
+        _v('v3k_recent_reopens', False, 'the recents row did not open')
+    else:
+        time.sleep(3)
+        rt = keep('recent_detail', step('v3k_recent_detail'))
+        shot('v3k_recent_detail')
+        _v('v3k_recent_reopens', bool(re.search(HEADER_RE, rt)), 'the stored recents key opened the detail page')
+        _v('v3k_recent_same_product', 'torvast' in rt.lower() and bool(re.search(r'10\s*mg', rt)),
+           'the reopened page is the same medicine at the same strength')
+        later = opened_ids()
+        rec.append('identity log after reopening the recent:\n' + identity_log()[:2000])
+        _v('v3k_recent_open_by_stored_id', bool(later) and later[-1] == (rec_ids[0] if rec_ids else ''),
+           'the reopen used the stored product_id %s' % (later[-1] if later else 'none'))
+
+    # 5. save it, and reopen it from Saved drugs
+    scroll_to_top(5); time.sleep(1)
+    saved_ok = tap(r'Save drug|حفظ الدواء', wait=3)
+    _v('v3k_save_button', saved_ok, 'bookmark control found at the top of the page')
+    time.sleep(1)
+    saved = prefs_block('yp_saved')
+    rec.append('yp_saved=%r' % saved[:600])
+    save_ids = stored_ids(saved)
+    _v('v3k_saved_stored_product_id', bool(save_ids),
+       'yp_saved holds product_id %s' % (save_ids[0] if save_ids else 'none'))
+    if save_ids and rec_ids:
+        _v('v3k_saved_key_matches', save_ids[0] == rec_ids[0],
+           'saved %s, recents %s' % (save_ids[0], rec_ids[0]))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _ensure_home(); _home_top(); time.sleep(1)
+    if not tap(r'^(Saved drugs|الأدوية المحفوظة)$', wait=4):
+        _v('v3k_saved_list', False, 'the saved list control was not found on Home')
+    else:
+        st = keep('saved_list', step('v3k_saved_list'))
+        shot('v3k_saved_list')
+        _v('v3k_saved_list', 'torvast' in st.lower(),
+           'the saved list names the product' if 'torvast' in st.lower() else 'the saved list is empty or does not name it')
+        if tap(r'(?i)^Torvast$', wait=5):
+            time.sleep(3)
+            dt = keep('saved_detail', step('v3k_saved_detail'))
+            shot('v3k_saved_detail')
+            _v('v3k_saved_reopens', bool(re.search(HEADER_RE, dt)), 'the saved key opened the detail page')
+            _v('v3k_saved_same_product', 'torvast' in dt.lower() and bool(re.search(r'10\s*mg', dt)),
+               'the saved item reopened as the same medicine')
+            final = opened_ids()
+            rec.append('identity log after opening the saved item:\n' + identity_log()[:2000])
+            _v('v3k_saved_open_by_stored_id', bool(final) and final[-1] == (save_ids[0] if save_ids else ''),
+               'the saved item opened by product_id %s' % (final[-1] if final else 'none'))
+        else:
+            _v('v3k_saved_reopens', False, 'the saved row did not open')
+
+    save_logcat('v3k_end')
+    with open(OUT + '/v3keys.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 def _update_main():
     if SUITE in ('update',):
         guard(suite_update, 'update')
@@ -8228,6 +8386,8 @@ def _update_main():
         guard(suite_torvast, 'torvast')
     if SUITE in ('v3path',):
         guard(suite_v3path, 'v3path')
+    if SUITE in ('v3keys',):
+        guard(suite_v3keys, 'v3keys')
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
