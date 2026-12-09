@@ -59,7 +59,18 @@ object YpColor {
 
     val Text: Color get() = if (AppThemeState.isDark) Color(0xFFF5F5F5) else Color(0xFF0F2038)          // Ink 900
     val TextBody: Color get() = if (AppThemeState.isDark) Color(0xFFD4D4D4) else Color(0xFF4A5573)      // Body
-    val TextMuted: Color get() = if (AppThemeState.isDark) Color(0xFFB8B8B8) else Color(0xFF5A647E)     // Muted
+    /**
+     * Muted text. It used to answer only to dark mode, which is why standard light and glass light
+     * painted every muted line the same grey and the glass style looked like it did nothing: 177 call
+     * sites across 29 files read this token, so the style has to be answered here rather than 177 times.
+     * Standard light is unchanged to the byte; only glass light moves, to the value that clears 4.5:1
+     * against the frosted card's real composite (5.72:1 at its darkest point, #D7EDE5).
+     */
+    val TextMuted: Color get() = when {
+        AppThemeState.isDark -> Color(0xFFB8B8B8)
+        AppThemeState.style == ThemeStyle.GLASS -> Color(0xFF4A5A72)
+        else -> Color(0xFF5A647E)
+    }
     val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF8C8C8C) else Color(0xFFB4BBD0)  // Disabled
     val TextOnNavyMuted = Color(0xFF9FB0C8)
 
