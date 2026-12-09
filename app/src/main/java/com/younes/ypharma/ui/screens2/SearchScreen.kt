@@ -428,12 +428,21 @@ fun SearchScreen(
                         // Per-category recents (owner, msg 60902505): a category opened with an empty search
                         // leads with the drugs he opened in THAT category, newest first. Device-local only;
                         // everything else keeps catalog order, so a first-run list is the plain default list.
-                        val recentOrder = com.younes.ypharma.Recents.recents
+                        val recentByPid = HashMap<String, Int>()
+                        val recentByRow = HashMap<Long, Int>()
+                        com.younes.ypharma.Recents.recents
                             .filter { it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
                             .filter { hit -> selectedCategory != null && hit.subtitle.equals(selectedCategory, true) }
-                            .mapIndexed { i, hit -> hit.entityId to i }.toMap()
-                        val hits = if (recentOrder.isNotEmpty())
-                            state.data.sortedBy { recentOrder[it.rowNo] ?: Int.MAX_VALUE }
+                            .forEachIndexed { i, hit ->
+                                hit.productId?.takeIf { it.isNotBlank() }?.let { recentByPid.putIfAbsent(it, i) }
+                                if (hit.entityId > 0L) recentByRow.putIfAbsent(hit.entityId, i)
+                            }
+                        val hits = if (recentByPid.isNotEmpty() || recentByRow.isNotEmpty())
+                            state.data.sortedBy { row ->
+                                row.productId?.let { recentByPid[it] }
+                                    ?: row.rowNo.takeIf { it > 0L }?.let { recentByRow[it] }
+                                    ?: Int.MAX_VALUE
+                            }
                         else state.data
                         if (hits.isEmpty()) {
                             // Online-only catalog: there is no on-device database any more, so an

@@ -33,7 +33,7 @@ data class SearchIdxRow(
     // Tracks which physical database cluster holds this particular item's full package record
     val sourceDb: String = "primary"
 ) {
-    val id: String get() = "$sourceDb-$category-$rowNo"
+    val id: String get() = "$sourceDb-$category-${if (rowNo > 0L) rowNo.toString() else productId?.takeIf { it.isNotBlank() } ?: tradeNameEn}"
 
     /**
      * True when this row came from the spelling-tolerant tier of the local index rather than a
