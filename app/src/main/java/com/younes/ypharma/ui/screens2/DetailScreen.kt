@@ -684,7 +684,10 @@ fun DetailScreen(
                                 alts?.let { a ->
                                     when {
                                         a.isNotEmpty() -> if (ar) "${a.size} بديل" else "${a.size} found"
-                                        altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} same ingredient"
+                                        // "8 same ingredient" does not fit a quarter-width tile and truncated mid-word on the
+                                // emulator frame ("8 same ingredi..."). "8 matches" says the same thing in
+                                // the width the tile has; the sheet below spells out the ingredient.
+                                altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} matches"
                                         isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) ->
                                             if (ar) "لا توجد بدائل" else "No alternatives"
                                         // The catalog keeps no alternative data outside drugs and cosmetics (the RPC

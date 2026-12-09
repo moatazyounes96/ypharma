@@ -243,8 +243,7 @@ object NameIndex {
                     android.util.Log.i(
                         "YpNames",
                         "index refresh from $how: ${entries.size} entries, ${System.currentTimeMillis() - t0} ms, " +
-                            "file ${f.length()} bytes on disk" +
-                            if (degradedNames) " (no department column yet)" else ""
+                            "file ${f.length()} bytes on disk"
                     )
                 } catch (_: Exception) {
                     // Preserve a previously loaded stale cache; the next ensure retries after 15 minutes.
@@ -313,11 +312,8 @@ object NameIndex {
     }
 
     /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
-    @Volatile private var degradedNames = false
-
     private suspend fun newApiNames(): List<Entry>? = try {
         val r = com.younes.ypharma.data.v3.YpCatalog.allNames()
-        degradedNames = com.younes.ypharma.data.v3.YpCatalog.lastNameWalkDegraded
         r.ifEmpty { null }
     } catch (_: Exception) {
         null

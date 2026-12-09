@@ -35,7 +35,6 @@ object YpCatalog {
     val APP_DEPTS: List<String> = com.younes.ypharma.CategoryLabels.DEPARTMENTS
 
     private const val NAME_INDEX_COLS = "product_id,trade_name_en,trade_name_ar,ingredient_names,department_code"
-    private const val NAME_INDEX_COLS_PLAIN = "product_id,trade_name_en,trade_name_ar,ingredient_names"
 
     private val STRENGTH = Regex("""^[\d.,]+\s*(mg|mcg|µg|ug|g|ml|iu|%|units?)$""", RegexOption.IGNORE_CASE)
 
@@ -435,26 +434,19 @@ object YpCatalog {
      * 1,000 rows at a time. Each row carries the department code, the same vocabulary api.search uses,
      * so a suggestion row labels itself without a second call.
      */
-    /** True when the last name walk had to drop the department column because the view lacks it. */
-    @Volatile var lastNameWalkDegraded = false
-        private set
-
     suspend fun allNames(pageSize: Int = 1000): List<com.younes.ypharma.data.NameIndex.Entry> =
         withContext(Dispatchers.IO) {
             val out = ArrayList<com.younes.ypharma.data.NameIndex.Entry>(90000)
-            var cols = NAME_INDEX_COLS
-            var degraded = false
-            lastNameWalkDegraded = false
             var last = ""
             while (true) {
-                val path = "name_index?select=$cols" +
+                val path = "name_index?select=$NAME_INDEX_COLS" +
                     "&order=product_id.asc&limit=$pageSize" +
                     if (last.isEmpty()) "" else "&product_id=gt.$last"
+                // No fallback column list. The view carries department_code now (api.name_index row one
+                // answered with it on 2026-12-09 18:23), and a retry without it would silently hand every
+                // suggestion row a blank department and the wrong label. An error here is an error: the
+                // caller keeps a previously loaded cache and retries later.
                 val arr = try { YpApi.get(path) } catch (e: Exception) {
-                    // A view without department_code yet answers the whole request with an error. Ask once
-                    // more without it rather than leaving the device with no index at all; the label comes
-                    // back on the next refresh after the column exists.
-                    if (out.isEmpty() && !degraded) { degraded = true; cols = NAME_INDEX_COLS_PLAIN; continue }
                     if (out.isEmpty()) throw e else break   // keep what arrived; the next refresh retries
                 }
                 for (i in 0 until arr.length()) {
@@ -472,14 +464,13 @@ object YpCatalog {
                             ingEn = o.text("ingredient_names"),
                             ingAr = null,
                             productId = pid,
-                            dept = if (degraded) null else o.text("department_code")?.lowercase()
+                            dept = o.text("department_code")?.lowercase()
                         )
                     )
                     last = pid
                 }
                 if (arr.length() < pageSize) break
             }
-            lastNameWalkDegraded = degraded
             out
         }
 

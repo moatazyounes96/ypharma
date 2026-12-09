@@ -8633,5 +8633,31 @@ def _update_main():
     if SUITE in ('v3dept',):
         guard(suite_v3dept, 'v3dept')
 
+def _fail_on_failed_verdicts():
+    """A run whose verdicts failed must fail the job.
+
+    Three times tonight a green run carried false verdicts (48355791118 reported six, 48354855154 four,
+    48354649549 three) and the green tick read as a pass to everyone who did not open verdicts.json. The
+    exit code is the only thing a run page shows at a glance, so it now follows the verdicts: any False
+    verdict exits 1. A SKIP stays a skip, because a data gap is not a broken screen, and the skips are
+    printed in full so the count is never invisible.
+    """
+    bad = sorted(k for k, v in FULL.items() if v is False)
+    skipped = sorted(k for k, v in FULL.items() if isinstance(v, str) and v.startswith('SKIP'))
+    if skipped:
+        print('!! %d verdict(s) SKIPped: %s' % (len(skipped), ', '.join(skipped)), flush=True)
+    if bad:
+        print('!! %d verdict(s) FAILED: %s' % (len(bad), ', '.join(bad)), flush=True)
+        import sys as _sys
+        _sys.stdout.flush(); _sys.stderr.flush()
+        # atexit handlers run last-in-first-out, so this one is registered BEFORE the suite dispatcher
+        # and therefore runs after it; os._exit is what actually sets the code.
+        os._exit(1)
+
+
+# Registered first on purpose: atexit is LIFO, so this runs after _update_main has produced the verdicts.
+import atexit as _atexit_verdicts
+_atexit_verdicts.register(_fail_on_failed_verdicts)
+
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
