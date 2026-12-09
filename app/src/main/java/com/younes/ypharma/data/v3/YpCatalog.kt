@@ -28,17 +28,20 @@ import org.json.JSONObject
 object YpCatalog {
     val APP_DEPTS = listOf("drugs", "cosmetics", "biocides", "biological")
 
-    private val STRENGTH = Regex("""^[\d.,]+\s*(mg|mcg|µg|ug|g|ml|iu|%|units?)\b""", RegexOption.IGNORE_CASE)
+    private val STRENGTH = Regex("""^[\d.,]+\s*(mg|mcg|µg|ug|g|ml|iu|%|units?)$""", RegexOption.IGNORE_CASE)
 
     /**
-     * True when a string is a strength and not a composition sentence. The schema agent's caveat:
-     * strength_display often holds a whole ingredient list for cosmetics and non-drug rows
-     * (Pantene's holds 17 lines of INCI), so it is used as a strength only when it looks like one.
+     * True only when the whole string is one plain strength ("500 mg", "0.5 mg/ml" is not: it carries
+     * a second unit). strength_display is a human-written label and is not trusted to be a strength:
+     * it holds whole INCI composition sentences for cosmetic rows and, on Torvast, four salt masses
+     * joined with " + ". A card that shows that reads as garbage, so anything that is not a single
+     * number and unit shows nothing at all (main, 2026-12-09 17:22).
      */
     fun looksLikeStrength(s: String?): Boolean {
         val t = s?.trim() ?: return false
-        if (t.isEmpty() || t.length > 40 || t.contains('\n')) return false
-        return STRENGTH.containsMatchIn(t)
+        if (t.isEmpty() || t.length > 24) return false
+        if (t.contains('\n') || t.contains('+')) return false
+        return STRENGTH.matches(t)
     }
 
     /** Department code the app's category maps to on the new schema. Null means "no category chosen". */
