@@ -42,7 +42,7 @@ fun BatteryOptimizationGuideScreen(
         )
     }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier

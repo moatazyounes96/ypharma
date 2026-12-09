@@ -328,7 +328,7 @@ fun CommunityScreen(
         )
     }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         bottomBar = {
             com.younes.ypharma.ui.components.YpBottomNav(
                 activeId = "community",

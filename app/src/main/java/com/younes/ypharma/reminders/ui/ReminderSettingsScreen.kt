@@ -109,7 +109,7 @@ fun ReminderSettingsScreen(
 
     // Backup
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier

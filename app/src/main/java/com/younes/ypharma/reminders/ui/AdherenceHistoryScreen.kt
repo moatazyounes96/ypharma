@@ -58,7 +58,7 @@ fun AdherenceHistoryScreen(
     val skippedDoses = dosesLast30Days.count { it.event.status == DoseStatus.SKIPPED }
     val adherencePercent = if (totalDoses > 0) (takenDoses.toDouble() / totalDoses.toDouble()) * 100.0 else 0.0
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier

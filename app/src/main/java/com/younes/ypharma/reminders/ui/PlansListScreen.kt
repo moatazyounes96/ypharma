@@ -38,7 +38,7 @@ fun PlansListScreen(
     val plans by repository.getAllPlans().collectAsState(initial = emptyList())
     var pendingDelete by remember { mutableStateOf<MedicationPlanWithDetails?>(null) }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier

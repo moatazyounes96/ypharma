@@ -133,7 +133,7 @@ fun AddEditPlanScreen(
         }
     }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier

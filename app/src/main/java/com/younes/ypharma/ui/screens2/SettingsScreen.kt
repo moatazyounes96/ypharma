@@ -123,7 +123,7 @@ fun SettingsScreen(
     }
     var onlineStatus by remember { mutableStateOf(true) }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         bottomBar = {
             YpBottomNav(
                 activeId = "more",
