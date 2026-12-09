@@ -605,9 +605,12 @@ DEPT_HEADER_EN = ('Human Medicines', 'Cosmetics', 'Supplements', 'Herbal', 'Biol
                   'Medical Devices')
 DEPT_HEADER_AR = ('الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
                   'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية')
-HEADER_EN = r'(?i)(' + '|'.join(re.escape(x) for x in DEPT_HEADER_EN + ('Product details', 'Drug details')) + r')'
+# Built from plain strings on purpose: this block sits above the import of re in this file, and run
+# 48402448430 died on exactly that - NameError at import time, one second into the sweep, no report and
+# a red job that looked like a failing screen. None of these names carries a regex metacharacter.
+HEADER_EN = r'(?i)(' + '|'.join(DEPT_HEADER_EN + ('Product details', 'Drug details')) + r')'
 HEADER_ANY = r'(?i)(' + '|'.join(
-    re.escape(x) for x in DEPT_HEADER_EN + DEPT_HEADER_AR
+    DEPT_HEADER_EN + DEPT_HEADER_AR
     + ('Product details', 'تفاصيل المستحضر', 'Drug details', 'تفاصيل الدواء')) + r')'
 # The bookmark in the detail header is described on every product page and on no other screen, so it is
 # what "a detail screen is showing" means. The header text alone cannot answer it: the same seven names
@@ -9365,6 +9368,147 @@ def suite_v3tier():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+def suite_v3muted():
+    """The five screens that carry most of the muted text, in standard light and in glass light.
+
+    The muted token answers to the style now (0918628), so the question is no longer whether glass is
+    still grey. It is whether some muted line has become unreadable against a surface nobody measured: a
+    caption on a coloured chip, a hint on a photo, a secondary line on a tinted card. A whole-frame
+    percentage cannot answer that, so each screen is photographed in both themes and the frames are read.
+
+    DoseScreen, Interactions, Profile, EditAccount and Settings between them carry most of the muted text
+    in the app, which is why these five and not a sweep.
+    """
+    rec = []
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3m_launch_failed'); save_logcat('v3m_launch_failed')
+        _v('v3m_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    def shoot(tag):
+        time.sleep(2)
+        f = shot(tag)
+        rec.append('%s -> %s  texts=%r' % (tag, f, ' | '.join(texts(dump()))[:160]))
+        _v(tag, True, 'frame captured')
+
+    for tag, style in (('std', 0), ('glass', 1)):
+        ok, got = _write_appearance(style, 0, 0)
+        _v('v3m_pref_%s' % tag, ok, 'the app is holding style=%d mode=0 bg=0' % style)
+        rec.append('prefs %s:\n%s\n' % (tag, got))
+
+        _ensure_home(); _tap_tab('Settings'); time.sleep(4)
+        shoot('v3m_%s_settings' % tag)
+
+        if tap_scroll(r'My profile|^Profile$|Public profile|الملف العام', wait=4):
+            shoot('v3m_%s_profile' % tag)
+            if tap_scroll(r'^(Edit|Edit profile|Edit account|تعديل)$', wait=3):
+                shoot('v3m_%s_editaccount' % tag)
+                adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+            else:
+                _hskip('v3m_%s_editaccount' % tag, 'no edit control on the profile screen')
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+        else:
+            _hskip('v3m_%s_profile' % tag, 'no profile row on the settings screen')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+        for tool, ready, slug in (
+                (r'^(Dose calc|حاسبة الجرعات)$', r'Dose calculator|حاسبة الجرعات', 'dose'),
+                (r'^(Interactions|التفاعلات|تفاعلات)$', r'Interactions|التفاعلات', 'interactions')):
+            if _open_tool_named(tool, ready):
+                shoot('v3m_%s_%s' % (tag, slug))
+            else:
+                _hskip('v3m_%s_%s' % (tag, slug), 'the tool did not open')
+            adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    _write_appearance(0, 0, 0)
+    save_logcat('v3m_end')
+    with open(OUT + '/v3muted.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
+def suite_v3band():
+    """The two 320dp proposals, photographed where they are most likely to break.
+
+    be89a2b makes the Background Style chips two rows of two and 5625b5f makes the signup avatar picker
+    derive its row count from the width, so both are width-sensitive and both are judged at the narrow
+    end. The fold question is answered by a number rather than an impression: how many swipes it takes to
+    reach the Accent Color row, and where that row sits when it arrives. A frame alone cannot say whether
+    something moved, so the same suite runs on a head without the proposals and the two are compared.
+    """
+    rec = []
+    ACCENT = r'اللون المميز|Accent Color'
+    CREATE = r'Create Account|إنشاء حساب'
+
+    def shot_at(tag, scrolls=0):
+        for i in range(scrolls):
+            swipe_up(0.45); time.sleep(1.2)
+        time.sleep(1)
+        f = shot(tag)
+        rec.append('%s -> %s  texts=%r' % (tag, f, ' | '.join(texts(dump()))[:220]))
+        return f
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3b_launch_failed'); save_logcat('v3b_launch_failed')
+        _v('v3b_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home()
+    _set_language_arabic()
+    _v('v3b_arabic', _home_is_arabic(), 'the app is in Arabic for both widths')
+
+    for label, px in (('320dp', '640x1280'), ('360dp', '720x1280')):
+        adb('shell', 'wm', 'size', px); adb('shell', 'wm', 'density', '320'); time.sleep(2)
+        _relaunch(); dismiss(); time.sleep(2)
+        if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+            log('  no guest control at %s; continuing' % label)
+        time.sleep(4); dismiss(); _ensure_home(); time.sleep(2)
+
+        # 1. Settings: the background chips, then the fold below them
+        _tap_tab('Settings'); time.sleep(4)
+        shot_at('v3b_%s_settings_top' % label)
+        swipes = None
+        for i in range(9):
+            t = ' | '.join(texts(dump()))
+            if re.search(ACCENT, t):
+                swipes = i
+                break
+            swipe_up(0.45); time.sleep(1.5)
+        f = shot_at('v3b_%s_settings_accent' % label)
+        ys = [x['cy'] for x in dump() if re.search(ACCENT, x['text'] or '')]
+        rec.append('== %s accent row after %s swipes at y=%s' % (label, swipes, ys))
+        _v('v3b_%s_accent' % label, swipes is not None,
+           'accent row reached after %s swipes at y=%s' % (swipes, ys))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+        # 2. Signup: the avatar picker, which derives its rows from the width
+        adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+        adb('shell', 'am', 'start', '-n', PKG + '/com.younes.ypharma.MainActivity'); time.sleep(9)
+        dismiss(); time.sleep(1)
+        if tap(CREATE, wait=4):
+            time.sleep(3)
+            shot_at('v3b_%s_signup_top' % label, scrolls=0)
+            shot_at('v3b_%s_signup_avatars' % label, scrolls=2)
+            _v('v3b_%s_signup' % label, True, 'signup reached and photographed')
+        else:
+            _hskip('v3b_%s_signup' % label, 'the Create Account tab was not found on the login screen')
+
+    adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
+    _write_language_pref('english')
+    save_logcat('v3b_end')
+    with open(OUT + '/v3band.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9407,6 +9551,10 @@ def _dispatch_suite():
         guard(suite_v3remember, 'v3remember')
     if SUITE in ('v3tier',):
         guard(suite_v3tier, 'v3tier')
+    if SUITE in ('v3muted',):
+        guard(suite_v3muted, 'v3muted')
+    if SUITE in ('v3band',):
+        guard(suite_v3band, 'v3band')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
