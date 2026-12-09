@@ -57,7 +57,10 @@ val StandardLightPalette = YpharmaPalette(
     borderCard = Color(0xFFE2E8F0),
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF64748B),
-    textSoft = Color(0xFF94A3B8),
+    // The hint token now draws (the Settings hint lines read it): 4.74:1 on the page (#F3F5FA) and
+    // 5.17:1 on the white card, against 2.56:1 for the old #94A3B8. Set by the page, the darker of
+    // the two surfaces it sits on.
+    textSoft = Color(0xFF5F6E86),
     accent = Color(0xFF0E9F66),
     accentTint = Color(0xFFDDF3E9),
     goldPrice = Color(0xFF8F5B00),
@@ -74,7 +77,8 @@ val StandardDarkPalette = YpharmaPalette(
     borderCard = Color(0xFF262626),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    textSoft = Color(0xFF737373),
+    // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.
+    textSoft = Color(0xFF808080),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),
@@ -91,9 +95,10 @@ val GlassLightPalette = YpharmaPalette(
     borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
-    // 5.04:1 on the frosted card (#F4F8F7), against 2.83:1 for the old #8596AA. The hint text was
-    // the washed-out thing in glass light; the card fill itself was fine.
-    textSoft = Color(0xFF5A6C80),
+    // Measured against the card as it is actually drawn: 40% white over the mesh composites to
+    // #DCEEE8 and its darkest point is #D7EDE5. 5.72:1 at that worst point, against 4.81:1 for the
+    // hardcoded #5A647E this replaces.
+    textSoft = Color(0xFF4A5A72),
     accent = Color(0xFF0E9F66),
     accentTint = Color(0x330E9F66),
     goldPrice = Color(0xFF8F5B00),

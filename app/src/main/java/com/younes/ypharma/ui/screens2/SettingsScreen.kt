@@ -65,6 +65,8 @@ fun SettingsScreen(
     onSignOut: () -> Unit = {},
     onSelectTab: (String) -> Unit = {}
 ) {
+    // The palette, so the hint lines can follow the theme instead of a hardcoded grey.
+    val appTheme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     var searchQuery by remember { mutableStateOf("") }
     var catalogCount by remember { mutableStateOf<Long?>(null) }
     var verTick by remember { mutableStateOf(0) }
@@ -240,7 +242,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = if (arabic) "اسم المستخدم، المكان، النبذة، والتخصصات" else "Handle, location, bio and specialties",
-                                color = YpColor.TextMuted, fontSize = 12.sp
+                                color = appTheme.textSoft, fontSize = 12.sp
                             )
                         }
                         com.younes.ypharma.ui.components.YpGlyph(
@@ -261,7 +263,7 @@ fun SettingsScreen(
                         Text(
                             text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
                             style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
-                            color = YpColor.TextMuted
+                            color = appTheme.textSoft
                         )
                         Spacer(modifier = Modifier.height(12.dp))
 
