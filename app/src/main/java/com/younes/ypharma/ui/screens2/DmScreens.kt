@@ -39,6 +39,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 private fun dmName(arabic: Boolean, first: String, role: String): String {
     val pro = role in listOf("pharmacist", "doctor", "dentist")
@@ -60,6 +61,21 @@ private fun dmTime(epoch: Long, arabic: Boolean): String {
         ago < 3600 -> if (arabic) "منذ ${ago / 60} د" else "${ago / 60}m"
         ago < 86400 -> if (arabic) "منذ ${ago / 3600} س" else "${ago / 3600}h"
         else -> try { SimpleDateFormat("d MMM", if (arabic) Locale("ar") else Locale.US).format(Date(epoch * 1000)) } catch (_: Exception) { "" }
+    }
+}
+
+/** Day heading for the first message in a thread: today, yesterday, or the date. */
+private fun dmDayLabel(epoch: Long, arabic: Boolean): String {
+    if (epoch <= 0) return if (arabic) "اليوم" else "Today"
+    val zone = TimeZone.getDefault()
+    val fmt = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = zone }
+    val day = fmt.format(Date(epoch * 1000))
+    val today = fmt.format(Date())
+    val yesterday = fmt.format(Date(System.currentTimeMillis() - 86_400_000L))
+    return when (day) {
+        today -> if (arabic) "اليوم" else "Today"
+        yesterday -> if (arabic) "أمس" else "Yesterday"
+        else -> try { SimpleDateFormat("d MMM yyyy", if (arabic) Locale("ar") else Locale.US).apply { timeZone = zone }.format(Date(epoch * 1000)) } catch (_: Exception) { "" }
     }
 }
 
@@ -130,7 +146,6 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
         val okQuery = query.isBlank() || name.contains(query, true) || t.optString("last_body").contains(query, true)
         val okFilter = when (filter) {
             "unread" -> t.optInt("unread") > 0
-            "groups" -> false
             else -> true
         }
         okQuery && okFilter
@@ -143,9 +158,6 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(if (arabic) "الرسائل" else "Messages", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, modifier = Modifier.weight(1f))
-                Box(Modifier.size(34.dp).clip(CircleShape).background(theme.accentTint).clickable { filter = "all"; query = "" }, contentAlignment = Alignment.Center) {
-                    YpGlyph(YpIcons.Plus, 17.dp, theme.accent)
-                }
             }
             Column(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
@@ -167,7 +179,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("all" to (if (arabic) "الكل" else "All"), "unread" to (if (arabic) "غير مقروءة" else "Unread"), "groups" to (if (arabic) "المجموعات" else "Groups")).forEach { (k, label) ->
+                    listOf("all" to (if (arabic) "الكل" else "All"), "unread" to (if (arabic) "غير مقروءة" else "Unread")).forEach { (k, label) ->
                         val on = filter == k
                         Box(
                             Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) theme.accent else theme.bgPage)
@@ -239,9 +251,9 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    Text(name, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = theme.textMain, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (t.optBoolean("verified")) UserIdentity.Badge(13)
-                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(dmTime(t.optLong("last_epoch"), arabic), fontSize = 10.sp, color = theme.textMuted)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -275,6 +287,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
+    var sendErr by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -357,7 +370,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Box(Modifier.clip(RoundedCornerShape(20.dp)).background(theme.bgSurface).border(1.dp, theme.borderCard, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 3.dp)) {
-                            Text(if (arabic) "اليوم" else "Today", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = theme.textMuted)
+                            Text(dmDayLabel(msgs.firstOrNull()?.optLong("created_epoch") ?: 0L, arabic), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = theme.textMuted)
                         }
                     }
                 }
@@ -394,6 +407,12 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                     }
                 }
             }
+            sendErr?.let { msg ->
+                Text(
+                    msg, color = theme.textMuted, fontSize = 11.5.sp,
+                    modifier = Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp, vertical = 3.dp)
+                )
+            }
             Row(
                 Modifier.fillMaxWidth().background(theme.bgSurface).imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -427,9 +446,15 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                             val t = text.trim()
                             if (t.isEmpty()) return@clickable
                             sending = true
+                            sendErr = null
                             scope.launch {
                                 val r = CommunityApi.dmSend(otherId, t)
-                                if (r.ok) { text = ""; reload++ }
+                                if (r.ok) { text = ""; reload++ } else {
+                                    sendErr = when (r.error) {
+                                        "AUTH_REQUIRED" -> if (arabic) "سجّل الدخول لإرسال الرسائل." else "Sign in to send messages."
+                                        else -> if (arabic) "تعذر إرسال الرسالة. حاول مرة أخرى." else "Could not send. Try again."
+                                    }
+                                }
                                 sending = false
                             }
                         },
