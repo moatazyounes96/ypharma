@@ -326,10 +326,11 @@ fun AppNav(lang: AppLanguage) {
                         },
                         onCycleLanguage = {
                             AppSettings.updateLanguage(
+                                // Two states only: English mode is English only and Arabic mode is Arabic
+                                // only, so there is no mixed-language state to cycle into (main, 9 Dec).
                                 when (lang) {
                                     AppLanguage.ENGLISH -> AppLanguage.ARABIC
-                                    AppLanguage.ARABIC -> AppLanguage.BOTH
-                                    AppLanguage.BOTH -> AppLanguage.ENGLISH
+                                    else -> AppLanguage.ENGLISH
                                 }
                             )
                         },

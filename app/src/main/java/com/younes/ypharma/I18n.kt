@@ -19,14 +19,15 @@ enum class AppLanguage(val raw: String) {
     ENGLISH("english"), ARABIC("arabic"), BOTH("both");
     val isRTL: Boolean get() = this == ARABIC
     companion object {
-        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.raw == raw } ?: BOTH
+        // A device that still has the old mixed state saved lands on English, never on a mixed screen.
+        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.raw == raw && it != BOTH } ?: ENGLISH
     }
 }
 
 private val Context.dataStore by preferencesDataStore(name = "yp_settings")
 
 object AppSettings {
-    var language by mutableStateOf(AppLanguage.BOTH)
+    var language by mutableStateOf(AppLanguage.ENGLISH)
     var arabicIndicNumerals by mutableStateOf(false)
     var showUnverified by mutableStateOf(true)
 
@@ -35,7 +36,7 @@ object AppSettings {
     fun init(context: Context) {
         val d = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
         store = d
-        language = AppLanguage.from(d.getString("yp_language", AppLanguage.BOTH.raw))
+        language = AppLanguage.from(d.getString("yp_language", AppLanguage.ENGLISH.raw))
         arabicIndicNumerals = d.getBoolean("yp_arabic_indic", false)
         // Frozen spec 4.11: "Show unverified content" default OFF.
         showUnverified = if (d.contains("yp_show_unverified")) d.getBoolean("yp_show_unverified", false) else false
