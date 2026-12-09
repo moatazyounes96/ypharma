@@ -24,6 +24,9 @@ import com.younes.ypharma.data.UserTier
 import com.younes.ypharma.data.UserTierManager
 import com.younes.ypharma.ui.components.YpBottomNav
 import com.younes.ypharma.ui.theme.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 enum class AppStyle(val labelEn: String, val labelAr: String) {
     STANDARD("Standard", "الأساسي"),
@@ -155,9 +158,12 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
+                            // 48dp of tap area around the same 36dp circle.
+                            .minimumInteractiveComponentSize()
                             .clip(CircleShape)
                             .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
+                            .clickable { onBack() }
+                            .semantics { contentDescription = if (arabic) "رجوع" else "Back" },
                         contentAlignment = Alignment.Center
                     ) {
                         com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)

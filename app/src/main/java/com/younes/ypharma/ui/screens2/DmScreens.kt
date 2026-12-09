@@ -40,6 +40,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 private fun dmName(arabic: Boolean, first: String, role: String): String {
     val pro = role in listOf("pharmacist", "doctor", "dentist")
@@ -153,7 +156,8 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(theme.bgPage).clickable { onBack() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onBack() }
+                    .semantics { contentDescription = if (arabic) "رجوع" else "Back" }, contentAlignment = Alignment.Center) {
                     YpGlyph(if (arabic) YpIcons.ArrowRight else YpIcons.ArrowLeft, 19.dp, theme.textMain)
                 }
                 Spacer(Modifier.width(10.dp))

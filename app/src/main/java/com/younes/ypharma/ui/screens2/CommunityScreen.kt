@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 enum class CommunityTab(val titleEn: String, val titleAr: String) {
     FOR_YOU("For you", "لك"),
@@ -359,9 +362,11 @@ fun CommunityScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onBack() },
+                                .clickable { onBack() }
+                                .semantics { contentDescription = if (arabic) "رجوع" else "Back" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, theme.textMain)
@@ -377,18 +382,22 @@ fun CommunityScreen(
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Private messages live one tap from the feed (owner approved DM, 52577703).
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("dm") }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("dm") }
+                            .semantics { contentDescription = if (arabic) "الرسائل" else "Messages" }, contentAlignment = Alignment.Center) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chat, 18.dp, theme.textMain)
                         }
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("search") }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(36.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onSelectTab("search") }
+                            .semantics { contentDescription = if (arabic) "بحث" else "Search" }, contentAlignment = Alignment.Center) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Search, 18.dp, theme.textMain)
                         }
                         // User Avatar clickable to Profile: uploaded photo, else drawn role avatar
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
-                                .clickable { onOpenProfile() },
+                                .clickable { onOpenProfile() }
+                                .semantics { contentDescription = if (arabic) "الملف الشخصي" else "Profile" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.MyAvatar(38.dp)

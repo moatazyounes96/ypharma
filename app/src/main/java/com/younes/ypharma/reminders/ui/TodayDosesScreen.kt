@@ -30,6 +30,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 @Composable
 fun TodayDosesScreen(
@@ -157,9 +160,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenAdherence() },
+                                .clickable { onOpenAdherence() }
+                                .semantics { contentDescription = if (arabic) "الالتزام" else "Adherence" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chart, 20.dp, theme.textMain)
@@ -167,9 +172,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenPlansList() },
+                                .clickable { onOpenPlansList() }
+                                .semantics { contentDescription = if (arabic) "الخطط" else "Plans" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Clipboard, 20.dp, theme.textMain)
@@ -177,9 +184,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenSettings() },
+                                .clickable { onOpenSettings() }
+                                .semantics { contentDescription = if (arabic) "الإعدادات" else "Settings" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Gear, 20.dp, theme.textMain)
