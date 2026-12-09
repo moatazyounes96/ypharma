@@ -8581,7 +8581,13 @@ def suite_v3dept():
         # selected while the query is typed under it.
         if not open_search_field():
             return None, ''
-        clear_all(); typ_slow(q); time.sleep(3)
+        clear_all(); typ_slow(q); time.sleep(2.5)
+        # The proven path from _b140_search: the suggestion list first, then BACK to the result cards.
+        # Tapping a suggestion row instead of a card is how a leg ends up on a near match from another
+        # department and photographs it as the department it asked for.
+        step(tag + '_suggest')
+        key(4); time.sleep(2)
+        step(tag + '_cards')
         if not _open_first_result(tag + '_open'):
             return None, ''
         return page_text_until(r'(?i)' + re.escape(q), tag=tag + '_page')
