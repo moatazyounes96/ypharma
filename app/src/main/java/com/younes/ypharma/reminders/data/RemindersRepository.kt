@@ -323,6 +323,18 @@ class RemindersRepository(
         private var INSTANCE: RemindersRepository? = null
 
         /**
+         * Flushes the write-ahead log into reminders.db. A backup reads that file directly, and with
+         * WAL the newest rows may still live only in reminders.db-wal, so without this the file copied
+         * for export can be missing the plan the user just added.
+         */
+        fun checkpoint(context: Context) {
+            try {
+                RemindersDatabase.getInstance(context).openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            } catch (_: Exception) { }
+        }
+
+        /**
          * Replaces the reminders database with [bytes]: close the open database, delete its journals,
          * write the restored file, then open it again so the next read sees the restored rows.
          * The caller has already decrypted the bytes.

@@ -54,6 +54,9 @@ fun ReminderSettingsScreen(
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) {
             val ok = try {
+                // Flush the write-ahead log first, or the file read here can be missing the plan the
+                // user added a minute ago.
+                RemindersRepository.checkpoint(context)
                 val db = EncryptedBackupManager.databaseFile(context)
                 if (db == null) false else context.contentResolver.openOutputStream(uri)?.use { out ->
                     EncryptedBackupManager.encrypt(out, db.readBytes(), exportPass.toCharArray())
