@@ -127,9 +127,21 @@ object YpCatalog {
         return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
     }
 
+    /**
+     * The strength as catalog.product states it: strength_value with strength_unit, rendered exactly
+     * as given (the database's units are not normalised yet, so no unit dictionary lives in the app).
+     * Null when the value is absent, which arrives as both fields null together; 0 counts as absent
+     * (72 products carry a 0). A percent is a strength in its own right and is never turned into a mass.
+     */
+    private fun strengthOf(r: JSONObject): String? {
+        val v = if (r.isNull("strength_value")) null else r.optDouble("strength_value").takeIf { !it.isNaN() && it > 0 }
+        val u = r.optString("strength_unit").trim()
+        if (v == null) return null
+        return if (u.isEmpty()) num(v) else "${num(v)} $u"
+    }
+
     /** One api.search row as the result list renders it. */
     fun searchRow(r: JSONObject): SearchIdxRow {
-        val strengthDisplay = r.optString("strength_display").trim()
         val ingredient = r.optString("ingredient_text_en").trim()
         return SearchIdxRow(
             category = appCategoryOf(r),
@@ -139,7 +151,9 @@ object YpCatalog {
             productId = r.optString("product_id").trim().takeIf { it.isNotEmpty() },
             tradeNameEn = r.optString("trade_name_en").trim(),
             tradeNameAr = r.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
-            sEn = strengthDisplay.takeIf { looksLikeStrength(it) },
+            // The card's strength chip comes from the numeric field, never from strength_display,
+            // which is a human-written label (main, 2026-12-09 17:26).
+            sEn = strengthOf(r),
             subtitle = listOfNotNull(
                 r.optString("form_en").trim().takeIf { it.isNotEmpty() }
             ).joinToString("|").takeIf { it.isNotEmpty() },
@@ -230,8 +244,13 @@ object YpCatalog {
 
     private fun num(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
-    /** The product's own strength: strength_value + unit, else strength_display when it is a strength. */
-    private fun strengthOf(prod: JSONObject): String? {
+    /**
+     * The product's own strength on the detail page: strength_value + unit, and only when that is
+     * absent, strength_display if it is one plain strength. The card never uses the display string;
+     * the detail page keeps this fallback because a missing strength at the top of the page loses more
+     * than a chip does.
+     */
+    private fun strengthOfProduct(prod: JSONObject): String? {
         val v = if (prod.isNull("strength_value")) null else prod.optDouble("strength_value").takeIf { !it.isNaN() }
         val u = prod.optString("strength_unit").trim()
         if (v != null && v > 0 && u.isNotEmpty()) return "${num(v)} $u"
@@ -293,7 +312,7 @@ object YpCatalog {
             productId = prod.optString("product_id").trim().takeIf { it.isNotEmpty() },
             tradeNameEn = prod.optString("trade_name_en").trim(),
             tradeNameAr = prod.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
-            nameStrengthEn = strengthOf(prod),
+            nameStrengthEn = strengthOfProduct(prod),
             activeIngredientEn = ingEn.joinToString(", ").takeIf { it.isNotEmpty() },
             activeIngredientAr = ingAr.joinToString(", ").takeIf { it.isNotEmpty() },
             compositionTextEn = prod.optString("composition_text_en").trim().takeIf { it.isNotEmpty() },
