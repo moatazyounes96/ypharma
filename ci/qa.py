@@ -8418,6 +8418,149 @@ def suite_v3keys():
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
 
+def suite_v3dept():
+    """The seven departments on the running app, and the two layout questions main is holding.
+
+    Frames, in the order main asked: the home slider inset and edge to edge from the same build (the bleed
+    variant is a launch extra, so this is the app, not a mock), the chip row in Arabic on a narrow screen
+    (720x1280 at density 320 is a 360 dp phone, narrower than the pixel_4 profile), and a supplements page,
+    a cosmetics page and a drug page so the dose and interactions sections can be seen to be gone rather
+    than empty.
+
+    One assertion runs over every dump the leg takes: no department CODE may appear as visible text
+    anywhere. That is a sweep, not a check of the places already fixed, because three separate raw codes
+    surfaced on screen tonight (a saved row, a home recents row, a search recents row).
+    """
+    rec = []
+    dumps = []
+    CODES = ('drugs', 'cosmetics', 'supplements', 'herbal', 'biological', 'biocides', 'devices')
+    CODE_RE = re.compile(r'(?<![A-Za-z])(%s)(?![A-Za-z])' % '|'.join(CODES))
+    ARABIC_LABELS = ['الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
+                     'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية']
+
+    def keep(tag, ns):
+        t = ' | '.join(texts(ns))
+        dumps.append((tag, t))
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+
+    def raw_codes_seen():
+        hits = []
+        for tag, t in dumps:
+            for m in CODE_RE.finditer(t):
+                hits.append('%s: %s' % (tag, m.group(1)))
+        return hits
+
+    def page_text_until(pat, tries=8, tag='page'):
+        for i in range(tries):
+            time.sleep(1.5)
+            ns = dump()
+            t = keep('%s_%d' % (tag, i), ns)
+            if re.search(pat, t):
+                return True, t
+        return False, ''
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3d_launch_failed'); save_logcat('v3d_launch_failed')
+        _v('v3d_launch', False, 'the app never reached a known screen')
+        with open(OUT + '/v3dept.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home()
+
+    # 1. the slider, both ways, same build
+    _ensure_english()
+    _ensure_home(); _home_top(); time.sleep(1)
+    keep('slide_inset', step('v3d_slide_inset'))
+    shot('v3d_slide_inset')
+    adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity', '-e', 'slide_variant', 'bleed'); time.sleep(9)
+    dismiss(); _ensure_home(); _home_top(); time.sleep(2)
+    keep('slide_bleed', step('v3d_slide_bleed'))
+    shot('v3d_slide_bleed')
+    _v('v3d_slide_pair', True, 'both slider variants photographed from the same build')
+
+    # 2. the chip row, Arabic, on a 360 dp screen
+    _set_language_arabic()
+    adb('shell', 'wm', 'size', '720x1280'); adb('shell', 'wm', 'density', '320'); time.sleep(2)
+    _relaunch(); dismiss(); _ensure_home(); time.sleep(2)
+    keep('narrow_home', step('v3d_narrow_home'))
+    adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    _ensure_home(); time.sleep(1)
+    typed = False
+    for _ in range(3):
+        if tap(r'عن ماذا تبحث|What are you looking for', wait=2):
+            adb('shell', 'input', 'text', 'torvast'); time.sleep(4)
+            if 'torvast' in ' | '.join(texts(dump())).lower():
+                typed = True; break
+    if not typed:
+        _v('v3d_chips_visible', False, 'the search box never took the query on the narrow profile')
+    else:
+        first = keep('chips_row_1', step('v3d_chips_row_1'))
+        shot('v3d_chips_row_1')
+        adb('shell', 'input', 'swipe', '600', '700', '150', '700', '400'); time.sleep(2)
+        second = keep('chips_row_2', step('v3d_chips_row_2'))
+        shot('v3d_chips_row_2')
+        seen = [l for l in ARABIC_LABELS if l in (first + ' | ' + second)]
+        _v('v3d_chips_visible', len(seen) >= 6,
+           '%d of 7 approved Arabic labels seen across two swipes: %s' % (len(seen), ', '.join(seen)))
+    adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
+    _relaunch(); dismiss(); _ensure_home()
+
+    # 3. supplements, cosmetics and a drug page
+    _ensure_english()
+
+    def open_query(q, tag):
+        _ensure_home(); _home_top()
+        _b140_search(q, tag + '_search', {})
+        return _open_first_result(tag + '_open')
+
+    if open_query('Melatovant', 'v3d_supp'):
+        ok, t = page_text_until(r'(?i)melatovant', tag='v3d_supp_page')
+        shot('v3d_supplements')
+        low = t.lower()
+        _v('v3d_supplements_open', ok, 'a supplements product page opened')
+        _v('v3d_supplements_no_interactions', ('interactions' not in low) and ('التداخلات' not in t),
+           'no interactions section on a supplements page' if 'interactions' not in low else 'an interactions section is on a supplements page')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    else:
+        _v('v3d_supplements_open', False, 'a supplements product page did not open')
+
+    if open_query('Cream lip Colour', 'v3d_cos'):
+        ok, t = page_text_until(r'(?i)cream', tag='v3d_cos_page')
+        shot('v3d_cosmetics')
+        low = t.lower()
+        _v('v3d_cosmetics_open', ok, 'a cosmetics product page opened')
+        _v('v3d_cosmetics_no_interactions', 'interactions' not in low,
+           'no interactions section on a cosmetics page' if 'interactions' not in low else 'an interactions section is on a cosmetics page')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    else:
+        _v('v3d_cosmetics_open', False, 'a cosmetics product page did not open')
+
+    if open_query('Torvast', 'v3d_drug'):
+        ok, t = page_text_until(r'(?i)torvast', tag='v3d_drug_page')
+        shot('v3d_drug')
+        low = t.lower()
+        _v('v3d_drug_open', ok, 'a drug page opened')
+        _v('v3d_drug_has_interactions', 'interactions' in low,
+           'the interactions tile is on a drug page' if 'interactions' in low else 'the interactions tile is missing on a drug page')
+    else:
+        _v('v3d_drug_open', False, 'a drug page did not open')
+
+    # 4. the sweep
+    hits = raw_codes_seen()
+    _v('v3d_no_raw_codes', not hits, 'no department code printed as text' if not hits else 'raw codes on screen: %s' % '; '.join(hits[:6]))
+
+    save_logcat('v3d_end')
+    with open(OUT + '/v3dept.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
 def _update_main():
     if SUITE in ('update',):
         guard(suite_update, 'update')
@@ -8429,6 +8572,8 @@ def _update_main():
         guard(suite_v3keys, 'v3keys')
     if SUITE in ('v3leaflet',):
         guard(suite_v3leaflet, 'v3leaflet')
+    if SUITE in ('v3dept',):
+        guard(suite_v3dept, 'v3dept')
 
 import atexit as _atexit_update
 _atexit_update.register(_update_main)
