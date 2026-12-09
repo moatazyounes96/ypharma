@@ -272,7 +272,30 @@ fun YpharmaTheme(
         labelLarge = base.labelLarge.copy(fontFamily = ff), labelMedium = base.labelMedium.copy(fontFamily = ff),
         labelSmall = base.labelSmall.copy(fontFamily = ff)
     )
-    androidx.compose.material3.MaterialTheme(typography = appTypography) {
+    // B-01: colorScheme was never set, so every stock Material3 dialog, text field, chip and switch
+    // fell back to the default LIGHT scheme inside a dark app, which is why the dark-mode contrast
+    // reports looked like a dozen separate styling bugs. It is derived from the same palette the
+    // screens draw with, so there is still one source of colour.
+    val appColorScheme = if (palette.isDark) androidx.compose.material3.darkColorScheme(
+        primary = palette.accent, onPrimary = Color.White,
+        primaryContainer = palette.accentTint, onPrimaryContainer = palette.textMain,
+        secondary = palette.accent, onSecondary = Color.White,
+        background = palette.bgPage, onBackground = palette.textMain,
+        surface = palette.bgCard, onSurface = palette.textMain,
+        surfaceVariant = palette.bgSurface, onSurfaceVariant = palette.textMuted,
+        outline = palette.borderCard, outlineVariant = palette.borderCard,
+        error = Color(0xFFEF4444), onError = Color.White
+    ) else androidx.compose.material3.lightColorScheme(
+        primary = palette.accent, onPrimary = Color.White,
+        primaryContainer = palette.accentTint, onPrimaryContainer = palette.textMain,
+        secondary = palette.accent, onSecondary = Color.White,
+        background = palette.bgPage, onBackground = palette.textMain,
+        surface = palette.bgCard, onSurface = palette.textMain,
+        surfaceVariant = palette.bgSurface, onSurfaceVariant = palette.textMuted,
+        outline = palette.borderCard, outlineVariant = palette.borderCard,
+        error = Color(0xFFB91C1C), onError = Color.White
+    )
+    androidx.compose.material3.MaterialTheme(colorScheme = appColorScheme, typography = appTypography) {
     CompositionLocalProvider(
         LocalAppTheme provides palette,
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = ff)

@@ -138,6 +138,9 @@ class MainActivity : ComponentActivity() {
     /** A new-version push carries open=update (FCM data, or the extra PushService adds): open the update page. */
     private fun handlePushIntent(intent: Intent?) {
         if (intent?.getStringExtra("open") == "update") UpdateIntent.pending.value = true
+        // B-07: a dose notification and the widget ask for the reminders screen through "route", and
+        // only "open" was read, so the app opened Home and the user had to find the screen again.
+        if (intent?.getStringExtra("route") == "reminders") RemindersPending.value = true
     }
 
     /**
@@ -165,6 +168,7 @@ object UpdateIntent { val pending = mutableStateOf(false) }
 
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
+private val RemindersPending = mutableStateOf(false)
 
 @Composable
 fun AppRoot() {
@@ -225,6 +229,16 @@ fun AppNav(lang: AppLanguage) {
         val r = updBack?.destination?.route
         if (updPending && r != null && r != "splash" && r != "login" && r != "more") {
             nav.navigate("more") { launchSingleTop = true }
+        }
+    }
+
+    // A dose notification or the widget asked for the reminders screen: go there once the app is up.
+    val remPending = RemindersPending.value
+    LaunchedEffect(remPending, updBack?.destination?.route) {
+        val r = updBack?.destination?.route
+        if (remPending && r != null && r != "splash" && r != "login") {
+            RemindersPending.value = false
+            nav.navigate("reminders") { launchSingleTop = true }
         }
     }
 
