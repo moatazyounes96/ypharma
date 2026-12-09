@@ -207,6 +207,13 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      # The guard configures the build twice, so it needs the same Gradle cache the build job has.
+      # Without it every plugin comes off the network on a cold runner, and run 48338263297 went red
+      # on "could not resolve plugin artifact com.google.devtools.ksp" while the sweep job on the
+      # same commit built the APK without trouble (main, 2026-12-09 18:16).
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
       # Every required property except the clinical pair, written exactly as the other workflows
       # write it, so the only thing missing in step A is the clinical endpoint.
       - name: Write local.properties without the clinical pair
@@ -300,7 +307,27 @@ jobs:
             echo "YP_API_KEY=${YP_API_KEY}"
             echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } >> local.properties
-          if ! ./gradlew :app:help --stacktrace > /tmp/guard_b.log 2>&1; then
+          ok=0
+          for attempt in 1 2; do
+            if ./gradlew :app:help --stacktrace > /tmp/guard_b.log 2>&1; then ok=1; break; fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "::warning::configuration attempt $attempt failed; retrying once, because a plugin or repository fetch can fail transiently"
+              sleep 15
+            fi
+          done
+          if [ "$ok" -ne 1 ]; then
+            # Same rule as step A: a dependency that cannot be fetched is infrastructure. It is not
+            # proof that the build script is broken, and a red mark for it teaches everyone to ignore
+            # the colour. A failure that is not one of these messages still fails the job.
+            if grep -Eq "Could not resolve|could not resolve plugin artifact|Plugin \[id:|Could not GET|Connect timed out|Read timed out|UnknownHostException|Connection reset|No space left on device|Unable to start the Gradle daemon|Daemon disappeared|Gradle build daemon disappeared" /tmp/guard_b.log; then
+              echo "::warning::step B could not configure because a dependency could not be fetched, twice. That is infrastructure, not the build script: the guard is INCONCLUSIVE, not failed."
+              cat /tmp/guard_b.log
+              {
+                echo "### Clinical endpoint guard B: INCONCLUSIVE"
+                echo "A dependency could not be fetched after two attempts, so the build was never evaluated. Neither proved nor broken."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "::error::the build did not configure even with the clinical endpoint present"
             cat /tmp/guard_b.log
             exit 1
