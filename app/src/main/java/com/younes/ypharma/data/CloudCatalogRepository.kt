@@ -249,8 +249,9 @@ object CloudCatalogRepository {
         val categoryParam = if (!category.isNullOrBlank()) {
             "category=eq.${encodeCategory(category)}"
         } else {
-            // Only the four categories the app can open. The catalog still holds supplement, herbal and
-            // device rows, but no screen can display them, so they never reach a result list.
+            // Every department the app can open, taken from CategoryLabels.DEPARTMENTS so this filter
+            // cannot fall behind it. All seven are displayable, so nothing is filtered out here on the
+            // grounds that a screen could not show it.
             "category=in.(${allCategories.joinToString(",")})"
         }
 
