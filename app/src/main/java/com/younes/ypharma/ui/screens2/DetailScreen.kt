@@ -367,6 +367,10 @@ fun DetailScreen(
     sourceDb: String? = null,
     category: String,
     rowNo: Long,
+    // Set when the product came from the new api (a search row carries it). The record is then
+    // fetched and identified by product_id; category/rowNo stay as the old key for the few things
+    // still keyed by it. rowNo 0 means the product has no old id at all.
+    productId: String? = null,
     arabic: Boolean = false,
     saved: Boolean = false,
     onBack: () -> Unit = {},
@@ -396,11 +400,20 @@ fun DetailScreen(
         if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
         scope.launch {
             detailState = Resource.Loading
-            detailState = CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
+            detailState = if (productId != null) {
+                com.younes.ypharma.data.v3.YpCatalog.detail(
+                    productId = productId,
+                    lang = if (isArabicView) "ar" else "en",
+                    category = category,
+                    rowNo = rowNo
+                )
+            } else {
+                CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
+            }
         }
     }
 
-    LaunchedEffect(category, rowNo, sourceDb) {
+    LaunchedEffect(category, rowNo, sourceDb, productId, if (productId != null) isArabicView else null) {
         val key = "$sourceDb/$category/$rowNo"
         if (chargedKey != key) {
             if (!com.younes.ypharma.data.UserTierManager.consumeSearch()) { quotaBlocked = true } else { chargedKey = key; quotaBlocked = false }
@@ -417,8 +430,9 @@ fun DetailScreen(
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
             // 1051: a product opened from anywhere (search, alternatives, interactions, saved) goes into Home's recent list.
+            // The recent list is still keyed by the old numeric id, so a product that has none is not pushed there yet.
             LaunchedEffect(detailPkgName, pkg?.tradeNameAr) {
-                if (!detailPkgName.isNullOrBlank()) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, "", pkg?.tradeNameAr))
+                if (!detailPkgName.isNullOrBlank() && rowNo > 0) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName, category, "", pkg?.tradeNameAr))
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 
@@ -440,7 +454,7 @@ fun DetailScreen(
                         contentAlignment = Alignment.Center) {
                         Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
                     }
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank()) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank() && rowNo > 0) {
                         val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: return@clickable, category, "", pkg?.tradeNameAr)
                         com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
                     }, contentAlignment = Alignment.Center) {
@@ -810,7 +824,12 @@ fun DetailScreen(
                             sections.forEach { sec -> LeafletAccordion(sec, ar, p.sectionSources) }
                         }
                     }
-                    if (category == "drugs") DrugCommunitySection(rowNo, ar)
+                    // TEMPORARY: the community host is keyed by "DR" + (1000000 + the old row number), so a
+                    // product with no old id has no key there and the card is hidden rather than shown
+                    // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
+                    // and when that lands posts and ratings key on product_id and this DR scheme dies with
+                    // the old host. Do not build anything new on it.
+                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar)
                     Spacer(Modifier.height(40.dp))
                 }
             }

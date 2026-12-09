@@ -687,8 +687,9 @@ fun AppNav(lang: AppLanguage) {
                         queries = Recents.queries,
                         onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
                         onClearRecents = { Recents.clearRecents() },
-                        onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}")
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -713,8 +714,9 @@ fun AppNav(lang: AppLanguage) {
                         queries = Recents.queries,
                         onOpenHit = { hit -> nav.navigate("detail/${Uri.encode(hit.subtitle.ifBlank { "drugs" })}/${hit.entityId}") },
                         onClearRecents = { Recents.clearRecents() },
-                        onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}")
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -765,17 +767,20 @@ fun AppNav(lang: AppLanguage) {
                 }
 
                 composable(
-                    "detail/{category}/{rowNo}?sourceDb={sourceDb}",
+                    "detail/{category}/{rowNo}?sourceDb={sourceDb}&productId={productId}",
                     arguments = listOf(
                         navArgument("category") { type = NavType.StringType },
-                        navArgument("rowNo") { type = NavType.LongType }
+                        navArgument("rowNo") { type = NavType.LongType },
+                        navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null }
                     )
                 ) { entry ->
                     val cat = entry.arguments?.getString("category") ?: "drugs"
                     val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
+                    val pid = entry.arguments?.getString("productId")?.takeIf { it.isNotBlank() }
                     DetailScreen2(
                         category = cat,
                         rowNo = rowNo,
+                        productId = pid,
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onAlternatives = { nav.navigate("alternatives") },

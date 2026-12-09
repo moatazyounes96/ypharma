@@ -1,0 +1,356 @@
+package com.younes.ypharma.data.v3
+
+import com.younes.ypharma.data.PackageDetail
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.SearchIdxRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The mapper between the new api schema and the models the screens already render.
+ *
+ * Nothing here invents a value. A field the new schema does not carry stays null and its card hides,
+ * and a product whose row carries no legacy id gets rowNo 0 rather than a made-up number.
+ *
+ * The one identity rule: api.search and api.drug_page both key a product by product_id (a uuid).
+ * legacy_row_no / legacy_category are the old numeric keys, kept only for things that still live on
+ * the old hosts (the community host's DR key, saved items, the device cache) and for the
+ * detail/{category}/{rowNo} route that older builds and old saved items still open.
+ *
+ * The four departments the app can render. The new schema also has supplements, herbal, devices and
+ * other; no screen has a category for them, so an unqualified search asks for these four only, which
+ * is what the old app did.
+ */
+object YpCatalog {
+    val APP_DEPTS = listOf("drugs", "cosmetics", "biocides", "biological")
+
+    private val STRENGTH = Regex("""^[\d.,]+\s*(mg|mcg|µg|ug|g|ml|iu|%|units?)\b""", RegexOption.IGNORE_CASE)
+
+    /**
+     * True when a string is a strength and not a composition sentence. The schema agent's caveat:
+     * strength_display often holds a whole ingredient list for cosmetics and non-drug rows
+     * (Pantene's holds 17 lines of INCI), so it is used as a strength only when it looks like one.
+     */
+    fun looksLikeStrength(s: String?): Boolean {
+        val t = s?.trim() ?: return false
+        if (t.isEmpty() || t.length > 40 || t.contains('\n')) return false
+        return STRENGTH.containsMatchIn(t)
+    }
+
+    /** Department code the app's category maps to on the new schema. */
+    fun deptForAppCategory(appCategory: String?): String? = when (appCategory?.lowercase()) {
+        null, "" -> null
+        "pesticides", "disinfectants", "biocides" -> "biocides"
+        in APP_DEPTS -> appCategory.lowercase()
+        // The old app had no category for these, so it never showed them.
+        else -> null
+    }
+
+    /** App category for a search row: the old category when it is one the app can render, else the department. */
+    private fun appCategoryOf(row: JSONObject): String {
+        val legacy = row.optString("legacy_category").trim().lowercase()
+        if (legacy in APP_DEPTS) return legacy
+        val dept = row.optString("department_code").trim().lowercase()
+        return if (dept in APP_DEPTS) dept else "drugs"
+    }
+
+    // ---- display-only enrichment ----------------------------------------------------------------
+    // api.drug_page carries no dosage form and no company name (only company_id), but the detail
+    // screen renders both. The search row already has form_en/form_ar and company_name, so the last
+    // rows the user actually saw are kept here and used to fill those two fields when the same
+    // product is opened. This is display only: nothing is keyed or looked up by it, and a miss just
+    // leaves the card hidden.
+
+    private const val ROW_CACHE = 200
+    private val rowsByProduct = object : LinkedHashMap<String, SearchIdxRow>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SearchIdxRow>?): Boolean = size > ROW_CACHE
+    }
+
+    fun rememberRow(row: SearchIdxRow) {
+        row.productId?.let { rowsByProduct[it] = row }
+    }
+
+    fun rememberedRow(productId: String): SearchIdxRow? = rowsByProduct[productId]
+
+    // ---- search ---------------------------------------------------------------------------------
+
+    /**
+     * api.search(q, dept, lim). [dept] null searches every department the app can render, one call
+     * each, merged by the server's own rank tier (0 exact, 1 prefix, 2 fuzzy, 3 same brand), then
+     * common strengths first, then by name. A failed department fails the whole search: a partial
+     * list would look like a genuine "nothing else matched".
+     */
+    suspend fun search(query: String, dept: String? = null, limit: Int = 25): Resource<List<SearchIdxRow>> =
+        withContext(Dispatchers.IO) {
+            val q = query.trim()
+            if (q.isEmpty() && dept == null) return@withContext Resource.Success(emptyList())
+            try {
+                val raw = if (dept != null) {
+                    callSearch(q, dept, limit)
+                } else {
+                    coroutineScope {
+                        APP_DEPTS.map { d -> async { callSearch(q, d, limit) } }.flatMap { it.await() }
+                    }
+                }
+                val ranked = raw.sortedWith(
+                    compareBy<JSONObject>({ it.optInt("rank_tier", 3) }, { if (it.optBoolean("is_common_strength")) 0 else 1 },
+                        { it.optString("trade_name_en").lowercase() })
+                )
+                val seen = HashSet<String>()
+                val out = ArrayList<SearchIdxRow>(limit)
+                for (r in ranked) {
+                    val pid = r.optString("product_id").trim()
+                    if (pid.isEmpty() || !seen.add(pid)) continue
+                    out.add(searchRow(r))
+                    if (out.size >= limit) break
+                }
+                Resource.Success(out)
+            } catch (e: Exception) {
+                Resource.Error(
+                    "The medicine catalog is temporarily unavailable. Please retry.",
+                    isOffline = e.message?.contains("failed to connect", true) == true ||
+                        e.message?.contains("timeout", true) == true ||
+                        e.message?.contains("unable to resolve", true) == true
+                )
+            }
+        }
+
+    private suspend fun callSearch(q: String, dept: String, limit: Int): List<JSONObject> {
+        val arr = YpApi.rpcArray("search", JSONObject().put("q", q).put("dept", dept).put("lim", limit))
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+    }
+
+    /** One api.search row as the result list renders it. */
+    fun searchRow(r: JSONObject): SearchIdxRow {
+        val strengthDisplay = r.optString("strength_display").trim()
+        val ingredient = r.optString("ingredient_text_en").trim()
+        return SearchIdxRow(
+            category = appCategoryOf(r),
+            // The old numeric id, when this product has one. 0 means "no legacy id": the detail screen
+            // opens it by product_id and hides the things that are still keyed by the old id.
+            rowNo = if (r.isNull("legacy_row_no")) 0L else r.optLong("legacy_row_no", 0L),
+            productId = r.optString("product_id").trim().takeIf { it.isNotEmpty() },
+            tradeNameEn = r.optString("trade_name_en").trim(),
+            tradeNameAr = r.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
+            sEn = strengthDisplay.takeIf { looksLikeStrength(it) },
+            subtitle = listOfNotNull(
+                r.optString("form_en").trim().takeIf { it.isNotEmpty() }
+            ).joinToString("|").takeIf { it.isNotEmpty() },
+            price = if (r.isNull("price_from_egp")) null else r.optDouble("price_from_egp", 0.0)
+                .takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
+            shortFormEn = r.optString("form_en").trim().takeIf { it.isNotEmpty() },
+            shortFormAr = r.optString("form_ar").trim().takeIf { it.isNotEmpty() },
+            ingredientEn = ingredient.takeIf { it.isNotEmpty() },
+            sourceDb = "api"
+        )
+    }
+
+    // ---- detail ---------------------------------------------------------------------------------
+
+    /**
+     * api.drug_page(p_product_id) as a PackageDetail, plus the leaflet text for [lang].
+     *
+     * [category] and [rowNo] come from the row the user opened, because drug_page does not carry the
+     * legacy id on its product object. They are for the old-keyed things only (community key, saved
+     * items, cache); the record itself is fetched and identified by [productId].
+     */
+    suspend fun detail(
+        productId: String,
+        lang: String,
+        category: String = "drugs",
+        rowNo: Long = 0L
+    ): Resource<PackageDetail> = withContext(Dispatchers.IO) {
+        try {
+            val page = YpApi.rpcObjectOrNull("drug_page", JSONObject().put("p_product_id", productId))
+                ?: return@withContext Resource.Error("This product is not in the catalogue.")
+            val prod = page.optJSONObject("product")
+                ?: return@withContext Resource.Error("This product is not in the catalogue.")
+            val sections = leafletFor(page, productId, lang)
+            val company = companyOf(prod)
+            Resource.Success(mapDetail(page, prod, sections, lang, category, rowNo, company))
+        } catch (e: Exception) {
+            Resource.Error(
+                "This product could not be loaded. Please retry.",
+                isOffline = e.message?.contains("failed to connect", true) == true ||
+                    e.message?.contains("timeout", true) == true
+            )
+        }
+    }
+
+    /** The bundle filename drug_page lists for [lang]; for a language with no leaflet, the English one. */
+    private fun bundleFor(page: JSONObject, lang: String): String? {
+        val arr = page.optJSONArray("leaflets") ?: return null
+        var fallback: String? = null
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val b = o.optString("bundle").trim()
+            if (b.isEmpty()) continue
+            if (o.optString("lang").equals(lang, true)) return b
+            if (o.optString("lang").equals("en", true)) fallback = b
+        }
+        return fallback
+    }
+
+    /**
+     * The leaflet in the requested language, plus the English one when that language has none. The
+     * English text then lands in the English column only, so an Arabic screen shows nothing rather
+     * than English dressed as Arabic.
+     */
+    private data class Leaflets(val own: List<LeafletSection>?, val englishFallback: List<LeafletSection>?)
+
+    private suspend fun leafletFor(page: JSONObject, productId: String, lang: String): Leaflets {
+        val own = YpLeaflet.load(productId, lang, bundleFor(page, lang))
+        if (own != null || lang.equals("en", true)) return Leaflets(own, null)
+        return Leaflets(null, YpLeaflet.load(productId, "en", bundleFor(page, "en")))
+    }
+
+    private data class Company(val nameEn: String?, val nameAr: String?, val logoUrl: String?)
+
+    /** product.company_id -> api.company, best effort. A miss leaves the company card hidden. */
+    private suspend fun companyOf(prod: JSONObject): Company? {
+        val id = if (prod.isNull("company_id")) return null else prod.optInt("company_id", -1)
+        if (id <= 0) return null
+        return try {
+            val arr = YpApi.get("company?company_id=eq.$id&select=name_en,name_ar,logo_url&limit=1")
+            val o = arr.optJSONObject(0) ?: return null
+            Company(
+                o.optString("name_en").trim().takeIf { it.isNotEmpty() },
+                o.optString("name_ar").trim().takeIf { it.isNotEmpty() },
+                o.optString("logo_url").trim().takeIf { it.isNotEmpty() }
+            )
+        } catch (e: Exception) { null }
+    }
+
+    private fun num(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
+    /** The product's own strength: strength_value + unit, else strength_display when it is a strength. */
+    private fun strengthOf(prod: JSONObject): String? {
+        val v = if (prod.isNull("strength_value")) null else prod.optDouble("strength_value").takeIf { !it.isNaN() }
+        val u = prod.optString("strength_unit").trim()
+        if (v != null && v > 0 && u.isNotEmpty()) return "${num(v)} $u"
+        val d = prod.optString("strength_display").trim()
+        return d.takeIf { looksLikeStrength(it) }
+    }
+
+    private fun section(sections: List<LeafletSection>?, code: String): String? {
+        val s = sections?.firstOrNull { it.code == code } ?: return null
+        val t = s.blocks.joinToString("\n") { it.text }.trim()
+        return t.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * drug_page -> PackageDetail. Every leaflet section keeps the payload's own code, so the section
+     * titles and order the detail screen already knows stay the same.
+     */
+    private fun mapDetail(
+        page: JSONObject,
+        prod: JSONObject,
+        sections: Leaflets,
+        lang: String,
+        category: String,
+        rowNo: Long,
+        company: Company?
+    ): PackageDetail {
+        val ar = lang.equals("ar", true)
+
+        // The requested language goes into its own column; a fallback English leaflet lands in the
+        // English column only.
+        val enSections = if (ar) sections.englishFallback else sections.own
+        val arSections = if (ar) sections.own else null
+        fun leaf(code: String): Pair<String?, String?> = section(enSections, code) to section(arSections, code)
+
+        val ingredients = page.optJSONArray("ingredients") ?: JSONArray()
+        val ingEn = ArrayList<String>()
+        val ingAr = ArrayList<String>()
+        for (i in 0 until ingredients.length()) {
+            val o = ingredients.optJSONObject(i) ?: continue
+            o.optString("name").trim().takeIf { it.isNotEmpty() }?.let { ingEn.add(it) }
+            o.optString("name_ar").trim().takeIf { it.isNotEmpty() }?.let { ingAr.add(it) }
+        }
+
+        val form = rememberedRow(prod.optString("product_id"))
+        val atcEn = listOfNotNull(
+            prod.optString("atc_code").trim().takeIf { it.isNotEmpty() },
+            prod.optString("atc_group_en").trim().takeIf { it.isNotEmpty() }
+        ).joinToString(" - ").takeIf { it.isNotEmpty() }
+        val atcAr = listOfNotNull(
+            prod.optString("atc_code").trim().takeIf { it.isNotEmpty() },
+            prod.optString("atc_group_ar").trim().takeIf { it.isNotEmpty() }
+        ).joinToString(" - ").takeIf { it.isNotEmpty() }
+
+        val price = if (prod.isNull("price_from_egp")) null else prod.optDouble("price_from_egp", 0.0).takeIf { it > 0 }
+
+        return PackageDetail(
+            category = category,
+            rowNo = rowNo,
+            productId = prod.optString("product_id").trim().takeIf { it.isNotEmpty() },
+            tradeNameEn = prod.optString("trade_name_en").trim(),
+            tradeNameAr = prod.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
+            nameStrengthEn = strengthOf(prod),
+            activeIngredientEn = ingEn.joinToString(", ").takeIf { it.isNotEmpty() },
+            activeIngredientAr = ingAr.joinToString(", ").takeIf { it.isNotEmpty() },
+            compositionTextEn = prod.optString("composition_text_en").trim().takeIf { it.isNotEmpty() },
+            compositionTextAr = prod.optString("composition_text_ar").trim().takeIf { it.isNotEmpty() },
+            dosageFormShortEn = form?.shortFormEn,
+            dosageFormShortAr = form?.shortFormAr,
+            formManufacturerEn = listOfNotNull(form?.shortFormEn, company?.nameEn).joinToString(" | ").takeIf { it.isNotEmpty() },
+            formManufacturerAr = listOfNotNull(form?.shortFormAr, company?.nameAr).joinToString(" | ").takeIf { it.isNotEmpty() },
+            manufacturerEn = company?.nameEn,
+            manufacturerAr = company?.nameAr,
+            productDescriptionEn = prod.optString("description_en").trim().takeIf { it.isNotEmpty() },
+            productDescriptionAr = prod.optString("description_ar").trim().takeIf { it.isNotEmpty() },
+            atcEn = atcEn,
+            atcAr = atcAr,
+            registrationNo = prod.optString("registration_no").trim().takeIf { it.isNotEmpty() },
+            registrationType = prod.optString("registration_type").trim().takeIf { it.isNotEmpty() },
+            marketingType = prod.optString("marketing_type").trim().takeIf { it.isNotEmpty() },
+            licenseStatus = prod.optString("license_status").trim().takeIf { it.isNotEmpty() },
+            pricingStatus = prod.optString("pricing_status").trim().takeIf { it.isNotEmpty() },
+            shelfLifeMonths = if (prod.isNull("shelf_life_months")) null else prod.optDouble("shelf_life_months").takeIf { !it.isNaN() },
+            priceEgp = price,
+            indicationsEn = leaf("indications").first,
+            indicationsAr = leaf("indications").second,
+            dosageEn = leaf("dosage").first,
+            dosageAr = leaf("dosage").second,
+            contraindicationsEn = leaf("contraindications").first,
+            contraindicationsAr = leaf("contraindications").second,
+            warningsEn = leaf("warnings").first,
+            warningsAr = leaf("warnings").second,
+            adverseEffectsEn = leaf("side_effects").first,
+            adverseEffectsAr = leaf("side_effects").second,
+            interactionsEn = leaf("interactions").first,
+            interactionsAr = leaf("interactions").second,
+            pregnancyLactationEn = leaf("pregnancy").first,
+            pregnancyLactationAr = leaf("pregnancy").second,
+            overdoseEn = leaf("overdose").first,
+            overdoseAr = leaf("overdose").second,
+            storageShelfLifeEn = leaf("storage").first,
+            storageShelfLifeAr = leaf("storage").second,
+            drivingMachinesEn = leaf("driving_machines").first,
+            drivingMachinesAr = leaf("driving_machines").second,
+            pharmacologyEn = leaf("pharmacology").first,
+            pharmacologyAr = leaf("pharmacology").second,
+            sourceDb = "api"
+        )
+    }
+
+    // ---- legacy ---------------------------------------------------------------------------------
+
+    /**
+     * api.resolve_legacy(category, rowNo) -> product_id. The only fallback for a key saved before
+     * the cutover: the old detail route, a saved item or a device cache entry whose product_id was
+     * never stored. Returns null when the old id maps to nothing, which is not an error.
+     */
+    suspend fun resolveLegacy(category: String?, rowNo: Long): String? = withContext(Dispatchers.IO) {
+        try {
+            val args = JSONObject().put("p_row_no", rowNo)
+                .put("p_category", if (category.isNullOrBlank()) JSONObject.NULL else category)
+            val arr = YpApi.rpcArray("resolve_legacy", args)
+            arr.optJSONObject(0)?.optString("product_id")?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null }
+    }
+}

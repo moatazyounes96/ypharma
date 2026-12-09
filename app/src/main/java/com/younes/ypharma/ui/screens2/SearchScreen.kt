@@ -58,7 +58,7 @@ fun SearchScreen(
     initialQuery: String = "",
     initialCategory: String? = null,
     onBack: () -> Unit = {},
-    onOpenDetail: (category: String, rowNo: Long, sourceDb: String) -> Unit = { _, _, _ -> },
+    onOpenDetail: (category: String, rowNo: Long, sourceDb: String, productId: String?) -> Unit = { _, _, _, _ -> },
     onSelectTab: (String) -> Unit = {},
     recents: List<com.younes.ypharma.SearchHit>? = null,
     queries: List<String> = emptyList(),
@@ -102,15 +102,11 @@ fun SearchScreen(
                 "pesticides", "disinfectants" -> "biocides"
                 else -> selectedCategory
             }
-            // The phone's index answers first (names and active ingredients, offline). One live read
-            // then fills price and availability for the rows it matched. A fresh install with no index
-            // yet, or a query the index does not hold, still falls back to the server-side search.
-            val localRows = if (q.length >= 2) (CloudCatalogRepository.searchLocal(q, mappedCat) as? Resource.Success)?.data else null
-            val res: Resource<List<SearchIdxRow>> = when {
-                localRows != null && localRows.isNotEmpty() -> Resource.Success(localRows)
-                mappedCat == null && q.length >= 2 -> CloudCatalogRepository.searchAll(q)
-                else -> CloudCatalogRepository.search(q, category = mappedCat)
-            }
+            // The catalogue is the new api schema now: api.search answers by product_id, and its own
+            // ranking covers exact names, prefixes, a trigram fuzzy tier and same-brand variants, so
+            // the phone's old name index is no longer consulted here.
+            val res: Resource<List<SearchIdxRow>> =
+                com.younes.ypharma.data.v3.YpCatalog.search(q, com.younes.ypharma.data.v3.YpCatalog.deptForAppCategory(mappedCat))
             if (gen == searchGen) searchState = res
         }
     }
@@ -556,8 +552,9 @@ fun SearchScreen(
                                             arabicView = isArabicView,
                                             onClick = {
                                                 com.younes.ypharma.Recents.pushQuery(text)
-                                                com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
-                                                onOpenDetail(item.category, item.rowNo, item.sourceDb)
+                                                com.younes.ypharma.data.v3.YpCatalog.rememberRow(item)
+                                                if (item.rowNo > 0) com.younes.ypharma.Recents.push(com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, item.rowNo, item.tradeNameEn, item.category, "", item.tradeNameAr))
+                                                onOpenDetail(item.category, item.rowNo, item.sourceDb, item.productId)
                                             }
                                         )
                                         }
