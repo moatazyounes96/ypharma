@@ -74,10 +74,9 @@ fun ReminderSettingsScreen(
                     EncryptedBackupManager.decrypt(it, restorePass.toCharArray())
                 }
             } catch (e: Exception) { null }
-            val ok = if (bytes == null) false else try {
-                context.getDatabasePath("reminders.db").outputStream().use { it.write(bytes) }
-                true
-            } catch (e: Exception) { false }
+            // Not a plain file write: the open Room database and its journals are closed first, or the
+            // restore races the handle the app is still using (H-09).
+            val ok = if (bytes == null) false else RemindersRepository.replaceDatabase(context, bytes)
             backupStatusMessage = when {
                 ok && arabic -> "تم استرجاع البيانات."
                 ok -> "Reminders restored."

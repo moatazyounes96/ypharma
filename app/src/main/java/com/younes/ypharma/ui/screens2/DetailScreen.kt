@@ -1356,7 +1356,7 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                             .padding(horizontal = 8.dp, vertical = 3.dp)) {
                             Text(
                                 if (substance) (if (ar) "عن المادة الفعالة" else "Active substance info")
-                                else (if (ar) "عن الدوا" else "Product info"),
+                                else (if (ar) "عن الدواء" else "Product info"),
                                 style = st(10.5f, FontWeight.Bold, if (substance) DC.MintDark else DC.Peri), maxLines = 1)
                         }
                         if (src.second.isNotBlank()) {

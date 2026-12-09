@@ -322,6 +322,28 @@ class RemindersRepository(
         @Volatile
         private var INSTANCE: RemindersRepository? = null
 
+        /**
+         * Replaces the reminders database with [bytes]: close the open database, delete its journals,
+         * write the restored file, then open it again so the next read sees the restored rows.
+         * The caller has already decrypted the bytes.
+         */
+        fun replaceDatabase(context: Context, bytes: ByteArray): Boolean = try {
+            synchronized(this) {
+                INSTANCE = null
+                RemindersDatabase.closeInstance()
+                val db = context.getDatabasePath("reminders.db")
+                for (suffix in arrayOf("-wal", "-shm", "-journal")) {
+                    try { java.io.File(db.path + suffix).delete() } catch (_: Exception) { }
+                }
+                db.outputStream().use { it.write(bytes) }
+                getInstance(context)
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+
         fun getInstance(context: Context): RemindersRepository {
             return INSTANCE ?: synchronized(this) {
                 val database = RemindersDatabase.getInstance(context)

@@ -90,6 +90,19 @@ abstract class RemindersDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Closes the open database and drops the cached instance, so the next getInstance() opens
+         * whatever file is on disk. Restore needs this before it writes: Room holds a live connection
+         * and a write-ahead log, and writing over reminders.db underneath it either corrupts the file
+         * or leaves the old pages visible, which is the one failure a restore cannot recover from.
+         */
+        fun closeInstance() {
+            synchronized(this) {
+                try { INSTANCE?.close() } catch (_: Exception) { }
+                INSTANCE = null
+            }
+        }
+
         fun getInstance(context: Context): RemindersDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
