@@ -219,9 +219,15 @@ object YpCatalog {
             // Keep the record on the device under its product id, so this product opens again with no
             // network. The leaflet text is fetched separately and is not part of the stored record.
             com.younes.ypharma.data.DeviceCache.putDetailByProduct(productId, page.toString())
-            val sections = leafletFor(page, productId, lang)
+            // Ask the catalogue whether this product's leaflet is usable before fetching any text. A
+            // suppressed leaflet is not fetched at all: not from the leaflet project, and not from the
+            // bundle file, which holds the same wrong text. Null (the question could not be answered)
+            // behaves exactly as before, so a network blip cannot blank a good leaflet.
+            val state = YpLeaflet.state(productId)
+            val suppressed = state == YpLeaflet.STATE_NOT_USABLE || state == YpLeaflet.STATE_NONE
+            val sections = if (suppressed) Leaflets(null, null) else leafletFor(page, productId, lang)
             val company = companyOf(prod)
-            Resource.Success(mapDetail(page, prod, sections, lang, category, rowNo, company))
+            Resource.Success(mapDetail(page, prod, sections, lang, category, rowNo, company, state))
         } catch (e: Exception) {
             Resource.Error(
                 "This product could not be loaded. Please retry.",
@@ -308,7 +314,8 @@ object YpCatalog {
         lang: String,
         category: String,
         rowNo: Long,
-        company: Company?
+        company: Company?,
+        leafletState: String? = null
     ): PackageDetail {
         val ar = lang.equals("ar", true)
 
@@ -389,7 +396,8 @@ object YpCatalog {
             drivingMachinesAr = leaf("driving_machines").second,
             pharmacologyEn = leaf("pharmacology").first,
             pharmacologyAr = leaf("pharmacology").second,
-            sourceDb = "api"
+            sourceDb = "api",
+            leafletState = leafletState
         )
     }
 

@@ -223,7 +223,15 @@ data class PackageDetail(
     // never as a fallback to row_no.
     @SerialName("ingredient_ids") val ingredientIds: List<Long>? = null,
 
-    val sourceDb: String? = null
+    val sourceDb: String? = null,
+
+    /**
+     * api.product_leaflet_state: "available", "not_usable" or "none". Kept so the screen can tell the
+     * three empty states apart, because they are three different facts: a leaflet we have, a leaflet
+     * that is the wrong leaflet for this medicine, and a medicine with no leaflet at all. Null when the
+     * question could not be answered, which shows nothing extra rather than a claim.
+     */
+    @SerialName("leaflet_state") val leafletState: String? = null
 ) {
     fun registrationDisplay(ar: Boolean): String? {
         val n = registrationNo?.trim()?.takeIf { it.isNotEmpty() }

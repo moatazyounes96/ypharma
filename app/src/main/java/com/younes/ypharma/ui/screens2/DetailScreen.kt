@@ -836,6 +836,27 @@ fun DetailScreen(
                         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             sections.forEach { sec -> LeafletAccordion(sec, ar, p.sectionSources) }
                         }
+                    } else {
+                        // Three empty states, three sentences (main, 2026-12-09 18:17). "not_usable" is a
+                        // leaflet we hold that is the wrong leaflet for this medicine, so it reads
+                        // differently from a medicine that has no leaflet at all, and it never falls back
+                        // to the bundle file. The reason the catalogue records is for us, not for this
+                        // screen. A state we could not read shows nothing extra rather than a claim.
+                        val msg = when (p.leafletState) {
+                            "not_usable" -> if (ar) "النشرة غير متاحة لهذا المستحضر" else "The leaflet is not available for this medicine"
+                            "none" -> if (ar) "لا توجد نشرة لهذا المستحضر" else "No leaflet for this medicine"
+                            else -> null
+                        }
+                        if (msg != null) {
+                            SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
+                            YpCard(Modifier.padding(horizontal = 20.dp)) {
+                                Text(
+                                    msg,
+                                    style = (if (ar) YpType.Body.ar() else YpType.Body).copy(color = theme.textMuted),
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
                     }
                     // TEMPORARY: the community host is keyed by "DR" + (1000000 + the old row number), so a
                     // product with no old id has no key there and the card is hidden rather than shown

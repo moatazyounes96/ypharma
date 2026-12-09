@@ -41,6 +41,32 @@ data class LeafletSection(val code: String, val nameEn: String, val nameAr: Stri
  */
 object YpLeaflet {
     const val BUDGET_MS = 2000L
+
+    /** The three answers api.product_leaflet_state can give. */
+    const val STATE_AVAILABLE = "available"
+    const val STATE_NOT_USABLE = "not_usable"
+    const val STATE_NONE = "none"
+
+    /**
+     * What the catalogue says about this product's leaflet: "available", "not_usable" or "none", and
+     * null when the question could not be answered.
+     *
+     * "not_usable" means the leaflet the catalogue holds is the wrong leaflet for this medicine (an
+     * oral tablet carrying an eye-drop leaflet, a merged leaflet describing a different drug). For that
+     * state the bundle file must not be read either: the bundle holds the same wrong text, so falling
+     * back to it would show exactly the thing the status exists to hide. The reason the row carries is
+     * for us, never for the screen.
+     */
+    suspend fun state(productId: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val o = YpApi.rpcObjectOrNull("product_leaflet_state", JSONObject().put("p_product_id", productId))
+            o?.optString("status")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
     private const val PER_TRY_MS = 900L
 
     private val http: OkHttpClient by lazy {
