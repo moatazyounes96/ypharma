@@ -1967,7 +1967,7 @@ def _full_nav_bar():
     _tap_bar('Notifications')
     ns = step('f99_nav_notifications')
     t = ' | '.join(texts(ns))
-    _v('nav_notifications_tab', bool(re.search(r'^Notifications', t)) and
+    _v('nav_notifications_tab', any(x.strip() == 'Notifications' for x in texts(ns)) and
        bool(re.search(r'No notifications yet|New update|Delete all|Sign in to see notifications', t)),
        'inbox held: %s' % t[:300])
     _tap_bar('Tools')
@@ -2165,7 +2165,12 @@ def _full_dose_risk_and_age():
         return
 
     def ceiling(text):
-        """The largest amount the card states, in mg, from either '3000 mg' or '3 g'."""
+        """The card's stated daily ceiling in mg. The 'Daily ceiling:' line is read first: the
+        card's own note quotes the other band's figure ("3 g a day instead of the default 4 g"),
+        so a max scan over the whole text returns 4000 for a card that prints 3000."""
+        m = re.search(r'Daily ceiling:\s*(\d+(?:\.\d+)?)\s*(mg|g)\b', text, re.I)
+        if m:
+            return float(m.group(1)) * (1000.0 if m.group(2).lower() == 'g' else 1.0)
         best = 0.0
         for n, unit in re.findall(r'(\d+(?:\.\d+)?)\s*(mg|g|ml)\b', text, re.I):
             if unit.lower() == 'ml':
@@ -2235,6 +2240,7 @@ def _full_dose_risk_and_age():
         t = ' | '.join(texts(ns))
         if re.search(r'Type at least two letters', t):
             break
+        top()
         tap(r'^(Change|تغيير)$', wait=3)
     last_used = bool(re.search(r'Last used|آخر دواء', t))
     guidance = bool(re.search(r'Type at least two letters', t))
