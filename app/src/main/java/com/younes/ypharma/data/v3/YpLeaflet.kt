@@ -59,8 +59,18 @@ object YpLeaflet {
      */
     suspend fun state(productId: String): String? = withContext(Dispatchers.IO) {
         try {
-            val o = YpApi.rpcObjectOrNull("product_leaflet_state", JSONObject().put("p_product_id", productId))
-            o?.optString("status")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+            // api.product_leaflet_state returns a row set, so PostgREST answers with an array
+            // ([{"status":"not_usable","reason":"..."}]), not an object. Parsing it as an object threw,
+            // the catch turned that into null, and null deliberately means "could not answer", so every
+            // leaflet was fetched and the not-usable sentence never appeared on any page.
+            val raw = YpApi.rpc("product_leaflet_state", JSONObject().put("p_product_id", productId)).trim()
+            val o: JSONObject? = when {
+                raw.isEmpty() || raw == "null" -> null
+                raw.startsWith("[") -> org.json.JSONArray(raw).optJSONObject(0)
+                else -> JSONObject(raw)
+            }
+            o?.optString("status")?.trim()?.lowercase()
+                ?.takeIf { it.isNotEmpty() && it != "null" }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

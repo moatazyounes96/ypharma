@@ -17,5 +17,8 @@ object HomeSlideDebug {
     fun apply(intent: android.content.Intent?) {
         if (!BuildConfig.DEBUG) return
         variant = intent?.getStringExtra("slide_variant").orEmpty()
+        // One line per launch: the frames leg proves the extra reached the app instead of photographing
+        // the default rail twice and calling it a pair.
+        android.util.Log.i("YpSlide", "variant=" + variant.ifEmpty { "default" })
     }
 }

@@ -327,9 +327,10 @@ fun AppNav(lang: AppLanguage) {
                                 else -> Unit
                             }
                         },
-                        onOpenHit = { hit ->
-                            nav.navigate("search?q=${Uri.encode(hit.name)}")
-                        },
+                        // A recents row is a product that was opened, not a query: it reopens the product by
+                        // the key it stored. Sending it to search?q=<name> lost the identity the row exists
+                        // to carry and put the user on a result list instead of the drug he tapped.
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -356,7 +357,8 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.SavedScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
-                        onOpen = { hit -> nav.navigate("search?q=${Uri.encode(hit.name)}") },
+                        // Same defect as the home recents row: a saved drug opened a search for its name.
+                        onOpen = { hit -> nav.navigate(detailRoute(hit)) },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"

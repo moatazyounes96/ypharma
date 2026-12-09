@@ -8388,14 +8388,13 @@ def suite_v3keys():
     # before the frame is taken.
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _ensure_home(); _home_top(); time.sleep(1)
+    # A plain tap on the placeholder leaves the box unfocused (runs 48348338923 and 48354855154 both
+    # typed into nothing and scored the home screen as a missing suggestion row). open_search_field()
+    # plus typ_slow() is the path that works, and the text is confirmed on screen before the frame.
     focused = False
-    for _ in range(3):
-        if tap(r'What are you looking for|عن ماذا تبحث', wait=2):
-            adb('shell', 'input', 'text', 'Torvst'); time.sleep(3)
-            if 'torvst' in ' | '.join(texts(dump())).lower():
-                focused = True
-                break
-            adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
+    if open_search_field():
+        clear_all(); typ_slow('Torvst'); time.sleep(3)
+        focused = 'torvst' in ' | '.join(texts(dump())).lower()
     if not focused:
         _v('v3k_near_match_row', False, 'the search field never took the typed text')
     else:
@@ -8437,6 +8436,9 @@ def suite_v3dept():
     CODE_RE = re.compile(r'(?<![A-Za-z])(%s)(?![A-Za-z])' % '|'.join(CODES))
     ARABIC_LABELS = ['الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
                      'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية']
+    # The same seven in English, from CategoryLabels.categoryLabelEn: the chip row scrolls, so a chip is
+    # found by its label, never by position.
+    EN_LABELS = ['Human Medicines', 'Cosmetics', 'Supplements', 'Herbal', 'Biologicals', 'Biocides', 'Medical Devices']
 
     def keep(tag, ns):
         t = ' | '.join(texts(ns))
@@ -8445,10 +8447,14 @@ def suite_v3dept():
         return t
 
     def raw_codes_seen():
+        """A node whose whole text is a department code. Not a substring search: 'drugs' is also an
+        ordinary English word, and run 48355791118 failed this sweep on the nav label "Saved drugs" while
+        the defect it exists to catch is a row that prints the code itself where a label belongs."""
         hits = []
         for tag, t in dumps:
-            for m in CODE_RE.finditer(t):
-                hits.append('%s: %s' % (tag, m.group(1)))
+            for node in t.split(' | '):
+                if node.strip().lower() in CODES:
+                    hits.append('%s: %s' % (tag, node.strip()))
         return hits
 
     def page_text_until(pat, tries=8, tag='page'):
@@ -8476,37 +8482,61 @@ def suite_v3dept():
     _ensure_home(); _home_top(); time.sleep(1)
     keep('slide_inset', step('v3d_slide_inset'))
     shot('v3d_slide_inset')
+    # The component is applicationId + the activity's own class: the app id is com.ypharma.app and the
+    # namespace is com.younes.ypharma, so '-n PKG/.MainActivity' resolved to a class that does not exist,
+    # the app stayed dead, the relaunch below started it with no extra, and run 48355791118 photographed
+    # the default rail twice and called it a pair.
+    adb('shell', 'logcat', '-c')
     adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
-    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity', '-e', 'slide_variant', 'bleed'); time.sleep(9)
+    adb('shell', 'am', 'start', '-n', PKG + '/com.younes.ypharma.MainActivity', '-e', 'slide_variant', 'bleed'); time.sleep(9)
     dismiss(); _ensure_home(); _home_top(); time.sleep(2)
     keep('slide_bleed', step('v3d_slide_bleed'))
     shot('v3d_slide_bleed')
-    _v('v3d_slide_pair', True, 'both slider variants photographed from the same build')
+    slide_log = adb('logcat', '-d', '-s', 'YpSlide:I')
+    _v('v3d_slide_pair', 'variant=bleed' in slide_log,
+       'the bleed extra reached the app: %s' % (slide_log.strip().splitlines()[-1] if slide_log.strip() else 'no YpSlide line'))
 
-    # 2. the chip row, Arabic, on a 360 dp screen
+    # 2. the chip row, Arabic, on a 360 dp screen. The chips are on the SEARCH screen, directly under
+    # the box. Run 48355791118 looked for them on Home, which has no chip row at all, so it scored seven
+    # "chip not found" and a missing chip row against a screen that never had one.
     _set_language_arabic()
     adb('shell', 'wm', 'size', '720x1280'); adb('shell', 'wm', 'density', '320'); time.sleep(2)
     _relaunch(); dismiss(); _ensure_home(); time.sleep(2)
     keep('narrow_home', step('v3d_narrow_home'))
-    adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
-    _ensure_home(); time.sleep(1)
-    typed = False
-    for _ in range(3):
-        if tap(r'عن ماذا تبحث|What are you looking for', wait=2):
-            adb('shell', 'input', 'text', 'torvast'); time.sleep(4)
-            if 'torvast' in ' | '.join(texts(dump())).lower():
-                typed = True; break
-    if not typed:
-        _v('v3d_chips_visible', False, 'the search box never took the query on the narrow profile')
+    shot('v3d_narrow_home')
+
+    def chip_y(ns=None):
+        ns = ns if ns is not None else dump()
+        for x in ns:
+            if (x.get('text') or '').strip() in ARABIC_LABELS + EN_LABELS:
+                return str(x['cy'])
+        return '640'
+
+    def tap_chip(label):
+        """Tap a chip by its own label, scrolling the row sideways until the label is on screen.
+        A positional tap is wrong here: the row scrolls, and All sits at the head of it."""
+        for _ in range(5):
+            ns = dump()
+            hit = next((x for x in ns if (x.get('text') or '').strip() == label
+                        and 0 < (x['b'][3] - x['b'][1]) < 200), None)
+            if hit:
+                adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy'])); time.sleep(3.5)
+                return True
+            adb('shell', 'input', 'swipe', '650', chip_y(ns), '150', chip_y(ns), '350'); time.sleep(1.5)
+        return False
+
+    if not open_search_field():
+        _v('v3d_chips_visible', False, 'the search screen never opened on the narrow profile')
     else:
         first = keep('chips_row_1', step('v3d_chips_row_1'))
         shot('v3d_chips_row_1')
-        adb('shell', 'input', 'swipe', '600', '700', '150', '700', '400'); time.sleep(2)
+        adb('shell', 'input', 'swipe', '650', chip_y(), '120', chip_y(), '400'); time.sleep(2)
         second = keep('chips_row_2', step('v3d_chips_row_2'))
         shot('v3d_chips_row_2')
         seen = [l for l in ARABIC_LABELS if l in (first + ' | ' + second)]
-        _v('v3d_chips_visible', len(seen) >= 6,
-           '%d of 7 approved Arabic labels seen across two swipes: %s' % (len(seen), ', '.join(seen)))
+        _v('v3d_chips_visible', len(seen) == len(ARABIC_LABELS),
+           '%d of 7 approved Arabic labels across the row and one swipe: %s' % (len(seen), ', '.join(seen)))
+        adb('shell', 'input', 'swipe', '120', chip_y(), '650', chip_y(), '400'); time.sleep(2)
     # 2b. every chip, tapped with an EMPTY search box. This is the shape that bit us: api.search with no
     # text scans the whole department, cosmetics died on a 53,857 row scan with a 500 after forty seconds,
     # and the screen said "the catalogue is down" to anyone who tapped that chip. No leg tapped a chip with
@@ -8515,19 +8545,10 @@ def suite_v3dept():
     ERR_PHRASES = ('temporarily unavailable', 'could not answer', 'please retry', 'إعادة المحاولة')
     chip_results = []
     for label in ARABIC_LABELS:
-        if not tap(r'^(مسح|Clear)$', wait=1):
-            adb('shell', 'input', 'keyevent', '123')
-            for _ in range(14):
-                adb('shell', 'input', 'keyevent', '67')
-            time.sleep(1)
-        found = tap(re.escape(label), wait=1)
-        if not found:
-            adb('shell', 'input', 'swipe', '600', '700', '200', '700', '300'); time.sleep(1.5)
-            found = tap(re.escape(label), wait=1)
-        if not found:
+        if not tap_chip(label):
             chip_results.append((label, 'chip not found'))
             continue
-        time.sleep(3.5)
+        time.sleep(1.5)
         t = ' | '.join(texts(dump()))
         dumps.append(('chip_empty_%s' % label, t))
         bad = [w for w in ERR_PHRASES if w in t.lower()]
@@ -8541,45 +8562,51 @@ def suite_v3dept():
     adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
     _relaunch(); dismiss(); _ensure_home()
 
-    # 3. supplements, cosmetics and a drug page
+    # 3. supplements, cosmetics and a drug page, each reached through its OWN department chip, so the
+    # department on the page is the department that was asked for. Run 48355791118 searched a name that
+    # lives in the drugs department, photographed a MEDICINES page eight times and scored it as the
+    # supplements page; a leg must fail when the screen it photographed is not the screen it meant.
     _ensure_english()
 
-    def open_query(q, tag):
+    def open_dept(chip, q, tag):
         _ensure_home(); _home_top()
-        _b140_search(q, tag + '_search', {})
-        return _open_first_result(tag + '_open')
+        if not open_search_field():
+            return None, ''
+        clear_all()
+        if not tap_chip(chip):
+            rec.append('!! chip %r never reached' % chip)
+            return None, ''
+        # Tapping a chip takes the focus off the box, and typing into an unfocused box is the false
+        # verdict this suite was rewritten after. Open the field again, then type: the chip stays
+        # selected while the query is typed under it.
+        if not open_search_field():
+            return None, ''
+        clear_all(); typ_slow(q); time.sleep(3)
+        if not _open_first_result(tag + '_open'):
+            return None, ''
+        return page_text_until(r'(?i)' + re.escape(q), tag=tag + '_page')
 
-    if open_query('Melatovant', 'v3d_supp'):
-        ok, t = page_text_until(r'(?i)melatovant', tag='v3d_supp_page')
-        shot('v3d_supplements')
+    def dept_leg(chip, q, tag, want_interactions, key_open, key_int, forbidden):
+        ok_page, t = open_dept(chip, q, tag)
+        if ok_page is None:
+            _v(key_open, False, 'a %s page never opened' % chip.lower())
+            return
+        shot(tag)
         low = t.lower()
-        _v('v3d_supplements_open', ok, 'a supplements product page opened')
-        _v('v3d_supplements_no_interactions', ('interactions' not in low) and ('التداخلات' not in t),
-           'no interactions section on a supplements page' if 'interactions' not in low else 'an interactions section is on a supplements page')
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    else:
-        _v('v3d_supplements_open', False, 'a supplements product page did not open')
+        _v(key_open, ok_page, 'a %s page opened' % chip.lower())
+        _v(key_int, ('interactions' in low) == want_interactions,
+           'an interactions section is on the page' if 'interactions' in low else 'no interactions section on the page')
+        wrong = [b for b in forbidden if b in t]
+        _v(tag + '_right_department', not wrong,
+           'the page carries the %s badge' % chip if not wrong
+           else 'the page shows another department: %s' % ', '.join(wrong))
 
-    if open_query('Cream lip Colour', 'v3d_cos'):
-        ok, t = page_text_until(r'(?i)cream', tag='v3d_cos_page')
-        shot('v3d_cosmetics')
-        low = t.lower()
-        _v('v3d_cosmetics_open', ok, 'a cosmetics product page opened')
-        _v('v3d_cosmetics_no_interactions', 'interactions' not in low,
-           'no interactions section on a cosmetics page' if 'interactions' not in low else 'an interactions section is on a cosmetics page')
-        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
-    else:
-        _v('v3d_cosmetics_open', False, 'a cosmetics product page did not open')
-
-    if open_query('Torvast', 'v3d_drug'):
-        ok, t = page_text_until(r'(?i)torvast', tag='v3d_drug_page')
-        shot('v3d_drug')
-        low = t.lower()
-        _v('v3d_drug_open', ok, 'a drug page opened')
-        _v('v3d_drug_has_interactions', 'interactions' in low,
-           'the interactions tile is on a drug page' if 'interactions' in low else 'the interactions tile is missing on a drug page')
-    else:
-        _v('v3d_drug_open', False, 'a drug page did not open')
+    dept_leg('Supplements', 'melatonin', 'v3d_supplements', False,
+             'v3d_supplements_open', 'v3d_supplements_no_interactions', ['MEDICINES', 'COSMETICS'])
+    dept_leg('Cosmetics', 'cream', 'v3d_cosmetics', False,
+             'v3d_cosmetics_open', 'v3d_cosmetics_no_interactions', ['MEDICINES', 'SUPPLEMENTS'])
+    dept_leg('Human Medicines', 'torvast', 'v3d_drug', True,
+             'v3d_drug_open', 'v3d_drug_has_interactions', ['COSMETICS', 'SUPPLEMENTS'])
 
     # 4. the sweep
     hits = raw_codes_seen()

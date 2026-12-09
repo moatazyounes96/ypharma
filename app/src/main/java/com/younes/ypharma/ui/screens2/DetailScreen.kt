@@ -467,11 +467,18 @@ fun DetailScreen(
                         contentAlignment = Alignment.Center) {
                         Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
                     }
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank() && rowNo > 0) {
-                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: return@clickable, category, "", pkg?.tradeNameAr)
+                    // The bookmark writes a key, not a label. It used to build the hit without the
+                    // product_id while the recents push a few lines up carried it, so a saved row was
+                    // stored with "p":"" and could only ever reopen by the legacy row number (run
+                    // 48354855154, yp_saved). A product opened by product_id alone (rowNo 0) can be
+                    // saved too, so the control is enabled whenever there is an identity to store.
+                    val savedProductId = pkg?.productId ?: productId
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank() && (rowNo > 0 || savedProductId != null)) {
+                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: return@clickable, category, "", pkg?.tradeNameAr, savedProductId)
                         com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
                     }, contentAlignment = Alignment.Center) {
-                        val isSavedNow = com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
+                        val isSavedNow = if (savedProductId != null) com.younes.ypharma.Recents.saved.any { it.productId == savedProductId }
+                            else com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
                         YpIcon(YpIcons.Bookmark, if (ar) "حفظ الدواء" else "Save drug", if (isSavedNow || saved) DC.Mint else Color.White, size = 22.dp)
                     }
                 }

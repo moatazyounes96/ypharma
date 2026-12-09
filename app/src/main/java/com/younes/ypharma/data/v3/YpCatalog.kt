@@ -188,7 +188,7 @@ object YpCatalog {
             // The old numeric id, when this product has one. 0 means "no legacy id": the detail screen
             // opens it by product_id and hides the things that are still keyed by the old id.
             rowNo = if (r.isNull("legacy_row_no")) 0L else r.optLong("legacy_row_no", 0L),
-            productId = r.optString("product_id").trim().takeIf { it.isNotEmpty() },
+            productId = r.text("product_id"),
             tradeNameEn = r.text("trade_name_en").orEmpty(),
             tradeNameAr = r.text("trade_name_ar"),
             // The card's strength chip comes from the numeric field, never from strength_display,
@@ -282,9 +282,9 @@ object YpCatalog {
             val arr = YpApi.get("company?company_id=eq.$id&select=name_en,name_ar,logo_url&limit=1")
             val o = arr.optJSONObject(0) ?: return null
             Company(
-                o.optString("name_en").trim().takeIf { it.isNotEmpty() },
-                o.optString("name_ar").trim().takeIf { it.isNotEmpty() },
-                o.optString("logo_url").trim().takeIf { it.isNotEmpty() }
+                o.text("name_en"),
+                o.text("name_ar"),
+                o.text("logo_url")
             )
         } catch (e: Exception) { null }
     }
@@ -338,18 +338,18 @@ object YpCatalog {
         val ingAr = ArrayList<String>()
         for (i in 0 until ingredients.length()) {
             val o = ingredients.optJSONObject(i) ?: continue
-            o.optString("name").trim().takeIf { it.isNotEmpty() }?.let { ingEn.add(it) }
-            o.optString("name_ar").trim().takeIf { it.isNotEmpty() }?.let { ingAr.add(it) }
+            o.text("name")?.let { ingEn.add(it) }
+            o.text("name_ar")?.let { ingAr.add(it) }
         }
 
         val form = rememberedRow(prod.optString("product_id"))
         val atcEn = listOfNotNull(
-            prod.optString("atc_code").trim().takeIf { it.isNotEmpty() },
-            prod.optString("atc_group_en").trim().takeIf { it.isNotEmpty() }
+            prod.text("atc_code"),
+            prod.text("atc_group_en")
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
         val atcAr = listOfNotNull(
-            prod.optString("atc_code").trim().takeIf { it.isNotEmpty() },
-            prod.optString("atc_group_ar").trim().takeIf { it.isNotEmpty() }
+            prod.text("atc_code"),
+            prod.text("atc_group_ar")
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
 
         val price = if (prod.isNull("price_from_egp")) null else prod.optDouble("price_from_egp", 0.0).takeIf { it > 0 }
@@ -357,29 +357,29 @@ object YpCatalog {
         return PackageDetail(
             category = category,
             rowNo = rowNo,
-            productId = prod.optString("product_id").trim().takeIf { it.isNotEmpty() },
-            tradeNameEn = prod.optString("trade_name_en").trim(),
-            tradeNameAr = prod.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
+            productId = prod.text("product_id"),
+            tradeNameEn = prod.text("trade_name_en").orEmpty(),
+            tradeNameAr = prod.text("trade_name_ar"),
             nameStrengthEn = strengthOfProduct(prod),
             activeIngredientEn = ingEn.joinToString(", ").takeIf { it.isNotEmpty() },
             activeIngredientAr = ingAr.joinToString(", ").takeIf { it.isNotEmpty() },
-            compositionTextEn = prod.optString("composition_text_en").trim().takeIf { it.isNotEmpty() },
-            compositionTextAr = prod.optString("composition_text_ar").trim().takeIf { it.isNotEmpty() },
+            compositionTextEn = prod.text("composition_text_en"),
+            compositionTextAr = prod.text("composition_text_ar"),
             dosageFormShortEn = form?.shortFormEn,
             dosageFormShortAr = form?.shortFormAr,
             formManufacturerEn = listOfNotNull(form?.shortFormEn, company?.nameEn).joinToString(" | ").takeIf { it.isNotEmpty() },
             formManufacturerAr = listOfNotNull(form?.shortFormAr, company?.nameAr).joinToString(" | ").takeIf { it.isNotEmpty() },
             manufacturerEn = company?.nameEn,
             manufacturerAr = company?.nameAr,
-            productDescriptionEn = prod.optString("description_en").trim().takeIf { it.isNotEmpty() },
-            productDescriptionAr = prod.optString("description_ar").trim().takeIf { it.isNotEmpty() },
+            productDescriptionEn = prod.text("description_en"),
+            productDescriptionAr = prod.text("description_ar"),
             atcEn = atcEn,
             atcAr = atcAr,
-            registrationNo = prod.optString("registration_no").trim().takeIf { it.isNotEmpty() },
-            registrationType = prod.optString("registration_type").trim().takeIf { it.isNotEmpty() },
-            marketingType = prod.optString("marketing_type").trim().takeIf { it.isNotEmpty() },
-            licenseStatus = prod.optString("license_status").trim().takeIf { it.isNotEmpty() },
-            pricingStatus = prod.optString("pricing_status").trim().takeIf { it.isNotEmpty() },
+            registrationNo = prod.text("registration_no"),
+            registrationType = prod.text("registration_type"),
+            marketingType = prod.text("marketing_type"),
+            licenseStatus = prod.text("license_status"),
+            pricingStatus = prod.text("pricing_status"),
             shelfLifeMonths = if (prod.isNull("shelf_life_months")) null else prod.optDouble("shelf_life_months").takeIf { !it.isNaN() },
             priceEgp = price,
             indicationsEn = leaf("indications").first,
