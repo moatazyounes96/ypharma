@@ -83,8 +83,12 @@ fun SavedScreen(
                                 )
                                 // A saved row's subtitle from a search hit is just the category ("drugs"),
                                 // which says nothing the list does not already show.
+                                // A saved row's subtitle from a search hit is just the category, which says
+                                // nothing the list does not already show. The test asks the label table
+                                // whether the string is a department, so a supplement or a device is hidden
+                                // too instead of printing the raw code it used to.
                                 val sub = hit.subtitle.takeIf {
-                                    it.isNotBlank() && it.lowercase() !in setOf("drugs", "drug", "cosmetics", "biocides", "biological")
+                                    it.isNotBlank() && !com.younes.ypharma.CategoryLabels.isDepartmentCode(it)
                                 }
                                 if (sub != null) {
                                     Spacer(Modifier.height(YpSpace.S4))

@@ -217,8 +217,8 @@ fun SearchScreen(
                             // prints through: categoryLabelAr for Arabic and CategoryStyles for English,
                             // so a row and a card cannot name one department two ways. Both accept the
                             // catalogue's plural codes. Blank means no label, never a raw key.
-                            val deptText = if (isArabicView) com.younes.ypharma.categoryLabelAr(sg.entry.dept)
-                                           else com.younes.ypharma.ui.components.CategoryStyles.of(sg.entry.dept).labelEn
+                            val deptText = if (isArabicView) com.younes.ypharma.CategoryLabels.categoryLabelAr(sg.entry.dept)
+                                           else com.younes.ypharma.CategoryLabels.categoryLabelEn(sg.entry.dept)
                             if (sg.entry.dept != null && deptText.isNotBlank()) {
                                 Spacer(Modifier.width(YpSpace.S8))
                                 Text(

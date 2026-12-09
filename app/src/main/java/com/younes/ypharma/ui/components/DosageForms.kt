@@ -228,14 +228,28 @@ object CategoryStyles {
         else -> category?.trim()?.lowercase()
     }
 
-    fun of(category: String?): CategoryStyle = when (key(category)) {
-        "drugs" -> CategoryStyle("أدوية بشرية", "Human medicines", c(0x0C915B), c(0xE3F6EC))
-        "supplement" -> CategoryStyle("مكملات", "Supplements", c(0xA16207), c(0xFFF1BF))
-        "herbal" -> CategoryStyle("أعشاب", "Herbal", c(0x5F7A00), c(0xEAF3CC))
-        "cosmetics" -> CategoryStyle("مستحضرات تجميل", "Cosmetics", c(0xC71F78), c(0xFCE4F0))
-        "biocides" -> CategoryStyle("مبيدات ومطهرات", "Pesticides and disinfectants", c(0xD2480F), c(0xFFE5D9))
-        "biological" -> CategoryStyle("مستحضرات حيوية", "Biologicals", c(0x6D4AE8), c(0xEDE7FE))
-        "device" -> CategoryStyle("أجهزة", "Devices", c(0x2F6FEB), c(0xDFEBFD))
-        else -> CategoryStyle(category ?: "", category ?: "", c(0x475569), c(0xEDEFF3))
+    /**
+     * The colour is this table's own; the words are not. Labels come from
+     * [com.younes.ypharma.CategoryLabels] so a card badge and a chip cannot name one department two ways.
+     */
+    fun of(category: String?): CategoryStyle {
+        val k = key(category)
+        val (strong, tint) = when (k) {
+            "drugs" -> c(0x0C915B) to c(0xE3F6EC)
+            "supplement" -> c(0xA16207) to c(0xFFF1BF)
+            "herbal" -> c(0x5F7A00) to c(0xEAF3CC)
+            "cosmetics" -> c(0xC71F78) to c(0xFCE4F0)
+            "biocides" -> c(0xD2480F) to c(0xFFE5D9)
+            "biological" -> c(0x6D4AE8) to c(0xEDE7FE)
+            "device" -> c(0x2F6FEB) to c(0xDFEBFD)
+            else -> c(0x475569) to c(0xEDEFF3)
+        }
+        val ar = com.younes.ypharma.CategoryLabels.categoryShortAr(category)
+        val en = com.younes.ypharma.CategoryLabels.categoryShortEn(category)
+        return if (ar.isEmpty() && en.isEmpty()) {
+            CategoryStyle(category ?: "", category ?: "", strong, tint)
+        } else {
+            CategoryStyle(ar, en, strong, tint)
+        }
     }
 }
