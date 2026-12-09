@@ -59,6 +59,17 @@ interaction and leaflet paths before settings and account screens. Main set that
 | L-07 | Low | `db/interaction/` & `db/` lack base DDL matching current `product_interactions_for` and clinical `dose_*_public` views | open |  |  |
 | L-08 | Low | Duplicate legacy color definitions (`Ui.kt` `YpColors` alongside `Tokens.kt` `YpColor` and `AppThemeEngine`) | open |  |  |
 
+## From the user's own report (frames only, no review id)
+
+The style and the background styles. Proof is a run id plus the frames, and a pixel count from
+`renders/frame_diff.py`. A row here closes on the frame that shows the pattern, not on the commit.
+
+| id | finding | state | commit | proof |
+|---|---|---|---|---|
+| S-01 | The four background styles draw nothing. On Home in glass light, `plain` and `dots` are byte-identical (md5 5babdf3c), and `mesh` to `silk` to `plain` moves a mean of 0.02/255. Amplified 8x the difference is pure black. | open |  | run 48382328731, frames 07-10, `v3glass-home-diff-x8.png` |
+| S-02 | The glass style is not applied to Home at all. Standard light against glass light on Home is 35.54% of pixels differ>8 at mean 3.61/255, and the 8x amplified difference shows only card edges, no pattern and no frost. On Settings glass does land (71.91%, mean 18.03) but as a flat grey-green sheet with washed card text, not a glass surface. | open | a0c6eb2, 9f45187 tried | run 48382328731, frames 01-06, `v3glass-after-9f45187.png`, `v3glass-settings-after.png` |
+| S-03 | A department chip tap must drop the keyboard itself and leave the list on screen. Two new assertions read straight after the tap, before the harness dismisses anything: `v3d_chip_kb_closed` and `v3d_chip_list_visible`. | proof owed | 2c0f6fa, harness 36947ea | needs a v3dept run on 36947ea |
+
 ## Ordered work queue
 
 1. The frames from the runs in the emulator (chip row, badges, titles, leaflet sentence).
