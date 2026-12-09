@@ -127,24 +127,22 @@ fun YpSearchResultCard(
 ) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
 
-    val catBadgeColor = when (category.lowercase()) {
-        "drugs" -> (if (theme.isDark) Color(0xFF1E3A2F) else YpColor.MintTint) to theme.accent
-        "cosmetics" -> (if (theme.isDark) Color(0xFF3B1D28) else Color(0xFFFCE4EC)) to Color(0xFFF06292)
-        "biocides" -> (if (theme.isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)) to Color(0xFF4CAF50)
+    // All seven departments take their badge tint from the palette the search cards already use, so a
+    // supplement or a device is not the only card with a grey badge. Colours only: the words come from
+    // CategoryLabels.
+    val catBadgeColor = when (category.lowercase().removeSuffix("s")) {
+        "drug" -> (if (theme.isDark) Color(0xFF1E3A2F) else YpColor.MintTint) to theme.accent
+        "cosmetic" -> (if (theme.isDark) Color(0xFF3B1D28) else Color(0xFFFCE4EC)) to Color(0xFFF06292)
+        "biocide" -> (if (theme.isDark) Color(0xFF1B3820) else Color(0xFFE8F5E9)) to Color(0xFF4CAF50)
         "biological" -> (if (theme.isDark) Color(0xFF261D3B) else Color(0xFFEDE7F6)) to Color(0xFF9575CD)
+        "supplement" -> (if (theme.isDark) Color(0xFF3A2A10) else Color(0xFFFFF1BF)) to Color(0xFFA16207)
+        "herbal" -> (if (theme.isDark) Color(0xFF26300F) else Color(0xFFEAF3CC)) to Color(0xFF5F7A00)
+        "device" -> (if (theme.isDark) Color(0xFF16243D) else Color(0xFFDFEBFD)) to Color(0xFF2F6FEB)
         else -> theme.bgPage to theme.textMuted
     }
 
-    val catNameAr = when (category.lowercase()) {
-        "drugs" -> "دواء بشري"
-        "cosmetics" -> "تجميل"
-        "biocides" -> "مبيد حيوي"
-        "biological" -> "حيوي/لقاح"
-        "supplement" -> "مكمل غذائي"
-        "herbal" -> "عشبي"
-        "device" -> "جهاز طبي"
-        else -> ""
-    }
+    // The card's own name for the department, from the one table (short form, it is a badge).
+    val catNameAr = com.younes.ypharma.CategoryLabels.categoryShortAr(category)
 
     val cardShape = RoundedCornerShape(YpRadius.Card)
 
@@ -336,10 +334,12 @@ fun YpCategoryGridCard(
     val icon = when (category.id) {
         "drugs" -> YpIcons.HumanMedicines
         "cosmetics" -> YpIcons.Cosmetics
-        "biocides" -> YpIcons.Pesticides
-        "pesticides" -> YpIcons.Pesticides
+        "biocides", "pesticides" -> YpIcons.Pesticides
         "disinfectants" -> YpIcons.Disinfectant
         "biological" -> YpIcons.Biological
+        "supplements", "supplement" -> YpIcons.Sachet
+        "herbal" -> YpIcons.Drops
+        "devices", "device" -> YpIcons.Thermometer
         else -> YpIcons.HumanMedicines
     }
     val cardShape = RoundedCornerShape(YpRadius.Card)

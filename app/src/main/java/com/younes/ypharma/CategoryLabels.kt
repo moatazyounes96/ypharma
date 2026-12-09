@@ -79,6 +79,13 @@ object CategoryLabels {
         else -> ""
     }
 
+    /**
+     * True for the departments that carry a dose rule and interaction pairs: drugs and biological only
+     * (catalog.department.is_drug). The other five have neither by design, so a screen must hide those
+     * sections entirely rather than render an empty one that explains itself.
+     */
+    fun isDrugDepartment(key: String?): Boolean = key(key) == "drugs" || key(key) == "biological"
+
     /** True when the string names a department, so a screen showing it as a subtitle would repeat itself. */
     fun isDepartmentCode(key: String?): Boolean = key(key).isNotEmpty() && categoryLabelEn(key).isNotEmpty()
 }

@@ -478,15 +478,15 @@ fun DetailScreen(
                 if (pkg != null && facts != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val (catEn, catAr) = when (pkg.category.lowercase()) {
-                                "drugs" -> "DRUG" to "دواء"
-                                "cosmetics" -> "COSMETIC" to "مستحضر تجميل"
-                                "biological" -> "BIOLOGICAL" to "منتج حيوي"
-                                "biocides" -> "BIOCIDE" to "مبيد حيوي"
-                                "supplement" -> "SUPPLEMENT" to "مكمل غذائي"
-                                "herbal" -> "HERBAL" to "عشبي"
-                                "device" -> "DEVICE" to "جهاز طبي"
-                                else -> pkg.category.uppercase() to com.younes.ypharma.categoryLabelAr(pkg.category)
+                            // The badge is the department in the app's own words: the English badge is the
+                            // short form in capitals, the Arabic one is the short form, both from the one
+                            // table. This was a third copy of the seven names with its own wording.
+                            val badgeEn = com.younes.ypharma.CategoryLabels.categoryShortEn(pkg.category)
+                            val badgeAr = com.younes.ypharma.CategoryLabels.categoryShortAr(pkg.category)
+                            val (catEn, catAr) = if (badgeEn.isEmpty() && badgeAr.isEmpty()) {
+                                pkg.category.uppercase() to ""
+                            } else {
+                                badgeEn.uppercase() to badgeAr
                             }
                             Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(formStyleFor(pkg, facts?.form).color.copy(alpha = 0.16f)).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -658,10 +658,12 @@ fun DetailScreen(
                     // never lets a missing record look like safety. The tile opens either way and the
                     // interactions screen states which of the three cases applies.
                     var interactionPairs by remember(rowNo) { mutableStateOf<Int?>(null) }
+                    // One rule for the whole screen: drugs and biological carry interactions, the other
+                    // five departments do not (catalog.department.is_drug), so the tile is not drawn at
+                    // all rather than drawn empty with a sentence explaining why.
+                    val isDrugDept = com.younes.ypharma.CategoryLabels.isDrugDepartment(p.category)
                     LaunchedEffect(rowNo, p.category) {
-                        val lookupHere = DetailPreviewOverride == null && (
-                            p.category.equals("drugs", true) || p.category.equals("drug", true) ||
-                                p.category.equals("biological", true))
+                        val lookupHere = DetailPreviewOverride == null && isDrugDept
                         interactionPairs = if (!lookupHere) null else
                             when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo)) {
                                 is com.younes.ypharma.data.InteractionsLookup.Loaded -> r.data.pairs.size.takeIf { it > 0 }
@@ -691,7 +693,7 @@ fun DetailScreen(
                             Tile(YpIcons.Interactions, if (ar) "التداخلات" else "Interactions",
                                 interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" }
                                     ?: (if (ar) "عرض" else "View"), DC.Muted) { onInteractions(rowNo, p.tradeNameEn) }
-                        ).forEach { t ->
+                        ).filter { t -> isDrugDept || t.label != (if (ar) "التداخلات" else "Interactions") }.forEach { t ->
                             Column(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
                                 .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = t.act),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {

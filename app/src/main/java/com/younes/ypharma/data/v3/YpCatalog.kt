@@ -26,7 +26,13 @@ import org.json.JSONObject
  * is what the old app did.
  */
 object YpCatalog {
-    val APP_DEPTS = listOf("drugs", "cosmetics", "biocides", "biological")
+    /**
+     * Every department the catalogue has, from the one table that names them. This used to be a
+     * four-code literal here and another one in the legacy repository, which is why supplements,
+     * herbal and devices (2,726 products) were unreachable by search: the API could answer, the app
+     * never asked. Nothing in the app may keep its own copy of this list.
+     */
+    val APP_DEPTS: List<String> = com.younes.ypharma.CategoryLabels.DEPARTMENTS
 
     private const val NAME_INDEX_COLS = "product_id,trade_name_en,trade_name_ar,ingredient_names,department_code"
     private const val NAME_INDEX_COLS_PLAIN = "product_id,trade_name_en,trade_name_ar,ingredient_names"

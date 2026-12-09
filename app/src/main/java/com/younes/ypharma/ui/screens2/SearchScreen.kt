@@ -234,19 +234,34 @@ fun SearchScreen(
 
             Spacer(Modifier.height(YpSpace.S12))
 
-            // 1. PRIMARY CATEGORY CHIPS (Drugs / Biological / Cosmetics / Biocides) DIRECTLY UNDER SEARCH
+            // 1. ONE CHIP PER CATALOGUE DEPARTMENT, DIRECTLY UNDER SEARCH. Seven, because the catalogue
+            // has seven and a department the user cannot filter is a department he cannot find: three of
+            // them (supplements, herbal, devices) had no chip and no search behind them at all.
             Row(
                 Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)
             ) {
-                val catList = listOf(
-                    CatItem("drugs", "أدوية بشرية", "Human Medicines", YpIcons.HumanMedicines),
-                    CatItem("cosmetics", "مستحضرات تجميل", "Cosmetics", YpIcons.Cosmetics),
-                    CatItem("biocides", "مبيدات ومطهرات", "Biocides", YpIcons.Pesticides),
-                    CatItem("biological", "مستحضرات حيوية", "Biologicals", YpIcons.Biological)
+                // Labels come from CategoryLabels (the approved wording); this list only decides the
+                // icon and the order, so a department can never be named two ways in two places.
+                val chipIcons = mapOf(
+                    "drugs" to YpIcons.HumanMedicines,
+                    "cosmetics" to YpIcons.Cosmetics,
+                    "supplements" to YpIcons.Sachet,
+                    "herbal" to YpIcons.Drops,
+                    "biological" to YpIcons.Biological,
+                    "biocides" to YpIcons.Pesticides,
+                    "devices" to YpIcons.Thermometer
                 )
+                val catList = com.younes.ypharma.CategoryLabels.DEPARTMENTS.map { code ->
+                    CatItem(
+                        code,
+                        com.younes.ypharma.CategoryLabels.categoryLabelAr(code),
+                        com.younes.ypharma.CategoryLabels.categoryLabelEn(code),
+                        chipIcons[code] ?: YpIcons.Pill
+                    )
+                }
 
                 run {
                     val allSelected = selectedCategory == null
