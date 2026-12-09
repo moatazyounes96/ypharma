@@ -9296,6 +9296,53 @@ def suite_v3glass():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+def suite_v3tier():
+    """One frame per theme, of the part of Settings the other suites never photograph.
+
+    suite_v3glass shoots the top of Settings, which stops just above the tier banner, so the one
+    change on that screen a person notices without being told - the banner moving off the mint
+    accent onto MintSurface - had no frame behind it. This scrolls to the USER TIER section and
+    shoots it in standard light and in glass light.
+    """
+    rec = []
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('v3tier_launch_failed'); save_logcat('v3tier_launch_failed')
+        _v('v3tier_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    for tag, style in (('std_light', 0), ('glass_light', 1)):
+        ok, got = _write_appearance(style, 0, 0)
+        _v('v3tier_pref_%s' % tag, ok, 'the app is holding style=%d mode=0 bg=0' % style)
+        rec.append('prefs %s:\n%s\n' % (tag, got))
+        _ensure_home(); time.sleep(1)
+        _tap_tab('Settings'); time.sleep(4)
+        found = False
+        for _ in range(8):
+            if re.search(r'USER TIER|SEARCH QUOTA|تصنيف المستخدم', ' | '.join(texts(dump()))):
+                found = True
+                break
+            swipe_up(0.45); time.sleep(2)
+        time.sleep(1)
+        f = shot('v3tier_%s_banner' % tag)
+        rec.append('%s banner -> %s  section_found=%s  texts=%r'
+                   % (tag, f, found, ' | '.join(texts(dump()))[:200]))
+        if found:
+            _v('v3tier_%s_banner' % tag, True, 'the tier section is on screen')
+        else:
+            _hskip('v3tier_%s_banner' % tag, 'the tier section was not reached in 8 swipes')
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+    _write_appearance(0, 0, 0)
+    save_logcat('v3tier_end')
+    with open(OUT + '/v3tier.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9336,6 +9383,8 @@ def _dispatch_suite():
         guard(suite_v3pub, 'v3pub')
     if SUITE in ('v3remember',):
         guard(suite_v3remember, 'v3remember')
+    if SUITE in ('v3tier',):
+        guard(suite_v3tier, 'v3tier')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
