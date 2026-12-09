@@ -9270,11 +9270,19 @@ def suite_v3glass():
         frames.append(settings_shot('v3gl_%s' % tag))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
-    # the four background styles, all in glass light where the pattern is strongest
+    # the four background styles in glass light, where the pattern is meant to be strongest
     for i, name in enumerate(BG_NAMES):
         ok, got = _write_appearance(1, 0, i)
         _v('v3gl_pref_bg_%s' % name, ok, 'bg=%d' % i)
         frames.append(home_shot('v3gl_bg%d_%s' % (i, name)))
+
+    # ...and the same four in standard light, because a pattern drawn in one style only is exactly
+    # what this suite exists to catch. Run 48382328731 photographed them in glass only, so a pattern
+    # that standard mode does not draw would have read as "the backgrounds do nothing".
+    for i, name in enumerate(BG_NAMES):
+        ok, got = _write_appearance(0, 0, i)
+        _v('v3gl_pref_stbg_%s' % name, ok, 'style=0 bg=%d' % i)
+        frames.append(home_shot('v3gl_stbg%d_%s' % (i, name)))
 
     # leave the app as it was found
     _write_appearance(0, 0, 0)
