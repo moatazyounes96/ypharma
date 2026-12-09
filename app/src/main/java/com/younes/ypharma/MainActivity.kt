@@ -532,7 +532,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenProfile = { nav.navigate("profile") },
                         onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
                         onOpenDrugDetail = { drugCode ->
-                            nav.navigate("search/$drugCode")
+                            if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -617,7 +617,7 @@ fun AppNav(lang: AppLanguage) {
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
                         onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
-                        onOpenDrugDetail = { drugCode -> nav.navigate("search/${Uri.encode(drugCode)}") },
+                        onOpenDrugDetail = { drugCode -> if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}") },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -641,7 +641,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenSettings = { nav.navigate("more") },
                         onOpenVerification = { nav.navigate("verification") },
                         onOpenDrugDetail = { drugCode ->
-                            nav.navigate("search/$drugCode")
+                            if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}")
                         },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onEditAccount = { nav.navigate("edit_account") }
@@ -652,7 +652,7 @@ fun AppNav(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.DmInboxScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
-                        onOpenThread = { otherId, name -> nav.navigate("dm_thread/$otherId?name=" + android.net.Uri.encode(name)) }
+                        onOpenThread = { otherId, name -> if (otherId.isNotBlank()) nav.navigate("dm_thread/${Uri.encode(otherId)}?name=${Uri.encode(name)}") }
                     )
                 }
 
@@ -670,7 +670,7 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         authorId = entry.arguments?.getString("authorId") ?: "",
                         onBack = { nav.popBackStack() },
-                        onOpenThread = { otherId, name -> nav.navigate("dm_thread/$otherId?name=" + android.net.Uri.encode(name)) }
+                        onOpenThread = { otherId, name -> if (otherId.isNotBlank()) nav.navigate("dm_thread/${Uri.encode(otherId)}?name=${Uri.encode(name)}") }
                     )
                 }
 
@@ -685,7 +685,7 @@ fun AppNav(lang: AppLanguage) {
                         onOpenBlocked = { nav.navigate("blocked_users") },
                         onOpenSupport = { nav.navigate("support") },
                         onOpenUpdates = { nav.navigate("updates") },
-                        onOpenPolicy = { which -> nav.navigate("policy/" + which) },
+                        onOpenPolicy = { which -> if (which.isNotBlank()) nav.navigate("policy/${Uri.encode(which)}") },
                         onOpenNotifications = { nav.navigate("notifications") },
                         onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
