@@ -9518,6 +9518,17 @@ def _set_remember(want):
     return bool(box.get('checked')) if box else None
 
 
+def _remember_pref():
+    """The marker 43971fc writes at a successful sign-in: yp_settings / yp_remember_me.
+
+    Read from the file rather than through the app, because the whole point is what survives a
+    restart. 'absent' means the app has never recorded a choice, which the code treats as true.
+    """
+    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_settings.xml') or ''
+    m = re.search(r'name="yp_remember_me"\s+value="(true|false)"', out)
+    return m.group(1) if m else 'absent'
+
+
 def _bio_stored():
     """The stored biometric entry: yp_bio.xml holds a 'blob' string while biometric sign-in is enrolled."""
     out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_bio.xml') or ''
@@ -9569,9 +9580,13 @@ def suite_v3remember():
         bio_after = _bio_stored()
         rec.append('== %s: wanted_checked=%s home=%s login=%s bio_stored_before=%s bio_stored_after=%s'
                    % (tag, want_checked, home, login, bio_before, bio_after))
+        pref = _remember_pref()
+        rec.append('   marker yp_remember_me=%s' % pref)
         if want_checked:
             _v(tag + '_cold_start_home', home and not login, 'home=%s login=%s' % (home, login))
+            _v(tag + '_pref_true', pref == 'true', 'yp_remember_me=%s' % pref)
         else:
+            _v(tag + '_pref_false', pref == 'false', 'yp_remember_me=%s' % pref)
             _v(tag + '_cold_start_login', login and not home, 'home=%s login=%s' % (home, login))
             # The biometric entry has to be gone with the session. Two proofs: the stored blob is
             # cleared, and the quick sign-in button cannot get you in.
