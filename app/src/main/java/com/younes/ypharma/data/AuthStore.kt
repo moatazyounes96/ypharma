@@ -55,6 +55,17 @@ object AuthStore {
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         tokens = SecureStore(context, PREFS)
+        // "Remember me" off means this session does not survive a restart. The clear happens here,
+        // before any screen can read signedInId, so the UI and the token store cannot disagree.
+        // The marker is read straight from yp_settings rather than through AppSettings, so this does
+        // not depend on which init runs first.
+        val settings = context.applicationContext.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
+        val remembered = if (settings.contains("yp_remember_me")) settings.getBoolean("yp_remember_me", true) else true
+        if (!remembered && tokens.getString("access") != null) {
+            tokens.clear()
+            prefs.edit().clear().apply()
+            try { com.younes.ypharma.data.BiometricVault.disable(context) } catch (_: Exception) {}
+        }
     }
     private fun ready() = ::prefs.isInitialized && ::tokens.isInitialized
 

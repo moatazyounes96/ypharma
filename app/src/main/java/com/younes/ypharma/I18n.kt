@@ -32,6 +32,8 @@ object AppSettings {
     var showUnverified by mutableStateOf(true)
     /** Presence: the Settings switch. On by default, so nobody's behaviour changes until they choose. */
     var onlineStatus by mutableStateOf(true)
+    /** "Remember me": when false the session is cleared at the next cold start. Default true. */
+    var rememberMe by mutableStateOf(true)
 
     private var store: android.content.SharedPreferences? = null
 
@@ -43,12 +45,15 @@ object AppSettings {
         // Frozen spec 4.11: "Show unverified content" default OFF.
         showUnverified = if (d.contains("yp_show_unverified")) d.getBoolean("yp_show_unverified", false) else false
         onlineStatus = if (d.contains("yp_online_status")) d.getBoolean("yp_online_status", true) else true
+        rememberMe = if (d.contains("yp_remember_me")) d.getBoolean("yp_remember_me", true) else true
     }
 
     fun updateLanguage(l: AppLanguage) { language = l; store?.edit()?.putString("yp_language", l.raw)?.apply() }
     fun updateArabicIndic(v: Boolean) { arabicIndicNumerals = v; store?.edit()?.putBoolean("yp_arabic_indic", v)?.apply() }
     fun updateShowUnverified(v: Boolean) { showUnverified = v; store?.edit()?.putBoolean("yp_show_unverified", v)?.apply() }
     fun updateOnlineStatus(v: Boolean) { onlineStatus = v; store?.edit()?.putBoolean("yp_online_status", v)?.apply() }
+    /** Written at a successful sign-in, from the checkbox at that moment: a toggle alone changes nothing. */
+    fun updateRememberMe(v: Boolean) { rememberMe = v; store?.edit()?.putBoolean("yp_remember_me", v)?.apply() }
 
     fun num(value: Double, maxFraction: Int = 1): String {
         val f = NumberFormat.getNumberInstance(

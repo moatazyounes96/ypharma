@@ -229,7 +229,7 @@ fun LoginScreen(
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var rememberMe by remember { mutableStateOf(true) }
+    var rememberMe by remember { mutableStateOf(com.younes.ypharma.AppSettings.rememberMe) }
     var selectedAuthMode by remember { mutableStateOf(initialMode) } // 0 = Sign in, 1 = Register
     var confirmPassword by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -362,9 +362,16 @@ fun LoginScreen(
                 AuthStore.Result.OK -> {
                     if (selectedAuthMode == 1) persistPendingAvatar()
                     busy = false
+                    // "Remember me" is recorded here, at the moment the session is created, from the box
+                    // as it stands: flipping the box alone must never touch an existing session.
+                    com.younes.ypharma.AppSettings.updateRememberMe(rememberMe)
                     val act = ctx as? android.app.Activity
                     val rt = AuthStore.refreshToken
-                    if (selectedAuthMode == 0 && act != null && rt != null && com.younes.ypharma.data.BiometricVault.supported &&
+                    // Not remembering the session also means no biometric shortcut back into it.
+                    if (!rememberMe && act != null) {
+                        try { com.younes.ypharma.data.BiometricVault.disable(act) } catch (_: Exception) {}
+                    }
+                    if (rememberMe && selectedAuthMode == 0 && act != null && rt != null && com.younes.ypharma.data.BiometricVault.supported &&
                         true) {
                         com.younes.ypharma.data.BiometricVault.enroll(act,
                             if (arabic) "فعّل الدخول بالبصمة" else "Enable biometric sign-in",
