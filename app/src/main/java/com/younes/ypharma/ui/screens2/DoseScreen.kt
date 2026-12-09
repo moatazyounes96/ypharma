@@ -1,21 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
 
-/** Arabic-Indic and Persian digits as ASCII, so a number typed on an Arabic keyboard parses
- *  the same as one typed on a Latin keyboard. */
-private fun normalizeDigits(s: String): String {
-    if (s.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return s
-    val out = StringBuilder(s.length)
-    for (ch in s) out.append(
-        when (ch) {
-            in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
-            in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
-            else -> ch
-        }
-    )
-    return out.toString()
-}
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1029,4 +1014,19 @@ private fun wordsNameProduct(hay: List<String>, needle: List<String>): Boolean {
         if (hit) return true
     }
     return false
+}
+
+/** Arabic-Indic and Persian digits as ASCII, so a number typed on an Arabic keyboard parses
+ *  the same as one typed on a Latin keyboard. */
+private fun normalizeDigits(s: String): String {
+    if (s.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return s
+    val out = StringBuilder(s.length)
+    for (ch in s) out.append(
+        when (ch) {
+            in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+            in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+            else -> ch
+        }
+    )
+    return out.toString()
 }
