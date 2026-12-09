@@ -742,7 +742,7 @@ fun SettingsScreen(
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(
-                                text = if (arabic) "فتح talk >" else "Open talk >",
+                                text = if (arabic) "فتح talk ‹" else "Open talk ›",
                                 color = YpColor.Navy,
                                 fontSize = 13.sp
                             )
@@ -755,7 +755,7 @@ fun SettingsScreen(
                             border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
-                            Text(text = if (arabic) "توثيق الحساب >" else "Verify your account >", color = YpColor.Navy, fontSize = 13.sp)
+                            Text(text = if (arabic) "توثيق الحساب ‹" else "Verify your account ›", color = YpColor.Navy, fontSize = 13.sp)
                         }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -765,7 +765,7 @@ fun SettingsScreen(
                             border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
-                            Text(text = if (arabic) "المستخدمون المحظورون >" else "Blocked users >", color = YpColor.Navy, fontSize = 13.sp)
+                            Text(text = if (arabic) "المستخدمون المحظورون ‹" else "Blocked users ›", color = YpColor.Navy, fontSize = 13.sp)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
@@ -774,7 +774,7 @@ fun SettingsScreen(
                             border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
-                            Text(text = if (arabic) "الإشعارات >" else "Notifications >", color = YpColor.Navy, fontSize = 13.sp)
+                            Text(text = if (arabic) "الإشعارات ‹" else "Notifications ›", color = YpColor.Navy, fontSize = 13.sp)
                         }
                     }
                 }
