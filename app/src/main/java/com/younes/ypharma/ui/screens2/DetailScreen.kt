@@ -381,7 +381,10 @@ fun DetailScreen(
     // through the same productInteractions(productId) lookup the manual checker uses.
     onInteractions: (Long, String) -> Unit = { _, _ -> },
     onDose: () -> Unit = {},
-    onOpenItem: (Long) -> Unit = {}
+    // The alternative's own department travels with the row (H-01): this used to be the old row number
+    // alone, and MainActivity opened every one of them as "drugs", so an alternative from cosmetics,
+    // supplements or devices landed on a drug page.
+    onOpenItem: (Long, String) -> Unit = { _, _ -> }
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -738,7 +741,7 @@ fun DetailScreen(
                             }
                         }
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, onOpenItem, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
@@ -1583,7 +1586,7 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
 private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
 
 @Composable
-private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long) -> Unit, unlisted: Boolean = false,
+private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
                               same: List<CloudCatalogRepository.AltRow> = emptyList()) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات بدائل لهذا القسم بعد" else "The catalog does not hold alternative data for this category yet")
@@ -1600,7 +1603,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
             Text(if (ar) "نفس المادة الفعالة بتركيز مختلف" else "Same active ingredient, different strength",
                 style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             same.forEach { a ->
-                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr, if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).joinToString(" · "),
@@ -1618,7 +1621,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 shownOther = true
                 Text(if (ar) "أشكال أخرى" else "Other forms", style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             }
-            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text((if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr) ?: "", style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)

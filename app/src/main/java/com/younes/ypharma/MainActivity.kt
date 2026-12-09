@@ -823,7 +823,12 @@ fun AppNav(lang: AppLanguage) {
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
                         },
                         onDose = { nav.navigate("dose") },
-                        onOpenItem = { rn -> nav.navigate("detail/drugs/$rn") },
+                        // H-01: an alternative row opens in its own department. This was "detail/drugs/$rn",
+                        // so an alternative from cosmetics, supplements or devices opened as a drug.
+                        onOpenItem = { rn, cat ->
+                            val c = if (cat.isBlank()) "drugs" else cat
+                            nav.navigate("detail/$c/$rn")
+                        },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()
                             nav.navigate("add_reminder?ingredientIds=$ids&drugName=${Uri.encode(drugName)}")
