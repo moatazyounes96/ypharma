@@ -9104,10 +9104,14 @@ def suite_v3badges():
         others = [d[2] for d in DEPTS if d[2] != badge and d[2].upper() in words]
         _v('v3g_%s_badge' % badge.lower(), bool(seen_badge) and not others,
            'badge=%s other departments on the page=%s' % (bool(seen_badge), others))
-        if chip != 'Human Medicines':
-            _v('v3g_%s_title' % badge.lower(), not re.search(r'Drug details', t),
-               'the header title follows the department' if not re.search(r'Drug details', t)
-               else 'the header still says Drug details on a %s page' % chip.lower())
+        # The header band only: the title is one node near the top, and a whole-page search for
+        # 'Drug details' would also match a nav label or a suggestion row and read as a defect that
+        # is not there. Drugs and biological legitimately carry that title (isDrugDepartment), so
+        # only the other five are asked to follow their department.
+        hdr = ' | '.join((x['text'] or '') for x in ns if x['b'][1] < 420)
+        if chip not in ('Human Medicines', 'Biologicals'):
+            _v('v3g_%s_title' % badge.lower(), not re.search(r'Drug details', hdr),
+               'header=%r' % hdr[:80])
 
     # the Arabic header of a non-drug page
     try:
@@ -9117,7 +9121,9 @@ def suite_v3badges():
         if ns is not None:
             t = keep('v3g_ar_supplements_page', ns)
             shot('v3g_ar_supplements_header')
-            wrong_title = bool(re.search(r'تفاصيل الدواء', t))
+            hdr = ' | '.join((x['text'] or '') for x in ns if x['b'][1] < 420)
+            rec.append('== v3g_ar_header\n%s\n' % hdr)
+            wrong_title = bool(re.search(r'تفاصيل الدواء', hdr))
             _v('v3g_ar_title_follows_department', not wrong_title,
                'the Arabic header says تفاصيل الدواء on a supplements page' if wrong_title
                else 'the Arabic header does not say تفاصيل الدواء')
