@@ -157,7 +157,7 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val doseText = "${plan.doseAmount} ${plan.doseUnit} · ${getInstructionText(context, plan.instructions.raw)}"
+        val doseText = "${plan.doseAmount} ${plan.doseUnit} · ${plan.instructions.label(context)}"
         val title = context.getString(R.string.notification_dose_due) + ": " + plan.customName
 
         val builder = NotificationCompat.Builder(context, CHANNEL_DOSES)
@@ -196,14 +196,5 @@ object NotificationHelper {
             .setAutoCancel(true)
 
         manager.notify(notificationId, builder.build())
-    }
-
-    private fun getInstructionText(context: Context, raw: String): String {
-        return when (raw) {
-            "BEFORE_MEAL" -> context.getString(R.string.instruction_before_meal)
-            "AFTER_MEAL" -> context.getString(R.string.instruction_after_meal)
-            "WITH_MEAL" -> context.getString(R.string.instruction_with_meal)
-            else -> context.getString(R.string.instruction_irrelevant)
-        }
     }
 }

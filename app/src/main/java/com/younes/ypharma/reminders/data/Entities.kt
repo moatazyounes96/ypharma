@@ -1,6 +1,9 @@
 package com.younes.ypharma.reminders.data
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.room.*
+import com.younes.ypharma.R
 
 enum class DosageForm(val raw: String, val labelEn: String, val labelAr: String) {
     TABLET("TABLET", "Tablet", "قرص"),
@@ -19,11 +22,15 @@ enum class DosageForm(val raw: String, val labelEn: String, val labelAr: String)
     }
 }
 
-enum class MealInstruction(val raw: String) {
-    BEFORE_MEAL("BEFORE_MEAL"),
-    AFTER_MEAL("AFTER_MEAL"),
-    WITH_MEAL("WITH_MEAL"),
-    IRRELEVANT("IRRELEVANT");
+enum class MealInstruction(val raw: String, @StringRes val labelRes: Int) {
+    BEFORE_MEAL("BEFORE_MEAL", R.string.instruction_before_meal),
+    AFTER_MEAL("AFTER_MEAL", R.string.instruction_after_meal),
+    WITH_MEAL("WITH_MEAL", R.string.instruction_with_meal),
+    IRRELEVANT("IRRELEVANT", R.string.instruction_irrelevant);
+
+    /** The words a user reads, never the storage token. Every entry has to name a string resource,
+     *  so a new instruction cannot be added without a label and no caller needs a fallback. */
+    fun label(context: Context): String = context.getString(labelRes)
 
     companion object {
         fun from(value: String?): MealInstruction = entries.firstOrNull { it.raw.equals(value, ignoreCase = true) } ?: IRRELEVANT
@@ -41,12 +48,15 @@ enum class ScheduleType(val raw: String) {
     }
 }
 
-enum class DoseStatus(val raw: String) {
-    PENDING("PENDING"),
-    TAKEN("TAKEN"),
-    SKIPPED("SKIPPED"),
-    SNOOZED("SNOOZED"),
-    MISSED("MISSED");
+enum class DoseStatus(val raw: String, @StringRes val labelRes: Int) {
+    PENDING("PENDING", R.string.status_pending),
+    TAKEN("TAKEN", R.string.status_taken),
+    SKIPPED("SKIPPED", R.string.status_skipped),
+    SNOOZED("SNOOZED", R.string.status_snoozed),
+    MISSED("MISSED", R.string.status_missed);
+
+    /** The words a user reads, never the storage token. See MealInstruction.label. */
+    fun label(context: Context): String = context.getString(labelRes)
 
     companion object {
         fun from(value: String?): DoseStatus = entries.firstOrNull { it.raw.equals(value, ignoreCase = true) } ?: PENDING
