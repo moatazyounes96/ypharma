@@ -8092,7 +8092,7 @@ def suite_torvast():
                 # a build signed with another key will not install over the CI build: remove it first,
                 # which is also what a fresh user has (no previous install)
                 rec.append('first install attempt: %s' % out.strip()[:300])
-                adb('uninstall', 'com.younes.ypharma')
+                adb('uninstall', 'com.ypharma.app')
                 out = adb('install', '-d', f)
             rec.append('install shipped build: %s' % out.strip()[:300])
             log('  [torvast] install:', out.strip()[:200])
