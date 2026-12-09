@@ -408,7 +408,20 @@ fun DetailScreen(
                     rowNo = rowNo
                 )
             } else {
-                CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
+                // An id that was saved before the cutover, or an old route from a link. resolve_legacy
+                // is the only fallback: when it answers, the record still comes from the new api by
+                // product_id; when it does not, the old host is asked as it always was.
+                val resolved = if (rowNo > 0) com.younes.ypharma.data.v3.YpCatalog.resolveLegacy(category, rowNo) else null
+                if (resolved != null) {
+                    com.younes.ypharma.data.v3.YpCatalog.detail(
+                        productId = resolved,
+                        lang = if (isArabicView) "ar" else "en",
+                        category = category,
+                        rowNo = rowNo
+                    )
+                } else {
+                    CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
+                }
             }
         }
     }
