@@ -36,6 +36,7 @@ fun PlansListScreen(
     val repository = remember { RemindersRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
     val plans by repository.getAllPlans().collectAsState(initial = emptyList())
+    var pendingDelete by remember { mutableStateOf<MedicationPlanWithDetails?>(null) }
 
     Scaffold(
         topBar = {
@@ -122,12 +123,11 @@ fun PlansListScreen(
                             scope.launch { repository.togglePlanActive(item.plan.id, active) }
                         },
                         onEdit = { onEditPlan(item.plan.id) },
-                        onDelete = {
-                            scope.launch { repository.deletePlan(item.plan.id) }
-                        },
+                        onDelete = { pendingDelete = item },
                         onDuplicate = {
                             scope.launch {
-                                val dup = item.plan.copy(id = 0L, customName = "${item.plan.customName} (نسخة)")
+                                val suffix = if (arabic) "(نسخة)" else "(Copy)"
+                                val dup = item.plan.copy(id = 0L, customName = "${item.plan.customName} $suffix")
                                 val times = item.times.map { it.timeOfDay }
                                 repository.savePlan(dup, times, item.stock?.copy(planId = 0L))
                             }
@@ -136,6 +136,35 @@ fun PlansListScreen(
                 }
             }
         }
+    }
+
+    pendingDelete?.let { delItem ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(if (arabic) "حذف الخطة الدوائية؟" else "Delete medication plan?") },
+            text = {
+                Text(
+                    if (arabic) "سيتم حذف خطة \"${delItem.plan.customName}\" وإيقاف تنبيهاتها القادمة."
+                    else "This will delete \"${delItem.plan.customName}\" and cancel its upcoming reminders."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = delItem.plan.id
+                        pendingDelete = null
+                        scope.launch { repository.deletePlan(id) }
+                    }
+                ) {
+                    Text(stringResource(R.string.btn_delete), color = Color(0xFFDC2626))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(if (arabic) "إلغاء" else "Cancel")
+                }
+            }
+        )
     }
 }
 
