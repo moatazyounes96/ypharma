@@ -8525,7 +8525,11 @@ def suite_v3dept():
             if hit:
                 adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy'])); time.sleep(3.5)
                 return True
+            # The row is RTL in this profile, so the next chips are to the LEFT and a right-to-left
+            # swipe moves nothing (run 48366512237: two byte-identical dumps). Try the other way too.
             adb('shell', 'input', 'swipe', '650', chip_y(ns), '150', chip_y(ns), '350'); time.sleep(1.5)
+            if not any((x.get('text') or '').strip() == label for x in dump()):
+                adb('shell', 'input', 'swipe', '150', chip_y(ns), '650', chip_y(ns), '350'); time.sleep(1.5)
         return False
 
     if not open_search_field():
