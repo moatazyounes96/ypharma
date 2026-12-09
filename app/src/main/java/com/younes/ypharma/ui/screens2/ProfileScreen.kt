@@ -473,30 +473,39 @@ fun ProfileScreen(
                     }
                 }
             }
-            items(shown) { post ->
+            items(shown, key = { it.id }) { post ->
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     CommunityPostCard(
-                        post = post, arabic = arabic, onOpenDrug = {},
+                        post = post, arabic = arabic,
+                        onOpenDrug = {
+                            post.drugCode?.takeIf { it.isNotBlank() }?.let { c ->
+                                val label = DrugNameCache[c + (if (arabic) "#ar" else "")] ?: DrugNameCache[c] ?: c
+                                onOpenDrugDetail(label)
+                            }
+                        },
                         myVote = post.myVote, saved = post.saved,
                         mine = selectedTab == 0,
-                        onDelete = { if (selectedTab == 0) deleteFor = post }
+                        onDelete = { if (selectedTab == 0) { deleteMsg = null; deleteFor = post } }
                     )
                 }
             }
         }
     }
     deleteFor?.let { dp ->
+        var delBusy by remember(dp.id) { mutableStateOf(false) }
         AlertDialog(
-            onDismissRequest = { deleteFor = null },
+            onDismissRequest = { if (!delBusy) { deleteMsg = null; deleteFor = null } },
             title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
             text = {
                 Column {
                     Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
-                    deleteMsg?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                    deleteMsg?.let { Text(it, color = Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !delBusy, onClick = {
+                    delBusy = true
+                    deleteMsg = null
                     delScope.launch {
                         var ok = false
                         var v = if (dp.version > 0) dp.version else 1
@@ -509,15 +518,17 @@ fun ProfileScreen(
                         }
                         if (ok) {
                             myPosts = myPosts.filter { it.id != dp.id }
-                            deleteMsg = if (arabic) "تم حذف المنشور." else "Post deleted."
+                            deleteMsg = null
+                            delBusy = false
+                            deleteFor = null
                         } else {
                             deleteMsg = if (arabic) "تعذر حذف المنشور." else "Could not delete the post."
+                            delBusy = false
                         }
-                        deleteFor = null
                     }
                 }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
             },
-            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+            dismissButton = { TextButton(enabled = !delBusy, onClick = { deleteMsg = null; deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )
     }
 }

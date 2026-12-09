@@ -99,7 +99,10 @@ fun CommunityScreen(
     var tags by remember { mutableStateOf<List<String>>(emptyList()) }
     val effScope = if (drugFilter != null) "drug" else feedScope
     val effDrug = drugFilter?.first ?: ""
-    val cacheKey = (if (drugFilter != null) "drug:" + effDrug else feedScope) + (tagFilter?.let { "|#" + it } ?: "")
+    val accountScope = com.younes.ypharma.data.AuthStore.signedInId ?: "guest"
+    val cacheKey = "$accountScope|${if (arabic) "ar" else "en"}|" +
+        (if (drugFilter != null) "drug:" + effDrug else feedScope) +
+        (tagFilter?.let { "|#" + it } ?: "")
     var cursor by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -203,17 +206,20 @@ fun CommunityScreen(
     }
     deleteFor?.let { dp ->
         var resultMsg by remember(dp.id) { mutableStateOf<String?>(null) }
+        var deleteBusy by remember(dp.id) { mutableStateOf(false) }
         AlertDialog(
-            onDismissRequest = { deleteFor = null },
+            onDismissRequest = { if (!deleteBusy) deleteFor = null },
             title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
             text = {
                 Column {
                     Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
-                    resultMsg?.let { Text(it, fontWeight = FontWeight.SemiBold) }
+                    resultMsg?.let { Text(it, color = Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !deleteBusy, onClick = {
+                    deleteBusy = true
+                    resultMsg = null
                     scope.launch {
                         var ok = false
                         var v = if (dp.version > 0) dp.version else 1
@@ -228,14 +234,16 @@ fun CommunityScreen(
                             live = live.filter { it.id != dp.id }
                             FeedCache.entries.forEach { (k, pair) -> FeedCache[k] = pair.first.filter { it.id != dp.id } to pair.second }
                             resultMsg = if (arabic) "تم حذف المنشور." else "Post deleted."
+                            deleteBusy = false
+                            deleteFor = null
                         } else {
                             resultMsg = if (arabic) "تعذر حذف المنشور." else "Could not delete the post."
+                            deleteBusy = false
                         }
-                        deleteFor = null
                     }
                 }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
             },
-            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+            dismissButton = { TextButton(enabled = !deleteBusy, onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )
     }
 
@@ -269,7 +277,7 @@ fun CommunityScreen(
                                 tries++; v++; r = com.younes.ypharma.data.CommunityApi.editPost(ep.id, v, t, bd)
                             }
                             if (r.ok) {
-                                val upd: (CommunityPost) -> CommunityPost = { p -> if (p.id == ep.id) p.copy(titleEn = t, titleAr = t, contentEn = bd, contentAr = bd) else p }
+                                val upd: (CommunityPost) -> CommunityPost = { p -> if (p.id == ep.id) p.copy(titleEn = t, titleAr = t, contentEn = bd, contentAr = bd, version = v + 1) else p }
                                 live = live.map(upd)
                                 FeedCache.entries.forEach { (k, pair) -> FeedCache[k] = pair.first.map(upd) to pair.second }
                                 editFor = null
@@ -569,7 +577,7 @@ private object HiddenPosts {
 }
 
 internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<CommunityPost>, String?>>()
-private val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+internal val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
 @Composable
 fun CommunityPostCard(
