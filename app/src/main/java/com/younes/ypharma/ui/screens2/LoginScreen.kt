@@ -291,6 +291,16 @@ fun LoginScreen(
             }
         }
     }
+    suspend fun persistPendingAvatar() {
+        val heldPhoto = avatarPhotoBytes
+        if (heldPhoto != null) {
+            try { com.younes.ypharma.data.CommunityApi.uploadAvatar(heldPhoto, "image/webp") } catch (_: Exception) { }
+            avatarPhotoBytes = null
+        } else if (avatarVariant >= 0) {
+            try { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) } catch (_: Exception) { }
+            avatarVariant = -1
+        }
+    }
     fun submit() {
         if (busy) return
         message = null; messageIsError = true
@@ -348,15 +358,10 @@ fun LoginScreen(
                         }
                         AuthStore.register(identifier, password, confirmPassword, role, extra)
                     }
-            busy = false
             when (r) {
                 AuthStore.Result.OK -> {
-                    if (selectedAuthMode == 1) {
-                        val heldPhoto = avatarPhotoBytes
-                        // uploadAvatar also records the path on the profile (set_my_avatar).
-                        if (heldPhoto != null) scope.launch { com.younes.ypharma.data.CommunityApi.uploadAvatar(heldPhoto, "image/webp") }
-                        else if (avatarVariant >= 0) scope.launch { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) }
-                    }
+                    if (selectedAuthMode == 1) persistPendingAvatar()
+                    busy = false
                     val act = ctx as? android.app.Activity
                     val rt = AuthStore.refreshToken
                     if (selectedAuthMode == 0 && act != null && rt != null && com.younes.ypharma.data.BiometricVault.supported &&
@@ -367,15 +372,16 @@ fun LoginScreen(
                             AuthStore.normalize(identifier), rt) { onLoginSuccess() }
                     } else onLoginSuccess()
                 }
-                AuthStore.Result.CONFIRM_EMAIL -> { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) }
+                AuthStore.Result.CONFIRM_EMAIL -> { busy = false; message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) }
                 AuthStore.Result.UNCONFIRMED -> {
                     // Signed up earlier but never entered the code: send a new one and open the code page.
                     if (selectedAuthMode == 0) {
                         val rs = AuthStore.resendSignupCode(identifier)
+                        busy = false
                         if (rs == AuthStore.Result.OK) { message = null; otpRecovery = false; otpEmail = AuthStore.normalize(identifier) } else message = errText(rs)
-                    } else message = errText(r)
+                    } else { busy = false; message = errText(r) }
                 }
-                else -> message = errText(r)
+                else -> { busy = false; message = errText(r) }
             }
         }
     }
@@ -436,7 +442,21 @@ fun LoginScreen(
             )
         } else OtpCodeScreen(
             arabic = arabic, email = otp, recovery = otpRecovery,
-            onVerified = { if (otpRecovery) resetStage = true else onLoginSuccess() },
+            onVerified = {
+                if (otpRecovery) {
+                    resetStage = true
+                } else if (!busy) {
+                    busy = true
+                    scope.launch {
+                        try {
+                            if (selectedAuthMode == 1) persistPendingAvatar()
+                        } finally {
+                            busy = false
+                        }
+                        onLoginSuccess()
+                    }
+                }
+            },
             // back to the form it came from (sign-up or sign-in), so the email can be corrected
             onBack = { otpEmail = null; otpRecovery = false }
         )
