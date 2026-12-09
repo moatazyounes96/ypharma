@@ -8577,10 +8577,29 @@ def suite_v3dept():
     # never an error sentence.
     ERR_PHRASES = ('temporarily unavailable', 'could not answer', 'please retry', 'إعادة المحاولة')
     chip_results = []
+    kb_results = []
+    vis_results = []
     for label in ARABIC_LABELS:
         if not tap_chip(label):
             chip_results.append((label, 'chip not found'))
             continue
+        # Two things belong to the TAP, and both are read before this harness closes anything:
+        # 2c0f6fa makes the chip row clear focus and drop the keyboard itself, and the proof is a
+        # keyboard that is not there. Checking after our own dismiss_kb would be testing our own
+        # back press instead of the app.
+        ns_after = dump()
+        kb_results.append((label, keyboard_open()))
+        # ...and the list has to be on screen under the chip row without scrolling past anything.
+        # A frame that hides the answer behind the keyboard reads as a blank screen to whoever opens
+        # it next (run 48374415265 photographed exactly that on a biological page), so count the rows
+        # visible in the band between the chip row and the bottom bar.
+        h = max([x['b'][3] for x in ns_after] or [1280])
+        chip_ys = [x['cy'] for x in ns_after
+                   if (x.get('text') or '').strip() in ARABIC_LABELS + EN_LABELS]
+        band_top = (max(chip_ys) + 120) if chip_ys else 280
+        band = [x for x in ns_after if (x.get('text') or '').strip()
+                and band_top <= x['cy'] <= h - 160 and 0 < (x['b'][3] - x['b'][1]) < 200]
+        vis_results.append((label, len(band)))
         # The keyboard covers the list, and the frame is the evidence: run 48374415265 photographed a
         # biological page whose results were entirely behind the keyboard and it read as blank.
         dismiss_kb(); time.sleep(1.5)
@@ -8593,6 +8612,15 @@ def suite_v3dept():
     rec.append('chips tapped empty: %s' % chip_results)
     _v('v3d_chip_empty_ok', len(ok_chips) == len(ARABIC_LABELS),
        '%d of %d chips settled with no error: %s' % (len(ok_chips), len(ARABIC_LABELS), chip_results))
+    stuck = [l for l, k in kb_results if k]
+    _v('v3d_chip_kb_closed', len(kb_results) == len(ARABIC_LABELS) and not stuck,
+       'keyboard up after the tap on %d of %d chips (read before the harness dismissed it): %s'
+       % (len(stuck), len(kb_results), ', '.join(stuck) or 'none'))
+    thin = ['%s=%d' % (l, n) for l, n in vis_results if n < 3]
+    _v('v3d_chip_list_visible', len(vis_results) == len(ARABIC_LABELS) and not thin,
+       'rows visible between the chip row and the bottom bar per chip: %s%s'
+       % (', '.join('%s=%d' % (l, n) for l, n in vis_results) or 'none',
+          ('; under 3 on ' + ', '.join(thin)) if thin else ''))
 
     adb('shell', 'wm', 'size', 'reset'); adb('shell', 'wm', 'density', 'reset'); time.sleep(2)
     _relaunch(); dismiss(); _ensure_home()
