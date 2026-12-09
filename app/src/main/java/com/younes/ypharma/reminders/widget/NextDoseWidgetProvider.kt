@@ -25,8 +25,17 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
+        if (appWidgetIds.isEmpty()) return
+        // onUpdate returns as soon as this method does, and Android may then kill the process
+        // before the database read finishes (Doze makes that likely). goAsync keeps it alive
+        // until every widget has been redrawn.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                for (appWidgetId in appWidgetIds) render(context, appWidgetManager, appWidgetId)
+            } finally {
+                pending.finish()
+            }
         }
     }
 
@@ -50,6 +59,14 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
+            CoroutineScope(Dispatchers.IO).launch { render(context, appWidgetManager, appWidgetId) }
+        }
+
+        private suspend fun render(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
             val views = RemoteViews(context.packageName, R.layout.next_dose_widget_layout)
 
             // Intent to open app directly into reminders screen
@@ -65,8 +82,7 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
+            try {
                     val db = RemindersDatabase.getInstance(context)
                     val nextEvent = db.doseEventDao().getNextUpcomingEvent(System.currentTimeMillis()).firstOrNull()
 
@@ -93,8 +109,7 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                     }
 
                     appWidgetManager.updateAppWidget(appWidgetId, views)
-                } catch (_: Exception) {}
-            }
+            } catch (_: Exception) {}
         }
     }
 }
