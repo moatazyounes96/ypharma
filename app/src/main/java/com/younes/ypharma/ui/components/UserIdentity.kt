@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.YpColor
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * The single source of truth for how a person is shown in this app.
@@ -79,7 +80,9 @@ fun UserIdentityRow(
                     fontWeight = FontWeight.Bold,
                     fontSize = nameSize.sp,
                     color = YpColor.Navy,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (verified) {
                     Spacer(Modifier.width(5.dp))
