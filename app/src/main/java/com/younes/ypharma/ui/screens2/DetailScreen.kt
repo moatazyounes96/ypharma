@@ -464,13 +464,12 @@ fun DetailScreen(
                     Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
                         YpIcon(if (ar) YpIcons.ChevronRight else YpIcons.ChevronLeft, if (ar) "رجوع" else "Back", Color.White, size = 22.dp)
                     }
-                    // The title follows the department: a melatonin supplement is not a drug, and this is
-                    // a pharmacist-facing app where that word is not decoration (main, 2026-12-09 20:12).
-                    // Same table everything else names a department from.
+                    // All seven departments read their own name here. Medicines and Biologicals used to say
+                    // "Drug details" while the other five said the department name, and the user asked for the
+                    // seven to be consistent on the department name (2026-12-09 22:43). The label comes from
+                    // CategoryLabels, the same table everything else names a department from.
                     Text(
-                        if (com.younes.ypharma.CategoryLabels.isDrugDepartment(category))
-                            (if (ar) "تفاصيل الدواء" else "Drug details")
-                        else com.younes.ypharma.CategoryLabels.categoryLabelAr(category).ifBlank { "تفاصيل المستحضر" }
+                        com.younes.ypharma.CategoryLabels.categoryLabelAr(category).ifBlank { "تفاصيل المستحضر" }
                             .takeIf { ar } ?: com.younes.ypharma.CategoryLabels.categoryLabelEn(category).ifBlank { "Product details" },
                         style = st(17f, FontWeight.SemiBold, Color.White),
                         modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp))
