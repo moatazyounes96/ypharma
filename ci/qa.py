@@ -2494,6 +2494,35 @@ def suite_frames():
     log('  SUMMARY frames', json.dumps(FULL, sort_keys=True))
 
 
+def suite_navfix():
+    """Only the two legs the release needs frames for: the liver-risk toggle pair on the dose card,
+    and the bottom bar swap (Notifications in the bar, Reminders still on the Tools screen).
+    Dispatch with suite=navfix."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    for name, fn in [('dose_risk', _full_dose_risk_and_age), ('nav_bar', _full_nav_bar)]:
+        _try(name, fn)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY navfix', json.dumps(FULL, sort_keys=True))
+
+
+def _navfix_main():
+    if SUITE in ('navfix',):
+        guard(suite_navfix, 'navfix')
+
+import atexit as _atexit_navfix
+_atexit_navfix.register(_navfix_main)
+
+
 def suite_dosefix():
     """Only the dose and interactions legs, after the same sign-in the full sweep does first.
 
