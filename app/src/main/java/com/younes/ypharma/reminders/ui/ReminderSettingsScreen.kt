@@ -91,7 +91,10 @@ fun ReminderSettingsScreen(
         }
     }
 
-    var defaultSnoozeMinutes by remember { mutableStateOf(10) }
+    // The chosen snooze is a preference, not screen state: it used to reset to 10 every time the
+    // screen closed, so a user who picked 20 got 10 back on the next alarm.
+    val reminderPrefs = remember { context.getSharedPreferences("yp_reminder_prefs", android.content.Context.MODE_PRIVATE) }
+    var defaultSnoozeMinutes by remember { mutableStateOf(reminderPrefs.getInt("default_snooze_min", 10)) }
 
     // Meal times default
     var breakfastTime by remember { mutableStateOf("08:00") }
@@ -175,7 +178,10 @@ fun ReminderSettingsScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (active) YpColor.Mint else YpColor.Surface)
-                                    .clickable { defaultSnoozeMinutes = mins }
+                                    .clickable {
+                                        defaultSnoozeMinutes = mins
+                                        reminderPrefs.edit().putInt("default_snooze_min", mins).apply()
+                                    }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
