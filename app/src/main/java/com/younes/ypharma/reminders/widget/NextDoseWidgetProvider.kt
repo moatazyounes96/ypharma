@@ -70,8 +70,15 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                     val db = RemindersDatabase.getInstance(context)
                     val nextEvent = db.doseEventDao().getNextUpcomingEvent(System.currentTimeMillis()).firstOrNull()
 
+                    // The widget is read on the home screen, so it has to speak the app's language,
+                    // not the last language this process happened to format in.
+                    val arabic = context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
+                        .getString("yp_language", "en") == "ar"
+                    views.setTextViewText(R.id.widget_title,
+                        if (arabic) "ypharma · الجرعة القادمة" else "ypharma · Next dose")
+
                     if (nextEvent != null) {
-                        val timeStr = SimpleDateFormat("hh:mm a", Locale.getDefault())
+                        val timeStr = SimpleDateFormat("hh:mm a", if (arabic) Locale("ar", "EG") else Locale.US)
                             .format(Date(nextEvent.event.effectiveAt()))
                         val drugText = nextEvent.plan.customName
                         val detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
@@ -81,7 +88,7 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_details, detailText)
                     } else {
                         views.setTextViewText(R.id.widget_time, "--:--")
-                        views.setTextViewText(R.id.widget_drug_name, "لا توجد جرعات قادمة")
+                        views.setTextViewText(R.id.widget_drug_name, if (arabic) "لا توجد جرعات قادمة" else "No upcoming doses")
                         views.setTextViewText(R.id.widget_details, "ypharma")
                     }
 
