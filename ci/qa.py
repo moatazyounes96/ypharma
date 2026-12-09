@@ -8600,7 +8600,9 @@ def suite_v3dept():
         step(tag + '_suggest')
         key(4); time.sleep(2)
         step(tag + '_cards')
-        if not _open_first_result(tag + '_open'):
+        # The header title follows the department (57b6806), so a supplements page no longer
+        # carries 'Drug details': the row has to be recognised by the department that was asked for.
+        if not _open_first_result(tag + '_open', header=r'(?i)' + re.escape(chip)):
             return None, ''
         return page_text_until(r'(?i)' + re.escape(q), tag=tag + '_page')
 
@@ -9008,6 +9010,131 @@ def suite_v3backup():
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
+
+# ---------------- suite v3badges: the header badge and title on all seven departments ----------------
+# Main's frame request (2026-12-09 20:12): one image holding the header badge for all seven departments,
+# because the contrast fix was applied to a tinted container with a light foreground for every one of
+# them and only a photograph can show that the light foreground actually lands on all seven.
+DEPTS = [('Human Medicines', 'torvast', 'Medicines'),
+         ('Cosmetics', 'cream', 'Cosmetics'),
+         ('Supplements', 'melatonin', 'Supplements'),
+         ('Herbal', 'a', 'Herbal'),
+         ('Biologicals', 'a', 'Biologicals'),
+         ('Biocides', 'a', 'Biocides'),
+         ('Medical Devices', 'a', 'Devices')]
+HEADER_ANY = (r'(?i)(Human Medicines|Cosmetics|Supplements|Herbal|Biologicals|Biocides|'
+              r'Medical Devices|Product details|Drug details)')
+
+
+def suite_v3badges():
+    """One capture per department, each reached through its own chip, so the badge on the page belongs
+    to the department that was asked for.
+
+    Two assertions per department: the badge reads that department's short label and no other
+    department's, and the header title follows the department instead of saying "Drug details" on a
+    supplement page. The Arabic header of a non-drug page is captured too, because the English title
+    comes from CategoryLabels and the Arabic one still passes a hardcoded string there.
+    """
+    rec = []
+    shots = {}
+
+    def keep(tag, ns):
+        t = ' | '.join(texts(ns))
+        rec.append('== %s\n%s\n' % (tag, t))
+        return t
+
+    def chip_y(ns=None):
+        ns = ns if ns is not None else dump()
+        for x in ns:
+            if (x.get('text') or '').strip() in [d[0] for d in DEPTS]:
+                return str(x['cy'])
+        return '640'
+
+    def tap_chip(label):
+        for _ in range(5):
+            ns = dump()
+            hit = next((x for x in ns if (x.get('text') or '').strip() == label
+                        and 0 < (x['b'][3] - x['b'][1]) < 200), None)
+            if hit:
+                adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy'])); time.sleep(3.5)
+                return True
+            adb('shell', 'input', 'swipe', '650', chip_y(ns), '150', chip_y(ns), '350'); time.sleep(1.5)
+            if not any((x.get('text') or '').strip() == label for x in dump()):
+                adb('shell', 'input', 'swipe', '150', chip_y(ns), '650', chip_y(ns), '350'); time.sleep(1.5)
+        return False
+
+    def open_dept(chip, q, tag):
+        _ensure_home(); _home_top()
+        if not open_search_field():
+            return None
+        clear_all()
+        if not tap_chip(chip):
+            rec.append('!! chip %r never reached' % chip)
+            return None
+        if not open_search_field():
+            return None
+        clear_all(); typ_slow(q); time.sleep(2.5)
+        step(tag + '_suggest')
+        key(4); time.sleep(2)
+        step(tag + '_cards')
+        if not _open_first_result(tag + '_open', header=HEADER_ANY):
+            return None
+        time.sleep(2)
+        return step(tag)
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        _v('v3g_launch', False, 'the app never reached a known screen')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+
+    for chip, q, badge in DEPTS:
+        tag = 'v3g_' + badge.lower().replace(' ', '_')
+        ns = open_dept(chip, q, tag)
+        if ns is None:
+            _v('v3g_%s_badge' % badge.lower(), False, 'a %s page never opened' % chip)
+            continue
+        t = keep(tag, ns)
+        shot(tag)
+        shots[badge] = tag
+        words = [w.strip().upper() for w in t.split('|')]
+        seen_badge = [w for w in words if w == badge.upper()]
+        others = [d[2] for d in DEPTS if d[2] != badge and d[2].upper() in words]
+        _v('v3g_%s_badge' % badge.lower(), bool(seen_badge) and not others,
+           'badge=%s other departments on the page=%s' % (bool(seen_badge), others))
+        if chip != 'Human Medicines':
+            _v('v3g_%s_title' % badge.lower(), not re.search(r'Drug details', t),
+               'the header title follows the department' if not re.search(r'Drug details', t)
+               else 'the header still says Drug details on a %s page' % chip.lower())
+
+    # the Arabic header of a non-drug page
+    try:
+        _set_language_arabic()
+        _relaunch(); dismiss(); _ensure_home(); time.sleep(2)
+        ns = open_dept('المكملات الغذائية', 'melatonin', 'v3g_ar_supplements')
+        if ns is not None:
+            t = keep('v3g_ar_supplements_page', ns)
+            shot('v3g_ar_supplements_header')
+            wrong_title = bool(re.search(r'تفاصيل الدواء', t))
+            _v('v3g_ar_title_follows_department', not wrong_title,
+               'the Arabic header says تفاصيل الدواء on a supplements page' if wrong_title
+               else 'the Arabic header does not say تفاصيل الدواء')
+        else:
+            _hskip('v3g_ar_title_follows_department', 'the Arabic supplements page did not open')
+        _set_language_english()
+    except Exception as e:
+        rec.append('arabic header leg failed: %r' % (e,))
+        _v('v3g_ar_title_follows_department', False, 'the Arabic leg raised %r' % (e,))
+
+    rec.append('captures: %s' % shots)
+    save_logcat('v3g_end')
+    with open(OUT + '/v3badges.txt', 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rec))
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
 _DISPATCH_ERROR = [None]
 
 
@@ -9040,6 +9167,8 @@ def _dispatch_suite():
         guard(suite_v3dept, 'v3dept')
     if SUITE in ('v3backup',):
         guard(suite_v3backup, 'v3backup')
+    if SUITE in ('v3badges',):
+        guard(suite_v3badges, 'v3badges')
 
 def _fail_on_failed_verdicts():
     """A run whose verdicts failed must fail the job.
