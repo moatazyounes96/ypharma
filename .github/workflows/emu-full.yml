@@ -63,13 +63,14 @@ jobs:
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
           YP_API_URL: ${{ secrets.YP_API_URL }}
           YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           missing=""
           for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
                       SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
                       AUTH_URL AUTH_PUBLISHABLE_KEY \
-                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY; do
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -88,6 +89,7 @@ jobs:
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
             echo "YP_API_URL=${YP_API_URL}"
             echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
 
       # Evidence for the sign-in block: does the QA account work against the auth project at all?
@@ -284,6 +286,7 @@ jobs:
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
           YP_API_URL: ${{ secrets.YP_API_URL }}
           YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${CLINICAL_URL:-}" ] || [ -z "${CLINICAL_ANON_KEY:-}" ]; then
@@ -295,6 +298,7 @@ jobs:
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
             echo "YP_API_URL=${YP_API_URL}"
             echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } >> local.properties
           if ! ./gradlew :app:help --stacktrace > /tmp/guard_b.log 2>&1; then
             echo "::error::the build did not configure even with the clinical endpoint present"

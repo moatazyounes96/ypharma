@@ -59,6 +59,8 @@ val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_
 // New unified project (schema "api"). Anon key now; swap to the sb_publishable_ key by changing this one property.
 val ypApiUrl: String = requiredProperty("YP_API_URL")
 val ypApiKey: String = requiredProperty("YP_API_KEY")
+val ypLeafletUrl: String = optionalProperty("YP_LEAFLET_URL").ifBlank { "https://mxcuwgpyjzrdihgtveed.supabase.co" }
+val ypLeafletKey: String = requiredProperty("YP_LEAFLET_KEY")
 val ypLeafletBaseUrl: String = optionalProperty("YP_LEAFLET_BASE_URL").ifBlank { "https://ypharma.kineticegypt.com/leaflets/" }
 val clinicalUrl: String = requiredProperty("CLINICAL_URL")
 val clinicalAnonKey: String = requiredProperty("CLINICAL_ANON_KEY")
@@ -116,6 +118,8 @@ android {
         buildConfigField("String", "DETAILS_ANON_KEY", "\"$detailsAnonKey\"")
         buildConfigField("String", "YP_API_URL", "\"$ypApiUrl\"")
         buildConfigField("String", "YP_API_KEY", "\"$ypApiKey\"")
+        buildConfigField("String", "YP_LEAFLET_URL", "\"$ypLeafletUrl\"")
+        buildConfigField("String", "YP_LEAFLET_KEY", "\"$ypLeafletKey\"")
         buildConfigField("String", "YP_LEAFLET_BASE_URL", "\"$ypLeafletBaseUrl\"")
         buildConfigField("String", "CLINICAL_URL", "\"$clinicalUrl\"")
         buildConfigField("String", "CLINICAL_ANON_KEY", "\"$clinicalAnonKey\"")
