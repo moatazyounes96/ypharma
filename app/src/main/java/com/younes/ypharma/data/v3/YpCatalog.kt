@@ -128,6 +128,14 @@ object YpCatalog {
     }
 
     /**
+     * A text column as the UI should see it. org.json hands back the four letters "null" for a JSON
+     * null in some optString paths, and that string then renders as a word on the card (the v3path
+     * frames show "Null" under the trade name). Anything that is not real text is absent.
+     */
+    private fun JSONObject.text(key: String): String? =
+        optString(key).trim().takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+    /**
      * The strength as catalog.product states it: strength_value with strength_unit, rendered exactly
      * as given (the database's units are not normalised yet, so no unit dictionary lives in the app).
      * Null when the value is absent, which arrives as both fields null together; 0 counts as absent
@@ -142,25 +150,28 @@ object YpCatalog {
 
     /** One api.search row as the result list renders it. */
     fun searchRow(r: JSONObject): SearchIdxRow {
-        val ingredient = r.optString("ingredient_text_en").trim()
+        // api.search's ingredient_text_en is the whole composition, excipients included ("Atorvastatin
+        // + Lactose monohydrate + Croscarmellose sodium + ..."), and the card renders each part as a
+        // substance pill. Showing an excipient as if it were an active substance misleads a pharmacist,
+        // so the card carries no ingredient line until the search row offers the actives alone. The
+        // detail page already lists the actives from drug_page.
+        val ingredient = ""
         return SearchIdxRow(
             category = appCategoryOf(r),
             // The old numeric id, when this product has one. 0 means "no legacy id": the detail screen
             // opens it by product_id and hides the things that are still keyed by the old id.
             rowNo = if (r.isNull("legacy_row_no")) 0L else r.optLong("legacy_row_no", 0L),
             productId = r.optString("product_id").trim().takeIf { it.isNotEmpty() },
-            tradeNameEn = r.optString("trade_name_en").trim(),
-            tradeNameAr = r.optString("trade_name_ar").trim().takeIf { it.isNotEmpty() },
+            tradeNameEn = r.text("trade_name_en").orEmpty(),
+            tradeNameAr = r.text("trade_name_ar"),
             // The card's strength chip comes from the numeric field, never from strength_display,
             // which is a human-written label (main, 2026-12-09 17:26).
             sEn = strengthOf(r),
-            subtitle = listOfNotNull(
-                r.optString("form_en").trim().takeIf { it.isNotEmpty() }
-            ).joinToString("|").takeIf { it.isNotEmpty() },
+            subtitle = listOfNotNull(r.text("form_en")).joinToString("|").takeIf { it.isNotEmpty() },
             price = if (r.isNull("price_from_egp")) null else r.optDouble("price_from_egp", 0.0)
                 .takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
-            shortFormEn = r.optString("form_en").trim().takeIf { it.isNotEmpty() },
-            shortFormAr = r.optString("form_ar").trim().takeIf { it.isNotEmpty() },
+            shortFormEn = r.text("form_en"),
+            shortFormAr = r.text("form_ar"),
             ingredientEn = ingredient.takeIf { it.isNotEmpty() },
             sourceDb = "api"
         )
