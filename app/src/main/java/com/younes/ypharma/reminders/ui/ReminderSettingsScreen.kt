@@ -17,6 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.R
@@ -36,6 +39,53 @@ fun ReminderSettingsScreen(
     val context = LocalContext.current
     val repository = remember { RemindersRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
+
+    // A real export (main, 2026-12-09 20:13). The file leaves app storage through the system save
+    // sheet so it can land in Drive or be sent anywhere, and the passphrase is typed here, at export
+    // and again at restore, so nothing is compiled in and a backup survives an uninstall. Scope is
+    // the reminders database, which is all this screen ever covered.
+    var exportPass by remember { mutableStateOf("") }
+    var exportPass2 by remember { mutableStateOf("") }
+    var restorePass by remember { mutableStateOf("") }
+    var showExport by remember { mutableStateOf(false) }
+    var showRestore by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) {
+            val ok = try {
+                val db = EncryptedBackupManager.databaseFile(context)
+                if (db == null) false else context.contentResolver.openOutputStream(uri)?.use { out ->
+                    EncryptedBackupManager.encrypt(out, db.readBytes(), exportPass.toCharArray())
+                } != null
+            } catch (e: Exception) { false }
+            backupStatusMessage = when {
+                ok && arabic -> "تم حفظ النسخة الاحتياطية في الملف الذي اخترته."
+                ok -> "Backup saved to the file you chose."
+                arabic -> "فشل إنشاء النسخة الاحتياطية."
+                else -> "Backup failed."
+            }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val bytes = try {
+                context.contentResolver.openInputStream(uri)?.use {
+                    EncryptedBackupManager.decrypt(it, restorePass.toCharArray())
+                }
+            } catch (e: Exception) { null }
+            val ok = if (bytes == null) false else try {
+                context.getDatabasePath("reminders.db").outputStream().use { it.write(bytes) }
+                true
+            } catch (e: Exception) { false }
+            backupStatusMessage = when {
+                ok && arabic -> "تم استرجاع البيانات."
+                ok -> "Reminders restored."
+                bytes == null && arabic -> "الملف أو كلمة المرور غير صحيحة."
+                bytes == null -> "That file or passphrase is not right."
+                arabic -> "فشل استرجاع البيانات."
+                else -> "Restore failed."
+            }
+        }
+    }
 
     var defaultSnoozeMinutes by remember { mutableStateOf(10) }
 
@@ -301,19 +351,7 @@ fun ReminderSettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
-                            onClick = {
-                                val backupFile = File(context.filesDir, "ypharma_backup.ypbackup")
-                                val success = EncryptedBackupManager.createEncryptedBackup(
-                                    context,
-                                    "ypharmaSecure2026".toCharArray(),
-                                    backupFile
-                                )
-                                backupStatusMessage = if (success) {
-                                    if (arabic) "تم إنشاء نسخة احتياطية مشفرة محلياً بنجاح." else "Local encrypted backup created."
-                                } else {
-                                    if (arabic) "فشل إنشاء النسخة الاحتياطية." else "Backup failed."
-                                }
-                            },
+                            onClick = { exportPass = ""; exportPass2 = ""; showExport = true },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
@@ -321,23 +359,7 @@ fun ReminderSettingsScreen(
                         }
 
                         OutlinedButton(
-                            onClick = {
-                                val backupFile = File(context.filesDir, "ypharma_backup.ypbackup")
-                                if (backupFile.exists()) {
-                                    val success = EncryptedBackupManager.restoreEncryptedBackup(
-                                        context,
-                                        "ypharmaSecure2026".toCharArray(),
-                                        backupFile
-                                    )
-                                    backupStatusMessage = if (success) {
-                                        if (arabic) "تم استرجاع البيانات بنجاح." else "Database restored."
-                                    } else {
-                                        if (arabic) "فشل استرجاع البيانات." else "Restore failed."
-                                    }
-                                } else {
-                                    backupStatusMessage = if (arabic) "لا يوجد ملف نسخ احتياطي سابق." else "No backup file found."
-                                }
-                            },
+                            onClick = { restorePass = ""; showRestore = true },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
@@ -352,6 +374,61 @@ fun ReminderSettingsScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = YpColor.MintDark
+                        )
+                    }
+
+                    if (showExport) {
+                        val tooShort = exportPass.length < 8
+                        val mismatch = exportPass != exportPass2
+                        AlertDialog(
+                            onDismissRequest = { showExport = false },
+                            title = { Text(if (arabic) "\u0643\u0644\u0645\u0629 \u0645\u0631\u0648\u0631 \u0627\u0644\u0646\u0633\u062e\u0629" else "Backup passphrase") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (arabic) "\u0627\u0643\u062a\u0628 \u0643\u0644\u0645\u0629 \u0645\u0631\u0648\u0631 \u062a\u062d\u0641\u0638\u0647\u0627. \u0628\u062f\u0648\u0646\u0647\u0627 \u0644\u0627 \u064a\u0645\u0643\u0646 \u0641\u062a\u062d \u0627\u0644\u0645\u0644\u0641."
+                                         else "Type a passphrase you will remember. Without it the file cannot be opened.",
+                                        fontSize = 12.sp)
+                                    OutlinedTextField(value = exportPass, onValueChange = { exportPass = it },
+                                        label = { Text(if (arabic) "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631" else "Passphrase") },
+                                        singleLine = true, visualTransformation = PasswordVisualTransformation())
+                                    OutlinedTextField(value = exportPass2, onValueChange = { exportPass2 = it },
+                                        label = { Text(if (arabic) "\u062a\u0623\u0643\u064a\u062f \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631" else "Confirm passphrase") },
+                                        singleLine = true, visualTransformation = PasswordVisualTransformation())
+                                    if (tooShort) Text(if (arabic) "\u0668 \u0623\u062d\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644." else "At least 8 characters.", fontSize = 11.sp, color = YpColor.MintDark)
+                                    if (mismatch) Text(if (arabic) "\u0627\u0644\u0643\u0644\u0645\u062a\u0627\u0646 \u063a\u064a\u0631 \u0645\u062a\u0637\u0627\u0628\u0642\u062a\u064a\u0646." else "The two do not match.", fontSize = 11.sp, color = YpColor.MintDark)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(enabled = !tooShort && !mismatch, onClick = {
+                                    showExport = false
+                                    exportLauncher.launch(EncryptedBackupManager.fileNameFor())
+                                }) { Text(if (arabic) "\u062d\u0641\u0638" else "Save") }
+                            },
+                            dismissButton = { TextButton(onClick = { showExport = false }) { Text(if (arabic) "\u0625\u0644\u063a\u0627\u0621" else "Cancel") } }
+                        )
+                    }
+
+                    if (showRestore) {
+                        AlertDialog(
+                            onDismissRequest = { showRestore = false },
+                            title = { Text(if (arabic) "\u0627\u0633\u062a\u0631\u062c\u0627\u0639 \u0646\u0633\u062e\u0629" else "Restore a backup") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(if (arabic) "\u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0644\u0641 \u062b\u0645 \u0627\u0643\u062a\u0628 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u062a\u064a \u0627\u0633\u062a\u062e\u062f\u0645\u062a\u0647\u0627 \u0639\u0646\u062f \u0627\u0644\u062d\u0641\u0638."
+                                         else "Pick the file, then type the passphrase you used when you saved it.",
+                                        fontSize = 12.sp)
+                                    OutlinedTextField(value = restorePass, onValueChange = { restorePass = it },
+                                        label = { Text(if (arabic) "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631" else "Passphrase") },
+                                        singleLine = true, visualTransformation = PasswordVisualTransformation())
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    showRestore = false
+                                    restoreLauncher.launch(arrayOf("*/*"))
+                                }) { Text(if (arabic) "\u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0644\u0641" else "Choose file") }
+                            },
+                            dismissButton = { TextButton(onClick = { showRestore = false }) { Text(if (arabic) "\u0625\u0644\u063a\u0627\u0621" else "Cancel") } }
                         )
                     }
                 }
