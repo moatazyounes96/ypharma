@@ -69,16 +69,16 @@ object AppSettings {
     fun num(value: Int): String = num(value.toDouble(), 0)
 
     /**
-     * A clock time in the app's own conventions. The digits follow the Arabic-Indic switch, the
-     * marker follows the language, and the digits are isolated so the marker cannot be laid out
-     * ahead of them: in a right-to-left line showing Latin digits, "08:00 AM" otherwise draws as
-     * "AM 08:00", with the marker in front of the time it belongs to.
+     * A clock time in the app's own conventions, which for Arabic is what the reminder screens have
+     * always shown: Locale("ar") digits and the Arabic marker from the same locale. The digits are
+     * isolated so the marker cannot be laid out ahead of them: in a right-to-left line showing
+     * Latin digits, "08:00 AM" otherwise draws as "AM 08:00". The isolate is invisible in the
+     * normal case and changes nothing about which digits or which marker are used.
      */
     fun time(epochMillis: Long, arabic: Boolean, pattern: String = "hh:mm"): String {
-        val digits = SimpleDateFormat(pattern, Locale.US).format(Date(epochMillis))
-            .let { if (arabicIndicNumerals && arabic) I18n.formatNumerals(it, true) else it }
-        val isAm = Calendar.getInstance().apply { timeInMillis = epochMillis }.get(Calendar.AM_PM) == Calendar.AM
-        val marker = if (arabic) (if (isAm) "ص" else "م") else (if (isAm) "AM" else "PM")
+        val locale = if (arabic) Locale("ar", "EG") else Locale.ENGLISH
+        val digits = SimpleDateFormat(pattern, locale).format(Date(epochMillis))
+        val marker = SimpleDateFormat("a", locale).format(Date(epochMillis))
         return "\u2066" + digits + "\u2069 " + marker
     }
 }
