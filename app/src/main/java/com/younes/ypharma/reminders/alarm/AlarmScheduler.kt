@@ -57,43 +57,14 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Android 12+ (API 31+) Exact Alarm Check
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (alarmManager.canScheduleExactAlarms()) {
-                try {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        scheduledAtEpoch,
-                        pendingIntent
-                    )
-                    Log.d(TAG, "Scheduled exact alarm for event $eventId at $scheduledAtEpoch")
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "SecurityException on setExactAndAllowWhileIdle: ${e.message}")
-                    alarmManager.setWindow(
-                        AlarmManager.RTC_WAKEUP,
-                        scheduledAtEpoch,
-                        10 * 60 * 1000L,
-                        pendingIntent
-                    )
-                }
-            } else {
-                Log.w(TAG, "Cannot schedule exact alarms, falling back to setWindow")
-                alarmManager.setWindow(
-                    AlarmManager.RTC_WAKEUP,
-                    scheduledAtEpoch,
-                    10 * 60 * 1000L,
-                    pendingIntent
-                )
-            }
-        } else {
-            // Android 6 to 11
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                scheduledAtEpoch,
-                pendingIntent
-            )
-            Log.d(TAG, "Scheduled exact alarm for event $eventId at $scheduledAtEpoch")
-        }
+        scheduleExactOrWindow(
+            alarmManager = alarmManager,
+            triggerAtMillis = scheduledAtEpoch,
+            windowLengthMillis = 10 * 60 * 1000L,
+            pendingIntent = pendingIntent,
+            kind = "dose",
+            eventId = eventId
+        )
     }
 
     fun scheduleSnoozeAlarm(context: Context, eventId: Long, snoozeMinutes: Int = 10) {
@@ -106,19 +77,35 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        scheduleExactOrWindow(
+            alarmManager = alarmManager,
+            triggerAtMillis = snoozeEpoch,
+            windowLengthMillis = 5 * 60 * 1000L,
+            pendingIntent = pendingIntent,
+            kind = "snooze",
+            eventId = eventId
+        )
+    }
+
+    private fun scheduleExactOrWindow(
+        alarmManager: AlarmManager,
+        triggerAtMillis: Long,
+        windowLengthMillis: Long,
+        pendingIntent: PendingIntent,
+        kind: String,
+        eventId: Long
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-            alarmManager.setWindow(
-                AlarmManager.RTC_WAKEUP,
-                snoozeEpoch,
-                5 * 60 * 1000L,
-                pendingIntent
-            )
-        } else {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                snoozeEpoch,
-                pendingIntent
-            )
+            Log.w(TAG, "Cannot schedule exact $kind alarm for event $eventId, falling back to setWindow")
+            alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAtMillis, windowLengthMillis, pendingIntent)
+            return
+        }
+        try {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            Log.d(TAG, "Scheduled exact $kind alarm for event $eventId at $triggerAtMillis")
+        } catch (e: SecurityException) {
+            Log.e(TAG, "SecurityException on $kind setExactAndAllowWhileIdle: ${e.message}")
+            alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAtMillis, windowLengthMillis, pendingIntent)
         }
     }
 
