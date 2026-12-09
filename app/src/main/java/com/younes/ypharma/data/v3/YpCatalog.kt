@@ -427,11 +427,16 @@ object YpCatalog {
      * 1,000 rows at a time. Each row carries the department code, the same vocabulary api.search uses,
      * so a suggestion row labels itself without a second call.
      */
+    /** True when the last name walk had to drop the department column because the view lacks it. */
+    @Volatile var lastNameWalkDegraded = false
+        private set
+
     suspend fun allNames(pageSize: Int = 1000): List<com.younes.ypharma.data.NameIndex.Entry> =
         withContext(Dispatchers.IO) {
             val out = ArrayList<com.younes.ypharma.data.NameIndex.Entry>(90000)
             var cols = NAME_INDEX_COLS
             var degraded = false
+            lastNameWalkDegraded = false
             var last = ""
             while (true) {
                 val path = "name_index?select=$cols" +
@@ -466,6 +471,7 @@ object YpCatalog {
                 }
                 if (arr.length() < pageSize) break
             }
+            lastNameWalkDegraded = degraded
             out
         }
 

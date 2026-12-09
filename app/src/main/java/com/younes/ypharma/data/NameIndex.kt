@@ -214,15 +214,23 @@ object NameIndex {
             val retryWindowPassed = now - lastRefreshAttemptMs >= RETRY_INTERVAL_MS
             if (cacheMissingOrStale && retryWindowPassed) {
                 lastRefreshAttemptMs = now
+                // What a first launch actually costs, in the app's own words. Main asked for the size on
+                // disk and the first-launch cost, and neither can be measured from a desktop: the walk is
+                // 82 network pages and the parse is 81,000 rows on a phone. One line, read from logcat by
+                // the emulator harness (tag YpNames).
+                val t0 = System.currentTimeMillis()
+                var how = "cache"
                 try {
                     // The new project's api.name_index is the source now: one row per product, keyed by
                     // product_id, so every entry can open its own record. The old host's static file is
                     // kept only as the offline path, and it writes rows without a product_id.
-                    val fresh = newApiNames() ?: when (val r = fetchStatic(ctx, f)) {
+                    val fromApi = newApiNames()
+                    val fresh = fromApi ?: when (val r = fetchStatic(ctx, f)) {
                         is StaticResult.New -> r.entries
                         StaticResult.UpToDate -> null
                         StaticResult.Failed -> fallbackRest(f, now)
                     }
+                    how = if (fromApi != null) "api.name_index" else "static"
                     if (fresh != null && fresh.isNotEmpty()) {
                         val tmp = File(ctx.filesDir, "$FILE.tmp")
                         tmp.writeBytes(encrypt(serialize(fresh)))
@@ -232,6 +240,12 @@ object NameIndex {
                             tmp.delete()
                         }
                     }
+                    android.util.Log.i(
+                        "YpNames",
+                        "index refresh from $how: ${entries.size} entries, ${System.currentTimeMillis() - t0} ms, " +
+                            "file ${f.length()} bytes on disk" +
+                            if (degradedNames) " (no department column yet)" else ""
+                    )
                 } catch (_: Exception) {
                     // Preserve a previously loaded stale cache; the next ensure retries after 15 minutes.
                 }
@@ -299,8 +313,12 @@ object NameIndex {
     }
 
     /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
+    @Volatile private var degradedNames = false
+
     private suspend fun newApiNames(): List<Entry>? = try {
-        com.younes.ypharma.data.v3.YpCatalog.allNames().ifEmpty { null }
+        val r = com.younes.ypharma.data.v3.YpCatalog.allNames()
+        degradedNames = com.younes.ypharma.data.v3.YpCatalog.lastNameWalkDegraded
+        r.ifEmpty { null }
     } catch (_: Exception) {
         null
     }
