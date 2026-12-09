@@ -230,7 +230,6 @@ fun SearchScreen(
                         }
                     }
                 }
-                }
             }
 
             Spacer(Modifier.height(YpSpace.S12))
