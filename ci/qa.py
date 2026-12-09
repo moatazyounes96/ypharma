@@ -8090,7 +8090,16 @@ def suite_v3path():
         rec.append('== %s\n%s\n' % (tag, t))
         return t
     if not _clean_launch():
-        log('!! relaunch failed'); return
+        # No app screen in three minutes. Photograph whatever is on the screen and keep the log, so a
+        # launch problem leaves evidence instead of a bare "relaunch failed" (run 48333553696).
+        log('!! relaunch failed')
+        shot('v3_launch_failed')
+        keep('launch_failed', dump())
+        save_logcat('v3_launch_failed')
+        _v('v3_launch', False, 'the app never reached a known screen')
+        with open(OUT + '/v3path.txt', 'w', encoding='utf-8') as f: f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f: json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+        return
     if not tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631|\u062a\u0635\u0641\u062d \u0643\u0636\u064a\u0641', wait=8):
         log('  no guest control; continuing')
     time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
