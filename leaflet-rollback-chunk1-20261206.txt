@@ -1,0 +1,35 @@
+# Leaflet heading-split repair: chunk 1 rollback record
+# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# created: 2026-12-06T21:52+02:00
+# reason: the tightened boundary rule rejects a split after an abbreviation (H. pylori, e.g., i.e., I.V., i.v.,
+# G./C. lamblia) or a single letter. Each row below was written by chunk 1, failed that rule, and was rolled
+# back to its exact pre-repair text: the newline byte at every recorded offset was replaced with a space.
+# verification: after rollback, md5(txt) equals the pre-write md5 in leaflet-offsets-chunk1-20261206.txt for
+# all 22 rows, and length is unchanged. Independent re-read confirmed 22 of 22.
+# rows rolled back: 22 of the 116 written in chunk 1. 94 rows keep their chunk-1 split.
+# format: leaflet_text_id | pre-write md5 (now the current md5) | length | offsets rolled back | rule that failed
+
+11|8befc65d63c9548779f35b91238329eb|4872|942|single-letter-before-period
+596|415c6cf00158029b8e2fd2a84ec9e1d1|1232|809|abbrev-dotted,single-letter-before-period
+972|0e8af325e75eda68d7515ab3ad729cca|3011|1924|abbrev-dotted,single-letter-before-period
+989|f1a3d662f956ac0c41e72860aea76ccd|4207|846,1544|single-letter-before-period
+1032|1c948a98a457d7c591c340d600848260|3143|210|abbrev-dotted,single-letter-before-period
+1123|8b62fbbcdf5b53fad4f3d6531aa33565|4444|463,963|single-letter-before-period
+1206|6f21d89c39f08369ed424a4dc6b931ac|4126|823|single-letter-before-period
+1376|f19ee154c546520834123c36f7e90639|3322|822|abbrev-dotted,single-letter-before-period
+2286|4b63b4c47ac566166bfb377d5c269789|4854|939|single-letter-before-period
+2348|fadb4ebf87a0371b1fffc9d4d45aad9b|3042|1977|abbrev-dotted,single-letter-before-period
+2951|009e65059941a97cd7e3e57b2c80ee3c|3419|1317|abbrev-dotted,single-letter-before-period
+4166|c8d269b087dad21a393346a4f0602ba0|3574|1802|abbrev-dotted,single-letter-before-period
+4185|ec5b3e3e842d4030aa1785da9da7a7df|3131|1977|abbrev-dotted,single-letter-before-period
+4386|6500b58018f537054d56df1889a17ab5|2907|1431|abbrev-dotted,single-letter-before-period
+4498|d558857627800a86544d59359900b0a9|1960|265|single-letter-before-period
+4672|c19aadff584c2bd04b8a254e50d27778|5372|2817|abbrev-dotted,single-letter-before-period,tail-lower:on
+4746|e42d2eab7adab20aa218ce1aa28f4f02|4403|1850|abbrev-dotted,single-letter-before-period,tail-lower:on
+5020|d6fcfe853430ef064cc11c6cbd719911|6446|1850|abbrev-dotted,single-letter-before-period,tail-lower:on
+5150|95978db3e7e741b3734ae8e848f2ed64|4285|2765|single-letter-before-period
+5300|bc89ba309953f9ff3f290b70265cf305|4979|1144,2065|single-letter-before-period
+5310|7e3b85189104180296d25e0dc784b932|3257|1549|single-letter-before-period
+5480|c90f2094e78cd48a873ec3550ec6bf57|9838|4789|abbrev-dotted,single-letter-before-period
+
+# ids: 11, 596, 972, 989, 1032, 1123, 1206, 1376, 2286, 2348, 2951, 4166, 4185, 4386, 4498, 4672, 4746, 5020, 5150, 5300, 5310, 5480

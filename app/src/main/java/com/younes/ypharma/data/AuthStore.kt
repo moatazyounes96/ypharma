@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -22,7 +24,7 @@ import java.util.concurrent.TimeUnit
  * fields are not secrets and stay in plain preferences.
  */
 object AuthStore {
-    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT }
+    enum class Result { OK, CONFIRM_EMAIL, EMPTY_ID, BAD_ID, SHORT_PASSWORD, MISMATCH, EXISTS, NOT_FOUND, WRONG_PASSWORD, UNCONFIRMED, VALIDATION, SESSION_EXPIRED, NETWORK, RATE_LIMIT, RESET_SENT, NOT_REGISTERED, SAME_PASSWORD }
 
     /** Transport seam so tests can run without a network. */
     interface Backend {
@@ -31,6 +33,7 @@ object AuthStore {
     }
 
     private val client = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private val refreshMutex = Mutex()
 
     var backend: Backend = object : Backend {
         override fun post(path: String, json: JSONObject, bearer: String?): Pair<Int, JSONObject> {
@@ -52,6 +55,17 @@ object AuthStore {
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         tokens = SecureStore(context, PREFS)
+        // "Remember me" off means this session does not survive a restart. The clear happens here,
+        // before any screen can read signedInId, so the UI and the token store cannot disagree.
+        // The marker is read straight from yp_settings rather than through AppSettings, so this does
+        // not depend on which init runs first.
+        val settings = context.applicationContext.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
+        val remembered = if (settings.contains("yp_remember_me")) settings.getBoolean("yp_remember_me", true) else true
+        if (!remembered && tokens.getString("access") != null) {
+            tokens.clear()
+            prefs.edit().clear().apply()
+            try { com.younes.ypharma.data.BiometricVault.disable(context) } catch (_: Exception) {}
+        }
     }
     private fun ready() = ::prefs.isInitialized && ::tokens.isInitialized
 
@@ -96,6 +110,23 @@ object AuthStore {
         val ar = prefs.getString("name_ar", "").orEmpty(); val en = prefs.getString("name_en", "").orEmpty()
         return (if (arabic) ar.ifBlank { en } else en.ifBlank { ar }).ifBlank { null }
     }
+    private fun persistUserSession(
+        email: String,
+        body: JSONObject,
+        fallbackRole: String? = null,
+        extra: Map<String, String> = emptyMap()
+    ) {
+        val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
+        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() } ?: fallbackRole
+        saveSession(email, body, role)
+        val nameAr = um?.optString("name_ar")?.takeIf { it.isNotBlank() } ?: extra["name_ar"]
+        val nameEn = um?.optString("name_en")?.takeIf { it.isNotBlank() } ?: extra["name_en"]
+        if (nameAr != null || nameEn != null || extra.containsKey("name_ar") || extra.containsKey("name_en")) {
+            saveNames(nameAr, nameEn)
+        }
+        savePhone(um?.optString("phone")?.takeIf { it.isNotBlank() } ?: extra["phone"])
+    }
+
     private fun saveSession(email: String, body: JSONObject, role: String?) {
         if (!ready()) return
         tokens.putString("access", body.optString("access_token"))
@@ -118,6 +149,9 @@ object AuthStore {
             code == 429 || "rate" in msg && "limit" in msg -> Result.RATE_LIMIT
             "not confirmed" in msg || "email_not_confirmed" in msg -> Result.UNCONFIRMED
             "already" in msg || "user_already_exists" in msg -> Result.EXISTS
+            // Same-as-old must come first: its message ("New password should be different from the old password")
+            // also matches the weak-password wording below and was misreported as SHORT_PASSWORD.
+            errorCode == "same_password" || "same_password" in msg || "different from the old" in msg -> Result.SAME_PASSWORD
             "weak" in msg || "password" in msg && "should be" in msg -> Result.SHORT_PASSWORD
             // Only a real credential rejection is a wrong password.
             errorCode == "invalid_credentials" || "invalid_credentials" in msg || "invalid login credentials" in msg -> Result.WRONG_PASSWORD
@@ -146,7 +180,7 @@ object AuthStore {
                     // Existing confirmed address: Supabase answers 200 with an empty identities list.
                     val ids = body.optJSONArray("identities") ?: body.optJSONObject("user")?.optJSONArray("identities")
                     if (ids != null && ids.length() == 0) return@withContext Result.EXISTS
-                    if (body.optString("access_token").isNotEmpty()) { saveSession(email, body, role); saveNames(extra["name_ar"], extra["name_en"]); Result.OK }
+                    if (body.optString("access_token").isNotEmpty()) { persistUserSession(email, body, role, extra); Result.OK }
                     else Result.CONFIRM_EMAIL
                 } else mapError(code, body)
             }
@@ -161,10 +195,7 @@ object AuthStore {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password))
                 if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
-                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                    saveSession(email, body, role)
-                    val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-                    saveNames(um?.optString("name_ar"), um?.optString("name_en")); Result.OK
+                    persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -178,8 +209,7 @@ object AuthStore {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh))
                 if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
-                    val role = body.optJSONObject("user")?.optJSONObject("user_metadata")?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                    saveSession(email, body, role); Result.OK
+                    persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -187,10 +217,15 @@ object AuthStore {
 
     /** Silent refresh of an expired access token using the stored refresh token. */
     suspend fun refreshSession(): Boolean {
-        val r = refreshToken ?: return false
-        val email = if (ready()) prefs.getString("email", null) else null
-        if (email == null || r.isBlank()) return false
-        return loginWithRefresh(email, r) == Result.OK
+        val tokenAtEntry = accessToken
+        return refreshMutex.withLock {
+            val currentToken = accessToken
+            if (currentToken != null && currentToken != tokenAtEntry) return@withLock true
+            val r = refreshToken ?: return@withLock false
+            val email = if (ready()) prefs.getString("email", null) else null
+            if (email == null || r.isBlank()) return@withLock false
+            loginWithRefresh(email, r) == Result.OK
+        }
     }
 
     /**
@@ -210,10 +245,7 @@ object AuthStore {
                     if (type == "recovery") {
                         startRecovery(body.optString("access_token"), body.optString("refresh_token"))
                     } else {
-                        val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-                        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() }
-                        saveSession(email, body, role)
-                        saveNames(um?.optString("name_ar"), um?.optString("name_en"))
+                        persistUserSession(email, body)
                     }
                     Result.OK
                 } else if (status in 200..299) Result.VALIDATION else mapError(status, body)
@@ -227,6 +259,21 @@ object AuthStore {
         return try {
             withContext(Dispatchers.IO) {
                 val (status, body) = backend.post("/auth/v1/resend", JSONObject().put("type", "signup").put("email", normalize(id)))
+                if (status in 200..299) Result.OK else mapError(status, body)
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /**
+     * One-time code to the account email, for sensitive changes such as the password.
+     * create_user = false: this must never create an account, only prove the mailbox is the holder's.
+     */
+    suspend fun sendEmailCode(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val (status, body) = backend.post("/auth/v1/otp",
+                    JSONObject().put("email", normalize(id)).put("create_user", false))
                 if (status in 200..299) Result.OK else mapError(status, body)
             }
         } catch (e: Exception) { Result.NETWORK }
@@ -287,6 +334,87 @@ object AuthStore {
                     if (r.code in 200..299) { cancelRecovery(); Result.OK } else mapError(r.code, body)
                 }
             }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+
+    // ---- Account editing (Moa, msg 43692632) ----
+    private fun savePhone(ph: String?) { if (ready() && !ph.isNullOrBlank()) prefs.edit().putString("phone", ph).apply() }
+    fun saveRole(r: String) { if (ready()) prefs.edit().putString("role", r).apply() }
+    fun savedPhone(): String = if (ready()) prefs.getString("phone", "").orEmpty() else ""
+    fun savedNameAr(): String = if (ready()) prefs.getString("name_ar", "").orEmpty() else ""
+    fun savedNameEn(): String = if (ready()) prefs.getString("name_en", "").orEmpty() else ""
+
+    /** Asks the server whether an account exists for this email (anon RPC email_registered). OK = registered. */
+    suspend fun emailRegistered(id: String): Result {
+        idError(id)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                val req = Request.Builder().url(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/email_registered")
+                    .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                    .header("Authorization", "Bearer " + BuildConfig.AUTH_PUBLISHABLE_KEY)
+                    .post(JSONObject().put("p_email", normalize(id)).toString().toRequestBody("application/json".toMediaType())).build()
+                client.newCall(req).execute().use { r ->
+                    val txt = r.body?.string().orEmpty().trim()
+                    when {
+                        r.code == 429 -> Result.RATE_LIMIT
+                        r.code !in 200..299 -> Result.NETWORK
+                        txt == "true" -> Result.OK
+                        txt == "false" -> Result.NOT_REGISTERED
+                        else -> Result.NETWORK
+                    }
+                }
+            }
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Authenticated call that retries once after a silent token refresh. Returns HTTP code and body. */
+    private suspend fun authed(method: String, path: String, json: JSONObject): Pair<Int, JSONObject> {
+        suspend fun once(): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
+            val token = accessToken.orEmpty()
+            val b = json.toString().toRequestBody("application/json".toMediaType())
+            val rb = Request.Builder().url(BuildConfig.AUTH_URL.trimEnd('/') + path)
+                .header("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY).header("Authorization", "Bearer $token")
+            val req = if (method == "PUT") rb.put(b).build() else rb.post(b).build()
+            client.newCall(req).execute().use { r ->
+                val txt = r.body?.string().orEmpty()
+                r.code to (try { JSONObject(if (txt.isBlank() || !txt.trimStart().startsWith("{")) "{}" else txt) } catch (e: Exception) { JSONObject() })
+            }
+        }
+        var res = once()
+        if (res.first == 401 && refreshSession()) res = once()
+        return res
+    }
+
+    /** Names (Arabic / English) and phone, through the update_my_account RPC (also updates the profile row). */
+    suspend fun updateAccount(nameAr: String, nameEn: String, phone: String): Result {
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        if (nameAr.isBlank() && nameEn.isBlank()) return Result.VALIDATION
+        return try {
+            val ar = NameTitle.strip(nameAr).trim(); val en = NameTitle.strip(nameEn).trim()
+            val (code, body) = authed("POST", "/rest/v1/rpc/update_my_account",
+                JSONObject().put("p_name_ar", ar).put("p_name_en", en).put("p_phone", phone.trim()))
+            if (code in 200..299) { saveNames(ar, en); savePhone(phone.trim()); Result.OK }
+            else if (code == 400) Result.VALIDATION else mapError(code, body)
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    /** Email change goes through Supabase, which sends a confirmation link to the new address. OK = request accepted. */
+    suspend fun changeEmail(newEmail: String): Result {
+        idError(newEmail)?.let { return it }
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        return try {
+            val (code, body) = authed("PUT", "/auth/v1/user", JSONObject().put("email", normalize(newEmail)))
+            if (code in 200..299) Result.OK else mapError(code, body)
+        } catch (e: Exception) { Result.NETWORK }
+    }
+
+    suspend fun changePassword(newPassword: String): Result {
+        if (!passwordOk(newPassword)) return Result.SHORT_PASSWORD
+        if (signedInId == null) return Result.SESSION_EXPIRED
+        return try {
+            val (code, body) = authed("PUT", "/auth/v1/user", JSONObject().put("password", newPassword))
+            if (code in 200..299) Result.OK else mapError(code, body)
         } catch (e: Exception) { Result.NETWORK }
     }
 

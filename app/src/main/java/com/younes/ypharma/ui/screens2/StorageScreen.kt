@@ -40,18 +40,29 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
     var filter by remember { mutableStateOf("all") }
     var hits by remember { mutableStateOf<List<CloudCatalogRepository.StorageHit>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(query, filter) {
+    var failed by remember { mutableStateOf(false) }
+    var reloadTick by remember { mutableStateOf(0) }
+    LaunchedEffect(query, filter, reloadTick) {
         loading = true
+        failed = false
         delay(300)
         val f = storageFilters.first { it.id == filter }
-        hits = CloudCatalogRepository.searchStorage(query, f.patterns)
+        val r = CloudCatalogRepository.searchStorageOrNull(query, f.patterns)
+        if (r == null) { hits = emptyList(); failed = true } else hits = r
         loading = false
     }
+    // One rule for the filter and the row below it. Arabic mode reads storageAr and falls back to
+    // storageEn when the catalogue has no Arabic text, instead of dropping the row: reading storageAr
+    // alone hid a product from an Arabic search that an English search showed, and Arabic mode is where
+    // the user will be looking (main, 2026-12-09 19:53). This is the one place the app shows English text
+    // in Arabic mode; the detail page hides a field with no Arabic source instead.
+    fun storageText(h: CloudCatalogRepository.StorageHit): String? =
+        if (arabic) (h.storageAr?.takeIf { it.isNotBlank() } ?: h.storageEn) else h.storageEn
     val shown = hits.filter { h ->
-        val t = (if (arabic) h.storageAr else h.storageEn)
+        val t = storageText(h)
         t != null && t.length >= 15 && !t.equals(h.name, true)
     }
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)
@@ -62,7 +73,7 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = YpSpace.ScreenPadding)) {
             Spacer(Modifier.height(YpSpace.S14))
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(YpColor.Surface)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 if (query.isEmpty()) Text(if (arabic) "ابحث باسم الدواء" else "Search by drug name", style = YpType.Body.copy(color = YpColor.TextMuted))
@@ -81,14 +92,39 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
                 }
             }
             Spacer(modifier = Modifier.height(YpSpace.S12))
-            if (!loading && shown.isEmpty()) {
+            if (loading) {
+                Box(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = YpColor.Mint, strokeWidth = 2.5.dp)
+                }
+            }
+            if (failed) {
+                Column(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (arabic) "تعذّر التحميل. تحقّق من الاتصال وحاول مرة أخرى." else "Could not load. Check the connection and try again.",
+                        style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(YpSpace.S12))
+                    YpMintButton(
+                        text = if (arabic) "إعادة المحاولة" else "Try again",
+                        onClick = { reloadTick++ },
+                        arabic = arabic
+                    )
+                }
+            }
+            if (!loading && !failed && shown.isEmpty()) {
                 Text(if (arabic) "لا توجد نتائج" else "No results", style = YpType.Secondary.copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
             shown.forEach { h ->
                 YpCard {
                     Text(if (arabic) (h.nameAr ?: h.name) else h.name, style = (if (arabic) YpType.BodyStrong.ar() else YpType.BodyStrong).copy(fontWeight = FontWeight.W700), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                     Spacer(modifier = Modifier.height(YpSpace.S6))
-                    Text((if (arabic) h.storageAr else h.storageEn)!!.take(400), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                    // An English line on an Arabic screen is labelled as English, with the same chip the
+                    // detail page uses: foreign text may appear only when it says it is foreign.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (arabic && h.storageAr.isNullOrBlank()) Box(Modifier.padding(top = 2.dp)) { EnTag() }
+                        Text(storageText(h)?.take(400).orEmpty(), style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted), modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+                    }
                 }
                 Spacer(modifier = Modifier.height(YpSpace.S8))
             }

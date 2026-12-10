@@ -50,7 +50,7 @@ object Countries {
     val default: Country = all.first()
 
     /** Digits after the country code, without the leading trunk zero(s). */
-    fun national(digits: String): String = digits.filter { it.isDigit() }.trimStart('0')
+    fun national(digits: String): String = com.younes.ypharma.Digits.digitsOnly(digits).trimStart('0')
 
     fun isValid(c: Country, digits: String): Boolean = national(digits).length in c.minLen..c.maxLen
 
@@ -65,11 +65,35 @@ object NameTitle {
     const val AR = "د."
     const val EN = "Dr."
 
-    /** Drops a title the user typed themselves, so the fixed prefix is never doubled. */
+    private val PREFIXES = listOf("د.", "Dr.", "Dr", "د")
+
+    /**
+     * The name to show for a member: the Arabic name when the UI is Arabic and the payload carries one,
+     * the English name otherwise. Both come from the server (profiles.first_name_ar / first_name).
+     */
+    fun pick(arabic: Boolean, o: org.json.JSONObject, key: String = "first_name"): String {
+        if (arabic) {
+            val a = o.optString(key + "_ar")
+            if (a.isNotBlank() && a != "null") return a
+        }
+        val e = o.optString(key)
+        return if (e == "null") "" else e
+    }
+
+    /** Drops every leading title (any case, repeated like "dr.dr."), so the fixed prefix is never doubled. */
     fun strip(s: String): String {
-        val t = s.trimStart()
-        for (p in listOf("د. ", "د.", "Dr. ", "Dr.", "dr. ", "dr.", "DR. ", "DR.", "Dr ", "dr ")) {
-            if (t.startsWith(p)) return t.removePrefix(p).trimStart()
+        var t = s.trimStart()
+        var changed = true
+        while (changed) {
+            changed = false
+            for (p in PREFIXES) {
+                if (t.startsWith(p, ignoreCase = true)) {
+                    val rest = t.substring(p.length)
+                    // "Dr" / "د" alone only count as a title when followed by a dot or a space, never inside a name.
+                    val ok = p.endsWith(".") || rest.isEmpty() || rest[0] == ' ' || rest[0] == '.'
+                    if (ok) { t = rest.trimStart(' ', '.').trimStart(); changed = true; break }
+                }
+            }
         }
         return t
     }

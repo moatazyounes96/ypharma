@@ -4,9 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.KeyStore
@@ -18,29 +17,97 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Drug names kept on the phone for instant search suggestions.
- * The list is stored encrypted (AES-GCM, key held in the Android Keystore) and loaded into memory at startup.
- * It is refreshed from the catalog in the background when the file is missing or older than a week.
+ * The catalog's names and active ingredients kept on the phone, so searching works offline and
+ * never waits for the network.
+ *
+ * Two sources feed it, in this order:
+ *  1. the copy shipped inside the app (assets/names.v1.tsv.gz), used on the very first launch so a
+ *     brand-new install can search before it has ever reached the server;
+ *  2. the live catalog, refreshed in the background and cached encrypted (AES-GCM, key in the
+ *     Android Keystore). The cache is what every later launch reads, and a successful refresh
+ *     replaces the shipped copy for good.
+ *
+ * Prices and availability are never kept here: only names, active ingredients and the row number
+ * that points at the live row, so a stale name list can never show a stale price.
  */
 object NameIndex {
-    class Entry(val en: String, val ar: String?, val category: String, val rowNo: Long, val sourceDb: String) {
+    class Entry(
+        val en: String,
+        val ar: String?,
+        val category: String,
+        val rowNo: Long,
+        val sourceDb: String,
+        val ingEn: String? = null,
+        val ingAr: String? = null,
+        /**
+         * The catalogue product_id from the new api's name_index view. This is what a near-match hit
+         * opens; the old numeric id stays for a cache written before the cutover, and a row with
+         * neither is dropped rather than guessed at.
+         */
+        val productId: String? = null,
+        /**
+         * The catalogue's own department code ('drugs', 'cosmetics', 'biocides', 'biological'), the
+         * same vocabulary api.search reports, so the row can label itself before anything opens it.
+         * Null on a cache written before the column existed, and the label is simply left off then.
+         */
+        val dept: String? = null
+    ) {
         internal val enLower = en.lowercase()
         internal val arNorm = ar?.let { norm(it) }
+        internal val ingEnNorm = ingEn?.let { norm(it) }
+        internal val ingArNorm = ingAr?.let { norm(it) }
+        /** Name with every space removed, so "panadol extra" also matches a typed "panadolextra". */
+        internal val enSquash = enLower.replace(" ", "")
+        internal val arSquash = arNorm?.replace(" ", "")
+    }
+
+    /**
+     * One search hit. Tiers 0..4 are literal matches: 0 exact name, 1 the name starts with the text,
+     * 2 a word in the name starts with it, 3 the active ingredient matches, 4 it appears inside the
+     * name. Tier 5 is a spelling near match and the screen must show it as one, never as an exact hit.
+     */
+    class Hit(val entry: Entry, val tier: Int) {
+        val near: Boolean get() = tier >= 5
     }
 
     private const val ALIAS = "yp_name_index_key"
-    private const val FILE = "names.v1.enc"
+    // v4: the entry grew product_id and then the department code. The name is the version marker, so
+    // a cache written by an older build is not read at all rather than parsed into half-filled rows.
+    private const val FILE = "names.v4.enc"
+    // The shipped seed is no longer packaged (main, 22:36): the delivery APK was 862,123 bytes over
+    // the 25 MB Drive cap and this was the largest single asset (14,872,129 bytes raw, 3,301,489
+    // packed). The build stores a .gz asset decompressed and under a different name, so this lookup
+    // had been missing anyway and a fresh install already relied on the download below. A brand-new
+    // install with no network searches once it has reached the server.
+    private const val ASSET = "names.v1.tsv.gz"
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
+    private const val NEAR_CANDIDATES = 8000
+
+    /**
+     * Where the current index lives: one tiny version file, then one compressed download when that
+     * version is newer than the copy on the phone. A static file costs the catalog project no database
+     * egress at all, which is why this replaced the paged REST refresh (83 requests of 1000 rows each,
+     * every seven days, per phone).
+     */
+    private const val VERSION_URL = "https://ypharma.kineticegypt.com/names.version.txt"
+    private const val INDEX_URL = "https://ypharma.kineticegypt.com/names.v3.tsv.gz"
+    private const val VERSION_FILE = "names.v3.version"
+    private const val REST_FALLBACK_AFTER_MS = 30L * 24 * 3600 * 1000
 
     @Volatile private var entries: List<Entry> = emptyList()
     private val ensureMutex = Mutex()
     @Volatile private var lastRefreshAttemptMs = 0L
     private const val RETRY_INTERVAL_MS = 15L * 60 * 1000
     val size: Int get() = entries.size
+    val ready: Boolean get() = entries.isNotEmpty()
 
+    /** Arabic spelling folds: hamza forms and alef maksura to their plain letters, ta marbuta to ha, diacritics and tatweel dropped. */
     internal fun norm(s: String): String = s.lowercase()
-        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
-        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
+        .replace(Regex("[\\u064B-\\u065F\\u0670\\u0640]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+        .replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي')
+        .replace(Regex("\\s+"), " ")
+        .trim()
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -64,28 +131,62 @@ object NameIndex {
         return c.doFinal(blob, 12, blob.size - 12)
     }
 
+    /** sourceDb, category, rowNo, name en, name ar, active ingredient en, active ingredient ar, product_id, department. */
     private fun serialize(list: List<Entry>): ByteArray {
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).bufferedWriter(Charsets.UTF_8).use { w ->
             for (e in list) w.append(e.sourceDb).append('\t').append(e.category).append('\t').append(e.rowNo.toString()).append('\t')
-                .append(e.en.replace('\t', ' ')).append('\t').append((e.ar ?: "").replace('\t', ' ')).append('\n')
+                .append(e.en.replace('\t', ' ')).append('\t').append((e.ar ?: "").replace('\t', ' ')).append('\t')
+                .append((e.ingEn ?: "").replace('\t', ' ')).append('\t').append((e.ingAr ?: "").replace('\t', ' ')).append('\t')
+                .append(e.productId ?: "").append('\t').append(e.dept ?: "").append('\n')
         }
         return bos.toByteArray()
     }
 
     private fun parse(bytes: ByteArray): List<Entry> {
-        val out = ArrayList<Entry>(70000)
+        val out = ArrayList<Entry>(90000)
         GZIPInputStream(bytes.inputStream()).bufferedReader(Charsets.UTF_8).useLines { lines ->
             for (l in lines) {
                 val p = l.split('\t')
                 if (p.size < 5) continue
-                out += Entry(p[3], p[4].ifBlank { null }, p[1], p[2].toLongOrNull() ?: continue, p[0])
+                val rowNo = p[2].toLongOrNull() ?: continue
+                if (p[3].isBlank()) continue
+                out += Entry(p[3], p[4].ifBlank { null }, com.younes.ypharma.CategoryLabels.normalizeDepartment(p[1]), rowNo, p[0],
+                    p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null },
+                    p.getOrNull(7)?.ifBlank { null },
+                    p.getOrNull(8)?.ifBlank { null }?.let { com.younes.ypharma.CategoryLabels.normalizeDepartment(it) })
             }
         }
         return out
     }
 
-    /** Loads the encrypted cache and refreshes it when missing/stale. Failed refreshes are retried later. */
+    /** The names and ingredients shipped inside the app: one short line per catalog row. */
+    private fun readAsset(ctx: Context): List<Entry>? = try {
+        ctx.assets.open(ASSET).use { ins ->
+            GZIPInputStream(ins).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                val out = ArrayList<Entry>(90000)
+                for (l in lines) {
+                    val p = l.split('\t')
+                    if (p.size < 6) continue
+                    val rowNo = p[0].toLongOrNull() ?: continue
+                    if (p[2].isBlank()) continue
+                    val category = when (p[1]) {
+                        // The catalogue's codes are plural. "supplement" and "device" matched no
+                        // department, so every supplement and device suggestion carried a wrong badge.
+                        "d" -> "drugs"; "c" -> "cosmetics"; "b" -> "biocides"; "l" -> "biological"
+                        "s" -> "supplements"; "h" -> "herbal"; "v" -> "devices"; else -> continue
+                    }
+                    out += Entry(p[2], p[3].ifBlank { null }, category, rowNo, "primary",
+                        p[4].ifBlank { null }, p[5].ifBlank { null })
+                }
+                out
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Loads the encrypted cache, seeds it from the shipped copy on a first launch, then refreshes it when stale. */
     suspend fun ensure(ctx: Context) = withContext(Dispatchers.IO) {
         ensureMutex.lock()
         try {
@@ -98,15 +199,41 @@ object NameIndex {
                     f.delete()
                 }
             }
+            if (entries.isEmpty()) {
+                val shipped = readAsset(ctx)
+                if (!shipped.isNullOrEmpty()) {
+                    entries = shipped
+                    try {
+                        f.writeBytes(encrypt(serialize(shipped)))
+                    } catch (_: Exception) {
+                        // Searching works from memory even when the cache cannot be written.
+                    }
+                }
+            }
 
             val now = System.currentTimeMillis()
             val cacheMissingOrStale = !f.exists() || now - f.lastModified() > MAX_AGE_MS
             val retryWindowPassed = now - lastRefreshAttemptMs >= RETRY_INTERVAL_MS
             if (cacheMissingOrStale && retryWindowPassed) {
                 lastRefreshAttemptMs = now
+                // What a first launch actually costs, in the app's own words. Main asked for the size on
+                // disk and the first-launch cost, and neither can be measured from a desktop: the walk is
+                // 82 network pages and the parse is 81,000 rows on a phone. One line, read from logcat by
+                // the emulator harness (tag YpNames).
+                val t0 = System.currentTimeMillis()
+                var how = "cache"
                 try {
-                    val fresh = CloudCatalogRepository.fetchAllNames()
-                    if (fresh.isNotEmpty()) {
+                    // The new project's api.name_index is the source now: one row per product, keyed by
+                    // product_id, so every entry can open its own record. The old host's static file is
+                    // kept only as the offline path, and it writes rows without a product_id.
+                    val fromApi = newApiNames()
+                    val fresh = fromApi ?: when (val r = fetchStatic(ctx, f)) {
+                        is StaticResult.New -> r.entries
+                        StaticResult.UpToDate -> null
+                        StaticResult.Failed -> fallbackRest(f, now)
+                    }
+                    how = if (fromApi != null) "api.name_index" else "static"
+                    if (fresh != null && fresh.isNotEmpty()) {
                         val tmp = File(ctx.filesDir, "$FILE.tmp")
                         tmp.writeBytes(encrypt(serialize(fresh)))
                         if (tmp.renameTo(f)) {
@@ -115,6 +242,11 @@ object NameIndex {
                             tmp.delete()
                         }
                     }
+                    android.util.Log.i(
+                        "YpNames",
+                        "index refresh from $how: ${entries.size} entries, ${System.currentTimeMillis() - t0} ms, " +
+                            "file ${f.length()} bytes on disk"
+                    )
                 } catch (_: Exception) {
                     // Preserve a previously loaded stale cache; the next ensure retries after 15 minutes.
                 }
@@ -124,28 +256,178 @@ object NameIndex {
         }
     }
 
-    /** Best matches first: name starts with the text, then a word starts with it, then it appears inside. */
-    fun suggest(query: String, arabic: Boolean, limit: Int = 6): List<Entry> {
+    private sealed class StaticResult {
+        class New(val entries: List<Entry>) : StaticResult()
+        object UpToDate : StaticResult()
+        object Failed : StaticResult()
+    }
+
+    private fun httpGet(url: String, readTimeoutMs: Int): ByteArray? = try {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = readTimeoutMs
+            c.setRequestProperty("Accept-Encoding", "identity")
+            if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun remoteVersion(): Long? = try {
+        val body = httpGet(VERSION_URL, 10_000)?.toString(Charsets.UTF_8) ?: return null
+        org.json.JSONObject(body).optLong("version", 0L).takeIf { it > 0L }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun cachedVersion(ctx: Context): Long = try {
+        val f = File(ctx.filesDir, VERSION_FILE)
+        if (f.exists()) f.readText().trim().toLongOrNull() ?: 0L else 0L
+    } catch (_: Exception) {
+        0L
+    }
+
+    /** The published index: check the version, download the compressed file once, keep it as the cache. */
+    private fun fetchStatic(ctx: Context, cache: File): StaticResult {
+        val remote = remoteVersion() ?: return StaticResult.Failed
+        if (remote <= cachedVersion(ctx)) {
+            // Nothing new. Mark the cache fresh so the version check waits a week instead of retrying.
+            cache.setLastModified(System.currentTimeMillis())
+            return StaticResult.UpToDate
+        }
+        val gz = httpGet(INDEX_URL, 90_000) ?: return StaticResult.Failed
+        val parsed = try {
+            parse(gz)
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (parsed.isEmpty()) return StaticResult.Failed
+        try {
+            File(ctx.filesDir, VERSION_FILE).writeText(remote.toString())
+        } catch (_: Exception) {
+            // The names still load for this run; the next refresh downloads the file again.
+        }
+        return StaticResult.New(parsed)
+    }
+
+    /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
+    private suspend fun newApiNames(): List<Entry>? = try {
+        val r = com.younes.ypharma.data.v3.YpCatalog.allNames()
+        r.ifEmpty { null }
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun fallbackRest(cache: File, now: Long): List<Entry>? {
+        val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
+        if (age < REST_FALLBACK_AFTER_MS) return null
+        return try {
+            // The names come from the new project's api.name_index view now (81,231 rows, one row per
+            // product, keyed by product_id). The old tables are no longer read for this.
+            com.younes.ypharma.data.v3.YpCatalog.allNames().ifEmpty { null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Ranked matches, best first. Literal tiers run in one pass over the index; the spelling tier runs
+     * only when nothing literal matched, over the rows whose first letter and length are close enough
+     * to be a typo of the query.
+     */
+    fun ranked(query: String, limit: Int = 12): List<Hit> {
         val q = query.trim()
-        if (q.isEmpty()) return emptyList()
+        if (q.isEmpty() || entries.isEmpty()) return emptyList()
         val ql = q.lowercase()
         val qn = norm(q)
-        val prefix = ArrayList<Entry>(); val word = ArrayList<Entry>(); val inside = ArrayList<Entry>()
+        val qs = ql.replace(" ", "")
+        val qsn = qn.replace(" ", "")
+        val tiers = Array(5) { ArrayList<Entry>() }
         for (e in entries) {
-            val inEn = e.enLower
-            val inAr = e.arNorm
-            val s = when {
-                inEn.startsWith(ql) || (inAr != null && inAr.startsWith(qn)) -> 0
-                (inAr != null && inAr.contains(" $qn")) || inEn.contains(" $ql") || inEn.contains("-$ql") -> 1
-                q.length >= 3 && (inEn.contains(ql) || (inAr != null && inAr.contains(qn))) -> 2
-                else -> 3
+            val ne = e.enLower
+            val na = e.arNorm
+            val ie = e.ingEnNorm
+            val ia = e.ingArNorm
+            if (ne == ql || (na != null && na == qn) || e.enSquash == qs || (e.arSquash != null && e.arSquash == qsn)) {
+                tiers[0].add(e); continue
             }
-            when (s) { 0 -> prefix.add(e); 1 -> word.add(e); 2 -> inside.add(e) }
-            if (prefix.size >= 400) break
+            if (ne.startsWith(ql) || (na != null && na.startsWith(qn)) || e.enSquash.startsWith(qs) || (e.arSquash != null && e.arSquash.startsWith(qsn))) {
+                tiers[1].add(e); continue
+            }
+            if (ne.contains(" $ql") || ne.contains("-$ql") || (na != null && na.contains(" $qn"))) {
+                tiers[2].add(e); continue
+            }
+            if (ie != null && (ie == ql || ie.startsWith(ql) || ie.contains(" $ql") || (ql.length >= 4 && ie.contains(ql)))) {
+                tiers[3].add(e); continue
+            }
+            if (ia != null && (ia == qn || ia.startsWith(qn) || ia.contains(" $qn") || (qn.length >= 4 && ia.contains(qn)))) {
+                tiers[3].add(e); continue
+            }
+            if (ql.length >= 3 && (ne.contains(ql) || (na != null && na.contains(qn)))) tiers[4].add(e)
         }
-        val byLen = compareBy<Entry> { it.en.length }
-        return (prefix.sortedWith(byLen) + word.sortedWith(byLen) + inside.sortedWith(byLen))
+        val out = ArrayList<Hit>(limit)
+        for (t in tiers.indices) {
+            for (e in tiers[t]) {
+                out.add(Hit(e, t))
+                if (out.size >= limit) return out
+            }
+        }
+        if (out.isNotEmpty() || qsn.length < 4) return out
+        // Nothing literal: offer the closest spellings, always labelled as near matches.
+        val first = qsn[0]
+        val scored = ArrayList<Pair<Int, Entry>>()
+        var scanned = 0
+        for (e in entries) {
+            val a = e.enSquash
+            val b = e.arSquash
+            val head = (a.isNotEmpty() && a[0] == first) || (b != null && b.isNotEmpty() && b[0] == first)
+            if (!head || Math.abs(a.length - qsn.length) > 3) continue
+            if (++scanned > NEAR_CANDIDATES) break
+            var d = editDistance(qsn, a, 2)
+            if (b != null && b.isNotEmpty()) d = minOf(d, editDistance(qsn, b, 2))
+            if (d <= 2) scored.add(d to e)
+        }
+        scored.sortBy { it.first }
+        for ((_, e) in scored) {
+            out.add(Hit(e, 5))
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /** Damerau-Levenshtein distance capped at [cap]; returns cap + 1 as soon as it is known to be worse. */
+    internal fun editDistance(a: String, b: String, cap: Int): Int {
+        val la = a.length
+        val lb = b.length
+        if (Math.abs(la - lb) > cap) return cap + 1
+        var prevPrev: IntArray? = null
+        var prev = IntArray(lb + 1) { it }
+        for (i in 1..la) {
+            val cur = IntArray(lb + 1)
+            cur[0] = i
+            var best = cur[0]
+            for (j in 1..lb) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                var v = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+                val pp = prevPrev
+                if (pp != null && i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) v = minOf(v, pp[j - 2] + 1)
+                cur[j] = v
+                if (v < best) best = v
+            }
+            if (best > cap) return cap + 1
+            prevPrev = prev
+            prev = cur
+        }
+        return prev[lb]
+    }
+
+    /** Best matches first, as plain entries (used by the reminder drug-name search and the suggestion list). */
+    fun suggest(query: String, arabic: Boolean, limit: Int = 6): List<Entry> =
+        ranked(query, limit * 3)
+            .map { it.entry }
             .distinctBy { (if (arabic) (it.ar ?: it.en) else it.en).lowercase() }
             .take(limit)
-    }
 }

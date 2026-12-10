@@ -1,0 +1,6 @@
+id,strength_text_en,strength_text_ar_before,strength_text_ar_after,basis
+NEDA-07077,90/50 mg per 5 ml,,90/50 مجم/5 مل,"English pair per 5 ml; column convention X مجم/Y مل (ids 1012, 1098)"
+NEDA-07184,400/25 mg,,400/25 مجم,English pair is the whole value; slash convention
+NEDA-07189,300/500 mg,,300/500 مجم,English pair is the whole value; slash convention
+NEDA-09577,200/40 mg/5 ml,,200/40 مجم/5 مل,English pair per 5 ml; column convention X مجم/Y مل
+NEDA-09719,800/160 mg,,800/160 مجم,English pair is the whole value; slash convention

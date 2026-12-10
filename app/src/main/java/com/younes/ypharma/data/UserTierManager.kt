@@ -93,6 +93,13 @@ object UserTierManager {
     var currentTier by mutableStateOf(UserTier.FREE)
         private set
 
+    /** Expiry (ISO) of the server-side plan, when it has one. Null means free or never expires. */
+    var planExpiresIso by mutableStateOf<String?>(null)
+        private set
+
+    /** Server refresh (TierServer) records the plan expiry through here. */
+    fun updatePlanExpiry(iso: String?) { planExpiresIso = iso }
+
     var searchesUsedToday by mutableIntStateOf(0)
         private set
 
@@ -101,6 +108,7 @@ object UserTierManager {
         val savedTierId = prefs.getString(KEY_TIER, UserTier.FREE.id)
         currentTier = UserTier.fromId(savedTierId)
         TierRemote.init(context)
+        TierServer.refresh()
         checkAndResetDailyCount()
     }
 
@@ -170,5 +178,80 @@ object UserTierManager {
         currentTier = tier
         if (::prefs.isInitialized) prefs.edit().putString(KEY_TIER, tier.id).apply()
         checkAndResetDailyCount()
+    }
+}
+
+
+// ---- Server-side plans (invite codes) ----
+/** Result of a redeem attempt: ok carries the new tier + expiry (ISO); error carries the server code. */
+class RedeemResult(val ok: Boolean, val tier: UserTier?, val expiresAtIso: String?, val error: String?)
+
+/**
+ * Plan stored on the account (invite-code redemptions), enforced in the database.
+ * A higher server plan is applied to the local tier; the server never DOWNGRADES a
+ * locally held plan, so nothing here changes any existing local tier behavior.
+ */
+object TierServer {
+    private fun rank(t: UserTier): Int = when (t) { UserTier.UNLIMITED -> 2; UserTier.PRO -> 1; UserTier.FREE -> 0 }
+
+    private fun post(name: String, body: org.json.JSONObject): Pair<Int, org.json.JSONObject?> {
+        val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return 401 to null
+        return try {
+            val c = java.net.URL(com.younes.ypharma.BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/" + name).openConnection() as java.net.HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 15000; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("apikey", com.younes.ypharma.BuildConfig.AUTH_PUBLISHABLE_KEY)
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val j = try { org.json.JSONObject(text) } catch (_: Throwable) { null }
+            code to j
+        } catch (e: Throwable) { 0 to null }
+    }
+
+    /** App start / settings open: adopt a higher account plan from the server. Never lowers the current tier. */
+    fun refresh() {
+        Thread {
+            try {
+                val (code, j) = post("my_tier", org.json.JSONObject())
+                if (code in 200..299 && j != null) {
+                    val server = UserTier.fromId(j.optString("tier", "free"))
+                    if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
+                    UserTierManager.updatePlanExpiry(if (j.isNull("expires_at")) null else j.optString("expires_at"))
+                }
+            } catch (_: Exception) { /* offline or signed out: keep local tier */ }
+        }.start()
+    }
+
+    /** Redeem an invite code. Server codes: INVALID | EXPIRED | LOWER_PLAN | RATE_LIMIT | AUTH. Callback runs on the main thread. */
+    fun redeem(code: String, cb: (RedeemResult) -> Unit) {
+        Thread {
+            val r = try {
+                val (st, j) = post("redeem_invite_code", org.json.JSONObject().put("p_code", code))
+                when {
+                    st == 401 -> RedeemResult(false, null, null, "AUTH")
+                    j == null -> RedeemResult(false, null, null, "NETWORK")
+                    j.optBoolean("ok") -> {
+                        val t = UserTier.fromId(j.optString("tier"))
+                        val exp = if (j.isNull("expires_at")) null else j.optString("expires_at")
+                        UserTierManager.setTier(t)
+                        RedeemResult(true, t, exp, null)
+                    }
+                    else -> RedeemResult(false, null, null, j.optString("error", "INVALID"))
+                }
+            } catch (e: Throwable) { RedeemResult(false, null, null, "NETWORK") }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { cb(r) }
+        }.start()
+    }
+
+    /** "2027-01-30T22:00:00+00:00" -> "30 يناير 2027" (ar) or "30 Jan 2027" (en). Falls back to the date part. */
+    fun fmtPlanDate(iso: String?, arabic: Boolean): String {
+        if (iso.isNullOrBlank()) return ""
+        return try {
+            val clean = iso.replace('T', ' ').take(16)
+            val d = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(clean) ?: return iso.take(10)
+            SimpleDateFormat(if (arabic) "d MMMM yyyy" else "d MMM yyyy", if (arabic) Locale("ar") else Locale.US).format(d)
+        } catch (_: Exception) { iso.take(10) }
     }
 }

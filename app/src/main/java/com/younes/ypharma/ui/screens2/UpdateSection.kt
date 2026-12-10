@@ -1,0 +1,148 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppUpdate
+import com.younes.ypharma.AppUpdater
+import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.theme.YpShape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downloading, Ready, HashBad, SigBad, DlFailed }
+
+/** Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install. */
+@Composable
+fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var stage by remember { mutableStateOf(UpdStage.Idle) }
+    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    var file by remember { mutableStateOf<File?>(null) }
+    var progress by remember { mutableStateOf(0f) }
+    var showDialog by remember { mutableStateOf(false) }
+    val current = remember { AppUpdater.installedVersionName(ctx) }
+
+    fun doCheck() {
+        stage = UpdStage.Checking
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }
+            when (r) {
+                is AppUpdater.Check.Available -> { update = r.update; stage = UpdStage.Available; onOpenUpdates() }
+                AppUpdater.Check.UpToDate -> stage = UpdStage.UpToDate
+                AppUpdater.Check.Failed -> stage = UpdStage.Failed
+            }
+        }
+    }
+
+    fun doDownload(u: AppUpdate) {
+        stage = UpdStage.Downloading; progress = 0f
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                AppUpdater.download(ctx, u) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
+            }
+            when (r) {
+                is AppUpdater.Download.Ready -> { file = r.file; stage = UpdStage.Ready }
+                AppUpdater.Download.HashMismatch -> stage = UpdStage.HashBad
+                AppUpdater.Download.WrongSignature -> stage = UpdStage.SigBad
+                AppUpdater.Download.Failed -> stage = UpdStage.DlFailed
+            }
+        }
+    }
+
+    LaunchedEffect(com.younes.ypharma.UpdateIntent.pending.value) {
+        if (com.younes.ypharma.UpdateIntent.pending.value) {
+            com.younes.ypharma.UpdateIntent.pending.value = false
+            doCheck()
+        }
+    }
+
+    val status = when (stage) {
+        UpdStage.Idle -> null
+        UpdStage.Checking -> if (arabic) "جارٍ التحقق..." else "Checking..."
+        UpdStage.UpToDate -> if (arabic) "أنت على آخر إصدار" else "You are on the latest version"
+        UpdStage.Failed -> if (arabic) "تعذر التحقق من التحديث. تأكد من الإنترنت." else "Could not check for updates. Check your connection."
+        UpdStage.Available -> (if (arabic) "تحديث متاح: " else "Update available: ") + (update?.versionName ?: "")
+        UpdStage.Downloading -> (if (arabic) "جارٍ التحميل " else "Downloading ") + (progress * 100).toInt() + "%"
+        UpdStage.Ready -> if (arabic) "تم التحميل والتحقق. جاهز للتثبيت" else "Downloaded and verified. Ready to install"
+        UpdStage.HashBad -> if (arabic) "فشل التحقق من الملف (SHA-256). لم يتم التثبيت." else "File check (SHA-256) failed. Nothing was installed."
+        UpdStage.SigBad -> if (arabic) "توقيع الملف لا يطابق التطبيق. لم يتم التثبيت." else "File signature does not match the app. Nothing was installed."
+        UpdStage.DlFailed -> if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)
+    ) {
+        Text(if (arabic) "إصدار التطبيق" else "App version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
+        Text(current, fontSize = 12.sp, color = YpColor.TextMuted)
+        if (status != null) Text(status, fontSize = 12.sp, color = YpColor.Navy, modifier = Modifier.padding(top = 6.dp))
+        if (stage == UpdStage.Downloading) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        val busy = stage == UpdStage.Checking || stage == UpdStage.Downloading
+        Button(
+            onClick = {
+                when (stage) {
+                    UpdStage.Ready -> file?.let { f ->
+                        if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
+                    }
+                    UpdStage.Available -> onOpenUpdates()
+                    else -> doCheck()
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+            shape = YpShape.button,
+            colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+        ) {
+            Text(
+                when (stage) {
+                    UpdStage.Ready -> if (arabic) "تثبيت" else "Install"
+                    UpdStage.Available -> if (arabic) "تحديث" else "Update"
+                    else -> if (arabic) "تحقق من تحديث" else "Check for update"
+                },
+                fontSize = 13.sp
+            )
+        }
+    }
+
+    val u = update
+    if (showDialog && u != null) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text((if (arabic) "إصدار جديد " else "New version ") + u.versionName) },
+            text = {
+                Column {
+                    if (u.sizeBytes > 0) Text("%.1f MB".format(u.sizeBytes / 1048576.0), fontSize = 12.sp, color = YpColor.TextMuted)
+                    val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)
+                    if (!notes.isNullOrBlank()) Text(notes, modifier = Modifier.padding(top = 8.dp), fontSize = 13.sp)
+                    Text(
+                        if (arabic) "بعد التحميل سيتحقق التطبيق من الملف ثم يطلب منك أندرويد تأكيد التثبيت."
+                        else "After downloading, the app verifies the file, then Android asks you to confirm the install.",
+                        modifier = Modifier.padding(top = 8.dp), fontSize = 12.sp, color = YpColor.TextMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false; doDownload(u) }) {
+                    Text(if (arabic) "تحميل وتحديث" else "Download & update", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text(if (arabic) "لاحقًا" else "Later") } }
+        )
+    }
+}

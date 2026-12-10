@@ -21,7 +21,6 @@ fun ComponentGallery(scrollToPage: Int = 0) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(YpColor.Bg)
             .verticalScroll(rememberScrollState().also { s -> androidx.compose.runtime.LaunchedEffect(Unit) { s.scrollTo(scrollToPage * 844) } })
     ) {
         // On-navy components
@@ -36,7 +35,7 @@ fun ComponentGallery(scrollToPage: Int = 0) {
                 YpLanguagePill(enActive = true, onClick = {})
             }
             YpSearchFieldHome(value = "", placeholder = "Brand, generic or Arabic name",
-                onValueChange = {}, onScan = {})
+                onValueChange = {})
             YpSearchFieldCompact(value = "crestro", onClear = {})
             Row(horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)) {
                 YpFilterChip("All", active = true, onClick = {})

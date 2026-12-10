@@ -15,11 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -34,13 +36,21 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppLanguage
+import com.younes.ypharma.AppSettings
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
 import com.younes.ypharma.ui.theme.YpRadius
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpStroke
 import com.younes.ypharma.ui.theme.YpType
+import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.ar
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 
 private val NoIndication = null
 
@@ -75,6 +85,19 @@ fun YpHeader(home: Boolean = false, modifier: Modifier = Modifier, content: @Com
     )
 }
 
+/**
+ * The one back chevron. Points right in RTL and left in LTR, decided here and nowhere
+ * else, so an RTL fix cannot land in one header and miss another.
+ */
+@Composable
+fun YpBackChevron(tint: Color = Color.White, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    // The label follows the same direction the chevron does, so a screen reader in Arabic does not
+    // announce an English word for a control that already points the other way.
+    YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
+        contentDescription = if (rtl) "رجوع" else "Back", tint = tint, size = size)
+}
+
 /** 44x44 radius 12 navy-2 back button with white chevron (points right in RTL via auto-mirror). */
 @Composable
 fun YpBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -86,9 +109,7 @@ fun YpBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-        YpIcon(if (rtl) YpIcons.ChevronRight else YpIcons.ChevronLeft,
-            contentDescription = "Back", tint = Color.White, size = 22.dp)
+        YpBackChevron()
     }
 }
 
@@ -132,7 +153,7 @@ fun YpLanguagePill(enActive: Boolean, onClick: () -> Unit, modifier: Modifier = 
 /** SearchField home variant: h54 r16 white + scan button 54x54 r16 mint. */
 @Composable
 fun YpSearchFieldHome(value: String, placeholder: String, onValueChange: (String) -> Unit,
-                      onScan: () -> Unit = {}, modifier: Modifier = Modifier, onActivate: () -> Unit = {}) {
+                      modifier: Modifier = Modifier, onActivate: () -> Unit = {}) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Row(
         modifier
@@ -160,7 +181,7 @@ fun YpSearchFieldCompact(value: String, onClear: () -> Unit, modifier: Modifier 
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .padding(horizontal = YpSpace.S14),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -258,31 +279,72 @@ fun YpDetailTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit,
     }
 }
 
-/** White card: 1px border, r14, padding 12/14 (spec 3). No shadows anywhere. */
+/**
+ * The app's card, in two materials from one definition. The standard style draws a 1px border and no
+ * shadow; the glass style draws a translucent sheet, a shadow in light only, and a 1dp specular line
+ * along its top edge.
+ *
+ * The caller's modifier goes on the Column, so a card asked for a height still fills it. The specular
+ * line is drawn inside the clip instead of being a rounded 1dp Box, which collapsed to a 1dp radius at
+ * the corners and ran the line out past them.
+ */
 @Composable
 fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, content: @Composable ColumnScope.() -> Unit) {
+    val glass = com.younes.ypharma.ui.theme.LocalAppTheme.current.isGlass
+    val dark = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
+    val shape = RoundedCornerShape(YpRadius.Card)
+    val specular = if (dark) Color(0x33FFFFFF) else Color(0xE6FFFFFF)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
-            .border(YpStroke.CardBorder, borderColor, RoundedCornerShape(YpRadius.Card))
+            // Depth in the glass style comes from a shadow only where a shadow can be seen: on a near-black
+            // page a black shadow is draw cost with no effect. Kept at 10dp because ambientColor and
+            // spotColor are ignored below API 28, where the same value draws as a plain grey shadow.
+            .then(
+                if (glass && !dark) Modifier.shadow(
+                    10.dp, shape,
+                    ambientColor = Color(0x1F132A4E),
+                    spotColor = Color(0x1F132A4E),
+                ) else Modifier
+            )
+            .clip(shape)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+            .then(
+                if (glass) Modifier.drawBehind {
+                    drawRect(specular, size = Size(size.width, 1.dp.toPx()))
+                } else Modifier.border(YpStroke.CardBorder, borderColor, shape)
+            )
+            // A card that asks for a semantic border - a warning, a red interaction - keeps it in the glass
+            // style too: dropping it would silently remove the only signal that card carries.
+            .then(
+                if (glass && borderColor != YpColor.Border) Modifier.border(YpStroke.CardBorder, borderColor, shape)
+                else Modifier
+            )
             .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
         content = content
     )
 }
 
-enum class YpChipKind(val bg: Color, val fg: Color) {
-    Rx(YpColor.MintTint, YpColor.MintText),
-    Otc(YpColor.InfoTint, YpColor.Info),
-    Absolute(YpColor.DangerTint, YpColor.Danger),
-    Precaution(YpColor.WarningTint, YpColor.Warning),
-    Equivalent(YpColor.MintTint, YpColor.MintText),
-    Major(YpColor.DangerTint, YpColor.Danger),
-    Moderate(YpColor.WarningTint, YpColor.Warning),
-    NoneListed(YpColor.MintTint, YpColor.MintDark),
-    Neutral(YpColor.Bg, YpColor.TextMuted),
-    Verified(YpColor.MintTint, YpColor.MintText),
+enum class YpChipKind {
+    Rx, Otc, Absolute, Precaution, Equivalent, Major, Moderate, NoneListed, Neutral, Verified;
+
+    val bg: Color
+        get() = when (this) {
+            Rx, Equivalent, NoneListed, Verified -> YpColor.MintTint
+            Otc -> YpColor.InfoTint
+            Absolute, Major -> YpColor.DangerTint
+            Precaution, Moderate -> YpColor.WarningTint
+            Neutral -> YpColor.Bg
+        }
+
+    val fg: Color
+        get() = when (this) {
+            Rx, Equivalent, NoneListed, Verified -> YpColor.MintText
+            Otc -> YpColor.Info
+            Absolute, Major -> YpColor.Danger
+            Precaution, Moderate -> YpColor.Warning
+            Neutral -> YpColor.TextMuted
+        }
 }
 
 /** Chip: r8, padding 3x8 small, 11px 700 (spec 3). */
@@ -296,11 +358,24 @@ fun YpChip(text: String, kind: YpChipKind, modifier: Modifier = Modifier) {
 }
 
 /** ToolCard (home): min-h64 r14 pad 10/12, icon tile 36x36 r10, EN 14/600 + AR Cairo 12 muted. */
-enum class ToolTint(val bg: Color, val fg: Color) {
-    Green(YpColor.MintTint, YpColor.MintText),
-    Amber(YpColor.WarningTint, YpColor.Warning),
-    Red(YpColor.DangerTint, YpColor.Danger),
-    Blue(YpColor.InfoTint, YpColor.Info),
+enum class ToolTint {
+    Green, Amber, Red, Blue;
+
+    val bg: Color
+        get() = when (this) {
+            Green -> YpColor.MintTint
+            Amber -> YpColor.WarningTint
+            Red -> YpColor.DangerTint
+            Blue -> YpColor.InfoTint
+        }
+
+    val fg: Color
+        get() = when (this) {
+            Green -> YpColor.MintText
+            Amber -> YpColor.Warning
+            Red -> YpColor.Danger
+            Blue -> YpColor.Info
+        }
 }
 
 @Composable
@@ -311,7 +386,7 @@ fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Tool
         modifier
             .defaultMinSize(minHeight = 64.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             .clickable(onClick = onClick)
             .padding(vertical = YpSpace.S10, horizontal = YpSpace.S12),
@@ -324,13 +399,17 @@ fun YpToolCard(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Tool
         }
         Column {
             if (arabic) {
-                Text(titleAr, style = YpType.Body.ar().copy(fontWeight = FontWeight.W600, color = YpColor.Text),
+                // Arabic mode: the Arabic title, but never an empty card if a caller only has one string.
+                Text(if (titleAr.isNotBlank()) titleAr else titleEn, style = YpType.Body.ar().copy(fontWeight = FontWeight.W600, color = YpColor.Text),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Text(titleEn, style = YpType.Body.copy(fontWeight = FontWeight.W600, color = YpColor.Text),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(titleAr, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // One language per mode: the Arabic second line belongs to BOTH mode only, never to English mode.
+                if (AppSettings.language == AppLanguage.BOTH && titleAr.isNotBlank()) {
+                    Text(titleAr, style = YpType.Label.ar().copy(color = YpColor.TextMuted),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -345,7 +424,7 @@ fun YpListRow(name: String, subLine: String, chip: YpChipKind?, chipText: String
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             .clickable(onClick = onClick)
             .padding(vertical = YpSpace.S8, horizontal = YpSpace.S14),
@@ -370,13 +449,88 @@ data class YpNavItem(val icon: androidx.compose.ui.graphics.vector.ImageVector, 
 
 val YpNavItems = listOf(
     YpNavItem(YpIcons.Search, "Medicines", "الأدوية", "search"),
-    YpNavItem(YpIcons.DoseClock, "Reminders", "التنبيهات", "dose"),
-    YpNavItem(YpIcons.Community, "talk", "talk", "community"),
-    YpNavItem(YpIcons.User, "Account", "حسابي", "more")
+    YpNavItem(YpIcons.Bell, "Notifications", "الإشعارات", "notifications"),
+    YpNavItem(YpIcons.Community, "Talk", "توك", "community"),
+    YpNavItem(YpIcons.Tools, "Tools", "أدوات", "tools"),
+    YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
+/** Unread notification count shared by the bottom bar on every tab; filled from my_notifications. */
+object NotifBadge {
+    var count by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/** The Talk wordmark used in the community header. Colour comes from the theme so it works in light and dark. */
+/** The real Talk wordmark from Moa's Drive file (talk-logo.svg): the letters are drawn from the artwork paths. */
+private val TALK_LETTER_PATHS = listOf(
+    "M 50 233 L 91 223 V 270 H 119 V 306 H 91 V 388 C 91 400 98 406 110 406 H 120 V 442 H 102 C 68 442 50 422 50 388 V 306 H 30 V 270 H 50 Z",
+    "M 263 268 H 304 V 442 H 263 V 430 A 89 89 0 1 1 263 280 V 268 Z M 215 307 A 48 48 0 1 0 215 403 A 48 48 0 1 0 215 307 Z",
+    "M 322 214 H 363 V 400 C 363 404 365 406 368 406 H 370 V 442 H 358 C 334 442 322 428 322 400 V 214 Z",
+    "M 382 214 H 423 V 442 H 382 Z"
+)
+private const val TALK_K_CHEVRON = "M 522 224 H 572 L 486 334 L 548 442 H 498 L 451 364 L 433 382 V 326 L 522 224 Z"
+
 @Composable
-fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TalkWordmark(letterColor: Color, height: Dp) {
+    // Moa's talk-logo.svg as one vector: bubbles above and to the right, the word below, navy
+    // letters, and only the k's chevron in its coral-to-purple gradient. The file's composition,
+    // order and colours are kept as they are; letterColor is accepted for call-site compatibility
+    // and deliberately not applied, because the lockup is not recoloured.
+    androidx.compose.foundation.Image(
+        imageVector = YpIcons.TalkLockup,
+        contentDescription = null,
+        modifier = Modifier.height(height).width(height * (670f / 476f))
+    )
+}
+
+/**
+ * The edit badge on your own avatar: a filled circle with a plus drawn as two centred strokes, so the
+ * glyph can never sit off-centre or clip against the edge whatever the size. Same shape in both themes.
+ */
+@Composable
+fun AvatarEditBadge(size: Dp = 26.dp, onClick: (() -> Unit)? = null) {
+    val ring = size * 0.075f
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).background(YpColor.Mint)
+            .border(ring, YpColor.Surface, CircleShape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(size * 0.46f)) {
+            val s = this.size.minDimension
+            val stroke = s * 0.20f
+            drawLine(Color.White, Offset(0f, s / 2), Offset(s, s / 2), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White, Offset(s / 2, 0f), Offset(s / 2, s), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * The verified mark: the exact SVG Moa sent (2026-12-04), a 2-unit ring at r=9.5 with a rounded
+ * check, in #1D9BF0. Shipped as the vector drawable ic_verified so it stays sharp at every size.
+ * Pass a larger size where it stands alone.
+ */
+@Composable
+fun VerifiedBadge(size: Dp = 14.dp) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.younes.ypharma.R.drawable.ic_verified),
+        contentDescription = null,
+        modifier = Modifier.size(size)
+    )
+}
+
+/** The real Talk bubbles artwork at the requested size, brand colours kept. */
+@Composable
+fun TalkLogoMark(size: Dp) {
+    androidx.compose.foundation.Image(
+        imageVector = YpIcons.TalkBubbles,
+        contentDescription = null,
+        modifier = Modifier.size(size)
+    )
+}
+
+@Composable
+fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int = NotifBadge.count) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
@@ -394,8 +548,27 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                         .clip(RoundedCornerShape(bottomStart = 1.5.dp, bottomEnd = 1.5.dp))
                         .background(if (active) theme.accent else Color.Transparent))
                     Spacer(Modifier.height(YpSpace.S6))
-                    YpIcon(item.icon, contentDescription = null,
-                        tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                    Box {
+                        if (item.id == "community") {
+                            // the real Talk bubbles artwork: full brand colour when selected,
+                            // the shared muted tint when another tab is selected.
+                            YpIcon(YpIcons.TalkBubbles, contentDescription = null,
+                                tint = if (active) Color.Unspecified else theme.textMuted, size = 22.dp)
+                        } else {
+                            YpIcon(item.icon, contentDescription = null,
+                                tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
+                        }
+                        if (item.id == "notifications" && notifBadge > 0) {
+                            Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
+                                .defaultMinSize(minWidth = 16.dp).height(16.dp)
+                                .clip(RoundedCornerShape(8.dp)).background(Color(0xFFD81B60))
+                                .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text(if (notifBadge > 99) "99+" else notifBadge.toString(),
+                                    style = YpType.NavLabel.copy(color = Color.White))
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(YpSpace.S2))
                     Text(if (arabic) item.labelAr else item.labelEn,
                         style = YpType.NavLabel.copy(
@@ -428,15 +601,29 @@ fun YpVerificationStatus(kind: VerificationKind, text: String, modifier: Modifie
 /** Toggle (spec 3): 46x28 r14, knob 22 white; off BorderStrong, on mint. Row min-h44. */
 @Composable
 fun YpToggle(checked: Boolean, onChange: (Boolean) -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+    // The parameter used to be accepted and dropped, so a screen reader got an unlabelled box with no
+    // role; and the tap area was the 46x28 switch itself. The outer box is the 48dp target and the
+    // switch keeps exactly the size it is drawn at.
     Box(
         modifier
-            .size(width = 46.dp, height = 28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (checked) YpColor.Mint else YpColor.BorderStrong)
-            .clickable { onChange(!checked) },
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable { onChange(!checked) }
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+                role = Role.Switch
+                stateDescription = if (checked) "On" else "Off"
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(YpColor.Surface))
+        Box(
+            Modifier
+                .size(width = 46.dp, height = 28.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (checked) YpColor.Mint else YpColor.BorderStrong),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(Modifier.padding(horizontal = 3.dp).size(22.dp).clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.surface))
+        }
     }
 }
 
@@ -453,9 +640,12 @@ fun YpMintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        // The label is the thing that moves here, not the brand mint: navy #132A4E was 4.20:1 on the
+        // light mint and white was 1.89:1 on the dark one. This ink measures 4.96:1 on #0E9F66 and
+        // 8.94:1 on #4FD39C, so one label colour is legible on the mint in both themes.
         Text(text, style = YpType.BodyStrong16.copy(fontSize = fontSizeSp.sp,
             fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
-            fontWeight = FontWeight.W700, color = YpColor.Navy))
+            fontWeight = FontWeight.W700, color = Color(0xFF0C1D36)))
     }
 }
 
@@ -467,7 +657,7 @@ fun YpOutlineButton2(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             .fillMaxWidth()
             .height(48.dp)
             .clip(com.younes.ypharma.ui.theme.YpShape.button)
-            .background(YpColor.Surface)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
             .border(YpStroke.CardBorder, YpColor.BorderStrong, com.younes.ypharma.ui.theme.YpShape.button)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -511,3 +701,16 @@ fun Modifier.ypDashedBorder(color: Color, radius: Dp, dash: Float = 6f, gap: Flo
         )
         drawRoundRect(color = color, cornerRadius = r, style = stroke)
     }
+
+/** One empty state for lists and feeds: muted, centered, same top gap everywhere. */
+@androidx.compose.runtime.Composable
+fun YpEmptyState(text: String, modifier: Modifier = Modifier) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Text(
+        text,
+        color = theme.textMuted,
+        fontSize = 14.sp,
+        modifier = modifier.fillMaxWidth().padding(top = 48.dp),
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+    )
+}

@@ -37,12 +37,9 @@ class ScreenShotMatrix360Test : BaseShots("360x800-ltr", rtl = false) {
     @Test fun home() = shot("home") { HomeScreen(arabic = false) }
     @Test fun search() = shot("search") { SearchScreen() }
     @Test fun detail() = shot("detail") { DetailScreen(category = "drugs", rowNo = 1L) }
-    @Test fun safety() = shot("safety") { SafetyScreen() }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen() }
     @Test fun dose() = shot("dose") { DoseScreen() }
     @Test fun interactions() = shot("interactions") { InteractionsScreen() }
-    @Test fun lasa() = shot("lasa") { LasaSheet() }
-    @Test fun offers() = shot("offers") { OffersScreen() }
     @Test fun settings() = shot("settings") { SettingsScreen() }
     @Test fun splash() = shot("splash") { SplashScreen() }
 }
@@ -54,12 +51,9 @@ class ScreenShotMatrix412Test : BaseShots("412x915-ltr", rtl = false) {
     @Test fun home() = shot("home") { HomeScreen(arabic = false) }
     @Test fun search() = shot("search") { SearchScreen() }
     @Test fun detail() = shot("detail") { DetailScreen(category = "drugs", rowNo = 1L) }
-    @Test fun safety() = shot("safety") { SafetyScreen() }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen() }
     @Test fun dose() = shot("dose") { DoseScreen() }
     @Test fun interactions() = shot("interactions") { InteractionsScreen() }
-    @Test fun lasa() = shot("lasa") { LasaSheet() }
-    @Test fun offers() = shot("offers") { OffersScreen() }
     @Test fun settings() = shot("settings") { SettingsScreen() }
     @Test fun splash() = shot("splash") { SplashScreen() }
 }
@@ -71,12 +65,9 @@ class ScreenShotRtl390Test : BaseShots("390x844-rtl", rtl = true) {
     @Test fun home() = shot("home") { HomeScreen(arabic = false) }
     @Test fun search() = shot("search") { SearchScreen() }
     @Test fun detail() = shot("detail") { DetailScreen(category = "drugs", rowNo = 1L) }
-    @Test fun safety() = shot("safety") { SafetyScreen() }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen() }
     @Test fun dose() = shot("dose") { DoseScreen() }
     @Test fun interactions() = shot("interactions") { InteractionsScreen() }
-    @Test fun lasa() = shot("lasa") { LasaSheet() }
-    @Test fun offers() = shot("offers") { OffersScreen() }
     @Test fun settings() = shot("settings") { SettingsScreen() }
     @Test fun splash() = shot("splash") { SplashScreen() }
 }
@@ -88,12 +79,9 @@ class ScreenShotRtl360Test : BaseShots("360x800-rtl", rtl = true) {
     @Test fun home() = shot("home") { HomeScreen(arabic = false) }
     @Test fun search() = shot("search") { SearchScreen() }
     @Test fun detail() = shot("detail") { DetailScreen(category = "drugs", rowNo = 1L) }
-    @Test fun safety() = shot("safety") { SafetyScreen() }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen() }
     @Test fun dose() = shot("dose") { DoseScreen() }
     @Test fun interactions() = shot("interactions") { InteractionsScreen() }
-    @Test fun lasa() = shot("lasa") { LasaSheet() }
-    @Test fun offers() = shot("offers") { OffersScreen() }
     @Test fun settings() = shot("settings") { SettingsScreen() }
     @Test fun splash() = shot("splash") { SplashScreen() }
 }
@@ -105,12 +93,9 @@ class ScreenShotRtl412Test : BaseShots("412x915-rtl", rtl = true) {
     @Test fun home() = shot("home") { HomeScreen(arabic = false) }
     @Test fun search() = shot("search") { SearchScreen() }
     @Test fun detail() = shot("detail") { DetailScreen(category = "drugs", rowNo = 1L) }
-    @Test fun safety() = shot("safety") { SafetyScreen() }
     @Test fun alternatives() = shot("alternatives") { AlternativesScreen() }
     @Test fun dose() = shot("dose") { DoseScreen() }
     @Test fun interactions() = shot("interactions") { InteractionsScreen() }
-    @Test fun lasa() = shot("lasa") { LasaSheet() }
-    @Test fun offers() = shot("offers") { OffersScreen() }
     @Test fun settings() = shot("settings") { SettingsScreen() }
     @Test fun splash() = shot("splash") { SplashScreen() }
 }

@@ -46,6 +46,182 @@ object YpIcons {
     val PriceTag = yp("M4,4 h6.2 a2,2 0 0 1 1.4,0.6 l7.8,7.8 a2.6,2.6 0 0 1 0,3.7 l-3.3,3.3 a2.6,2.6 0 0 1 -3.7,0 l-7.8,-7.8 A2,2 0 0 1 4,10.2 Z M8.4,8.4 h0.01")
     val Menu = yp("M4,6.5 h16 M4,12 h16 M4,17.5 h16")
     val Community = yp("M16,20 v-1.5 a3.5,3.5 0 0 0 -3.5,-3.5 H7 A3.5,3.5 0 0 0 3.5,18.5 V20 M10,11 a3.5,3.5 0 1 0 0,-7 a3.5,3.5 0 0 0 0,7 M16,5.5 a3,3 0 1 1 0,5.8 M18,15.3 c1.7,0.6 2.5,1.8 2.5,3.7 V20")
+    /** Filled-heart like glyph (design footer). */
+    val Heart = yp("M12 20.3 C 12 20.3 3.5 14.6 3.5 9.4 A 4.6 4.6 0 0 1 12 6.6 A 4.6 4.6 0 0 1 20.5 9.4 C 20.5 14.6 12 20.3 12 20.3 Z")
+    /** Repost / repeat glyph. */
+    val Repost = yp("M7 7 H17 A3 3 0 0 1 20 10 V13 M17 17 H7 A3 3 0 0 1 4 14 V11 M14 4 L17 7 L14 10 M10 20 L7 17 L10 14")
+    /** Share glyph (three nodes joined). */
+    val Share = yp("M18 8 A2.5 2.5 0 1 0 18 3 A2.5 2.5 0 0 0 18 8 Z M6 15 A2.5 2.5 0 1 0 6 10 A2.5 2.5 0 0 0 6 15 Z M18 21 A2.5 2.5 0 1 0 18 16 A2.5 2.5 0 0 0 18 21 Z M8.2 13.3 L15.8 17.2 M8.2 10.7 L15.8 6.8")
+    /**
+     * The real Talk bubbles artwork from Moa's Drive file (talk-app-icon.svg, viewBox 320x320):
+     * cyan bubble, purple bubble and the glass overlap, each with its own brand gradient.
+     */
+    val TalkBubbles: ImageVector = ImageVector.Builder(
+        name = "TalkBubbles", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 320f, viewportHeight = 320f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 146 94 H 268 A 26 26 0 0 1 294 120 V 198 A 26 26 0 0 1 268 224 H 265 V 249 Q 265 255 260 251 L 230 224 H 146 A 26 26 0 0 1 120 198 V 120 A 26 26 0 0 1 146 94 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFD93EF5), 0.5f to Color(0xFF9B35F2), 1f to Color(0xFF5C33DB),
+                start = androidx.compose.ui.geometry.Offset(320f, 0f),
+                end = androidx.compose.ui.geometry.Offset(0f, 320f)
+            )
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 52 64 H 175 A 26 26 0 0 1 201 90 V 168 A 26 26 0 0 1 175 194 H 90 L 61 221 Q 56 225 56 219 V 194 H 52 A 26 26 0 0 1 26 168 V 90 A 26 26 0 0 1 52 64 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF00D4FF), 0.55f to Color(0xFF1F9BFF), 1f to Color(0xFF3B6BFF),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(320f, 320f)
+            )
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 146 94 H 201 V 168 A 26 26 0 0 1 175 194 H 120 V 120 A 26 26 0 0 1 146 94 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xB86AAEFF), 1f to Color(0xD1B8C5FF),
+                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                end = androidx.compose.ui.geometry.Offset(320f, 320f)
+            )
+        )
+    }.build()
+
+
+    /** The four letter paths of Moa's talk-logo.svg, drawn white so the header can tint them. */
+    val TalkLetters: ImageVector = ImageVector.Builder(
+        name = "TalkLetters", defaultWidth = 39.dp, defaultHeight = 23.dp,
+        viewportWidth = 393f, viewportHeight = 228f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 20 19 L 61 9 V 56 H 89 V 92 H 61 V 174 C 61 186 68 192 80 192 H 90 V 228 H 72 C 38 228 20 208 20 174 V 92 H 0 V 56 H 20 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 233 54 H 274 V 228 H 233 V 216 A 89 89 0 1 1 233 66 V 54 Z M 185 93 A 48 48 0 1 0 185 189 A 48 48 0 1 0 185 93 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 292 0 H 333 V 186 C 333 190 335 192 338 192 H 340 V 228 H 328 C 304 228 292 214 292 186 V 0 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 352 0 H 393 V 228 H 352 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.White)
+        )
+    }.build()
+
+    /** The k's chevron from the same file, keeping its coral-to-purple gradient. */
+    val TalkChevron: ImageVector = ImageVector.Builder(
+        name = "TalkChevron", defaultWidth = 14.dp, defaultHeight = 23.dp,
+        viewportWidth = 139f, viewportHeight = 228f
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 89 10 H 139 L 53 120 L 115 228 H 65 L 18 150 L 0 168 V 112 L 89 10 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(139f, 0f),
+                end = androidx.compose.ui.geometry.Offset(48.65f, 228f)
+            )
+        )
+    }.build()
+
+    /**
+     * Moa's talk-logo.svg drawn as ONE vector, exactly as the file composes it: the two bubbles
+     * above and to the right, the word "talk" below them, navy letters and only the k's chevron
+     * carrying the coral-to-purple gradient. Nothing is reordered or recoloured; the whole lockup
+     * scales as a unit. viewBox 670x476 from the file.
+     */
+    val TalkLockup: ImageVector = ImageVector.Builder(
+        name = "TalkLockup", defaultWidth = 67.dp, defaultHeight = 48.dp,
+        viewportWidth = 670f, viewportHeight = 476f
+    ).apply {
+        // purple bubble (above, right)
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 492 60 H 614 A 26 26 0 0 1 640 86 V 164 A 26 26 0 0 1 614 190 H 611 V 215 Q 611 221 606 217 L 576 190 H 492 A 26 26 0 0 1 466 164 V 86 A 26 26 0 0 1 492 60 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFD93EF5), 0.5f to Color(0xFF9B35F2), 1f to Color(0xFF5C33DB),
+                start = androidx.compose.ui.geometry.Offset(640f, 60f), end = androidx.compose.ui.geometry.Offset(466f, 215f)
+            )
+        )
+        // cyan bubble (left)
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 398 30 H 521 A 26 26 0 0 1 547 56 V 134 A 26 26 0 0 1 521 160 H 436 L 407 187 Q 402 191 402 185 V 160 H 398 A 26 26 0 0 1 372 134 V 56 A 26 26 0 0 1 398 30 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF00D4FF), 0.55f to Color(0xFF1F9BFF), 1f to Color(0xFF3B6BFF),
+                start = androidx.compose.ui.geometry.Offset(372f, 30f), end = androidx.compose.ui.geometry.Offset(547f, 187f)
+            )
+        )
+        // glass overlap
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 492 60 H 547 V 134 A 26 26 0 0 1 521 160 H 466 V 86 A 26 26 0 0 1 492 60 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xB86AAEFF), 1f to Color(0xD1B8C5FF),
+                start = androidx.compose.ui.geometry.Offset(466f, 60f), end = androidx.compose.ui.geometry.Offset(547f, 160f)
+            )
+        )
+        // t
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 50 233 L 91 223 V 270 H 119 V 306 H 91 V 388 C 91 400 98 406 110 406 H 120 V 442 H 102 C 68 442 50 422 50 388 V 306 H 30 V 270 H 50 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // a
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 263 268 H 304 V 442 H 263 V 430 A 89 89 0 1 1 263 280 V 268 Z M 215 307 A 48 48 0 1 0 215 403 A 48 48 0 1 0 215 307 Z"
+            ).toNodes(),
+            pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // l
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 322 214 H 363 V 400 C 363 404 365 406 368 406 H 370 V 442 H 358 C 334 442 322 428 322 400 V 214 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // k stem
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 382 214 H 423 V 442 H 382 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color(0xFF131B4D))
+        )
+        // k chevron, coral to purple
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                "M 522 224 H 572 L 486 334 L 548 442 H 498 L 451 364 L 433 382 V 326 L 522 224 Z"
+            ).toNodes(),
+            fill = androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFFFF7E57), 0.48f to Color(0xFFD93B8E), 1f to Color(0xFF7B2EE8),
+                start = androidx.compose.ui.geometry.Offset(572f, 224f), end = androidx.compose.ui.geometry.Offset(481.6f, 442f)
+            )
+        )
+    }.build()
+
     val WarningTriangle = yp("M12,4.2 L21.5,20 H2.5 Z M12,10 v4.2 M12,17.3 h0.01")
     val AlertCircle = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,7.4 v5.4 M12,16.5 h0.01")
     val SwapArrows = yp("M4.02,8.28 A8.8,8.8 0 0 1 19.98,8.28 M21.14,5.09 L19.98,8.28 M16.78,7.12 L19.98,8.28 M19.98,15.72 A8.8,8.8 0 0 1 4.02,15.72 M2.86,18.91 L4.02,15.72 M7.22,16.88 L4.02,15.72 M9.03,12 L12,9.03 A2.1,2.1 0 0 1 14.97,12 L12,14.97 A2.1,2.1 0 0 1 9.03,12 Z")
@@ -69,6 +245,7 @@ object YpIcons {
     // ==========================================
 
     /** Pill / Capsule (أقراص أو كبسولات) */
+    val Tools = yp("M4,4 h6 v6 h-6 Z M14,4 h6 v6 h-6 Z M4,14 h6 v6 h-6 Z M14,14 h6 v6 h-6 Z")
     val Pill = yp("M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l9,9 a4.2,4.2 0 0 1 -6,6 l-9,-9 Z M8,14 L14,8")
 
     /** Injection / Syringe (حقن وسرنجات) */
@@ -163,6 +340,11 @@ object YpIcons {
     val FormSuppository = yp("M3.73,13.27 L9.47,9.26 C12.74,6.96 16.06,6.47 19.13,7.01 C18.59,10.07 16.99,13.02 13.71,15.32 L7.98,19.33 A1.5,1.5 0 0 1 5.89,18.96 L3.37,15.36 A1.5,1.5 0 0 1 3.73,13.27 Z")
     val Blister = yp("M6.9,3 L17.1,3 A2.4,2.4 0 0 1 19.5,5.4 L19.5,18.6 A2.4,2.4 0 0 1 17.1,21 L6.9,21 A2.4,2.4 0 0 1 4.5,18.6 L4.5,5.4 A2.4,2.4 0 0 1 6.9,3 Z M10.55,7.4 A1.35,1.35 0 1 0 7.85,7.4 A1.35,1.35 0 1 0 10.55,7.4 Z M10.55,12 A1.35,1.35 0 1 0 7.85,12 A1.35,1.35 0 1 0 10.55,12 Z M10.55,16.6 A1.35,1.35 0 1 0 7.85,16.6 A1.35,1.35 0 1 0 10.55,16.6 Z M16.15,7.4 A1.35,1.35 0 1 0 13.45,7.4 A1.35,1.35 0 1 0 16.15,7.4 Z M16.15,12 A1.35,1.35 0 1 0 13.45,12 A1.35,1.35 0 1 0 16.15,12 Z M16.15,16.6 A1.35,1.35 0 1 0 13.45,16.6 A1.35,1.35 0 1 0 16.15,16.6 Z")
     val FormPowder = yp("M3.5,20 L20.5,20 M6,20 C7,15 10,11 12,9.4 C14,11 17,15 18,20 M12,15.5 L12.01,15.5 M9.4,18 L9.41,18 M14.8,18 L14.81,18 M12,4.4 L12.01,4.4 M9.6,5.8 L9.61,5.8 M14.4,5.8 L14.41,5.8")
+    val FormSpray = yp("M8,10 h8 a1,1 0 0 1 1,1 v8 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 v-8 a1,1 0 0 1 1,-1 Z M10,10 V7 h4 v3 M10,7 L8.6,5.4 H14 L14,7 M5,5.2 h0.01 M3.6,7.6 h0.01 M5.2,9.8 h0.01 M12,15.5 m-1.8,0 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0")
+    /** Aerosol (بخاخ ضاغط): the glyph the biocide cards already draw. Moa wants this exact asset on the
+     *  Drug details screen too (2026-12-05), so it is reused verbatim, never redrawn. */
+    val FormAerosol = yp("M9,9 H15 A1.4,1.4 0 0 1 16.4,10.4 V19.4 A1.6,1.6 0 0 1 14.8,21 H9.2 A1.6,1.6 0 0 1 7.6,19.4 V10.4 A1.4,1.4 0 0 1 9,9 Z M7.6,11.2 H16.4 M10.9,9 V7.1 A1,1 0 0 1 11.9,6.1 H12.5 A1,1 0 0 1 13.5,7.1 V9 M13.5,7.5 H15.2 M9.6,14.4 H14.4 M17,6.6 L17.01,6.6 M19.2,5 L19.21,5 M19.2,8.2 L19.21,8.2")
+
     val FormPatch = yp("M6.5,3.5 L17.5,3.5 A2.5,2.5 0 0 1 20,6 L20,14 L14,20 L6.5,20 A2.5,2.5 0 0 1 4,17.5 L4,6 A2.5,2.5 0 0 1 6.5,3.5 Z M14,20 L14,16.4 A2.4,2.4 0 0 1 16.4,14 L20,14 M13,9.8 A3.2,3.2 0 1 0 6.6,9.8 A3.2,3.2 0 1 0 13,9.8 Z")
 
     val Tablet = yp("M20,10 A8,4 0 0 1 4,10 A8,4 0 0 1 20,10 Z M4,10 L4,14 A8,4 0 0 0 20,14 L20,10 M12,6 L12,14")
@@ -188,16 +370,26 @@ fun YpIcon(icon: ImageVector, contentDescription: String?, tint: Color, modifier
  */
 object DosageFormVisualizer {
 
-    /** Route-of-administration icon chosen from the actual text. */
+    /** Route-of-administration icon chosen from the actual text — Moa's route icon set (YpRouteIcons). */
     fun routeIcon(text: String?): ImageVector {
         val t = (text ?: "").lowercase()
         return when {
-            t.contains("i.v") || t.contains("i.m") || t.contains("intraven") || t.contains("intramus") || t.contains("subcut") || t.contains("inject") || t.contains("وريد") || t.contains("عضل") || t.contains("حقن") || t.contains("تحت الجلد") -> YpIcons.Syringe
-            t.contains("ophth") || t.contains("eye") || t.contains("عين") -> YpIcons.Eye
-            t.contains("inhal") || t.contains("nasal") || t.contains("استنشاق") || t.contains("أنف") || t.contains("انف") -> YpIcons.Inhaler
-            t.contains("topical") || t.contains("derm") || t.contains("cutan") || t.contains("extern") || t.contains("موضع") || t.contains("جلد") -> YpIcons.Tube
-            t.contains("otic") || t.contains("ear") || t.contains("أذن") || t.contains("اذن") -> YpIcons.Drops
-            t.contains("rectal") || t.contains("vagin") || t.contains("شرج") || t.contains("مهبل") -> YpIcons.FormSuppository
+            t.contains("sublingual") || t.contains("تحت اللسان") -> YpRouteIcons.Sublingual
+            t.contains("buccal") || t.contains("شدقي") -> YpRouteIcons.Buccal
+            t.contains("intradermal") || t.contains("داخل الجلد") || t.contains("i.d") -> YpRouteIcons.Id
+            t.contains("transdermal") || t.contains("لصقة") -> YpRouteIcons.Transdermal
+            t.contains("i.v") || t.contains("intraven") || t.contains("وريد") -> YpRouteIcons.Iv
+            t.contains("i.m") || t.contains("intramus") || t.contains("عضل") -> YpRouteIcons.Im
+            t.contains("subcut") || t.contains("تحت الجلد") -> YpRouteIcons.Sc
+            t.contains("parenteral") || t.contains("inject") || t.contains("حقن") || t.contains("حقنة") -> YpRouteIcons.Iv
+            t.contains("ophth") || t.contains("eye") || t.contains("عين") -> YpRouteIcons.Ophthalmic
+            t.contains("otic") || t.contains("ear") || t.contains("أذن") || t.contains("اذن") -> YpRouteIcons.Otic
+            t.contains("nasal") || t.contains("أنف") || t.contains("انف") -> YpRouteIcons.Nasal
+            t.contains("inhal") || t.contains("استنشاق") -> YpRouteIcons.Inhalation
+            t.contains("topical") || t.contains("derm") || t.contains("cutan") || t.contains("extern") || t.contains("موضع") || t.contains("جلد") -> YpRouteIcons.Topical
+            t.contains("rectal") || t.contains("شرج") -> YpRouteIcons.Rectal
+            t.contains("vagin") || t.contains("مهبل") -> YpRouteIcons.Vaginal
+            t.contains("oral") || t.contains("فموي") || t.contains("فم") -> YpRouteIcons.Oral
             else -> YpIcons.Route
         }
     }
@@ -243,6 +435,9 @@ object DosageFormVisualizer {
         if (cat == "biological") {
             return FormVisual(YpIcons.Biological, "Biological", "مستحضر حيوي", Color(0xFFEDE7F6), Color(0xFF512DA8))
         }
+
+        // 2a. Shared dosage-form rules first (word-boundary matching, per-family colours)
+        DosageForms.kindOf(text)?.let { k -> val st = FormStyles.of(k); return FormVisual(k.icon, k.en, k.ar, st.tint, st.color) }
 
         // 2. Resolve by Pharmaceutical Form Keywords
         val byKeyword: FormVisual? = when {
@@ -294,8 +489,9 @@ object DosageFormVisualizer {
         // 3. Fall back to the shared dosage-form rules (after the keyword chain, so per-form colours win)
         DosageForms.kindOf(text)?.let { k -> return FormVisual(k.icon, k.en, k.ar, Color(0xFFE0F2F1), Color(0xFF00796B)) }
 
-        // 4. Default: tablet
-        return FormVisual(YpIcons.Pill, "Tablet", "قرص", Color(0xFFEFF8F3), Color(0xFF0E9F66))
+        // 4. Unknown form: neutral box, never a tablet
+        val ns = FormStyles.of(null)
+        return FormVisual(YpIcons.Package, "Other form", "شكل آخر", ns.tint, ns.color)
     }
 }
 

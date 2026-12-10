@@ -103,15 +103,30 @@ fun SplashScreen(
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // 1058 (Moa msg 49354645): flower name big on its own line, descriptor small under it (caption is "Name — descriptor").
+            val capFull = if (arabic) plant.titleAr else plant.titleEn
+            val capName = capFull.substringBefore(" — ").trim()
+            val capDesc = if (capFull.contains(" — ")) capFull.substringAfter(" — ").trim() else ""
             OneLineFit(
-                if (arabic) plant.titleAr else plant.titleEn,
+                capName,
                 color = Color.White,
-                maxSize = if (arabic) 26f else 28f,
-                minSize = 12f,
+                maxSize = if (arabic) 38f else 42f,
+                minSize = 16f,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
                 fontFamily = if (arabic) SplashArScript else SplashScript,
                 fontWeight = FontWeight.Normal
             )
+            if (capDesc.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                OneLineFit(
+                    capDesc,
+                    color = Color(0xFFE6EDF3),
+                    maxSize = if (arabic) 15f else 16f,
+                    minSize = 9f,
+                    fontFamily = if (arabic) SplashArScript else SplashScript,
+                    fontWeight = FontWeight.Normal
+                )
+            }
             Spacer(Modifier.height(10.dp))
             OneLineFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,

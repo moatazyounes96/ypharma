@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.ui.theme.*
 
@@ -25,47 +27,90 @@ fun ProfileScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenVerification: () -> Unit = {},
     onOpenDrugDetail: (String) -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onEditAccount: () -> Unit = {}
 ) {
     val email = com.younes.ypharma.data.AuthStore.signedInId
     val isGuest = email == null
-    val displayName = com.younes.ypharma.data.AuthStore.displayName(arabic) ?: email?.substringBefore('@')?.replaceFirstChar { it.uppercase() } ?: (if (arabic) "ضيف" else "Guest")
     val reqRole = com.younes.ypharma.data.AuthStore.requestedRole()
+    val rawName = com.younes.ypharma.data.AuthStore.displayName(arabic) ?: email?.substringBefore('@')?.replaceFirstChar { it.uppercase() } ?: (if (arabic) "ضيف" else "Guest")
+    val proRole = reqRole in listOf("pharmacist", "doctor", "dentist")
+    val displayName = if (proRole) (if (arabic) com.younes.ypharma.data.NameTitle.AR else com.younes.ypharma.data.NameTitle.EN) + " " + com.younes.ypharma.data.NameTitle.strip(rawName) else rawName
     val verified = com.younes.ypharma.data.AuthStore.isVerified()
     var selectedTab by remember { mutableStateOf(0) } // 0: My posts, 1: Saved
-
-    val myPost = remember {
-        CommunityPost(
-            id = "post-1",
-            authorNameEn = "Moataz",
-            authorNameAr = "معتز",
-            authorRoleEn = "Pharmacist",
-            authorRoleAr = "صيدلي",
-            isVerified = true,
-            timeAgoEn = "2 hours ago",
-            timeAgoAr = "منذ ساعتين",
-            statusEn = "PUBLISHED",
-            statusAr = "منشور",
-            drugCode = "DR16764",
-            drugName = "TIMOPTOLOL 0.5% EYE DROPS",
-            titleEn = "Clinical note on Timoptolol with systemic beta-blockers",
-            titleAr = "ملاحظة سريرية حول استخدام تيموبتولول مع حاصرات بيتا الجهازية",
-            contentEn = "Ophthalmic beta-blockers may have additive systemic effects on intraocular pressure and cardiovascular conduction. Advise patients to perform nasolacrimal occlusion for 2 minutes after instillation to minimize systemic absorption.",
-            contentAr = "حاصرات بيتا الموضعية للعين قد تسبب تأثيرات جهازية مضاعفة على ضغط الدم ومعدل ضربات القلب. يُنصح بالضغط على الزاوية الأنفية للعين لمدة دقيقتين لتقليل الامتصاص الجهازي.",
-            likesCount = 14,
-            dislikesCount = 0,
-            commentsCount = 5,
-            tags = listOf("Glaucoma", "Ophthalmology", "EDA-2026")
-        )
+    // Public profile fields (the same set another member's profile shows).
+    var pubHandle by remember { mutableStateOf("") }
+    var pubLoaded by remember { mutableStateOf(false) }
+    var pubLocation by remember { mutableStateOf("") }
+    var pubBio by remember { mutableStateOf("") }
+    var pubSpec by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pubFollowers by remember { mutableStateOf(0) }
+    var pubHelpful by remember { mutableStateOf(0) }
+    LaunchedEffect(email) {
+        if (email == null) return@LaunchedEffect
+        val pr = try { com.younes.ypharma.data.CommunityApi.myProfile() } catch (_: Exception) { null }
+        val pd = pr?.data
+        if (pr?.ok == true && pd != null) {
+            pubHandle = if (pd.isNull("handle")) "" else pd.optString("handle")
+            pubLoaded = true
+            pubLocation = if (pd.isNull("location")) "" else pd.optString("location")
+            pubBio = if (pd.isNull("bio")) "" else pd.optString("bio")
+            pubFollowers = pd.optInt("followers")
+            pubHelpful = pd.optInt("likes_received")
+            val arr = pd.optJSONArray("specialties")
+            if (arr != null) {
+                val l = ArrayList<String>()
+                for (i in 0 until arr.length()) { val v = arr.optString(i); if (v.isNotBlank() && v != "null") l.add(v) }
+                pubSpec = l
+            }
+        }
+    }
+    LaunchedEffect(email) {
+        if (email != null) com.younes.ypharma.ui.components.MyAvatarState.ensureLoaded()
     }
 
+    // Accounts without a username get a non-blocking chip that opens this dialog on tap.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showHandlePrompt by remember { mutableStateOf(false) }
+    var handleDraft by remember { mutableStateOf("") }
+    var handleErr by remember { mutableStateOf<String?>(null) }
+    var handleAvail by remember { mutableStateOf<Boolean?>(null) }
+    var handleBusy by remember { mutableStateOf(false) }
+    val handleScope = rememberCoroutineScope()
+    // Live availability: the server owns the rules (shape, reserved words, uniqueness), so ask it while
+    // the person types instead of only at save time, and say which rule stopped it.
+    LaunchedEffect(handleDraft, showHandlePrompt) {
+        if (!showHandlePrompt) { handleErr = null; handleAvail = null; return@LaunchedEffect }
+        val d = handleDraft.trim()
+        if (d.isEmpty()) { handleErr = null; handleAvail = null; return@LaunchedEffect }
+        val shape = com.younes.ypharma.data.Username.error(d, arabic)
+        if (shape != null) { handleErr = shape; handleAvail = false; return@LaunchedEffect }
+        handleErr = null
+        handleAvail = null
+        kotlinx.coroutines.delay(450)
+        val r = try { com.younes.ypharma.data.CommunityApi.handleCheck(d) } catch (_: Exception) { null }
+        if (handleDraft.trim() != d) return@LaunchedEffect
+        val code = r?.data?.optString("error")?.takeIf { it.isNotBlank() }
+        handleErr = when (code) {
+            null -> null
+            "HANDLE_TAKEN" -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
+            "HANDLE_RESERVED" -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+            else -> if (arabic) "من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
+        }
+        handleAvail = (r != null && r.ok && code == null)
+    }
+    // The username prompt is never automatic: a small chip on the profile opens it on tap.
     var myPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var myPostsLoaded by remember { mutableStateOf(false) }
     var myPostsMore by remember { mutableStateOf(false) }
     var savedPosts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var savedLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    var deleteFor by remember { mutableStateOf<CommunityPost?>(null) }
+    var deleteMsg by remember { mutableStateOf<String?>(null) }
+    val delScope = rememberCoroutineScope()
+    LaunchedEffect(email, arabic) {
         if (isGuest) {
             myPostsLoaded = true
             savedLoaded = true
@@ -73,21 +118,103 @@ fun ProfileScreen(
         }
         val m = com.younes.ypharma.data.CommunityApi.feed("mine")
         if (m.ok) {
-            myPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(m))
+            myPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(m), arabic)
             myPostsMore = m.data?.optJSONObject("data")?.let { !it.isNull("cursor") } ?: false
         }
         myPostsLoaded = m.ok
         val sv = com.younes.ypharma.data.CommunityApi.feed("saved")
-        if (sv.ok) savedPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(sv))
+        if (sv.ok) savedPosts = parseCommunityPosts(com.younes.ypharma.data.CommunityApi.items(sv), arabic)
         savedLoaded = sv.ok
     }
 
-    Scaffold(
+    if (showHandlePrompt) {
+        val cairo = if (arabic) com.younes.ypharma.ui.theme.YpFont.Cairo else com.younes.ypharma.ui.theme.YpFont.Quicksand
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                showHandlePrompt = false
+                ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+            },
+            title = { Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", fontWeight = FontWeight.Bold, fontFamily = cairo) },
+            text = {
+                Column {
+                    Text(
+                        if (arabic) "بيظهر تحت اسمك في Talk، وتقدر تغيّره كل ٤٠ يوم."
+                        else "It shows under your name in Talk, and can be changed once every 40 days.",
+                        fontSize = 12.sp, color = YpColor.TextMuted, fontFamily = cairo
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = handleDraft,
+                        onValueChange = { handleDraft = com.younes.ypharma.data.Username.typing(it); handleErr = null },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(if (arabic) "مثال: moataz.p" else "e.g. moataz.p", fontFamily = cairo) }
+                    )
+                    handleErr?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, color = YpColor.Danger, fontSize = 12.sp, fontFamily = cairo)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("${handleDraft.length}/30", color = if (handleDraft.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp, fontFamily = cairo)
+                    if (handleErr == null && handleAvail == true) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(if (arabic) "الاسم متاح." else "Available.", color = YpColor.MintDark, fontSize = 12.sp, fontFamily = cairo)
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        val e = com.younes.ypharma.data.Username.error(handleDraft, arabic)
+                        if (handleBusy) {
+                            // ignore double taps while the save is in flight
+                        } else if (e != null) {
+                            handleErr = e
+                        } else {
+                        handleBusy = true
+                        handleScope.launch {
+                            val r = com.younes.ypharma.data.CommunityApi.setMyProfile(handleDraft.trim(), pubLocation, pubBio, pubSpec)
+                            handleBusy = false
+                            if (r.ok) {
+                                pubHandle = handleDraft.trim()
+                                handleAvail = null
+                                showHandlePrompt = false
+                                ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+                            } else {
+                                val d = com.younes.ypharma.data.Username.cooldownDays(r.error)
+                                val err = r.error ?: ""
+                                handleErr = when {
+                                    d != null -> if (arabic) "تقدر تغيّره بعد $d يوم." else "You can change it in $d days."
+                                    err.contains("HANDLE_TAKEN") -> if (arabic) "الاسم ده محجوز، جرّب غيره." else "That name is taken."
+                                    err.contains("HANDLE_RESERVED") -> if (arabic) "الاسم ده محجوز للنظام، جرّب غيره." else "That name is reserved."
+                                    err.contains("HANDLE_INVALID") -> if (arabic) "من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية." else "3-30 characters: lowercase letters, digits, dot or underscore."
+                                    err.contains("BIO_TOO_LONG") -> if (arabic) "النبذة أطول من ٤٠٠ حرف." else "Bio is over 400 characters."
+                                    err.contains("LOCATION_TOO_LONG") -> if (arabic) "المكان أطول من ٨٠ حرف." else "Location is over 80 characters."
+                                    err.contains("TOO_MANY_SPECIALTIES") -> if (arabic) "٦ تخصصات كحد أقصى." else "Six specialties at most."
+                                    err.contains("AUTH_REQUIRED") -> if (arabic) "سجّل الدخول تاني." else "Sign in again."
+                                    else -> if (arabic) "تعذر الحفظ. جرّب تاني." else "Couldn't save. Try again."
+                                }
+                            }
+                        }
+                        }
+                    },
+                    enabled = !handleBusy && handleAvail == true
+                ) { Text(if (arabic) "حفظ" else "Save", fontFamily = cairo, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showHandlePrompt = false
+                    ctx.getSharedPreferences("yp_username", android.content.Context.MODE_PRIVATE).edit().putBoolean("prompted", true).apply()
+                }) { Text(if (arabic) "لاحقًا" else "Later", fontFamily = cairo) }
+            }
+        )
+    }
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -99,7 +226,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -118,7 +245,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onOpenSettings() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -131,164 +258,161 @@ fun ProfileScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                
                 .padding(padding)
         ) {
-            // USER INFO CARD
+            // COVER BANNER + PROFILE HEADER (same style as another member's profile)
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(YpColor.Surface)
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    Modifier.fillMaxWidth().height(112.dp).background(
+                        Brush.linearGradient(listOf(Color(0xFF0F7657), Color(0xFF168A62), Color(0xFF4A46C8)))
+                    )
                 ) {
-                    // Avatar with Camera Icon
-                    Box(contentAlignment = Alignment.BottomEnd) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(12.dp)
+                            .clip(RoundedCornerShape(20.dp)).background(Color(0x40000000))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text("YP Community", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            item {
+                Column(Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) {
+                    // Outer box is NOT clipped: the edit badge is drawn last, on top of the avatar ring,
+                    // and only the avatar disc itself is clipped to the circle.
+                    Box(
+                        Modifier.offset(y = (-48).dp).size(96.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize().clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(4.dp)) {
                         Box(
-                            modifier = Modifier
-                                .size(88.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(YpColor.Mint, YpColor.Navy)
-                                    )
-                                ),
+                            Modifier.fillMaxSize().clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(YpColor.Mint, YpColor.Navy))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = displayName.take(1).uppercase(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 34.sp
+                            val bmp = com.younes.ypharma.ui.components.MyAvatarState.bmp
+                            if (bmp != null) androidx.compose.foundation.Image(
+                                bmp.asImageBitmap(), null, Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            ) else com.younes.ypharma.ui.components.RoleAvatar(
+                                role = reqRole, seed = email ?: displayName, size = 88.dp
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(YpColor.Mint)
-                                .border(2.dp, Color.White, CircleShape),
-                            contentAlignment = Alignment.Center
+                        }
+                        com.younes.ypharma.ui.components.AvatarEditBadge(size = 28.dp) {
+                            if (email != null) onEditAccount()
+                        }
+                    }
+                    Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Name and the verified mark only; the role sits on its own line just under it.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = proRole),
+                                fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = YpColor.Navy, maxLines = 1
+                            )
+                            if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(18)
+                        }
+                        val roleText = when (reqRole) {
+                            "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
+                            "doctor" -> if (arabic) "طبيب" else "Doctor"
+                            "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
+                            else -> ""
+                        }
+                        if (roleText.isNotBlank()) Box(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
+                                .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Camera, 16.dp, Color.White)
+                            Text(roleText, color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Name + Verified Badge
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = displayName,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = YpColor.Navy
-                        )
-                        if (verified) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(YpColor.Mint),
-                            contentAlignment = Alignment.Center
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                email ?: (if (arabic) "لم تسجل الدخول" else "Not signed in"),
+                                color = YpColor.TextMuted, fontSize = 12.sp, maxLines = 1
+                            )
+                            if (pubHandle.isNotBlank()) Text("@" + pubHandle, color = YpColor.TextMuted, fontSize = 12.sp, maxLines = 1)
+                            if (pubLocation.isNotBlank()) Text(pubLocation, color = YpColor.TextMuted, fontSize = 12.sp, maxLines = 1)
+                        }
+                        if (pubLoaded && pubHandle.isBlank() && email != null) Box(
+                            Modifier.clip(RoundedCornerShape(20.dp)).background(YpColor.MintTint)
+                                .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
+                                .clickable { showHandlePrompt = true }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 15.dp, Color.White)
+                            Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", color = YpColor.MintDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Role Chip
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(YpColor.MintTint)
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = when (reqRole) {
-                                "pharmacist" -> if (arabic) "صيدلي (بانتظار التوثيق)" else "Pharmacist (verification pending)"
-                                "doctor" -> if (arabic) "طبيب (بانتظار التوثيق)" else "Doctor (verification pending)"
-                                else -> if (arabic) "مستخدم" else "User"
-                            },
-                            color = YpColor.MintDark,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
+                        if (pubBio.isNotBlank()) Text(pubBio, fontSize = 13.sp, lineHeight = 19.sp, color = YpColor.Text)
+                        if (pubSpec.isNotEmpty()) Text(
+                            pubSpec.take(4).joinToString(" · "),
+                            fontSize = 11.sp, color = YpColor.TextMuted, maxLines = 2
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Email Verified
-                    Text(
-                        text = email ?: (if (arabic) "لم تسجل الدخول" else "Not signed in"),
-                        color = YpColor.TextMuted,
-                        fontSize = 12.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // STATS ROW (Posts, Followers, Following)
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(YpColor.Surface)
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        Modifier.offset(y = (-28).dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface).border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
+                            .padding(vertical = 10.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (myPostsLoaded) (myPosts.size.toString() + (if (myPostsMore) "+" else "")) else "…", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.Navy)
-                            Text(if (arabic) "منشور" else "Posts", color = YpColor.TextMuted, fontSize = 12.sp)
-                        }
-                        Box(modifier = Modifier.width(1.dp).height(28.dp).background(YpColor.Border))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(if (savedLoaded) savedPosts.size.toString() else "…", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.Navy)
-                            Text(if (arabic) "المحفوظات" else "Saved", color = YpColor.TextMuted, fontSize = 12.sp)
-                        }
+                        ProfileStat(if (arabic) "منشور" else "Posts", if (myPostsLoaded) myPosts.size.toString() + (if (myPostsMore) "+" else "") else "…", Modifier.weight(1f))
+                        ProfileStat(if (arabic) "محفوظ" else "Saved", if (savedLoaded) savedPosts.size.toString() else "…", Modifier.weight(1f))
+                        ProfileStat(if (arabic) "متابع" else "Followers", pubFollowers.toString(), Modifier.weight(1f))
+                        ProfileStat(if (arabic) "مفيد" else "Helpful", pubHelpful.toString(), Modifier.weight(1f), accent = true)
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = {
-                            if (email != null) com.younes.ypharma.data.AuthStore.signOut()
-                            onSignOut()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            if (email != null) (if (arabic) "تسجيل الخروج" else "Sign out")
-                            else (if (arabic) "تسجيل الدخول" else "Sign in"),
-                            color = YpColor.Navy, fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // ACTION BUTTONS: Edit profile & Settings
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        Modifier.offset(y = (-16).dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = { /* Edit profile */ },
-                            modifier = Modifier.weight(1f),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button,
-                            colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                        OutlinedButton(
+                            onClick = { if (email != null) onEditAccount() else onSignOut() },
+                            modifier = Modifier.weight(1f).height(YpDs.ControlHeight),
+                            shape = YpDs.Shape
                         ) {
-                            Text(if (arabic) "تعديل الملف" else "Edit profile", fontSize = 13.sp)
+                            Text(
+                                if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
+                                else (if (arabic) "تسجيل الدخول" else "Sign in"),
+                                color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                            )
                         }
                         OutlinedButton(
                             onClick = { onOpenSettings() },
-                            modifier = Modifier.weight(1f),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                            modifier = Modifier.weight(1f).height(YpDs.ControlHeight),
+                            shape = YpDs.Shape
                         ) {
-                            Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontSize = 13.sp)
+                            Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
+                    if (email != null && !verified) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(YpDs.Shape)
+                                .background(YpColor.MintTint)
+                                .padding(YpDs.Inset)
+                        ) {
+                            Text(
+                                text = if (arabic) "أكمل توثيق الصيدلي" else "Complete pharmacist verification",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (arabic) "ارفع كارنيه النقابة لتفعيل شارة التوثيق." else "Upload your syndicate ID to unlock the verified badge.",
+                                fontSize = 12.sp,
+                                color = YpColor.TextMuted
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            androidx.compose.material3.Button(
+                                onClick = { onOpenVerification() },
+                                modifier = Modifier.fillMaxWidth().height(YpDs.ControlHeight),
+                                shape = YpDs.Shape,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+                            ) {
+                                Text(if (arabic) "توثيق الآن" else "Verify now", fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
 
@@ -298,7 +422,7 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(YpColor.Surface)
+                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                         .padding(horizontal = 16.dp)
                 ) {
                     val tabs = listOf(
@@ -349,11 +473,75 @@ fun ProfileScreen(
                     }
                 }
             }
-            items(shown) { post ->
+            items(shown, key = { it.id }) { post ->
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    CommunityPostCard(post = post, arabic = arabic, onOpenDrug = {}, myVote = post.myVote, saved = post.saved)
+                    CommunityPostCard(
+                        post = post, arabic = arabic,
+                        onOpenDrug = {
+                            post.drugCode?.takeIf { it.isNotBlank() }?.let { c ->
+                                val label = DrugNameCache[c + (if (arabic) "#ar" else "")] ?: DrugNameCache[c] ?: c
+                                onOpenDrugDetail(label)
+                            }
+                        },
+                        myVote = post.myVote, saved = post.saved,
+                        mine = selectedTab == 0,
+                        onDelete = { if (selectedTab == 0) { deleteMsg = null; deleteFor = post } }
+                    )
                 }
             }
         }
+    }
+    deleteFor?.let { dp ->
+        var delBusy by remember(dp.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!delBusy) { deleteMsg = null; deleteFor = null } },
+            title = { Text(if (arabic) "حذف هذا المنشور؟" else "Delete this post?") },
+            text = {
+                Column {
+                    Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
+                    deleteMsg?.let { Text(it, color = Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !delBusy, onClick = {
+                    delBusy = true
+                    deleteMsg = null
+                    delScope.launch {
+                        var ok = false
+                        var v = if (dp.version > 0) dp.version else 1
+                        for (attempt in 0..2) {
+                            val r = com.younes.ypharma.data.CommunityApi.deletePost(dp.id, v)
+                            if (r.ok) { ok = true; break }
+                            val e = r.error ?: ""
+                            if (e.contains("version", true) || e.contains("conflict", true) || e.contains("stale", true)) { v++; continue }
+                            break
+                        }
+                        if (ok) {
+                            myPosts = myPosts.filter { it.id != dp.id }
+                            deleteMsg = null
+                            delBusy = false
+                            deleteFor = null
+                        } else {
+                            deleteMsg = if (arabic) "تعذر حذف المنشور." else "Could not delete the post."
+                            delBusy = false
+                        }
+                    }
+                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
+            },
+            dismissButton = { TextButton(enabled = !delBusy, onClick = { deleteMsg = null; deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun ProfileStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) YpColor.MintDark else YpColor.Navy, maxLines = 1)
+        Text(label, fontSize = 11.sp, color = YpColor.TextMuted, maxLines = 1)
     }
 }

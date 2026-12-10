@@ -3,10 +3,18 @@ package com.younes.ypharma.ui.theme
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.younes.ypharma.AppSettings
@@ -55,7 +63,10 @@ val StandardLightPalette = YpharmaPalette(
     borderCard = Color(0xFFE2E8F0),
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF64748B),
-    textSoft = Color(0xFF94A3B8),
+    // The hint token now draws (the Settings hint lines read it): 4.74:1 on the page (#F3F5FA) and
+    // 5.17:1 on the white card, against 2.56:1 for the old #94A3B8. Set by the page, the darker of
+    // the two surfaces it sits on.
+    textSoft = Color(0xFF5F6E86),
     accent = Color(0xFF0E9F66),
     accentTint = Color(0xFFDDF3E9),
     goldPrice = Color(0xFF8F5B00),
@@ -66,13 +77,20 @@ val StandardLightPalette = YpharmaPalette(
 
 val StandardDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.STANDARD_DARK,
+    // Pure black is a literal choice, not a derived value and not a framework default: nothing in the
+    // app computes this. No reason for it is recorded anywhere, so do not assume one - it also means
+    // the card (#0E0E0E) has almost no separation from the page, which is why the card border carries
+    // the whole job of saying where a card is.
     bgPage = Color(0xFF000000),
     bgSurface = Color(0xFF0E0E0E),
     bgCard = Color(0xFF111111),
-    borderCard = Color(0xFF262626),
+    // 2.16:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode. #666666 is
+    // the WCAG component-boundary value (3.34:1) and was not taken: at that weight it is a drawn outline.
+    borderCard = Color(0xFF4A4A4A),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    textSoft = Color(0xFF737373),
+    // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.
+    textSoft = Color(0xFF808080),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),
@@ -84,12 +102,22 @@ val StandardDarkPalette = YpharmaPalette(
 val GlassLightPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_LIGHT,
     bgPage = Color(0xFFEDF3F1),
-    bgSurface = Color(0xD9FFFFFF), // 85% opacity
-    bgCard = Color(0xB8FFFFFF),    // 72% opacity frosted
-    borderCard = Color(0xA6FFFFFF),// 65% opacity specular edge
+    // The frosted sheet: white at 65% for bars and 52% for cards over the tinted page. He chose 52% on
+    // 2026-12-10 ("ده كويس" on that frame of the alpha sweep) because the cards read solid at 72%.
+    // Measured on the frames at this alpha: the card draws as #EBF5F7 at the brightest point of the
+    // backdrop and #DCEBF4 at the darkest, navy ink 11.73:1 and muted ink 5.03:1 at the worse of the two,
+    // soft 5.75:1. Its step above the page is 1.12:1 at the brightest point, 1.26:1 at the darkest -
+    // in the light style the depth is carried by the shadow and the specular line, not by tint.
+    // Dark deliberately does NOT match: see GlassDarkPalette below.
+    bgSurface = Color(0xA6FFFFFF),
+    bgCard = Color(0x85FFFFFF),
+    borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
-    textSoft = Color(0xFF8596AA),
+    // Measured against the card as it is actually drawn: 40% white over the mesh composites to
+    // #DCEEE8 and its darkest point is #D7EDE5. 5.72:1 at that worst point, against 4.81:1 for the
+    // hardcoded #5A647E this replaces.
+    textSoft = Color(0xFF4A5A72),
     accent = Color(0xFF0E9F66),
     accentTint = Color(0x330E9F66),
     goldPrice = Color(0xFF8F5B00),
@@ -102,13 +130,28 @@ val GlassLightPalette = YpharmaPalette(
 
 val GlassDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_DARK,
-    bgPage = Color(0xFF000000),
-    bgSurface = Color(0xE60A0A0A),
-    bgCard = Color(0xBF121212),
-    borderCard = Color(0x2EFFFFFF),
+    // The glass page is a gradient now (#07100D at the top to #05070A at the bottom, see GlassBackdrop),
+    // so this is only the window behind it. AMOLED note: the glass page is deliberately not #000000 - a
+    // sheet needs a page just above black to sit on, and that costs a few black pixels.
+    bgPage = Color(0xFF05070A),
+    // The dark sheet is a smoked pane, not a white wash. White at 12% over the mint blob put the muted
+    // ink at 2.9:1 on the brightest point of the backdrop, and raising the white made it worse, because
+    // in dark the text is light and a whiter sheet walks toward it.
+    // Cards are 60% and bars 88%, chosen on 2026-12-10, and deliberately not the light 52%: in dark the
+    // constraint is the card's own edge, not the ink. Measured at the glow as it was, a 70% card drew as
+    // #1D2D2A on a #0D2F2C backdrop at the brightest point - an edge of 1.00:1, no boundary at all where
+    // the mint blob peaks; a 60% card computes to 0.997:1 there. Walking the alpha back was not the fix,
+    // because he chose the thinner sheet. So the glow itself was halved (GlassBackdrop and the pattern
+    // damping below): modelled at half glow the 60% card sits about 1.10:1 above that backdrop. That
+    // number is computed from the measured frames, not rendered - the render belongs on a runner.
+    bgSurface = Color(0xE0212826),
+    bgCard = Color(0x99242C29),
+    borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    textSoft = Color(0xFF737373),
+    // 4.96:1 on the frosted card as it is actually drawn (#25302C), against 3.4:1 for the #808080 this
+    // replaces. It was #949494, which measures 4.49:1, and 4.49 is not 4.5: raised rather than argued.
+    textSoft = Color(0xFF9C9C9C),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),
@@ -126,7 +169,7 @@ object AppThemeState {
     var style by mutableStateOf(ThemeStyle.STANDARD)
     var mode by mutableStateOf(ThemeMode.LIGHT)
     var systemDark by mutableStateOf(false)
-    var bgStyle by mutableStateOf(0)       // 0 diffusion, 1 orbits, 2 plain
+    var bgStyle by mutableStateOf(0)       // 0 mesh, 1 silk, 2 plain, 3 dots
         private set
     var buttonShape by mutableStateOf(0)   // 0 pill, 1 rounded, 2 soft square
         private set
@@ -150,7 +193,7 @@ object AppThemeState {
         prefs = p
         style = if (p.getInt("style", 0) == 1) ThemeStyle.GLASS else ThemeStyle.STANDARD
         mode = ThemeMode.values()[p.getInt("mode", 0).coerceIn(0, 2)]
-        bgStyle = p.getInt("bg", 0).coerceIn(0, 2)
+        bgStyle = p.getInt("bg", 0).coerceIn(0, 3)
         buttonShape = p.getInt("shape", 0).coerceIn(0, 2)
         accentIndex = p.getInt("accent", 0).coerceIn(0, 5)
     }
@@ -189,38 +232,73 @@ object YpShape {
 }
 
 /**
- * F11: the animated background used to build its infinite transition on every composition of the
- * theme, even when the background is set to "plain" (nothing is drawn) and even when the user has
- * turned system animations off. The transition is now created only when something is actually
- * drawn, and reduced-motion (animator duration scale 0) freezes it at a static phase.
+ * Background phase 0..1, one loop every [BG_LOOP_SECONDS]. Driven by frame time but only
+ * updated about 20 times a second, and only read inside the draw lambda (no recomposition).
+ * Created only when something is drawn; reduced-motion keeps it at a static phase.
  */
+private const val BG_LOOP_SECONDS = 50f
+
 @Composable
-private fun rememberBackgroundPhase(animate: Boolean): Float {
-    if (!animate) return 0f
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "bg")
-    val phase by transition.animateFloat(
-        0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(14000, easing = androidx.compose.animation.core.LinearEasing)
-        ),
-        label = "phase"
-    )
+private fun rememberBackgroundPhase(animate: Boolean): State<Float> {
+    val phase = remember { mutableStateOf(0.1f) }
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        var start = -1L
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { t ->
+                if (start < 0) start = t
+                if (t - last >= 50_000_000L) {
+                    last = t
+                    phase.value = (((t - start) / 1_000_000_000f) / BG_LOOP_SECONDS) % 1f
+                }
+            }
+        }
+    }
     return phase
 }
 
 @Composable
 fun YpharmaTheme(
+    /**
+     * Test-only: replaces the resolved palette, so a render can measure a sheet alpha that is not the
+     * shipped one. Null everywhere in the app; the appearance screen and every screen use the resolved
+     * palette from [AppThemeState].
+     */
+    paletteOverride: YpharmaPalette? = null,
+    /**
+     * Test-only: multiplies the strength of the glass backdrop (the two brand blobs and the pattern
+     * damping), so a render can measure the card's edge against the glow at a strength that is not the
+     * shipped one. 1f everywhere in the app.
+     */
+    glowScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val isSystemDark = isSystemInDarkTheme()
     SideEffect { AppThemeState.systemDark = isSystemDark }
     LaunchedEffect(AppThemeState.style, AppThemeState.mode) { AppThemeState.save() }
-    val palette = remember(AppThemeState.style, AppThemeState.mode, isSystemDark, AppThemeState.accentIndex) {
-        AppThemeState.resolvePalette(isSystemDark)
+    val palette = remember(
+        AppThemeState.style, AppThemeState.mode, isSystemDark, AppThemeState.accentIndex, paletteOverride
+    ) {
+        paletteOverride ?: AppThemeState.resolvePalette(isSystemDark)
+    }
+
+    // System bars follow the theme: no navy status bar on a white screen, no white strip
+    // under the dark bottom bar. themes.xml keeps the launch-time default only.
+    val barCtx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.SideEffect {
+        val win = (barCtx as? android.app.Activity)?.window
+        if (win != null) {
+            win.statusBarColor = palette.bgSurface.toArgb()
+            win.navigationBarColor = palette.bgPage.toArgb()
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
+            ctl.isAppearanceLightStatusBars = !palette.isDark
+            ctl.isAppearanceLightNavigationBars = !palette.isDark
+        }
     }
 
     val acc = AppThemeState.accent
-    val bgs = if (palette.isGlass && AppThemeState.bgStyle == 2) 0 else AppThemeState.bgStyle
+    val bgs = AppThemeState.bgStyle
     // F11: respect the system "remove animations" setting (animator duration scale 0).
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = remember(ctx) {
@@ -232,7 +310,9 @@ fun YpharmaTheme(
             ) == 0f
         } catch (_: Exception) { false }
     }
-    val phase = rememberBackgroundPhase(animate = bgs != 0 && !reduceMotion)
+    // Under Robolectric/UI tests an endless frame loop keeps the app from ever being idle.
+    val underTest = remember { android.os.Build.FINGERPRINT.orEmpty().contains("robolectric", ignoreCase = true) }
+    val phase = rememberBackgroundPhase(animate = bgs != 2 && !reduceMotion && !underTest)
     // Exactly two families: Cairo for Arabic, Quicksand for Latin. The Material typography follows
     // the in-app language so every stock component inherits the right one.
     val base = androidx.compose.material3.Typography()
@@ -247,34 +327,198 @@ fun YpharmaTheme(
         labelLarge = base.labelLarge.copy(fontFamily = ff), labelMedium = base.labelMedium.copy(fontFamily = ff),
         labelSmall = base.labelSmall.copy(fontFamily = ff)
     )
-    androidx.compose.material3.MaterialTheme(typography = appTypography) {
+    // B-01: colorScheme was never set, so every stock Material3 dialog, text field, chip and switch
+    // fell back to the default LIGHT scheme inside a dark app, which is why the dark-mode contrast
+    // reports looked like a dozen separate styling bugs. It is derived from the same palette the
+    // screens draw with, so there is still one source of colour.
+    // The dark scheme's accent is the light mint (#4FD39C), and white on it is 1.89:1 - unreadable.
+    // This navy ink measures 7.58:1 on it. Nothing paints a filled Material button today, which is
+    // exactly why this has to be right now: the next one added in dark mode would be illegible, and
+    // the cause would be two lines away from where the bug shows. Do not change these to white.
+    val darkOnAccent = Color(0xFF132A4E)
+    val appColorScheme = if (palette.isDark) androidx.compose.material3.darkColorScheme(
+        primary = palette.accent, onPrimary = darkOnAccent,
+        primaryContainer = palette.accentTint, onPrimaryContainer = palette.textMain,
+        secondary = palette.accent, onSecondary = darkOnAccent,
+        background = palette.bgPage, onBackground = palette.textMain,
+        surface = palette.bgCard, onSurface = palette.textMain,
+        surfaceVariant = palette.bgSurface, onSurfaceVariant = palette.textMuted,
+        outline = palette.borderCard, outlineVariant = palette.borderCard,
+        error = Color(0xFFEF4444), onError = Color.White
+    ) else androidx.compose.material3.lightColorScheme(
+        primary = palette.accent, onPrimary = Color.White,
+        primaryContainer = palette.accentTint, onPrimaryContainer = palette.textMain,
+        secondary = palette.accent, onSecondary = Color.White,
+        background = palette.bgPage, onBackground = palette.textMain,
+        surface = palette.bgCard, onSurface = palette.textMain,
+        surfaceVariant = palette.bgSurface, onSurfaceVariant = palette.textMuted,
+        outline = palette.borderCard, outlineVariant = palette.borderCard,
+        error = Color(0xFFB91C1C), onError = Color.White
+    )
+    androidx.compose.material3.MaterialTheme(colorScheme = appColorScheme, typography = appTypography) {
     CompositionLocalProvider(
         LocalAppTheme provides palette,
+        // A Text or an icon given a style with no colour falls back to LocalContentColor, whose default
+        // is black. Outside a Material Surface that made the label black in dark mode - the home page's
+        // section label drew at 1.18:1 on the #000000 page. The palette's main ink is the right default
+        // in both modes, and anything that sets its own colour still wins.
+        androidx.compose.material3.LocalContentColor provides palette.textMain,
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = ff)
     ) {
         androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
-        ) { content() }
+            androidx.compose.ui.Modifier
+                // In the glass style the page itself is the backdrop: a mint-to-blue gradient, with the
+                // chosen background pattern drawn over it by androidx_deco and the content over both. The
+                // gradient used to be painted inside the content, on top of the pattern, which is why the
+                // background-style setting changed nothing visible in the glass style.
+                .background(
+                    if (palette.isGlass) glassPage(palette.isDark)
+                    else androidx.compose.ui.graphics.SolidColor(palette.bgPage)
+                )
+                .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase, glowScale)
+        ) {
+            // Two brand blobs over the pattern, under the content. No blur: the only thing behind a card
+            // is this same gradient, so a RenderEffect here blurred the blobs themselves at full-screen
+            // cost and changed nothing. Frosted glass over moving content needs layer capture, which the
+            // brief rules out; what the sheet does instead is dim and lift (see the palettes).
+            if (palette.isGlass) GlassBackdrop(palette.isDark, glowScale)
+            content()
+        }
     }
     }
 }
 
 
-private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: Float): androidx.compose.ui.Modifier =
+private fun glassPage(dark: Boolean): Brush = Brush.verticalGradient(
+    if (dark) listOf(Color(0xFF07100D), Color(0xFF05070A))
+    else listOf(Color(0xFFE3F1EE), Color(0xFFD6E7F0))
+)
+
+/**
+ * The two brand blobs the glass page is made of, drawn over the pattern and under the content.
+ *
+ * Absolute positions inside the draw pass, not Modifier.offset: offset mirrors in RTL, so the
+ * background used to move when the app language changed.
+ */
+@Composable
+private fun GlassBackdrop(dark: Boolean, glow: Float = 1f) {
+    // Half strength in dark (2026-12-10): on a 60% sheet the glow is what erases the card's edge at its
+    // peak, so it pays for the transparency he chose. Light keeps the full glow - a white sheet over a
+    // pale page never had the problem. `glow` is a render-only multiplier; the app leaves it at 1f.
+    val mint = Color(0xFF0E9F66).copy(alpha = (if (dark) 0.10f else 0.22f) * glow)
+    val blue = Color(0xFF3B82F6).copy(alpha = (if (dark) 0.06f else 0.14f) * glow)
+    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+        // The outer stop is the same colour at zero alpha, not Color.Transparent: that stop is not
+        // premultiplied, so it fades toward grey and leaves a faint halo instead of the blob.
+        drawRect(
+            Brush.radialGradient(
+                0f to mint, 1f to mint.copy(alpha = 0f),
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.10f),
+                radius = size.width * 1.15f
+            )
+        )
+        drawRect(
+            Brush.radialGradient(
+                0f to blue, 1f to blue.copy(alpha = 0f),
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.58f),
+                radius = size.width * 1.0f
+            )
+        )
+    }
+}
+
+private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>, glow: Float = 1f): androidx.compose.ui.Modifier =
     this.then(androidx.compose.ui.Modifier.drawWithContent {
-        drawContent()
-        val a = (if (dark) 0.14f else 0.16f) * (if (glass) 1.5f else 1f)
-        val ang = phase * 2f * Math.PI.toFloat()
-        val dx = kotlin.math.cos(ang) * size.width * 0.08f
-        val dy = kotlin.math.sin(ang) * size.height * 0.04f
+        // The pattern is the page background: paint it first, then the content on top.
+        // Drawing it after drawContent() put silk lines and dot grids over cards and text.
+        if (style != 2) {
+        // Damped in the glass style rather than boosted: the sheet is translucent, so a loud pattern
+        // under it is noise, and at 1.4x the pattern alone pushed the dark card's ink to 4.36:1.
+        // The ink mesh is part of the backdrop that eats the card edge, so it is halved in dark with the
+        // blobs. Light keeps 0.55.
+        val k = (if (dark) 0.3f else 0.55f) * (if (glass) 0.6f else 1f) * glow
+        val p = phase.value * 2f * Math.PI.toFloat()
+        val ink = if (dark) Color.White else Color(0xFF0D2B45)
+        val teal = Color(0xFF26A69A)
+        val sx = size.width / 300f
+        val sy = size.height / 560f
+        fun blob(x: Float, y: Float, r: Float, c: Color, a: Float) {
+            drawRect(
+                Brush.radialGradient(
+                    0f to c.copy(alpha = a * k), 0.6f to c.copy(alpha = a * k * 0.35f), 1f to Color.Transparent,
+                    center = androidx.compose.ui.geometry.Offset(x * sx, y * sy), radius = r * sx
+                )
+            )
+        }
         when (style) {
-            0 -> drawRect(Brush.radialGradient(listOf(accent.copy(alpha = a * 1.6f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * 0.85f + dx, size.height * 0.05f + dy), radius = size.width * 0.9f))
+            // Mesh: large soft colour fields drifting slowly.
+            0 -> {
+                blob(90f + 70f * kotlin.math.cos(p), 130f + 60f * kotlin.math.sin(p), 260f, accent, 0.30f)
+                blob(230f + 60f * kotlin.math.sin(p), 300f + 90f * kotlin.math.cos(p), 250f, teal, 0.26f)
+                blob(70f + 50f * kotlin.math.cos(p + 2f), 470f + 50f * kotlin.math.sin(p + 1f), 240f, ink, 0.16f)
+                blob(250f + 40f * kotlin.math.sin(p + 4f), 530f + 40f * kotlin.math.cos(p + 3f), 200f, accent, 0.20f)
+            }
+            // Silk: nine fine flowing lines.
             1 -> {
-                val c = accent.copy(alpha = a)
-                drawCircle(c, radius = size.width * 0.35f, center = androidx.compose.ui.geometry.Offset(size.width * 0.9f + dx, size.height * 0.12f + dy))
-                drawCircle(c, radius = size.width * 0.25f, center = androidx.compose.ui.geometry.Offset(size.width * 0.05f - dx, size.height * 0.55f + dy))
-                drawCircle(c, radius = size.width * 0.3f, center = androidx.compose.ui.geometry.Offset(size.width * 0.8f + dx, size.height * 0.95f - dy))
+                val tau = 2f * Math.PI.toFloat()
+                for (k2 in 0 until 9) {
+                    val path = androidx.compose.ui.graphics.Path()
+                    var x = -5f
+                    var first = true
+                    while (x <= 305f) {
+                        val u = x / 300f
+                        val y = 300f + (k2 - 4) * 26f + 46f * kotlin.math.sin(u * tau * 0.9f + p + k2 * 0.38f) +
+                            22f * kotlin.math.sin(u * tau * 1.8f - p * 2f + k2 * 0.2f)
+                        if (first) { path.moveTo(x * sx, y * sy); first = false } else path.lineTo(x * sx, y * sy)
+                        x += 6f
+                    }
+                    val col = if (k2 % 3 == 2) ink else accent
+                    drawPath(path, col.copy(alpha = ((0.16f + 0.05f * (4 - kotlin.math.abs(k2 - 4))) * (k / 0.55f)).coerceAtMost(0.6f)),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * sx.coerceAtLeast(1f)))
+                }
+            }
+            // Dots: a fine grid with slow ripples passing through from two corners.
+            3 -> {
+                var y = 14f
+                while (y < 560f) {
+                    var x = 14f
+                    while (x < 300f) {
+                        val d = kotlin.math.hypot(x - 230f, y - 120f) / 260f
+                        val e = kotlin.math.hypot(x - 40f, y - 470f) / 240f
+                        val w = 0.5f + 0.5f * kotlin.math.sin(d * 7f - p) * kotlin.math.max(0f, 1f - d * 0.85f) +
+                            0.5f * kotlin.math.sin(e * 7f - p + 2f) * kotlin.math.max(0f, 1f - e * 0.9f) * 0.8f
+                        val v = (w - 0.35f).coerceIn(0f, 1f)
+                        drawCircle(
+                            (if (v > 0.55f) accent else ink).copy(alpha = ((0.10f + 0.45f * v) * (k / 0.55f)).coerceAtMost(0.7f)),
+                            radius = (0.8f + 2.6f * v) * sx.coerceAtLeast(1f),
+                            center = androidx.compose.ui.geometry.Offset(x * sx, y * sy)
+                        )
+                        x += 22f
+                    }
+                    y += 22f
+                }
             }
             else -> {}
         }
+        }
+        drawContent()
     })
+
+
+/** 1051: fill of the always-dark panels on the login photo. Standard style keeps 5% transparency; glass keeps the see-through look. */
+fun photoPanelFill(): Color =
+    if (AppThemeState.style == ThemeStyle.GLASS) Color(0xB3081330) else Color(0xF2081330)
+
+/**
+ * 1051: frosted-glass card background. Glass style adds a soft top-light sheen over the translucent fill
+ * (a faked frost that works on every Android version). Standard style is just the solid fill.
+ */
+fun androidx.compose.ui.Modifier.ypCardBackground(theme: YpharmaPalette): androidx.compose.ui.Modifier =
+    if (!theme.isGlass) this.background(theme.bgCard)
+    else this.background(theme.bgCard).background(
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = if (theme.isDark) 0.10f else 0.35f),
+            0.55f to Color.White.copy(alpha = if (theme.isDark) 0.03f else 0.10f),
+            1f to Color.Transparent
+        )
+    )

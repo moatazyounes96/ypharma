@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -33,40 +35,99 @@ import com.younes.ypharma.ui.screens2.DoseScreen as DoseScreen2
 import com.younes.ypharma.ui.screens2.HomeScreen as HomeScreen2
 import com.younes.ypharma.ui.screens2.InteractionsScreen as InteractionsScreen2
 import com.younes.ypharma.ui.screens2.LoginScreen
-import com.younes.ypharma.ui.screens2.OffersScreen as OffersScreen2
 import com.younes.ypharma.ui.screens2.ProfileScreen as ProfileScreen2
 import com.younes.ypharma.ui.screens2.ResetPasswordScreen
 import com.younes.ypharma.ui.screens2.SearchScreen as SearchScreen2
 import com.younes.ypharma.ui.screens2.SettingsScreen as SettingsScreen2
 import com.younes.ypharma.ui.screens2.SplashScreen as SplashScreen2
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.graphics.Color
+
+/**
+ * The route to one product. A recent or a saved row that carries a product_id opens by it, because
+ * that is the identity now; a row saved before the cutover carries only the old numeric id and keeps
+ * the old route, which the detail screen resolves through resolve_legacy.
+ */
+private fun detailRoute(hit: com.younes.ypharma.SearchHit): String {
+    // One line of evidence for a stored key. A recents or saved entry is written on the device, so a
+    // compile cannot prove it reopens and neither can a fresh install; the emulator harness reopens one
+    // and compares this line with the product_id in the saved preferences (suite v3keys).
+    val cat = Uri.encode(hit.subtitle.ifBlank { "drugs" })
+    val pid = hit.productId?.let { "&productId=" + Uri.encode(it) }.orEmpty()
+    return "detail/$cat/${hit.entityId}?sourceDb=${Uri.encode("api")}$pid"
+}
 
 class MainActivity : ComponentActivity() {
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var presenceJob: kotlinx.coroutines.Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        presenceJob?.cancel()
+        // RESUMED only: no background heartbeat, service or worker.
+        presenceJob = lifecycleScope.launch {
+            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                // The Settings switch decides whether this device announces presence at all.
+                if (com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.AppSettings.onlineStatus) {
+                    try { com.younes.ypharma.data.CommunityApi.dmHeartbeat() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { }
+                }
+                delay(30_000)
+            }
+        }
+    }
+
+    override fun onPause() {
+        presenceJob?.cancel()
+        presenceJob = null
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HomeSlideDebug.apply(intent)
         AppSettings.init(this)
         com.younes.ypharma.ui.screens2.SplashPlants.pick(this)
         Recents.init(this)
         com.younes.ypharma.data.UserTierManager.init(this)
         com.younes.ypharma.data.AuthStore.init(this)
         handleRecoveryIntent(intent)
+        handlePushIntent(intent)
         NotificationHelper.createNotificationChannels(this)
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
+        com.younes.ypharma.data.DeviceCache.init(applicationContext)
         ErrorReporter.installCrashCapture(applicationContext)
         ErrorReporter.flushPending(applicationContext)
         registerNetworkFlush()
         setContent { AppRoot() }
     }
 
+    override fun onDestroy() {
+        networkCallback?.let { cb ->
+            try {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                cm.unregisterNetworkCallback(cb)
+            } catch (_: Exception) { }
+            networkCallback = null
+        }
+        super.onDestroy()
+    }
+
     private fun registerNetworkFlush() {
         try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) {
                     ErrorReporter.flushPending(applicationContext)
                 }
-            })
+            }
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
         } catch (_: Exception) { }
     }
 
@@ -74,6 +135,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleRecoveryIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    /** A new-version push carries open=update (FCM data, or the extra PushService adds): open the update page. */
+    private fun handlePushIntent(intent: Intent?) {
+        if (intent?.getStringExtra("open") == "update") UpdateIntent.pending.value = true
+        // B-07: a dose notification and the widget ask for the reminders screen through "route", and
+        // only "open" was read, so the app opened Home and the user had to find the screen again.
+        if (intent?.getStringExtra("route") == "reminders") RemindersPending.value = true
     }
 
     /**
@@ -96,8 +166,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Set when a new-version push is tapped; UpdateSection consumes it and runs the update check. */
+object UpdateIntent { val pending = mutableStateOf(false) }
+
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
+private val RemindersPending = mutableStateOf(false)
 
 @Composable
 fun AppRoot() {
@@ -135,14 +209,25 @@ fun AppRoot() {
 
 @Composable
 fun AppNav(lang: AppLanguage) {
-    if (RecoveryPending.value) {
-        ResetPasswordScreen(
-            arabic = lang == AppLanguage.ARABIC,
-            onDone = { RecoveryPending.value = false },
-            onCancel = { RecoveryPending.value = false }
-        )
-        return
+    // A recovery deep link used to return before rememberNavController(), so the whole NavHost was
+    // disposed and the app lost its back stack and every screen's transient state (review H-08).
+    // The reset screen is drawn over the app instead: its root is an opaque fillMaxSize Box with a
+    // solid navy background, so nothing shows through, and closing it returns the user exactly
+    // where they were.
+    Box(Modifier.fillMaxSize()) {
+        AppNavHost(lang)
+        if (RecoveryPending.value) {
+            ResetPasswordScreen(
+                arabic = lang == AppLanguage.ARABIC,
+                onDone = { RecoveryPending.value = false },
+                onCancel = { RecoveryPending.value = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun AppNavHost(lang: AppLanguage) {
     val nav: NavHostController = rememberNavController()
     DisposableEffect(nav) {
         val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
@@ -152,25 +237,78 @@ fun AppNav(lang: AppLanguage) {
         onDispose { nav.removeOnDestinationChangedListener(listener) }
     }
 
+    val updBack by nav.currentBackStackEntryAsState()
+    val updPending = UpdateIntent.pending.value
+    LaunchedEffect(updPending, updBack?.destination?.route) {
+        val r = updBack?.destination?.route
+        if (updPending && r != null && r != "splash" && r != "login" && r != "more") {
+            nav.navigate("more") { launchSingleTop = true }
+        }
+    }
 
-    Scaffold(containerColor = com.younes.ypharma.ui.theme.YpColor.Bg) { padding ->
+    // A dose notification or the widget asked for the reminders screen: go there once the app is up.
+    val remPending = RemindersPending.value
+    LaunchedEffect(remPending, updBack?.destination?.route) {
+        val r = updBack?.destination?.route
+        if (remPending && r != null && r != "splash" && r != "login") {
+            RemindersPending.value = false
+            nav.navigate("reminders") { launchSingleTop = true }
+        }
+    }
+
+    // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
+    val signedInId = com.younes.ypharma.data.AuthStore.signedInId
+    LaunchedEffect(signedInId, lang) {
+        if (signedInId != null) {
+            try {
+                com.younes.ypharma.data.CommunityApi.reportDevice(
+                    android.os.Build.MODEL ?: "",
+                    "Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})",
+                    com.younes.ypharma.BuildConfig.VERSION_NAME
+                )
+            } catch (_: Throwable) { }
+            // Server notifications (e.g. new version) render in the app's current language.
+            try { com.younes.ypharma.data.CommunityApi.reportLanguage(lang == AppLanguage.ARABIC) } catch (_: Throwable) { }
+            // Unread notifications drive the pink badge on the bottom bar (every tab reads NotifBadge).
+            try {
+                val nr = com.younes.ypharma.data.CommunityApi.myNotifications()
+                if (nr.ok) com.younes.ypharma.ui.components.NotifBadge.count = nr.data?.optInt("unread", 0) ?: 0
+            } catch (_: Throwable) { }
+            // Save the current FCM token too; PushService.onNewToken covers rotations.
+            try {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { t ->
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                            try { com.younes.ypharma.data.CommunityApi.savePushToken(t) } catch (_: Throwable) { }
+                        }
+                    }
+            } catch (_: Throwable) { }
+        }
+    }
+
+
+    Scaffold(containerColor = Color.Transparent) { padding ->
         Box(Modifier.padding(padding)) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
+                    val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
                     SplashScreen2(arabic = lang == AppLanguage.ARABIC)
                     LaunchedEffect(Unit) {
                         delay(2400)
-                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null) "home" else "login") { popUpTo("splash") { inclusive = true } }
+                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)) "home" else "login") { popUpTo("splash") { inclusive = true } }
                     }
                 }
 
                 composable("login") {
+                    val ctxApp = androidx.compose.ui.platform.LocalContext.current
                     LoginScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onLoginSuccess = {
+                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", false).apply()
                             nav.navigate("home") { popUpTo("login") { inclusive = true } }
                         },
                         onContinueAsGuest = {
+                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", true).apply()
                             nav.navigate("home") { popUpTo("login") { inclusive = true } }
                         },
                         onToggleLanguage = {
@@ -185,23 +323,36 @@ fun AppNav(lang: AppLanguage) {
                     HomeScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         recents = Recents.recents,
-                        onOpenSearch = { nav.navigate("search?q=") },
-                        onScan = { nav.navigate("search?q=") },
-                        onSelectCategory = { cat -> nav.navigate("search?category=$cat") },
+                        queries = Recents.queries,
+                        onClearRecents = { Recents.clearRecents() },
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
+                        },
                         onTool = { tool ->
                             when (tool) {
-                                "dose" -> nav.navigate("dose") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                                "dose" -> nav.navigate("dose_calc") { launchSingleTop = true }
                                 "interact" -> nav.navigate("interactions") { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
-                                "offers" -> nav.navigate("home") { launchSingleTop = true }
                                 "alternatives" -> nav.navigate("alternatives")
                                 "storage" -> nav.navigate("storage")
                                 "lasa" -> nav.navigate("lasa")
-                                else -> nav.navigate("dose")
+                                else -> nav.navigate("dose_calc")
                             }
                         },
-                        onOpenHit = { hit ->
-                            nav.navigate("search?q=${Uri.encode(hit.name)}")
+                        onOpenTarget = { target ->
+                            // The slider's contract, in one place: the routes live here, and anything
+                            // outside the four features and a known category slug does nothing.
+                            when {
+                                target == "feature:dose_calculator" -> nav.navigate("dose_calc") { launchSingleTop = true }
+                                target == "feature:reminders" -> nav.navigate("dose") { launchSingleTop = true }
+                                target == "feature:interactions" -> nav.navigate("interactions") { launchSingleTop = true }
+                                else -> Unit
+                            }
                         },
+                        // A recents row is a product that was opened, not a query: it reopens the product by
+                        // the key it stored. Sending it to search?q=<name> lost the identity the row exists
+                        // to carry and put the user on a result list instead of the drug he tapped.
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -212,12 +363,46 @@ fun AppNav(lang: AppLanguage) {
                         },
                         onCycleLanguage = {
                             AppSettings.updateLanguage(
+                                // Two states only: English mode is English only and Arabic mode is Arabic
+                                // only, so there is no mixed-language state to cycle into (main, 9 Dec).
                                 when (lang) {
                                     AppLanguage.ENGLISH -> AppLanguage.ARABIC
-                                    AppLanguage.ARABIC -> AppLanguage.BOTH
-                                    AppLanguage.BOTH -> AppLanguage.ENGLISH
+                                    else -> AppLanguage.ENGLISH
                                 }
                             )
+                        },
+                        onOpenSaved = { nav.navigate("saved") }
+                    )
+                }
+
+                composable("saved") {
+                    com.younes.ypharma.ui.screens2.SavedScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        // Same defect as the home recents row: a saved drug opened a search for its name.
+                        onOpen = { hit -> nav.navigate(detailRoute(hit)) },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        }
+                    )
+                }
+
+                composable("dose_calc") {
+                    com.younes.ypharma.ui.screens2.DoseScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
                         }
                     )
                 }
@@ -318,9 +503,19 @@ fun AppNav(lang: AppLanguage) {
                     )
                 }
 
-                composable("interactions") {
+                composable(
+                    "interactions?productId={productId}&productName={productName}",
+                    arguments = listOf(
+                        navArgument("productId") { type = NavType.LongType; defaultValue = -1L },
+                        navArgument("productName") { type = NavType.StringType; defaultValue = "" }
+                    )
+                ) { entry ->
+                    val preId = entry.arguments?.getLong("productId") ?: -1L
+                    val preName = entry.arguments?.getString("productName").orEmpty()
                     InteractionsScreen2(
                         arabic = lang == AppLanguage.ARABIC,
+                        initialProductId = if (preId > 0) preId else null,
+                        initialProductName = preName,
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -343,8 +538,9 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
                         onOpenDrugDetail = { drugCode ->
-                            nav.navigate("search/$drugCode")
+                            if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -357,15 +553,132 @@ fun AppNav(lang: AppLanguage) {
                     )
                 }
 
+                composable("verification") {
+                    com.younes.ypharma.ui.screens2.VerificationScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("updates") {
+                    com.younes.ypharma.ui.screens2.UpdatesScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("support") {
+                    com.younes.ypharma.ui.screens2.SupportScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("policy/{which}") { entry ->
+                    com.younes.ypharma.ui.screens2.PolicyScreen(
+                        which = entry.arguments?.getString("which") ?: "disclaimer",
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
+                composable("blocked_users") {
+                    com.younes.ypharma.ui.screens2.BlockedUsersScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                }
+
+                composable("tools") {
+                    com.younes.ypharma.ui.screens2.ToolsHubScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        onOpen = { dest -> nav.navigate(dest) { launchSingleTop = true } }
+                    )
+                }
+
+                composable("notifications") {
+                    com.younes.ypharma.ui.screens2.NotificationsScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        onOpenTarget = { kind, target ->
+                            // Moa: a notification opens the post or screen it belongs to.
+                            when {
+                                kind == "post" && target.isNotBlank() -> nav.navigate("post/${Uri.encode(target)}")
+                                kind == "user" && target.isNotBlank() -> nav.navigate("user_profile/${Uri.encode(target)}")
+                                kind == "profile" -> nav.navigate("profile")
+                                kind == "settings" -> nav.navigate("more")
+                                kind == "verification" -> nav.navigate("verification")
+                                kind == "updates" || kind == "update" -> nav.navigate("updates")
+                                else -> nav.navigate("community")
+                            }
+                        }
+                    )
+                }
+
+                composable("post/{postId}") { entry ->
+                    CommunityScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenProfile = { nav.navigate("profile") },
+                        onOpenAuthor = { authorId -> if (authorId.isNotBlank()) nav.navigate("user_profile/${Uri.encode(authorId)}") },
+                        onOpenDrugDetail = { drugCode -> if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}") },
+                        onSelectTab = { id ->
+                            val r = when (id) {
+                                "interact" -> "interactions"
+                                "search" -> "home"
+                                else -> id
+                            }
+                            nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
+                        },
+                        focusPost = entry.arguments?.getString("postId")
+                    )
+                }
+
+                composable("edit_account") {
+                    com.younes.ypharma.ui.screens2.EditAccountScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() }, onOpenVerification = { nav.navigate("verification") })
+                }
+
                 composable("profile") {
                     ProfileScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenSettings = { nav.navigate("more") },
+                        onOpenVerification = { nav.navigate("verification") },
                         onOpenDrugDetail = { drugCode ->
-                            nav.navigate("search/$drugCode")
+                            if (drugCode.isNotBlank()) nav.navigate("search/${Uri.encode(drugCode)}")
                         },
-                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } }
+                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
+                        onEditAccount = { nav.navigate("edit_account") }
+                    )
+                }
+
+                composable("dm") {
+                    com.younes.ypharma.ui.screens2.DmInboxScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        onBack = { nav.popBackStack() },
+                        onOpenThread = { otherId, name -> if (otherId.isNotBlank()) nav.navigate("dm_thread/${Uri.encode(otherId)}?name=${Uri.encode(name)}") }
+                    )
+                }
+
+                composable("dm_thread/{otherId}?name={name}") { entry ->
+                    com.younes.ypharma.ui.screens2.DmThreadScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        otherId = entry.arguments?.getString("otherId") ?: "",
+                        otherName = entry.arguments?.getString("name") ?: "",
+                        onBack = { nav.popBackStack() }
+                    )
+                }
+
+                composable("user_profile/{authorId}") { entry ->
+                    com.younes.ypharma.ui.screens2.UserProfileScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        authorId = entry.arguments?.getString("authorId") ?: "",
+                        onBack = { nav.popBackStack() },
+                        onOpenThread = { otherId, name -> if (otherId.isNotBlank()) nav.navigate("dm_thread/${Uri.encode(otherId)}?name=${Uri.encode(name)}") }
                     )
                 }
 
@@ -374,7 +687,15 @@ fun AppNav(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenProfile = { nav.navigate("profile") },
+                        onOpenEditAccount = { nav.navigate("edit_account") },
                         onOpenCommunity = { nav.navigate("community") },
+                        onOpenVerification = { nav.navigate("verification") },
+                        onOpenBlocked = { nav.navigate("blocked_users") },
+                        onOpenSupport = { nav.navigate("support") },
+                        onOpenUpdates = { nav.navigate("updates") },
+                        onOpenPolicy = { which -> if (which.isNotBlank()) nav.navigate("policy/${Uri.encode(which)}") },
+                        onOpenNotifications = { nav.navigate("notifications") },
+                        onSignOut = { nav.navigate("login") { popUpTo(0) { inclusive = true } } },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -400,8 +721,13 @@ fun AppNav(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = cat,
                         onBack = { nav.popBackStack() },
-                        onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                        recents = Recents.recents,
+                        queries = Recents.queries,
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
+                        onClearRecents = { Recents.clearRecents() },
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -422,8 +748,13 @@ fun AppNav(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = null,
                         onBack = { nav.popBackStack() },
-                        onOpenDetail = { category, rowNo, sourceDb ->
-                            nav.navigate("detail/$category/$rowNo?sourceDb=$sourceDb")
+                        recents = Recents.recents,
+                        queries = Recents.queries,
+                        onOpenHit = { hit -> nav.navigate(detailRoute(hit)) },
+                        onClearRecents = { Recents.clearRecents() },
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
                         },
                         onSelectTab = { id ->
                             val r = when (id) {
@@ -460,7 +791,6 @@ fun AppNav(lang: AppLanguage) {
 
                 composable("alternatives") {
                     AlternativesScreen2(
-                        wired = true,
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onSelectTab = { id ->
@@ -475,22 +805,39 @@ fun AppNav(lang: AppLanguage) {
                 }
 
                 composable(
-                    "detail/{category}/{rowNo}?sourceDb={sourceDb}",
+                    "detail/{category}/{rowNo}?sourceDb={sourceDb}&productId={productId}",
                     arguments = listOf(
                         navArgument("category") { type = NavType.StringType },
-                        navArgument("rowNo") { type = NavType.LongType }
+                        navArgument("rowNo") { type = NavType.LongType },
+                        navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null }
                     )
                 ) { entry ->
                     val cat = entry.arguments?.getString("category") ?: "drugs"
                     val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
+                    val pid = entry.arguments?.getString("productId")?.takeIf { it.isNotBlank() }
+                    // One line of evidence for a stored key, at the one place every entry path passes
+                    // through: a search result, a recents row, a saved row, a deep link. A key stored on
+                    // the device cannot be proved by a compile or a fresh install, only by reopening it,
+                    // so the emulator harness compares this line with the product_id in the prefs.
+                    android.util.Log.i("YpIdentity", "open detail rowNo=$rowNo by product_id=${pid ?: "none"}")
                     DetailScreen2(
                         category = cat,
                         rowNo = rowNo,
+                        productId = pid,
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onSignIn = { nav.navigate("login") },
                         onAlternatives = { nav.navigate("alternatives") },
+                        onInteractions = { id, name ->
+                            nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
+                        },
                         onDose = { nav.navigate("dose") },
-                        onSafety = { nav.navigate("interactions") },
+                        // H-01: an alternative row opens in its own department. This was "detail/drugs/$rn",
+                        // so an alternative from cosmetics, supplements or devices opened as a drug.
+                        onOpenItem = { rn, cat ->
+                            val c = if (cat.isBlank()) "drugs" else cat
+                            nav.navigate("detail/$c/$rn")
+                        },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()
                             nav.navigate("add_reminder?ingredientIds=$ids&drugName=${Uri.encode(drugName)}")

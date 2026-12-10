@@ -12,49 +12,79 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 
 enum class AppLanguage(val raw: String) {
     ENGLISH("english"), ARABIC("arabic"), BOTH("both");
     val isRTL: Boolean get() = this == ARABIC
     companion object {
-        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.raw == raw } ?: BOTH
+        // A device that still has the old mixed state saved lands on English, never on a mixed screen.
+        fun from(raw: String?): AppLanguage = entries.firstOrNull { it.raw == raw && it != BOTH } ?: ENGLISH
     }
 }
 
 private val Context.dataStore by preferencesDataStore(name = "yp_settings")
 
 object AppSettings {
-    var language by mutableStateOf(AppLanguage.BOTH)
-    var arabicIndicNumerals by mutableStateOf(false)
+    var language by mutableStateOf(AppLanguage.ENGLISH)
     var showUnverified by mutableStateOf(true)
+    /** Presence: the Settings switch. On by default, so nobody's behaviour changes until they choose. */
+    var onlineStatus by mutableStateOf(true)
+    /** "Remember me": when false the session is cleared at the next cold start. Default true. */
+    var rememberMe by mutableStateOf(true)
 
     private var store: android.content.SharedPreferences? = null
 
     fun init(context: Context) {
         val d = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
         store = d
-        language = AppLanguage.from(d.getString("yp_language", AppLanguage.BOTH.raw))
-        arabicIndicNumerals = d.getBoolean("yp_arabic_indic", false)
+        language = AppLanguage.from(d.getString("yp_language", AppLanguage.ENGLISH.raw))
         // Frozen spec 4.11: "Show unverified content" default OFF.
         showUnverified = if (d.contains("yp_show_unverified")) d.getBoolean("yp_show_unverified", false) else false
+        onlineStatus = if (d.contains("yp_online_status")) d.getBoolean("yp_online_status", true) else true
+        rememberMe = if (d.contains("yp_remember_me")) d.getBoolean("yp_remember_me", true) else true
     }
 
     fun updateLanguage(l: AppLanguage) { language = l; store?.edit()?.putString("yp_language", l.raw)?.apply() }
-    fun updateArabicIndic(v: Boolean) { arabicIndicNumerals = v; store?.edit()?.putBoolean("yp_arabic_indic", v)?.apply() }
     fun updateShowUnverified(v: Boolean) { showUnverified = v; store?.edit()?.putBoolean("yp_show_unverified", v)?.apply() }
+    fun updateOnlineStatus(v: Boolean) { onlineStatus = v; store?.edit()?.putBoolean("yp_online_status", v)?.apply() }
+    /** Written at a successful sign-in, from the checkbox at that moment: a toggle alone changes nothing. */
+    fun updateRememberMe(v: Boolean) { rememberMe = v; store?.edit()?.putBoolean("yp_remember_me", v)?.apply() }
 
     fun num(value: Double, maxFraction: Int = 1): String {
-        val f = NumberFormat.getNumberInstance(
-            if (arabicIndicNumerals && language != AppLanguage.ENGLISH) Locale("ar", "EG") else Locale.US
-        )
+        // Numerals are Western in every language: Moa, 10 Dec 2026, "خلي كله 1235". This function and
+        // time() below are the only two places allowed to decide a numeral; a screen that builds its
+        // own digit string is how the convention drifts.
+        val f = NumberFormat.getNumberInstance(Locale.US)
         f.maximumFractionDigits = maxFraction
         f.minimumFractionDigits = 0
         return f.format(value)
     }
     fun num(value: Int): String = num(value.toDouble(), 0)
+
+    /**
+     * A clock time in the app's own conventions, which for Arabic is what the reminder screens have
+     * always shown: Locale("ar") digits and the Arabic marker from the same locale, marker after the
+     * time in reading order. The English label is isolated as one unit, because a right-to-left line
+     * carrying Latin digits otherwise lays out "08:00 AM" as "AM 08:00", with the marker in front of
+     * the time it belongs to. The Arabic label needs no isolate: the right-to-left line already puts
+     * the marker after the time.
+     */
+    fun time(epochMillis: Long, arabic: Boolean, pattern: String = "hh:mm"): String {
+        // Western digits in both languages (Moa, 10 Dec 2026); only the marker is localised, so the
+        // two pieces are formatted from two locales rather than one.
+        val digits = SimpleDateFormat(pattern, Locale.US).format(Date(epochMillis))
+        val marker = SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.ENGLISH)
+            .format(Date(epochMillis))
+        // A no-break space: the label is two pieces joined here, and on a narrow row a plain space
+        // would let the marker wrap away from the time it belongs to. It cannot cause a wrap.
+        val label = digits + "\u00A0" + marker
+        return if (arabic) label else "\u2066" + label + "\u2069"
+    }
 }
 
 object L10n {
@@ -81,6 +111,7 @@ object L10n {
         "quick_tools" to "QUICK TOOLS", "recent" to "RECENT",
         "tool_dose" to "Dose calc", "tool_interactions" to "Interactions", "tool_lasa" to "LASA alerts",
         "tool_alternatives" to "Alternatives", "tool_controlled" to "Controlled", "tool_storage" to "Storage",
+        "tool_lookalike" to "Look-alike names",
         "chip_all" to "All", "chip_brand" to "Brand", "chip_ingredient" to "Active ingredient", "chip_company" to "Company",
         "section_ingredient" to "ACTIVE INGREDIENT", "section_products" to "PRODUCTS",
         "search_footer" to "Search matches brand, generic and Arabic names in one index, including machine transliterations. Provisional and machine-generated entries are tagged.",
@@ -141,6 +172,7 @@ object L10n {
         "quick_tools" to "أدوات سريعة", "recent" to "الأخيرة",
         "tool_dose" to "حاسبة الجرعات", "tool_interactions" to "التداخلات", "tool_lasa" to "تنبيه التشابه",
         "tool_alternatives" to "البدائل", "tool_controlled" to "الجداول القانونية", "tool_storage" to "التخزين",
+        "tool_lookalike" to "تنبيه التشابه",
         "chip_all" to "الكل", "chip_brand" to "براند", "chip_ingredient" to "المادة الفعالة", "chip_company" to "الشركة",
         "section_ingredient" to "المادة الفعالة", "section_products" to "المنتجات",
         "search_footer" to "البحث يطابق البراند والمادة والأسماء العربية في فهرس واحد، ويشمل التحويل الصوتي الآلي. الإدخالات المؤقتة والمولّدة آليًا موسومة.",
@@ -196,8 +228,4 @@ object L10n {
 }
 
 object I18n {
-    private val indic = charArrayOf('\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669')
-    /** Converts western digits to Arabic-Indic digits when [arabic] is true. */
-    fun formatNumerals(text: String, arabic: Boolean): String =
-        if (!arabic) text else buildString { text.forEach { c -> append(if (c in '0'..'9') indic[c - '0'] else c) } }
 }

@@ -2,6 +2,9 @@ package com.younes.ypharma.reminders.data
 
 import android.content.Context
 import com.younes.ypharma.InteractionRow
+import com.younes.ypharma.reminders.alarm.AlarmScheduler
+import com.younes.ypharma.reminders.notification.NotificationHelper
+import com.younes.ypharma.reminders.widget.NextDoseWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -35,8 +38,13 @@ class RemindersRepository(
      * [InteractionCheck.Failed], which the UI shows as "the check could not run" - never as
      * "no interactions found". Wire a cloud lookup here when one exists.
      */
-    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { ids ->
-        com.younes.ypharma.data.CloudCatalogRepository.checkInteractions(ids)
+    private val interactionLookup: (List<Long>) -> List<InteractionRow> = { _ ->
+        // Pair-level interaction data is not licensed for production, so there is no pair source to
+        // query. Fail loudly rather than return an empty list: the UI turns this into "the check
+        // could not run", and the medicine's own leaflet interactions text stays the reference.
+        throw IllegalStateException(
+            "Pair interaction checking is not available. Read the medicine's leaflet interactions section instead."
+        )
     }
 ) {
     private val planDao = db.medicationPlanDao()
@@ -44,6 +52,8 @@ class RemindersRepository(
     private val eventDao = db.doseEventDao()
     private val profileDao = db.profileDao()
     private val stockDao = db.stockDao()
+    @Volatile
+    private var appContext: Context? = null
 
     fun getAllPlans(): Flow<List<MedicationPlanWithDetails>> = planDao.getAllPlansWithDetails()
 
@@ -68,9 +78,11 @@ class RemindersRepository(
     ): Long = withContext(Dispatchers.IO) {
         // id != 0 means update an existing plan; clear future pending doses so the new
         // schedule can be regenerated cleanly without leaving stale alarms.
+        val now = System.currentTimeMillis()
         val planId = if (plan.id != 0L) {
+            cancelOpenAlarmsForPlan(plan.id, now)
             planDao.updatePlan(plan)
-            eventDao.deleteFuturePendingEvents(plan.id, System.currentTimeMillis())
+            eventDao.deleteFuturePendingEvents(plan.id, now)
             plan.id
         } else {
             planDao.insertPlan(plan)
@@ -87,23 +99,81 @@ class RemindersRepository(
 
         if (plan.isActive) {
             generateWindowForPlan(planId, daysAhead = 7)
+            scheduleUpcomingAlarmsForPlan(planId)
         }
+        refreshWidget()
         planId
     }
 
     suspend fun togglePlanActive(planId: Long, isActive: Boolean) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
         planDao.setPlanActive(planId, isActive)
         if (!isActive) {
-            eventDao.deleteFuturePendingEvents(planId, System.currentTimeMillis())
+            cancelOpenAlarmsForPlan(planId, now)
+            eventDao.deleteFuturePendingEvents(planId, now)
         } else {
             generateWindowForPlan(planId, daysAhead = 7)
+            scheduleUpcomingAlarmsForPlan(planId)
         }
+        refreshWidget()
     }
 
     suspend fun deletePlan(planId: Long) = withContext(Dispatchers.IO) {
         val plan = planDao.getPlanById(planId)
         if (plan != null) {
+            cancelOpenAlarmsForPlan(planId)
             planDao.deletePlan(plan)
+            refreshWidget()
+        }
+    }
+
+    private suspend fun cancelOpenAlarmsForPlan(planId: Long, fromEpoch: Long = 0L) {
+        val ctx = appContext ?: return
+        val open = eventDao.getOpenEventsForPlan(planId)
+        for (ev in open) {
+            if (ev.effectiveAt() >= fromEpoch) {
+                AlarmScheduler.cancelDoseAlarm(ctx, ev.id)
+                AlarmScheduler.cancelSnoozeAlarm(ctx, ev.id)
+            }
+        }
+    }
+
+    private suspend fun scheduleUpcomingAlarmsForPlan(planId: Long) {
+        val ctx = appContext ?: return
+        val now = System.currentTimeMillis()
+        val twoDaysAhead = now + (48 * 3600000L)
+        val upcoming = eventDao.getEventsBetweenDirect(now, twoDaysAhead)
+        for (item in upcoming) {
+            if (item.event.planId == planId && item.event.effectiveAt() > now) {
+                AlarmScheduler.scheduleDoseAlarm(ctx, item.event.id, item.event.effectiveAt())
+            }
+        }
+    }
+
+    private fun refreshWidget() {
+        appContext?.let { NextDoseWidgetProvider.refresh(it) }
+    }
+
+    /**
+     * A dose that is no longer pending must not still be able to ring. The notification path
+     * cancelled its alarms and the in-app path did not, so a dose marked taken or skipped inside the
+     * app still fired a reminder later, and the widget kept offering it (review H-03).
+     */
+    private fun cancelAlarms(eventId: Long) {
+        val ctx = appContext ?: return
+        AlarmScheduler.cancelDoseAlarm(ctx, eventId)
+        AlarmScheduler.cancelSnoozeAlarm(ctx, eventId)
+    }
+
+    /**
+     * The refill warning was only ever raised from the notification action. A user who logged doses
+     * from the app never saw it, which is the same defect from the other side (review H-03).
+     */
+    private suspend fun warnIfLowStock(planId: Long, customName: String) {
+        val ctx = appContext ?: return
+        val stock = stockDao.getStockForPlan(planId) ?: return
+        if (stock.remainingUnits <= stock.refillThreshold) {
+            NotificationHelper.showRefillWarning(ctx, customName, stock.remainingUnits, stock.unitName)
         }
     }
 
@@ -114,14 +184,23 @@ class RemindersRepository(
         // Decrement stock if stock tracking is enabled for this plan
         val plan = eventWithPlan.plan
         stockDao.decrementStock(plan.id, plan.doseAmount)
+
+        cancelAlarms(eventId)
+        refreshWidget()
+        warnIfLowStock(plan.id, plan.customName)
     }
 
     suspend fun markDoseSkipped(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.updateStatus(eventId, DoseStatus.SKIPPED, System.currentTimeMillis())
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     suspend fun markDoseSnoozed(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.snoozeEvent(eventId)
+        // The caller schedules the snooze alarm; the pending dose alarm must not survive beside it.
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     /**
@@ -155,6 +234,8 @@ class RemindersRepository(
 
     suspend fun markDoseMissed(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.updateStatus(eventId, DoseStatus.MISSED, null)
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     /**
@@ -222,9 +303,14 @@ class RemindersRepository(
                     }
                 }
                 ScheduleType.EVERY_N_HOURS -> {
-                    val interval = plan.intervalHours ?: 8
+                    // B-05: guarded where it is read, so every caller is safe. An interval of 0 never
+                    // advanced the cursor below and the loop grew the list until the process died; a
+                    // negative one walked backwards for ever.
+                    val interval = (plan.intervalHours ?: 8).coerceAtLeast(1)
                     val baseCal = Calendar.getInstance().apply {
                         timeInMillis = plan.startDate
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
                     }
                     val firstTime = item.times.firstOrNull()?.timeOfDay ?: "08:00"
                     val (h, m) = parseHoursMinutes(firstTime)
@@ -312,12 +398,49 @@ class RemindersRepository(
         @Volatile
         private var INSTANCE: RemindersRepository? = null
 
+        /**
+         * Flushes the write-ahead log into reminders.db. A backup reads that file directly, and with
+         * WAL the newest rows may still live only in reminders.db-wal, so without this the file copied
+         * for export can be missing the plan the user just added.
+         */
+        fun checkpoint(context: Context) {
+            try {
+                RemindersDatabase.getInstance(context).openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            } catch (_: Exception) { }
+        }
+
+        /**
+         * Replaces the reminders database with [bytes]: close the open database, delete its journals,
+         * write the restored file, then open it again so the next read sees the restored rows.
+         * The caller has already decrypted the bytes.
+         */
+        fun replaceDatabase(context: Context, bytes: ByteArray): Boolean = try {
+            synchronized(this) {
+                INSTANCE = null
+                RemindersDatabase.closeInstance()
+                val db = context.getDatabasePath("reminders.db")
+                for (suffix in arrayOf("-wal", "-shm", "-journal")) {
+                    try { java.io.File(db.path + suffix).delete() } catch (_: Exception) { }
+                }
+                db.outputStream().use { it.write(bytes) }
+                getInstance(context)
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+
         fun getInstance(context: Context): RemindersRepository {
-            return INSTANCE ?: synchronized(this) {
-                val database = RemindersDatabase.getInstance(context)
-                val instance = RemindersRepository(database)
-                INSTANCE = instance
-                instance
+            val appCtx = context.applicationContext
+            return INSTANCE?.also { it.appContext = appCtx } ?: synchronized(this) {
+                INSTANCE?.also { it.appContext = appCtx } ?: run {
+                    val database = RemindersDatabase.getInstance(appCtx)
+                    val instance = RemindersRepository(database).apply { appContext = appCtx }
+                    INSTANCE = instance
+                    instance
+                }
             }
         }
     }

@@ -11,14 +11,11 @@ import com.younes.ypharma.ui.screens2.AlternativesScreen
 import com.younes.ypharma.ui.screens2.DetailScreen
 import com.younes.ypharma.ui.screens2.DoseScreen
 import com.younes.ypharma.ui.screens2.InteractionsScreen
-import com.younes.ypharma.ui.screens2.LasaSheet
-import com.younes.ypharma.ui.screens2.OffersScreen
 import com.younes.ypharma.ui.screens2.SettingsScreen
 import com.younes.ypharma.ui.screens2.SplashScreen
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.HomeScreen
 import androidx.compose.ui.unit.dp
-import com.younes.ypharma.ui.screens2.SafetyScreen
 import com.younes.ypharma.ui.screens2.SearchScreen
 import org.junit.Rule
 import org.junit.Test
@@ -49,10 +46,6 @@ class ScreenShotTest {
         }
         composeRule.onRoot().captureRoboImage("detail-390x844-rtl.png")
     }
-    @Test fun safety_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SafetyScreen() } }
-        composeRule.onRoot().captureRoboImage("safety-390x844-ltr.png")
-    }
     @Test fun alternatives_390x844_ltr() {
         composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { AlternativesScreen() } }
         composeRule.onRoot().captureRoboImage("alternatives-390x844-ltr.png")
@@ -64,14 +57,6 @@ class ScreenShotTest {
     @Test fun interactions_390x844_ltr() {
         composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { InteractionsScreen() } }
         composeRule.onRoot().captureRoboImage("interactions-390x844-ltr.png")
-    }
-    @Test fun lasa_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { LasaSheet() } }
-        composeRule.onRoot().captureRoboImage("lasa-390x844-ltr.png")
-    }
-    @Test fun offers_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { OffersScreen() } }
-        composeRule.onRoot().captureRoboImage("offers-390x844-ltr.png")
     }
     @Test fun settings_390x844_ltr() {
         composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SettingsScreen() } }

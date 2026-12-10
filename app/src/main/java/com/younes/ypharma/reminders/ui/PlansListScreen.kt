@@ -36,13 +36,14 @@ fun PlansListScreen(
     val repository = remember { RemindersRepository.getInstance(context) }
     val scope = rememberCoroutineScope()
     val plans by repository.getAllPlans().collectAsState(initial = emptyList())
+    var pendingDelete by remember { mutableStateOf<MedicationPlanWithDetails?>(null) }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -55,7 +56,7 @@ fun PlansListScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .clickable { onBack() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -89,7 +90,7 @@ fun PlansListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(YpColor.Bg)
+                    
                     .padding(padding)
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
@@ -109,7 +110,7 @@ fun PlansListScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(YpColor.Bg)
+                    
                     .padding(padding)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -122,12 +123,11 @@ fun PlansListScreen(
                             scope.launch { repository.togglePlanActive(item.plan.id, active) }
                         },
                         onEdit = { onEditPlan(item.plan.id) },
-                        onDelete = {
-                            scope.launch { repository.deletePlan(item.plan.id) }
-                        },
+                        onDelete = { pendingDelete = item },
                         onDuplicate = {
                             scope.launch {
-                                val dup = item.plan.copy(id = 0L, customName = "${item.plan.customName} (نسخة)")
+                                val suffix = if (arabic) "(نسخة)" else "(Copy)"
+                                val dup = item.plan.copy(id = 0L, customName = "${item.plan.customName} $suffix")
                                 val times = item.times.map { it.timeOfDay }
                                 repository.savePlan(dup, times, item.stock?.copy(planId = 0L))
                             }
@@ -136,6 +136,35 @@ fun PlansListScreen(
                 }
             }
         }
+    }
+
+    pendingDelete?.let { delItem ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(if (arabic) "حذف الخطة الدوائية؟" else "Delete medication plan?") },
+            text = {
+                Text(
+                    if (arabic) "سيتم حذف خطة \"${delItem.plan.customName}\" وإيقاف تنبيهاتها القادمة."
+                    else "This will delete \"${delItem.plan.customName}\" and cancel its upcoming reminders."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id = delItem.plan.id
+                        pendingDelete = null
+                        scope.launch { repository.deletePlan(id) }
+                    }
+                ) {
+                    Text(stringResource(R.string.btn_delete), color = Color(0xFFDC2626))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(if (arabic) "إلغاء" else "Cancel")
+                }
+            }
+        )
     }
 }
 
@@ -159,7 +188,7 @@ fun PlanCardItem(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -168,6 +197,12 @@ fun PlanCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val formStyle = com.younes.ypharma.ui.components.FormStyles.forPlanForm(plan.form.raw)
+                Box(
+                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(formStyle.tint),
+                    contentAlignment = Alignment.Center
+                ) { com.younes.ypharma.ui.components.YpGlyph(formStyle.icon, 24.dp, formStyle.color) }
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = plan.customName,

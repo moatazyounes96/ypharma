@@ -23,7 +23,9 @@ import com.younes.ypharma.reminders.data.DoseStatus
 import com.younes.ypharma.reminders.data.RemindersRepository
 import com.younes.ypharma.reminders.export.MedicationReportPdfGenerator
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 @Composable
@@ -58,12 +60,12 @@ fun AdherenceHistoryScreen(
     val skippedDoses = dosesLast30Days.count { it.event.status == DoseStatus.SKIPPED }
     val adherencePercent = if (totalDoses > 0) (takenDoses.toDouble() / totalDoses.toDouble()) * 100.0 else 0.0
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -74,7 +76,7 @@ fun AdherenceHistoryScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -95,7 +97,7 @@ fun AdherenceHistoryScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                
                 .padding(padding)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -104,7 +106,7 @@ fun AdherenceHistoryScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -191,7 +193,7 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -244,7 +246,7 @@ fun AdherenceHistoryScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = YpColor.Surface)
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     ) {
                         Row(
                             modifier = Modifier
@@ -289,15 +291,22 @@ fun AdherenceHistoryScreen(
                 Button(
                     onClick = {
                         showExportConfirmDialog = false
-                        val pdfFile = MedicationReportPdfGenerator.generateAndSharePdf(
-                            context = context,
-                            profileName = if (arabic) "المستخدم (أنا)" else "Patient",
-                            adherenceRate = adherencePercent,
-                            activePlans = activePlans,
-                            recentDoses = dosesLast30Days
-                        )
-                        if (pdfFile != null) {
-                            MedicationReportPdfGenerator.sharePdf(context, pdfFile)
+                        // The PDF is built off the main thread: a 30-day history is enough drawing
+                        // to drop frames while the dialog closes. Sharing starts an activity, so it
+                        // stays on the scope's main dispatcher once the file exists.
+                        scope.launch {
+                            val pdfFile = withContext(Dispatchers.IO) {
+                                MedicationReportPdfGenerator.generateAndSharePdf(
+                                    context = context,
+                                    profileName = if (arabic) "المستخدم (أنا)" else "Patient",
+                                    adherenceRate = adherencePercent,
+                                    activePlans = activePlans,
+                                    recentDoses = dosesLast30Days
+                                )
+                            }
+                            if (pdfFile != null) {
+                                MedicationReportPdfGenerator.sharePdf(context, pdfFile)
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)

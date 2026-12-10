@@ -13,6 +13,9 @@ object Recents {
         private set
     var saved by mutableStateOf<List<SearchHit>>(emptyList())
         private set
+    /** 1051: the words he typed in search (device-local, newest first, max 10). */
+    var queries by mutableStateOf<List<String>>(emptyList())
+        private set
     private var store: android.content.SharedPreferences? = null
 
     fun init(context: Context) {
@@ -20,10 +23,25 @@ object Recents {
         store = d
         recents = decode(d.getString("yp_recents", null))
         saved = decode(d.getString("yp_saved", null))
+        queries = try { val a = JSONArray(d.getString("yp_queries", "[]")); (0 until a.length()).map { a.getString(it) } } catch (_: Throwable) { emptyList() }
+    }
+
+    fun pushQuery(q: String) {
+        val t = q.trim()
+        if (t.length < 2) return
+        queries = (listOf(t) + queries.filter { !it.equals(t, ignoreCase = true) }).take(10)
+        persist()
+    }
+
+    /** Clears recent products and typed searches. Saved (bookmarked) items stay. */
+    fun clearRecents() {
+        recents = emptyList(); queries = emptyList(); persist()
     }
 
     fun push(hit: SearchHit) {
-        recents = (listOf(hit) + recents.filter { it.id != hit.id }).take(10)
+        val old = recents.firstOrNull { it.id == hit.id }
+        val keep = if (hit.nameAr.isNullOrBlank()) hit.copy(nameAr = old?.nameAr) else hit
+        recents = (listOf(keep) + recents.filter { it.id != hit.id }).take(10)
         persist()
     }
 
@@ -45,6 +63,7 @@ object Recents {
         store?.edit()
             ?.putString("yp_recents", encode(recents))
             ?.putString("yp_saved", encode(saved))
+            ?.putString("yp_queries", JSONArray(queries).toString())
             ?.apply()
     }
 
@@ -53,7 +72,8 @@ object Recents {
         list.forEach { h ->
             a.put(JSONObject()
                 .put("t", h.entityType.raw).put("i", h.entityId)
-                .put("n", h.name).put("s", h.subtitle).put("v", h.status).put("na", h.nameAr ?: ""))
+                .put("n", h.name).put("s", h.subtitle).put("v", h.status).put("na", h.nameAr ?: "")
+                .put("p", h.productId ?: ""))
         }
         return a.toString()
     }
@@ -65,7 +85,8 @@ object Recents {
             (0 until a.length()).mapNotNull { i ->
                 val o = a.getJSONObject(i)
                 val t = EntityType.from(o.getString("t")) ?: return@mapNotNull null
-                SearchHit(t, o.getLong("i"), o.getString("n"), o.optString("s"), o.optString("v"), o.optString("na").ifBlank { null })
+                SearchHit(t, o.getLong("i"), o.getString("n"), o.optString("s"), o.optString("v"), o.optString("na").ifBlank { null },
+                    o.optString("p").ifBlank { null })
             }
         } catch (_: Throwable) { emptyList() }
     }

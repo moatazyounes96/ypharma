@@ -7,6 +7,7 @@ plugins {
     kotlin("plugin.serialization") version "2.0.20"
     id("com.google.devtools.ksp")
     id("io.github.takahirom.roborazzi")
+    id("com.google.gms.google-services")
 }
 
 val localProperties = Properties().apply {
@@ -47,8 +48,48 @@ fun optionalProperty(name: String): String {
 // Public by design (publishable key, read-only view). Overridable through local.properties or the environment.
 val detailsUrl: String = optionalProperty("DETAILS_URL").ifBlank { "https://yslcjecgtqsrbyvxklie.supabase.co" }
 val detailsAnonKey: String = optionalProperty("DETAILS_ANON_KEY").ifBlank { "sb_publishable_HsXyOQBdVGrXlQ_My-EpQA_UenKrUOe" }
+/**
+ * Required: the project that holds dose rules and interaction pairs.
+ *
+ * There is deliberately no fallback. A silent fallback is how the clinical reads would drift back
+ * to the catalogue project while its old clinical tables are being dropped, and the drop would then
+ * break the dose card and the interactions card with nothing in the build pointing at the cause.
+ * Missing means the build stops here and names the property.
+ */
+// New unified project (schema "api"). Anon key now; swap to the sb_publishable_ key by changing this one property.
+val ypApiUrl: String = requiredProperty("YP_API_URL")
+val ypApiKey: String = requiredProperty("YP_API_KEY")
+val ypLeafletUrl: String = optionalProperty("YP_LEAFLET_URL").ifBlank { "https://mxcuwgpyjzrdihgtveed.supabase.co" }
+val ypLeafletKey: String = requiredProperty("YP_LEAFLET_KEY")
+val ypLeafletBaseUrl: String = optionalProperty("YP_LEAFLET_BASE_URL").ifBlank { "https://ypharma.kineticegypt.com/leaflets/" }
+val clinicalUrl: String = requiredProperty("CLINICAL_URL")
+val clinicalAnonKey: String = requiredProperty("CLINICAL_ANON_KEY")
 val authUrl: String = requiredProperty("AUTH_URL")
 val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
+
+// Fixed signing identity injected by CI (Moa, msg 44162888): every CI build signs debug and
+// release with the same keystore, so a new APK updates in place instead of needing an uninstall.
+// Local builds without the env vars keep the standard debug key.
+val ciKeystoreFile: String? = System.getenv("YPHARMA_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+// versionCode must grow with every build: CI uses 1000 + run number (29 already shipped as 49,
+// so the base keeps every future code above it). Local builds stay at the floor.
+val ciRunNumber: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+// The release number is the "Android build" run number, and only that. A Screenshots run is not a
+// version: run 41 of the screenshot job used to report itself as 1.0.41 in Settings while the real
+// releases were 1.0.158 (Moa's pass, 6 Dec 2026). Any other workflow keeps a -dev marker instead.
+val ciWorkflow: String = System.getenv("GITHUB_WORKFLOW").orEmpty()
+val isReleaseWorkflow: Boolean = ciWorkflow.equals("Android build", ignoreCase = true)
+val appVersionName: String = when {
+    ciRunNumber == null -> "1.0.0-dev"
+    isReleaseWorkflow -> "1.0.$ciRunNumber"
+    else -> "1.0.$ciRunNumber-dev"
+}
+
+// Test-only overrides for the in-app update proof: the emulator run has to install a build that
+// reports an older versionCode than the published row, because that is exactly what an installed
+// older phone looks like to AppUpdater.check(). Delivery builds never set these.
+val versionCodeOverride: Int? = (project.findProperty("ypharmaVersionCode") as String?)?.toIntOrNull()
+val versionNameOverride: String? = project.findProperty("ypharmaVersionName") as String?
 
 android {
     namespace = "com.younes.ypharma"
@@ -58,11 +99,15 @@ android {
         applicationId = "com.ypharma.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 49
-        versionName = "0.1.49"
+        versionCode = versionCodeOverride ?: (1000 + (ciRunNumber ?: 49))
+        versionName = versionNameOverride ?: appVersionName
         // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
         if (!project.hasProperty("universalApk")) {
             ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        }
+        // Delivery build for a phone that is arm64: the same APK without the 32-bit SQLCipher library.
+        if (project.hasProperty("arm64Only")) {
+            ndk { abiFilters.clear(); abiFilters += listOf("arm64-v8a") }
         }
 
         buildConfigField("String", "SUPABASE_PRIMARY_URL", "\"$supabasePrimaryUrl\"")
@@ -71,10 +116,38 @@ android {
         buildConfigField("String", "SUPABASE_SECONDARY_ANON_KEY", "\"$supabaseSecondaryAnonKey\"")
         buildConfigField("String", "DETAILS_URL", "\"$detailsUrl\"")
         buildConfigField("String", "DETAILS_ANON_KEY", "\"$detailsAnonKey\"")
+        buildConfigField("String", "YP_API_URL", "\"$ypApiUrl\"")
+        buildConfigField("String", "YP_API_KEY", "\"$ypApiKey\"")
+        buildConfigField("String", "YP_LEAFLET_URL", "\"$ypLeafletUrl\"")
+        buildConfigField("String", "YP_LEAFLET_KEY", "\"$ypLeafletKey\"")
+        buildConfigField("String", "YP_LEAFLET_BASE_URL", "\"$ypLeafletBaseUrl\"")
+        buildConfigField("String", "CLINICAL_URL", "\"$clinicalUrl\"")
+        buildConfigField("String", "CLINICAL_ANON_KEY", "\"$clinicalAnonKey\"")
         buildConfigField("String", "AUTH_URL", "\"$authUrl\"")
         buildConfigField("String", "AUTH_PUBLISHABLE_KEY", "\"$authPublishableKey\"")
         buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
+    }
+    // DoseMapReplayTest replays the real views through the shipped selectRules, and a rule with a
+    // form_filter the app does not know is logged through android.util.Log. On the JVM that stub
+    // throws instead of logging, so the test died on the diagnostic rather than on the data. The
+    // standard answer is to let the stubs return their defaults in unit tests only.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+    signingConfigs {
+        create("fixed") {
+            storeFile = ciKeystoreFile?.let { file(it) }
+            storePassword = System.getenv("YPHARMA_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("YPHARMA_KEY_ALIAS")
+            keyPassword = System.getenv("YPHARMA_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        debug {
+            if (ciKeystoreFile != null) signingConfig = signingConfigs.getByName("fixed")
+        }
+        // release stays unsigned here; the CI workflow signs it with apksigner from the same keystore.
     }
     buildFeatures {
         compose = true
@@ -86,7 +159,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // Material3's TopAppBar and its siblings are still experimental. Opting in here means a new
+        // screen cannot fail the build on an annotation someone forgot to add, which is what cost the
+        // tools hub a run (compile error on TopAppBar, 2026-12-08). Per-file @OptIn stays where it is.
+        freeCompilerArgs = freeCompilerArgs + "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
+    }
 }
 
 // Room schema export: every schema version is written to app/schemas and must be committed,
@@ -98,6 +177,9 @@ ksp {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
     implementation(composeBom)
+    // Home slider images. Pinned on purpose: the admin platform owns the image URLs, so the
+    // pipeline needs disk cache, placeholders and request cancellation when a card scrolls away.
+    implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.compose.ui:ui")
@@ -105,6 +187,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.5")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.5")
     implementation("androidx.navigation:navigation-compose:2.8.1")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
@@ -121,8 +204,15 @@ dependencies {
 
     // WorkManager for background scheduled tasks
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+
+    // Firebase Cloud Messaging: private notifications pushed from the admin panel
+    implementation(platform("com.google.firebase:firebase-bom:33.5.1"))
+    implementation("com.google.firebase:firebase-messaging-ktx")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // A real org.json on the unit-test classpath: DoseMapReplayTest parses the live views with the
+    // same parser the app uses, and the mockable android.jar stub would throw instead.
+    testImplementation("org.json:json:20240303")
     testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.20.0")
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")

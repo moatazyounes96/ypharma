@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,8 @@ fun AddEditPlanScreen(
     val isEditing = editingPlanId != null && editingPlanId > 0L
 
     var customName by remember { mutableStateOf(initialDrugName ?: "") }
+    var nameSearchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var lastNameQuery by remember { mutableStateOf("") }
     var selectedIngredientIds by remember { mutableStateOf(initialIngredientIds) }
     var strengthText by remember { mutableStateOf("") }
     var selectedForm by remember { mutableStateOf(DosageForm.TABLET) }
@@ -74,6 +77,7 @@ fun AddEditPlanScreen(
     var loadedEndDate by remember { mutableStateOf<Long?>(null) }
     var loadedDurationDays by remember { mutableStateOf<Int?>(null) }
     var planLoaded by remember { mutableStateOf(!isEditing) }
+    var saving by remember { mutableStateOf(false) }
 
     // Search autocomplete (cloud catalog only — offline Db removed)
     var isSearching by remember { mutableStateOf(false) }
@@ -129,12 +133,12 @@ fun AddEditPlanScreen(
         }
     }
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         topBar = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -145,7 +149,7 @@ fun AddEditPlanScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -166,7 +170,7 @@ fun AddEditPlanScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                
                 .verticalScroll(rememberScrollState())
                 .padding(padding)
                 .padding(16.dp),
@@ -210,7 +214,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -227,18 +231,28 @@ fun AddEditPlanScreen(
                         onValueChange = { query ->
                             customName = query
                             selectedIngredientIds = null
+                            nameSearchJob?.cancel()
                             if (query.trim().length >= 2) {
-                                scope.launch {
-                                    kotlinx.coroutines.delay(250)
+                                nameSearchJob = scope.launch {
+                                    kotlinx.coroutines.delay(300)
                                     if (query != customName) return@launch
+                                    if (query.trim() == lastNameQuery) return@launch
+                                    lastNameQuery = query.trim()
+                                    // The phone's index answers first (names and active ingredients,
+                                    // offline); the server search stays as the fallback.
                                     val res = try {
-                                        com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
-                                    } catch (_: Exception) { null }
+                                        val local = com.younes.ypharma.data.CloudCatalogRepository.searchLocal(query.trim(), limit = 8)
+                                        val localRows = (local as? com.younes.ypharma.data.Resource.Success)?.data
+                                        if (!localRows.isNullOrEmpty()) local
+                                        else com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
+                                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                                    if (query != customName) return@launch
                                     val hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
                                     cloudHits = hits
                                     isSearching = hits.isNotEmpty()
                                 }
                             } else {
+                                lastNameQuery = ""
                                 cloudHits = emptyList()
                                 isSearching = false
                             }
@@ -256,7 +270,7 @@ fun AddEditPlanScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(YpColor.Surface)
+                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                 .padding(4.dp)
                         ) {
                             cloudHits.forEach { hit ->
@@ -299,7 +313,11 @@ fun AddEditPlanScreen(
                                     com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Pill, 16.dp, androidx.compose.ui.graphics.Color.Unspecified)
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Column {
-                                        Text(if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy)
+                                        Text(
+                                            (if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn) +
+                                                if (hit.nearMatch) (if (arabic) "  (قريب إملائياً)" else "  (near match)") else "",
+                                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy
+                                        )
                                         Text(
                                             if (arabic) hit.sAr?.lineSequence()?.map { it.trim() }?.firstOrNull { l -> l.any { it in '\u0600'..'\u06FF' } } ?: ""
                                             else hit.subtitle ?: hit.sEn ?: "",
@@ -364,7 +382,7 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(YpColor.Surface)
+                                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                                     .padding(10.dp)
                             ) {
                                 Column {
@@ -432,10 +450,17 @@ fun AddEditPlanScreen(
                             lineHeight = 15.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
+                        // The reason is the raw exception text, in English, and it was printed under an
+                        // Arabic warning on an Arabic screen (review H-09). The state is the message:
+                        // the check could not run, and the leaflet stays the reference. The throw itself
+                        // is deliberate (RemindersRepository documents failing loudly over returning an
+                        // empty list), so only its presentation changes.
                         Text(
-                            text = failedCheck.reason,
-                            fontSize = 10.sp,
-                            color = YpColor.TextMuted
+                            text = if (arabic) "تعذّر تشغيل الفحص الآن. النشرة الداخلية للدواء هي المرجع."
+                            else "The check could not run just now. The medicine's leaflet is the reference.",
+                            fontSize = 11.sp,
+                            color = YpColor.TextMuted,
+                            lineHeight = 15.sp
                         )
                     }
                 }
@@ -445,7 +470,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -553,7 +578,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -600,20 +625,11 @@ fun AddEditPlanScreen(
                     // Detailed schedule config based on type
                     when (scheduleType) {
                         ScheduleType.FIXED_TIMES -> {
-                            Text(if (arabic) "مواعيد الجرعات (HH:mm)" else "Dose Times (HH:mm)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                scheduledTimes.forEachIndexed { index, timeStr ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(YpColor.MintTint)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(timeStr, color = YpColor.MintDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    }
-                                }
-                            }
+                            PlanDoseTimesEditor(
+                                arabic = arabic,
+                                scheduledTimes = scheduledTimes,
+                                onTimesChanged = { scheduledTimes = it }
+                            )
                         }
                         ScheduleType.EVERY_N_HOURS -> {
                             Text(stringResource(R.string.label_interval_hours), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -628,7 +644,51 @@ fun AddEditPlanScreen(
                         ScheduleType.SPECIFIC_WEEKDAYS -> {
                             Text(if (arabic) "أيام الأسبوع النشطة" else "Active Days of Week", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(if (arabic) "السبت · الأحد · الإثنين · الثلاثاء · الأربعاء · الخميس · الجمعة" else "Mon, Tue, Wed, Thu, Fri, Sat, Sun", fontSize = 11.sp, color = YpColor.TextMuted)
+                            // Bit indices match RemindersRepository: 0=Mon .. 6=Sun.
+                            val days = remember(arabic) {
+                                if (arabic) listOf(
+                                    5 to "السبت", 6 to "الأحد", 0 to "الإثنين", 1 to "الثلاثاء",
+                                    2 to "الأربعاء", 3 to "الخميس", 4 to "الجمعة"
+                                ) else listOf(
+                                    0 to "Mon", 1 to "Tue", 2 to "Wed", 3 to "Thu", 4 to "Fri", 5 to "Sat", 6 to "Sun"
+                                )
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(days) { (bitIdx, label) ->
+                                    val bit = 1 shl bitIdx
+                                    val selected = (weekdaysMask and bit) != 0
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (selected) YpColor.Mint else YpColor.Surface)
+                                            .border(
+                                                1.dp,
+                                                if (selected) YpColor.MintDark else YpColor.BorderStrong,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                val next = if (selected) weekdaysMask and bit.inv() else weekdaysMask or bit
+                                                if (next != 0) weekdaysMask = next
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (selected) Color.White else YpColor.Navy,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            PlanDoseTimesEditor(
+                                arabic = arabic,
+                                scheduledTimes = scheduledTimes,
+                                onTimesChanged = { scheduledTimes = it }
+                            )
                         }
                         ScheduleType.AS_NEEDED -> {
                             Text(
@@ -646,7 +706,7 @@ fun AddEditPlanScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -684,58 +744,66 @@ fun AddEditPlanScreen(
 
             // 7. SAVE BUTTON
             Button(
+                enabled = !saving && (!isEditing || planLoaded),
                 onClick = {
-                    if (customName.isBlank()) return@Button
+                    if (saving || customName.isBlank()) return@Button
                     if (isEditing && !planLoaded) return@Button
+                    saving = true
                     scope.launch {
-                        val amount = doseAmount.toDoubleOrNull() ?: 1.0
-                        val interval = intervalHours.toIntOrNull() ?: 8
-                        val plan = MedicationPlan(
-                            id = editingPlanId?.takeIf { it > 0L } ?: 0L,
-                            ingredientIds = selectedIngredientIds,
-                            customName = customName.trim(),
-                            strengthText = strengthText.takeIf { it.isNotBlank() },
-                            form = selectedForm,
-                            doseAmount = amount,
-                            doseUnit = doseUnit.trim(),
-                            instructions = mealInstruction,
-                            startDate = if (isEditing) loadedStartDate else System.currentTimeMillis(),
-                            endDate = loadedEndDate,
-                            durationDays = loadedDurationDays,
-                            scheduleType = scheduleType,
-                            intervalHours = interval,
-                            weekdaysMask = weekdaysMask,
-                            notes = loadedNotes,
-                            profileId = loadedProfileId,
-                            isActive = loadedIsActive,
-                            createdAt = if (isEditing) loadedCreatedAt else System.currentTimeMillis()
-                        )
-
-                        val stock = if (enableStock) {
-                            StockTracker(
-                                planId = plan.id,
-                                remainingUnits = remainingStock.toDoubleOrNull() ?: 20.0,
-                                refillThreshold = refillThreshold.toDoubleOrNull() ?: 5.0,
-                                unitName = doseUnit.trim()
+                        try {
+                            val amount = normalizeNumericInput(doseAmount).toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+                            val interval = (normalizeNumericInput(intervalHours).toIntOrNull() ?: 8).coerceAtLeast(1)
+                            val plan = MedicationPlan(
+                                id = editingPlanId?.takeIf { it > 0L } ?: 0L,
+                                ingredientIds = selectedIngredientIds,
+                                customName = customName.trim(),
+                                strengthText = strengthText.takeIf { it.isNotBlank() },
+                                form = selectedForm,
+                                doseAmount = amount,
+                                doseUnit = doseUnit.trim(),
+                                instructions = mealInstruction,
+                                startDate = if (isEditing) loadedStartDate else System.currentTimeMillis(),
+                                endDate = loadedEndDate,
+                                durationDays = loadedDurationDays,
+                                scheduleType = scheduleType,
+                                intervalHours = interval,
+                                weekdaysMask = weekdaysMask,
+                                notes = loadedNotes,
+                                profileId = loadedProfileId,
+                                isActive = loadedIsActive,
+                                createdAt = if (isEditing) loadedCreatedAt else System.currentTimeMillis()
                             )
-                        } else null
 
-                        val planId = repository.savePlan(plan, scheduledTimes, stock)
-
-                        // Schedule the alarms for the (re)generated window
-                        val now = System.currentTimeMillis()
-                        val twoDaysAhead = now + (48 * 3600000L)
-                        val db = RemindersDatabase.getInstance(context)
-                        val upcoming = db.doseEventDao().getEventsBetweenDirect(now, twoDaysAhead)
-                        for (item in upcoming) {
-                            if (item.event.planId == planId && item.event.effectiveAt() > now) {
-                                com.younes.ypharma.reminders.alarm.AlarmScheduler.scheduleDoseAlarm(
-                                    context, item.event.id, item.event.effectiveAt()
+                            val stock = if (enableStock) {
+                                StockTracker(
+                                    planId = plan.id,
+                                    remainingUnits = normalizeNumericInput(remainingStock).toDoubleOrNull()?.coerceAtLeast(0.0) ?: 20.0,
+                                    refillThreshold = normalizeNumericInput(refillThreshold).toDoubleOrNull()?.coerceAtLeast(0.0) ?: 5.0,
+                                    unitName = doseUnit.trim()
                                 )
-                            }
-                        }
+                            } else null
 
-                        onPlanSaved()
+                            val planId = repository.savePlan(plan, scheduledTimes, stock)
+
+                            // Schedule the alarms for the (re)generated window
+                            val now = System.currentTimeMillis()
+                            val twoDaysAhead = now + (48 * 3600000L)
+                            val db = RemindersDatabase.getInstance(context)
+                            val upcoming = withContext(Dispatchers.IO) {
+                                db.doseEventDao().getEventsBetweenDirect(now, twoDaysAhead)
+                            }
+                            for (item in upcoming) {
+                                if (item.event.planId == planId && item.event.effectiveAt() > now) {
+                                    com.younes.ypharma.reminders.alarm.AlarmScheduler.scheduleDoseAlarm(
+                                        context, item.event.id, item.event.effectiveAt()
+                                    )
+                                }
+                            }
+
+                            onPlanSaved()
+                        } finally {
+                            saving = false
+                        }
                     }
                 },
                 modifier = Modifier
@@ -754,3 +822,102 @@ fun AddEditPlanScreen(
         }
     }
 }
+
+@Composable
+private fun PlanDoseTimesEditor(
+    arabic: Boolean,
+    scheduledTimes: List<String>,
+    onTimesChanged: (List<String>) -> Unit
+) {
+    val context = LocalContext.current
+    Text(
+        text = if (arabic) "مواعيد الجرعات (اضغط للتعديل)" else "Dose Times (tap to edit)",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(scheduledTimes) { index, timeStr ->
+            val parts = timeStr.split(':')
+            val initH = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 8
+            val initM = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(YpColor.MintTint)
+                    .clickable {
+                        showTimePicker(context, initH, initM) { picked ->
+                            onTimesChanged(
+                                scheduledTimes
+                                    .mapIndexed { i, old -> if (i == index) picked else old }
+                                    .distinct()
+                                    .sorted()
+                            )
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(timeStr, color = YpColor.MintDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                if (scheduledTimes.size > 1) {
+                    Text(
+                        text = "×",
+                        color = YpColor.MintDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        modifier = Modifier
+                            .clickable {
+                                onTimesChanged(scheduledTimes.filterIndexed { i, _ -> i != index })
+                            }
+                            .padding(horizontal = 4.dp)
+                    )
+                }
+            }
+        }
+        if (scheduledTimes.size < 8) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, YpColor.MintDark, RoundedCornerShape(8.dp))
+                        .clickable {
+                            showTimePicker(context, 12, 0) { picked ->
+                                if (picked !in scheduledTimes) {
+                                    onTimesChanged((scheduledTimes + picked).sorted())
+                                }
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (arabic) "+ وقت" else "+ Add",
+                        color = YpColor.MintDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun showTimePicker(
+    context: android.content.Context,
+    initHour: Int,
+    initMinute: Int,
+    onPicked: (String) -> Unit
+) {
+    android.app.TimePickerDialog(
+        context,
+        { _, h, m -> onPicked(String.format(java.util.Locale.US, "%02d:%02d", h, m)) },
+        initHour,
+        initMinute,
+        true
+    ).show()
+}
+
+private fun normalizeNumericInput(raw: String): String = com.younes.ypharma.Digits.ascii(raw)

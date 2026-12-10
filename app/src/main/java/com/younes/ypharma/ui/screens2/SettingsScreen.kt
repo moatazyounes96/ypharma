@@ -3,6 +3,8 @@ package com.younes.ypharma.ui.screens2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -10,9 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +29,12 @@ import com.younes.ypharma.data.UserTier
 import com.younes.ypharma.data.UserTierManager
 import com.younes.ypharma.ui.components.YpBottomNav
 import com.younes.ypharma.ui.theme.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 enum class AppStyle(val labelEn: String, val labelAr: String) {
     STANDARD("Standard", "الأساسي"),
@@ -37,9 +48,10 @@ enum class ThemeMode(val labelEn: String, val labelAr: String) {
 }
 
 enum class BgStyle(val labelEn: String, val labelAr: String) {
-    DIFFUSION("Diffusion", "تدرج ضبابي"),
-    ORBITS("Orbits", "مدارات"),
-    PLAIN("Plain", "بسيط")
+    MESH("Mesh", "ألوان ناعمة"),
+    SILK("Silk", "خطوط انسيابية"),
+    PLAIN("Plain", "بسيط"),
+    DOTS("Dots", "نقاط")
 }
 
 enum class ButtonShape(val labelEn: String, val labelAr: String) {
@@ -53,28 +65,52 @@ fun SettingsScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onOpenEditAccount: () -> Unit = {},
     onOpenCommunity: () -> Unit = {},
+    onOpenVerification: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
+    onOpenUpdates: () -> Unit = {},
+    onOpenPolicy: (String) -> Unit = {},
+    onOpenBlocked: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     onSelectTab: (String) -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var catalogCount by remember { mutableStateOf<Long?>(null) }
+    var verTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.data.AuthStore.refreshSession()) verTick++
+    }
+    LaunchedEffect(Unit) {
+        val n = com.younes.ypharma.data.CloudCatalogRepository.fetchCategoryCount("drugs")
+        if (n > 0L) catalogCount = n
+    }
 
-    // Theme & Appearance states
-    var appStyle by remember { mutableStateOf(if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD) }
-    var themeMode by remember { mutableStateOf(when (com.younes.ypharma.ui.theme.AppThemeState.mode) { com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK; com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO; else -> ThemeMode.LIGHT }) }
-    var bgStyle by remember { mutableStateOf(BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle]) }
-    var buttonShape by remember { mutableStateOf(ButtonShape.values()[com.younes.ypharma.ui.theme.AppThemeState.buttonShape]) }
-    var selectedAccentColor by remember { mutableStateOf(com.younes.ypharma.ui.theme.AppThemeState.accentIndex) } // 0: Mint, 1: Cyan, 2: Blue, 3: Purple, 4: Pink, 5: Gold
-    val accentColors = listOf(
-        Color(0xFF0E9F66), // Mint
-        Color(0xFF0EA5E9), // Cyan
-        Color(0xFF3B82F6), // Blue
-        Color(0xFF8B5CF6), // Purple
-        Color(0xFFEC4899), // Pink
-        Color(0xFFF59E0B)  // Gold
-    )
-
-    // Language & Numerals
-    var arabicNumerals by remember { mutableStateOf(AppSettings.arabicIndicNumerals) }
+    // Appearance state is read from AppThemeState and written back to it, and nowhere else. It used to be
+    // mirrored in local state, which meant a row could show one style while the screen drew another.
+    val appStyle = if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD
+    val themeMode = when (com.younes.ypharma.ui.theme.AppThemeState.mode) {
+        com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK
+        com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO
+        else -> ThemeMode.LIGHT
+    }
+    val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
+    val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
+    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
+    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
+    val setStyle: (AppStyle) -> Unit = { style ->
+        com.younes.ypharma.ui.theme.AppThemeState.style =
+            if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
+            else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
+    }
+    val setMode: (ThemeMode) -> Unit = { mode ->
+        com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
+            ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
+            ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
+            else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
+        }
+    }
 
     // Verification & notifications
     var showUnverified by remember { mutableStateOf(false) }
@@ -103,9 +139,10 @@ fun SettingsScreen(
         notifLifecycle.lifecycle.addObserver(obs)
         onDispose { notifLifecycle.lifecycle.removeObserver(obs) }
     }
-    var onlineStatus by remember { mutableStateOf(true) }
+    // Persisted, and read by the presence heartbeat: this switch used to change nothing.
+    val onlineStatus = com.younes.ypharma.AppSettings.onlineStatus
 
-    Scaffold(
+    Scaffold(containerColor = Color.Transparent, 
         bottomBar = {
             YpBottomNav(
                 activeId = "more",
@@ -117,14 +154,14 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(YpColor.Bg)
+                
                 .padding(padding)
         ) {
             // TOP BAR
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(YpColor.Surface)
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -134,9 +171,12 @@ fun SettingsScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
+                            // 48dp of tap area around the same 36dp circle.
+                            .minimumInteractiveComponentSize()
                             .clip(CircleShape)
-                            .background(YpColor.Surface)
-                            .clickable { onBack() },
+                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                            .clickable { onBack() }
+                            .semantics { contentDescription = if (arabic) "رجوع" else "Back" },
                         contentAlignment = Alignment.Center
                     ) {
                         com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
@@ -156,7 +196,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // (settings search box removed: it did not filter anything)
@@ -165,368 +205,241 @@ fun SettingsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onOpenProfile() },
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(YpColor.Mint, YpColor.Navy)
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text((com.younes.ypharma.data.AuthStore.signedInId?.firstOrNull()?.uppercase() ?: "G"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                            }
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            com.younes.ypharma.ui.components.MyAvatar(52.dp)
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = com.younes.ypharma.data.AuthStore.signedInId?.substringBefore("@") ?: (if (arabic) "ضيف" else "Guest"),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp,
-                                        color = YpColor.Navy
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    if (com.younes.ypharma.data.AuthStore.isVerified()) Box(
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(CircleShape)
-                                            .background(YpColor.Mint),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 14.dp, Color.White)
-                                    }
-                                }
+                                val nm = com.younes.ypharma.data.AuthStore.displayName(arabic)
+                                val shown = if (nm.isNullOrBlank()) (com.younes.ypharma.data.AuthStore.signedInId?.substringBefore("@") ?: (if (arabic) "ضيف" else "Guest")) else nm
+                                Text(
+                                    text = com.younes.ypharma.ui.components.UserIdentity.name(shown, arabic, withTitle = com.younes.ypharma.data.AuthStore.signedInId != null && com.younes.ypharma.data.AuthStore.requestedRole() in listOf("pharmacist", "doctor", "dentist")),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = YpColor.Navy
+                                )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = if (com.younes.ypharma.data.AuthStore.signedInId == null) (if (arabic) "غير مسجّل · الفئة المجانية" else "Not signed in · Free Tier")
-                                    else (if (arabic) "الفئة المجانية" else "Free Tier"),
+                                    text = com.younes.ypharma.data.AuthStore.signedInId ?: (if (arabic) "غير مسجّل" else "Not signed in"),
                                     color = YpColor.TextMuted,
                                     fontSize = 12.sp
                                 )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                val verified = verTick >= 0 && com.younes.ypharma.data.AuthStore.isVerified()
+                                val vRole = com.younes.ypharma.data.AuthStore.requestedRole()
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (verified) com.younes.ypharma.ui.components.VerifiedBadge(16.dp)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (verified) (if (arabic) (if (vRole == "doctor") "طبيب موثق" else if (vRole == "dentist") "طبيب أسنان موثق" else if (vRole == "pharmacist") "صيدلي موثق" else "حساب موثق") else (if (vRole == "doctor") "Verified doctor" else if (vRole == "dentist") "Verified dentist" else if (vRole == "pharmacist") "Verified pharmacist" else "Verified account")) else (if (arabic) "غير موثق" else "Not verified"),
+                                        color = if (verified) YpColor.MintDark else YpColor.TextMuted,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (arabic) "فتح إعدادات الحساب" else "Open account settings",
-                                color = YpColor.MintDark,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
-                            )
-                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
                         }
                     }
                 }
 
-                // 3. APPEARANCE & 4 THEMES SECTION
+                // 2b. PUBLIC PROFILE: every field another member sees is edited from here
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenEditAccount() },
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
-                            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
-                            color = YpColor.TextMuted
+                    Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (arabic) "الملف العام" else "Public profile",
+                                fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (arabic) "اسم المستخدم، المكان، النبذة، والتخصصات" else "Handle, location, bio and specialties",
+                                color = YpColor.TextMuted, fontSize = 12.sp
+                            )
+                        }
+                        com.younes.ypharma.ui.components.YpGlyph(
+                            if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight,
+                            18.dp, YpColor.TextMuted
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
 
-                        // LIVE MINI-PREVIEW CARD
-                        val currentAccent = accentColors[selectedAccentColor]
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (themeMode == ThemeMode.DARK) Color(0xFF0F172A)
-                                    else if (appStyle == AppStyle.GLASS) Color(0xFFE2F3ED)
-                                    else Color(0xFFF8FAFC)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (themeMode == ThemeMode.DARK) Color(0xFF1E293B)
-                                    else Color(0xFFE2E8F0),
-                                    RoundedCornerShape(14.dp)
-                                )
-                                .padding(14.dp)
-                        ) {
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(currentAccent)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                // 3. APPEARANCE & 4 THEMES SECTION
+                // Two renderings of the same four settings. The basic style keeps the segmented rows it
+                // shipped with, untouched. The glass style shows one panel of rows: each row states the
+                // value that is set and opens its own options, because a row that shows a value with no
+                // visible way to change it is a label, not a control. The accent is the exception and is
+                // always open - it is a colour, and a colour is picked by looking at it.
+                if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isGlass) {
+                    GlassAppearanceSection(
+                        arabic = arabic,
+                        appStyle = appStyle,
+                        onStyle = setStyle,
+                        themeMode = themeMode,
+                        onMode = setMode,
+                        bgStyle = bgStyle,
+                        onBg = { bg -> com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) },
+                        accentIndex = selectedAccentColor,
+                        onAccent = { index -> com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                        accentColors = accentColors
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
+                                style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                                color = YpColor.TextMuted
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // STYLE TOGGLE: Standard vs Glass
+                            Text(
+                                text = if (arabic) "النمط البصري" else "Style",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val darkNow = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
+                                AppStyle.values().forEach { style ->
+                                    val active = appStyle == style
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { setStyle(style) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            text = if (arabic) "دليل الأدوية ٢٥,٠٧٠" else "Medicine catalog 25,070",
-                                            fontSize = 11.sp,
+                                            text = if (arabic) style.labelAr else style.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (themeMode == ThemeMode.DARK) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                            fontSize = 17.sp
                                         )
                                     }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // MODE: Auto / Light / Dark
+                            Text(
+                                text = if (arabic) "الوضع" else "Theme Mode",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ThemeMode.values().forEach { mode ->
+                                    val active = themeMode == mode
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(currentAccent.copy(alpha = 0.15f))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { setMode(mode) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = if (appStyle == AppStyle.GLASS) "GLASS" else "STANDARD",
-                                            color = currentAccent,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
+                                            text = if (arabic) mode.labelAr else mode.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "PANADOL ADVANCE 500 MG",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = if (themeMode == ThemeMode.DARK) Color.White else YpColor.Navy
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = if (arabic) "باراسيتامول · ٢٤ قرص فموي" else "Paracetamol · 24 Oral Tablets",
-                                    fontSize = 11.sp,
-                                    color = if (themeMode == ThemeMode.DARK) Color(0xFF94A3B8) else YpColor.TextMuted
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = if (themeMode == ThemeMode.DARK) Color(0xFFF2C94C) else currentAccent
-                                    )
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // BACKGROUND STYLE: Diffusion / Orbits / Plain
+                            Text(
+                                text = if (arabic) "نمط الخلفية" else "Background Style",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).forEach { bg ->
+                                    val active = bgStyle == bg
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(currentAccent)
-                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = if (arabic) "عرض البدائل" else "View Specs",
-                                            color = Color.White,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            text = if (arabic) bg.labelAr else bg.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 12.sp
                                         )
                                     }
                                 }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                        // STYLE TOGGLE: Standard vs Glass
-                        Text(
-                            text = if (arabic) "النمط البصري (Style)" else "Style",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val darkNow = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
-                            AppStyle.values().forEach { style ->
-                                val active = appStyle == style
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) (if (darkNow) YpColor.Mint else YpColor.NavyFill) else YpColor.Surface)
-                                        .clickable {
-                                            appStyle = style
-                                            com.younes.ypharma.ui.theme.AppThemeState.style =
-                                                if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
-                                                else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
+                            // ACCENT COLOR PICKER
+                            Text(
+                                text = if (arabic) "اللون المميز" else "Accent Color",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                accentColors.forEachIndexed { index, color ->
+                                    val isSelected = selectedAccentColor == index
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(color)
+                                            .border(
+                                                if (isSelected) 3.dp else 0.dp,
+                                                if (isSelected) YpColor.Navy else Color.Transparent,
+                                                CircleShape
+                                            )
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 18.dp, Color.White)
                                         }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) style.labelAr else style.labelEn,
-                                        color = if (active) (if (darkNow) YpColor.Navy else Color.White) else YpColor.Navy,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // MODE: Auto / Light / Dark
-                        Text(
-                            text = if (arabic) "الوضع (Mode)" else "Theme Mode",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemeMode.values().forEach { mode ->
-                                val active = themeMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.Mint else YpColor.Surface)
-                                        .clickable {
-                                            themeMode = mode
-                                            com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
-                                                ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
-                                                ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
-                                                else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
-                                            }
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) mode.labelAr else mode.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // BACKGROUND STYLE: Diffusion / Orbits / Plain
-                        Text(
-                            text = if (arabic) "نمط الخلفية (Background Style)" else "Background Style",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            BgStyle.values().forEach { bg ->
-                                val active = bgStyle == bg
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.NavyFill else YpColor.Surface)
-                                        .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) bg.labelAr else bg.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // BUTTON SHAPE: Pill / Rounded / Soft square
-                        Text(
-                            text = if (arabic) "شكل الأزرار (Button Shape)" else "Button Shape",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ButtonShape.values().forEach { shape ->
-                                val active = buttonShape == shape
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.Mint else YpColor.Surface)
-                                        .clickable { buttonShape = shape; com.younes.ypharma.ui.theme.AppThemeState.setShape(shape.ordinal) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) shape.labelAr else shape.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // ACCENT COLOR PICKER
-                        Text(
-                            text = if (arabic) "اللون المميز (Accent Color)" else "Accent Color",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            accentColors.forEachIndexed { index, color ->
-                                val isSelected = selectedAccentColor == index
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(color)
-                                        .border(
-                                            if (isSelected) 3.dp else 0.dp,
-                                            if (isSelected) YpColor.Navy else Color.Transparent,
-                                            CircleShape
-                                        )
-                                        .clickable { selectedAccentColor = index; com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isSelected) {
-                                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 18.dp, Color.White)
                                     }
                                 }
                             }
@@ -538,7 +451,7 @@ fun SettingsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -574,7 +487,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل (Scraping Guard) مع حد استعلام يومي."
+                            text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل مع حد استعلام يومي."
                             else "Database protected with rate limits and daily query tiers to prevent scraping.",
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
@@ -586,7 +499,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(YpColor.Mint)
+                                .background(YpColor.MintSurface)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -597,25 +510,103 @@ fun SettingsScreen(
                                 fontSize = 14.sp
                             )
                         }
+                        val planUntil = com.younes.ypharma.data.TierServer.fmtPlanDate(UserTierManager.planExpiresIso, arabic)
+                        if (planUntil.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (arabic) "تنتهي باقتك في $planUntil" else "Your plan expires on $planUntil",
+                                fontSize = 12.sp,
+                                color = YpColor.TextMuted
+                            )
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (arabic) "تغيير الباقة يتم من لوحة الإدارة فقط." else "Plan changes are managed by the admin only.",
+                            text = if (arabic) "تقدر تغيّر الباقة من لوحة الإدارة أو بكود دعوة." else "Your plan can change from the admin dashboard or with an invite code.",
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
                         )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        // Invite code redemption (server-side plan on the account; codes come from the admin panel).
+                        var inviteCode by remember { mutableStateOf("") }
+                        var redeemMsg by remember { mutableStateOf<String?>(null) }
+                        var redeemOk by remember { mutableStateOf(false) }
+                        var redeemBusy by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { com.younes.ypharma.data.TierServer.refresh() }
+                        Text(
+                            text = if (arabic) "عندك كود دعوة؟" else "Have an invite code?",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = YpColor.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = inviteCode,
+                                onValueChange = { inviteCode = it.uppercase(); redeemMsg = null },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                enabled = !redeemBusy,
+                                placeholder = { Text("PRO-XXXX-XXXX", fontSize = 12.sp, color = YpColor.TextMuted) },
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    redeemBusy = true; redeemMsg = null
+                                    com.younes.ypharma.data.TierServer.redeem(inviteCode.trim()) { res ->
+                                        redeemBusy = false
+                                        if (res.ok) {
+                                            redeemOk = true
+                                            inviteCode = ""
+                                            val t = res.tier
+                                            val name = if (t == null) "" else (if (arabic) t.nameAr else t.nameEn)
+                                            val limit = t?.dailyLimit ?: 0
+                                            val until = com.younes.ypharma.data.TierServer.fmtPlanDate(res.expiresAtIso, arabic)
+                                            redeemMsg = if (arabic)
+                                                "تم تفعيل الباقة: " + name + (if (limit > 0) " · " + limit + " بحث يوميا" else "") + (if (until.isNotEmpty()) " حتى " + until else "")
+                                            else
+                                                "Plan activated: " + name + (if (limit > 0) " · " + limit + " searches daily" else "") + (if (until.isNotEmpty()) " until " + until else "")
+                                        } else {
+                                            redeemOk = false
+                                            redeemMsg = when (res.error) {
+                                                "EXPIRED" -> if (arabic) "الكود منتهي أو وصل لآخر عدد استخدامات." else "This code expired or reached its use limit."
+                                                "LOWER_PLAN" -> if (arabic) "باقتك الحالية أعلى من باقة هذا الكود." else "Your current plan is higher than this code's plan."
+                                                "RATE_LIMIT" -> if (arabic) "محاولات كثيرة. حاول تاني بعد شوية." else "Too many attempts. Try again later."
+                                                "NETWORK" -> if (arabic) "مفيش اتصال بالإنترنت. حاول تاني." else "No connection. Try again."
+                                                else -> if (arabic) "الكود غير صحيح. تأكد من الكتابة وحاول تاني." else "Wrong code. Check it and try again."
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = !redeemBusy && inviteCode.trim().length >= 4
+                            ) {
+                                Text(if (redeemBusy) "..." else (if (arabic) "تفعيل" else "Redeem"), fontSize = 13.sp)
+                            }
+                        }
+                        redeemMsg?.let { msg ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = msg,
+                                fontSize = 12.sp,
+                                color = if (redeemOk) YpColor.MintDark else Color(0xFFB3261E)
+                            )
+                        }
                     }
                 }
 
-                // 5. LANGUAGE & NUMERALS
+                // 5. LANGUAGE
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = if (arabic) "اللغة والأرقام" else "LANGUAGE & LOCALIZATION",
+                            text = if (arabic) "اللغة" else "LANGUAGE & LOCALIZATION",
                             style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
                             color = YpColor.TextMuted
                         )
@@ -625,15 +616,14 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
-                                AppLanguage.ENGLISH to "EN",
-                                AppLanguage.ARABIC to "ع"
+                                AppLanguage.ENGLISH to "English",
+                                AppLanguage.ARABIC to "عربي"
                             ).forEach { (lang, label) ->
                                 val active = AppSettings.language == lang
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) YpColor.NavyFill else YpColor.Surface)
+                                        .ypChoice(active)
                                         .clickable { AppSettings.updateLanguage(lang) }
                                         .padding(vertical = 10.dp),
                                     contentAlignment = Alignment.Center
@@ -648,39 +638,6 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Switch: Arabic-Indic numerals (١٢٣)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = if (arabic) "الأرقام العربية المشرقية (١٢٣)" else "Arabic-Indic numerals (١٢٣)",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = YpColor.Navy
-                                )
-                                Text(
-                                    text = if (arabic) "عرض الأسعار والتواريخ بصيغة ١٢٣" else "Render prices and quantities with ١٢٣",
-                                    fontSize = 11.sp,
-                                    color = YpColor.TextMuted
-                                )
-                            }
-                            Switch(
-                                checked = arabicNumerals,
-                                onCheckedChange = {
-                                    arabicNumerals = it
-                                    AppSettings.updateArabicIndic(it)
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
-                            )
-                        }
                     }
                 }
 
@@ -688,7 +645,7 @@ fun SettingsScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -746,66 +703,11 @@ fun SettingsScreen(
                     }
                 }
 
-                // 7. VERIFICATION STATUS HIERARCHY
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = if (arabic) "مستوى توثيق البيانات السريرية" else "VERIFICATION STATUS",
-                            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
-                            color = YpColor.TextMuted
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        listOf(
-                            (if (arabic) "بدون مصدر مرجعي" else "No source") to (if (arabic) "مخفي (Hidden)" else "Hidden"),
-                            (if (arabic) "مستخرج آلياً" else "Machine-extracted") to (if (arabic) "يظهر مع تحذير" else "Shown with warning"),
-                            (if (arabic) "مُراجع سريرياً" else "Reviewed") to (if (arabic) "يظهر (Shown)" else "Shown"),
-                            (if (arabic) "موثق بواسطة صيدلي" else "Verified by pharmacist") to (if (arabic) "يظهر بختم الثقة" else "Shown with verified badge")
-                        ).forEach { (status, rule) ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(status, fontSize = 12.sp, color = YpColor.Navy, fontWeight = FontWeight.Medium)
-                                Text(rule, fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (arabic) "إظهار المحتوى غير الموثق" else "Show unverified content",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = YpColor.Navy
-                            )
-                            Switch(
-                                checked = showUnverified,
-                                onCheckedChange = { showUnverified = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
-                            )
-                        }
-                    }
-                }
-
                 // 9. COMMUNITY SETTINGS
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -821,98 +723,131 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (arabic) "حالة التواجد (Online status)" else "Online status",
+                                text = if (arabic) "حالة التواجد" else "Online status",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = YpColor.Navy
                             )
                             Switch(
                                 checked = onlineStatus,
-                                onCheckedChange = { onlineStatus = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = YpColor.Mint
-                                )
+                                onCheckedChange = { com.younes.ypharma.AppSettings.updateOnlineStatus(it) },
+                                colors = ypSwitchColors()
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = { onOpenCommunity() },
                             modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
                             shape = com.younes.ypharma.ui.theme.YpShape.button
                         ) {
                             Text(
-                                text = if (arabic) "فتح talk >" else "Open talk >",
+                                text = if (arabic) "فتح talk ‹" else "Open talk ›",
                                 color = YpColor.Navy,
                                 fontSize = 13.sp
                             )
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (!(verTick >= 0 && com.younes.ypharma.data.AuthStore.isVerified())) {
+                        OutlinedButton(
+                            onClick = { onOpenVerification() },
+                            modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "توثيق الحساب ‹" else "Verify your account ›", color = YpColor.Navy, fontSize = 13.sp)
+                        }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onOpenBlocked() },
+                            modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "المستخدمون المحظورون ‹" else "Blocked users ›", color = YpColor.Navy, fontSize = 13.sp)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onOpenNotifications() },
+                            modifier = Modifier.fillMaxWidth(),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Navy),
+                            shape = com.younes.ypharma.ui.theme.YpShape.button
+                        ) {
+                            Text(text = if (arabic) "الإشعارات ‹" else "Notifications ›", color = YpColor.Navy, fontSize = 13.sp)
+                        }
                     }
                 }
 
-                // 10. SUPPORT THE DEVELOPER (INSTAPAY / VODAFONE CASH / ETISALAT CASH)
+                // 10. SUPPORT
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onOpenSupport() },
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.Surface),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = if (arabic) "ادعم المطور واستمرارية المشروع" else "SUPPORT THE DEVELOPER",
+                            text = if (arabic) "دعم التطبيق" else "SUPPORT THE APP",
                             style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
                             color = YpColor.TextMuted
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (arabic) "تطبيق ypharma مجاني للصيادلة في مصر. دعمك يساهم في تغطية تكاليف الخوادم وقواعد البيانات السحابية."
-                            else "ypharma is built for Egyptian healthcare professionals. Your support helps maintain the dual cloud shards.",
+                            text = if (arabic) "تعرّف على التطبيق وكيف يساهم دعمك في بناء البنية التحتية."
+                            else "Learn about the app and how your support helps build the infrastructure.",
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        // PAYMENT CHIPS
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(
-                                "InstaPay" to Color(0xFF6B21A8),
-                                "Vodafone Cash" to Color(0xFFE60000),
-                                "Etisalat Cash" to Color(0xFF007A33)
-                            ).forEach { (name, color) ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(color.copy(alpha = 0.1f))
-                                        .border(1.dp, color.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = name,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = color
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(
-                            onClick = { /* Open support link */ },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = com.younes.ypharma.ui.theme.YpShape.button,
-                            colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (arabic) "فتح صفحة الدعم والمساهمة >" else "Open support page >",
+                                text = if (arabic) "فتح صفحة الدعم" else "Open support page",
+                                color = YpColor.MintDark,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             )
+                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
                         }
                     }
                 }
+
+                // 11. POLICIES: community standards, privacy, disclaimer
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = if (arabic) "المعايير والخصوصية" else "STANDARDS & PRIVACY",
+                            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                            color = YpColor.TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        listOf(
+                            "community" to (if (arabic) "معايير المجتمع" else "Community standards"),
+                            "privacy" to (if (arabic) "سياسة الخصوصية" else "Privacy policy"),
+                            "disclaimer" to (if (arabic) "إخلاء المسؤولية" else "Disclaimer")
+                        ).forEach { (key, label) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenPolicy(key) }.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(label, fontSize = 13.sp, color = YpColor.Navy, fontWeight = FontWeight.Medium)
+                                com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 16.dp, YpColor.TextMuted)
+                            }
+                        }
+                    }
+                }
+
+                UpdateSection(arabic, onOpenUpdates)
 
                 Text(
                     text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
@@ -921,7 +856,280 @@ fun SettingsScreen(
                     color = YpColor.TextMuted,
                     modifier = Modifier.padding(top = 16.dp)
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                // Last option: sign out (Moa, msg 43692632)
+                if (com.younes.ypharma.data.AuthStore.signedInId != null) {
+                    OutlinedButton(
+                        onClick = {
+                            com.younes.ypharma.data.AuthStore.signOut()
+                            onSignOut()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = com.younes.ypharma.ui.theme.YpShape.button
+                    ) {
+                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = Color(0xFFDC2626), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// The glass Appearance panel
+// ---------------------------------------------------------------------------------------------
+
+/** Which row is open. An enum, not three magic strings, so a typo is a compile error. */
+private enum class GlassOpenRow { Style, Mode, Background }
+
+/** The background styles in the order the panel lists them. */
+private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
+
+/** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
+private val glassAccentNamesAr = listOf("نعناعي", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
+private val glassAccentNamesEn = listOf("Mint", "Cyan", "Blue", "Purple", "Pink", "Gold")
+
+/**
+ * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside a
+ * card. The sheet itself comes from YpCard, so the material is defined once.
+ */
+@Composable
+internal fun GlassAppearanceSection(
+    arabic: Boolean,
+    appStyle: AppStyle,
+    onStyle: (AppStyle) -> Unit,
+    themeMode: ThemeMode,
+    onMode: (ThemeMode) -> Unit,
+    bgStyle: BgStyle,
+    onBg: (BgStyle) -> Unit,
+    accentIndex: Int,
+    onAccent: (Int) -> Unit,
+    accentColors: List<Color>
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val rule = theme.textMain.copy(alpha = 0.10f)
+    // One row open at a time, and it survives rotation and a language change.
+    var openRow by rememberSaveable { mutableStateOf<GlassOpenRow?>(null) }
+
+    com.younes.ypharma.ui.components.YpCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
+            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+            color = theme.textMuted
+        )
+        Spacer(Modifier.height(2.dp))
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "النمط البصري" else "Style",
+            value = if (arabic) appStyle.labelAr else appStyle.labelEn,
+            open = openRow == GlassOpenRow.Style,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Style) null else GlassOpenRow.Style },
+            rule = rule
+        ) {
+            GlassOptions(
+                labels = AppStyle.values().map { if (arabic) it.labelAr else it.labelEn },
+                selected = AppStyle.values().indexOf(appStyle),
+                columns = 2,
+                onPick = { onStyle(AppStyle.values()[it]) }
+            )
+        }
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "الوضع" else "Theme mode",
+            value = if (arabic) themeMode.labelAr else themeMode.labelEn,
+            open = openRow == GlassOpenRow.Mode,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Mode) null else GlassOpenRow.Mode },
+            rule = rule
+        ) {
+            GlassOptions(
+                labels = ThemeMode.values().map { if (arabic) it.labelAr else it.labelEn },
+                selected = ThemeMode.values().indexOf(themeMode),
+                columns = 3,
+                onPick = { onMode(ThemeMode.values()[it]) }
+            )
+        }
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "نمط الخلفية" else "Background style",
+            value = if (arabic) bgStyle.labelAr else bgStyle.labelEn,
+            open = openRow == GlassOpenRow.Background,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Background) null else GlassOpenRow.Background },
+            rule = rule
+        ) {
+            // Two columns, not the four-up row this replaced: four Arabic labels in equal quarters is
+            // where the clipping on a 320dp phone came from.
+            GlassOptions(
+                labels = glassBgOrder.map { if (arabic) it.labelAr else it.labelEn },
+                selected = glassBgOrder.indexOf(bgStyle),
+                columns = 2,
+                onPick = { onBg(glassBgOrder[it]) }
+            )
+        }
+
+        // The accent is always open: it is a colour, and a colour is picked by looking at it. Two rows of
+        // three, so each dot keeps a 44dp target on a 320dp phone and the selected one has room for its
+        // ring without the row changing height.
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text(
+                text = if (arabic) "اللون المميز" else "Accent color",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = theme.textMain
+            )
+            Spacer(Modifier.height(6.dp))
+            accentColors.chunked(3).forEachIndexed { rowIndex, row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    row.forEachIndexed { colIndex, color ->
+                        val index = rowIndex * 3 + colIndex
+                        val selected = index == accentIndex
+                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                        else glassAccentNamesEn.getOrElse(index) { "" }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .semantics { contentDescription = name }
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onAccent(index) }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // The ring sits inside the dot's own 38dp with a 3dp gap (2dp ring + 5dp
+                            // padding), so selecting a colour neither shrinks the dot nor moves the row.
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
+                                    .padding(if (selected) 5.dp else 0.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.size(44.dp)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One row of the glass panel: what it is on one side, what it is set to on the other, and a chevron that
+ * turns over when the row is open. The rule under the row is the panel's only separator. The row
+ * announces whether it is open, because a chevron says nothing to a screen reader.
+ */
+@Composable
+private fun GlassValueRow(
+    arabic: Boolean,
+    label: String,
+    value: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    rule: Color,
+    options: @Composable () -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    stateDescription = when {
+                        open && arabic -> "مفتوح"
+                        open -> "Expanded"
+                        arabic -> "مغلق"
+                        else -> "Collapsed"
+                    }
+                }
+                .clickable(onClick = onToggle)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = theme.textMain)
+            Spacer(Modifier.weight(1f))
+            Text(value, fontSize = 13.sp, color = theme.textMuted)
+            Spacer(Modifier.width(6.dp))
+            com.younes.ypharma.ui.components.YpGlyph(
+                com.younes.ypharma.ui.components.YpIcons.ChevronDown,
+                16.dp,
+                theme.textMuted,
+                Modifier.rotate(if (open) 180f else 0f)
+            )
+        }
+        if (open) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) { options() }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+    }
+}
+
+/**
+ * The options a row opens, in fixed equal columns. A short last row keeps its empty cells instead of
+ * stretching one chip, so a four-option list does not read as a two-option list with a wide one.
+ *
+ * Selected state is a mint wash, a mint outline and bold ink - three signals, so it never depends on
+ * white text on mint, which measures 1.89:1 in the dark palette. Rows share the tallest chip's height
+ * so a label that wraps at a large font does not leave the row ragged.
+ */
+@Composable
+private fun GlassOptions(
+    labels: List<String>,
+    selected: Int,
+    columns: Int,
+    onPick: (Int) -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.chunked(columns).forEachIndexed { rowIndex, row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEachIndexed { colIndex, label ->
+                    val index = rowIndex * columns + colIndex
+                    val active = index == selected
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 44.dp)
+                            .clip(shape)
+                            .background(if (active) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .border(
+                                1.dp,
+                                if (active) theme.accent else theme.textMain.copy(alpha = 0.18f),
+                                shape
+                            )
+                            .selectable(
+                                selected = active,
+                                role = Role.RadioButton,
+                                onClick = { onPick(index) }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) theme.textMain else theme.textMuted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

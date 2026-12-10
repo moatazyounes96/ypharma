@@ -38,18 +38,13 @@ alter table public.home_slides enable row level security;
 --    nothing: this grant gives the key the privilege, and the policy then narrows it to visible rows.
 grant select on public.home_slides to anon, authenticated;
 
--- 4b. the admin write path. The edge function writes with the catalogue service key; without this
---     grant every admin write answers 502 catalogue_error, because the key can read but not write.
-grant select, insert, update, delete on public.home_slides to service_role;
-
 -- 5. and RLS, which narrows that grant to the visible rows
 create policy home_slides_public_read on public.home_slides
   for select using (is_hidden = false);
 
--- 6. SAMPLE rows only: they prove the read and the image path. Titles are prefixed so nobody mistakes
---    them for a design decision, the images are stock placeholders, and they are deleted (or hidden)
---    before any build is handed to Moa. The admin's own upload is the only way a real image gets in.
-insert into public.home_slides (sort_order, title_en, title_ar, body_en, body_ar, image_url, category_id) values
-  (10, '[SAMPLE] Human Medications', '[SAMPLE] الأدوية البشرية', 'Every EDA-registered drug, searchable by substance', 'كل دواء مسجل في هيئة الدواء، بالبحث بالمادة الفعالة', 'https://picsum.photos/seed/ypharma-drugs/1200/800', 'drugs'),
-  (20, '[SAMPLE] Cosmetics & Personal Care', '[SAMPLE] مستحضرات التجميل والعناية', 'Registered cosmetics and personal care products', 'مستحضرات التجميل والعناية الشخصية المسجلة', 'https://picsum.photos/seed/ypharma-cosmetics/1200/800', 'cosmetics'),
-  (30, '[SAMPLE] Biocides & Disinfectants', '[SAMPLE] المبيدات والمطهرات الحيوية', 'Pesticides, disinfectants and biocide products', 'المبيدات والمطهرات والمنتجات الحيوية', null, 'biocides');
+-- 6. No sample rows. This file used to end with three [SAMPLE] rows pointing at picsum.photos
+--    placeholders, with a note saying they must be deleted or hidden before release. A block of
+--    rows that must never reach the database does not belong in the file that creates the database:
+--    whoever runs this next inserts them, and a placeholder on the home screen is the kind of thing
+--    that ships. The live table carries four real slides, uploaded through the admin, and the admin
+--    is the only way an image gets in. Do not add fixtures here.

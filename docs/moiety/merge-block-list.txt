@@ -1,0 +1,64 @@
+# Edit-distance-1 key pairs that are DIFFERENT substances. Never merged.
+# Generated from build_moiety_keys.py. A pair here is overridden if it also appears
+# on merge-allow-list.txt.
+aspartame	aspartate
+borage	borate
+cellulase	cellulose
+ceramide ap	ceramide as
+ceramide ap	ceramide np
+ceramide ng	ceramide np
+chlorpyrofos ethyl	chlorpyrofos methyl
+cocamide dea	cocamide mea
+cocamide dipa	cocamide mipa
+coco glucoside	coco glycoside
+cysteine	cystine
+dextran	dextrin
+ethyl linoleate	ethyl linolenate
+farnesol	farnesyl
+glyceryl linoleate	glyceryl linolenate
+group c polysaccharide	group w polysaccharide
+group c polysaccharide	group y polysaccharide
+hydrolyzed dna	hydrolyzed rna
+hydroxyethylcellulose	hydroxymethyl cellulose
+isoeugenol	isoeugenyl
+l cysteine	l cystine
+lactase	lactate
+lactase	lactose
+lactate	lactose
+lauramide dea	lauramide mea
+lauroyl	lauryl
+linalool	linalyl
+linoleate	linolenate
+maltase	maltose
+menthol	menthy
+menthol	menthyl
+menthol	mentyl
+menthol crystal	menthol crystals
+menthy	menthyl
+menthy	mentyl
+menthyl	mentyl
+retinal	retinol
+retinol	retinyl
+silica	silico
+silica	silicon
+silica	silicone
+silica	silicones
+silicon dioxide	silicone dioxide
+silicon fluid	silicone fluid
+silicon gel	silicone gel
+silicon oil	silicone oil
+sodium dna	sodium rna
+sodium lauroyl	sodium lauryl
+sodium selenate	sodium selenite
+sodium sulphate	sodium sulphite
+squalane	squalene
+tocopherol	tocopheryl
+tocopherol nicotinate	tocopheryl nicotinate
+trilinolein	trilinolenin
+trisodium edta	trisodium hedta
+vitamin a	vitamin b
+vitamin a	vitamin d
+vitamin b complex	vitamin c complex
+vitamin d	vitamin e
+vitamin e	vitamin k
+vitamin e	vitamins

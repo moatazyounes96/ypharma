@@ -30,6 +30,9 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.minimumInteractiveComponentSize
 
 @Composable
 fun TodayDosesScreen(
@@ -49,7 +52,7 @@ fun TodayDosesScreen(
     var selectedProfileId by remember { mutableStateOf(1L) }
 
     // Calculate day start and day end for selectedDayOffset
-    val (startEpoch, endEpoch, dayLabel) = remember(selectedDayOffset) {
+    val (startEpoch, endEpoch, dayLabel) = remember(selectedDayOffset, arabic) {
         val cal = Calendar.getInstance()
         cal.add(Calendar.DAY_OF_YEAR, selectedDayOffset)
         cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -109,7 +112,7 @@ fun TodayDosesScreen(
         },
         bottomBar = {
             YpBottomNav(
-                activeId = "dose",
+                activeId = "tools",
                 arabic = arabic,
                 onSelect = onSelectTab
             )
@@ -118,7 +121,6 @@ fun TodayDosesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(theme.bgPage)
                 .padding(padding)
         ) {
             // TOP HEADER
@@ -158,9 +160,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenAdherence() },
+                                .clickable { onOpenAdherence() }
+                                .semantics { contentDescription = if (arabic) "الالتزام" else "Adherence" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Chart, 20.dp, theme.textMain)
@@ -168,9 +172,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenPlansList() },
+                                .clickable { onOpenPlansList() }
+                                .semantics { contentDescription = if (arabic) "الخطط" else "Plans" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Clipboard, 20.dp, theme.textMain)
@@ -178,9 +184,11 @@ fun TodayDosesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .minimumInteractiveComponentSize()
                                 .clip(CircleShape)
                                 .background(theme.bgPage)
-                                .clickable { onOpenSettings() },
+                                .clickable { onOpenSettings() }
+                                .semantics { contentDescription = if (arabic) "الإعدادات" else "Settings" },
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Gear, 20.dp, theme.textMain)
@@ -343,8 +351,7 @@ fun DoseEventCard(
     val theme = LocalAppTheme.current
     val event = item.event
     val plan = item.plan
-    val timeStr = SimpleDateFormat("hh:mm a", if (arabic) Locale("ar") else Locale.ENGLISH)
-        .format(Date(event.effectiveAt()))
+    val timeStr = com.younes.ypharma.AppSettings.time(event.effectiveAt(), arabic)
 
     val statusColor = when (event.status) {
         DoseStatus.TAKEN -> theme.accent
@@ -405,16 +412,20 @@ fun DoseEventCard(
                     }
                 }
 
-                // Dosage Form Pill
-                Box(
+                // Dosage Form Pill (form icon + family colour)
+                val formStyle = com.younes.ypharma.ui.components.FormStyles.forPlanForm(plan.form.raw)
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (theme.isDark) Color(0xFF1E3A2F) else YpColor.MintTint)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .background(if (theme.isDark) formStyle.color.copy(alpha = 0.22f) else formStyle.tint)
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    com.younes.ypharma.ui.components.YpGlyph(formStyle.icon, 14.dp, formStyle.color)
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = plan.form.label(arabic),
-                        color = theme.accent,
+                        color = formStyle.color,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.sp
                     )
@@ -517,14 +528,14 @@ private fun SnoozeDialog(
     val theme = LocalAppTheme.current
     val context = LocalContext.current
     var shiftRest by remember { mutableStateOf(true) }
-    val fmt = remember(arabic) { SimpleDateFormat("hh:mm a", if (arabic) Locale("ar") else Locale.ENGLISH) }
+    val fmt: (Long) -> String = { com.younes.ypharma.AppSettings.time(it, arabic) }
     val cur = item.event.effectiveAt()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (arabic) "تأجيل أو تعديل الميعاد" else "Snooze or change time", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text((if (arabic) "الميعاد الحالي: " else "Current time: ") + fmt.format(Date(cur)), fontSize = 13.sp, color = theme.textMuted)
+                Text((if (arabic) "الميعاد الحالي: " else "Current time: ") + fmt(cur), fontSize = 13.sp, color = theme.textMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(10, 30, 60).forEach { m ->
                         OutlinedButton(

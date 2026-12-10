@@ -1,0 +1,350 @@
+name: Emulator smoke
+
+# Manual runs only. Publishes nothing: no release, no signing, no upload to the site.
+# android.yml stays the only workflow that signs or ships an APK.
+on:
+  workflow_dispatch:
+  # Push trigger limited to this file so the smoke run can be started from the branch it lives on
+  # (the workflow only exists on feat/local-index, where Actions shows no Run workflow button).
+  push:
+    paths:
+      - '.github/workflows/emulator.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # android.yml's own debug build command, plus the switch app/build.gradle.kts documents for
+      # the x86_64 emulator variant. Without -PuniversalApk the APK carries only arm64-v8a and
+      # armeabi-v7a and cannot install on an x86_64 image.
+      - name: Build the debug APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug -PuniversalApk --stacktrace 2>&1 | tee gradle-build.log
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/app-debug.apk
+          ls -l /tmp/app-debug.apk
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator action runs each line of its script in its own `sh -c`, so loops, if-blocks
+      # and variables do not survive from one line to the next. The walk therefore lives in a
+      # file and the script is a single line.
+      # Guest mode only: the walk taps the login screen's guest control and never opens the
+      # sign-in or sign-up form, so it needs no credentials and no keyboard input.
+      - name: Write the device walk
+        run: |
+          cat > /tmp/tap.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          args=sys.argv[1:]
+          nth=1
+          if len(args)>=2 and args[0]=='--nth':
+              nth=int(args[1]); args=args[2:]
+          pat=re.compile(args[0])
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          hits=[]
+          for n in tree.iter('node'):
+              hay=' '.join([n.get('text') or '',n.get('content-desc') or '',n.get('resource-id') or '',n.get('class') or ''])
+              if pat.search(hay):
+                  m=re.findall(r'-?\d+',n.get('bounds') or '')
+                  if len(m)>=4:
+                      hits.append((int(m[0]),int(m[1]),int(m[2]),int(m[3])))
+          if len(hits)<nth:
+              print('MISS',pat.pattern,'hits',len(hits)); sys.exit(3)
+          x1,y1,x2,y2=hits[nth-1]
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('TAP',pat.pattern,nth,x,y)
+          PY
+          cat > /tmp/card.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          W=int(sys.argv[1]); H=int(sys.argv[2])
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          best=None
+          for n in tree.iter('node'):
+              if n.get('clickable')!='true': continue
+              m=re.findall(r'-?\d+',n.get('bounds') or '')
+              if len(m)<4: continue
+              x1,y1,x2,y2=[int(v) for v in m[:4]]
+              w=x2-x1; h=y2-y1
+              if y1 < H*0.12 or y2 > H*0.84: continue
+              if w < W*0.45 or h < H*0.03: continue
+              area=w*h
+              if best is None or area>best[0]: best=(area,x1,y1,x2,y2)
+          if not best:
+              print('NO_CARD'); sys.exit(3)
+          _,x1,y1,x2,y2=best
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('CARD_TAP',x,y)
+          PY
+          cat > /tmp/tabs.py <<'PY'
+          import re,sys,xml.etree.ElementTree as ET
+          W=int(sys.argv[1]); H=int(sys.argv[2])
+          skip_desc={'home','back','recents','overview','recent apps'}
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              sys.exit(0)
+          out=[]
+          for n in tree.iter('node'):
+              if n.get('clickable')!='true': continue
+              desc=(n.get('content-desc') or '').strip().lower()
+              rid=(n.get('resource-id') or '')
+              cls=(n.get('class') or '')
+              if desc in skip_desc: continue
+              if 'systemui' in rid or rid.startswith('android:id'): continue
+              if 'systemui' in cls: continue
+              m=re.findall(r'-?\d+',n.get('bounds') or '')
+              if len(m)<4: continue
+              x1,y1,x2,y2=[int(v) for v in m[:4]]
+              if y1 < H*0.86: continue
+              if (x2-x1) < 40: continue
+              out.append(((x1+x2)//2,(y1+y2)//2))
+          out=sorted(set(out))
+          for x,y in out: print(x,y)
+          PY
+          cat > /tmp/smoke.sh <<'SH'
+          #!/bin/sh
+          OUT=/tmp/emulator-out
+          mkdir -p "$OUT"
+          adb install -r /tmp/app-debug.apk 2>&1 | tee "$OUT/install.txt"
+          # The default AVD reports 320x640, which leaves the sign-in card and everything behind it below the
+          # fold. Give the device a normal phone viewport before the app starts.
+          adb shell wm size 1080x1920
+          adb shell wm density 320
+          sleep 2
+          echo "wm size: $(adb shell wm size | tr -d '\r')  density: $(adb shell wm density | tr -d '\r')"
+          adb logcat -c
+          adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
+          n=0
+          while [ "$n" -lt 60 ]; do
+            F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -1)
+            case "$F" in *ypharma*) break;; esac
+            n=$((n+1))
+            sleep 2
+          done
+          echo "focus after ${n} waits: $F"
+          sleep 10
+          # After an override, `wm size` prints two lines (Physical and Override). Read the override.
+          W=$(adb shell wm size | sed -n 's/.*Override size: //p' | cut -dx -f1 | tr -d '\r')
+          H=$(adb shell wm size | sed -n 's/.*Override size: //p' | cut -dx -f2 | tr -d '\r')
+          if [ -z "$W" ] || [ -z "$H" ]; then
+            W=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1 | tr -d '\r')
+            H=$(adb shell wm size | sed 's/.*: //' | cut -dx -f2 | tr -d '\r')
+          fi
+          echo "screen ${W}x${H}"
+          dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+
+          dump_ui
+          cp /tmp/ui.xml "$OUT/ui-entry.xml"
+          adb exec-out screencap -p > "$OUT/screen-entry.png"
+
+          # --- guest path: no account, no sign-in form. Tap the guest control the login screen offers. ---
+          if python3 /tmp/tap.py 'Guest|Offline Browse|ضيف' ; then
+            echo GUEST_TAPPED > "$OUT/guest.txt"
+          else
+            echo GUEST_BUTTON_NOT_FOUND > "$OUT/guest.txt"
+            cp /tmp/ui.xml "$OUT/ui-guest-missing.xml"
+            adb logcat -d > "$OUT/logcat.txt"
+            grep -q Success "$OUT/install.txt" || exit 1
+            exit 0
+          fi
+          sleep 12
+          dump_ui
+          cp /tmp/ui.xml "$OUT/ui-guest.xml"
+          adb exec-out screencap -p > "$OUT/screen-guest.png"
+          echo "guest screen md5: $(md5sum "$OUT/screen-guest.png" | cut -c1-12)" >> "$OUT/guest.txt"
+          if grep -q 'What are you looking for' /tmp/ui.xml; then
+            echo GUEST_INSIDE >> "$OUT/guest.txt"
+          else
+            echo GUEST_STILL_ON_AUTH >> "$OUT/guest.txt"
+          fi
+
+          # --- the five tabs, then one page deeper inside each tab ---
+          # The system navigation bar also lives in the bottom band, so the tab finder skips the
+          # systemui/android:id nodes and the Home/Back/Recents descriptions.
+          python3 /tmp/tabs.py "$W" "$H" > "$OUT/tabs.txt"
+          echo "tabs found: $(wc -l < "$OUT/tabs.txt")"
+          if [ ! -s "$OUT/tabs.txt" ]; then
+            for frac in 0.10 0.30 0.50 0.70 0.90; do
+              echo "$(awk "BEGIN{printf \"%d\", $W*$frac}") $((H-110))" >> "$OUT/tabs.txt"
+            done
+            echo "no bottom-bar nodes in the dump; fell back to percentage taps"
+          fi
+          i=0
+          while read X Y <&3; do
+            i=$((i+1))
+            adb shell input tap "$X" "$Y"
+            sleep 6
+            adb exec-out screencap -p > "$OUT/tab-$i.png"
+            dump_ui
+            cp /tmp/ui.xml "$OUT/ui-$i.xml"
+            H1=$(md5sum "$OUT/tab-$i.png" | cut -c1-12)
+            if grep -qiE 'Sign in|Sign In|تسجيل الدخول' /tmp/ui.xml; then
+              R=GUEST_RESTRICTED
+            else
+              R=OK
+            fi
+            echo "$i $X $Y $H1 $R" >> "$OUT/hashes.txt"
+            python3 /tmp/card.py "$W" "$H" >> "$OUT/deep.txt" 2>&1 || echo "NO_CARD $i" >> "$OUT/deep.txt"
+            sleep 6
+            adb exec-out screencap -p > "$OUT/deep-$i.png"
+            dump_ui
+            cp /tmp/ui.xml "$OUT/ui-deep-$i.xml"
+            echo "deep $i $(md5sum "$OUT/deep-$i.png" | cut -c1-12)" >> "$OUT/hashes.txt"
+            adb shell input keyevent 4
+            sleep 3
+          done 3< "$OUT/tabs.txt"
+          adb logcat -d > "$OUT/logcat.txt"
+          grep -q Success "$OUT/install.txt" || exit 1
+          SH
+          chmod +x /tmp/smoke.sh
+
+      - name: Boot the emulator, install, walk the five tabs, capture logcat
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh /tmp/smoke.sh
+
+      - name: Summarise the errors
+        if: always()
+        run: |
+          OUT=/tmp/emulator-out
+          {
+            echo "## Emulator smoke (guest mode)"
+            echo "### Install"
+            echo '```'
+            cat "$OUT/install.txt" 2>/dev/null || echo "no install output"
+            echo '```'
+            echo "### Guest path"
+            echo '```'
+            cat "$OUT/guest.txt" 2>/dev/null || echo "no guest result"
+            echo '```'
+            echo "### Taps and screenshot hashes (index, x, y, md5, guest-restricted?)"
+            echo '```'
+            cat "$OUT/tabs.txt" 2>/dev/null || true
+            cat "$OUT/hashes.txt" 2>/dev/null || true
+            echo '```'
+            echo "### Deeper-page navigation"
+            echo '```'
+            cat "$OUT/deep.txt" 2>/dev/null || echo "not attempted"
+            echo '```'
+            echo "### Visible text per screen"
+            for f in "$OUT"/ui-*.xml; do
+              [ -f "$f" ] || continue
+              echo "- $(basename "$f"): $(grep -o 'text="[^"]*"' "$f" | sed 's/text="//;s/"$//' | grep -v '^$' | head -40 | tr '\n' '|')"
+            done
+            echo "### FATAL EXCEPTION / ANR"
+            echo '```'
+            grep -nE "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "none found"
+            echo '```'
+            echo "### Network"
+            echo '```'
+            echo "logcat lines naming a supabase project host: $(grep -cE 'uzzjhfreypqxzswfkqgf|yslcjecgtqsrbyvxklie|xxqtzwfiegbyzxysgnna' "$OUT/logcat.txt" 2>/dev/null || echo 0)"
+            grep -oE '[a-z0-9]{20}\.supabase\.co' "$OUT/logcat.txt" 2>/dev/null | sort | uniq -c | head -10 || echo "no supabase host name in logcat"
+            grep -nE "UnknownHost|SocketTimeout|ConnectException|HttpException|SSLHandshake|HTTP 4|HTTP 5" "$OUT/logcat.txt" 2>/dev/null | head -40 || echo "no network errors logged"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-logcat
+          path: /tmp/emulator-out
+          if-no-files-found: warn
+
+  form-vocabulary:
+    # A form_filter the app does not map is silent: the rule exists in the data, no rule matches it,
+    # and the screen says there is no reviewed dosing rule. This asks the host which values exist and
+    # reads the app's own mapping, so a new value fails here by name instead of going dark.
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py

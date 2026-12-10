@@ -1,207 +1,570 @@
 package com.younes.ypharma.ui.screens2
 
+import android.os.Build
+
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.HomeSlideDebug
 import com.younes.ypharma.SearchHit
-import com.younes.ypharma.data.CategoryInfo
 import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.NameIndex
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
- * Redesigned Home Screen
- * - Search entry with clear placeholder and scan shortcut
- * - Category browsing reflecting the cloud database (EDA categories + live row counts)
- * - Recent / Saved search items
- * - Quick tools with honest source states
+ * Home / Medicines screen, redesigned to Moa's spec and mockup (10 Dec 2026).
+ *
+ * The admin carousel, existing search field, department rail and catalogue results share one page.
  */
+
+/** Feeds the instant-results panel in a JVM test, where the encrypted name index has no rows. */
+internal var HomeSuggestionOverride: List<String>? = null
+internal var HomeSlidesPreviewOverride: List<CloudCatalogRepository.HomeSlide>? = null
+
 @Composable
 fun HomeScreen(
     arabic: Boolean = false,
     recents: List<SearchHit>? = null,
-    onOpenSearch: () -> Unit = {},
-    onScan: () -> Unit = {},
-    onSelectCategory: (String) -> Unit = {},
+    queries: List<String> = emptyList(),
+    onClearRecents: () -> Unit = {},
+    onOpenDetail: (String, Long, String, String?) -> Unit = { _, _, _, _ -> },
     onTool: (String) -> Unit = {},
+    /** A slider card's target: feature:<name> or category:<slug>. The route lives in the host. */
+    onOpenTarget: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
-    onCycleLanguage: () -> Unit = {}
+    onCycleLanguage: () -> Unit = {},
+    onOpenSaved: () -> Unit = {},
+    /** Only for the visual fixtures: a field that already carries text. */
+    initialQuery: String = "",
 ) {
-    val scope = rememberCoroutineScope()
-    var categories by remember { mutableStateOf(CloudCatalogRepository.knownCategories) }
-
-    // Fetch live counts on load
-    LaunchedEffect(Unit) {
-        scope.launch {
-            val updated = categories.map { cat ->
-                val count = CloudCatalogRepository.fetchCategoryCount(cat.id)
-                cat.copy(count = count)
-            }
-            categories = updated
-        }
+    val ar = arabic
+    val tokens = ddTokens()
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val focus = LocalFocusManager.current
+    var searchFocusSignal by remember { mutableIntStateOf(0) }
+    fun activateInlineSearch() {
+        panelOpen = true
+        searchFocusSignal++
+    }
+    fun selectCategory(next: String?) {
+        category = next
+        panelOpen = false
+        focus.clearFocus()
+    }
+    fun pickQuery(next: String) {
+        query = next
+        panelOpen = false
+        focus.clearFocus()
     }
 
-    val theme = LocalAppTheme.current
-
-    Column(Modifier.fillMaxSize().background(theme.bgPage)) {
-        YpHeader(home = true) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left: Spacer for perfect center symmetry (removed standalone y icon as requested)
-                Spacer(Modifier.width(64.dp))
-
-                // Center: Wordmark ypharma horizontally centered
-                Box(
-                    Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    YpWordmark(sizeSp = 24f, onNavy = true)
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            DdCanvas(tokens) {
+                val term = query.trim()
+                val showResults = term.length >= 2 || category != null
+                val hits by key(term, category, refresh) {
+                    produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
+                        value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
+                            Resource.Success(emptyList())
+                        } else {
+                            delay(280)
+                            loadCatalogResults(term, category)
+                        }
+                    }
+                }
+                val suggestions = remember(query, ar) {
+                    if (query.trim().length < 2) emptyList()
+                    else (HomeSuggestionOverride ?: runCatching {
+                        NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+                    }.getOrElse { emptyList() })
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinctBy { it.lowercase() }
+                        .take(6)
                 }
 
-                // Right: Single language option toggle pill (not both side-by-side)
-                Box(
-                    Modifier.width(64.dp),
-                    contentAlignment = Alignment.CenterEnd
+                // ===== HEADER: curved, wordmark, prompt, live search =====
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(HomeHeaderShape)
+                        .background(tokens.header)
+                        .statusBarsPadding()
+                        .padding(HomeHeaderPadding),
                 ) {
-                    YpLanguagePill(enActive = !arabic, onClick = onCycleLanguage)
-                }
-            }
-            Spacer(Modifier.height(YpSpace.S18))
-            Text(
-                text = if (arabic) "عن ماذا تبحث؟" else "What are you looking for?",
-                style = if (arabic) YpType.ScreenTitle.ar().copy(fontWeight = FontWeight.W700, color = Color.White)
-                else YpType.ScreenTitle.copy(fontWeight = FontWeight.W700, color = Color.White)
-            )
-            Spacer(Modifier.height(YpSpace.S16))
-            YpSearchFieldHome(
-                value = "",
-                placeholder = if (arabic) "اسم الدواء، المادة الفعالة، أو الاسم التجاري..."
-                else "Trade name, active substance or Arabic name...",
-                onValueChange = {},
-                onScan = onScan,
-                onActivate = onOpenSearch
-            )
-        }
-
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = YpSpace.ScreenPadding)
-        ) {
-            Spacer(Modifier.height(YpSpace.S16))
-
-            // CATEGORIES SECTION
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (arabic) "الأقسام المعتمدة (EDA)" else "OFFICIAL EDA CATEGORIES",
-                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-                )
-                Text(
-                    text = if (arabic) "قاعدة البيانات السحابية" else "Cloud database",
-                    style = if (arabic) YpType.Caption.ar().copy(color = YpColor.MintText)
-                    else YpType.Caption.copy(color = YpColor.MintText)
-                )
-            }
-            Spacer(Modifier.height(YpSpace.S10))
-
-            // 2x2 Grid for categories
-            categories.chunked(2).forEach { rowList ->
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)
-                ) {
-                    rowList.forEach { cat ->
-                        YpCategoryGridCard(
-                            category = cat,
-                            arabic = arabic,
-                            onClick = { onSelectCategory(cat.id) },
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
+                            HomeHeaderButton(
+                                tokens = tokens,
+                                icon = YpIcons.Bookmark,
+                                contentDescription = if (ar) "الأدوية المحفوظة" else "Saved drugs",
+                                onClick = onOpenSaved,
+                            )
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            HomeWordmark(tokens, ar)
+                        }
+                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
+                            HomeHeaderButton(
+                                tokens = tokens,
+                                label = if (ar) "EN" else "ع",
+                                contentDescription = if (ar) "English" else "العربية",
+                                onClick = onCycleLanguage,
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
+                        style = ddSt(19f, FontWeight.ExtraBold, tokens.headerInk),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                    ) {
+                        HomeSearchField(
+                            tokens = tokens,
+                            ar = ar,
+                            query = query,
+                            onQueryChange = { query = it; panelOpen = true },
+                            onSubmit = {
+                                panelOpen = false
+                                focus.clearFocus()
+                            },
+                            onClear = { query = ""; panelOpen = false },
+                            focusSignal = searchFocusSignal,
                         )
                     }
-                    if (rowList.size == 1) {
-                        Spacer(Modifier.weight(1f))
+                }
+
+                Spacer(Modifier.height(14.dp))
+                YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                if (panelOpen && suggestions.isNotEmpty()) {
+                    HomeSearchDropdown(
+                        tokens = tokens, ar = ar, names = suggestions,
+                        onPick = { name -> pickQuery(name) },
+                        modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
+                            .heightIn(max = 128.dp).verticalScroll(rememberScrollState()),
+                    )
+                }
+                if (showResults) {
+                    Box(Modifier.weight(1f).padding(horizontal = 16.dp).testTag("home-catalog-results")) {
+                        when (val state = hits) {
+                            is Resource.Loading -> Column(Modifier.padding(top = 14.dp)) {
+                                repeat(2) { YpSearchItemSkeleton(); Spacer(Modifier.height(12.dp)) }
+                            }
+                            is Resource.Error -> Column(Modifier.padding(top = 14.dp)) {
+                                YpHonestStateCard(
+                                    title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
+                                    message = dbFailureMessage(ar), arabic = ar,
+                                    actionLabel = if (ar) "إعادة المحاولة" else "Retry",
+                                    onAction = { refresh++ }, isWarning = true,
+                                )
+                            }
+                            is Resource.Success -> {
+                                val rows = state.data
+                                key(term, category) {
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        if (rows.isEmpty()) item {
+                                            val recentsInCategory = recents.orEmpty().filter {
+                                                category != null && it.subtitle.equals(category, ignoreCase = true)
+                                            }
+                                            if (term.length < 2 && recentsInCategory.isNotEmpty()) {
+                                                HomeRecents(tokens, ar, recentsInCategory, emptyList(),
+                                                    { pickQuery(it) }, onClearRecents, onOpenHit)
+                                            } else {
+                                                YpHonestStateCard(
+                                                    title = if (term.length < 2) {
+                                                        if (ar) "اكتب حرفين على الأقل" else "Type at least 2 letters"
+                                                    } else if (ar) "لا توجد نتائج" else "No results found",
+                                                    message = if (term.length < 2) {
+                                                        if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
+                                                    } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
+                                                    arabic = ar,
+                                                )
+                                            }
+                                        }
+                                        itemsIndexed(rows, key = { i, row -> row.productId ?: "row-$i" }) { i, row ->
+                                            CatalogResultCard(row, ar,
+                                                showCategory = i == 0 || rows[i - 1].category != row.category,
+                                                first = i == 0,
+                                            ) {
+                                                panelOpen = false
+                                                focus.clearFocus()
+                                                openCatalogResult(row, term, onOpenDetail)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        HomeSlideSection(arabic = ar, onOpenTarget = { target ->
+                            when {
+                                target == "feature:drug_search" -> activateInlineSearch()
+                                target.startsWith("category:") -> {
+                                    val slug = target.removePrefix("category:")
+                                    if (CloudCatalogRepository.isKnownCategory(slug)) selectCategory(slug)
+                                }
+                                else -> onOpenTarget(target)
+                            }
+                        })
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            Spacer(Modifier.height(18.dp))
+                            HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
+                            DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
+
+                            if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
+                                Spacer(Modifier.height(18.dp))
+                                HomeRecents(
+                                    tokens = tokens,
+                                    ar = ar,
+                                    recents = recents,
+                                    queries = queries,
+                                    onOpenQuery = { pickQuery(it) },
+                                    onClearRecents = onClearRecents,
+                                    onOpenHit = onOpenHit,
+                                )
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+                        }
                     }
                 }
-                Spacer(Modifier.height(YpSpace.S10))
-            }
 
-            Spacer(Modifier.height(YpSpace.S10))
-
-            // RECENT / SAVED ITEMS SECTION
-            if (arabic && !recents.isNullOrEmpty()) {
-                // Recents saved before Arabic names were stored: look the Arabic name up once and keep it.
-                LaunchedEffect(recents.map { it.id }) {
-                    recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
-                        val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
-                        val n = (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
-                        if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
-                    }
-                }
-            }
-            if (!recents.isNullOrEmpty()) {
-                Text(
-                    text = if (arabic) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
-                    style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
+                HomeBottomNav(
+                    tokens = tokens,
+                    ar = ar,
+                    activeId = "search",
+                    onSelect = onSelectTab,
                 )
-                Spacer(Modifier.height(YpSpace.S8))
-                recents.forEach { hit ->
-                    val catAr = when (hit.subtitle) { "drugs" -> "الأدوية البشرية"; "cosmetics" -> "مستحضرات التجميل والعناية"; "biological" -> "المستحضرات الحيوية واللقاحات"; "biocides" -> "المبيدات والمطهرات الحيوية"; else -> hit.subtitle }
-                    val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
-                    YpListRow(if (arabic && !hit.nameAr.isNullOrBlank()) hit.nameAr else hit.name, if (arabicHit) catAr else hit.subtitle, null, null, { onOpenHit(hit) })
-                    Spacer(Modifier.height(YpSpace.S8))
-                }
-                Spacer(Modifier.height(YpSpace.S10))
             }
 
-            // CLINICAL QUICK TOOLS
-            Text(
-                text = if (arabic) "الأدوات السريعة" else "QUICK TOOLS",
-                style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-            )
-            Spacer(Modifier.height(YpSpace.S8))
-            val tools = listOf(
-                Triple("Dose calc", "حاسبة الجرعات", Triple(YpIcons.Calculator, ToolTint.Green, "dose")),
-                Triple("Interactions", "التداخلات", Triple(YpIcons.Interactions, ToolTint.Green, "interact")),
-                // LASA alerts, Controlled schedules and Storage have no screen of their own yet, so they are not listed.
-                Triple("Alternatives", "البدائل", Triple(YpIcons.SwapArrows, ToolTint.Green, "alternatives")),
-                Triple("Look-alike names", "تنبيه التشابه", Triple(YpIcons.WarningTriangle, ToolTint.Green, "lasa")),
-                Triple("Storage", "التخزين", Triple(YpIcons.Thermometer, ToolTint.Green, "storage")),
-            )
-            tools.chunked(2).forEach { rowItems ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)) {
-                    rowItems.forEach { (en, ar, meta) ->
-                        YpToolCard(meta.first, meta.second, en, ar, { onTool(meta.third) }, Modifier.weight(1f).fillMaxHeight(), arabic = arabic)
-                    }
-                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(YpSpace.S10))
-            }
 
-            Spacer(Modifier.height(YpSpace.S14))
         }
+    }
+}
 
-        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+/**
+ * Recent searches, kept from the previous screen: the typed queries as pills and the opened drugs as
+ * rows. Nothing new is fetched here; the Arabic name of an older row is filled in once, as before.
+ */
+@Composable
+private fun HomeRecents(
+    tokens: DdTokens,
+    ar: Boolean,
+    recents: List<SearchHit>?,
+    queries: List<String>,
+    onOpenQuery: (String) -> Unit,
+    onClearRecents: () -> Unit,
+    onOpenHit: (SearchHit) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HomeSectionLabel(if (ar) "عمليات البحث الأخيرة" else "RECENT SEARCHES", tokens)
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = if (ar) "مسح" else "Clear",
+            style = ddSt(11f, FontWeight.Bold, tokens.brand),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClearRecents)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+    }
+    if (queries.isNotEmpty()) {
+        // Same list mechanism as the department rail: the width is the measured viewport.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val viewport = maxWidth
+            LazyRow(
+                Modifier.width(viewport),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 16.dp),
+            ) {
+                items(queries, key = { it }) { q ->
+                    Text(
+                        text = q,
+                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.card)
+                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(999.dp))
+                            .clickable { onOpenQuery(q) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    if (!recents.isNullOrEmpty()) {
+        if (ar) {
+            // Older rows were saved before Arabic names were stored: look the name up once and keep it.
+            LaunchedEffect(recents.map { it.id }) {
+                recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
+                    val n = if (h.productId != null) {
+                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                    } else {
+                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                        (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                    }
+                    if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
+                }
+            }
+        }
+        recents.forEach { hit ->
+            val arabicHit = ar && !hit.nameAr.isNullOrBlank()
+            val enLabel = com.younes.ypharma.CategoryLabels.categoryLabelEn(hit.subtitle)
+            val catLabel = if (ar) com.younes.ypharma.CategoryLabels.categoryLabelAr(hit.subtitle) else enLabel.ifBlank { hit.subtitle }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onOpenHit(hit) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                YpIcon(YpIcons.Search, null, tokens.textSecondary, size = 14.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = if (arabicHit) hit.nameAr!! else hit.name,
+                    style = ddSt(13f, FontWeight.SemiBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (catLabel.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(catLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// HOME SLIDER
+// The four fixed category cards are now an admin-managed slider: the admin platform owns the
+// home_slides table (see docs/home-slides/ADMIN-CONTRACT.md), the app only reads it. Two cards are
+// visible at a time and the rail snaps one card per gesture, so the gesture is a slide.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * True under Robolectric, which is where the visual-review screenshots run. The slider is a network
+ * read plus image requests, and neither has anywhere to go there: the request hangs on a placeholder
+ * host, keeps the app from going idle, and leaks into the next test in the same JVM, which showed up as
+ * AppNotIdleException on every screen after the home shot. The slider is proved on the emulator
+ * instead, against real data, so the screenshots here render the page without it.
+ */
+private val robolectricRuntime: Boolean =
+    Build.FINGERPRINT?.equals("robolectric", ignoreCase = true) == true
+
+@Composable
+private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
+    var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
+    LaunchedEffect(Unit) {
+        slides = HomeSlidesPreviewOverride
+            ?: if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
+            else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
+    }
+    val list = slides ?: return
+    if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
+    // No header and no badge (main, 20:31): the four cards say what they are, and the categories
+    // header that used to sit here named the wrong thing. A wrong header costs more than none.
+    // Exact footprint of the former Drug search hero in this slot.
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.padding(horizontal = 16.dp).testTag("home-admin-carousel")) {
+        HomeSlideRail(list, arabic, onOpenTarget)
+    }
+}
+
+@Composable
+private fun HomeSlideRail(
+    slides: List<CloudCatalogRepository.HomeSlide>,
+    arabic: Boolean,
+    onOpenTarget: (String) -> Unit
+) {
+    val state = rememberLazyListState()
+    // Moa, 23:36: one slide across the full width, flipping by itself every four seconds and wrapping
+    // from the last card back to the first. It stops while a finger is down and starts again four
+    // seconds after the finger lifts, and a hand swipe and a tap work as they always did. No page dots:
+    // the card says what it is and the row below it is untouched.
+    var touching by remember { mutableStateOf(false) }
+    LaunchedEffect(slides.size, touching) {
+        // Never under Robolectric: an auto-advancing loop keeps a screenshot test from ever going
+        // idle. The rail is not even drawn there (the slide list is emptied for that runtime).
+        if (touching || slides.size < 2 || robolectricRuntime) return@LaunchedEffect
+        while (true) {
+            delay(4000)
+            state.animateScrollToItem((state.firstVisibleItemIndex + 1) % slides.size)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = YpSpace.S10
+        // One card fills the inset rail, with no part of a second card visible.
+        val cardWidth: Dp = maxWidth
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+            modifier = Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    touching = true
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        if (e.changes.none { it.pressed }) break
+                    }
+                    touching = false
+                }
+            }
+        ) {
+            items(slides, key = { it.id }) { slide ->
+                HomeSlideCard(slide, arabic, cardWidth) {
+                    // An unknown or empty target does nothing at all: no dead navigation, no crash.
+                    slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeSlideCard(
+    slide: CloudCatalogRepository.HomeSlide,
+    arabic: Boolean,
+    width: Dp,
+    onClick: () -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val shape = RoundedCornerShape(24.dp)
+    val title = if (arabic) slide.titleAr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleAr }
+    // The body never crosses languages: an English card with no body_en shows no body line rather than
+    // the Arabic one. The title may fall back, because a blank title is worse than a translated one.
+    val body = if (arabic) slide.bodyAr else slide.bodyEn
+    val imageUrl = slide.imageUrl
+    // Coil owns the pipeline (memory + disk cache, cancellation when the card scrolls away). While
+    // the image is loading, or if it fails, the card renders the plain layout rather than white
+    // text on nothing.
+    val painter = rememberAsyncImagePainter(model = imageUrl)
+    val onImage = imageUrl != null && painter.state is AsyncImagePainter.State.Success
+
+    Box(
+        Modifier
+            .width(width)
+            .height(160.dp)
+            .clip(shape)
+            .background(if (onImage) YpColor.SurfaceSubtle else YpColor.Surface)
+            .then(
+                if (theme.isGlass || theme.isDark) Modifier.border(1.dp, theme.borderCard, shape)
+                else Modifier
+            )
+            .clickable(onClick = onClick)
+    ) {
+        // The image is drawn whatever its state. Coil starts the request when the painter is drawn,
+        // so gating the Image on State.Success meant the request never started and every card stayed
+        // a white box (run 48143169860, four cards with the photo area blank). An empty or failed
+        // painter draws nothing, and the card keeps its plain layout underneath.
+        if (imageUrl != null) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+        if (onImage) {
+            // The text sits on the photo, so it carries its own scrim to stay readable on a bright image.
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))
+                )
+            )
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(YpSpace.CardPadding)
+        ) {
+            Text(
+                text = title,
+                style = (if (arabic) YpType.BodyStrong16.ar() else YpType.BodyStrong16)
+                    .copy(color = if (onImage) Color.White else YpColor.Text),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!body.isNullOrBlank()) {
+                Spacer(Modifier.height(YpSpace.S2))
+                Text(
+                    text = body,
+                    style = (if (arabic) YpType.Caption.ar() else YpType.Caption)
+                        .copy(color = if (onImage) Color.White.copy(alpha = 0.88f) else YpColor.Mint),
+                    // Three lines, not two: the body is the owner's own sentence and it was being cut
+                    // mid-word ("...by weight and concentration, in..."). The words are never
+                    // shortened; the card gives them the room to finish.
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }

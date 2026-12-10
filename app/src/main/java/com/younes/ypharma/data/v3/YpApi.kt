@@ -1,0 +1,68 @@
+package com.younes.ypharma.data.v3
+
+import com.younes.ypharma.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+/**
+ * The one place that talks to the new ypharma project (catalogue, details and clinical, schema "api").
+ *
+ * Reads need Accept-Profile: api and RPC POSTs need Content-Profile: api. An RPC sent with only
+ * Accept-Profile returns 404 PGRST202 while table reads keep working, so BOTH headers go on every call.
+ * Key, base URL and leaflet base URL come from BuildConfig, never from a call site, so the key can be
+ * swapped (legacy anon JWT now, sb_publishable_ later) and the leaflet host can move without code changes.
+ *
+ * The users/auth/community/app_versions host is NOT served through here: it stays on public with no profile.
+ */
+object YpApi {
+    const val PROFILE = "api"
+    private val JSON = "application/json".toMediaType()
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    }
+    private val base: String get() = BuildConfig.YP_API_URL.trimEnd('/') + "/rest/v1/"
+    val leafletBase: String get() = BuildConfig.YP_LEAFLET_BASE_URL.trimEnd('/') + "/"
+
+    private fun builder(path: String): Request.Builder = Request.Builder().url(base + path)
+        .header("apikey", BuildConfig.YP_API_KEY)
+        // A legacy anon key is a JWT and also goes as Bearer; an sb_publishable_ key is not a JWT and must not.
+        .apply { if (BuildConfig.YP_API_KEY.startsWith("eyJ")) header("Authorization", "Bearer ${BuildConfig.YP_API_KEY}") }
+        .header("Accept-Profile", PROFILE)
+        .header("Content-Profile", PROFILE)
+
+    /** GET a view, e.g. get("home_slides?select=*&order=sort_order"). Returns the JSON array. */
+    suspend fun get(path: String): JSONArray = withContext(Dispatchers.IO) {
+        client.newCall(builder(path).get().build()).execute().use { r ->
+            val body = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw YpApiException(r.code, body)
+            JSONArray(body)
+        }
+    }
+
+    /** POST an RPC. Returns the raw body text so the caller can parse an object, an array or null. */
+    suspend fun rpc(name: String, args: JSONObject): String = withContext(Dispatchers.IO) {
+        val req = builder("rpc/$name").post(args.toString().toRequestBody(JSON)).header("Content-Type", "application/json").build()
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw YpApiException(r.code, body)
+            body
+        }
+    }
+
+    suspend fun rpcArray(name: String, args: JSONObject): JSONArray = JSONArray(rpc(name, args))
+
+    /** drug_page returns the JSON literal null for an unknown id. */
+    suspend fun rpcObjectOrNull(name: String, args: JSONObject): JSONObject? {
+        val t = rpc(name, args).trim()
+        return if (t.isEmpty() || t == "null") null else JSONObject(t)
+    }
+}
+
+class YpApiException(val code: Int, val body: String) : Exception("ypharma api $code: ${body.take(200)}")

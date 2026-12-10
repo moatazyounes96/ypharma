@@ -95,6 +95,9 @@ interface DoseEventDao {
     @Query("SELECT * FROM dose_event WHERE planId = :planId AND scheduledAt BETWEEN :startEpoch AND :endEpoch")
     suspend fun getPlanEventsBetween(planId: Long, startEpoch: Long, endEpoch: Long): List<DoseEvent>
 
+    @Query("SELECT * FROM dose_event WHERE planId = :planId AND status IN ('PENDING', 'SNOOZED')")
+    suspend fun getOpenEventsForPlan(planId: Long): List<DoseEvent>
+
     @Query("DELETE FROM dose_event WHERE planId = :planId AND scheduledAt >= :fromEpoch AND status = 'PENDING'")
     suspend fun deleteFuturePendingEvents(planId: Long, fromEpoch: Long)
 }

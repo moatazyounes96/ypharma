@@ -24,6 +24,13 @@ object YpColor {
     // Brand
     val Mint: Color get() = AppThemeState.accent          // Emerald 600 (Accents, icons, indicators)
     val MintDark: Color get() = androidx.compose.ui.graphics.lerp(AppThemeState.accent, Color.Black, 0.25f)      // Emerald 700 (Buttons and links with white text)
+    /**
+     * Mint used as a surface behind white text. The accent itself is an accent: white on it is
+     * 3.40:1 in the light theme and 1.89:1 in the dark one. This value carries white at 5.37:1 in
+     * both, so banners and pills that hold white labels use it and leave the accent to icons,
+     * indicators and the active toggle.
+     */
+    val MintSurface: Color get() = Color(0xFF0A7A4F)
     val MintLight: Color get() = androidx.compose.ui.graphics.lerp(AppThemeState.accent, Color.White, 0.25f)     // Mint On Dark
     val MintTint: Color get() = if (AppThemeState.isDark) Color(0xFF0F2A1F) else Color(0xFFDDF3E9)      // Emerald Tint
     val MintTintSoft: Color get() = if (AppThemeState.isDark) Color(0xFF0A1A13) else Color(0xFFEFF8F3)  // Mint 50
@@ -41,17 +48,36 @@ object YpColor {
     val Gold = Color(0xFFF2C94C)          // Price on navy
     val GoldDark: Color get() = if (AppThemeState.isDark) Color(0xFFF2C94C) else Color(0xFF8F5B00)      // Gold Text / Notice text
 
-    val Bg: Color get() = if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)            // Canvas: App background
+    // 82% opaque so the theme's background pattern (mesh/silk/dots) shows through the page area
+    // while cards, chips and text stay fully opaque above it.
+    val Bg: Color get() = (if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)).copy(alpha = 0.82f)  // Canvas: App background
     val Surface: Color get() = if (AppThemeState.isDark) Color(0xFF0A0A0A) else Color(0xFFFFFFFF)
     val SurfaceSubtle: Color get() = if (AppThemeState.isDark) Color(0xFF141414) else Color(0xFFF8F9FD)
-    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF262626) else Color(0xFFDCE0EC)        // Border
+    // Dark: #4A4A4A is 2.16:1 on the card (#111111) and 2.37:1 on the page (#000000). The old #262626
+    // was 1.25:1 and drew no edge at all; the WCAG component-boundary number for this card is #666666
+    // (3.34:1), which was deliberately not taken because at that weight the border reads as a drawn
+    // outline and the card starts to look boxed.
+    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF4A4A4A) else Color(0xFFDCE0EC)        // Border
     val BorderOutline: Color get() = if (AppThemeState.isDark) Color(0xFF333333) else Color(0xFFC5CBDD) // Outline
     val Divider: Color get() = if (AppThemeState.isDark) Color(0xFF1F1F1F) else Color(0xFFE4E7F0)
 
     val Text: Color get() = if (AppThemeState.isDark) Color(0xFFF5F5F5) else Color(0xFF0F2038)          // Ink 900
     val TextBody: Color get() = if (AppThemeState.isDark) Color(0xFFD4D4D4) else Color(0xFF4A5573)      // Body
-    val TextMuted: Color get() = if (AppThemeState.isDark) Color(0xFFA3A3A3) else Color(0xFF5A647E)     // Muted
-    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF525252) else Color(0xFFB4BBD0)  // Disabled
+    /**
+     * Muted text. It used to answer only to dark mode, which is why standard light and glass light
+     * painted every muted line the same grey and the glass style looked like it did nothing: 177 call
+     * sites across 29 files read this token, so the style has to be answered here rather than 177 times.
+     * Standard light is unchanged to the byte; only glass light moves, to the value that clears 4.5:1
+     * against the frosted card's real composite (5.72:1 at its darkest point, #D7EDE5).
+     */
+    val TextMuted: Color get() = when {
+        AppThemeState.isDark -> Color(0xFFB8B8B8)
+        AppThemeState.style == ThemeStyle.GLASS -> Color(0xFF4A5A72)
+        else -> Color(0xFF5A647E)
+    }
+    // Dark: 3.54:1 on the card, against 5.62:1 for the old #8C8C8C, which sat close enough to the muted
+    // token (#A3A3A3, 7.49:1) that a disabled control still read as a live one.
+    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF6B6B6B) else Color(0xFFB4BBD0)  // Disabled
     val TextOnNavyMuted = Color(0xFF9FB0C8)
 
     // Notice & Alerts
@@ -134,18 +160,27 @@ object YpFont {
         Font(R.font.cairo_bold, FontWeight.W700),
     )
 
-    /** Latin/English family — Quicksand (medium / semibold / bold). Every Latin/UI style resolves here. */
-    val Quicksand = FontFamily(
-        Font(R.font.quicksand_medium, FontWeight.W500),
-        Font(R.font.quicksand_semibold, FontWeight.W600),
-        Font(R.font.quicksand_bold, FontWeight.W700),
-    )
+    /**
+     * Latin/English family. Moa's rule: everything is Cairo, including Latin text and the option
+     * and filter labels, so a screen never shows two typefaces side by side. Cairo carries Latin
+     * glyphs, so this alias now resolves to Cairo for both scripts; the name stays so the existing
+     * call sites keep compiling.
+     */
+    val Quicksand = Cairo
 
     /** Price family (search badge and details price card): Tajawal Bold, free OFL, Latin and Arabic-Indic digits. */
     val Tajawal = FontFamily(
         Font(R.font.tajawal_bold, FontWeight.W500),
         Font(R.font.tajawal_bold, FontWeight.W600),
         Font(R.font.tajawal_bold, FontWeight.W700),
+    )
+
+    /** Display face from Moa's medicine-card design (Unbounded ExtraBold), used for the card's trade name and price digits. */
+    val Unbounded = FontFamily(
+        Font(R.font.unbounded_extrabold, FontWeight.W500),
+        Font(R.font.unbounded_extrabold, FontWeight.W600),
+        Font(R.font.unbounded_extrabold, FontWeight.W700),
+        Font(R.font.unbounded_extrabold, FontWeight.W800),
     )
 
     /** Arabic-facing alias, kept for the existing `if (arabic) YpFont.Arabic else YpFont.Quicksand` call sites. */
@@ -199,4 +234,3 @@ object YpType {
     val SheetTitle = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
         fontSize = 18.sp, lineHeight = 24.sp, textDirection = TextDirection.Content)
 }
-

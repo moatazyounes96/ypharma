@@ -1,0 +1,121 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.younes.ypharma.Recents
+import com.younes.ypharma.SearchHit
+import com.younes.ypharma.EntityType
+import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.v3.YpCatalog
+import com.younes.ypharma.ui.components.*
+import com.younes.ypharma.ui.theme.*
+
+internal suspend fun loadCatalogResults(query: String, category: String?): Resource<List<SearchIdxRow>> =
+    SearchPreviewOverride?.let { Resource.Success(it) }
+        ?: YpCatalog.search(query, YpCatalog.deptForAppCategory(category))
+
+internal fun openCatalogResult(
+    row: SearchIdxRow, query: String,
+    onOpenDetail: (String, Long, String, String?) -> Unit,
+) {
+    Recents.pushQuery(query)
+    YpCatalog.rememberRow(row)
+    if (row.rowNo > 0 || row.productId != null) {
+        Recents.push(SearchHit(EntityType.MARKET_ITEM, row.rowNo, row.tradeNameEn, row.category, "", row.tradeNameAr, row.productId))
+    }
+    onOpenDetail(row.category, row.rowNo, row.sourceDb, row.productId)
+}
+
+@Composable
+internal fun CatalogResultCard(
+    item: SearchIdxRow,
+    isArabicView: Boolean,
+    showCategory: Boolean,
+    first: Boolean,
+    onClick: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    // Parse fields cleanly for the reference card layout
+    val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
+    // Substance names come from packages.active_ingredient_* (enriched).
+    // Nothing else may stand in for them: a leaflet fragment and the
+    // trade name both used to reach this pill, so the card could label a
+    // product with a sentence from its leaflet or with its own name
+    // (review H-06). With no substance, the line is hidden instead.
+    val activeIng = if (isArabicView) {
+        item.ingredientAr?.takeIf { it.isNotBlank() && hasArLetters(it) }
+    } else {
+        item.ingredientEn?.takeIf { it.isNotBlank() }
+    }
+    // Total strength only (Moa, msg 44615936); the full breakdown stays on
+    // the detail page. totalStrength lives in DetailScreen.kt (same package).
+    val strengthStr = totalStrength(if (isArabicView) item.sAr else item.sEn)
+
+    val arName = item.tradeNameAr?.trim()?.takeIf { l -> l.isNotEmpty() && hasArLetters(l) } ?: item.sAr?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }
+        ?.takeIf { l -> l.length in 2..30 && l.none { it.isDigit() } && hasArLetters(l) }
+
+    val subtitleParts = item.subtitle?.split("|")?.map { it.trim() } ?: emptyList()
+    val shortForm = com.younes.ypharma.ui.components.DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
+    val form = if (isArabicView) {
+        shortForm ?: subtitleParts.getOrNull(0)?.let { com.younes.ypharma.ui.components.DosageForms.kindOf(it)?.ar }
+    } else {
+        shortForm ?: subtitleParts.getOrNull(0)?.let { cleanLeafletLine(it) }
+    }
+    val route = if (isArabicView) {
+        com.younes.ypharma.ui.components.DosageForms.routeAr(subtitleParts.getOrNull(1))
+    } else {
+        subtitleParts.getOrNull(1)?.let { cleanLeafletLine(it) }
+    }
+
+    val catStyle = com.younes.ypharma.ui.components.CategoryStyles.of(item.category)
+    Column {
+        if (showCategory) {
+            Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp, top = if (first) 0.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(catStyle.strong))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (isArabicView) catStyle.labelAr else catStyle.labelEn,
+                    style = if (isArabicView) YpType.Caption.ar().copy(color = catStyle.strong, fontWeight = FontWeight.Bold)
+                    else YpType.Caption.copy(color = catStyle.strong, fontWeight = FontWeight.Bold)
+                )
+            }
+        }
+        if (item.nearMatch) {
+            Text(
+                text = if (isArabicView) "قريب إملائياً" else "Near match",
+                style = (if (isArabicView) YpType.Caption.ar() else YpType.Caption).copy(color = theme.accent, fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)
+            )
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(if (theme.isDark) catStyle.strong.copy(alpha = 0.20f) else catStyle.tint)
+                .padding(6.dp)
+        ) {
+            YpMedicineCard(
+                tradeNameEn = item.tradeNameEn,
+                tradeNameAr = if (isArabicView) arName else null,
+                category = item.category,
+                manufacturer = null,
+                activeIngredient = activeIng,
+                strength = strengthStr,
+                packSize = null,
+                form = form,
+                route = route,
+                price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() }?.let { raw -> raw.toDoubleOrNull()?.let { v -> if (v % 1.0 == 0.0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(v.toLong()) else java.text.NumberFormat.getNumberInstance(java.util.Locale.US).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(v) } ?: raw },
+                arabicView = isArabicView,
+                onClick = onClick,
+            )
+        }
+    }
+}

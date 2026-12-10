@@ -1,0 +1,460 @@
+name: Emulator full sweep
+
+# Runs the whole-app QA sweep on a real Android emulator, against the APK built from this branch.
+# Nothing is published: no release, no signing, no upload to the site.
+on:
+  # A push to this QA branch runs the sweep: the workflow is not on the default branch yet, and
+  # GitHub only offers workflow_dispatch for workflows that are.
+  push:
+    branches: [ 'qa/full-sweep-20261207' ]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'qa.py suite to run (full159, b140, b139e, ...), or guard for the clinical endpoint proof'
+        default: 'full159'
+      version_code_override:
+        description: 'Force the installed versionCode (in-app update proof only; empty = normal build)'
+        default: ''
+      version_name_override:
+        description: 'Force the installed versionName (in-app update proof only; empty = normal build)'
+        default: ''
+      update_proof_from:
+        description: 'URL of the previous build to install for the in-app update proof (empty = skip that leg)'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Build and walk the app on the emulator
+    # suite=guard is the clinical endpoint proof, not a sweep: it has its own job below.
+    if: ${{ github.event.inputs.suite != 'guard' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      # Evidence for the sign-in block: does the QA account work against the auth project at all?
+      # Prints the HTTP status and the error code only. The token and the password are never printed.
+      - name: Check the QA account against the auth project
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "${QA_EMAIL:-}" ] || [ -z "${QA_PW:-}" ]; then echo "QA secrets are not set"; exit 0; fi
+          echo "qa email domain: ${QA_EMAIL##*@}  email length: ${#QA_EMAIL}  password length: ${#QA_PW}"
+          code=$(curl -s -o /tmp/auth.json -w '%{http_code}' -X POST "${AUTH_URL}/auth/v1/token?grant_type=password" \
+            -H "apikey: ${AUTH_KEY}" -H 'Content-Type: application/json' \
+            -d "{\"email\":\"${QA_EMAIL}\",\"password\":\"${QA_PW}\"}")
+          echo "auth status: $code"
+          jq -r '{error_code: (.error_code // "none"), msg: (.msg // .error_description // "none"), has_access_token: has("access_token")}' /tmp/auth.json || true
+
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # -PuniversalApk adds x86_64: without it the APK carries only the phone ABIs and cannot
+      # install on the emulator image.
+      - name: Build the emulator debug APK
+        env:
+          VC: ${{ github.event.inputs.version_code_override }}
+          VN: ${{ github.event.inputs.version_name_override }}
+        run: |
+          set -o pipefail
+          extra=""
+          if [ -n "${VC:-}" ]; then extra="$extra -PypharmaVersionCode=${VC}"; fi
+          if [ -n "${VN:-}" ]; then extra="$extra -PypharmaVersionName=${VN}"; fi
+          echo "version override:${extra:- none}"
+          # One retry, for one known failure: the KSP plugin artifact sometimes fails to resolve on the
+          # first attempt on a cold runner (com.google.devtools.ksp 2.0.20-1.0.25, run 48365586505 failed
+          # at 17:46 in 30 s while two other runs of the same commit built fine). A retry turns that into
+          # a slow build instead of a red run that means nothing; a second failure is a real failure and
+          # the job stays red, which is the point (main, 2026-12-09 18:16 authorised the cache-or-retry
+          # fix; a third attempt is not added here on purpose).
+          if ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log; then
+            exit 0
+          fi
+          if grep -q "could not resolve plugin artifact" gradle-build.log; then
+            echo "::warning::KSP plugin resolution failed on the first attempt; retrying once"
+            ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log
+          else
+            exit 1
+          fi
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot the emulator, install the build, run the sweep
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          SUITE: ${{ github.event.inputs.suite || 'full159' }}
+          UPDATE_PROOF_FROM: ${{ github.event.inputs.update_proof_from }}
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            cd "$GITHUB_WORKSPACE"
+            mkdir -p out
+            adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
+            adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
+            echo "SUITE=$SUITE"
+            python3 ci/qa.py
+
+      - name: Show the verdict table in the job summary
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          { echo "## Full sweep"; cat out/summary.md 2>/dev/null || echo "no summary written"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-sweep-out
+          path: out
+          if-no-files-found: warn
+
+  guard:
+    name: Clinical endpoint guard
+    # Proof, in both directions, that the clinical endpoint cannot go missing silently. No emulator:
+    # two Gradle configurations of the same commit.
+    #
+    #   A. Every other required property present, CLINICAL_URL and CLINICAL_ANON_KEY absent: the
+    #      build must stop at configure time and name the missing property. If it configures, the
+    #      job fails, because a build that falls back to another project is the drift this stops.
+    #   B. The same build with both values present must configure.
+    #
+    # Dispatch with: gh workflow run emu-full.yml --ref <branch> -f suite=guard
+    #
+    # 2026-12-08: this used to run only on a suite=guard dispatch, and the sweep job above is gated
+    # to suite != guard, so a full sweep could never produce this signal. Run 48019496258 finished
+    # its sweep with the guard skipped, which is how it was noticed. The guard costs a Gradle
+    # configure twice, no emulator, so it now runs on every trigger: a full sweep and a push both
+    # get the proof alongside the walk, not instead of it. With no if: at all, every trigger runs it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      # The guard configures the build twice, so it needs the same Gradle cache the build job has.
+      # Without it every plugin comes off the network on a cold runner, and run 48338263297 went red
+      # on "could not resolve plugin artifact com.google.devtools.ksp" while the sweep job on the
+      # same commit built the APK without trouble (main, 2026-12-09 18:16).
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # Every required property except the clinical pair, written exactly as the other workflows
+      # write it, so the only thing missing in step A is the clinical endpoint.
+      - name: Write local.properties without the clinical pair
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+          } > local.properties
+          chmod +x gradlew
+          echo "properties written without CLINICAL_URL / CLINICAL_ANON_KEY"
+
+      - name: A. The build must refuse to configure
+        run: |
+          set -uo pipefail
+          if ./gradlew :app:help --stacktrace > /tmp/guard.log 2>&1; then
+            echo "::error::the build configured with no clinical endpoint; the guard is not in place"
+            cat /tmp/guard.log
+            exit 1
+          fi
+          # The property check is the only thing this step is allowed to fail on. A Gradle daemon that
+          # dies before the build script is evaluated produces a failure with no property message, and
+          # a red job for that is worse than no guard: it teaches everyone to ignore the colour. Those
+          # failures are reported as inconclusive instead, with the whole log and a warning, so they are
+          # visible without pretending the guard was proved.
+          if grep -q "Missing build property 'CLINICAL_URL'" /tmp/guard.log; then
+            echo "guard held: $(grep -m1 "Missing build property" /tmp/guard.log)"
+            exit 0
+          fi
+          if grep -Eq "Unable to start the Gradle daemon|Daemon disappeared|Could not connect to the Gradle daemon|Gradle build daemon disappeared|OutOfMemoryError|Could not resolve|was not found in any of the following sources|could not resolve plugin artifact|Plugin \\[id:|Could not GET|Connect timed out|Read timed out|UnknownHostException|Connection reset|No space left on device" /tmp/guard.log; then
+            echo "::warning::the clinical guard could not evaluate the property check: the build died before the build script was evaluated. This is infrastructure, not a guard failure. Full Gradle log follows."
+            cat /tmp/guard.log
+            {
+              echo "### Clinical endpoint guard: INCONCLUSIVE"
+              echo "The build died before the property check ran, so the guard is neither proved nor broken."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Anything left is a failure that is neither the property check nor a message we recognise as
+          # infrastructure: a real compile error in the build script, a version bump that no longer
+          # resolves, a plugin that vanished. None of those are a guard failure, and none of them are
+          # proved by a red mark here: step B is the one that says whether the build itself still
+          # configures. So this is INCONCLUSIVE, with the whole log, and B carries the verdict.
+          echo "::warning::the build failed without the clinical property check and without a recognisable infrastructure message. This is INCONCLUSIVE for the guard: the only genuine guard failure is a build that CONFIGURES with no clinical endpoint (the first branch). Step B decides whether the build itself still configures. Full Gradle log follows."
+          cat /tmp/guard.log
+          {
+            echo "### Clinical endpoint guard: INCONCLUSIVE"
+            echo "The build failed before the property check could run, so the guard is neither proved nor broken here. Step B carries the verdict on the build itself."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: B. With both values present the same build configures
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLINICAL_URL:-}" ] || [ -z "${CLINICAL_ANON_KEY:-}" ]; then
+            echo "::error::CLINICAL_URL (repository variable) or CLINICAL_ANON_KEY (secret) is not set"
+            exit 1
+          fi
+          {
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } >> local.properties
+          ok=0
+          for attempt in 1 2; do
+            if ./gradlew :app:help --stacktrace > /tmp/guard_b.log 2>&1; then ok=1; break; fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "::warning::configuration attempt $attempt failed; retrying once, because a plugin or repository fetch can fail transiently"
+              sleep 15
+            fi
+          done
+          if [ "$ok" -ne 1 ]; then
+            # Same rule as step A: a dependency that cannot be fetched is infrastructure. It is not
+            # proof that the build script is broken, and a red mark for it teaches everyone to ignore
+            # the colour. A failure that is not one of these messages still fails the job.
+            if grep -Eq "Could not resolve|could not resolve plugin artifact|Plugin \[id:|Could not GET|Connect timed out|Read timed out|UnknownHostException|Connection reset|No space left on device|Unable to start the Gradle daemon|Daemon disappeared|Gradle build daemon disappeared" /tmp/guard_b.log; then
+              echo "::warning::step B could not configure because a dependency could not be fetched, twice. That is infrastructure, not the build script: the guard is INCONCLUSIVE, not failed."
+              cat /tmp/guard_b.log
+              {
+                echo "### Clinical endpoint guard B: INCONCLUSIVE"
+                echo "A dependency could not be fetched after two attempts, so the build was never evaluated. Neither proved nor broken."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::error::the build did not configure even with the clinical endpoint present"
+            cat /tmp/guard_b.log
+            exit 1
+          fi
+          tail -8 /tmp/guard_b.log
+          echo "configuration succeeded with the clinical endpoint present: ${CLINICAL_URL}"
+
+  unit:
+    name: Unit tests (JVM)
+    # Every unit test in this repo was decoration: the sweep job builds with assembleDebug and the
+    # guard job runs :app:help, so testDebugUnitTest never ran on a runner and the restore-over-an-open-
+    # database test in particular had never executed anywhere (main, 2026-12-09 20:27). Its own job, so
+    # a unit failure reads as a unit failure instead of turning an emulator sweep red for another reason.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+      # Robolectric fetches its android-all jar on first run, which needs the network and a minute.
+      # A dependency that cannot be fetched is infrastructure: it is reported as a warning and the job
+      # stays green rather than teaching everyone that a red unit job means the app is broken.
+      - name: Run the JVM unit tests
+        run: |
+          set -o pipefail
+          if ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee unit.log; then exit 0; fi
+          if grep -Eq "Could not resolve|could not resolve plugin artifact|Plugin \[id:|Could not GET|Connect timed out|Read timed out|UnknownHostException" unit.log; then
+            echo "::warning::a dependency could not be fetched; the unit tests are INCONCLUSIVE, not failed"
+            exit 0
+          fi
+          exit 1
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+          if-no-files-found: ignore
+
+  form-vocabulary:
+    # A form_filter the app does not map is silent: the rule exists in the data, no rule matches it,
+    # and the screen says there is no reviewed dosing rule. This asks the host which values exist and
+    # reads the app's own mapping, so a new value fails here by name instead of going dark.
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py

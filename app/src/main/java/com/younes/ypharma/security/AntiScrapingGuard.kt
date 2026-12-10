@@ -1,6 +1,7 @@
 package com.younes.ypharma.security
 
 import android.os.SystemClock
+import com.younes.ypharma.BuildConfig
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
@@ -111,7 +112,9 @@ object AntiScrapingGuard {
         val timestamp = System.currentTimeMillis()
         val nonce = ((timestamp * 31) xor 0x5F3759DF).toString(16)
         return mapOf(
-            "X-Client-App" to "ypharma-android-0.1.49",
+            // The build's own version, not a literal: a hardcoded one drifts the moment a release
+            // ships, and the backend then reads every request as an old client forever.
+            "X-Client-App" to "ypharma-android-" + BuildConfig.VERSION_NAME,
             "X-Client-Timestamp" to timestamp.toString(),
             "X-Client-Nonce" to nonce
         )

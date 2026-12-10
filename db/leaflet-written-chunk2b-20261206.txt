@@ -1,0 +1,186 @@
+# Leaflet heading-split repair: chunk 2b result record
+# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# created: 2026-12-06T23:15:00+02:00
+# WRITTEN rows (71): leaflet_text_id | length after | insertions written | verification.
+#   Roll back only a row whose every recorded offset holds a newline and whose reversal (newline -> space at
+#   each recorded offset) reproduces the md5(txt before) in leaflet-offsets-chunk2b-20261206.txt.
+# Per-line marks: every accepted line, by 1-based line number in the pre-write text:
+#   W = written (space replaced by newline).
+# REFUSED rows: never written, text unchanged, must never be rolled back.
+[written]
+
+9985|4857|1|ok
+10048|2276|1|ok
+10052|3406|1|ok
+10069|4851|1|ok
+10084|2752|1|ok
+10108|6274|2|ok
+10116|4795|1|ok
+10149|1354|1|ok
+10221|10252|2|ok
+10322|1414|1|ok
+10359|7062|5|ok
+10360|4203|10|ok
+10608|29515|1|ok
+10694|3946|1|ok
+10701|3985|2|ok
+10727|4908|4|ok
+10757|10775|3|ok
+10816|10416|3|ok
+10817|9967|1|ok
+10877|2739|1|ok
+10889|7332|2|ok
+10959|4835|1|ok
+10990|3228|3|ok
+11012|3796|1|ok
+11033|2593|1|ok
+11096|1168|1|ok
+11216|6309|1|ok
+11223|5827|1|ok
+11236|4083|1|ok
+11370|4942|1|ok
+11447|13253|1|ok
+11509|2282|1|ok
+11533|10672|1|ok
+11537|7321|2|ok
+11548|427|1|ok
+11785|3399|1|ok
+11827|6289|2|ok
+11855|2782|1|ok
+11932|5653|1|ok
+11945|736|1|ok
+12029|9662|1|ok
+12032|6981|1|ok
+12070|2566|1|ok
+12129|2168|1|ok
+12148|1532|1|ok
+12235|17481|1|ok
+12298|9476|1|ok
+12299|4275|1|ok
+12335|1345|1|ok
+12505|2302|1|ok
+12558|5196|1|ok
+12579|10529|1|ok
+12609|1483|1|ok
+12746|2927|1|ok
+12747|2929|1|ok
+12748|6880|2|ok
+12751|6717|1|ok
+12899|3119|1|ok
+12985|742|1|ok
+12993|11789|2|ok
+12994|11844|3|ok
+13159|12934|1|ok
+13312|1528|1|ok
+13449|9810|1|ok
+13465|2863|1|ok
+13496|5778|1|ok
+13501|3395|1|ok
+13550|2760|1|ok
+13826|7989|1|ok
+13874|8934|1|ok
+13875|8907|1|ok
+[lines]
+9985|6|1134|W|Children:
+10048|4|391|W|Special populations:
+10052|14|1361|W|Renal and hepatic impairment:
+10069|5|1587|W|Give twice a day, about 12 hours apart, by actual weight:
+10084|17|1779|W|Hepatic Impairment:
+10108|16|1362|W|Use with other medicines:
+10108|18|1643|W|Children:
+10116|35|3814|W|Patients with hepatic insufficiency:
+10149|4|545|W|Pediatric patients:
+10221|64|6660|W|Nelfinavir:
+10221|66|7042|W|Saquinavir:
+10322|4|336|W|Elderly:
+10359|2|100|W|Neuropathic pain:
+10359|10|1048|W|Discontinuation of Normolepsy:
+10359|15|1604|W|Elderly:
+10359|31|3252|W|Renal failure:
+10359|48|5352|W|Suicidal ideation and behavior:
+10360|2|100|W|Neuropathic pain:
+10360|7|762|W|Generalized Anxiety Disorder:
+10360|9|1264|W|Discontinuation of Normolepsy:
+10360|10|1486|W|Children:
+10360|11|1643|W|Elderly (Over 65 years of age) population:
+10360|12|1822|W|Administration:
+10360|13|1921|W|Renal and hepatic impairment:
+10360|22|3357|W|Renal impairment:
+10360|25|3815|W|Patients with hepatic impairment:
+10360|26|3922|W|Hepatic impairment:
+10608|47|7394|W|Renal and hepatic impairment:
+10694|32|3584|W|Renal and hepatic impairment:
+10701|35|3698|W|Renal and hepatic impairment:
+10701|37|3860|W|Hepatic impairment:
+10727|7|764|W|Elderly:
+10727|12|1495|W|Elderly:
+10727|44|3752|W|Renal Impairment:
+10727|49|4597|W|Hepatic Impairment:
+10757|3|492|W|Treatment and duration:
+10757|11|2689|W|Ribavirin dose:
+10757|25|4903|W|Laboratory values:
+10816|13|2342|W|Day 15 of first 2 cycles:
+10816|15|2733|W|Grade 3 At any time:
+10816|32|5017|W|Elderly:
+10817|13|2373|W|Day 15 of first 2 cycles:
+10877|13|1001|W|Chronic bacterial prostatitis:
+10889|21|2828|W|Renal impairment:
+10889|45|6690|W|Hepatic impairment:
+10959|23|1874|W|Children:
+10990|22|2990|W|Hepatic impairment:
+10990|23|3100|W|Male and female patients:
+10990|25|3262|W|Elderly patients:
+11012|15|1696|W|Ongoing monitoring:
+11033|4|398|W|Treatment of TIH in adults and older people:
+11096|5|537|W|Children:
+11216|18|2968|W|Creatinine clearance:
+11223|25|3768|W|Renal and hepatic impairment:
+11236|23|3980|W|Renal and hepatic impairment:
+11370|22|1945|W|Recommended intra-articular doses:
+11447|35|3612|W|Ribavirin is split into two daily doses and given with food:
+11509|9|969|W|Elderly:
+11533|37|4094|W|Other Antiepileptic Drugs:
+11537|13|1827|W|Elderly:
+11537|40|5337|W|Renal and hepatic impairment:
+11548|2|292|W|Elderly:
+11785|15|1852|W|Therefore:
+11827|17|2623|W|Ampoules for Intramuscular use:
+11827|32|4843|W|Renal impairment:
+11855|13|1972|W|Elderly:
+11932|36|4820|W|Intravenous dosage, adults:
+11945|6|540|W|Adults and children 12 years and over:
+12029|4|364|W|Adults and children over 12 years of age (50 kg or more):
+12032|28|3801|W|Pre-operative prophylaxis of surgical site infections:
+12070|14|1209|W|Impaired kidney function (creatinine clearance ≤ 50 ml/min):
+12129|17|1947|W|Elderly:
+12148|16|1004|W|These are general guidelines:
+12235|64|4898|W|Preparation and administration of Daptomycin for injection:
+12298|104|4659|W|Maintenance doses should be based on creatinine clearance:
+12299|33|2901|W|Pregabalin dose adjustment based on kidney function:
+12335|8|1186|W|Children:
+12505|12|1663|W|Renal and hepatic impairment:
+12558|25|2448|W|Elderly:
+12579|32|6247|W|Table 5:
+12609|5|565|W|Take these precautions when taking the medicine:
+12746|21|2399|W|Elderly:
+12747|22|2402|W|Elderly:
+12748|16|3612|W|Treatment initiation:
+12748|19|4234|W|Special populations:
+12751|36|3369|W|Cerebral oedema:
+12899|6|931|W|Elderly:
+12985|7|489|W|Elderly:
+12993|3|338|W|Dose:
+12993|69|10253|W|Microbiology:
+12994|23|4781|W|Intravenous Administration:
+12994|36|7331|W|Elderly:
+12994|50|9494|W|The urinary:
+13159|17|1643|W|Kidney and liver impairment:
+13312|17|1350|W|Renal and hepatic impairment:
+13449|3|278|W|recommended dosage schedule for adults is:
+13465|18|2058|W|Other symptoms include:
+13496|17|2985|W|Peripheral neuropathic pain:
+13501|6|301|W|induced prevention of rebleeding of peptic ulcers:
+13550|16|1926|W|Elderly:
+13826|2|336|W|a) Wilson's disease:
+13874|24|2075|W|If they cannot be avoided:
+13875|24|2075|W|If they cannot be avoided:

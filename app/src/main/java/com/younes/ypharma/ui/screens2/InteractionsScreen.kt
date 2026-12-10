@@ -1,43 +1,147 @@
 package com.younes.ypharma.ui.screens2
 
+import android.content.Context
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.ypharma.data.ClinicalReference
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.InteractionPair
+import com.younes.ypharma.data.InteractionsLookup
+import com.younes.ypharma.data.LabelInteraction
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.data.SelectionLookup
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.delay
 
 /**
- * InteractionsScreen — Honest state:
- * Displays clear information that multi-drug interaction checker has no table in this database.
+ * Interactions screen.
+ *
+ * The pair data comes from the DailyMed-derived dataset (Zenodo v4, CC BY 4.0) through the
+ * read-only wrapper public.product_interactions_for. Three outcomes stay visibly different:
+ * a recorded pair with its severity, mechanism and label citation; the dataset covers the
+ * ingredients but has no pair record for them; and none of the product's ingredients is in the
+ * dataset at all. A missing record is never shown as reassurance, and a blank management field
+ * is shown as "no action stated in the label", never as advice.
+ *
+ * The label sentences are quoted in English, which is how the source carries them; the UI labels
+ * follow the screen language.
  */
 @Composable
 fun InteractionsScreen(
     arabic: Boolean = false,
+    // When the screen is opened from a product page, that product is already in the list, so the
+    // user never retypes a name they are looking at. It is the same id the manual checker adds
+    // (the catalog row number) and the same lookup runs for it.
+    initialProductId: Long? = null,
+    initialProductName: String = "",
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {}
 ) {
-    Column(Modifier.fillMaxSize().background(YpColor.Bg)) {
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var selected by remember(initialProductId) {
+        mutableStateOf(
+            if (initialProductId != null) listOf(initialProductId to initialProductName)
+            else emptyList()
+        )
+    }
+    // One call answers for the whole list: the pairs the medicines share with each other, and each
+    // product's coverage from the same answer. There is no per-product interaction call any more.
+    var selection by remember { mutableStateOf<SelectionLookup?>(null) }
+    // The product's own leaflet text, read separately from the pair dataset: a product can be in
+    // the pair dataset and still carry label sentences the pair record does not quote.
+    var labelStates by remember { mutableStateOf<Map<Long, LabelInteraction>>(emptyMap()) }
+
+    val focus = LocalFocusManager.current
+    val view = LocalView.current
+    val ctx = LocalContext.current
+
+    // Adding a medicine puts the pairs on the screen, and the keyboard would sit over them. The
+    // field gives up focus and the keyboard is dismissed as soon as a medicine is added.
+    fun dismissKeyboard() {
+        focus.clearFocus()
+        (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    // Opened from a product page: the product is already in the list, so the field is not focused
+    // and the keyboard never opens.
+    LaunchedEffect(initialProductId) { if (initialProductId != null) dismissKeyboard() }
+
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
+        delay(300)
+        results = when (val r = CloudCatalogRepository.search(q, limit = 6)) {
+            is Resource.Success -> r.data
+            else -> emptyList()
+        }
+    }
+
+    LaunchedEffect(selected) {
+        selection = if (selected.isEmpty()) null
+                    else ClinicalReference.interactionsForProducts(selected.map { it.first })
+        // The product's own leaflet text stays its own read: it is a different dataset from the
+        // interaction pairs, and it is quoted per product.
+        selected.forEach { (id, _) ->
+            if (!labelStates.containsKey(id)) {
+                labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic))
+            }
+        }
+    }
+
+    /** The selection's answer, cut down to one product, so a card keeps its three states. */
+    fun lookupFor(id: Long): InteractionsLookup? {
+        val sel = selection ?: return null
+        if (sel is SelectionLookup.Failed) return InteractionsLookup.Failed(sel.message)
+        sel as SelectionLookup.Loaded
+        val own = sel.data.products.firstOrNull { it.productId == id }
+        if (own != null) return InteractionsLookup.Loaded(own)
+        return if (sel.data.unresolved.contains(id))
+            InteractionsLookup.Failed("row $id is not a product in the catalogue") else null
+    }
+
+    Column(Modifier.fillMaxSize()) {
         YpHeader {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 YpBackButton(onClick = onBack)
                 Spacer(Modifier.width(YpSpace.S10))
                 Column {
                     Text(
-                        text = if (arabic) "التداخلات الدوائية" else "Drug Interactions Checker",
+                        text = if (arabic) "التداخلات الدوائية" else "Drug interactions",
                         style = if (arabic) YpType.DrugName.ar().copy(color = Color.White)
                         else YpType.DrugName.copy(color = Color.White)
                     )
                     Spacer(Modifier.height(YpSpace.S2))
                     Text(
-                        text = if (arabic) "فحص التفاعلات بين الأدوية المتعددة"
-                        else "Multi-drug interaction analysis & severity checker",
+                        text = if (arabic) "ما تسجله النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة لكل مستحضر"
+                        else "What the official labels and licensed interaction datasets record for each product",
                         style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                         else YpType.Body.copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
                     )
@@ -46,21 +150,406 @@ fun InteractionsScreen(
         }
 
         Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = YpSpace.ScreenPadding, vertical = YpSpace.S24)
+            Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(horizontal = YpSpace.ScreenPadding, vertical = YpSpace.S16),
+            verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
         ) {
-            YpHonestStateCard(
-                title = if (arabic) "فحص التداخلات: لا يوجد مصدر بيانات حالياً" else "Drug Interactions: No Data Source Yet",
-                message = if (arabic) "قاعدة بيانات هيئة الدواء المصرية المتاحة حالياً تتضمن تسجيلات المستحضرات والنشرات الرسمية فقط، ولا تشمل مصفوفة موثقة للتداخلات الدوائية. نعرض هذه الحالة بصدق بدلاً من عرض نتائج غير موثقة، وستُفعّل الميزة فور توفر مصدر موثوق."
-                else "The current EDA cloud database holds official product registrations and monograph texts. An automated pair interaction matrix is not present in this database, and honest state is shown without fabricating clinical data.",
-                arabic = arabic,
-                icon = YpIcons.Interactions,
-                isWarning = false
-            )
+            Card {
+                Text(
+                    if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة، وغياب السجل لا يعني أن الدواءين آمنان معًا."
+                    else "This screen does not compute interactions. It shows what the official labels and licensed interaction datasets record; a missing record does not mean two medicines are safe together.",
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                )
+            }
+
+            Card {
+                Text(if (arabic) "أضف دواءً" else "Add a medicine",
+                    style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                    else YpType.Body.copy(fontWeight = FontWeight.Bold))
+                Spacer(Modifier.height(YpSpace.S8))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+                        .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    if (query.isEmpty()) {
+                        Text(if (arabic) "اسم الدواء" else "Medicine name",
+                            style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextMuted, fontSize = 13.sp)
+                            else YpType.Body.copy(color = YpColor.TextMuted, fontSize = 13.sp))
+                    }
+                    BasicTextField(
+                        value = query, onValueChange = { query = it },
+                        textStyle = (if (arabic) YpType.Body.ar() else YpType.Body).copy(color = YpColor.Text),
+                        cursorBrush = SolidColor(YpColor.MintDark),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                results.forEach { row ->
+                    Spacer(Modifier.height(YpSpace.S8))
+                    Text(
+                        (if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
+                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.SemiBold)
+                        else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
+                            if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
+                            query = ""; results = emptyList()
+                            dismissKeyboard()
+                        }.padding(vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (selected.isEmpty()) {
+                Card {
+                    Text(
+                        if (arabic) "لم تُضف أدوية بعد" else "No medicines added yet",
+                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                        else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+
+            // Between the medicines themselves. This is the question the screen exists to answer and
+            // the reason a person adds a second medicine, so it comes before the per-product blocks.
+            // A pair that is both inside one combination product and between two of them is one row
+            // here and is not repeated on the product card below.
+            val sel = selection
+            if (sel is SelectionLookup.Loaded && selected.size >= 2) {
+                val shared = sel.data.pairs
+                if (shared.isNotEmpty()) {
+                    Card {
+                        Text(
+                            if (arabic) "تداخلات بين الأدوية المضافة" else "Interactions between the medicines in your list",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(YpSpace.S6))
+                        Text(
+                            if (arabic) "كل سطر يذكر الدوائين المعنيين." else "Each row names the two medicines it involves.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                        )
+                        shared.forEach { sp ->
+                            val left = if (sp.aProducts.isEmpty()) sp.a else sp.a + " (" + sp.aProducts.joinToString(", ") + ")"
+                            val right = if (sp.bProducts.isEmpty()) sp.b else sp.b + " (" + sp.bProducts.joinToString(", ") + ")"
+                            PairBlock(sp.asPair(), arabic, "$left + $right")
+                        }
+                    }
+                } else if (sel.data.products.any { it.inDataset }) {
+                    Card {
+                        Text(
+                            if (arabic) "لا يوجد تداخل مسجّل بين الأدوية المضافة." else "No interaction is recorded between the medicines in your list.",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(YpSpace.S6))
+                        Text(
+                            if (arabic) "هذا يعني أن السجل لا يحتوي على تداخل بينها، وليس تأكيدًا للسلامة." else "That means the record holds no interaction between them. It is not a confirmation of safety.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
+                        )
+                    }
+                }
+            }
+
+            selected.forEach { (id, name) ->
+                Card {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, style = if (arabic) YpType.DrugName.ar().copy(fontSize = 15.sp)
+                        else YpType.DrugName.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
+                        Text(if (arabic) "حذف" else "Remove",
+                            style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.Danger),
+                            modifier = Modifier.clickable {
+                                selected = selected.filterNot { it.first == id }
+                                labelStates = labelStates - id
+                            })
+                    }
+                    Spacer(Modifier.height(YpSpace.S8))
+                    when (val s = lookupFor(id)) {
+                        null -> Text(if (arabic) "جاري التحميل…" else "Loading…",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted))
+
+                        is InteractionsLookup.Failed -> Text(
+                            if (arabic) "تعذر تحميل بيانات التداخلات. حاول مرة أخرى."
+                            else "Interaction data could not be loaded: ${s.message}",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
+                        )
+
+                        is InteractionsLookup.Loaded -> {
+                            val d = s.data
+                            when {
+                                d.pairs.isNotEmpty() -> {
+                                    Text(
+                                        if (arabic) "التداخلات المسجلة (${d.pairs.size})"
+                                        else "Recorded interactions (${d.pairs.size})",
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                                    )
+                                    d.pairs.forEach { p -> PairBlock(p, arabic) }
+                                }
+
+                                d.ingredientCount == 0 -> Text(
+                                    if (arabic) (if (d.rolesKnown) "لا توجد أي مادة فعالة مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة."
+                                                 else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
+                                    else (if (d.rolesKnown) "No active ingredients are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."
+                                          else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+
+                                d.inDataset -> Text(
+                                    if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                                 else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
+                                    else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
+                                          else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+
+                                else -> Text(
+                                    if (arabic) "لا توجد أي مادة فعالة من هذا المستحضر في قاعدة بيانات التداخلات، فلا يوجد ما يُعرض له. هذا عدم شمول، وليس نتيجة."
+                                    else "None of this product's active ingredients is in the interaction dataset, so nothing is recorded for it. That is non-coverage, not a result.",
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+                            }
+                            if (d.ingredients.isNotEmpty()) {
+                                Spacer(Modifier.height(YpSpace.S8))
+                                IngredientCoverage(d, arabic)
+                            }
+                            Spacer(Modifier.height(YpSpace.S6))
+                            Text(
+                                if (arabic) "المصدر: ${d.attribution}"
+                                else "Source: ${d.attribution}",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(YpSpace.S8))
+                    when (val li = labelStates[id]) {
+                        null -> Unit
+
+                        is LabelInteraction.Text -> {
+                            Text(
+                                if (arabic) "نص النشرة الرسمية" else "Official leaflet text",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
+                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(li.text,
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 13.sp)
+                                else YpType.Body.copy(fontSize = 13.sp))
+                        }
+
+                        is LabelInteraction.NoSection -> Text(
+                            if (arabic) "نشرة هذا المستحضر في قاعدة البيانات لا تحتوي على قسم للتداخلات. هذا نقص في البيانات، وليس تأكيدًا لعدم وجود تداخل."
+                            else "This product's leaflet in the dataset has no interactions section. That is a gap in the data, not a confirmation that no interaction exists.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                        )
+
+                        is LabelInteraction.NotCovered -> Text(
+                            if (arabic) "هذا المستحضر غير مشمول في بيانات النشرات، فلا توجد معلومات تداخلات له."
+                            else "This product is not in the leaflet dataset, so no interaction information exists for it.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                        )
+
+                        is LabelInteraction.Failed -> Text(
+                            if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
+                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(YpSpace.S8))
         }
 
-        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+        YpBottomNav(activeId = "interact", arabic = arabic, onSelect = onSelectTab)
     }
+}
+
+/** One recorded pair: severity, the label sentence, the action the label states, and the citation. */
+@Composable
+private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = null) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Spacer(Modifier.height(YpSpace.S10))
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+            .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp)).padding(YpSpace.S12)
+    ) {
+        Text(header ?: "${p.a} + ${p.b}",
+            style = YpType.DrugName.copy(fontSize = 13.sp, color = YpColor.Text))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            severityLabel(p.severity, arabic),
+            style = YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = severityColor(p.severity))
+        )
+        p.mechanism?.let { m ->
+            Spacer(Modifier.height(YpSpace.S8))
+            Text(
+                if (p.isExternal) {
+                    if (arabic) "ملاحظة من قاعدة بيانات خارجية (ليست من النشرة)" else "Dataset note (not from the label)"
+                } else {
+                    if (arabic) "نص النشرة (بالإنجليزية كما ورد)" else "Label sentence (quoted)"
+                },
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+            Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = YpColor.Text))
+        }
+        Spacer(Modifier.height(YpSpace.S8))
+        val management = p.management?.takeIf { it.isNotBlank() }
+        Text(
+            management ?: if (p.isExternal) {
+                if (arabic) "لا يوجد إجراء مذكور في قاعدة البيانات لهذا التداخل."
+                else "No action is stated in the dataset for this interaction."
+            } else {
+                if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
+                else "No action is stated in the label for this interaction."
+            },
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+            else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+        )
+        p.citation?.let { c ->
+            // Moa, 09:01:50: drop the repeated excerpt ("شيل المكرر"), but only when the excerpt says
+            // nothing the quoted sentence does not already say. Compared after trimming and collapsing
+            // whitespace, with the [Section: ...] marker set aside, because the marker stays either way.
+            if (!sameAsQuotedSentence(c, p.mechanism)) {
+                Spacer(Modifier.height(YpSpace.S8))
+                Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+            } else {
+                sectionMarker(c)?.let { m ->
+                    Spacer(Modifier.height(YpSpace.S8))
+                    Text(m, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+                }
+            }
+        }
+        // Provenance line: an external pair says so here, in its own words, never as label text.
+        if (p.isExternal) {
+            Spacer(Modifier.height(YpSpace.S8))
+            Text(
+                if (arabic) "المصدر ليس النشرة: " + p.externalSourceLine()
+                else "Not from the label: " + p.externalSourceLine(),
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.Warning)
+                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.Warning)
+            )
+        }
+        if (!p.isExternal) {
+            Spacer(Modifier.height(YpSpace.S8))
+            val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
+                java.net.URLEncoder.encode(p.a, "UTF-8")
+            Text(
+                if (arabic) "ابحث عن النشرة في DailyMed (رابط بحث)" else "Search DailyMed for the label (search link)",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold)
+                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold),
+                modifier = Modifier.clickable {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+
+private val SECTION_MARKER = Regex("""\[\s*Section\s*:[^\]]*\]""")
+
+private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
+
+/** The citation's own [Section: ...] marker, which is kept even when the excerpt text is dropped. */
+private fun sectionMarker(citation: String): String? = SECTION_MARKER.find(citation)?.value
+
+/** True when the citation adds no words beyond the quoted sentence, so printing it would repeat it. */
+private fun sameAsQuotedSentence(citation: String, quote: String?): Boolean {
+    if (quote.isNullOrBlank()) return false
+    fun norm(s: String) = SECTION_MARKER.replace(s, " ").replace(Regex("\\s+"), " ").trim()
+    val a = norm(citation); val b = norm(quote)
+    return a.isNotEmpty() && a == b
+}
+
+/** Which of the product's ingredients the dataset knows, in the catalog's own Arabic name when available. */
+@Composable
+private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, arabic: Boolean) {
+    Text(
+        if (d.rolesKnown) (if (arabic) "المواد الفعالة" else "Active ingredients")
+        else (if (arabic) "المكوّنات المسجّلة" else "Recorded components"),
+        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
+        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
+    )
+    d.ingredients.forEach { ing ->
+        val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
+        val tag = if (ing.covered) (if (arabic) "مشمولة" else "in dataset")
+        else (if (arabic) "غير مشمولة" else "not covered")
+        // The row's order is written out per language instead of being mirrored by the layout
+        // direction, and the weight sits between the name and the tag. Both ways this row has been
+        // wrong are on record: run 48483158344 put the bullet on the left with the tag jammed
+        // against the name, and 1.0.204 mirrored the bullet but left the name at the far left with
+        // the tag still touching it ("مشمولةWarfarin"). With the order explicit, the name cannot
+        // leave the bullet's side and the tag cannot touch the name.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Top) {
+                if (arabic) {
+                    Text(tag, style = coverageTagStyle(ing.covered))
+                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, style = YpType.Body.ar().copy(fontSize = 11.sp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                } else {
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = YpType.Body.copy(fontSize = 11.sp))
+                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tag, style = coverageTagStyle(ing.covered))
+                }
+            }
+        }
+    }
+}
+
+/** The coverage tag's own style: the colour is the only thing that changes between the two states. */
+@Composable
+private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
+    fontSize = 10.sp,
+    color = if (covered) YpColor.MintDark else YpColor.Warning
+)
+
+private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
+    "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"
+    "major" -> if (arabic) "تداخل شديد" else "Major"
+    "moderate" -> if (arabic) "تداخل متوسط" else "Moderate"
+    "minor" -> if (arabic) "تداخل خفيف" else "Minor"
+    else -> severity
+}
+
+private fun severityColor(severity: String): Color = when (severity.lowercase()) {
+    "contraindicated", "major" -> YpColor.Danger
+    "moderate" -> YpColor.Warning
+    else -> YpColor.TextMuted
+}
+
+@Composable
+private fun Card(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+            .border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
+            .padding(YpSpace.S14),
+        content = content
+    )
 }

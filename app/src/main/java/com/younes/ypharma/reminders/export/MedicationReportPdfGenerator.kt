@@ -83,7 +83,7 @@ object MedicationReportPdfGenerator {
             canvas.drawText("• ${plan.customName} $strength (${plan.doseAmount} ${plan.doseUnit})", 45f, yPos, paint)
             yPos += 12f
             paint.color = Color.rgb(100, 116, 139)
-            canvas.drawText("   Schedule: $times  ·  Instructions: ${plan.instructions.raw}", 45f, yPos, paint)
+            canvas.drawText("   Schedule: $times  ·  Instructions: ${plan.instructions.label(context)}", 45f, yPos, paint)
             paint.color = Color.rgb(15, 23, 42)
         }
 
@@ -107,7 +107,7 @@ object MedicationReportPdfGenerator {
                 yPos += 16f
                 if (yPos > 790f) break
                 val time = sdf.format(Date(dose.event.effectiveAt()))
-                val status = dose.event.status.raw
+                val status = dose.event.status.label(context)
                 canvas.drawText("$time  |  ${dose.plan.customName}  |  Status: $status", 45f, yPos, paint)
             }
         }

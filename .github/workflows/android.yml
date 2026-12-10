@@ -6,10 +6,26 @@ name: Android build
 on:
   workflow_dispatch:
     inputs:
+      render_all:
+        description: 'Upload every PNG the unit-test run left under app/. Frames are rendered by detail-frames.yml, not here'
+        type: boolean
+        default: false
       universal_apk:
         description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
         type: boolean
         default: false
+      arm64_only:
+        description: 'Delivery build for an arm64 phone (-Parm64Only, drops the 32-bit library)'
+        type: boolean
+        default: false
+      version_code:
+        description: 'Force versionCode (empty = 1000 + run number). Refused unless it beats the highest published app_versions row.'
+        type: string
+        default: ''
+      version_name:
+        description: 'Force versionName (empty = 1.0.<run number>), e.g. 1.0.238'
+        type: string
+        default: ''
   push:
     branches: [ main, master ]
 
@@ -42,6 +58,19 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - name: Set up Gradle (with build cache)
         uses: gradle/actions/setup-gradle@v4
 
@@ -55,12 +84,18 @@ jobs:
           SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
           AUTH_URL: ${{ secrets.AUTH_URL }}
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           missing=""
           for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
                       SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
-                      AUTH_URL AUTH_PUBLISHABLE_KEY; do
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -76,7 +111,81 @@ jobs:
             echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
             echo "AUTH_URL=${AUTH_URL}"
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
+
+      # One fixed signing identity for every build, so APK updates install over the old version
+      # (Moa, msg 44162888; .github change approved in msg 44278480). Skipped when the secrets are absent.
+      - name: Decode the fixed signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "No ANDROID_KEYSTORE_BASE64 secret: debug APK keeps the per-run debug key."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixed.jks"
+          {
+            echo "YPHARMA_KEYSTORE_FILE=$RUNNER_TEMP/fixed.jks"
+            echo "YPHARMA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "YPHARMA_KEY_ALIAS=$KEY_ALIAS"
+            echo "YPHARMA_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # A manual version number is only safe if it cannot go backwards or collide: the in-app updater
+      # compares versionCode, so a code at or below the highest published row is invisible to every
+      # installed phone, and a duplicate of a shipped build is worse. Reads both projects because
+      # app_versions lives in ypharma-users, not in the catalogue project.
+      - name: Refuse a forced version that is not newer than the published one
+        if: inputs.version_code != ''
+        env:
+          VC: ${{ inputs.version_code }}
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          case "$VC" in
+            ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
+          esac
+          max=0
+          answered=0
+          for pair in "PRIMARY|${PRIMARY_URL}|${PRIMARY_KEY}" "SECONDARY|${SECONDARY_URL}|${SECONDARY_KEY}"; do
+            name="${pair%%|*}"; rest="${pair#*|}"; url="${rest%%|*}"; key="${rest##*|}"
+            if [ -z "$url" ] || [ -z "$key" ]; then echo "$name: no url or key, skipped"; continue; fi
+            for profile in api public; do
+              body=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+                -H "apikey: $key" -H "Authorization: Bearer $key" -H "Accept-Profile: $profile" \
+                "$url/rest/v1/app_versions?select=version_code&order=version_code.desc&limit=1" || true)
+              status=$(printf '%s' "$body" | tail -n1)
+              payload=$(printf '%s' "$body" | sed '$d')
+              if [ "$status" = "200" ]; then
+                code=$(printf '%s' "$payload" | jq -r 'if type=="array" then (.[0].version_code // empty) else empty end' 2>/dev/null || true)
+                echo "$name ($profile): highest published version_code=${code:-none}"
+                answered=$((answered+1))
+                if [ -n "${code:-}" ] && [ "$code" -gt "$max" ]; then max=$code; fi
+                break
+              fi
+            done
+          done
+          if [ "$answered" -eq 0 ]; then
+            echo "::error::could not read app_versions from either project, so a forced version_code cannot be checked"
+            exit 1
+          fi
+          echo "Highest published version_code: $max. Forcing $VC."
+          if [ "$VC" -le "$max" ]; then
+            echo "::error::version_code $VC is not greater than the highest published version_code $max"
+            exit 1
+          fi
 
       - name: Make the Gradle wrapper executable
         run: |
@@ -90,15 +199,37 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
 
+      # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
+      # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
+      # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle
+      # read as up to date, so the tests never ran again and the step reported success while writing
+      # no image. A render also has no business failing a release job.
+      - name: Upload every PNG under app
+        if: always() && inputs.render_all
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-shots
+          path: |
+            app/**/*.png
+          if-no-files-found: warn
+
       - name: Assemble debug APK
         run: |
           set -o pipefail
           ./gradlew assembleDebug --stacktrace 2>&1 | tee -a gradle-build.log
 
       - name: Assemble release APK (unsigned)
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace 2>&1 | tee -a gradle-build.log
+          args=()
+          if [ "${{ inputs.arm64_only }}" = "true" ]; then args+=("-Parm64Only"); fi
+          if [ -n "${VC:-}" ]; then args+=("-PypharmaVersionCode=$VC"); fi
+          if [ -n "${VN:-}" ]; then args+=("-PypharmaVersionName=$VN"); fi
+          echo "assembleRelease ${args[*]:-}"
+          ./gradlew assembleRelease "${args[@]}" --stacktrace 2>&1 | tee -a gradle-build.log
 
       # Surfaces compiler/test errors on the run page: step logs get truncated, the summary does not.
       - name: Show build errors in the job summary
@@ -181,3 +312,20 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-*.html
+
+  form-vocabulary:
+    # A form_filter the app does not map is silent: the rule exists in the data, no rule matches it,
+    # and the screen says there is no reviewed dosing rule. This asks the host which values exist and
+    # reads the app's own mapping, so a new value fails here by name instead of going dark.
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py
