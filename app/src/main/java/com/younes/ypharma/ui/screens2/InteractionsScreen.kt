@@ -168,7 +168,9 @@ fun InteractionsScreen(
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,
-                watermark = { DdWatermark(YpIcons.Interactions, brand.copy(alpha = 0.12f)) },
+                // No watermark on this card: the glyph is large enough to cross the search field's
+                // edge, and an arc through the field reads as a rendering fault rather than as a mark.
+                watermark = null,
             ) {
                 DdCardTitle(if (arabic) "أضف دواءً" else "Add a medicine", tokens)
                 Spacer(Modifier.height(10.dp))

@@ -970,11 +970,22 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
     }
 }
 
+/**
+ * A range as the card prints it: one number when both ends are the same, otherwise low to high. A
+ * ceiling of 900 and 900 is one ceiling, and printing "900 - 900" reads as a mistake to anyone
+ * checking a dose.
+ */
+private fun rangeText(lo: Double, hi: Double, unit: String): String {
+    val a = fmt(lo); val b = fmt(hi)
+    return if (a == b) a + " " + unit else a + " - " + b + " " + unit
+}
+
 /** An age band as the label writes it: months under two years, years above. */
 private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
     fun side(m: Double): String = if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
     else fmt(m) + (if (arabic) " شهر" else " mo")
     return if (hi == null) (if (arabic) "من " else "from ") + side(lo)
+    else if (side(lo) == side(hi)) side(lo)
     else side(lo) + " – " + side(hi)
 }
 
@@ -1050,7 +1061,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     )
                     Spacer(Modifier.width(8.dp))
                     DdLatin(
-                        fmt(d.first) + " – " + fmt(d.second) + " " + unitDaily,
+                        rangeText(d.first, d.second, unitDaily),
                         tokens,
                         size = 11.5f,
                         weight = FontWeight.ExtraBold,
@@ -1074,7 +1085,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     )
                     Spacer(Modifier.width(8.dp))
                     DdLatin(
-                        fmt(perDose.first / concentrationMgPerMl) + " - " + fmt(perDose.second / concentrationMgPerMl) + " mL",
+                        rangeText(perDose.first / concentrationMgPerMl, perDose.second / concentrationMgPerMl, "mL"),
                         tokens,
                         size = 11.5f,
                         weight = FontWeight.ExtraBold,
