@@ -184,11 +184,12 @@ internal fun resolveMakerLogo(
     bundled: (String) -> android.graphics.Bitmap?,
 ): android.graphics.Bitmap? {
     if (!hostedUrl.isNullOrBlank()) hosted(hostedUrl)?.let { return it }
-    // A bundled mark is the app's own asset, so it is the fallback whether or not the hosted name
-    // lookup is allowed; blocking hosted sources must not take the bundled mark away with them.
-    if (!allowNameLookup) return names.firstNotNullOfOrNull(bundled)
-    names.firstNotNullOfOrNull(byName)?.let { return it }
-    return names.firstNotNullOfOrNull(bundled)
+    // A bundled mark is the app's own asset and the one he approved for those companies (Kahira), so
+    // it is drawn before the hosted name lookup: nothing that draws today may start drawing a
+    // different logo because a hosted file appeared. It is also the fallback when the lookup is off.
+    names.firstNotNullOfOrNull(bundled)?.let { return it }
+    if (!allowNameLookup) return null
+    return names.firstNotNullOfOrNull(byName)
 }
 
 internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
@@ -748,12 +749,15 @@ fun DetailScreen(
                         val makerLogo by produceState<android.graphics.Bitmap?>(null, p.manufacturerLogoUrl, logoNames, f.manuLogoAllowed) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 resolveMakerLogo(
-                                    // Bundled mark only, as the card drew it before this branch: he
-                                    // asked for the Kahira mark back exactly as it was, so the hosted
-                                    // logo_url precedence stays parked until he says otherwise.
+                                    // The bundled mark still wins where the app has one: he asked for
+                                    // the Kahira mark back exactly as it was, and no company may start
+                                    // drawing a different logo because a hosted file exists. What
+                                    // changed on 10 Dec is that every company WITHOUT a bundled mark
+                                    // stopped drawing at all: the hosted table holds 1,174 companies
+                                    // and the card never looked at it. It looks again, second.
                                     hostedUrl = null,
                                     names = logoNames,
-                                    allowNameLookup = false,
+                                    allowNameLookup = true,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
                                     bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },

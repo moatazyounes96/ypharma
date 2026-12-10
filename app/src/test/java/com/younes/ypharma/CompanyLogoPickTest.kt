@@ -80,21 +80,46 @@ class CompanyLogoPickTest {
         assertEquals(0, nameCalls)
     }
 
-    @Test fun nameLookupIsUsedWhenThereIsNoStoredUrl() {
+    /**
+     * The Kahira rule: a company the app already bundles keeps exactly that mark, whatever the hosted
+     * table holds for it. His words were "لا حلو سيبه", and a hosted file appearing later must not
+     * quietly swap it.
+     */
+    @Test fun theBundledMarkIsDrawnBeforeTheHostedNameLookup() {
         val byName = px(0xFF00FF00.toInt())
         val bundled = px(0xFF0000FF.toInt())
+        var nameCalls = 0
         val out = resolveMakerLogo(
             hostedUrl = null,
             names = listOf("Kahira Pharmaceutical & Chemical Industries, Cairo, Egypt"),
             allowNameLookup = true,
             hosted = { error("no stored url expected") },
-            byName = { byName },
+            byName = { nameCalls++; byName },
             bundled = { bundled },
+        )
+        assertSame(bundled, out)
+        assertEquals(0, nameCalls)
+    }
+
+    /**
+     * Amoun on 10 Dec: the app bundles 38 companies, the hosted table holds 1,174, and the card only
+     * ever drew the first set, so every other company lost its logo. A company with no bundled mark
+     * draws the hosted one.
+     */
+    @Test fun aCompanyWithNoBundledMarkDrawsTheHostedLogo() {
+        val byName = px(0xFF00FF00.toInt())
+        val out = resolveMakerLogo(
+            hostedUrl = null,
+            names = listOf("Amoun"),
+            allowNameLookup = true,
+            hosted = { error("no stored url expected") },
+            byName = { byName },
+            bundled = { null },
         )
         assertSame(byName, out)
     }
 
-    @Test fun bundledIsTheLastResort() {
+    @Test fun theBundledMarkStillDrawsWhenTheLookupFindsNothing() {
         val bundled = px(0xFF0000FF.toInt())
         val out = resolveMakerLogo(
             hostedUrl = "",
