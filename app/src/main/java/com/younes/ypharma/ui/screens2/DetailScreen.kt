@@ -676,10 +676,14 @@ fun DetailScreen(
                     val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // Something price-shaped is still on its way (the shop rows, the cosmetics worker, a live read):
-                    // the button says so instead of looking ready.
-                    val priceBusy = pharm == null || cosLoading || liveLoading
+                    // the button says so instead of looking ready. A product with no package row cannot have a
+                    // price lookup at all, and that used to leave this button spinning for ever because the
+                    // fetch returns early and pharm stayed null (review H-05). No lookup means no button: a
+                    // control that can never finish is worse than one that is not there.
+                    val pricesUnavailable = rowNo <= 0L
+                    val priceBusy = !pricesUnavailable && (pharm == null || cosLoading || liveLoading)
                     // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
-                    Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
+                    if (!pricesUnavailable) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
                         .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
