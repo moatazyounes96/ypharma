@@ -2955,6 +2955,108 @@ def suite_navfix():
     log('  SUMMARY navfix', json.dumps(FULL, sort_keys=True))
 
 
+def suite_screens():
+    """One frame per reachable screen, Arabic first, for the owner's redesign pass.
+
+    Dispatch with suite=screens. It walks the five bar destinations, opens the first product card
+    for the details screen, then opens every clickable row on Tools and on Settings in turn, one
+    frame each, backing out between them. It asserts nothing about how a screen looks: it records
+    what it actually reached in screens_index.md, with the first visible strings on each frame, so a
+    tap that did nothing shows up as the previous screen rather than as a screen that passed.
+    """
+    idx = []
+
+    def cap(tag, label):
+        time.sleep(1.5)
+        t = ' / '.join(texts(dump()))[:160]
+        f = shot(tag)
+        idx.append((tag, label, f, t))
+        log('  SCREEN %-28s %s  texts=%s' % (tag, label, t[:110]))
+        return f
+
+    def back():
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(2)
+
+    BAR = {'الأدوية', 'الإشعارات', 'توك', 'أدوات', 'الإعدادات',
+           'Medicines', 'Notifications', 'Talk', 'Tools', 'Settings'}
+
+    def rows():
+        out = []
+        for x in dump():
+            t = (x['text'] or '').strip()
+            if not x['click'] or not t or len(t) > 40 or t in BAR:
+                continue
+            if t not in out:
+                out.append(t)
+        return out
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        shot('screens_launch_failed')
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss(); _ensure_home()
+    _set_language_arabic()
+    time.sleep(2); dismiss(); _ensure_home()
+
+    cap('s01_medicines', 'Medicines (home)')
+
+    # The search field's own screen. On 1.0.252 the top field is reported dead, so the frame after
+    # the tap is the evidence either way: if nothing changed, the index line shows the home strings.
+    if tap(r'عن ماذا تبحث|ابحث عن|ابحث|Search', wait=5):
+        cap('s02_search', 'Search (after tapping the field)')
+        back(); time.sleep(2)
+    else:
+        idx.append(('s02_search', 'Search - NOT REACHED, no search field matched a tap', '', ''))
+
+    for i, (tab, tag) in enumerate([('Notifications', 's03_notifications'), ('Talk', 's04_talk'),
+                                    ('Tools', 's05_tools'), ('Settings', 's06_settings')], start=3):
+        if not _tap_tab(tab):
+            idx.append((tag, tab + ' - NOT REACHED, the bar tap failed', '', ''))
+            continue
+        time.sleep(3)
+        cap(tag, tab)
+
+    # Details: the first card on the home list.
+    _tap_tab('Medicines'); time.sleep(3)
+    if open_first_result('s07_detail', tries=2):
+        cap('s07_detail', 'Drug details (first card)')
+        back(); time.sleep(2)
+    else:
+        idx.append(('s07_detail', 'Drug details - NOT REACHED, no card opened', '', ''))
+
+    # Every row on Tools, then every row on Settings, one frame each.
+    for hub_tab, prefix, tag in (('Tools', 's1', 's10_tools'), ('Settings', 's2', 's20_settings')):
+        _tap_tab(hub_tab); time.sleep(3)
+        seen = rows()
+        log('  %s rows: %r' % (hub_tab, seen[:12]))
+        for j, label in enumerate(seen[:8]):
+            if not tap(re.escape(label), wait=5):
+                idx.append(('%s_%02d' % (prefix, j), '%s > %s - NOT REACHED, the row did not tap' % (hub_tab, label), '', ''))
+                continue
+            time.sleep(3)
+            cap('%s_%02d' % (prefix, j), '%s > %s' % (hub_tab, label))
+            back(); time.sleep(2)
+            _tap_tab(hub_tab); time.sleep(3)
+
+    with open(OUT + '/screens_index.md', 'w') as f:
+        f.write('# Screen capture index\n\n| frame | screen | first visible strings |\n|---|---|---|\n')
+        for tag, label, path, t in idx:
+            f.write('| %s | %s | %s |\n' % (path.split('/')[-1] if path else '-', label, t.replace('|', '/')))
+    _v('screens_walked', len([i for i in idx if i[2]]), '%d screens captured, index in screens_index.md' % len([i for i in idx if i[2]]))
+    log('  SUMMARY screens %s' % json.dumps({'captured': len([i for i in idx if i[2]]), 'index': 'screens_index.md'}))
+
+
+def _screens_main():
+    if SUITE in ('screens',) and not _SUITE_DISPATCHED:
+        guard(suite_screens, 'screens')
+
+import atexit as _atexit_screens
+_atexit_screens.register(_screens_main)
+
+
 def _navfix_main():
     if SUITE in ('navfix',):
         guard(suite_navfix, 'navfix')
@@ -10421,3 +10523,4 @@ def _run_suite_now(name, fn):
 _run_suite_now('dosefix', suite_dosefix)
 _run_suite_now('full159', suite_full159)
 _run_suite_now('intframes', suite_intframes)
+_run_suite_now('screens', suite_screens)
