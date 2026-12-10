@@ -173,18 +173,18 @@ fun BatteryOptimizationGuideScreen(
 
             // OEM SPECIFIC INSTRUCTIONS (Xiaomi, Huawei, Samsung, Oppo)
             Text(
-                text = if (arabic) "إرشادات الشركات المصنعة (OEM Guides)" else "Manufacturer Instructions",
+                text = if (arabic) "إرشادات الشركات المصنعة" else "Manufacturer Instructions",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 color = YpColor.Navy
             )
 
             listOf(
-                "Xiaomi / Redmi (MIUI)" to (if (arabic) "الإعدادات ← التطبيقات ← إدارة التطبيقات ← ypharma ← تفعيل (التشغيل التلقائي AutoStart) وضبط موفر البطارية على (لا توجد قيود)."
+                "Xiaomi / Redmi (MIUI)" to (if (arabic) "الإعدادات ← التطبيقات ← إدارة التطبيقات ← ypharma ← تفعيل (التشغيل التلقائي) وضبط موفر البطارية على (لا توجد قيود)."
                 else "Settings → Apps → Manage Apps → ypharma → Enable AutoStart & set Battery Saver to 'No restrictions'."),
-                "Samsung (OneUI)" to (if (arabic) "الإعدادات ← العناية بالجهاز ← البطارية ← حدود استخدام الخلفية ← إضافة ypharma إلى (تطبيقات لا يتم وضعها في وضع السكون Never Sleeping Apps)."
+                "Samsung (OneUI)" to (if (arabic) "الإعدادات ← العناية بالجهاز ← البطارية ← حدود استخدام الخلفية ← إضافة ypharma إلى (تطبيقات لا يتم وضعها في وضع السكون)."
                 else "Settings → Device Care → Battery → Background usage limits → Add ypharma to 'Never sleeping apps'."),
-                "Huawei / Honor" to (if (arabic) "الإعدادات ← البطارية ← تشغيل التطبيقات (App Launch) ← إيقاف الإدارة التلقائية وتفعيل (التشغيل التلقائي، التشغيل الثانوي، والعمل في الخلفية)."
+                "Huawei / Honor" to (if (arabic) "الإعدادات ← البطارية ← تشغيل التطبيقات ← إيقاف الإدارة التلقائية وتفعيل (التشغيل التلقائي، التشغيل الثانوي، والعمل في الخلفية)."
                 else "Settings → Battery → App Launch → Turn off Manage automatically, enable Auto-launch, Secondary launch & Run in background."),
                 "Oppo / Vivo / Realme" to (if (arabic) "الإعدادات ← إدارة التطبيقات ← ypharma ← تفعيل (السماح بالتشغيل التلقائي) وتعيين إدارة استهلاك الطاقة على (السماح بالعمل في الخلفية)."
                 else "Settings → App Management → ypharma → Enable Allow Auto-startup & Allow background activity.")
