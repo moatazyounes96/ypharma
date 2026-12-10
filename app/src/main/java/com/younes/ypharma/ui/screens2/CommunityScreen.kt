@@ -725,7 +725,7 @@ fun CommunityPostCard(
                     } else null
                     val topicPart = if (post.drugCode == null) post.topicKey?.let { k -> TopicLabels[k] }?.let { lbl ->
                         androidx.compose.ui.text.buildAnnotatedString {
-                            withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " في " else " in ") }
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " عن " else " in ") }
                             withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.accent)) { append(lbl) }
                         }
                     } else null
