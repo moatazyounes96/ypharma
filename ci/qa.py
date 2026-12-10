@@ -551,6 +551,11 @@ def _full_interactions_v2():
             # The panel said this for every product while the details read carried the clinical
             # schema header; the fix is only proved if the error line is gone.
             ok = not bool(re.search(r'could not be loaded', t))
+        if ok and key in ROW_GEOMETRY:
+            gname, gtag = ROW_GEOMETRY[key]
+            ok, why = row_reads_as_a_row(ns, gname, gtag, arabic=False)
+            if not ok:
+                t = why + ' :: ' + t
         _v(key, ok, '' if ok else t[:300])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # Arabic: UI labels Arabic, the quoted label sentence still English. The switch has to be
@@ -590,6 +595,11 @@ def _full_interactions_v2():
         ok = bool(re.search(pat, t))
         if ok and key == 'int_roles_unknown_ar':
             ok = not bool(re.search(r'\u0627\u0644\u0645\u0648\u0627\u062f\u0020\u0627\u0644\u0641\u0639\u0627\u0644\u0629', t))
+        if ok and key in ROW_GEOMETRY:
+            gname, gtag = ROW_GEOMETRY[key]
+            ok, why = row_reads_as_a_row(ns, gname, gtag, arabic=True)
+            if not ok:
+                t = why + ' :: ' + t
         _v(key, ok, '' if ok else t[:260])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_english()
@@ -1358,6 +1368,11 @@ def _full_interactions_cross():
         # The pair reached from two routes has to be one row: the header line names Biomox once.
         if ok and key == 'int_cross_dedupe':
             ok = t.count('Amoxicillin (Biomox)') == 1
+        if ok and key in ROW_GEOMETRY:
+            gname, gtag = ROW_GEOMETRY[key]
+            ok, why = row_reads_as_a_row(ns, gname, gtag, arabic=False)
+            if not ok:
+                missing = [why]
         _v(key, ok, '' if ok else 'missing=%s text=%s' % (missing, t[:280]))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # The Arabic path, because Moa approves the copy and will not approve Arabic he has not seen
@@ -1373,6 +1388,11 @@ def _full_interactions_cross():
         t = ' | '.join(texts(ns))
         ok = bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0628\u064a\u0646 \u0627\u0644\u0623\u062f\u0648\u064a\u0629 \u0627\u0644\u0645\u0636\u0627\u0641\u0629', t)) \
              and bool(re.search(r'Amoxicillin', t))
+        if ok:
+            gname, gtag = ROW_GEOMETRY['int_cross_arabic']
+            ok, why = row_reads_as_a_row(ns, gname, gtag, arabic=True)
+            if not ok:
+                t = why + ' :: ' + t
         _v('int_cross_arabic', ok, '' if ok else t[:280])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_english()
@@ -3181,6 +3201,51 @@ import xml.etree.ElementTree as ET
 
 def texts(ns):
     return [(x['text'] or x['desc']) for x in ns if (x['text'] or x['desc'])]
+
+def row_nodes(ns, name, tag):
+    """The three boxes of one ingredient row, found by their own text: bullet, name, tag."""
+    def one(txt):
+        for x in ns:
+            if (x['text'] or '').strip() == txt:
+                return x
+        return None
+    return one('\u2022'), one(name), one(tag)
+
+def row_reads_as_a_row(ns, name, tag, arabic, gap=8, beside=60):
+    """Where the three boxes sit, not merely that the three words are on the screen.
+
+    A text-only assertion passed twice on a broken row: run 48483158344 had the bullet on the left
+    with the tag jammed against the name, and 1.0.204 mirrored the bullet but left the name at the
+    far left with the tag still touching it ("\u0645\u0634\u0645\u0648\u0644\u0629Warfarin"). So this checks geometry: the bullet and
+    the name beside each other at the reading start, the tag at the far end with a real gap.
+    gap is the minimum space the tag must leave before the name; beside is the most the name may
+    drift from the bullet before it counts as sitting at the wrong edge."""
+    bullet, nm, tg = row_nodes(ns, name, tag)
+    if not bullet or not nm or not tg:
+        return False, 'row boxes missing (bullet=%s name=%s tag=%s)' % (bool(bullet), bool(nm), bool(tg))
+    if arabic:
+        if bullet['b'][0] < nm['b'][2]:
+            return False, 'bullet is not right of the name: bullet.x0=%d name.x1=%d' % (bullet['b'][0], nm['b'][2])
+        if bullet['b'][0] - nm['b'][2] > beside:
+            return False, 'the name is %d px from the bullet, not beside it' % (bullet['b'][0] - nm['b'][2])
+        if nm['b'][0] - tg['b'][2] < gap:
+            return False, 'the tag is %d px from the name, touching it' % (nm['b'][0] - tg['b'][2])
+        return True, ''
+    if nm['b'][0] < bullet['b'][2]:
+        return False, 'bullet is not left of the name: name.x0=%d bullet.x1=%d' % (nm['b'][0], bullet['b'][2])
+    if nm['b'][0] - bullet['b'][2] > beside:
+        return False, 'the name is %d px from the bullet, not beside it' % (nm['b'][0] - bullet['b'][2])
+    if tg['b'][0] - nm['b'][2] < gap:
+        return False, 'the tag is %d px from the name, touching it' % (tg['b'][0] - nm['b'][2])
+    return True, ''
+
+# The ingredient row each leg can see, and what the two ends of it say.
+ROW_GEOMETRY = {
+    'int_roles_unknown': ('Sumatriptan', 'in dataset'),
+    'int_cross_pair': ('Warfarin', 'in dataset'),
+    'int_roles_unknown_ar': ('Sumatriptan', '\u0645\u0634\u0645\u0648\u0644\u0629'),
+    'int_cross_arabic': ('Warfarin', '\u0645\u0634\u0645\u0648\u0644\u0629'),
+}
 
 def find(pat, ns=None, nth=0):
     ns = ns if ns is not None else dump()

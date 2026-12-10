@@ -491,26 +491,44 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
     )
     d.ingredients.forEach { ing ->
         val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
-        // The row has to mirror with its text. Under RTL the bullet belongs on the right and the
-        // coverage tag on the left; without this the Row keeps left-to-right order and the tag lands
-        // jammed against the name ("مشمولةSumatriptan"), which run 48483158344's Arabic frames show.
-        CompositionLocalProvider(
-            LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
-        ) {
+        val tag = if (ing.covered) (if (arabic) "مشمولة" else "in dataset")
+        else (if (arabic) "غير مشمولة" else "not covered")
+        // The row's order is written out per language instead of being mirrored by the layout
+        // direction, and the weight sits between the name and the tag. Both ways this row has been
+        // wrong are on record: run 48483158344 put the bullet on the left with the tag jammed
+        // against the name, and 1.0.204 mirrored the bullet but left the name at the far left with
+        // the tag still touching it ("مشمولةWarfarin"). With the order explicit, the name cannot
+        // leave the bullet's side and the tag cannot touch the name.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Top) {
-                Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
-                Spacer(Modifier.width(6.dp))
-                Text(label, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp)
-                else YpType.Body.copy(fontSize = 11.sp), modifier = Modifier.weight(1f))
-                Text(
-                    if (ing.covered) (if (arabic) "مشمولة" else "in dataset") else (if (arabic) "غير مشمولة" else "not covered"),
-                    style = YpType.Body.copy(fontSize = 10.sp,
-                        color = if (ing.covered) YpColor.MintDark else YpColor.Warning)
-                )
+                if (arabic) {
+                    Text(tag, style = coverageTagStyle(ing.covered))
+                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, style = YpType.Body.ar().copy(fontSize = 11.sp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                } else {
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = YpType.Body.copy(fontSize = 11.sp))
+                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tag, style = coverageTagStyle(ing.covered))
+                }
             }
         }
     }
 }
+
+/** The coverage tag's own style: the colour is the only thing that changes between the two states. */
+@Composable
+private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
+    fontSize = 10.sp,
+    color = if (covered) YpColor.MintDark else YpColor.Warning
+)
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
     "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"
