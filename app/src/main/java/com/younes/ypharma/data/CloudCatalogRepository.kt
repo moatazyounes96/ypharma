@@ -210,10 +210,8 @@ object CloudCatalogRepository {
             .edit().putString(SLIDE_CACHE_KEY, arr.toString()).apply()
     }
 
-    private companion object {
-        const val SLIDE_PREFS = "yp_home_slides"
-        const val SLIDE_CACHE_KEY = "last_good_v1"
-    }
+    private const val SLIDE_PREFS = "yp_home_slides"
+    private const val SLIDE_CACHE_KEY = "last_good_v1"
 
     /** F13: a category is one of the catalog's seven departments; anything else is invalid or injection. */
     fun isKnownCategory(category: String): Boolean = com.younes.ypharma.CategoryLabels.isDepartmentCode(category)
