@@ -726,16 +726,37 @@ def _dismiss_suggestions(tries=3):
 
 
 def _result_containers(ns):
-    """Every scrollable list on screen that is not the suggestion panel."""
+    """Every scrollable list on screen that is not the suggestion panel.
+
+    Compose lists report as android.view.View, so the class test alone finds nothing on the search
+    results screen: run 48519301509 logged five candidates and "none inside a results container",
+    refused to tap, and three badge verdicts failed against a page the leg never opened. The class
+    list now covers Compose and plain scroll views, and _results_floor below is the geometric guard
+    that works when no container node exists at all.
+    """
     panel = _suggest_panel(ns)
     out = []
     for x in ns:
-        if 'ListView' not in x['cls'] and 'RecyclerView' not in x['cls']:
+        cls = x['cls']
+        if not any(k in cls for k in ('ListView', 'RecyclerView', 'ScrollView', 'ComposeView')):
             continue
         if panel and (_inside(x, panel) or _inside(panel, x)):
             continue
         out.append(x)
     return out
+
+
+def _results_floor(ns):
+    """The lowest y at which a result card can start: under the search field, or under the
+    suggestion panel when one is still up. With the panel dismissed nothing above the field can be
+    a result, which is the whole point of the guard."""
+    panel = _suggest_panel(ns)
+    if panel:
+        return panel['b'][3] + 8
+    fld = _search_field(ns)
+    if fld:
+        return fld['b'][3] + 8
+    return None
 
 
 def _chip_rail(ns, labels):
@@ -773,7 +794,7 @@ def _tap_chip_label(label, labels, tries=9):
             time.sleep(1.5)
             continue
         y, x0, x1 = rail
-        before = [c['cx'] for c in ns if (x.get('text') or '').strip() in labels]
+        before = [c['cx'] for c in ns if (c.get('text') or '').strip() in labels]
         adb('shell', 'input', 'swipe', str(x1), str(y), str(x0), str(y), '350')
         time.sleep(1.5)
         after = [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels]
@@ -800,23 +821,31 @@ def _open_first_result(tag, header=DETAIL_OPEN, q=None):
         _dismiss_suggestions()
         ns = dump()
         conts = _result_containers(ns)
+        floor = _results_floor(ns)
         cands = [x for x in ns if re.search(re.escape(q), x['text'] or '', re.I)
                  and x['cy'] > 700 and 0 < (x['b'][3] - x['b'][1]) < 400]
-        good = [c for c in cands if any(_inside(c, k) for k in conts)]
+        in_cont = [c for c in cands if any(_inside(c, k) for k in conts)]
+        below_floor = [c for c in cands if floor is not None and c['b'][1] >= floor]
+        good = in_cont or below_floor
         if good:
             c = max(good, key=lambda z: z['cy'])
-            holder = next(k for k in conts if _inside(c, k))
-            log('  [result tap] %r y=%d inside %s bounds=%s'
-                % ((c['text'] or '')[:40], c['cy'], holder['cls'], holder['b']))
+            if in_cont:
+                holder = next(k for k in conts if _inside(c, k))
+                log('  [result tap] %r y=%d inside %s bounds=%s'
+                    % ((c['text'] or '')[:40], c['cy'], holder['cls'], holder['b']))
+            else:
+                log('  [result tap] %r y=%d below the results floor %d (no container node on this screen)'
+                    % ((c['text'] or '')[:40], c['cy'], floor))
             adb('shell', 'input', 'tap', str(c['cx']), str(c['cy'])); time.sleep(4)
             if find(header):
                 return True
             adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
         elif cands:
-            log('  [result tap] %d candidates, none inside a results container; not tapping blind'
+            log('  [result tap] %d candidates, none inside a results container and none below the floor; not tapping blind'
                 % len(cands))
-    # Positional fallback, but only at heights that lie inside a results container. A fixed y that the
-    # container does not cover is how a tap used to land on the wrong page.
+    # Positional fallback, but only at heights that lie inside a results container, or below the
+    # results floor when this screen reports no container node at all. A fixed y that the container
+    # does not cover is how a tap used to land on the wrong page.
     _dismiss_suggestions()
     ns = dump()
     ys = []
@@ -824,7 +853,13 @@ def _open_first_result(tag, header=DETAIL_OPEN, q=None):
         b = k['b']
         for frac in (0.12, 0.3, 0.5):
             ys.append(b[1] + int((b[3] - b[1]) * frac))
-    for y in (ys or [1050, 950, 900]):
+    if not ys:
+        floor = _results_floor(ns)
+        bottom = max((x['b'][3] for x in ns), default=0) or 2100
+        if floor is not None and bottom > floor:
+            for frac in (0.12, 0.3, 0.5):
+                ys.append(floor + int((bottom - floor) * frac))
+    for y in ys:
         adb('shell', 'input', 'tap', '540', str(y)); time.sleep(4)
         if find(header):
             return True
