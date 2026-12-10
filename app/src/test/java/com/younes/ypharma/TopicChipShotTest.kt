@@ -83,7 +83,7 @@ class TopicChipShotTest {
             rule.onAllNodesWithText("العناية بالبشرة", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("topic-$name.png")
+        rule.onRoot().captureRoboImage("build/topic/topic-$name.png")
     }
 
     @Test fun feedLight() = render("feed-light", false)
@@ -106,7 +106,7 @@ class TopicChipShotTest {
         }
         rule.onAllNodesWithText("العناية بالبشرة", substring = true).onFirst().performClick()
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("topic-filtered.png")
+        rule.onRoot().captureRoboImage("build/topic/topic-filtered.png")
     }
 
     @After fun clean() {
