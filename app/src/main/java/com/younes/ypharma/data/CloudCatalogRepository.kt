@@ -1016,10 +1016,18 @@ object CloudCatalogRepository {
     data class StorageHit(val name: String, val nameAr: String?, val storageEn: String?, val storageAr: String?, val key: String)
 
     /** Storage conditions from packages.storage_shelf_life_*; optional filter keywords match the English text. */
-    suspend fun searchStorage(query: String, patterns: List<String>, limit: Int = 30): List<StorageHit> = withContext(Dispatchers.IO) {
+    suspend fun searchStorage(query: String, patterns: List<String>, limit: Int = 30): List<StorageHit> =
+        searchStorageOrNull(query, patterns, limit) ?: emptyList()
+
+    /**
+     * The same query, but null when nothing could be fetched at all: the request was refused, or every
+     * shard failed. A screen that shows "no results" needs that difference, so a dropped connection
+     * cannot read as an answer about how a medicine is stored.
+     */
+    suspend fun searchStorageOrNull(query: String, patterns: List<String>, limit: Int = 30): List<StorageHit>? = withContext(Dispatchers.IO) {
         // F12: this path used to bypass the guard entirely.
         val guardCheck = AntiScrapingGuard.validateBulkRequest(limit)
-        if (guardCheck.isFailure) return@withContext emptyList()
+        if (guardCheck.isFailure) return@withContext null
 
         val q = query.trim()
         val parts = ArrayList<String>()
@@ -1031,11 +1039,13 @@ object CloudCatalogRepository {
         parts += "limit=$limit"
         val qs = parts.joinToString("&")
         val out = ArrayList<StorageHit>()
+        var answered = false
         for (shard in allShards) {
             try {
                 val req = newRequestBuilder(shard, "packages?$qs").get().build()
                 httpClient.newCall(req).execute().use { r ->
                     if (r.isSuccessful) {
+                        answered = true
                         val arr = org.json.JSONArray(r.body?.string().orEmpty())
                         for (i in 0 until arr.length()) {
                             val o = arr.getJSONObject(i)
@@ -1046,7 +1056,7 @@ object CloudCatalogRepository {
                 }
             } catch (_: Exception) {}
         }
-        out.distinctBy { it.key }.take(limit)
+        if (!answered) null else out.distinctBy { it.key }.take(limit)
     }
 
     data class LasaCand(val name: String, val nameAr: String?, val ingredient: String?, val key: String)

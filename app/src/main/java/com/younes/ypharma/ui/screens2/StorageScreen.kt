@@ -40,11 +40,15 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
     var filter by remember { mutableStateOf("all") }
     var hits by remember { mutableStateOf<List<CloudCatalogRepository.StorageHit>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    LaunchedEffect(query, filter) {
+    var failed by remember { mutableStateOf(false) }
+    var reloadTick by remember { mutableStateOf(0) }
+    LaunchedEffect(query, filter, reloadTick) {
         loading = true
+        failed = false
         delay(300)
         val f = storageFilters.first { it.id == filter }
-        hits = CloudCatalogRepository.searchStorage(query, f.patterns)
+        val r = CloudCatalogRepository.searchStorageOrNull(query, f.patterns)
+        if (r == null) { hits = emptyList(); failed = true } else hits = r
         loading = false
     }
     // One rule for the filter and the row below it. Arabic mode reads storageAr and falls back to
@@ -93,7 +97,22 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
                     androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = YpColor.Mint, strokeWidth = 2.5.dp)
                 }
             }
-            if (!loading && shown.isEmpty()) {
+            if (failed) {
+                Column(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (arabic) "تعذّر التحميل. تحقّق من الاتصال وحاول مرة أخرى." else "Could not load. Check the connection and try again.",
+                        style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(YpSpace.S12))
+                    YpMintButton(
+                        text = if (arabic) "إعادة المحاولة" else "Try again",
+                        onClick = { reloadTick++ },
+                        arabic = arabic
+                    )
+                }
+            }
+            if (!loading && !failed && shown.isEmpty()) {
                 Text(if (arabic) "لا توجد نتائج" else "No results", style = YpType.Secondary.copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
             shown.forEach { h ->
