@@ -67,6 +67,8 @@ class BtnShotTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/btn/btn_dark.png")
 
+        // Only the roborazzi record pass writes the file; the plain verify pass writes nothing.
+        if (System.getProperty("roborazzi.test.record")?.toBoolean() != true) return
         // A frame that photographed the light theme cannot pass as the dark one.
         val rel = "build/btn/btn_dark.png"
         val f = listOf(java.io.File(rel), java.io.File("app/$rel")).firstOrNull { it.isFile } ?: java.io.File(rel)
