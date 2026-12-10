@@ -1121,7 +1121,7 @@ private fun leafletTone(key: String, dd: DdTokens): LeafletTone {
         // factory
         "form_mfg" -> tone(YpIcons.Factory, 0xFF8A6E5A, 0xFFB79A83, quiet = true)
         // package
-        "std_form" -> tone(YpIcons.ParcelBox, 0xFF7C8464, 0xFFA9B18F, quiet = true)
+        "std_form" -> tone(YpIcons.Package, 0xFF7C8464, 0xFFA9B18F, quiet = true)
         // route
         "route" -> tone(YpIcons.Route, 0xFF7A6E93, 0xFFA79DBF, quiet = true)
         // tag
