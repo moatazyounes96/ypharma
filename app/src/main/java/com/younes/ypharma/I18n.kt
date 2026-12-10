@@ -31,7 +31,6 @@ private val Context.dataStore by preferencesDataStore(name = "yp_settings")
 
 object AppSettings {
     var language by mutableStateOf(AppLanguage.ENGLISH)
-    var arabicIndicNumerals by mutableStateOf(false)
     var showUnverified by mutableStateOf(true)
     /** Presence: the Settings switch. On by default, so nobody's behaviour changes until they choose. */
     var onlineStatus by mutableStateOf(true)
@@ -44,7 +43,6 @@ object AppSettings {
         val d = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
         store = d
         language = AppLanguage.from(d.getString("yp_language", AppLanguage.ENGLISH.raw))
-        arabicIndicNumerals = d.getBoolean("yp_arabic_indic", false)
         // Frozen spec 4.11: "Show unverified content" default OFF.
         showUnverified = if (d.contains("yp_show_unverified")) d.getBoolean("yp_show_unverified", false) else false
         onlineStatus = if (d.contains("yp_online_status")) d.getBoolean("yp_online_status", true) else true
@@ -52,7 +50,6 @@ object AppSettings {
     }
 
     fun updateLanguage(l: AppLanguage) { language = l; store?.edit()?.putString("yp_language", l.raw)?.apply() }
-    fun updateArabicIndic(v: Boolean) { arabicIndicNumerals = v; store?.edit()?.putBoolean("yp_arabic_indic", v)?.apply() }
     fun updateShowUnverified(v: Boolean) { showUnverified = v; store?.edit()?.putBoolean("yp_show_unverified", v)?.apply() }
     fun updateOnlineStatus(v: Boolean) { onlineStatus = v; store?.edit()?.putBoolean("yp_online_status", v)?.apply() }
     /** Written at a successful sign-in, from the checkbox at that moment: a toggle alone changes nothing. */
@@ -231,8 +228,4 @@ object L10n {
 }
 
 object I18n {
-    private val indic = charArrayOf('\u0660','\u0661','\u0662','\u0663','\u0664','\u0665','\u0666','\u0667','\u0668','\u0669')
-    /** Converts western digits to Arabic-Indic digits when [arabic] is true. */
-    fun formatNumerals(text: String, arabic: Boolean): String =
-        if (!arabic) text else buildString { text.forEach { c -> append(if (c in '0'..'9') indic[c - '0'] else c) } }
 }

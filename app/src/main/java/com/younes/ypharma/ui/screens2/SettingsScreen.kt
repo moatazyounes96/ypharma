@@ -94,9 +94,6 @@ fun SettingsScreen(
         Color(0xFFF59E0B)  // Gold
     )
 
-    // Language & Numerals
-    var arabicNumerals by remember { mutableStateOf(AppSettings.arabicIndicNumerals) }
-
     // Verification & notifications
     var showUnverified by remember { mutableStateOf(false) }
     val notifCtx = androidx.compose.ui.platform.LocalContext.current
@@ -574,7 +571,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 5. LANGUAGE & NUMERALS
+                // 5. LANGUAGE
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -583,7 +580,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = if (arabic) "اللغة والأرقام" else "LANGUAGE & LOCALIZATION",
+                            text = if (arabic) "اللغة" else "LANGUAGE & LOCALIZATION",
                             style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
                             color = YpColor.TextMuted
                         )
@@ -615,36 +612,6 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Switch: Arabic-Indic numerals (١٢٣)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = if (arabic) "الأرقام العربية المشرقية (١٢٣)" else "Arabic-Indic numerals (١٢٣)",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = YpColor.Navy
-                                )
-                                Text(
-                                    text = if (arabic) "عرض الأسعار والتواريخ بصيغة ١٢٣" else "Render prices and quantities with ١٢٣",
-                                    fontSize = 11.sp,
-                                    color = YpColor.TextMuted
-                                )
-                            }
-                            Switch(
-                                checked = arabicNumerals,
-                                onCheckedChange = {
-                                    arabicNumerals = it
-                                    AppSettings.updateArabicIndic(it)
-                                },
-                                colors = ypSwitchColors()
-                            )
-                        }
                     }
                 }
 

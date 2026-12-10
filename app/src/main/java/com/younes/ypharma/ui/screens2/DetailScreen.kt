@@ -1384,7 +1384,10 @@ private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<S
                         if (!single && !heading) {
                             Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
                                 if (srcNum != null) {
-                                    val num = if (ar && AppSettings.arabicIndicNumerals) com.younes.ypharma.I18n.formatNumerals(srcNum, true) else srcNum
+                                    // The bullet number is a numeral, so it is formatted by the one
+                                    // function allowed to decide one. The leaflet's own text is left
+                                    // exactly as the source has it.
+                                    val num = srcNum.trim().toIntOrNull()?.let { AppSettings.num(it) } ?: srcNum
                                     Text(num, style = st(10f, FontWeight.Bold, DC.MintDark))
                                 } else Box(Modifier.size(6.dp).clip(CircleShape).background(DC.Muted))
                             }
