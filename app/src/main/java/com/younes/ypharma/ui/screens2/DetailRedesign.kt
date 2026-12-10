@@ -511,18 +511,41 @@ internal data class DdTool(
     val sub: String,
     val accent: Color,
     val icon: ImageVector,
+    /**
+     * Home / Medicines (spec §3.3): the closing card runs the full width so the third row has no
+     * gap beside it, and it is a little shorter than the grid cards. Defaults keep the details
+     * screen's 2x2 grid exactly as it was.
+     */
+    val fullWidth: Boolean = false,
+    val minHeight: Dp = 84.dp,
+    val watermark: Dp = 56.dp,
+    /** Last, so the existing `DdTool(...) { }` call sites keep their trailing lambda. */
     val onClick: () -> Unit,
 )
 
 @Composable
 internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
+    // A full-width tool takes its own row; the rest pair up in twos. Built in order, so the grid
+    // never reorders a caller's list.
+    val rows = mutableListOf<List<DdTool>>()
+    val pair = mutableListOf<DdTool>()
+    tools.forEach { tool ->
+        if (tool.fullWidth) {
+            if (pair.isNotEmpty()) { rows += pair.toList(); pair.clear() }
+            rows += listOf(tool)
+        } else {
+            pair += tool
+            if (pair.size == 2) { rows += pair.toList(); pair.clear() }
+        }
+    }
+    if (pair.isNotEmpty()) rows += pair.toList()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tools.chunked(2).forEach { rowTools ->
+        rows.forEach { rowTools ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowTools.forEach { tool ->
-                    DdToolCard(tool, tokens, Modifier.weight(1f))
+                    DdToolCard(tool, tokens, if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
                 }
-                if (rowTools.size == 1) Spacer(Modifier.weight(1f))
+                if (rowTools.size == 1 && !rowTools[0].fullWidth) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -533,7 +556,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .heightIn(min = 84.dp)
+            .heightIn(min = tool.minHeight)
             .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
             .clip(shape)
             .background(tokens.card)
@@ -542,7 +565,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
             .clickable(onClick = tool.onClick),
     ) {
         YpIcon(
-            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = 56.dp,
+            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = tool.watermark,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 8.dp)

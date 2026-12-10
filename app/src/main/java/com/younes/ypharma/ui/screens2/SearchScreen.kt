@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -24,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -272,12 +274,16 @@ fun SearchScreen(
             val chipRowBg = if (theme.isDark) theme.bgSurface else YpColor.NavyFill
             // A chip tap asks for a new list: drop the keyboard so the list it asked for is visible.
             val focusMgr = androidx.compose.ui.platform.LocalFocusManager.current
-            Box(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)
+            // Rebuilt on the mechanism that provably scrolls (see YpDepartmentRail): a lazy list whose
+            // width IS the measured viewport, so the horizontal drag belongs to the list and the chips
+            // past the third one are reachable. The chips themselves are unchanged.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val chipViewport = maxWidth
+            LazyRow(
+                state = rememberLazyListState(),
+                modifier = Modifier.width(chipViewport).testTag("search-dept-rail"),
+                horizontalArrangement = Arrangement.spacedBy(YpSpace.S8),
+                contentPadding = PaddingValues(end = 40.dp)
             ) {
                 // Labels come from CategoryLabels (the approved wording); this list only decides the
                 // icon and the order, so a department can never be named two ways in two places.
@@ -299,7 +305,7 @@ fun SearchScreen(
                     )
                 }
 
-                run {
+                item(key = "all") {
                     val allSelected = selectedCategory == null
                     Box(
                         Modifier
@@ -316,7 +322,8 @@ fun SearchScreen(
                     }
                 }
 
-                catList.forEach { (catId, arLabel, enLabel, icon) ->
+                items(catList) { cat ->
+                    val (catId, arLabel, enLabel, icon) = cat
                     val isSelected = selectedCategory == catId
                     Box(
                         Modifier
@@ -353,8 +360,6 @@ fun SearchScreen(
                         }
                     }
                 }
-                // Room at the end so the last chip can come fully into view.
-                Spacer(Modifier.width(40.dp))
             }
             // A fade at both edges, in the colour the row sits on, so a label meeting the edge reads as
             // more content rather than as a broken word. Both ends because the row runs either way.
