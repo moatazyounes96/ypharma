@@ -342,6 +342,11 @@ object YpCatalog {
         }
 
         val form = rememberedRow(prod.optString("product_id"))
+        // The standardised dosage form, when the page carries it. This is the form the row must show;
+        // the remembered search row is only a fallback for a route that has no standard value, and
+        // the manufacturer is never a fallback at all (Moa, 10 Dec 2026: Yasmin showed "باير").
+        val formStdEn = prod.text("dosage_form_std_en") ?: prod.text("dosage_form_std")
+        val formStdAr = prod.text("dosage_form_std_ar")
         val atcEn = listOfNotNull(
             prod.text("atc_code"),
             prod.text("atc_group_en")
@@ -366,8 +371,17 @@ object YpCatalog {
             compositionTextAr = prod.text("composition_text_ar"),
             dosageFormShortEn = form?.shortFormEn,
             dosageFormShortAr = form?.shortFormAr,
-            formManufacturerEn = listOfNotNull(form?.shortFormEn, company?.nameEn).joinToString(" | ").takeIf { it.isNotEmpty() },
-            formManufacturerAr = listOfNotNull(form?.shortFormAr, company?.nameAr).joinToString(" | ").takeIf { it.isNotEmpty() },
+            dosageFormStd = formStdEn,
+            dosageFormStdAr = formStdAr,
+            // "form | manufacturer" is one row, so it only exists when there is a form to put first.
+            // Built from the manufacturer alone it printed the company as the dosage form on every
+            // product opened without a remembered search row.
+            formManufacturerEn = (formStdEn ?: form?.shortFormEn)?.let { f ->
+                listOfNotNull(f, company?.nameEn).joinToString(" | ")
+            },
+            formManufacturerAr = (formStdAr ?: form?.shortFormAr)?.let { f ->
+                listOfNotNull(f, company?.nameAr).joinToString(" | ")
+            },
             manufacturerEn = company?.nameEn,
             manufacturerAr = company?.nameAr,
             productDescriptionEn = prod.text("description_en"),
