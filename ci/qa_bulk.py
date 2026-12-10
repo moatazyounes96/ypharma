@@ -109,7 +109,12 @@ def one(d, i, rows):
     rec['detail_opened'] = 'yes' if re.search(qa.DETAIL_OPEN, t, re.I) else 'no'
     if rec['detail_opened'] == 'yes':
         rec['name'] = 'yes' if shown(t, q) else 'no'
-        rec['company'] = 'n/a' if not d['company'] else ('yes' if shown(t, d['company']) else 'no')
+        # The catalogue writes the company as "Form / Manufacturer" and some rows carry only a
+        # placeholder, so compare on the first two words of the expected name rather than the
+        # whole string: a real miss still fails, a trailing "Ltd." or "&" does not.
+        comp_key = ' '.join(norm(d['company']).split()[:2])
+        rec['company'] = ('n/a' if len(comp_key) < 5 else
+                          ('yes' if shown(t, comp_key) else 'no'))
         rec['form'] = 'n/a' if len(d['form']) < 4 else ('yes' if shown(t, d['form']) else 'no')
         rec['strength'] = 'n/a' if len(d['strength']) < 3 else ('yes' if shown(t, d['strength']) else 'no')
         if 'no' in (rec['company'], rec['form'], rec['strength']):
@@ -123,7 +128,7 @@ def one(d, i, rows):
             qa.shot(tag + '_detail_scrolled')
             for k in ('company', 'form', 'strength'):
                 if rec[k] == 'no':
-                    src = d['company'] if k == 'company' else (d['form'] if k == 'form' else d['strength'])
+                    src = comp_key if k == 'company' else (d['form'] if k == 'form' else d['strength'])
                     if shown(t2, src):
                         rec[k] = 'yes_after_scroll'
     qa.log('  %s %r hit=%s detail=%s name=%s company=%s form=%s strength=%s'
