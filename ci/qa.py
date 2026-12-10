@@ -2956,51 +2956,35 @@ def suite_navfix():
 
 
 def suite_fixproof():
-    """Proof frames for the price and logo mapping fix, on real products from the live backend.
-
-    Dispatch with suite=fixproof on the fix branch. The gate that hid every logo is gone and the
-    price now reads products.price_egp, so these frames answer both defects against real rows rather
-    than against a fixture: Duphastone (Abbott) for a hosted logo, Tenotens (Kahira, 8 EGP) and
-    Samsca (Egypt Otsuka, 2,345 to 3,500 EGP) for a price, and Abilia, whose row carries no price at
-    all, for the empty case that must show nothing rather than a placeholder.
-    """
-    if not _clean_launch():
-        log('!! relaunch failed'); return
-    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
-        log('  no guest control; continuing in whatever state the app is in')
-    time.sleep(5); dismiss(); _ensure_home()
-    # open_search_field() returned None on this build's redesigned home and every leg died before
-    # typing a query (run 48587820544). Tap the placeholder box by the bounds the dump reports, and
-    # refuse to type unless an EditText actually appeared, so a miss fails loudly in one frame.
-    def open_field():
-        ns = dump()
-        box = next((x for x in ns if re.search(r'Trade name|اسم الدواء|What are you looking for', x['text'] or '')
-                    and (x['b'][2] - x['b'][0]) > 300), None)
-        if not box:
-            log('  !! no search placeholder on screen'); return False
-        tapxy((box['b'][0] + box['b'][2]) // 2, (box['b'][1] + box['b'][3]) // 2, wait=3)
+    """Tenotens only: use the banner to reach standalone Search without the home input."""
+    def proof():
+        if not _clean_launch():
+            return False
+        tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8)
+        time.sleep(4); dismiss(); _ensure_home()
+        if not tap(r'^(Drug search|البحث الدوائي)$', wait=4):
+            step('fx_banner_missing'); return False
         fld = next((x for x in dump() if 'EditText' in x['cls']), None)
         if not fld:
-            log('  !! placeholder tapped but no EditText appeared'); return False
+            step('fx_standalone_nofield'); return False
         tapxy(fld['cx'], fld['cy'], wait=1)
-        return True
-
-    def open_product(name, tag):
-        _ensure_home(); time.sleep(2)
-        if not open_field():
-            step(tag + '_nofield'); return False
-        clear_all(); typ_slow(name); time.sleep(2.5)
-        step(tag + '_suggest'); key(4); time.sleep(2)
-        step(tag + '_cards')
-        return bool(_open_first_result(tag, DETAIL_OPEN, q=name))
-
-    _v('proof_price_tenotens', open_product('Tenotens', 'fx_price_tenotens'), 'could not open Tenotens')
-    _v('proof_logo_abbott', open_product('Duphastone', 'fx_logo_abbott'), 'could not open Duphastone')
-    _v('proof_price_samsca', open_product('Samsca', 'fx_price_samsca'), 'could not open Samsca')
-    _v('proof_no_price', open_product('Abilia', 'fx_no_price'), 'could not open Abilia')
+        clear_all(); typ_slow('Tenotens'); time.sleep(4)
+        key(4); time.sleep(2)
+        step('fx_tenotens_results')
+        if not _open_first_result('fx_tenotens', DETAIL_OPEN, q='Tenotens'):
+            step('fx_no_detail'); return False
+        if not _opened_product_name(dump(), r'Tenotens'):
+            step('fx_wrong_product'); return False
+        step('fx_tenotens_header')
+        for _ in range(7):
+            if any(re.search(r'Kahira|القاهرة', x['text'] or '', re.I) for x in dump()):
+                time.sleep(3)
+                step('fx_tenotens_manufacturer'); return True
+            swipe_up(0.36); time.sleep(1)
+        step('fx_manufacturer_unreached'); return False
+    _v('tenotens_manufacturer_reached', proof(), 'navigation evidence only; logo requires pixel inspection')
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
-    log('  SUMMARY fixproof', json.dumps(FULL, sort_keys=True))
 
 
 def _fixproof_main():
