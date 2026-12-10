@@ -110,13 +110,21 @@ internal fun DdCanvas(tokens: DdTokens, modifier: Modifier = Modifier, content: 
     )
 }
 
-/** One card in the theme's own material: fill, border, inner top edge and the light theme's soft shadow. */
+/**
+ * One card in the theme's own material: fill, border, inner top edge and the light theme's soft shadow.
+ *
+ * [watermark] is the large, mostly transparent glyph the Settings redesign puts behind a card's own
+ * content (the spec's 80dp Verified / Shield marks). It is drawn inside the same clipped box, so it can
+ * never spill past the card's corners, and it is painted before the content, so it can never sit on
+ * top of a label.
+ */
 @Composable
 internal fun DdCard(
     tokens: DdTokens,
     modifier: Modifier = Modifier,
     radius: Dp = 16.dp,
     padding: Dp = 16.dp,
+    watermark: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -131,6 +139,7 @@ internal fun DdCard(
             .background(tokens.card)
             .border(1.dp, tokens.cardBorder, shape)
     ) {
+        watermark?.invoke(this)
         Column(Modifier.fillMaxWidth().padding(padding), content = content)
         tokens.cardTopHighlight?.let { hl ->
             Box(
