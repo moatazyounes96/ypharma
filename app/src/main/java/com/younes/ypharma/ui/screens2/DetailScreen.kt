@@ -75,7 +75,10 @@ private object DC {
     val MintDark get() = if (dark) Color(0xFF2FD0A7) else Color(0xFF0B7A62)
     val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
     val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
-    val Btn = Color(0xFF0B2545)
+    // VARIANT A (review only, do not commit): the app's navy token in light, and the same navy lifted
+    // in dark until the slab has an edge against the #000000 page: 3.08:1 fill-to-page, white label
+    // 6.81:1 on the fill. The old value, #0B2545, was 1.36:1 on the dark page.
+    val Btn get() = if (dark) Color(0xFF3A5A96) else YpColor.NavyFill
     // Navy is the light-mode accent; on a dark card it needs to lift to stay readable as text.
     val Link get() = if (dark) Color(0xFF8FB4FF) else Color(0xFF0B2545)
     // Moa's medicine-card design (screenshots 43949030 / 43951293)
