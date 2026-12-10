@@ -143,6 +143,7 @@ internal fun HomeSearchField(
     onSubmit: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    focusSignal: Int = 0,
 ) {
     val shape = RoundedCornerShape(16.dp)
     // The editable field only exists while it is being edited; at rest the query is drawn as a Text,
@@ -150,7 +151,8 @@ internal fun HomeSearchField(
     // is what ran the name under the clear button in both directions.
     var editing by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(editing) { if (editing) runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(focusSignal) { if (focusSignal > 0) editing = true }
+    LaunchedEffect(editing) { if (editing) focusRequester.requestFocus() }
     Row(
         modifier
             .fillMaxWidth()
@@ -168,6 +170,7 @@ internal fun HomeSearchField(
         // the text can never reach it, in either layout direction.
         Box(Modifier.weight(1f)) {
             if (editing) {
+                var receivedFocus by remember { mutableStateOf(false) }
                 BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
@@ -179,7 +182,11 @@ internal fun HomeSearchField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
-                        .onFocusChanged { if (!it.isFocused) editing = false }
+                        .onFocusChanged { state ->
+                            // The first callback can be inactive before requestFocus runs.
+                            if (state.isFocused) receivedFocus = true
+                            else if (receivedFocus) editing = false
+                        }
                         .testTag("home-search-input"),
                 )
             } else {

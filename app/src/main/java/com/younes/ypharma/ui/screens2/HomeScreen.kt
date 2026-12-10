@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,15 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +43,9 @@ import com.younes.ypharma.HomeSlideDebug
 import com.younes.ypharma.SearchHit
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.NameIndex
+import com.younes.ypharma.data.Resource
+import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import coil.compose.AsyncImagePainter
@@ -53,29 +55,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlin.math.roundToInt
 
 /**
  * Home / Medicines screen, redesigned to Moa's spec and mockup (10 Dec 2026).
  *
- * Presentation only: the same parameters, the same callbacks and the same routes as before. The
- * layout is the spec's, the material is the drug details screen's ([DdCard], [DdToolsGrid],
- * [ddTokens]), and the seven-department filter that used to live on the search screen is here as
- * well, in a rail that provably scrolls.
+ * The admin carousel, existing search field, department rail and catalogue results share one page.
  */
 
 /** Feeds the instant-results panel in a JVM test, where the encrypted name index has no rows. */
 internal var HomeSuggestionOverride: List<String>? = null
+internal var HomeSlidesPreviewOverride: List<CloudCatalogRepository.HomeSlide>? = null
 
 @Composable
 fun HomeScreen(
     arabic: Boolean = false,
     recents: List<SearchHit>? = null,
     queries: List<String> = emptyList(),
-    onOpenQuery: (String) -> Unit = {},
     onClearRecents: () -> Unit = {},
-    onOpenSearch: () -> Unit = {},
-    onSelectCategory: (String) -> Unit = {},
+    onOpenDetail: (String, Long, String, String?) -> Unit = { _, _, _, _ -> },
     onTool: (String) -> Unit = {},
     /** A slider card's target: feature:<name> or category:<slug>. The route lives in the host. */
     onOpenTarget: (String) -> Unit = {},
@@ -90,9 +87,36 @@ fun HomeScreen(
     val tokens = ddTokens()
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
-    // Where the field ends, in root coordinates, so the panel hangs under it instead of pushing the
-    // page down. Measured, never guessed.
-    var fieldBottom by remember { mutableStateOf(0f) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val focus = LocalFocusManager.current
+    val term = query.trim()
+    val showResults = term.length >= 2 || category != null
+    val hits by key(term, category, refresh) {
+        produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
+            value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
+                Resource.Success(emptyList())
+            } else {
+                delay(280)
+                loadCatalogResults(term, category)
+            }
+        }
+    }
+    var searchFocusSignal by remember { mutableIntStateOf(0) }
+    fun activateInlineSearch() {
+        panelOpen = true
+        searchFocusSignal++
+    }
+    fun selectCategory(next: String?) {
+        category = next
+        panelOpen = false
+        focus.clearFocus()
+    }
+    fun pickQuery(next: String) {
+        query = next
+        panelOpen = false
+        focus.clearFocus()
+    }
     val suggestions = remember(query, ar) {
         if (query.trim().length < 2) emptyList()
         else (HomeSuggestionOverride ?: runCatching {
@@ -140,6 +164,16 @@ fun HomeScreen(
                             )
                         }
                     }
+                    HomeSlideSection(arabic = ar, onOpenTarget = { target ->
+                        when {
+                            target == "feature:drug_search" -> activateInlineSearch()
+                            target.startsWith("category:") -> {
+                                val slug = target.removePrefix("category:")
+                                if (CloudCatalogRepository.isKnownCategory(slug)) selectCategory(slug)
+                            }
+                            else -> onOpenTarget(target)
+                        }
+                    })
                     Text(
                         text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
                         style = ddSt(19f, FontWeight.ExtraBold, tokens.headerInk),
@@ -148,8 +182,7 @@ fun HomeScreen(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .onGloballyPositioned { c -> fieldBottom = c.positionInRoot().y + c.size.height },
+                            .padding(top = 12.dp),
                     ) {
                         HomeSearchField(
                             tokens = tokens,
@@ -158,54 +191,105 @@ fun HomeScreen(
                             onQueryChange = { query = it; panelOpen = true },
                             onSubmit = {
                                 panelOpen = false
-                                if (query.isNotBlank()) onOpenQuery(query.trim())
+                                focus.clearFocus()
                             },
                             onClear = { query = ""; panelOpen = false },
+                            focusSignal = searchFocusSignal,
                         )
                     }
                 }
 
-                // ===== BODY =====
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Spacer(Modifier.height(14.dp))
-
-                    // The seven-department filter: directly under the field it filters.
-                    YpDepartmentRail(
-                        tokens = tokens,
-                        ar = ar,
-                        selected = null,
-                        onSelect = { code -> if (code != null) onSelectCategory(code) },
+                Spacer(Modifier.height(14.dp))
+                YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                if (panelOpen && suggestions.isNotEmpty()) {
+                    HomeSearchDropdown(
+                        tokens = tokens, ar = ar, names = suggestions,
+                        onPick = { name -> pickQuery(name) },
+                        modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
+                            .heightIn(max = 128.dp).verticalScroll(rememberScrollState()),
                     )
-
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        Spacer(Modifier.height(14.dp))
-                        HomeHeroBanner(tokens = tokens, ar = ar, onOpen = onOpenSearch)
-
-                        Spacer(Modifier.height(18.dp))
-                        HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
-                        DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
-
-                        if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
-                            Spacer(Modifier.height(18.dp))
-                            HomeRecents(
-                                tokens = tokens,
-                                ar = ar,
-                                recents = recents,
-                                queries = queries,
-                                onOpenQuery = onOpenQuery,
-                                onClearRecents = onClearRecents,
-                                onOpenHit = onOpenHit,
-                            )
+                }
+                if (showResults) {
+                    Box(Modifier.weight(1f).padding(horizontal = 16.dp).testTag("home-catalog-results")) {
+                        when (val state = hits) {
+                            is Resource.Loading -> Column(Modifier.padding(top = 14.dp)) {
+                                repeat(2) { YpSearchItemSkeleton(); Spacer(Modifier.height(12.dp)) }
+                            }
+                            is Resource.Error -> Column(Modifier.padding(top = 14.dp)) {
+                                YpHonestStateCard(
+                                    title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
+                                    message = dbFailureMessage(ar), arabic = ar,
+                                    actionLabel = if (ar) "إعادة المحاولة" else "Retry",
+                                    onAction = { refresh++ }, isWarning = true,
+                                )
+                            }
+                            is Resource.Success -> {
+                                val rows = state.data
+                                key(term, category) {
+                                    LazyColumn(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentPadding = PaddingValues(vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        if (rows.isEmpty()) item {
+                                            val recentsInCategory = recents.orEmpty().filter {
+                                                category != null && it.subtitle.equals(category, ignoreCase = true)
+                                            }
+                                            if (term.length < 2 && recentsInCategory.isNotEmpty()) {
+                                                HomeRecents(tokens, ar, recentsInCategory, emptyList(),
+                                                    { pickQuery(it) }, onClearRecents, onOpenHit)
+                                            } else {
+                                                YpHonestStateCard(
+                                                    title = if (term.length < 2) {
+                                                        if (ar) "اكتب حرفين على الأقل" else "Type at least 2 letters"
+                                                    } else if (ar) "لا توجد نتائج" else "No results found",
+                                                    message = if (term.length < 2) {
+                                                        if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
+                                                    } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
+                                                    arabic = ar,
+                                                )
+                                            }
+                                        }
+                                        itemsIndexed(rows, key = { i, row -> row.productId ?: "row-$i" }) { i, row ->
+                                            CatalogResultCard(row, ar,
+                                                showCategory = i == 0 || rows[i - 1].category != row.category,
+                                                first = i == 0,
+                                            ) {
+                                                panelOpen = false
+                                                focus.clearFocus()
+                                                openCatalogResult(row, term, onOpenDetail)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
+                    }
+                } else {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            Spacer(Modifier.height(14.dp))
+                            HomeHeroBanner(tokens = tokens, ar = ar, onOpen = { activateInlineSearch() })
 
-                        // The admin-managed slider keeps its place on the page.
-                        HomeSlideSection(arabic = ar, onOpenTarget = onOpenTarget)
+                            Spacer(Modifier.height(18.dp))
+                            HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
+                            DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
 
-                        Spacer(Modifier.height(24.dp))
+                            if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
+                                Spacer(Modifier.height(18.dp))
+                                HomeRecents(
+                                    tokens = tokens,
+                                    ar = ar,
+                                    recents = recents,
+                                    queries = queries,
+                                    onOpenQuery = { pickQuery(it) },
+                                    onClearRecents = onClearRecents,
+                                    onOpenHit = onOpenHit,
+                                )
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+                        }
                     }
                 }
 
@@ -217,27 +301,7 @@ fun HomeScreen(
                 )
             }
 
-            // ===== INSTANT RESULTS: a panel under the field, over the page =====
-            if (panelOpen && suggestions.isNotEmpty()) {
-                val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-                Box(
-                    Modifier
-                        .offset { IntOffset(0, fieldBottom.roundToInt() + gap) }
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                ) {
-                    HomeSearchDropdown(
-                        tokens = tokens,
-                        ar = ar,
-                        names = suggestions,
-                        onPick = { name ->
-                            query = name
-                            panelOpen = false
-                            onOpenQuery(name)
-                        },
-                    )
-                }
-            }
+
         }
     }
 }
@@ -360,15 +424,16 @@ private val robolectricRuntime: Boolean =
 private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
     LaunchedEffect(Unit) {
-        slides = if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
-        else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
+        slides = HomeSlidesPreviewOverride
+            ?: if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
+            else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
     }
     val list = slides ?: return
     if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
     // No header and no badge (main, 20:31): the four cards say what they are, and the categories
     // header that used to sit here named the wrong thing. A wrong header costs more than none.
     Spacer(Modifier.height(YpSpace.S10))
-    HomeSlideRail(list, arabic, onOpenTarget)
+    Box(Modifier.testTag("home-admin-carousel")) { HomeSlideRail(list, arabic, onOpenTarget) }
 }
 
 /** Lets a child paint across the screen's horizontal padding, for the full-bleed slide option. */

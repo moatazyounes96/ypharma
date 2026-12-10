@@ -324,10 +324,11 @@ private fun AppNavHost(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         recents = Recents.recents,
                         queries = Recents.queries,
-                        onOpenQuery = { q -> nav.navigate("search?q=${Uri.encode(q)}") },
                         onClearRecents = { Recents.clearRecents() },
-                        onOpenSearch = { nav.navigate("search?q=") },
-                        onSelectCategory = { cat -> nav.navigate("search?category=${Uri.encode(cat)}") },
+                        onOpenDetail = { category, rowNo, sourceDb, productId ->
+                            val pid = productId?.let { "&productId=${Uri.encode(it)}" }.orEmpty()
+                            nav.navigate("detail/${Uri.encode(category)}/$rowNo?sourceDb=${Uri.encode(sourceDb)}$pid")
+                        },
                         onTool = { tool ->
                             when (tool) {
                                 "dose" -> nav.navigate("dose_calc") { launchSingleTop = true }
@@ -344,14 +345,7 @@ private fun AppNavHost(lang: AppLanguage) {
                             when {
                                 target == "feature:dose_calculator" -> nav.navigate("dose_calc") { launchSingleTop = true }
                                 target == "feature:reminders" -> nav.navigate("dose") { launchSingleTop = true }
-                                target == "feature:drug_search" -> nav.navigate("search?q=")
                                 target == "feature:interactions" -> nav.navigate("interactions") { launchSingleTop = true }
-                                target.startsWith("category:") -> {
-                                    val slug = target.removePrefix("category:")
-                                    if (com.younes.ypharma.data.CloudCatalogRepository.isKnownCategory(slug)) {
-                                        nav.navigate("search?category=${Uri.encode(slug)}")
-                                    }
-                                }
                                 else -> Unit
                             }
                         },
