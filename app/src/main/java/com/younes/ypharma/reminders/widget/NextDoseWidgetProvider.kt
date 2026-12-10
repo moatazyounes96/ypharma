@@ -88,14 +88,23 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
 
                     // The widget is read on the home screen, so it has to speak the app's language,
                     // not the last language this process happened to format in.
-                    val arabic = context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
-                        .getString("yp_language", "en") == "ar"
+                    // The stored value is AppLanguage.raw ("english"/"arabic"/"both"), never a
+                    // two-letter tag: comparing it against "ar" was false for every Arabic user, which
+                    // left the whole widget in English (review H-01). from() also maps a stale "both"
+                    // to English rather than to a mixed widget.
+                    val arabic = com.younes.ypharma.AppLanguage.from(
+                        context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
+                            .getString("yp_language", null)
+                    ) == com.younes.ypharma.AppLanguage.ARABIC
                     views.setTextViewText(R.id.widget_title,
                         if (arabic) "ypharma · الجرعة القادمة" else "ypharma · Next dose")
 
                     if (nextEvent != null) {
-                        val timeStr = SimpleDateFormat("hh:mm a", if (arabic) Locale("ar", "EG") else Locale.US)
-                            .format(Date(nextEvent.event.effectiveAt()))
+                        // Western digits in both languages (Moa, 10 Dec 2026); only the marker is
+                        // localised, so the widget matches AppSettings.time in the app itself.
+                        val at = Date(nextEvent.event.effectiveAt())
+                        val timeStr = SimpleDateFormat("hh:mm", Locale.US).format(at) + " " +
+                            SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.US).format(at)
                         val drugText = nextEvent.plan.customName
                         val detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
 
