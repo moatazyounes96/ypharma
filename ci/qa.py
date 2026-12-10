@@ -778,48 +778,80 @@ def _chip_rail(ns, labels):
 
 def _tap_chip_label(label, labels, tries=9):
     """Tap a chip by its own label, scrolling the rail sideways until it is on screen, and prove the
-    rail moved rather than the page: the chip x positions have to change after a swipe."""
-    for _ in range(tries):
+    rail moved rather than the page: the chip x positions have to change after a swipe.
+
+    Instrumented 2026-12-10 14:35 (main). Run 48530882818 already carried the rail swipe with the
+    direction fallback and still reported Herbal, Biologicals, Biocides and Medical Devices as "never
+    reached", and its log said nothing at all about what the swipe did, so the failure could not be
+    told apart from a harness that never tried. Every attempt now prints the rail box, the chip labels
+    actually on screen, and the chip x positions before and after the swipe, in both directions.
+    """
+    def _labels_on(ns):
+        return [(c.get('text') or '').strip() for c in ns if (c.get('text') or '').strip() in labels]
+
+    def _xs(ns):
+        return [c['cx'] for c in ns if (c.get('text') or '').strip() in labels]
+
+    for attempt in range(tries):
         ns = dump()
         hit = next((x for x in ns if (x.get('text') or '').strip() == label
                     and 0 < (x['b'][3] - x['b'][1]) < 200), None)
         if hit:
+            print('   chip %r: on screen at (%d,%d), tapping' % (label, hit['cx'], hit['cy']), flush=True)
             adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy']))
             time.sleep(3.5)
             return True
         rail = _chip_rail(ns, labels)
         if rail is None:
             # No chip on screen: bring the rail into view vertically. Never swipe sideways blind.
+            print('   chip %r attempt %d: no chip on screen (rail=None), bringing the rail into view'
+                  % (label, attempt), flush=True)
             adb('shell', 'input', 'swipe', '540', '1400', '540', '900', '350')
             time.sleep(1.5)
             continue
         y, x0, x1 = rail
-        before = [c['cx'] for c in ns if (c.get('text') or '').strip() in labels]
+        before = _xs(ns)
+        print('   chip %r attempt %d: rail=(y=%d x0=%d x1=%d) chips=%r xs=%r'
+              % (label, attempt, y, x0, x1, _labels_on(ns), before), flush=True)
         adb('shell', 'input', 'swipe', str(x1), str(y), str(x0), str(y), '350')
         time.sleep(1.5)
-        after = [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels]
+        ns_after = dump()
+        after = _xs(ns_after)
+        print('   chip %r attempt %d: left swipe xs=%r moved=%s chips=%r'
+              % (label, attempt, after, after != before, _labels_on(ns_after)), flush=True)
         if after == before:
             # RTL profile: the other direction moves it. Once a direction is known to move the rail,
             # keep using it: alternating every try is how the far end of the rail was never reached
             # (run 48523885704, chips Biocides and Medical Devices).
-            for _ in range(tries):
+            for back in range(tries):
                 ns = dump()
                 hit = next((x for x in ns if (x.get('text') or '').strip() == label
                             and 0 < (x['b'][3] - x['b'][1]) < 200), None)
                 if hit:
+                    print('   chip %r: on screen after the right swipe at (%d,%d), tapping'
+                          % (label, hit['cx'], hit['cy']), flush=True)
                     adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy']))
                     time.sleep(3.5)
                     return True
                 rail = _chip_rail(ns, labels)
                 if rail is None:
+                    print('   chip %r right swipe %d: no chip on screen (rail=None), giving up'
+                          % (label, back), flush=True)
                     return False
                 y, x0, x1 = rail
-                b4 = [c['cx'] for c in ns if (c.get('text') or '').strip() in labels]
+                b4 = _xs(ns)
                 adb('shell', 'input', 'swipe', str(x0), str(y), str(x1), str(y), '350')
                 time.sleep(1.5)
-                if [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels] == b4:
+                ns4 = dump()
+                a4 = _xs(ns4)
+                print('   chip %r right swipe %d: rail=(y=%d x0=%d x1=%d) xs %r -> %r moved=%s chips=%r'
+                      % (label, back, y, x0, x1, b4, a4, a4 != b4, _labels_on(ns4)), flush=True)
+                if a4 == b4:
+                    print('   chip %r: the rail did not move in either direction, giving up'
+                          % label, flush=True)
                     return False
             return False
+    print('   chip %r: not reached after %d attempts' % (label, tries), flush=True)
     return False
 
 
@@ -9603,6 +9635,93 @@ def suite_v3badges():
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
 
+# ---------------- suite v3s04: the suggestion panel follows the query input, not the chip ----------
+# Finding S-04, the one in this review a pharmacist would hit today: with text in the box, a
+# department chip tap left the unfiltered suggestion list sitting over the filtered results (frame 18:
+# Biologicals selected, cosmetics still offered on top). The fix (main, 2026-12-10 14:30) makes the
+# panel follow the edit state, so the chip tap closes it and leaves the typed query alone, and the next
+# keystroke brings it back on the same text. No verdict can see that, so this suite photographs the
+# same screen three times: panel open, chip tapped, panel back after one more keystroke.
+def suite_v3s04():
+    rec = []
+
+    def finish():
+        save_logcat('v3s04_end')
+        with open(OUT + '/v3s04.txt', 'w', encoding='utf-8') as f:
+            f.write('\n'.join(rec))
+        with open(OUT + '/verdicts.json', 'w') as f:
+            json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+    if not _clean_launch():
+        log('!! relaunch failed')
+        _v('v3s04_panel_closes_on_chip', False, 'the app never reached a known screen')
+        finish()
+        return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing')
+    time.sleep(5); dismiss(); _ensure_home(); _ensure_english()
+    _ensure_home(); _home_top()
+
+    if not open_search_field():
+        _v('v3s04_panel_closes_on_chip', False, 'the search field did not open')
+        finish()
+        return
+    clear_all()
+    typ_slow('para')
+    time.sleep(3)
+    ns = step('v3s04_panel_open')
+    rec.append('== panel open\n%s\n' % ' | '.join(texts(ns)))
+    if _suggest_panel(ns) is None:
+        _v('v3s04_panel_closes_on_chip', False,
+           'no suggestion panel appeared for "para", so there was nothing to close')
+        finish()
+        return
+
+    # The chip: the first one fully on screen, preferring a department other than the one the query
+    # already belongs to, so the frame shows the department actually changing under the closed panel.
+    order = ['Cosmetics', 'Supplements', 'Herbal', 'Biologicals', 'Biocides', 'Medical Devices',
+             'Human Medicines']
+    node = None
+    for lab in order:
+        node = next((x for x in ns if (x.get('text') or '').strip() == lab
+                     and 0 < (x['b'][3] - x['b'][1]) < 200 and x['b'][0] > 0 and x['b'][2] < 1060), None)
+        if node:
+            break
+    if node is None:
+        _v('v3s04_panel_closes_on_chip', False, 'no department chip was fully on screen to tap')
+        finish()
+        return
+    chip = (node.get('text') or '').strip()
+    adb('shell', 'input', 'tap', str(node['cx']), str(node['cy']))
+    time.sleep(3.5)
+    ns2 = step('v3s04_after_chip')
+    rec.append('== after tapping %r\n%s\n' % (chip, ' | '.join(texts(ns2))))
+    panel_after = _suggest_panel(ns2) is not None
+    fld = _search_field(ns2)
+    kept = (fld.get('text') or '') if fld else ''
+    _v('v3s04_panel_closes_on_chip', (not panel_after) and kept.strip() == 'para',
+       'after tapping the %s chip: panel still open=%s, the query reads %r (was "para")'
+       % (chip, panel_after, kept))
+
+    # One more keystroke on the same text: the panel comes back, and it comes back on "parac".
+    if not open_search_field():
+        _v('v3s04_panel_returns_on_keystroke', False,
+           'the search field did not reopen after the chip tap')
+        finish()
+        return
+    typ_slow('c')
+    time.sleep(3)
+    ns3 = step('v3s04_panel_back')
+    rec.append('== after one more keystroke\n%s\n' % ' | '.join(texts(ns3)))
+    panel_back = _suggest_panel(ns3) is not None
+    fld3 = _search_field(ns3)
+    typed = (fld3.get('text') or '') if fld3 else ''
+    _v('v3s04_panel_returns_on_keystroke', panel_back and typed.strip() == 'parac',
+       'after one more keystroke: panel open=%s, the query reads %r (expected "parac")'
+       % (panel_back, typed))
+    finish()
+
+
 # ---------------- suite v3glass: does the glass style and the page pattern reach the screen? ----------
 # Moataz's report (main, 2026-12-09 20:43): the liquid glass style does nothing anywhere and neither do
 # the background styles. The cause was opaque pages painted over the theme's pattern, so every screen
@@ -9925,6 +10044,8 @@ def _dispatch_suite():
         guard(suite_v3backup, 'v3backup')
     if SUITE in ('v3badges',):
         guard(suite_v3badges, 'v3badges')
+    if SUITE in ('v3s04',):
+        guard(suite_v3s04, 'v3s04')
     if SUITE in ('v3glass',):
         guard(suite_v3glass, 'v3glass')
     if SUITE in ('v3pub',):
