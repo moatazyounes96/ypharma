@@ -484,7 +484,7 @@ object KitSheet {
         KitCell("badge_success", KitCellKind.BadgeSuccess, "Verified", "موثّق"),
         KitCell("badge_warning", KitCellKind.BadgeWarning, "No source", "بدون مصدر"),
         KitCell("badge_danger", KitCellKind.BadgeDanger, "Not covered", "غير مشمولة"),
-        KitCell("card", KitCellKind.Card, "Amoxicillin 500 mg", "أموكسيسيلين ٥٠٠ مجم"),
+        KitCell("card", KitCellKind.Card, "Amoxicillin 500 mg", "أموكسيسيلين 500 مجم"),
         KitCell("row", KitCellKind.Row, "Today's doses", "جرعات اليوم"),
         KitCell("row_disabled", KitCellKind.RowDisabled, "Reminders paused", "التذكيرات متوقفة"),
         KitCell("switch_on", KitCellKind.SwitchOn, "Notifications", "الإشعارات"),
