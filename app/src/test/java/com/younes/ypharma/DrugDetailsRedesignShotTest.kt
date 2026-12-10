@@ -92,7 +92,8 @@ class DrugDetailsRedesignShotTest {
         activeIngredientEn = "Atenolol", activeIngredientAr = "أتينولول", priceEgp = 11.0,
         dosageFormStd = "Film-coated tablet", dosageFormStdAr = "قرص مغلف",
         manufacturerEn = "Kahira Pharmaceutical &chemical Industries, Cairo, Egypt",
-        manufacturerAr = "القاهرة للأدوية والصناعات الكيماوية", registrationType = "Local",
+        // Use the same bundled logo match in both directions. This is a layout, not a hosted-logo proof.
+        manufacturerAr = "Kahira Pharmaceutical &chemical Industries, Cairo, Egypt", registrationType = "Local",
     )
 
     private val reviews = DetailReviewsPreview(
