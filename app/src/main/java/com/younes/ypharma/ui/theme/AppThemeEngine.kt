@@ -164,6 +164,12 @@ val GlassDarkPalette = YpharmaPalette(
 
 val LocalAppTheme = staticCompositionLocalOf { StandardLightPalette }
 
+/**
+ * The pre-2026-12-10 accent index mapped to the accent that keeps its hue: green to emerald, cyan to
+ * sky, blue and purple to themselves, pink to crimson (the nearest red), gold to amber.
+ */
+private val ACCENT_MIGRATION = listOf(1, 2, 3, 4, 0, 5)
+
 object AppThemeState {
     private var prefs: android.content.SharedPreferences? = null
     var style by mutableStateOf(ThemeStyle.STANDARD)
@@ -175,11 +181,39 @@ object AppThemeState {
         private set
     var accentIndex by mutableStateOf(0)
         private set
+    /**
+     * The six accents, in the order the appearance panel lists them, as the mockup has them: crimson
+     * first, because crimson is the app's primary and the redesigned screens are built on it.
+     *
+     * Order is the storage format: [accentIndex] is what is persisted, so this list is append-only in
+     * spirit. When the list changed on 2026-12-10 the saved index was migrated by [ACCENT_MIGRATION],
+     * not reused, because index 0 used to be green and is now crimson.
+     */
     val accents = listOf(
-        Color(0xFF0E9F66), Color(0xFF0EA5E9), Color(0xFF3B82F6),
-        Color(0xFF8B5CF6), Color(0xFFEC4899), Color(0xFFF59E0B)
+        Color(0xFFC81E42), // crimson, the primary
+        Color(0xFF0E9F66), // emerald
+        Color(0xFF0EA5E9), // sky
+        Color(0xFF3B82F6), // blue
+        Color(0xFF8B5CF6), // purple
+        Color(0xFFF59E0B), // amber
     )
-    val accent: Color get() = accents[accentIndex.coerceIn(0, accents.size - 1)]
+    /**
+     * The same six on a dark card. The light hexes are tuned for a white page: on near-black they read
+     * as neon and glow off the surface. These are the same hues lifted and slightly desaturated so a dot
+     * sits on the card instead of burning out of it, and still carry the contrast a control needs.
+     * The light theme keeps the exact hexes that were specified.
+     */
+    val accentsDark = listOf(
+        Color(0xFFE4697F), // crimson
+        Color(0xFF45C08D), // emerald
+        Color(0xFF5FC1F0), // sky
+        Color(0xFF7BA6F8), // blue
+        Color(0xFFAE93F8), // purple
+        Color(0xFFF7B84E), // amber
+    )
+    /** The six for the theme on screen: the dots and the controls both read this. */
+    val accentsForTheme: List<Color> get() = if (isDark) accentsDark else accents
+    val accent: Color get() = accentsForTheme[accentIndex.coerceIn(0, accents.size - 1)]
     /** Luminous accent in dark mode for contrast on black. */
     val effectiveAccent: Color get() = if (isDark) androidx.compose.ui.graphics.lerp(accent, Color.White, 0.28f) else accent
     val isDark: Boolean get() = when (mode) {
@@ -195,11 +229,21 @@ object AppThemeState {
         mode = ThemeMode.values()[p.getInt("mode", 0).coerceIn(0, 2)]
         bgStyle = p.getInt("bg", 0).coerceIn(0, 3)
         buttonShape = p.getInt("shape", 0).coerceIn(0, 2)
-        accentIndex = p.getInt("accent", 0).coerceIn(0, 5)
+        // The accent list changed order and meaning on 2026-12-10 (green, cyan, blue, purple, pink, gold
+        // became crimson, emerald, sky, blue, purple, amber). A stored index from before that date
+        // points at a different colour now, so it is migrated once by nearest hue and stamped, rather
+        // than being read as the new list: a person who chose green must not be handed crimson.
+        val stored = p.getInt("accent", 0).coerceIn(0, 5)
+        val migrated = p.getInt("accentVersion", 0) >= 1
+        accentIndex = if (migrated) stored.coerceIn(0, accents.size - 1) else ACCENT_MIGRATION[stored]
+        if (!migrated) {
+            p.edit().putInt("accent", accentIndex).putInt("accentVersion", 1).apply()
+        }
     }
     fun save() {
         prefs?.edit()?.putInt("style", if (style == ThemeStyle.GLASS) 1 else 0)?.putInt("mode", mode.ordinal)
-            ?.putInt("bg", bgStyle)?.putInt("shape", buttonShape)?.putInt("accent", accentIndex)?.apply()
+            ?.putInt("bg", bgStyle)?.putInt("shape", buttonShape)?.putInt("accent", accentIndex)
+            ?.putInt("accentVersion", 1)?.apply()
     }
     fun setBg(i: Int) { bgStyle = i; save() }
     fun setShape(i: Int) { buttonShape = i; save() }

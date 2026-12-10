@@ -1,24 +1,46 @@
 package com.younes.ypharma.ui.screens2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.CommunityApi
-import com.younes.ypharma.ui.components.YpGlyph
+import com.younes.ypharma.ui.components.NotifBadge
+import com.younes.ypharma.ui.components.YpBottomNav
+import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
-import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.components.YpPullRefresh
 import kotlinx.coroutines.launch
 
 /**
@@ -26,6 +48,11 @@ import kotlinx.coroutines.launch
  * Moa's asks: a delete button on every notification (and on all of them at once), only notifications from
  * account creation onward (the server filters that), and tapping a notification takes you to the post or
  * screen it belongs to.
+ *
+ * Redrawn on 10 Dec 2026 to Moa's spec: the unified curved header with the delete-all control in it, the
+ * four-theme tokens, one card per notification with a semantic leading tile, the unread dot beside the
+ * title, the relative time, and a round close button. Loading, marking read, deleting and the badge reset
+ * are the calls this screen already made.
  */
 /**
  * When a notification arrived, in the reader's own terms: relative for today ("5 min ago",
@@ -49,10 +76,11 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
         val mins = java.time.Duration.between(at, java.time.Instant.now()).toMinutes().coerceAtLeast(0)
         return when {
             mins < 1 -> if (arabic) "الآن" else "Just now"
-            mins < 60 -> if (arabic) "قبل $mins دقيقة" else "$mins min ago"
+            mins < 60 -> if (arabic) agoArabic(mins.toInt(), "دقيقة", "دقيقتين", "دقائق")
+                         else "$mins min ago"
             else -> {
                 val hrs = mins / 60
-                if (arabic) "قبل $hrs ساعة" else "$hrs h ago"
+                if (arabic) agoArabic(hrs.toInt(), "ساعة", "ساعتين", "ساعات") else "$hrs h ago"
             }
         }
     }
@@ -61,7 +89,7 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
     return day.format(fmt)
 }
 
-private data class InboxItem(
+internal data class InboxItem(
     val id: String,
     val title: String,
     val body: String,
@@ -71,7 +99,9 @@ private data class InboxItem(
     val target: String
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Test-only: the frames render a filled inbox without the network. Null in the app. */
+internal var NotificationsFrameOverride: List<InboxItem>? = null
+
 @Composable
 fun NotificationsScreen(
     arabic: Boolean = false,
@@ -89,6 +119,14 @@ fun NotificationsScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(reload) {
         loading = true
+        val ov = NotificationsFrameOverride
+        if (ov != null) {
+            items = ov
+            error = null
+            loading = false
+            refreshing = false
+            return@LaunchedEffect
+        }
         val r = CommunityApi.myNotifications()
         error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
@@ -111,91 +149,172 @@ fun NotificationsScreen(
             parsed.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
             items = parsed.map { it.copy(unread = false) }
             // Opening the inbox clears the bottom-bar badge.
-            com.younes.ypharma.ui.components.NotifBadge.count = 0
+            NotifBadge.count = 0
         }
         loading = false
         refreshing = false
     }
-    Scaffold(containerColor = Color.Transparent,
-        bottomBar = {
-            // The bottom bar stays on the inbox too: opening notifications must not drop navigation.
-            com.younes.ypharma.ui.components.YpBottomNav(
-                activeId = "notifications",
-                onSelect = onSelectTab,
-                arabic = arabic
-            )
-        },
-        topBar = {
-            TopAppBar(
-                title = { Text(if (arabic) "الإشعارات" else "Notifications", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-                actions = {
-                    if (items.isNotEmpty()) {
-                        TextButton(onClick = { confirmAll = true }) {
-                            Text(if (arabic) "حذف الكل" else "Delete all", color = YpColor.Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        }
+
+    val tokens = ddTokens()
+
+    Column(Modifier.fillMaxSize().background(tokens.canvas).ddGlassLights(tokens)) {
+        DdCurvedHeader(
+            tokens = tokens,
+            ar = arabic,
+            title = if (arabic) "الإشعارات" else "Notifications",
+            onBack = null,
+            trailing = {
+                if (items.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                            .clickable { confirmAll = true }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (arabic) "حذف الكل" else "Delete all",
+                            style = ddSt(11f, FontWeight.ExtraBold, tokens.headerInk),
+                            maxLines = 1,
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
-        }
-    ) { pad ->
-        com.younes.ypharma.ui.components.YpPullRefresh(
+                }
+            },
+        )
+
+        YpPullRefresh(
             refreshing = refreshing,
             onRefresh = { refreshing = true; reload++ },
-            modifier = Modifier.padding(pad).fillMaxSize()
+            modifier = Modifier.weight(1f).fillMaxSize(),
         ) {
-            Box(Modifier.padding(16.dp).fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
                 when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = tokens.brandInk, strokeWidth = 2.5.dp)
                     error != null -> Text(
                         // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
                         if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الإشعارات." else "Sign in to see notifications.")
                         else (if (arabic) "تعذر التحميل." else "Could not load."),
-                        color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center)
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.align(Alignment.Center),
                     )
-                    items.isEmpty() -> Text(
-                        if (arabic) "لا توجد إشعارات بعد." else "No notifications yet.",
-                        color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center)
-                    )
-                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items.isEmpty() -> DdCard(
+                        tokens = tokens,
+                        radius = 24.dp,
+                        padding = 20.dp,
+                        watermark = { DdWatermark(YpIcons.Bell, tokens.brand.copy(alpha = 0.12f)) },
+                    ) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            DdIconTile(YpIcons.Bell, tokens.textSecondary, tokens, size = 48.dp, radius = 16.dp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now",
+                            style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(items) { n ->
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .background(YpColor.Surface, RoundedCornerShape(12.dp))
-                                    .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank()) { onOpenTarget(n.kind, n.target) }
-                                    .padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (n.unread) {
-                                    Box(Modifier.size(8.dp).background(YpColor.Navy, CircleShape))
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    // Update rows render in the app's language only; the stored
-                                    // bilingual row text stays as fallback for older rows.
-                                    val isUpdate = n.kind == "updates" || n.kind == "update"
-                                    val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
-                                    val ver = if (isUpdate) Regex("[0-9]+\\.[0-9.]+").find(n.body)?.value else null
-                                    val dispBody = if (isUpdate) {
-                                        if (ver != null) {
-                                            if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
-                                        } else if (arabic) "تحديث جديد متاح الآن." else "A new update is available."
-                                    } else n.body
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(dispTitle, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                        Text(notifWhen(n.createdAt, arabic), color = YpColor.TextMuted, fontSize = 11.sp)
-                                    }
-                                    if (dispBody.isNotBlank()) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(dispBody, color = YpColor.TextMuted, fontSize = 13.sp)
-                                    }
-                                }
-                                // Delete this one. Low stakes but not undoable, so it asks first.
-                                Box(
-                                    Modifier.padding(start = 6.dp).size(34.dp).clickable { confirmOne = n },
-                                    contentAlignment = Alignment.Center
+                            val isUpdate = n.kind == "updates" || n.kind == "update"
+                            val isReminder = n.kind == "reminder" || n.kind == "dose"
+                            val isTalk = n.kind == "talk" || n.kind == "community" || n.kind == "reply"
+                            val tint = when {
+                                isUpdate -> tokens.brandInk
+                                isReminder -> tokens.emerald
+                                isTalk -> tokens.accentAvailability
+                                else -> tokens.textSecondary
+                            }
+                            val icon = when {
+                                isUpdate -> YpIcons.Refresh
+                                isReminder -> YpIcons.DoseClock
+                                isTalk -> YpIcons.TalkBubbles
+                                else -> YpIcons.Bell
+                            }
+                            DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) {
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank()) { onOpenTarget(n.kind, n.target) },
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    YpGlyph(YpIcons.Close, 16.dp, YpColor.TextMuted)
+                                    DdIconTile(
+                                        icon = icon,
+                                        tint = if (n.unread) tint else tokens.textSecondary,
+                                        tokens = tokens,
+                                        size = 36.dp,
+                                        radius = 12.dp,
+                                        background = if (n.unread) tint.copy(alpha = 0.12f) else tokens.recessed,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        // Update rows render in the app's language only; the stored
+                                        // bilingual row text stays as fallback for older rows.
+                                        val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
+                                        val ver = if (isUpdate) Regex("[0-9]+\\.[0-9.]+").find(n.body)?.value else null
+                                        val dispBody = if (isUpdate) {
+                                            if (ver != null) {
+                                                if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
+                                            } else if (arabic) "تحديث جديد متاح الآن." else "A new update is available."
+                                        } else n.body
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            if (n.unread) {
+                                                Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.brandInk))
+                                                Spacer(Modifier.width(6.dp))
+                                            }
+                                            Text(
+                                                dispTitle,
+                                                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        if (dispBody.isNotBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            if (isUpdate && ver != null) {
+                                                DdLtr {
+                                                    Text(
+                                                        dispBody,
+                                                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                                                    )
+                                                }
+                                            } else {
+                                                Text(
+                                                    dispBody,
+                                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                                                    maxLines = 3,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        val whenText = notifWhen(n.createdAt, arabic)
+                                        if (whenText.isNotBlank()) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                whenText,
+                                                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    // Delete this one. Low stakes but not undoable, so it asks first.
+                                    Box(
+                                        Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(tokens.recessed)
+                                            .border(1.dp, tokens.recessedBorder, CircleShape)
+                                            .clickable { confirmOne = n },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        YpIcon(YpIcons.Close, if (arabic) "حذف الإشعار" else "Delete notification", tokens.textPrimary, size = 14.dp)
+                                    }
                                 }
                             }
                         }
@@ -203,38 +322,50 @@ fun NotificationsScreen(
                 }
             }
         }
+
+        YpBottomNav(activeId = "notifications", arabic = arabic, onSelect = onSelectTab)
     }
 
     confirmOne?.let { n ->
-        AlertDialog(
-            onDismissRequest = { confirmOne = null },
-            title = { Text(if (arabic) "حذف الإشعار؟" else "Delete notification?", fontWeight = FontWeight.Bold) },
-            text = { Text(if (arabic) "هيتشال من عندك بس." else "It will be removed from your inbox only.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmOne = null
-                    items = items.filter { it.id != n.id }
-                    scope.launch { CommunityApi.notifDelete(n.id) }
-                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
+        DdConfirmDialog(
+            title = if (arabic) "حذف الإشعار؟" else "Delete notification?",
+            body = if (arabic) "هيتشال من عندك بس." else "It will be removed from your inbox only.",
+            confirm = if (arabic) "حذف" else "Delete",
+            cancel = if (arabic) "إلغاء" else "Cancel",
+            onConfirm = {
+                confirmOne = null
+                items = items.filter { it.id != n.id }
+                scope.launch { CommunityApi.notifDelete(n.id) }
             },
-            dismissButton = { TextButton(onClick = { confirmOne = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+            onDismiss = { confirmOne = null },
         )
     }
 
     if (confirmAll) {
-        AlertDialog(
-            onDismissRequest = { confirmAll = false },
-            title = { Text(if (arabic) "حذف كل الإشعارات؟" else "Delete all notifications?", fontWeight = FontWeight.Bold) },
-            text = { Text(if (arabic) "هيتشالوا من عندك كلهم." else "All of them will be removed from your inbox.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmAll = false
-                    items = emptyList()
-                    com.younes.ypharma.ui.components.NotifBadge.count = 0
-                    scope.launch { CommunityApi.notifDeleteAll() }
-                }) { Text(if (arabic) "حذف الكل" else "Delete all", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold) }
+        DdConfirmDialog(
+            title = if (arabic) "حذف كل الإشعارات؟" else "Delete all notifications?",
+            body = if (arabic) "هيتشالوا من عندك كلهم." else "All of them will be removed from your inbox.",
+            confirm = if (arabic) "حذف الكل" else "Delete all",
+            cancel = if (arabic) "إلغاء" else "Cancel",
+            onConfirm = {
+                confirmAll = false
+                items = emptyList()
+                NotifBadge.count = 0
+                scope.launch { CommunityApi.notifDeleteAll() }
             },
-            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(if (arabic) "إلغاء" else "Cancel") } }
+            onDismiss = { confirmAll = false },
         )
     }
+}
+
+/**
+ * An elapsed time in Arabic, with the agreement the count asks for: قبل ساعة, قبل ساعتين, قبل 3 ساعات.
+ * The singular noun follows one, the dual follows two, the plural follows three to ten, and eleven and
+ * up go back to the singular accusative, which is what a counted noun does.
+ */
+private fun agoArabic(n: Int, one: String, two: String, many: String): String = when {
+    n == 1 -> "قبل " + one
+    n == 2 -> "قبل " + two
+    n in 3..10 -> "قبل $n " + many
+    else -> "قبل $n " + one
 }

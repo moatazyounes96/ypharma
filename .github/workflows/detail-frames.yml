@@ -115,3 +115,60 @@ jobs:
             frames.log
             app/build/reports/tests/
             app/build/test-results/
+
+  arabic-count:
+    # Read-only: sizes the Arabic-name gap on the catalogue the app ships on. Counts only.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count catalogue rows with no Arabic trade name
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          cnt() {
+            if [ -z "$2" ] || [ -z "$3" ]; then echo "$1: endpoint not configured"; return; fi
+            hdr=$(curl -s -D - -o /dev/null --max-time 60 "$2/rest/v1/packages?select=row_no&$4" \
+              -H "apikey: $3" -H "Authorization: Bearer $3" \
+              -H "Prefer: count=exact" -H "Range: 0-0" || true)
+            code=$(printf '%s' "$hdr" | tr -d '\r' | awk '/^HTTP/ {c=$2} END {print c}')
+            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F/ 'tolower($1) ~ /^content-range/ {print $2}' | head -1)
+            echo "$1: http ${code:-none} rows ${n:-unknown}"
+          }
+          for base in primary secondary; do
+            if [ "$base" = primary ]; then U="$PRIMARY_URL"; K="$PRIMARY_KEY"; else U="$SECONDARY_URL"; K="$SECONDARY_KEY"; fi
+            cnt "$base packages total"        "$U" "$K" "row_no=not.is.null"
+            cnt "$base packages arabic null"  "$U" "$K" "trade_name_ar=is.null"
+            cnt "$base packages arabic empty" "$U" "$K" "trade_name_ar=eq."
+          done
+
+  saved-read-check:
+    # Read-only: runs the exact select the saved list sends, so the column list is proven against the
+    # live base and the two seeded saved medicines come back with their real price and manufacturer.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the saved select for the two seeded medicines
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          SEL="category,row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar,name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar,active_ingredient_ar,packs_price_en,packs_price_ar"
+          for base in secondary primary; do
+            if [ "$base" = secondary ]; then U="$SECONDARY_URL"; K="$SECONDARY_KEY"; else U="$PRIMARY_URL"; K="$PRIMARY_KEY"; fi
+            [ -z "$U" ] && { echo "$base: not configured"; continue; }
+            for name in "Panadol Extra" "Augmentin"; do
+              q="$U/rest/v1/packages?select=$SEL&category=eq.drugs&trade_name_en=ilike.${name// /%20}*&limit=2"
+              echo "--- $base $name"
+              curl -s -w "\nhttp %{http_code}\n" --max-time 60 "$q" \
+                -H "apikey: $K" -H "Authorization: Bearer $K" | head -c 2500
+              echo
+            done
+            echo "--- $base with active_ingredient_en"
+            q="$U/rest/v1/packages?select=active_ingredient_en,$SEL&category=eq.drugs&trade_name_en=ilike.Panadol%20Extra*&limit=1"
+            curl -s -w "\nhttp %{http_code}\n" --max-time 60 "$q" \
+              -H "apikey: $K" -H "Authorization: Bearer $K" | head -c 1200
+            echo
+          done

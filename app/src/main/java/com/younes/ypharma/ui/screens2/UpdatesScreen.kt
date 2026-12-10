@@ -1,25 +1,15 @@
 package com.younes.ypharma.ui.screens2
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,21 +17,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppUpdate
 import com.younes.ypharma.AppUpdater
-import com.younes.ypharma.ui.theme.YpColor
-import com.younes.ypharma.ui.theme.YpShape
+import com.younes.ypharma.ui.components.YpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import androidx.compose.ui.graphics.Color
 
 /** One released version and what changed in it. Kept in the app so the list works offline. */
 private data class ReleaseNote(val version: String, val ar: List<String>, val en: List<String>)
@@ -96,8 +83,13 @@ private fun splitNotes(text: String?): List<String> =
 /**
  * The one place an update is offered. Check for update elsewhere only opens this page.
  * Download is verified (SHA-256 + signer) before Android is asked to install.
+ *
+ * Redrawn on 10 Dec 2026 to Moa's spec: the unified curved header, no bottom bar on this screen, the
+ * installed-version card with its -12 degree refresh watermark and the brand-red version number, the
+ * check button as a filled control instead of a text link, and the changelog bullets aligned by a Row
+ * with a 6dp dot so the second line of a wrapped bullet lines up under the first in both languages.
+ * The check, the download, the hash and signature checks and the install path are unchanged.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
@@ -152,67 +144,144 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
-    Scaffold(containerColor = Color.Transparent, topBar = {
-        TopAppBar(
-            title = { Text(if (arabic) "التحديثات" else "Updates", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }
-        )
-    }) { pad ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    val tokens = ddTokens()
+
+    DdScreenFrame(
+        tokens = tokens,
+        header = {
+            DdCurvedHeader(
+                tokens = tokens,
+                ar = arabic,
+                title = if (arabic) "التحديثات" else "Updates",
+                subtitle = if (arabic) "إصدار التطبيق وسجل التحسينات" else "The app's version and what changed",
+                onBack = onBack,
+            )
+        },
+        bottomBar = null,
+    ) {
+        DdCard(
+            tokens = tokens,
+            radius = 24.dp,
+            watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) },
         ) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)) {
-                Text(if (arabic) "الإصدار المثبّت" else "Installed version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
-                Text(current, fontSize = 13.sp, color = YpColor.TextMuted)
-                Spacer(Modifier.height(8.dp))
-                val u = update
-                if (checking) {
-                    Text(if (arabic) "جارٍ التحقق..." else "Checking...", fontSize = 12.sp, color = YpColor.TextMuted)
-                } else if (upToDate) {
-                    Text(if (arabic) "أنت على آخر إصدار" else "You are on the latest version", fontSize = 13.sp, color = YpColor.Navy)
-                } else if (failed) {
-                    Text(if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.", fontSize = 12.sp, color = YpColor.TextMuted)
-                } else if (u != null) {
-                    Text((if (arabic) "إصدار جديد: " else "New version: ") + u.versionName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
-                    val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)
-                    if (!notes.isNullOrBlank()) Text(notes, fontSize = 12.sp, color = YpColor.TextMuted, modifier = Modifier.padding(top = 4.dp))
-                    if (progress > 0f && progress < 1f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            val f = file
-                            if (f != null) { if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx) }
-                            else download(u)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = YpShape.button,
-                        colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
-                    ) {
-                        Text(if (file != null) (if (arabic) "تثبيت" else "Install") else (if (arabic) "تحميل التحديث" else "Download update"), fontSize = 13.sp)
-                    }
+            val u = update
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (arabic) "الإصدار المثبّت" else "Installed version",
+                        style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brand)
                 }
-                message?.let { Text(it, fontSize = 12.sp, color = YpColor.Navy, modifier = Modifier.padding(top = 8.dp)) }
-                Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { check() }) {
-                    Text(if (arabic) "تحقق من تحديث" else "Check for update", color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (u != null) {
+                    DdPill(
+                        text = if (arabic) "تحديث متاح" else "Update available",
+                        background = tokens.accentLookalike.copy(alpha = 0.14f),
+                        foreground = tokens.accentLookalike,
+                        border = tokens.accentLookalike.copy(alpha = 0.30f),
+                    )
+                } else {
+                    DdPill(
+                        text = if (arabic) "محدّث" else "Up to date",
+                        background = tokens.emeraldSurface,
+                        foreground = tokens.emerald,
+                        border = tokens.emeraldBorder,
+                    )
                 }
             }
-
-            Text(if (arabic) "ما الجديد" else "What's new", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
-            val shown = if (remoteReleases.isNotEmpty()) remoteReleases
-                        else RELEASES.map { it.version to (if (arabic) it.ar else it.en) }
-            shown.forEach { rel ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)) {
-                    Text((if (arabic) "إصدار " else "Version ") + rel.first, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
-                    Spacer(Modifier.height(6.dp))
-                    rel.second.forEach { line ->
-                        Row(Modifier.fillMaxWidth()) {
-                            Text("•", fontSize = 13.sp, color = YpColor.MintDark)
-                            Text(line, fontSize = 13.sp, color = YpColor.TextMuted, modifier = Modifier.padding(start = 6.dp))
-                        }
-                        Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(10.dp))
+            DdDivider(tokens)
+            Spacer(Modifier.height(10.dp))
+            when {
+                checking -> Text(
+                    if (arabic) "جارٍ التحقق..." else "Checking...",
+                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+                failed -> Text(
+                    if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.",
+                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+                u != null -> {
+                    Text(
+                        (if (arabic) "إصدار جديد: " else "New version: ") + u.versionName,
+                        style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                    )
+                    val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)
+                    if (!notes.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        DdBody(notes, tokens, size = 11.5f)
                     }
+                    if (progress > 0f && progress < 1f) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                            color = tokens.brand,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    DdPrimaryButton(
+                        label = if (file != null) (if (arabic) "تثبيت" else "Install") else (if (arabic) "تحميل التحديث" else "Download update"),
+                        tokens = tokens,
+                        onClick = {
+                            val f = file
+                            if (f != null) {
+                                if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
+                            } else download(u)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                else -> Text(
+                    if (arabic) "تحقق من وجود إصدار أحدث." else "Check whether a newer build exists.",
+                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+            }
+            message?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary))
+            }
+            if (u == null) {
+                Spacer(Modifier.height(12.dp))
+                DdPrimaryButton(
+                    label = if (arabic) "تحقق من تحديث" else "Check for update",
+                    tokens = tokens,
+                    onClick = { check() },
+                    icon = YpIcons.Refresh,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        Text(
+            if (arabic) "ما الجديد" else "What's new",
+            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        val shown = if (remoteReleases.isNotEmpty()) remoteReleases
+                    else RELEASES.map { it.version to (if (arabic) it.ar else it.en) }
+        shown.forEachIndexed { index, rel ->
+            val isCurrent = rel.first == current || (index == 0 && shown.none { it.first == current })
+            DdCard(tokens = tokens, radius = 24.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (arabic) "إصدار " else "Version ") + rel.first,
+                        style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    DdPill(
+                        text = if (isCurrent) (if (arabic) "الحالي" else "Current") else (if (arabic) "السابق" else "Previous"),
+                        background = if (isCurrent) tokens.emeraldSurface else tokens.recessed,
+                        foreground = if (isCurrent) tokens.emerald else tokens.textSecondary,
+                        border = if (isCurrent) tokens.emeraldBorder else tokens.recessedBorder,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                rel.second.forEach { line ->
+                    DdBulletLine(line, tokens, dot = tokens.emerald)
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }

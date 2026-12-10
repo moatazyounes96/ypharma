@@ -1131,6 +1131,41 @@ object CloudCatalogRepository {
         if (!answered) null else out.distinctBy { it.key }.take(limit)
     }
 
+    /**
+     * Saved-list read: the catalogue row behind each saved medicine, keyed by row_no.
+     *
+     * One request per category with row_no=in.(...), selecting only what a saved row shows: the
+     * manufacturer, the pack price text, the numeric price, the strength and the generic. The Latin
+     * generic column is asked for first and dropped if the base refuses it, so a base without that
+     * column still returns the rest instead of failing the whole read. A row that does not resolve is
+     * simply absent from the map, and the screen draws what it already has rather than inventing a price.
+     */
+    suspend fun savedPackageRows(category: String, rowNos: List<Long>): Map<Long, PackageDetail> = withContext(Dispatchers.IO) {
+        if (rowNos.isEmpty() || !isKnownCategory(category)) return@withContext emptyMap()
+        val ids = rowNos.distinct().take(200).joinToString(",")
+        val select = "category,row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar," +
+            "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar," +
+            "active_ingredient_ar,packs_price_en,packs_price_ar"
+        val suffix = "&category=eq.${encodeCategory(category)}&row_no=in.($ids)"
+        val paths = listOf("packages?select=active_ingredient_en,$select$suffix", "packages?select=$select$suffix")
+        for (shard in allShards) {
+            for (path in paths) {
+                try {
+                    val request = newRequestBuilder(shard, path).get().build()
+                    httpClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val rows = json.decodeFromString<List<PackageDetail>>(response.body?.string().orEmpty())
+                            return@withContext rows.associateBy { it.rowNo }
+                        }
+                    }
+                } catch (e: Exception) {
+                    // this shard or select did not answer; the next attempt covers it
+                }
+            }
+        }
+        emptyMap()
+    }
+
     data class LasaCand(val name: String, val nameAr: String?, val ingredient: String?, val key: String)
 
     /** Candidate drug names starting with the same letters (human medicines only); similarity is scored on the device. */
