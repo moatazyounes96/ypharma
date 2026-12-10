@@ -59,7 +59,7 @@ class HomeInlineSearchShotTest {
         val rail = rule.onNodeWithTag("dept-rail")
         assertTrue(field.fetchSemanticsNode().boundsInRoot.bottom <= rail.fetchSemanticsNode().boundsInRoot.top)
         assertTrue(rail.fetchSemanticsNode().boundsInRoot.bottom <= banner.fetchSemanticsNode().boundsInRoot.top)
-        rule.onNodeWithText(if (ar) "البحث الدوائي" else "Drug search").assertDoesNotExist()
+        rule.onNodeWithTag("home-hero").assertDoesNotExist()
         rule.onRoot().captureRoboImage("medicines-$suffix-empty.png")
         field.performClick()
         val input = rule.onNodeWithTag("home-search-input")
@@ -69,8 +69,8 @@ class HomeInlineSearchShotTest {
         rule.onRoot().captureRoboImage("medicines-$suffix-suggestions.png")
         try {
             rule.waitUntil(5_000) { dropdown.isDisplayed() }
-        } catch (e: AssertionError) {
-            rule.onRoot(useUnmergedTree = true).printToLog("MedicinesSearchProof")
+        } catch (e: Throwable) {
+            println(rule.onRoot(useUnmergedTree = true).printToString())
             throw e
         }
         rule.onNodeWithTag("dept-drugs").performClick()
