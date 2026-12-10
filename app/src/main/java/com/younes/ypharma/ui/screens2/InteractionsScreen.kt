@@ -32,6 +32,7 @@ import com.younes.ypharma.data.InteractionsLookup
 import com.younes.ypharma.data.LabelInteraction
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.data.SelectionLookup
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
@@ -68,10 +69,9 @@ fun InteractionsScreen(
             else emptyList()
         )
     }
-    var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
-    // The list is keyed by the catalogue row number, but resolving that number to a uuid needs the
-    // department too: some products carry two legacy row numbers, one per department.
-    var catById by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    // One call answers for the whole list: the pairs the medicines share with each other, and each
+    // product's coverage from the same answer. There is no per-product interaction call any more.
+    var selection by remember { mutableStateOf<SelectionLookup?>(null) }
     // The product's own leaflet text, read separately from the pair dataset: a product can be in
     // the pair dataset and still carry label sentences the pair record does not quote.
     var labelStates by remember { mutableStateOf<Map<Long, LabelInteraction>>(emptyMap()) }
@@ -103,14 +103,26 @@ fun InteractionsScreen(
     }
 
     LaunchedEffect(selected) {
+        selection = if (selected.isEmpty()) null
+                    else ClinicalReference.interactionsForProducts(selected.map { it.first })
+        // The product's own leaflet text stays its own read: it is a different dataset from the
+        // interaction pairs, and it is quoted per product.
         selected.forEach { (id, _) ->
-            if (!states.containsKey(id)) {
-                states = states + (id to ClinicalReference.productInteractions(id, catById[id]))
-            }
             if (!labelStates.containsKey(id)) {
                 labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic))
             }
         }
+    }
+
+    /** The selection's answer, cut down to one product, so a card keeps its three states. */
+    fun lookupFor(id: Long): InteractionsLookup? {
+        val sel = selection ?: return null
+        if (sel is SelectionLookup.Failed) return InteractionsLookup.Failed(sel.message)
+        sel as SelectionLookup.Loaded
+        val own = sel.data.products.firstOrNull { it.productId == id }
+        if (own != null) return InteractionsLookup.Loaded(own)
+        return if (sel.data.unresolved.contains(id))
+            InteractionsLookup.Failed("row $id is not a product in the catalogue") else null
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -180,10 +192,7 @@ fun InteractionsScreen(
                         else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth().clickable {
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                            if (selected.none { it.first == row.rowNo }) {
-                                selected = selected + (row.rowNo to name)
-                                catById = catById + (row.rowNo to row.category)
-                            }
+                            if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
                             query = ""; results = emptyList()
                             dismissKeyboard()
                         }.padding(vertical = 4.dp)
@@ -201,6 +210,49 @@ fun InteractionsScreen(
                 }
             }
 
+            // Between the medicines themselves. This is the question the screen exists to answer and
+            // the reason a person adds a second medicine, so it comes before the per-product blocks.
+            // A pair that is both inside one combination product and between two of them is one row
+            // here and is not repeated on the product card below.
+            val sel = selection
+            if (sel is SelectionLookup.Loaded && selected.size >= 2) {
+                val shared = sel.data.pairs
+                if (shared.isNotEmpty()) {
+                    Card {
+                        Text(
+                            if (arabic) "تداخلات بين الأدوية المضافة" else "Interactions between the medicines in your list",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(YpSpace.S6))
+                        Text(
+                            if (arabic) "كل سطر يذكر الدوائين المعنيين." else "Each row names the two medicines it involves.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                        )
+                        shared.forEach { sp ->
+                            val left = if (sp.aProducts.isEmpty()) sp.a else sp.a + " (" + sp.aProducts.joinToString(", ") + ")"
+                            val right = if (sp.bProducts.isEmpty()) sp.b else sp.b + " (" + sp.bProducts.joinToString(", ") + ")"
+                            PairBlock(sp.asPair(), arabic, "$left + $right")
+                        }
+                    }
+                } else if (sel.data.products.any { it.inDataset }) {
+                    Card {
+                        Text(
+                            if (arabic) "لا يوجد تداخل مسجّل بين الأدوية المضافة." else "No interaction is recorded between the medicines in your list.",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(YpSpace.S6))
+                        Text(
+                            if (arabic) "هذا يعني أن السجل لا يحتوي على تداخل بينها، وليس تأكيدًا للسلامة." else "That means the record holds no interaction between them. It is not a confirmation of safety.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
+                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
+                        )
+                    }
+                }
+            }
+
             selected.forEach { (id, name) ->
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -210,12 +262,11 @@ fun InteractionsScreen(
                             style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.Danger),
                             modifier = Modifier.clickable {
                                 selected = selected.filterNot { it.first == id }
-                                states = states - id
                                 labelStates = labelStates - id
                             })
                     }
                     Spacer(Modifier.height(YpSpace.S8))
-                    when (val s = states[id]) {
+                    when (val s = lookupFor(id)) {
                         null -> Text(if (arabic) "جاري التحميل…" else "Loading…",
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
                             else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted))
@@ -313,14 +364,14 @@ fun InteractionsScreen(
 
 /** One recorded pair: severity, the label sentence, the action the label states, and the citation. */
 @Composable
-private fun PairBlock(p: InteractionPair, arabic: Boolean) {
+private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Spacer(Modifier.height(YpSpace.S10))
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
             .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp)).padding(YpSpace.S12)
     ) {
-        Text("${p.a} + ${p.b}",
+        Text(header ?: "${p.a} + ${p.b}",
             style = YpType.DrugName.copy(fontSize = 13.sp, color = YpColor.Text))
         Spacer(Modifier.height(4.dp))
         Text(

@@ -128,6 +128,13 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"$supabasePrimaryUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabasePrimaryAnonKey\"")
     }
+    // DoseMapReplayTest replays the real views through the shipped selectRules, and a rule with a
+    // form_filter the app does not know is logged through android.util.Log. On the JVM that stub
+    // throws instead of logging, so the test died on the diagnostic rather than on the data. The
+    // standard answer is to let the stubs return their defaults in unit tests only.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
     signingConfigs {
         create("fixed") {
             storeFile = ciKeystoreFile?.let { file(it) }

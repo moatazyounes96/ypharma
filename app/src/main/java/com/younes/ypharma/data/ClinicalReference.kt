@@ -1,7 +1,6 @@
 package com.younes.ypharma.data
 
 import com.younes.ypharma.BuildConfig
-import com.younes.ypharma.data.v3.YpCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -300,6 +299,57 @@ data class InteractionPair(
 }
 
 /**
+ * One pair the selected medicines share, with the medicines on each side named, so the screen can
+ * answer the question it exists for: which two medicines in this list interact.
+ *
+ * [scope] is "cross_product" when the two sides come from two different selected products,
+ * "within_product" when they are inside one combination product, and "both" when the same pair is
+ * reached both ways. A pair reached by two routes is one row here, never two.
+ */
+data class SelectionPair(
+    val a: String,
+    val b: String,
+    val aProducts: List<String>,
+    val bProducts: List<String>,
+    val withinProducts: List<String>,
+    val scope: String,
+    val severity: String,
+    val mechanism: String?,
+    val management: String?,
+    val citation: String?,
+    val sourceName: String,
+    val sourceVersion: String?,
+    val sourceSetId: String?,
+    val evidenceLevel: String?,
+    val sourceKind: String,
+    val sourceLicence: String?,
+    val sourceAttribution: String?,
+    val lowEvidence: Boolean
+) {
+    /** The same row in the shape the pair block already renders. */
+    fun asPair(): InteractionPair = InteractionPair(
+        a = a, b = b, severity = severity, mechanism = mechanism, management = management,
+        citation = citation, sourceName = sourceName, sourceVersion = sourceVersion.orEmpty(),
+        sourceSetId = sourceSetId, evidenceLevel = evidenceLevel,
+        sourceKind = sourceKind, sourceLicence = sourceLicence, sourceAttribution = sourceAttribution
+    )
+}
+
+/** The whole selection's answer: the pairs it shares, and per-product coverage from the same call. */
+data class SelectionInteractions(
+    val products: List<ProductInteractions>,
+    val pairs: List<SelectionPair>,
+    val unresolved: List<Long>,
+    val dataset: String,
+    val license: String,
+    val attribution: String
+)
+
+sealed class SelectionLookup {
+    data class Loaded(val data: SelectionInteractions) : SelectionLookup()
+    data class Failed(val message: String) : SelectionLookup()
+}
+/**
  * What the interaction dataset records for one product.
  *
  * Three states are kept apart on purpose: [pairs] not empty means the label records an
@@ -393,32 +443,29 @@ object ClinicalReference {
     }
 
     /**
-     * Recorded interactions for one catalog product, read through api.product_interactions on the
-     * unified project. The function resolves the product's own ingredient names (salt spellings
-     * included) and returns the pairs the dataset records for it.
-     *
-     * [productId] is the old catalogue row number, which is what every caller holds; the function
-     * keys the product by uuid, so the id is resolved first through api.resolve_legacy.
+     * Recorded interactions for one catalog product, read through api.product_interactions_for on
+     * the unified project. The function takes the catalogue row number, which is the id the search
+     * results and the selected list are keyed by, resolves the product's own ingredient names (salt
+     * spellings included) and returns exactly the three states the screen renders.
      */
-    suspend fun productInteractions(productId: Long, category: String? = null): InteractionsLookup = withContext(Dispatchers.IO) {
+    suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
         try {
-            // An id that does not map is reported, never rendered as a product with no
-            // interactions: those two look identical on the screen and there is no error to catch.
-            val uuid = YpCatalog.resolveLegacy(category, productId)
-                ?: return@withContext InteractionsLookup.Failed("row $productId could not be mapped to a catalogue id")
-            val body = "{\"p_product_id\":\"$uuid\"}"
-            val json = post(clinicalUrl("rpc/product_interactions"), body, clinicalKey)
+            val body = "{\"p_product_id\":$productId}"
+            val json = post(clinicalUrl("rpc/product_interactions_for"), body, clinicalKey)
                 ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
             val o = JSONObject(json)
+            // The function says so when the row number is not a product at all, and that is
+            // reported: a product with no interactions and a product that does not exist look
+            // identical on this screen and there is no other error to catch.
+            if (!o.optBoolean("applies", true) && o.s("reason") == "product_not_found") {
+                return@withContext InteractionsLookup.Failed("row $productId is not a product in the catalogue")
+            }
+            // A response that does not state coverage at all must never be read as non-coverage.
+            if (!o.has("in_dataset")) {
+                return@withContext InteractionsLookup.Failed("the interaction dataset did not report coverage for this product")
+            }
             val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
             val pairArr = o.optJSONArray("pairs") ?: JSONArray()
-            // This function does not report dataset membership yet: in_dataset, covered_count and
-            // the per-ingredient covered flags arrive with the widening. Until then an empty pair
-            // list is not evidence that the product is outside the dataset, so the coverage state
-            // is reported as unknown instead of being read as non-coverage.
-            if (pairArr.length() == 0 && !o.has("in_dataset")) {
-                return@withContext InteractionsLookup.Failed("the interaction dataset does not report coverage for this product yet")
-            }
             InteractionsLookup.Loaded(
                 ProductInteractions(
                     productId = productId,
@@ -460,6 +507,126 @@ object ClinicalReference {
         } catch (e: Exception) {
             InteractionsLookup.Failed(e.localizedMessage ?: "interaction lookup failed")
         }
+    }
+
+    /**
+     * Every pair the selected medicines share, in one call. api.interactions_for_products takes the
+     * whole list of catalogue row numbers and answers with the pairs whose two sides come from two
+     * different selected medicines, the pairs inside one combination product, and the pairs reached
+     * both ways, each once: the database dedupes by ingredient pair, so one warning cannot appear
+     * twice on a screen a pharmacist reads.
+     *
+     * This is the selection's only read path. Per-product coverage arrives in the same answer,
+     * computed by the same function the product page uses, so the two screens cannot disagree about
+     * the same product.
+     */
+    suspend fun interactionsForProducts(productIds: List<Long>): SelectionLookup = withContext(Dispatchers.IO) {
+        try {
+            if (productIds.isEmpty()) {
+                return@withContext SelectionLookup.Loaded(
+                    SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
+            }
+            val body = "{\"p_product_ids\":[${productIds.joinToString(",")}]}"
+            val json = post(clinicalUrl("rpc/interactions_for_products"), body, clinicalKey)
+                ?: return@withContext SelectionLookup.Failed("interaction dataset unavailable")
+            val o = JSONObject(json)
+            // A response that does not state coverage at all must never be read as non-coverage.
+            if (!o.has("products") || !o.has("pairs")) {
+                return@withContext SelectionLookup.Failed("the interaction dataset did not report coverage for this selection")
+            }
+            val prodArr = o.optJSONArray("products") ?: JSONArray()
+            val pairArr = o.optJSONArray("pairs") ?: JSONArray()
+            val unresArr = o.optJSONArray("unresolved") ?: JSONArray()
+            val rowOfUuid = HashMap<String, Long>()
+            for (i in 0 until prodArr.length()) {
+                val r = prodArr.getJSONObject(i)
+                val uuid = r.optString("product_id")
+                if (uuid.isNotBlank()) rowOfUuid[uuid] = r.optLong("legacy_row_id", 0L)
+            }
+            // Pairs inside one product belong on that product's card; a pair that is also between
+            // two selected medicines belongs in the selection section and only there, so it is not
+            // shown twice.
+            val withinByRow = HashMap<Long, MutableList<InteractionPair>>()
+            val selectionPairs = ArrayList<SelectionPair>()
+            for (i in 0 until pairArr.length()) {
+                val p = pairArr.getJSONObject(i)
+                val scope = p.optString("pair_scope")
+                val pair = parseSelectionPair(p)
+                val within = p.optJSONArray("within_products") ?: JSONArray()
+                if (scope == "within_product") {
+                    for (k in 0 until within.length()) {
+                        val row = rowOfUuid[within.getJSONObject(k).optString("product_id")] ?: continue
+                        withinByRow.getOrPut(row) { ArrayList() }.add(pair.asPair())
+                    }
+                } else {
+                    selectionPairs.add(pair)
+                }
+            }
+            val products = (0 until prodArr.length()).map { i ->
+                val r = prodArr.getJSONObject(i)
+                val row = r.optLong("legacy_row_id", 0L)
+                val ingArr = r.optJSONArray("ingredients") ?: JSONArray()
+                ProductInteractions(
+                    productId = row,
+                    inDataset = r.optBoolean("in_dataset", false),
+                    ingredientCount = r.optInt("ingredient_count", 0),
+                    coveredCount = r.optInt("covered_count", 0),
+                    ingredients = (0 until ingArr.length()).map { k ->
+                        val x = ingArr.getJSONObject(k)
+                        InteractionIngredient(
+                            name = x.optString("name"),
+                            nameAr = x.s("name_ar"),
+                            covered = x.optBoolean("covered", false),
+                            datasetName = x.s("dataset_name")
+                        )
+                    },
+                    pairs = withinByRow[row].orEmpty(),
+                    dataset = o.optString("dataset"),
+                    license = o.optString("license"),
+                    attribution = o.optString("attribution")
+                )
+            }
+            val unresolved = (0 until unresArr.length()).map { unresArr.optLong(it, 0L) }
+            SelectionLookup.Loaded(SelectionInteractions(
+                products = products,
+                pairs = selectionPairs,
+                unresolved = unresolved,
+                dataset = o.optString("dataset"),
+                license = o.optString("license"),
+                attribution = o.optString("attribution")
+            ))
+        } catch (e: Exception) {
+            SelectionLookup.Failed(e.localizedMessage ?: "interaction lookup failed")
+        }
+    }
+
+    private fun parseSelectionPair(p: JSONObject): SelectionPair {
+        fun names(key: String): List<String> {
+            val arr = p.optJSONArray(key) ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.optString("trade_name")?.takeIf { it.isNotBlank() }
+            }
+        }
+        return SelectionPair(
+            a = p.optString("a"),
+            b = p.optString("b"),
+            aProducts = names("a_products"),
+            bProducts = names("b_products"),
+            withinProducts = names("within_products"),
+            scope = p.optString("pair_scope"),
+            severity = p.optString("severity"),
+            mechanism = p.s("mechanism"),
+            management = p.s("management"),
+            citation = p.s("citation"),
+            sourceName = p.optString("source_name"),
+            sourceVersion = p.s("source_version"),
+            sourceSetId = p.s("source_setid"),
+            evidenceLevel = p.s("evidence_level"),
+            sourceKind = p.optString("source_kind", "label_via_dataset").ifBlank { "label_via_dataset" },
+            sourceLicence = p.s("source_licence"),
+            sourceAttribution = p.s("source_attribution"),
+            lowEvidence = p.optBoolean("low_evidence", false)
+        )
     }
 
     /**

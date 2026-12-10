@@ -494,17 +494,12 @@ def _full_interactions_v2():
     not cover at all. The screen must never turn a missing record into reassurance."""
     _relaunch()
     _ensure_english()
-    # 2026-12-10, the repoint: these legs now read the unified project's api.product_interactions,
+    # 2026-12-10, the repoint: these legs read the unified project's api.product_interactions_for,
     # measured read-only before the run. Two things changed under them and neither is the screen
-    # breaking. (1) That function does not emit in_dataset / covered_count yet; the widening is the
-    # data side's and lands separately. An empty pair list is therefore not evidence that a product
-    # is outside the dataset, so the app reports the coverage state as unknown, and the three legs
-    # that used to assert the covered / not-covered sentences assert that message instead. They
-    # still fail on a 401 ("interaction dataset unavailable") or an id that does not map, because
-    # both of those print a different message. (2) Dolcyl M carries one pair on the unified project
-    # (Metformin + Glimepiride, moderate) where the clinical copy had none, so it is asserted as a
-    # pair now, with its key left alone so the verdict history stays comparable.
-    COVERAGE_UNKNOWN = r'the interaction dataset does not report coverage for this product yet'
+    # breaking. (1) Dolcyl M carries one pair on the unified project (Metformin + Glimepiride,
+    # moderate) where the clinical copy had none, so it is asserted as a pair now, with its key left
+    # alone so the verdict history stays comparable. (2) Hibiotic is covered 2 of 4 and Polvomidine
+    # is covered 0 of 0, so the two coverage sentences are asserted exactly as before.
     cases = [
         ('int_pairs', 'Haemocomplex', 'f_int_pairs',
          r'Recorded interactions', r'Label sentence', r'No action is stated in the label'),
@@ -515,9 +510,9 @@ def _full_interactions_v2():
         ('int_covered_no_pair', 'Dolcyl M', 'f_int_covered',
          r'Recorded interactions', r'Metformin', None),
         ('int_covered_partial', 'Hibiotic', 'f_int_partial',
-         COVERAGE_UNKNOWN, r'could not be loaded', None),
+         r'records no interaction between them', r'gap in the data', None),
         ('int_not_covered', 'Polvomidine', 'f_int_notcovered',
-         COVERAGE_UNKNOWN, r'could not be loaded', None),
+         r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
     ]
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
@@ -1273,6 +1268,59 @@ def _full_dose_forms():
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
 
 
+def _int_add_two(first, second):
+    """Open the interactions screen and add two medicines. Returns the screen dump, or None.
+
+    The cross-product section only exists once two medicines are in the list, so every leg below
+    needs both added and the screen still open."""
+    if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+        return None
+    if _int_add(first) is None:
+        return None
+    dismiss_kb()
+    if not _int_screen_open():
+        return None
+    if _int_add(second) is None:
+        return None
+    dismiss_kb()
+    return dump() if _int_screen_open() else None
+
+
+def _full_interactions_cross():
+    """The medicines in the list, checked against each other.
+
+    api.interactions_for_products was measured read-only on the unified host before this run:
+    {74559 Coumadin, 17 Biomox} gives one row, Amoxicillin - Warfarin, cross_product; the same pair
+    reached from three warfarin products gives one row, not three, with side b naming Coumadin,
+    Haemofarin and Warfarin; {17, 58938} gives zero pairs with both products in the dataset, which is
+    the "no record between these two" case and has to read as a gap, never as safety."""
+    _ensure_english()
+    cases = [
+        ('int_cross_pair', 'Coumadin', 'Biomox', 'f_int_cross_pair',
+         [r'Interactions between the medicines in your list', r'Amoxicillin', r'Warfarin',
+          r'Biomox', r'Coumadin', r'DDInter']),
+        ('int_cross_dedupe', 'Haemofarin', 'Biomox', 'f_int_cross_dedupe',
+         [r'Interactions between the medicines in your list', r'Amoxicillin \(Biomox\)']),
+        ('int_cross_none', 'Biomox', 'Glaptivia', 'f_int_cross_none',
+         [r'No interaction is recorded between the medicines in your list',
+          r'not a confirmation of safety']),
+    ]
+    for key, first, second, tag, pats in cases:
+        ns = _int_add_two(first, second)
+        if ns is None:
+            _hskip(key, 'the two medicines were not both added to the interactions list'); continue
+        swipe_up(0.3); time.sleep(1)
+        ns = step(tag)
+        t = ' | '.join(texts(ns))
+        missing = [pat for pat in pats if not re.search(pat, t, re.I)]
+        ok = not missing
+        # The pair reached from two routes has to be one row: the header line names Biomox once.
+        if ok and key == 'int_cross_dedupe':
+            ok = t.count('Amoxicillin (Biomox)') == 1
+        _v(key, ok, '' if ok else 'missing=%s text=%s' % (missing, t[:280]))
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+
+
 def _full_interactions_provenance():
     """Where a pair comes from has to be on the card.
 
@@ -1301,12 +1349,8 @@ def _full_interactions_provenance():
         _skip('int_provenance_external', 'Migracid did not open on the interactions screen')
         return
     if not ext:
-        # Since the repoint the card cannot know a pair is external: api.product_interactions does
-        # not emit source_kind / source_setid / source_version / source_attribution yet, so every
-        # pair reads as label-via-dataset. That is the widening's job, so this is a SKIP with the
-        # real reason, not a FAIL against a screen that has nothing to print.
         _skip('int_provenance_external',
-              'api.product_interactions does not emit source_kind yet, so no pair can render as external (the widening lands separately)')
+              'Migracid opened with label pairs only; no reachable product prints an external pair yet')
         return
     _v('int_provenance_external', ext and pairs,
        'external_line=%s label_link=%s pairs=%s' % (ext, label_link, pairs))
@@ -2068,6 +2112,7 @@ def suite_full159():
                      ('logo_tile', _full_logo_tile),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
+                     ('interactions_cross', _full_interactions_cross),
                      ('availability', _full_availability),
                      ('remind_me', _full_remind_me),
                      ('offline', _full_offline), ('update_offer', _full_update_offer),
@@ -2616,6 +2661,7 @@ def suite_dosefix():
                      ('dose_risk', _full_dose_risk_and_age),
                      ('interactions', _full_interactions),
                      ('interactions_v2', _full_interactions_v2),
+                     ('interactions_cross', _full_interactions_cross),
                      ('tools_hub', _full_tools_hub),
                      ('catalogue_notes', _full_catalogue_notes)]:
         _try(name, fn)
