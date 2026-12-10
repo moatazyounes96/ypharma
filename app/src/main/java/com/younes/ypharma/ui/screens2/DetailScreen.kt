@@ -262,7 +262,7 @@ internal fun priceDisplay(num: String?): String? =
  * to a single row carrying the full ingredient text and the full strength text, so nothing is
  * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
  */
-internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, String?>> {
+internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean = true): List<Pair<String, String?>> {
     val enNames = splitIngredients(p.activeIngredientEn)
     val arNames = splitIngredients(p.activeIngredientAr)
     val names = (if (ar) arNames.ifEmpty { enNames } else enNames.ifEmpty { arNames })
@@ -275,7 +275,7 @@ internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, St
     if (enNames.size >= 2 && doses.size == enNames.size + 1 && volRe.matches(doses[0].trim())) {
         perVol = doses[0].trim(); doses = doses.drop(1)
     }
-    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar) localizeDose(x) else x } }
+    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar && arabicDigits) localizeDose(x) else x } }
     return when {
         // One ingredient: the whole strength belongs to it.
         names.size == 1 -> listOf(names[0] to doses.takeIf { it.isNotEmpty() }?.joinToString(" + ") { loc(it) })
@@ -399,7 +399,9 @@ fun DetailScreen(
     // The alternative's own department travels with the row (H-01): this used to be the old row number
     // alone, and MainActivity opened every one of them as "drugs", so an alternative from cosmetics,
     // supplements or devices landed on a drug page.
-    onOpenItem: (Long, String) -> Unit = { _, _ -> }
+    onOpenItem: (Long, String) -> Unit = { _, _ -> },
+    // The reviews card asks a guest to sign in; the host passes the app's own login route.
+    onSignIn: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -457,7 +459,7 @@ fun DetailScreen(
         LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand
     ) {
-        Column(Modifier.fillMaxSize().background(ddTokens().canvas).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().background(ddTokens().canvas).ddGlassLights(ddTokens()).verticalScroll(rememberScrollState())) {
             val dd = ddTokens()
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
@@ -562,7 +564,9 @@ fun DetailScreen(
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-                        val ddRows = ingredientRows(p, ar)
+                        // Latin digits on purpose: the mockup prints strengths as "1000 mg", and an
+                        // Arabic-Indic 1000 (a stroke plus three dot-shaped zeros) reads as an ellipsis.
+                        val ddRows = ingredientRows(p, ar, arabicDigits = false)
                         val ddConc = strengthParts(p)
                         DdHeroCard(
                             model = DdHeroModel(
@@ -677,27 +681,27 @@ fun DetailScreen(
                                     isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد بدائل" else "No alternatives"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
-                            } ?: "…",
+                            } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
                             accent = dd.accentAlternatives,
-                            icon = YpIcons.SwapArrows,
+                            icon = DdArrowLeftRightIcon,
                         ) { sheet = 1 })
                         add(DdTool(
                             title = if (ar) "التوفر" else "Availability",
                             sub = if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                             accent = dd.accentAvailability,
-                            icon = YpIcons.Check,
+                            icon = DdPackageCheckIcon,
                         ) { sheet = 2 })
                         add(DdTool(
                             title = if (ar) "ذكّرني" else "Remind me",
                             sub = if (ar) "ضبط تنبيه يومي" else "Daily reminder",
                             accent = dd.accentRemind,
-                            icon = YpIcons.Bell,
+                            icon = DdBellRingIcon,
                         ) { onRemindMe(p.ingredientIds, p.tradeNameEn) })
                         if (isDrugDept) add(DdTool(
                             title = if (ar) "التداخلات" else "Interactions",
                             sub = interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" } ?: (if (ar) "فحص الأمان" else "Safety check"),
                             accent = dd.accentInteractions,
-                            icon = YpIcons.Interactions,
+                            icon = DdShieldAlertIcon,
                         ) { onInteractions(rowNo, p.tradeNameEn) })
                     }
                     Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
@@ -734,6 +738,10 @@ fun DetailScreen(
                                 registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
                                 statusLabel = f.license?.takeIf { it.isNotBlank() }
                                     ?.let { com.younes.ypharma.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                registrationExtra = listOfNotNull(
+                                    p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
+                                    p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
+                                ).joinToString(" · ").ifBlank { null },
                                 tokens = dd,
                                 onCopyRegistration = {},
                             )
@@ -775,15 +783,14 @@ fun DetailScreen(
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
-                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "registration" && it.key != "reg_no" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
+                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "eda_registration" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
-                        SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
-                            DdSectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", dd)
+                            DdSectionTitle(if (ar) "النشرة الدوائية" else "Drug Leaflet", dd)
                             DdCard(dd, padding = 0.dp) {
                                 sections.forEachIndexed { idx, sec ->
                                     if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
-                                    LeafletAccordion(sec, ar, p.sectionSources, dd, defaultOpen = idx == 0)
+                                    LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
                                 }
                             }
                         }
@@ -818,7 +825,7 @@ fun DetailScreen(
                     // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
                     // and when that lands posts and ratings key on product_id and this DR scheme dies with
                     // the old host. Do not build anything new on it.
-                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar)
+                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar, onSignIn)
                     Spacer(Modifier.height(40.dp))
                 }
             }
@@ -1077,7 +1084,7 @@ private fun relTime(ms: Long?, ar: Boolean): String {
 }
 
 @Composable
-private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
+private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val drugId = "DR" + (1000000L + rowNo)
     val revision = remember(rowNo) {
@@ -1147,7 +1154,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
             tokens = dd,
         )
         if (!signedIn) {
-            DdReviewsGuest(ar, dd) { msg = errText("AUTH_REQUIRED") }
+            DdReviewsGuest(ar, dd, onSignIn)
         } else {
             DdCard(dd, padding = 16.dp) {
                 DdReviewsSignedIn(
@@ -1181,7 +1188,9 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
             }
         }
     }
-    msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+    // The guest card carries the sign-in prompt itself, so the red line would be the same
+    // sentence twice. It stays for failures that happen while signed in.
+    if (signedIn) msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }
 
 /**
@@ -1212,60 +1221,99 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     }
 }
 
+/** The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup). */
+private data class LeafletTone(val icon: ImageVector, val color: Color)
+
+private val LeafletCrimson = Color(0xFFC81E42)
+private val LeafletSky = Color(0xFF0EA5E9)
+private val LeafletAmber = Color(0xFFF59E0B)
+
+/**
+ * Mockup mapping: composition reads as a flask in crimson, storage as a thermometer in sky,
+ * warnings and usage as a warning triangle in amber. Every other leaflet section takes a neutral
+ * mark in the app's accent, so an unknown section still gets a row that looks finished.
+ */
+private fun leafletTone(key: String, dd: DdTokens): LeafletTone = when (key) {
+    "composition", "active_ingredients" -> LeafletTone(DdFlaskIcon, LeafletCrimson)
+    "storage" -> LeafletTone(YpIcons.Thermometer, LeafletSky)
+    "warnings", "contraindications", "dosage", "driving" -> LeafletTone(YpIcons.WarningTriangle, LeafletAmber)
+    else -> LeafletTone(YpIcons.Info, dd.brand)
+}
+
+/** The bold line the mockup opens each known section with. Null for sections the mockup does not have. */
+private fun leafletHead(key: String, ar: Boolean): String? = when (key) {
+    "composition" -> if (ar) "التركيب الدوائي للجرعة المختارة:" else "Active composition for selected strength:"
+    "storage" -> if (ar) "شروط التخزين:" else "Storage conditions:"
+    "warnings", "contraindications", "dosage", "driving" -> if (ar) "إرشادات هامة:" else "Key guidance:"
+    else -> null
+}
+
 @Composable
 private fun LeafletAccordion(
     sec: DetailSectionItem,
     ar: Boolean,
-    sources: Map<String, Pair<String, String>> = emptyMap(),
+    p: PackageDetail,
     dd: DdTokens,
     defaultOpen: Boolean = false,
 ) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
     var open by rememberSaveable(sec.key) { mutableStateOf(defaultOpen) }
-    val src = sources["${sec.key}_${if (ar) "ar" else "en"}"] ?: sources["${sec.key}_${if (ar) "en" else "ar"}"]
+    // Mockup: every leaflet row carries its own coloured icon, and no two sections share a colour.
+    val tone = leafletTone(sec.key, dd)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (ar) sec.labelAr else sec.labelEn, style = ddSt(13.5f, FontWeight.Bold, dd.textPrimary), softWrap = true)
-                if (src != null) {
-                    val kind = if (src.first == "substance") (if (ar) "عن المادة الفعالة" else "Active substance info")
-                               else (if (ar) "معلومات المنتج" else "Product info")
-                    Text(
-                        if (src.second.isBlank()) kind else kind + " · " + src.second,
-                        style = ddSt(10.5f, FontWeight.SemiBold, dd.textSecondary),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+            YpIcon(tone.icon, null, tone.color, size = 16.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (ar) sec.labelAr else sec.labelEn,
+                style = ddSt(14f, FontWeight.Bold, dd.textPrimary),
+                modifier = Modifier.weight(1f),
+                softWrap = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 16.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                val lines = content.lines().filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
-                val single = lines.size == 1
-                lines.forEachIndexed { lineIndex, raw ->
-                    val srcNum = leafletNumber(raw)
-                    val clean = cleanLeafletLine(raw)
-                    val prevLine = lines.getOrNull(lineIndex - 1)?.let { cleanLeafletLine(it) }
-                    val heading = !single && looksLikeHeading(clean, prevLine)
-                    when {
-                        heading -> Text(clean, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 20f),
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), softWrap = true)
-                        single -> Text(clean, style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f), softWrap = true)
-                        // A numbered line keeps its number, but the dot and the text are still two
-                        // children, so a wrapped line never slides under the marker.
-                        srcNum != null -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(dd.emerald))
-                            Spacer(Modifier.width(10.dp))
-                            Text("$srcNum. $clean", style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f),
-                                modifier = Modifier.weight(1f), softWrap = true)
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                // A row is a line or a bullet, whichever the record actually used: the leaflet text
+                // is line-wrapped and sometimes arrives as one line with its bullets still in it.
+                val lines = content.split('\n').flatMap { it.split('•') }
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
+                val cleaned = lines.map { cleanLeafletLine(it) }
+                // Mockup: every open section starts with one bold head line. The three known sections
+                // carry the mockup's own label; any other section keeps the record's own heading when
+                // it has one, so the screen never invents a heading for a section it does not know.
+                val fixedHead = leafletHead(sec.key, ar)
+                val recordHead = if (fixedHead == null && cleaned.size > 1 && looksLikeHeading(cleaned.first(), null)) cleaned.first() else null
+                val body = if (recordHead != null) cleaned.drop(1) else cleaned
+                fixedHead?.let { head ->
+                    Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                    Spacer(Modifier.height(8.dp))
+                }
+                recordHead?.let { head ->
+                    Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                    Spacer(Modifier.height(8.dp))
+                }
+                // Composition reads as the mockup does: one bullet per ingredient, name then strength.
+                val bullets = if (sec.key == "composition") {
+                    ingredientRows(p, ar, arabicDigits = false)
+                        // The strength and its full stop are one left-to-right isolate. Without it the
+                        // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
+                        // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
+                        .map { (name, strength) ->
+                            if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
                         }
-                        else -> DdBulletRow(clean, dd)
-                    }
+                        .ifEmpty { body }
+                } else {
+                    body.mapIndexed { i, line -> leafletNumber(lines[i])?.let { "$it. $line" } ?: line }
+                }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    bullets.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
                 }
             }
         }

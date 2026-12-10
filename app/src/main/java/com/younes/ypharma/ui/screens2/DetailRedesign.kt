@@ -78,14 +78,25 @@ internal fun DdLtr(content: @Composable () -> Unit) {
 }
 
 private fun DrawScope.ddGlow(glow: DdGlow) {
-    val r = size.minDimension * glow.radiusFrac
-    val center = Offset(size.width * glow.xFrac, size.height * glow.yFrac)
+    // Fractions of the width, but a fixed band of height: the page is one long scroll, so a glow at
+    // 8% of the whole column would sit above the fold and never be seen.
+    val band = 1100.dp.toPx()
+    val r = size.width * glow.radiusFrac * 1.7f
+    val center = Offset(size.width * glow.xFrac, band * glow.yFrac)
     drawCircle(
         brush = Brush.radialGradient(listOf(glow.color, Color.Transparent), center = center, radius = r),
         radius = r,
         center = center,
     )
 }
+
+/**
+ * The soft lights the two glass themes ask for, drawn on the page itself. The screen scrolls, so this
+ * has to sit on the scrolling column rather than on a fixed backdrop: without it the glass themes
+ * had nothing behind their translucent panes and read exactly like DARK.
+ */
+internal fun Modifier.ddGlassLights(tokens: DdTokens): Modifier =
+    if (tokens.glows.isEmpty()) this else this.drawBehind { tokens.glows.forEach { ddGlow(it) } }
 
 /** Page background: the theme's canvas, plus the soft lights the two glass themes ask for. */
 @Composable
@@ -265,7 +276,7 @@ internal fun DdHeroCard(
                             model.name,
                             style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary, 25f),
                             softWrap = true,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -308,15 +319,15 @@ internal fun DdHeroCard(
                         val active = index == model.selectedConcentration
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(if (active) tokens.emerald else tokens.recessed)
                                 .border(
                                     1.dp,
                                     if (active) tokens.emerald else tokens.recessedBorder,
-                                    RoundedCornerShape(10.dp),
+                                    RoundedCornerShape(8.dp),
                                 )
                                 .clickable { onSelectConcentration(index) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             DdLtr {
                                 Text(
@@ -390,14 +401,20 @@ internal fun DdHeroCard(
                                 softWrap = true,
                             )
                             row.second?.let { dose ->
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(tokens.recessed)
-                                        .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    DdLtr { Text(dose, style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1) }
+                                // One Text node carries the chip: background, border and padding sit on
+                                // the text itself, so the chip cannot measure narrower than its content
+                                // and clip the strength (the first ingredient read "1000..." before).
+                                DdLtr {
+                                    Text(
+                                        dose,
+                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.emerald),
+                                        softWrap = false,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .background(if (tokens.isDark) tokens.recessed else Color.White, RoundedCornerShape(8.dp))
+                                            .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                                    )
                                 }
                             }
                         }
@@ -412,7 +429,7 @@ internal fun DdHeroCard(
             if (model.route != null || model.form != null) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     model.route?.let { route ->
-                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route))
+                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route), tilt = -35f)
                     }
                     model.form?.let { form ->
                         DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f)
@@ -425,20 +442,22 @@ internal fun DdHeroCard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(tokens.brand)
-                        .clickable(onClick = onPrices),
+                        .clickable(enabled = !model.priceBusy, onClick = onPrices),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (model.priceBusy) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
-                            )
-                        } else {
-                            YpIcon(YpIcons.Company, null, Color.White, size = 17.dp)
-                        }
+                        // The glyph is drawn in every state. A spinner in its place was captured as a
+                        // lone arc that sat above the label; the button's interior stays the glyph and
+                        // the label, and a button that is still waiting just reads quieter.
+                        YpIcon(
+                            DdStoreIcon,
+                            null,
+                            Color.White.copy(alpha = if (model.priceBusy) 0.55f else 1f),
+                            size = 16.dp,
+                        )
                         Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
                     }
                 }
@@ -472,8 +491,8 @@ private fun RowScope.DdTile(
                 .padding(end = 8.dp)
                 .graphicsLayer { rotationZ = tilt },
         )
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
             Text(
                 value,
                 style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
@@ -494,18 +513,41 @@ internal data class DdTool(
     val sub: String,
     val accent: Color,
     val icon: ImageVector,
+    /**
+     * Home / Medicines (spec §3.3): the closing card runs the full width so the third row has no
+     * gap beside it, and it is a little shorter than the grid cards. Defaults keep the details
+     * screen's 2x2 grid exactly as it was.
+     */
+    val fullWidth: Boolean = false,
+    val minHeight: Dp = 84.dp,
+    val watermark: Dp = 56.dp,
+    /** Last, so the existing `DdTool(...) { }` call sites keep their trailing lambda. */
     val onClick: () -> Unit,
 )
 
 @Composable
 internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
+    // A full-width tool takes its own row; the rest pair up in twos. Built in order, so the grid
+    // never reorders a caller's list.
+    val rows = mutableListOf<List<DdTool>>()
+    val pair = mutableListOf<DdTool>()
+    tools.forEach { tool ->
+        if (tool.fullWidth) {
+            if (pair.isNotEmpty()) { rows += pair.toList(); pair.clear() }
+            rows += listOf(tool)
+        } else {
+            pair += tool
+            if (pair.size == 2) { rows += pair.toList(); pair.clear() }
+        }
+    }
+    if (pair.isNotEmpty()) rows += pair.toList()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tools.chunked(2).forEach { rowTools ->
+        rows.forEach { rowTools ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 rowTools.forEach { tool ->
-                    DdToolCard(tool, tokens, Modifier.weight(1f))
+                    DdToolCard(tool, tokens, if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
                 }
-                if (rowTools.size == 1) Spacer(Modifier.weight(1f))
+                if (rowTools.size == 1 && !rowTools[0].fullWidth) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -516,7 +558,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .heightIn(min = 84.dp)
+            .heightIn(min = tool.minHeight)
             .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
             .clip(shape)
             .background(tokens.card)
@@ -525,7 +567,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
             .clickable(onClick = tool.onClick),
     ) {
         YpIcon(
-            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = 56.dp,
+            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = tool.watermark,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = 8.dp, y = 8.dp)
@@ -557,6 +599,7 @@ internal fun DdMakerCard(
     registrationLabel: String,
     registrationNumber: String?,
     statusLabel: String?,
+    registrationExtra: String? = null,
     tokens: DdTokens,
     onCopyRegistration: () -> Unit,
 ) {
@@ -590,7 +633,7 @@ internal fun DdMakerCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(makerLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Text(
                         makerName,
                         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
@@ -620,7 +663,7 @@ internal fun DdMakerCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(registrationLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Text(registrationLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Row(
                         Modifier.clickable {
                             clipboard.setText(AnnotatedString(registrationNumber))
@@ -633,6 +676,9 @@ internal fun DdMakerCard(
                             Text(registrationNumber, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
                         }
                         YpIcon(YpIcons.Clipboard, null, tokens.textSecondary, size = 14.dp)
+                    }
+                    registrationExtra?.let {
+                        Text(it, style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), softWrap = true)
                     }
                 }
                 statusLabel?.let {
@@ -667,20 +713,79 @@ internal fun DdSectionTitle(text: String, tokens: DdTokens) {
     )
 }
 
+/** Outline glyph in the app's own icon style: 24 grid, one 1.8 stroke, round caps and joins. */
+private fun ddGlyph(name: String, pathData: String): ImageVector = ImageVector.Builder(
+    name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
+    viewportWidth = 24f, viewportHeight = 24f,
+).addPath(
+    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(pathData).toNodes(),
+    fill = null,
+    stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    strokeLineWidth = 1.8f,
+    strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+    strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+).build()
+
+/** Lucide's flask-conical: the leaflet's composition mark. A flask, never a cross. */
+internal val DdFlaskIcon: ImageVector = ddGlyph(
+    "dd-flask",
+    "M10,2 v7.5 a2,2 0 0 1 -0.21,0.9 L4.72,20.55 a1,1 0 0 0 0.9,1.45 h12.76 a1,1 0 0 0 0.9,-1.45 L14.21,10.4 A2,2 0 0 1 14,9.5 V2 M8.5,2 h7 M7,16 h10",
+)
+
+/** Lucide's bell-ring: the mockup's Remind mark, a ringing bell rather than a plain one. */
+internal val DdBellRingIcon: ImageVector = ddGlyph(
+    "dd-bell-ring",
+    "M10.3,21 a2,2 0 0 0 3.4,0 M22,8 c0,-2.3 -0.8,-4.3 -2,-6 M3.3,15.3 A1,1 0 0 0 4,17 h16 a1,1 0 0 0 0.74,-1.67 C19.4,14 18,12.5 18,8 A6,6 0 0 0 6,8 c0,4.5 -1.4,6 -2.7,7.3 M4,2 C2.8,3.7 2,5.7 2,8",
+)
+
+/** Lucide's arrow-left-right: the mockup's Alternatives mark, two arrows rather than a cycle. */
+internal val DdArrowLeftRightIcon: ImageVector = ddGlyph(
+    "dd-arrow-left-right",
+    "M8,3 L4,7 L8,11 M4,7 H20 M16,21 L20,17 L16,13 M20,17 H4",
+)
+
+/** Lucide's package-check: the mockup's Availability mark. */
+internal val DdPackageCheckIcon: ImageVector = ddGlyph(
+    "dd-package-check",
+    "m16,16 2,2 4,-4 M21,10 V8 a2,2 0 0 0 -1,-1.73 l-7,-4 a2,2 0 0 0 -2,0 l-7,4 A2,2 0 0 0 3,8 v8 a2,2 0 0 0 1,1.73 l7,4 a2,2 0 0 0 2,0 l2,-1.14 M7.5,4.27 L16.5,9.42 M3.29,7 L12,12 L20.71,7 M12,22 V12",
+)
+
+/** Lucide's shield-alert: the mockup's Interactions mark. */
+internal val DdShieldAlertIcon: ImageVector = ddGlyph(
+    "dd-shield-alert",
+    "M20,13 c0,5 -3.5,7.5 -7.66,8.95 a1,1 0 0 1 -0.67,-0.01 C7.5,20.5 4,18 4,13 V6 a1,1 0 0 1 1,-1 c2,0 4.5,-1.2 6.24,-2.72 a1.17,1.17 0 0 1 1.52,0 C14.51,3.81 17,5 19,5 a1,1 0 0 1 1,1 Z M12,8 v4 M12,16 h0.01",
+)
+
+/**
+ * The mockup's mark on the primary price button: one awning over one plain front, every stroke
+ * joined to the rest, so it cannot leave a speck on the label the way the old storefront did.
+ */
+internal val DdStoreIcon: ImageVector = ddGlyph(
+    "dd-store",
+    "M3,9 L5,4 H19 L21,9 Z M5,9 V20 a1.8,1.8 0 0 0 1.8,1.8 H17.2 A1.8,1.8 0 0 0 19,20 V9 M9.6,21.8 v-5 a1,1 0 0 1 1,-1 h2.8 a1,1 0 0 1 1,1 v5",
+)
+
 /**
  * A bullet: a 6dp dot in its own box and the text in a weighted child, so a wrapped line stays
- * aligned under the first one instead of sliding under the dot.
+ * aligned under the first one instead of sliding under the dot. The dot takes the colour of the
+ * section it belongs to, which is how the mockup tells the leaflet sections apart.
  */
 @Composable
-internal fun DdBulletRow(text: String, tokens: DdTokens, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+internal fun DdBulletRow(
+    text: String,
+    tokens: DdTokens,
+    bold: Boolean = false,
+    dot: Color = tokens.emerald,
+    color: Color = tokens.textPrimary,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(tokens.emerald),
+            Modifier.padding(top = 6.5.dp).size(6.dp).clip(CircleShape).background(dot),
         )
         Spacer(Modifier.width(10.dp))
         Text(
             text,
-            style = ddSt(if (bold) 14f else 13.5f, if (bold) FontWeight.Bold else FontWeight.Normal, tokens.textPrimary, 20f),
+            style = ddSt(if (bold) 13f else 12f, if (bold) FontWeight.Bold else FontWeight.Normal, color, 19f),
             modifier = Modifier.weight(1f),
             softWrap = true,
         )

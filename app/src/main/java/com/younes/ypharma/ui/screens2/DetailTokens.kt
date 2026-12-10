@@ -56,6 +56,26 @@ internal data class DdTokens(
     val accentAvailability: Color,
     val accentRemind: Color,
     val accentInteractions: Color,
+    /**
+     * Home / Medicines screen (Moa's spec, 10 Dec 2026 §2-§3): the same table, widened with the
+     * surfaces that screen owns. The details screen does not read them, so nothing there moves.
+     */
+    val navBar: Color,
+    val navBarBorder: Color,
+    val searchField: Color,
+    val searchFieldBorder: Color,
+    /** Fifth quick tool (Look-alike names, #F59E0B): the four above are the details screen's set. */
+    val accentLookalike: Color,
+    /** Active bottom-nav ink: brand red on the light themes, the rose that reads on black. */
+    val navActive: Color,
+    /**
+     * A surface that has to cover what is behind it: the instant-results panel over the department
+     * rail. The card brush is deliberately see-through in the two glass themes, which is right for a
+     * card sitting on the page and wrong for a panel that lands on top of other content.
+     */
+    val panel: Color,
+    /** Home's sixth quick tool (Alerts). The fifth colour, distinct from the four above. */
+    val accentAlerts: Color,
 ) {
     val isDark: Boolean
         get() = visual == AppVisualTheme.STANDARD_DARK || visual == AppVisualTheme.GLASS_DARK
@@ -94,6 +114,14 @@ private val StandardLight = DdTokens(
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandRed,
+    navBar = Color.White.copy(alpha = 0.95f),
+    navBarBorder = Color(0xFFE2E8F0),
+    searchField = Color.White,
+    searchFieldBorder = Color.White,
+    accentLookalike = Color(0xFFF59E0B),
+    navActive = BrandRed,
+    panel = Color.White.copy(alpha = 0.98f),
+    accentAlerts = Color(0xFFEC4899),
 )
 
 /** Neutral black and charcoal only: the spec forbids any blue cast in this theme. */
@@ -123,6 +151,14 @@ private val StandardDark = DdTokens(
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandRed,
+    navBar = Color(0xFF121215).copy(alpha = 0.96f),
+    navBarBorder = Color.White.copy(alpha = 0.09f),
+    searchField = Color(0xFF0E0E11),
+    searchFieldBorder = Color.White.copy(alpha = 0.12f),
+    accentLookalike = Color(0xFFFBBF24),
+    navActive = PriceRedOnDark,
+    panel = Color(0xFF18181B).copy(alpha = 0.98f),
+    accentAlerts = Color(0xFFF472B6),
 )
 
 private val GlassDark = DdTokens(
@@ -155,6 +191,16 @@ private val GlassDark = DdTokens(
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandRed,
+    navBar = Color(0xFF121216).copy(alpha = 0.65f),
+    navBarBorder = Color.White.copy(alpha = 0.14f),
+    searchField = Color.Black.copy(alpha = 0.36f),
+    searchFieldBorder = Color.White.copy(alpha = 0.14f),
+    accentLookalike = Color(0xFFFBBF24),
+    navActive = PriceRedOnDark,
+    // Near-opaque on purpose: a 0.34-black panel let the chip rail read straight through the
+    // suggestions. This keeps a trace of the glass (2% light) and none of the content behind it.
+    panel = Color(0xFF1B1B1F).copy(alpha = 0.97f),
+    accentAlerts = Color(0xFFF472B6),
 )
 
 private val GlassLight = DdTokens(
@@ -189,6 +235,14 @@ private val GlassLight = DdTokens(
     accentAvailability = Color(0xFF0EA5E9),
     accentRemind = Color(0xFF6366F1),
     accentInteractions = BrandRed,
+    navBar = Color.White.copy(alpha = 0.72f),
+    navBarBorder = Color.White.copy(alpha = 0.85f),
+    searchField = Color.White.copy(alpha = 0.85f),
+    searchFieldBorder = Color.White.copy(alpha = 0.92f),
+    accentLookalike = Color(0xFFF59E0B),
+    navActive = BrandRed,
+    panel = Color(0xFFFDFDFE).copy(alpha = 0.97f),
+    accentAlerts = Color(0xFFEC4899),
 )
 
 @Composable

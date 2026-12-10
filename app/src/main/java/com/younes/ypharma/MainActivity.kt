@@ -832,6 +832,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         productId = pid,
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onSignIn = { nav.navigate("login") },
                         onAlternatives = { nav.navigate("alternatives") },
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")

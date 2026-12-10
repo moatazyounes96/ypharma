@@ -59,6 +59,10 @@ class DrugDetailsRedesignShotTest {
         dosageFormShortAr = "أقراص مغلفة",
         dosageFormStd = "Film-coated tablet",
         dosageFormStdAr = "قرص مغلف",
+        // The composition sentence a real row carries. Without it the composition section only
+        // repeats the card's ingredients and is filtered out, so the frame could never show it.
+        compositionTextEn = "Each film-coated tablet contains 1000 mg paracetamol, 625 mg caffeine and 457 mg codeine phosphate.",
+        compositionTextAr = "يحتوي كل قرص مغلف على ١٠٠٠ مجم باراسيتامول و٦٢٥ مجم كافيين و٤٥٧ مجم فوسفات الكودايين.",
         routeStd = "Oral",
         routeStdAr = "فموي",
         manufacturerEn = "Alexandria Pharmaceuticals",

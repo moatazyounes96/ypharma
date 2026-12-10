@@ -4,21 +4,21 @@ import android.os.Build
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,16 +27,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppSettings
 import com.younes.ypharma.HomeSlideDebug
-import com.younes.ypharma.L10n
 import com.younes.ypharma.SearchHit
 import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.NameIndex
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import coil.compose.AsyncImagePainter
@@ -46,14 +53,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlin.math.roundToInt
 
 /**
- * Redesigned Home Screen
- * - Search entry with clear placeholder and scan shortcut
- * - Category browsing reflecting the cloud database (EDA categories + live row counts)
- * - Recent / Saved search items
- * - Quick tools with honest source states
+ * Home / Medicines screen, redesigned to Moa's spec and mockup (10 Dec 2026).
+ *
+ * Presentation only: the same parameters, the same callbacks and the same routes as before. The
+ * layout is the spec's, the material is the drug details screen's ([DdCard], [DdToolsGrid],
+ * [ddTokens]), and the seven-department filter that used to live on the search screen is here as
+ * well, in a rail that provably scrolls.
  */
+
+/** Feeds the instant-results panel in a JVM test, where the encrypted name index has no rows. */
+internal var HomeSuggestionOverride: List<String>? = null
+
 @Composable
 fun HomeScreen(
     arabic: Boolean = false,
@@ -69,170 +82,260 @@ fun HomeScreen(
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
     onCycleLanguage: () -> Unit = {},
-    onOpenSaved: () -> Unit = {}
+    onOpenSaved: () -> Unit = {},
+    /** Only for the visual fixtures: a field that already carries text. */
+    initialQuery: String = "",
 ) {
-    // No category-count fetch here. This screen used to fire one live count query per category on
-    // every mount and never draw the result: the state it wrote was not read again, so the only
-    // thing the four requests produced was mobile-data cost and latency on the first frame.
-    // The deletion is deliberate, not a lost feature. Showing counts on the home screen is a
-    // visual change that needs a design sample first, so it is a separate decision from this fix.
-    val theme = LocalAppTheme.current
+    val ar = arabic
+    val tokens = ddTokens()
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
+    var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
+    // Where the field ends, in root coordinates, so the panel hangs under it instead of pushing the
+    // page down. Measured, never guessed.
+    var fieldBottom by remember { mutableStateOf(0f) }
+    val suggestions = remember(query, ar) {
+        if (query.trim().length < 2) emptyList()
+        else (HomeSuggestionOverride ?: runCatching {
+            NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+        }.getOrElse { emptyList() })
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .take(6)
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        YpHeader(home = true) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left: saved drugs. The bookmark on a drug page writes into Recents.saved; this is
-                // the way back into that list, so a saved drug is no longer a dead end.
-                Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
-                    YpHeaderIconButton(
-                        icon = YpIcons.Bookmark,
-                        contentDescription = if (arabic) "الأدوية المحفوظة" else "Saved drugs",
-                        onClick = onOpenSaved
-                    )
-                }
-
-                // Center: Wordmark ypharma horizontally centered
-                Box(
-                    Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            DdCanvas(tokens) {
+                // ===== HEADER: curved, wordmark, prompt, live search =====
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(HomeHeaderShape)
+                        .background(tokens.header)
+                        .statusBarsPadding()
+                        .padding(HomeHeaderPadding),
                 ) {
-                    YpWordmark(sizeSp = 24f, onNavy = true)
-                }
-
-                // Right: Single language option toggle pill (not both side-by-side)
-                Box(
-                    Modifier.width(64.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    YpLanguagePill(enActive = !arabic, onClick = onCycleLanguage)
-                }
-            }
-            Spacer(Modifier.height(YpSpace.S18))
-            Text(
-                text = if (arabic) "عن ماذا تبحث؟" else "What are you looking for?",
-                style = if (arabic) YpType.ScreenTitle.ar().copy(fontWeight = FontWeight.W700, color = Color.White)
-                else YpType.ScreenTitle.copy(fontWeight = FontWeight.W700, color = Color.White)
-            )
-            Spacer(Modifier.height(YpSpace.S16))
-            YpSearchFieldHome(
-                value = "",
-                placeholder = if (arabic) "اسم الدواء، المادة الفعالة، أو الاسم التجاري..."
-                else "Trade name, active substance or Arabic name...",
-                onValueChange = {},
-                onActivate = onOpenSearch
-            )
-        }
-
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = YpSpace.ScreenPadding)
-        ) {
-            Spacer(Modifier.height(YpSpace.S16))
-
-            HomeSlideSection(arabic = arabic, onOpenTarget = onOpenTarget)
-
-            Spacer(Modifier.height(YpSpace.S10))
-
-            // RECENT / SAVED ITEMS SECTION
-            if (arabic && !recents.isNullOrEmpty()) {
-                // Recents saved before Arabic names were stored: look the Arabic name up once and keep it.
-                LaunchedEffect(recents.map { it.id }) {
-                    recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
-                        // A recent pushed since the cutover carries its product_id, so the name comes
-                        // from the new api; an older entry only has the numeric id and keeps the old read.
-                        val n = if (h.productId != null) {
-                            try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
-                        } else {
-                            val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
-                            (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
+                            HomeHeaderButton(
+                                tokens = tokens,
+                                icon = YpIcons.Bookmark,
+                                contentDescription = if (ar) "الأدوية المحفوظة" else "Saved drugs",
+                                onClick = onOpenSaved,
+                            )
                         }
-                        if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
-                    }
-                }
-            }
-            if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(
-                        text = if (arabic) "عمليات البحث الأخيرة" else "RECENT SEARCHES",
-                        style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = if (arabic) "مسح" else "Clear",
-                        style = (if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.accent),
-                        modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClearRecents).padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
-                Spacer(Modifier.height(YpSpace.S8))
-                if (queries.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(YpSpace.S8)) {
-                        queries.forEach { q ->
-                            Text(
-                                text = q,
-                                style = (if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel).copy(color = theme.textMain),
-                                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(theme.bgCard)
-                                    .border(1.dp, theme.borderCard, androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                    .clickable { onOpenQuery(q) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            HomeWordmark(tokens, ar)
+                        }
+                        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
+                            HomeHeaderButton(
+                                tokens = tokens,
+                                label = if (ar) "EN" else "ع",
+                                contentDescription = if (ar) "English" else "العربية",
+                                onClick = onCycleLanguage,
                             )
                         }
                     }
-                    Spacer(Modifier.height(YpSpace.S8))
-                }
-                recents.orEmpty().forEach { hit ->
-                    // The category label is UI text, so it is Arabic in Arabic mode even when the item has
-                    // no Arabic name yet: a Latin drug name is data, an English category label is not.
-                    val catLabel = com.younes.ypharma.categoryLabelAr(hit.subtitle)
-                    val arabicHit = arabic && !hit.nameAr.isNullOrBlank()
-                    // English mode printed the raw code ("drugs") where the Arabic mode printed a label.
-                    // Both languages come from the one table now, and a subtitle that is not a department
-                    // is left exactly as it is.
-                    val enLabel = com.younes.ypharma.CategoryLabels.categoryLabelEn(hit.subtitle)
-                    YpListRow(
-                        if (arabicHit) hit.nameAr!! else hit.name,
-                        if (arabic) catLabel else enLabel.ifBlank { hit.subtitle },
-                        null, null, { onOpenHit(hit) }
+                    Text(
+                        text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
+                        style = ddSt(19f, FontWeight.ExtraBold, tokens.headerInk),
+                        modifier = Modifier.padding(top = 16.dp),
                     )
-                    Spacer(Modifier.height(YpSpace.S8))
-                }
-                Spacer(Modifier.height(YpSpace.S10))
-            }
-
-            // CLINICAL QUICK TOOLS
-            Text(
-                text = if (arabic) "الأدوات السريعة" else "QUICK TOOLS",
-                style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel
-            )
-            Spacer(Modifier.height(YpSpace.S8))
-            val toolLang = AppSettings.language
-            val tools = listOf(
-                "tool_dose" to Triple(YpIcons.Calculator, ToolTint.Green, "dose"),
-                "tool_interactions" to Triple(YpIcons.Interactions, ToolTint.Green, "interact"),
-                // LASA alerts, Controlled schedules and Storage have no screen of their own yet, so they are not listed.
-                "tool_alternatives" to Triple(YpIcons.SwapArrows, ToolTint.Green, "alternatives"),
-                "tool_lookalike" to Triple(YpIcons.WarningTriangle, ToolTint.Green, "lasa"),
-                "tool_storage" to Triple(YpIcons.Thermometer, ToolTint.Green, "storage"),
-            )
-            tools.chunked(2).forEach { rowItems ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(YpSpace.S10)) {
-                    rowItems.forEach { (key, meta) ->
-                        val (title, sub) = L10n.pair(key, toolLang)
-                        YpToolCard(meta.first, meta.second, title, sub.orEmpty(), { onTool(meta.third) }, Modifier.weight(1f).fillMaxHeight(), arabic = arabic)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .onGloballyPositioned { c -> fieldBottom = c.positionInRoot().y + c.size.height },
+                    ) {
+                        HomeSearchField(
+                            tokens = tokens,
+                            ar = ar,
+                            query = query,
+                            onQueryChange = { query = it; panelOpen = true },
+                            onSubmit = {
+                                panelOpen = false
+                                if (query.isNotBlank()) onOpenQuery(query.trim())
+                            },
+                            onClear = { query = ""; panelOpen = false },
+                        )
                     }
-                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(YpSpace.S10))
+
+                // ===== BODY =====
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Spacer(Modifier.height(14.dp))
+
+                    // The seven-department filter: directly under the field it filters.
+                    YpDepartmentRail(
+                        tokens = tokens,
+                        ar = ar,
+                        selected = null,
+                        onSelect = { code -> if (code != null) onSelectCategory(code) },
+                    )
+
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        Spacer(Modifier.height(14.dp))
+                        HomeHeroBanner(tokens = tokens, ar = ar, onOpen = onOpenSearch)
+
+                        Spacer(Modifier.height(18.dp))
+                        HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
+                        DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
+
+                        if (!recents.isNullOrEmpty() || queries.isNotEmpty()) {
+                            Spacer(Modifier.height(18.dp))
+                            HomeRecents(
+                                tokens = tokens,
+                                ar = ar,
+                                recents = recents,
+                                queries = queries,
+                                onOpenQuery = onOpenQuery,
+                                onClearRecents = onClearRecents,
+                                onOpenHit = onOpenHit,
+                            )
+                        }
+
+                        // The admin-managed slider keeps its place on the page.
+                        HomeSlideSection(arabic = ar, onOpenTarget = onOpenTarget)
+
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+
+                HomeBottomNav(
+                    tokens = tokens,
+                    ar = ar,
+                    activeId = "search",
+                    onSelect = onSelectTab,
+                )
             }
 
-            // trailing room so the last card clears the bottom bar when scrolled to the end
-            Spacer(Modifier.height(YpSpace.S24))
+            // ===== INSTANT RESULTS: a panel under the field, over the page =====
+            if (panelOpen && suggestions.isNotEmpty()) {
+                val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+                Box(
+                    Modifier
+                        .offset { IntOffset(0, fieldBottom.roundToInt() + gap) }
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    HomeSearchDropdown(
+                        tokens = tokens,
+                        ar = ar,
+                        names = suggestions,
+                        onPick = { name ->
+                            query = name
+                            panelOpen = false
+                            onOpenQuery(name)
+                        },
+                    )
+                }
+            }
         }
+    }
+}
 
-        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+/**
+ * Recent searches, kept from the previous screen: the typed queries as pills and the opened drugs as
+ * rows. Nothing new is fetched here; the Arabic name of an older row is filled in once, as before.
+ */
+@Composable
+private fun HomeRecents(
+    tokens: DdTokens,
+    ar: Boolean,
+    recents: List<SearchHit>?,
+    queries: List<String>,
+    onOpenQuery: (String) -> Unit,
+    onClearRecents: () -> Unit,
+    onOpenHit: (SearchHit) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HomeSectionLabel(if (ar) "عمليات البحث الأخيرة" else "RECENT SEARCHES", tokens)
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = if (ar) "مسح" else "Clear",
+            style = ddSt(11f, FontWeight.Bold, tokens.brand),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClearRecents)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+    }
+    if (queries.isNotEmpty()) {
+        // Same list mechanism as the department rail: the width is the measured viewport.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val viewport = maxWidth
+            LazyRow(
+                Modifier.width(viewport),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 16.dp),
+            ) {
+                items(queries, key = { it }) { q ->
+                    Text(
+                        text = q,
+                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.card)
+                            .border(1.dp, tokens.cardBorder, RoundedCornerShape(999.dp))
+                            .clickable { onOpenQuery(q) }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    if (!recents.isNullOrEmpty()) {
+        if (ar) {
+            // Older rows were saved before Arabic names were stored: look the name up once and keep it.
+            LaunchedEffect(recents.map { it.id }) {
+                recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
+                    val n = if (h.productId != null) {
+                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                    } else {
+                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                        (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                    }
+                    if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
+                }
+            }
+        }
+        recents.forEach { hit ->
+            val arabicHit = ar && !hit.nameAr.isNullOrBlank()
+            val enLabel = com.younes.ypharma.CategoryLabels.categoryLabelEn(hit.subtitle)
+            val catLabel = if (ar) com.younes.ypharma.CategoryLabels.categoryLabelAr(hit.subtitle) else enLabel.ifBlank { hit.subtitle }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onOpenHit(hit) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                YpIcon(YpIcons.Search, null, tokens.textSecondary, size = 14.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = if (arabicHit) hit.nameAr!! else hit.name,
+                    style = ddSt(13f, FontWeight.SemiBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (catLabel.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(catLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                }
+            }
+        }
     }
 }
 
