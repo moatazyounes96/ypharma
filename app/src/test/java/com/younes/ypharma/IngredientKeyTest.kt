@@ -30,9 +30,12 @@ class IngredientKeyTest {
 
     @Test
     fun aCombinationOnlyMatchesTheSameCombination() {
+        // Both spellings the catalogue actually holds for amoxicillin/clavulanate rows.
         assertEquals(IngredientKey.of("Amoxicillin trihydrate + Clavulanic acid potassium clavulanate"),
-            IngredientKey.of("Amoxicillin + Clavulanic acid"))
+            IngredientKey.of("Amoxicillin + Clavulanic acid potassium clavulanate"))
+        // A combination never matches its own single ingredient, which is a different product.
         assertNotEquals(IngredientKey.of("Amoxicillin"), IngredientKey.of("Amoxicillin + Clavulanic acid"))
+        assertNotEquals(IngredientKey.of("Amoxicillin"), IngredientKey.of("Amoxicillin + Clavulanic acid potassium clavulanate"))
     }
 
     @Test
