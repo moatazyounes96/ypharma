@@ -66,9 +66,12 @@ private fun similarityPercent(a: String, b: String): Int {
 /** Test-only: the frames render a computed pair list without a network. Null in the app. */
 internal var LasaFrameOverride: Pair<CloudCatalogRepository.LasaCand, List<CloudCatalogRepository.LasaCand>>? = null
 
+/** Test-only: forces the field's starting text so a frame can show the placeholder. Null in the app. */
+internal var LasaInitialQuery: String? = null
+
 @Composable
 fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> Unit) {
-    var query by remember { mutableStateOf(LasaFrameOverride?.first?.name ?: "") }
+    var query by remember { mutableStateOf(LasaInitialQuery ?: LasaFrameOverride?.first?.name ?: "") }
     var results by remember { mutableStateOf<List<CloudCatalogRepository.LasaCand>>(emptyList()) }
     var base by remember { mutableStateOf<CloudCatalogRepository.LasaCand?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -126,7 +129,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             DdSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = if (arabic) "اكتب اسم الدواء بالإنجليزية، مثلا Losec" else "Type the drug name in English, e.g. Losec",
+                placeholder = if (arabic) "مثال Losec" else "e.g. Losec",
                 tokens = tokens,
                 accent = amber,
                 ltr = true,

@@ -31,6 +31,7 @@ import com.younes.ypharma.ui.screens2.InteractionsFrameOverride
 import com.younes.ypharma.ui.screens2.InteractionsFrameSelected
 import com.younes.ypharma.ui.screens2.InteractionsScreen
 import com.younes.ypharma.ui.screens2.LasaFrameOverride
+import com.younes.ypharma.ui.screens2.LasaInitialQuery
 import com.younes.ypharma.ui.screens2.LasaPageScreen
 import com.younes.ypharma.ui.screens2.NotificationsFrameOverride
 import com.younes.ypharma.ui.screens2.NotificationsScreen
@@ -352,6 +353,13 @@ class SevenScreensScreenShotTest {
     @Test fun lasaLightAr() = shot("lasa-light-ar", ThemeStyle.STANDARD, false) {
         LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {})
     }
+    @Test fun lasaEmptyDarkAr() = shot("lasa-empty-dark-ar", ThemeStyle.STANDARD, true) {
+        LasaInitialQuery = ""
+        LasaFrameOverride = null
+        LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {})
+        LasaInitialQuery = null
+    }
+
     @Test fun lasaDarkAr() = shot("lasa-dark-ar", ThemeStyle.STANDARD, true) {
         LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {})
     }
