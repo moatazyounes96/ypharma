@@ -137,12 +137,12 @@ jobs:
             echo "$1: http ${code:-none} count ${n:-unknown}"
             if [ -z "$n" ]; then head -c 300 "$body"; echo; fi
           }
-          for t in products search_idx; do
+          for t in search_idx; do
             echo "== table $t"
-            count "$t primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "id=not.is.null" "$t" "id"
-            count "$t primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null" "$t" "id"
-            count "$t primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq." "$t" "id"
-            count "$t secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "id=not.is.null" "$t" "id"
-            count "$t secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null" "$t" "id"
-            count "$t secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq." "$t" "id"
+            count "$t primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "row_no=not.is.null" "$t" "row_no"
+            count "$t primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null" "$t" "row_no"
+            count "$t primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq." "$t" "row_no"
+            count "$t secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "row_no=not.is.null" "$t" "row_no"
+            count "$t secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null" "$t" "row_no"
+            count "$t secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq." "$t" "row_no"
           done
