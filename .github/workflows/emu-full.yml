@@ -6,7 +6,7 @@ on:
   # A push to this QA branch runs the sweep: the workflow is not on the default branch yet, and
   # GitHub only offers workflow_dispatch for workflows that are.
   push:
-    branches: [ 'qa/full-sweep-20261207' ]
+    branches: [ 'qa/full-sweep-20261207', 'qa/sweep-254' ]
   workflow_dispatch:
     inputs:
       suite:
@@ -21,9 +21,17 @@ on:
       update_proof_from:
         description: 'URL of the previous build to install for the in-app update proof (empty = skip that leg)'
         default: ''
+      apk_url:
+        description: 'Published APK to install and test (default: the 1.0.254 release)'
+        default: 'https://ypharma.kineticegypt.com/releases/ypharma-1254.apk'
+      apk_sha:
+        description: 'sha256 of that APK; a mismatch falls back to a source build'
+        default: '7636a595cfa61063abe18cbb45de7a1c66a1e2e78e201a90536ccc5f92fad5bf'
 
 permissions:
-  contents: read
+  # contents: write is only for the publish step at the end: it puts out/ on a qa/out-<run> branch
+  # so the frames and the verdict files can be read without a personal token. Nothing else writes.
+  contents: write
 
 jobs:
   sweep:
@@ -31,7 +39,7 @@ jobs:
     # suite=guard is the clinical endpoint proof, not a sweep: it has its own job below.
     if: ${{ github.event.inputs.suite != 'guard' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 180
 
     steps:
       - name: Check out the repository
@@ -126,33 +134,33 @@ jobs:
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
-      # -PuniversalApk adds x86_64: without it the APK carries only the phone ABIs and cannot
-      # install on the emulator image.
-      - name: Build the emulator debug APK
+      # The sweep has to test the file Moataz installs, not a fresh build of the same commit. The
+      # published APK is downloaded and checked against its sha256 before anything runs; a mismatch
+      # (or a 404 while the release is still going up) falls back to a source build and says so.
+      - name: Fetch the APK under test
         env:
-          VC: ${{ github.event.inputs.version_code_override }}
-          VN: ${{ github.event.inputs.version_name_override }}
+          APK_URL: ${{ github.event.inputs.apk_url || 'https://ypharma.kineticegypt.com/releases/ypharma-1254.apk' }}
+          APK_SHA: ${{ github.event.inputs.apk_sha || '7636a595cfa61063abe18cbb45de7a1c66a1e2e78e201a90536ccc5f92fad5bf' }}
         run: |
-          set -o pipefail
-          extra=""
-          if [ -n "${VC:-}" ]; then extra="$extra -PypharmaVersionCode=${VC}"; fi
-          if [ -n "${VN:-}" ]; then extra="$extra -PypharmaVersionName=${VN}"; fi
-          echo "version override:${extra:- none}"
-          # One retry, for one known failure: the KSP plugin artifact sometimes fails to resolve on the
-          # first attempt on a cold runner (com.google.devtools.ksp 2.0.20-1.0.25, run 48365586505 failed
-          # at 17:46 in 30 s while two other runs of the same commit built fine). A retry turns that into
-          # a slow build instead of a red run that means nothing; a second failure is a real failure and
-          # the job stays red, which is the point (main, 2026-12-09 18:16 authorised the cache-or-retry
-          # fix; a third attempt is not added here on purpose).
-          if ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log; then
-            exit 0
-          fi
-          if grep -q "could not resolve plugin artifact" gradle-build.log; then
-            echo "::warning::KSP plugin resolution failed on the first attempt; retrying once"
-            ./gradlew assembleDebug -PuniversalApk $extra --stacktrace 2>&1 | tee gradle-build.log
+          set -uo pipefail
+          mkdir -p apk-in
+          if curl -fsSL --retry 3 --max-time 300 -o apk-in/install.apk "$APK_URL"; then
+            got=$(sha256sum apk-in/install.apk | cut -d' ' -f1)
+            echo "published APK: $APK_URL"
+            echo "size: $(stat -c%s apk-in/install.apk) bytes"
+            echo "sha256: $got"
+            if [ "$got" = "$APK_SHA" ]; then
+              echo "APK_PATH=apk-in/install.apk" >> "$GITHUB_ENV"
+              echo "APK_SOURCE=published" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "::warning::published APK sha256 $got does not match $APK_SHA; building from source instead"
           else
-            exit 1
+            echo "::warning::could not download $APK_URL; building from source instead"
           fi
+          ./gradlew assembleDebug -PuniversalApk --stacktrace 2>&1 | tail -40
+          echo "APK_PATH=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          echo "APK_SOURCE=source-build" >> "$GITHUB_ENV"
 
       - name: Enable KVM for the emulator
         run: |
@@ -177,10 +185,13 @@ jobs:
           script: |
             cd "$GITHUB_WORKSPACE"
             mkdir -p out
-            adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
+            echo "APK under test: $APK_PATH ($APK_SOURCE)"
+            adb install -r -d --no-incremental "$APK_PATH"
             adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
             echo "SUITE=$SUITE"
             python3 ci/qa.py
+            echo "=== bulk search sweep ==="
+            python3 ci/qa_bulk.py
 
       - name: Show the verdict table in the job summary
         if: always()
@@ -195,6 +206,26 @@ jobs:
           name: full-sweep-out
           path: out
           if-no-files-found: warn
+
+      # The run's evidence has to leave the runner without a personal token, so it goes onto a
+      # branch of this public repository: out/bulk.tsv, out/summary.md and every frame. The branch
+      # is qa/out-<run id>, it is deleted once the run has been read, and nothing is merged from it.
+      - name: Publish the output to a qa/out branch
+        if: always()
+        run: |
+          set -uo pipefail
+          cd "$GITHUB_WORKSPACE"
+          if [ ! -d out ] || [ -z "$(ls -A out 2>/dev/null)" ]; then echo "no out/ to publish"; exit 0; fi
+          tar czf qa-out.tar.gz out 2>/dev/null || { echo "tar failed"; exit 0; }
+          ls -l qa-out.tar.gz
+          B="qa/out-${GITHUB_RUN_ID}"
+          git config user.name "ypharma qa"
+          git config user.email "qa@instinct.local"
+          git checkout -q -b "$B"
+          cp qa-out.tar.gz "out-run-${GITHUB_RUN_ID}.tar.gz"
+          git add -f "out-run-${GITHUB_RUN_ID}.tar.gz"
+          git commit -qm "qa output for run ${GITHUB_RUN_ID}"
+          git push -q origin "$B" && echo "published $B"
 
   guard:
     name: Clinical endpoint guard
