@@ -618,15 +618,9 @@ internal fun DdMakerCard(
                         .size(96.dp)
                         .graphicsLayer { rotationZ = -12f; alpha = 0.07f },
                 )
-            } else {
-                YpIcon(
-                    YpIcons.Company, null, tokens.textSecondary.copy(alpha = 0.07f), size = 96.dp,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .graphicsLayer { rotationZ = -12f },
-                )
             }
+            // No else: a product with no logo shows nothing in the slot. The owner asked for the real
+            // logo or empty space, never a stand-in graphic (2026-12-10 16:58).
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
