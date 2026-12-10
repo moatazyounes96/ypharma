@@ -75,7 +75,11 @@ private object DC {
     val MintDark get() = if (dark) Color(0xFF2FD0A7) else Color(0xFF0B7A62)
     val GoldBg get() = if (dark) Color(0xFF2C2610) else Color(0xFFFBF3D6)
     val GoldText get() = if (dark) Color(0xFFE6C65A) else Color(0xFF8A6D00)
-    val Btn = Color(0xFF0B2545)
+    // VARIANT B, for his choice (see the commit message): the app's navy token in light, the dark
+    // accent in dark. Mint needs a dark ink on it - white on #4FD39C is 1.89:1 and unreadable; this
+    // navy ink is 7.58:1.
+    val Btn get() = if (dark) Color(0xFF4FD39C) else YpColor.NavyFill
+    val OnBtn get() = if (dark) Color(0xFF132A4E) else Color.White
     // Navy is the light-mode accent; on a dark card it needs to lift to stay readable as text.
     val Link get() = if (dark) Color(0xFF8FB4FF) else Color(0xFF0B2545)
     // Moa's medicine-card design (screenshots 43949030 / 43951293)
@@ -549,7 +553,7 @@ fun DetailScreen(
                         Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
                         Text(dbFailureMessage(ar), style = st(13f, FontWeight.Normal, DC.Muted))
                         Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, Color.White))
+                            Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, DC.OnBtn))
                         }
                         Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showReport = true }.padding(horizontal = 24.dp, vertical = 10.dp)) {
                             Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Link))
@@ -686,9 +690,9 @@ fun DetailScreen(
                     if (!pricesUnavailable) Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
                         .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else YpIcon(YpIcons.PriceTag, null, Color.White, size = 20.dp)
-                            Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, Color.White))
+                            if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = DC.OnBtn, strokeWidth = 2.dp)
+                            else YpIcon(YpIcons.PriceTag, null, DC.OnBtn, size = 20.dp)
+                            Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, DC.OnBtn))
                         }
                     }
                     // How many pairs the dataset records for this product, for the fourth tile.
