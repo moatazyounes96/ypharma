@@ -148,6 +148,8 @@ jobs:
         if: inputs.version_code != ''
         env:
           VC: ${{ inputs.version_code }}
+          USERS_URL: ${{ secrets.AUTH_URL }}
+          USERS_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
           PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
           SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
@@ -157,9 +159,11 @@ jobs:
           case "$VC" in
             ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
           esac
+          # app_versions lives in ypharma-users (AUTH_URL), not in the catalogue shards. The shards are
+          # still probed as a fallback in case the table is ever mirrored there.
           max=0
           answered=0
-          for pair in "PRIMARY|${PRIMARY_URL}|${PRIMARY_KEY}" "SECONDARY|${SECONDARY_URL}|${SECONDARY_KEY}"; do
+          for pair in "users|${USERS_URL}|${USERS_KEY}" "PRIMARY|${PRIMARY_URL}|${PRIMARY_KEY}" "SECONDARY|${SECONDARY_URL}|${SECONDARY_KEY}"; do
             name="${pair%%|*}"; rest="${pair#*|}"; url="${rest%%|*}"; key="${rest##*|}"
             if [ -z "$url" ] || [ -z "$key" ]; then echo "$name: no url or key, skipped"; continue; fi
             for profile in api public; do
@@ -177,8 +181,16 @@ jobs:
               fi
             done
           done
+          # The published APK for this code must not exist yet: that file is what the app downloads, so
+          # finding it means this code is already out, whatever the database says.
+          published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "https://ypharma.kineticegypt.com/releases/ypharma-${VC}.apk" || true)
+          echo "releases/ypharma-${VC}.apk -> HTTP $published"
+          if [ "$published" = "200" ]; then
+            echo "::error::releases/ypharma-${VC}.apk is already published, so version_code $VC is not new"
+            exit 1
+          fi
           if [ "$answered" -eq 0 ]; then
-            echo "::error::could not read app_versions from either project, so a forced version_code cannot be checked"
+            echo "::error::could not read app_versions from any project, so a forced version_code cannot be checked"
             exit 1
           fi
           echo "Highest published version_code: $max. Forcing $VC."
