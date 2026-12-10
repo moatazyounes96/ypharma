@@ -611,6 +611,9 @@ private fun severityLabel(severity: String, arabic: Boolean): String = when (sev
     "major" -> if (arabic) "خطورة عالية" else "Major"
     "moderate" -> if (arabic) "متوسط" else "Moderate"
     "minor" -> if (arabic) "خفيف" else "Minor"
+    // 14,190 of the 35,265 recorded pairs carry the level "Unknown". Without this it printed the raw
+    // English code inside an Arabic card.
+    "unknown" -> if (arabic) "غير محددة" else "Unknown"
     else -> severity
 }
 
