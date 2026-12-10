@@ -116,7 +116,7 @@ fun AlternativesScreen(
                 tokens = tokens,
                 ar = arabic,
                 title = if (arabic) "البدائل" else "Alternatives",
-                subtitle = pickedName ?: (if (arabic) "نفس المادة الفعالة" else "Same active ingredient"),
+                subtitle = if (arabic) "نفس المادة الفعالة" else "Same active ingredient",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.
                     if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack()
@@ -130,20 +130,14 @@ fun AlternativesScreen(
             radius = 24.dp,
             watermark = if (picked == null) ({ DdWatermark(YpIcons.SwapArrows, accent.copy(alpha = 0.12f)) }) else null,
         ) {
-            DdCardTitle(
-                if (picked == null) (if (arabic) "ابحث باسم الدواء" else "Search by drug name")
-                else (if (arabic) "الدواء المرجعي" else "Reference medicine"),
-                tokens,
+            DdSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = if (arabic) "ابحث باسم الدواء" else "Search by drug name",
+                tokens = tokens,
+                accent = accent,
             )
-            Spacer(Modifier.height(10.dp))
             if (picked == null) {
-                DdSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = if (arabic) "ابحث باسم الدواء" else "Search by drug name",
-                    tokens = tokens,
-                    accent = accent,
-                )
                 if (loading) {
                     Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
@@ -185,45 +179,37 @@ fun AlternativesScreen(
                 }
             } else {
                 val p = picked!!
+                Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(accent.copy(alpha = 0.10f))
-                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
                         .padding(12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
+                                if (arabic) "الدواء المرجعي" else "Reference medicine",
+                                style = ddSt(10f, FontWeight.ExtraBold, accent),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
                                 pickedName ?: "",
-                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            val line = listOfNotNull(
-                                if (arabic) (p.shortFormAr ?: p.shortFormEn) else (p.shortFormEn ?: p.shortFormAr),
-                                if (arabic) (p.ingredientAr ?: p.ingredientEn) else (p.ingredientEn ?: p.ingredientAr),
-                            ).filter { it.isNotBlank() }.joinToString(" · ")
-                            if (line.isNotBlank()) {
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    line,
-                                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            val ing = (p.ingredientEn ?: p.ingredientAr)?.takeIf { it.isNotBlank() }
+                            if (ing != null) {
+                                Spacer(Modifier.height(2.dp))
+                                DdLatin(ing, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            p.price?.toDoubleOrNull()?.let { price ->
-                                DdPrice(priceLabel(price, arabic), tokens, size = 14f)
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            DdQuietButton(if (arabic) "تغيير" else "Change", tokens, onClick = {
-                                picked = null; peers = emptyList(); peersLoaded = false; query = ""
-                            })
+                        p.price?.toDoubleOrNull()?.let { price ->
+                            DdPrice(priceLabel(price, arabic), tokens, size = 12f)
                         }
                     }
                 }
@@ -251,15 +237,13 @@ fun AlternativesScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         (if (arabic) "المثائل المتطابقة" else "Matching alternatives") + " (" + peers.size + ")",
-                        style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                        style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    DdPill(
-                        text = if (arabic) "مرتبة بالسعر" else "Price-ordered",
-                        background = tokens.emeraldSurface,
-                        foreground = tokens.emerald,
-                        border = tokens.emeraldBorder,
+                    Text(
+                        if (arabic) "مرتبة بالسعر" else "Sorted by price",
+                        style = ddSt(10f, FontWeight.Bold, tokens.emerald),
                     )
                 }
                 val refPrice = picked?.price?.toDoubleOrNull()
@@ -309,12 +293,6 @@ fun AlternativesScreen(
                         }
                     }
                 }
-                Text(
-                    if (arabic) "نفس المادة فقط، والتكافؤ يرجع للصيدلي."
-                    else "Same ingredient only; equivalence is the pharmacist's call.",
-                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
@@ -322,6 +300,6 @@ fun AlternativesScreen(
 
 /** A price as the app writes it: the number in Latin digits with the currency beside it. */
 private fun priceLabel(value: Double, arabic: Boolean): String {
-    val number = if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.2f", value)
+    val number = String.format(Locale.US, "%.2f", value)
     return number + (if (arabic) " ج.م" else " EGP")
 }
