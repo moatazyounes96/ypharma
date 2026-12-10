@@ -45,9 +45,9 @@ class GlassAppearanceScreenShotTest {
         AppThemeState.setAccent(0)
     }
 
-    private fun shot(name: String, dark: Boolean) {
+    private fun shot(name: String, dark: Boolean, style: ThemeStyle = ThemeStyle.GLASS) {
         AppSettings.language = AppLanguage.ARABIC
-        AppThemeState.style = ThemeStyle.GLASS
+        AppThemeState.style = style
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
         rule.setContent {
@@ -101,4 +101,7 @@ class GlassAppearanceScreenShotTest {
     @Test fun light() = shot("glass-screen-light", false)
 
     @Test fun dark() = shot("glass-screen-dark", true)
+
+    // The standard dark theme, not the glass sheet: the accent dots have to sit on a plain dark card too.
+    @Test fun standardDark() = shot("settings-dark", true, ThemeStyle.STANDARD)
 }

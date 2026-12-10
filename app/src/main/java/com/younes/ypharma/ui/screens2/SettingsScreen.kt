@@ -97,8 +97,9 @@ fun SettingsScreen(
     }
     val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
-    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
-    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
+    // The six, in the order the panel lists them: crimson, emerald, sky, blue, purple, amber. The dark
+    // themes get their own lifted variants, so a dot sits on a dark card instead of glowing off it.
+    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accentsForTheme
     val setStyle: (AppStyle) -> Unit = { style ->
         com.younes.ypharma.ui.theme.AppThemeState.style =
             if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
@@ -982,41 +983,38 @@ internal fun GlassAppearanceSection(
                 color = theme.textMain
             )
             Spacer(Modifier.height(6.dp))
-            accentColors.chunked(3).forEachIndexed { rowIndex, row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    row.forEachIndexed { colIndex, color ->
-                        val index = rowIndex * 3 + colIndex
-                        val selected = index == accentIndex
-                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
-                        else glassAccentNamesEn.getOrElse(index) { "" }
+            // One row of six, not four plus two: a wrapped row reads as a broken row. Six 40dp targets
+            // with the space between them fit a 320dp phone, and the selected ring draws inside the dot's
+            // own space so picking a colour never moves the row or changes its height.
+            Row(
+                modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                accentColors.forEachIndexed { index, color ->
+                    val selected = index == accentIndex
+                    val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                    else glassAccentNamesEn.getOrElse(index) { "" }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .semantics { contentDescription = name }
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { onAccent(index) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .semantics { contentDescription = name }
-                                .selectable(
-                                    selected = selected,
-                                    role = Role.RadioButton,
-                                    onClick = { onAccent(index) }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // The ring sits inside the dot's own 38dp with a 3dp gap (2dp ring + 5dp
-                            // padding), so selecting a colour neither shrinks the dot nor moves the row.
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
-                                    .padding(if (selected) 5.dp else 0.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                            )
-                        }
+                                .size(30.dp)
+                                .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
+                                .padding(if (selected) 3.dp else 0.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                        )
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.size(44.dp)) }
                 }
             }
         }
