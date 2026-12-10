@@ -309,10 +309,22 @@ class SevenScreensScreenShotTest {
         rule.onRoot().captureRoboImage("seven-$name.png")
     }
 
+    /**
+     * The dose screen only asks for a rule set once a product is selected, so the frame has to open it
+     * the way the details screen does: with the product it was opened for. Without an id the screen is
+     * the empty search state and the fixture rule is never drawn.
+     */
+    @Composable
+    private fun doseScreen() = DoseScreen(
+        arabic = true,
+        productId = 30259L,
+        productName = "أوجمنتين ١ جم أقراص مغلفة",
+    )
+
     // ---- the dose calculator, three themes ---------------------------------------------------
-    @Test fun doseLightAr() = shot("dose-light-ar", ThemeStyle.STANDARD, false) { DoseScreen(arabic = true) }
-    @Test fun doseDarkAr() = shot("dose-dark-ar", ThemeStyle.STANDARD, true) { DoseScreen(arabic = true) }
-    @Test fun doseGlassDarkAr() = shot("dose-glass-dark-ar", ThemeStyle.GLASS, true) { DoseScreen(arabic = true) }
+    @Test fun doseLightAr() = shot("dose-light-ar", ThemeStyle.STANDARD, false) { doseScreen() }
+    @Test fun doseDarkAr() = shot("dose-dark-ar", ThemeStyle.STANDARD, true) { doseScreen() }
+    @Test fun doseGlassDarkAr() = shot("dose-glass-dark-ar", ThemeStyle.GLASS, true) { doseScreen() }
 
     // ---- interactions, two themes ------------------------------------------------------------
     @Test fun interactionsLightAr() =
