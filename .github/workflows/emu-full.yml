@@ -194,6 +194,8 @@ jobs:
             python3 ci/qa_bulk.py || true
             echo "=== account leg: create, sign in, sign out, sign in ==="
             python3 ci/qa_account.py || true
+            echo "=== Arabic screen: Arabic-Indic digits and Arabic units ==="
+            python3 ci/qa_arabic_digits.py || true
 
       - name: Show the verdict table in the job summary
         if: always()
