@@ -71,11 +71,16 @@ val StandardLightPalette = YpharmaPalette(
 
 val StandardDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.STANDARD_DARK,
+    // Pure black is a literal choice, not a derived value and not a framework default: nothing in the
+    // app computes this. No reason for it is recorded anywhere, so do not assume one - it also means
+    // the card (#0E0E0E) has almost no separation from the page, which is why the card border carries
+    // the whole job of saying where a card is.
     bgPage = Color(0xFF000000),
     bgSurface = Color(0xFF0E0E0E),
     bgCard = Color(0xFF111111),
-    // 1.61:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode.
-    borderCard = Color(0xFF383838),
+    // 2.16:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode. #666666 is
+    // the WCAG component-boundary value (3.34:1) and was not taken: at that weight it is a drawn outline.
+    borderCard = Color(0xFF4A4A4A),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
     // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.
@@ -112,6 +117,7 @@ val GlassLightPalette = YpharmaPalette(
 
 val GlassDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_DARK,
+    // Pure black, same literal choice as the standard dark palette; see the note there.
     bgPage = Color(0xFF000000),
     bgSurface = Color(0x990A0A0A), // 1051: more see-through
     bgCard = Color(0x61121212),
