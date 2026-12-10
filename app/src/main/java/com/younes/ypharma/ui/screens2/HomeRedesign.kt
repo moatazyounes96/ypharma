@@ -1,6 +1,5 @@
 package com.younes.ypharma.ui.screens2
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,16 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -391,132 +383,6 @@ internal fun YpDepartmentRail(
                     selected = selected != null && selected == dept.code,
                     testTag = "dept-${dept.code}",
                     onClick = { onSelect(dept.code) },
-                )
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Featured drug-search banner
-// ---------------------------------------------------------------------------------------------
-
-/**
- * The 160dp hero banner. The mockup's photograph is not in the app and cannot be fetched at
- * runtime, so the same picture is drawn here: a crimson panel, three tilted capsules and a lens
- * ring, under the spec's black scrim. It costs no asset, no network and no licence, and it follows
- * the theme because it is painted from the tokens.
- */
-@Composable
-internal fun HomeHeroBanner(
-    tokens: DdTokens,
-    ar: Boolean,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(24.dp)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(160.dp)
-            .clip(shape)
-            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
-            .clipToBounds()
-            .clickable(onClick = onOpen)
-            .testTag("home-hero"),
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF2A0A12), Color(0xFF8E1030), Color(0xFF3A0B16)),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h),
-                )
-            )
-            // Three capsules, tilted, in two tints of the brand red and one white.
-            val capsule = Size(w * 0.42f, h * 0.24f)
-            rotate(-26f, pivot = Offset(w * 0.70f, h * 0.34f)) {
-                drawRoundRect(
-                    color = Color(0xFFFF6B8A).copy(alpha = 0.55f),
-                    topLeft = Offset(w * 0.50f, h * 0.16f),
-                    size = capsule,
-                    cornerRadius = CornerRadius(h * 0.12f),
-                )
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.20f),
-                    topLeft = Offset(w * 0.58f, h * 0.44f),
-                    size = capsule,
-                    cornerRadius = CornerRadius(h * 0.12f),
-                )
-                drawRoundRect(
-                    color = Color(0xFFC81E42).copy(alpha = 0.85f),
-                    topLeft = Offset(w * 0.38f, h * 0.62f),
-                    size = capsule,
-                    cornerRadius = CornerRadius(h * 0.12f),
-                )
-            }
-            // The lens ring, and the handle that makes it a magnifier.
-            val lensCenter = Offset(w * 0.20f, h * 0.34f)
-            val lensRadius = h * 0.22f
-            drawCircle(
-                color = Color.White.copy(alpha = 0.22f),
-                radius = lensRadius,
-                center = lensCenter,
-                style = Stroke(width = h * 0.035f),
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.22f),
-                start = Offset(lensCenter.x + lensRadius * 0.72f, lensCenter.y + lensRadius * 0.72f),
-                end = Offset(lensCenter.x + lensRadius * 1.35f, lensCenter.y + lensRadius * 1.35f),
-                strokeWidth = h * 0.035f,
-            )
-        }
-        // The spec's scrim: black at the bottom for the text, clearing toward the top.
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.35f),
-                        Color.Black.copy(alpha = 0.10f),
-                    )
-                )
-            )
-        )
-        Row(
-            Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = if (ar) "البحث الدوائي" else "Drug search",
-                    style = ddSt(16f, FontWeight.ExtraBold, Color.White),
-                )
-                Text(
-                    text = if (ar) "ابحث بالمادة الفعالة أو الاسم التجاري في ثوانٍ."
-                    else "Search by active ingredient or brand name in seconds.",
-                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.80f), 15f),
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tokens.brand),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Mirrored by the layout direction, never by a hard-coded left/right arrow.
-                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                YpIcon(
-                    if (rtl) YpIcons.ArrowLeft else YpIcons.ArrowRight,
-                    null, Color.White, size = 18.dp,
                 )
             }
         }
