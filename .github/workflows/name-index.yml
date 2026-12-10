@@ -5,6 +5,12 @@ name: Name index
 # checked against the catalogue, and uploaded to the host by hand.
 
 on:
+  # A dispatch only resolves a workflow that exists on the default branch, so this one also runs when
+  # the generator or this file changes on any branch: that is how it is run before it is merged.
+  push:
+    paths:
+      - ci/build_name_index.py
+      - .github/workflows/name-index.yml
   workflow_dispatch:
     inputs:
       index_version:
