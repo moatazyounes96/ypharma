@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.DetailSectionItem
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
@@ -61,32 +62,31 @@ class RealLeafletShotTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The row and section in the live catalogue that carries the most numbered items. */
-    private fun worst(arabic: Boolean): Triple<PackageDetail, Section, Int> {
-        val col = if (arabic) "indications_ar" else "indications_en"
-        val body = get("packages?select=row_no,trade_name_en,$col&category=eq.drugs&$col=not.is.null&limit=800")
-        var bestRow = -1L
-        var bestN = 0
+    /**
+     * The live row and section that end up with the most numbered items on screen. It measures the
+     * sections the screen actually builds, after the record's own cleaning and merging, because that
+     * pipeline is where numbered lines used to be joined back into one paragraph.
+     */
+    private fun worst(arabic: Boolean): Triple<PackageDetail, DetailSectionItem, Int> {
+        val body = get("packages?select=*&category=eq.drugs&limit=150&order=row_no.desc")
+        var best: Triple<PackageDetail, DetailSectionItem, Int>? = null
         for (el in json.parseToJsonElement(body).jsonArray) {
-            val o = el.jsonObject
-            val text = o[col]?.jsonPrimitive?.contentOrNull ?: continue
-            val n = leafletSourceLines(text).count { leafletMarker(it) != null }
-            if (n > bestN) {
-                bestN = n
-                bestRow = o["row_no"]?.jsonPrimitive?.content?.toLongOrNull() ?: -1L
+            val pkg = runCatching {
+                json.decodeFromString(PackageDetail.serializer(), el.jsonObject.toString())
+            }.getOrNull() ?: continue
+            for (sec in pkg.buildClinicalSections()) {
+                val text = (if (arabic) sec.contentAr else sec.contentEn) ?: continue
+                val n = leafletSourceLines(text).count { leafletMarker(it) != null }
+                if (n > (best?.third ?: 0)) best = Triple(pkg, sec, n)
             }
         }
-        assertTrue("no numbered indications row in the sample", bestRow > 0 && bestN > 0)
-        val full = get("packages?select=*&row_no=eq.$bestRow&limit=1")
-        val rowObj = json.parseToJsonElement(full).jsonArray.first().jsonObject
-        val pkg = json.decodeFromString(PackageDetail.serializer(), rowObj.toString())
-        val section = Section("indications", "دواعي الاستعمال", "Indications", pkg.indicationsAr, pkg.indicationsEn)
-        return Triple(pkg, section, bestN)
+        assertTrue("no numbered leaflet section in the sample", best != null && best!!.third >= 3)
+        return best!!
     }
 
     private fun shot(name: String, arabic: Boolean) {
         val (pkg, section, n) = worst(arabic)
-        println("REAL-LEAFLET row_no=${pkg.rowNo} name=${pkg.tradeNameEn} section=${section.key} items=$n")
+        println("REAL-LEAFLET row_no=${pkg.rowNo} name=${pkg.tradeNameEn} section=${section.key} numbered=$n")
         DetailPreviewOverride = pkg
         AppThemeState.mode = ThemeMode.LIGHT
         rule.setContent {
@@ -94,7 +94,7 @@ class RealLeafletShotTest {
                 DetailScreen(category = "drugs", rowNo = pkg.rowNo, arabic = arabic)
             }
         }
-        rule.onNodeWithText(if (arabic) section.arLabel else section.enLabel).performClick()
+        rule.onNodeWithText(if (arabic) section.labelAr else section.labelEn).performClick()
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("real-$name.png")
     }
