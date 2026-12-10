@@ -232,62 +232,23 @@ class DrugDetailsRedesignShotTest {
 
     @Test fun englishPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(false)
 
-    @Test fun storedCompanyUrlIsTheLogoDrawn() =
-        shotMakerLogo("hosted-url-ar-light", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
-
-    @Test fun storedCompanyUrlInDarkTheme() =
-        shotMakerLogo("hosted-url-en-dark", ar = false, dark = true, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
-
     /**
-     * The watermark box comes from the mark's own aspect: a wide lockup gets up to 132dp of width with
-     * proportional height, a square mark keeps the 96dp box. No manual flag, no second fixed size.
+     * The mark the card draws now: the bundled Kahira square, as it was before this branch. He asked
+     * for exactly that back ("خلي لوجو شركة القاهرة يظهر زى ماكان كده"), so these two frames are the
+     * light and dark cases of the bundled mark.
      */
-    private fun logoBoxShape(square: Boolean): Pair<Float, Float> {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val mark = if (square) {
-            ctx.assets.open("company_logos/kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
-        } else {
-            javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
-        }
-        CompanyLogoStore.lookupOverride = emptyMap()
-        CompanyLogoStore.urlBitmapOverride = { mark }
-        val pkg = tenotens.copy(manufacturerLogoUrl = "https://logos.test/kahira.png")
-        DetailPreviewOverride = pkg
-        AppThemeState.style = ThemeStyle.STANDARD
-        AppThemeState.mode = AppThemeMode.LIGHT
-        rule.setContent {
-            YpharmaTheme {
-                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
-                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = false)
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
-        val b = rule.onNodeWithTag("detail-maker-logo").fetchSemanticsNode().boundsInRoot
-        return b.width to b.height
-    }
+    @Test fun bundledMarkLight() =
+        shotMakerLogo("bundled-ar-light", ar = true, dark = false, hostedUrl = null, lookup = emptyMap())
 
-    @Test fun wideLockupGetsTheWideBox() {
-        val (w, h) = logoBoxShape(square = false)
-        assertTrue("wide lockup must be wider than tall: ${w}x$h", w > h * 2f)
-        assertTrue("wide box must stay within 132dp: $w", w <= 132f + 1f)
-    }
+    @Test fun bundledMarkDark() =
+        shotMakerLogo("bundled-ar-dark", ar = true, dark = true, hostedUrl = null, lookup = emptyMap())
 
-    @Test fun squareMarkKeepsTheSquareBox() {
+    /** A square mark keeps the 96dp box; the box comes from the mark's own aspect, not a fixed size. */
+    @Test fun bundledSquareKeepsTheSquareBox() {
         val (w, h) = logoBoxShape(square = true)
         assertTrue("square mark keeps the 96dp box: ${w}x$h", kotlin.math.abs(w - h) < 1f)
         assertTrue("square box is 96dp: $w", kotlin.math.abs(w - 96f) < 1f)
     }
-
-    @Test fun longNameWithAWideLockup() =
-        shotMakerLogo("long-name-wide-logo-ar-light", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap(), longName = true)
-
-    @Test fun longArabicNameReachesTheHostedLogo() =
-        shotMakerLogo(
-            "name-lookup-ar-light", ar = true, dark = false, hostedUrl = null,
-            lookup = mapOf("kahira" to "https://logos.test/kahira.png"),
-        )
 
     @Test fun tenotensLightArabic() = verifyHeaderAndMaker(true, false)
     @Test fun tenotensDarkArabic() = verifyHeaderAndMaker(true, true)

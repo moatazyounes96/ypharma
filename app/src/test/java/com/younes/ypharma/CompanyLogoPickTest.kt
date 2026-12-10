@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.younes.ypharma.data.CompanyLogoStore
-import com.younes.ypharma.ui.screens2.logoLuminance
 import com.younes.ypharma.ui.screens2.resolveMakerLogo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -57,22 +56,6 @@ class CompanyLogoPickTest {
 
     @Test fun keysShorterThanFourCharactersNeverPrefixMatch() {
         assertNull(CompanyLogoStore.pickLogoKey(table, "abc pharma"))
-    }
-
-    @Test fun luminanceReadsTheMarkNotTheBackground() {
-        val white = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFFFFFFFF.toInt()) }
-        val black = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF000000.toInt()) }
-        val clear = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
-        assertEquals(1f, logoLuminance(white.asImageBitmap()), 0.02f)
-        assertEquals(0f, logoLuminance(black.asImageBitmap()), 0.02f)
-        assertEquals(0.5f, logoLuminance(clear.asImageBitmap()), 0.01f)
-    }
-
-    @Test fun luminanceIgnoresTransparentPixels() {
-        val bmp = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
-        // a white square in a transparent field: only the visible pixels count
-        for (y in 2 until 6) for (x in 2 until 6) bmp.setPixel(x, y, 0xFFFFFFFF.toInt())
-        assertEquals(1f, logoLuminance(bmp.asImageBitmap()), 0.02f)
     }
 
     @Test fun blankNameFindsNothing() {

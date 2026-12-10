@@ -604,32 +604,6 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
 // 4) Manufacturer + registration in one card
 // ---------------------------------------------------------------------------------------------
 
-/**
- * Mean luminance (0..1) of the mark's visible pixels, sampled on a coarse grid. It decides how much of
- * the watermark has to show so it reads on the card behind it; the mark itself is never recoloured.
- */
-internal fun logoLuminance(logo: ImageBitmap): Float {
-    val map = logo.toPixelMap()
-    val stepX = maxOf(1, logo.width / 64)
-    val stepY = maxOf(1, logo.height / 64)
-    var sum = 0.0
-    var n = 0
-    var y = 0
-    while (y < logo.height) {
-        var x = 0
-        while (x < logo.width) {
-            val c = map[x, y]
-            if (c.alpha > 0.16f) {
-                sum += 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-                n++
-            }
-            x += stepX
-        }
-        y += stepY
-    }
-    return if (n == 0) 0.5f else (sum / n).toFloat()
-}
-
 @Composable
 internal fun DdMakerCard(
     makerLabel: String,
@@ -689,47 +663,16 @@ internal fun DdMakerCard(
                 val fitsByWidth = aspect > boxW.value / boxH.value
                 val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
                 val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
-                // The watermark is drawn at the opacity that gives it the same subtle contrast on any
-                // card: a light lockup on a white card needs more of itself than a navy mark does, and
-                // a mark that already contrasts keeps the shipped 7%.
-                val markLuma = remember(logo) { logoLuminance(logo) }
-                val cardLuma = if (tokens.isDark) 0.06f else 0.97f
-                val gap = kotlin.math.abs(markLuma - cardLuma)
-                val markAlpha = (0.085f / gap.coerceAtLeast(0.02f)).coerceIn(0.07f, 0.30f)
+                // Dark theme only: the mark itself is drawn in the theme's light text colour so it
+                // reads on the dark card. No halo and no tile behind it, and the light theme keeps the
+                // shipped 7% watermark unchanged.
+                val markAlpha = if (tokens.isDark) 0.12f else 0.07f
                 Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
-                    // Dark theme only: the soft round halo he asked for, drawn as an ellipse inside the
-                    // mark's own box so it fades to nothing at the box edge instead of showing a cut, and
-                    // it never reaches toward the maker name.
-                    if (tokens.isDark) {
-                        Box(
-                            Modifier.size(width = fitW, height = fitH).drawBehind {
-                                val r = size.minDimension / 2f
-                                scale(
-                                    scaleX = size.width / size.minDimension,
-                                    scaleY = size.height / size.minDimension,
-                                    pivot = center,
-                                ) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.20f),
-                                                Color.White.copy(alpha = 0.08f),
-                                                Color.Transparent,
-                                            ),
-                                            center = center,
-                                            radius = r,
-                                        ),
-                                        radius = r,
-                                        center = center,
-                                    )
-                                }
-                            },
-                        )
-                    }
                     Image(
                         bitmap = logo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
+                        colorFilter = if (tokens.isDark) ColorFilter.tint(tokens.textPrimary, BlendMode.SrcIn) else null,
                         modifier = Modifier.size(width = fitW, height = fitH)
                             .graphicsLayer { rotationZ = -12f; alpha = markAlpha },
                     )

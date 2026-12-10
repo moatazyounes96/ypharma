@@ -746,9 +746,12 @@ fun DetailScreen(
                         val makerLogo by produceState<android.graphics.Bitmap?>(null, p.manufacturerLogoUrl, logoNames, f.manuLogoAllowed) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 resolveMakerLogo(
-                                    hostedUrl = p.manufacturerLogoUrl,
+                                    // Bundled mark only, as the card drew it before this branch: he
+                                    // asked for the Kahira mark back exactly as it was, so the hosted
+                                    // logo_url precedence stays parked until he says otherwise.
+                                    hostedUrl = null,
                                     names = logoNames,
-                                    allowNameLookup = f.manuLogoAllowed,
+                                    allowNameLookup = false,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
                                     bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
