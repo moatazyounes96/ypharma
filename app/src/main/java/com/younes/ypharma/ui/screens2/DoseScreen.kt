@@ -441,7 +441,6 @@ fun DoseScreen(
                                 size = 11f,
                                 weight = FontWeight.Medium,
                                 color = tokens.textSecondary,
-                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -484,7 +483,7 @@ fun DoseScreen(
                         Column(Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (arabic) "وزن الجسم" else "Body weight",
+                                    if (arabic) "الوزن (كجم)" else "Weight (kg)",
                                     style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                                 )
                                 Spacer(Modifier.weight(1f))
