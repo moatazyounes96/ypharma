@@ -429,7 +429,7 @@ internal fun DdHeroCard(
             if (model.route != null || model.form != null) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     model.route?.let { route ->
-                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route))
+                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route), tilt = -35f)
                     }
                     model.form?.let { form ->
                         DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f)
@@ -454,7 +454,7 @@ internal fun DdHeroCard(
                                 Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
                             )
                         } else {
-                            YpIcon(YpIcons.PriceTag, null, Color.White, size = 17.dp)
+                            YpIcon(DdStoreIcon, null, Color.White, size = 16.dp)
                         }
                         Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
                     }
@@ -711,17 +711,12 @@ internal fun DdSectionTitle(text: String, tokens: DdTokens) {
     )
 }
 
-/**
- * Lucide's flask-conical, drawn in the app's own 24-grid outline style: the leaflet's composition
- * mark. A flask rather than a cross, which the spec forbids anywhere on this screen.
- */
-internal val DdFlaskIcon: ImageVector = ImageVector.Builder(
-    name = "dd-flask", defaultWidth = 24.dp, defaultHeight = 24.dp,
+/** Outline glyph in the app's own icon style: 24 grid, one 1.8 stroke, round caps and joins. */
+private fun ddGlyph(name: String, pathData: String): ImageVector = ImageVector.Builder(
+    name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
     viewportWidth = 24f, viewportHeight = 24f,
 ).addPath(
-    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
-        "M10,2 v7.5 a2,2 0 0 1 -0.21,0.9 L4.72,20.55 a1,1 0 0 0 0.9,1.45 h12.76 a1,1 0 0 0 0.9,-1.45 L14.21,10.4 A2,2 0 0 1 14,9.5 V2 M8.5,2 h7 M7,16 h10",
-    ).toNodes(),
+    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(pathData).toNodes(),
     fill = null,
     stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
     strokeLineWidth = 1.8f,
@@ -729,20 +724,44 @@ internal val DdFlaskIcon: ImageVector = ImageVector.Builder(
     strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
 ).build()
 
-/** Lucide's bell-ring: the mockup's Remind mark. A ringing bell, not a clock and not a plain bell. */
-internal val DdBellRingIcon: ImageVector = ImageVector.Builder(
-    name = "dd-bell-ring", defaultWidth = 24.dp, defaultHeight = 24.dp,
-    viewportWidth = 24f, viewportHeight = 24f,
-).addPath(
-    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
-        "M10.3,21 a2,2 0 0 0 3.4,0 M22,8 c0,-2.3 -0.8,-4.3 -2,-6 M3.3,15.3 A1,1 0 0 0 4,17 h16 a1,1 0 0 0 0.74,-1.67 C19.4,14 18,12.5 18,8 A6,6 0 0 0 6,8 c0,4.5 -1.4,6 -2.7,7.3 M4,2 C2.8,3.7 2,5.7 2,8",
-    ).toNodes(),
-    fill = null,
-    stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
-    strokeLineWidth = 1.8f,
-    strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
-    strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
-).build()
+/** Lucide's flask-conical: the leaflet's composition mark. A flask, never a cross. */
+internal val DdFlaskIcon: ImageVector = ddGlyph(
+    "dd-flask",
+    "M10,2 v7.5 a2,2 0 0 1 -0.21,0.9 L4.72,20.55 a1,1 0 0 0 0.9,1.45 h12.76 a1,1 0 0 0 0.9,-1.45 L14.21,10.4 A2,2 0 0 1 14,9.5 V2 M8.5,2 h7 M7,16 h10",
+)
+
+/** Lucide's bell-ring: the mockup's Remind mark, a ringing bell rather than a plain one. */
+internal val DdBellRingIcon: ImageVector = ddGlyph(
+    "dd-bell-ring",
+    "M10.3,21 a2,2 0 0 0 3.4,0 M22,8 c0,-2.3 -0.8,-4.3 -2,-6 M3.3,15.3 A1,1 0 0 0 4,17 h16 a1,1 0 0 0 0.74,-1.67 C19.4,14 18,12.5 18,8 A6,6 0 0 0 6,8 c0,4.5 -1.4,6 -2.7,7.3 M4,2 C2.8,3.7 2,5.7 2,8",
+)
+
+/** Lucide's arrow-left-right: the mockup's Alternatives mark, two arrows rather than a cycle. */
+internal val DdArrowLeftRightIcon: ImageVector = ddGlyph(
+    "dd-arrow-left-right",
+    "M8,3 L4,7 L8,11 M4,7 H20 M16,21 L20,17 L16,13 M20,17 H4",
+)
+
+/** Lucide's package-check: the mockup's Availability mark. */
+internal val DdPackageCheckIcon: ImageVector = ddGlyph(
+    "dd-package-check",
+    "m16,16 2,2 4,-4 M21,10 V8 a2,2 0 0 0 -1,-1.73 l-7,-4 a2,2 0 0 0 -2,0 l-7,4 A2,2 0 0 0 3,8 v8 a2,2 0 0 0 1,1.73 l7,4 a2,2 0 0 0 2,0 l2,-1.14 M7.5,4.27 L16.5,9.42 M3.29,7 L12,12 L20.71,7 M12,22 V12",
+)
+
+/** Lucide's shield-alert: the mockup's Interactions mark. */
+internal val DdShieldAlertIcon: ImageVector = ddGlyph(
+    "dd-shield-alert",
+    "M20,13 c0,5 -3.5,7.5 -7.66,8.95 a1,1 0 0 1 -0.67,-0.01 C7.5,20.5 4,18 4,13 V6 a1,1 0 0 1 1,-1 c2,0 4.5,-1.2 6.24,-2.72 a1.17,1.17 0 0 1 1.52,0 C14.51,3.81 17,5 19,5 a1,1 0 0 1 1,1 Z M12,8 v4 M12,16 h0.01",
+)
+
+/**
+ * The mockup's mark on the primary price button: one awning over one plain front, every stroke
+ * joined to the rest, so it cannot leave a speck on the label the way the old storefront did.
+ */
+internal val DdStoreIcon: ImageVector = ddGlyph(
+    "dd-store",
+    "M3,9 L5,4 H19 L21,9 Z M5,9 V20 a1.8,1.8 0 0 0 1.8,1.8 H17.2 A1.8,1.8 0 0 0 19,20 V9 M9.6,21.8 v-5 a1,1 0 0 1 1,-1 h2.8 a1,1 0 0 1 1,1 v5",
+)
 
 /**
  * A bullet: a 6dp dot in its own box and the text in a weighted child, so a wrapped line stays

@@ -262,7 +262,7 @@ internal fun priceDisplay(num: String?): String? =
  * to a single row carrying the full ingredient text and the full strength text, so nothing is
  * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
  */
-internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, String?>> {
+internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean = true): List<Pair<String, String?>> {
     val enNames = splitIngredients(p.activeIngredientEn)
     val arNames = splitIngredients(p.activeIngredientAr)
     val names = (if (ar) arNames.ifEmpty { enNames } else enNames.ifEmpty { arNames })
@@ -275,7 +275,7 @@ internal fun ingredientRows(p: PackageDetail, ar: Boolean): List<Pair<String, St
     if (enNames.size >= 2 && doses.size == enNames.size + 1 && volRe.matches(doses[0].trim())) {
         perVol = doses[0].trim(); doses = doses.drop(1)
     }
-    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar) localizeDose(x) else x } }
+    val loc = { d: String -> (if (perVol != null) "$d / $perVol" else d).let { x -> if (ar && arabicDigits) localizeDose(x) else x } }
     return when {
         // One ingredient: the whole strength belongs to it.
         names.size == 1 -> listOf(names[0] to doses.takeIf { it.isNotEmpty() }?.joinToString(" + ") { loc(it) })
@@ -564,7 +564,9 @@ fun DetailScreen(
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-                        val ddRows = ingredientRows(p, ar)
+                        // Latin digits on purpose: the mockup prints strengths as "1000 mg", and an
+                        // Arabic-Indic 1000 (a stroke plus three dot-shaped zeros) reads as an ellipsis.
+                        val ddRows = ingredientRows(p, ar, arabicDigits = false)
                         val ddConc = strengthParts(p)
                         DdHeroCard(
                             model = DdHeroModel(
@@ -681,13 +683,13 @@ fun DetailScreen(
                                 }
                             } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
                             accent = dd.accentAlternatives,
-                            icon = YpIcons.SwapArrows,
+                            icon = DdArrowLeftRightIcon,
                         ) { sheet = 1 })
                         add(DdTool(
                             title = if (ar) "التوفر" else "Availability",
                             sub = if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
                             accent = dd.accentAvailability,
-                            icon = YpIcons.Check,
+                            icon = DdPackageCheckIcon,
                         ) { sheet = 2 })
                         add(DdTool(
                             title = if (ar) "ذكّرني" else "Remind me",
@@ -699,7 +701,7 @@ fun DetailScreen(
                             title = if (ar) "التداخلات" else "Interactions",
                             sub = interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" } ?: (if (ar) "فحص الأمان" else "Safety check"),
                             accent = dd.accentInteractions,
-                            icon = YpIcons.Interactions,
+                            icon = DdShieldAlertIcon,
                         ) { onInteractions(rowNo, p.tradeNameEn) })
                     }
                     Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
@@ -1186,7 +1188,9 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
             }
         }
     }
-    msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+    // The guest card carries the sign-in prompt itself, so the red line would be the same
+    // sentence twice. It stays for failures that happen while signed in.
+    if (signedIn) msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }
 
 /**
@@ -1297,7 +1301,7 @@ private fun LeafletAccordion(
                 }
                 // Composition reads as the mockup does: one bullet per ingredient, name then strength.
                 val bullets = if (sec.key == "composition") {
-                    ingredientRows(p, ar)
+                    ingredientRows(p, ar, arabicDigits = false)
                         .map { (name, strength) -> if (strength.isNullOrBlank()) "$name." else "$name — $strength." }
                         .ifEmpty { body }
                 } else {
