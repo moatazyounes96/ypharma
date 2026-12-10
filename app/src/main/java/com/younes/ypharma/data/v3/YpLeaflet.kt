@@ -194,8 +194,19 @@ object YpLeaflet {
     suspend fun load(productId: String, lang: String, bundle: String?): List<LeafletSection>? {
         if (bundle.isNullOrBlank()) return null
         return withContext(Dispatchers.IO) {
-            primaryWithinBudget(productId, lang)
-                ?: try { fetchBundle(bundle, productId) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val r = primaryWithinBudget(productId, lang)
+            // THROWAWAY PROOF BUILD (qa/leaflet-primary-only): the bundle fallback is compiled out on
+            // purpose, so a leaflet on screen can only have come from the primary host. The log line
+            // names the host that served it, the product and the language, so the frame and the request
+            // can be tied together. Never merged into v3/new-api, never published.
+            android.util.Log.i(
+                "YpLeafletProof",
+                "host=%s product=%s lang=%s served=%s".format(
+                    primaryUrl(productId, lang).substringAfter("://").substringBefore("/"),
+                    productId, lang, r != null
+                )
+            )
+            r
         }
     }
 }
