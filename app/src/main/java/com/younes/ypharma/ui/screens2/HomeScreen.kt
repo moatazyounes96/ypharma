@@ -356,12 +356,26 @@ private fun HomeRecents(
 private val robolectricRuntime: Boolean =
     Build.FINGERPRINT?.equals("robolectric", ignoreCase = true) == true
 
+/**
+ * Test hook: the list the section draws, for the three states the platform can put it in. Null means
+ * read the platform as usual.
+ */
+internal var HomeSlidesOverride: List<CloudCatalogRepository.HomeSlide>? = null
+
 @Composable
 private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        slides = if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
-        else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
+        val injected = HomeSlidesOverride
+        slides = when {
+            injected != null -> injected
+            HomeSlideDebug.variant == "empty" -> emptyList()
+            robolectricRuntime -> emptyList()
+            // The platform is the only source of truth; a failed read keeps the last known good list
+            // instead of being mistaken for the admin hiding the section. See loadHomeSlides.
+            else -> CloudCatalogRepository.loadHomeSlides(context)
+        }
     }
     val list = slides ?: return
     if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
