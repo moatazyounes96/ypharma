@@ -799,9 +799,27 @@ def _tap_chip_label(label, labels, tries=9):
         time.sleep(1.5)
         after = [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels]
         if after == before:
-            # RTL profile: the other direction moves it.
-            adb('shell', 'input', 'swipe', str(x0), str(y), str(x1), str(y), '350')
-            time.sleep(1.5)
+            # RTL profile: the other direction moves it. Once a direction is known to move the rail,
+            # keep using it: alternating every try is how the far end of the rail was never reached
+            # (run 48523885704, chips Biocides and Medical Devices).
+            for _ in range(tries):
+                ns = dump()
+                hit = next((x for x in ns if (x.get('text') or '').strip() == label
+                            and 0 < (x['b'][3] - x['b'][1]) < 200), None)
+                if hit:
+                    adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy']))
+                    time.sleep(3.5)
+                    return True
+                rail = _chip_rail(ns, labels)
+                if rail is None:
+                    return False
+                y, x0, x1 = rail
+                b4 = [c['cx'] for c in ns if (c.get('text') or '').strip() in labels]
+                adb('shell', 'input', 'swipe', str(x0), str(y), str(x1), str(y), '350')
+                time.sleep(1.5)
+                if [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels] == b4:
+                    return False
+            return False
     return False
 
 
@@ -9457,10 +9475,13 @@ def suite_v3backup():
 DEPTS = [('Human Medicines', 'torvast', 'Medicines'),
          ('Cosmetics', 'cream', 'Cosmetics'),
          ('Supplements', 'melatonin', 'Supplements'),
-         ('Herbal', 'a', 'Herbal'),
-         ('Biologicals', 'a', 'Biologicals'),
-         ('Biocides', 'a', 'Biocides'),
-         ('Medical Devices', 'a', 'Devices')]
+         # No query for these four: a single letter matches the nav bar and the chips as readily as a
+         # product, and the department page already lists that department's products, so the first
+         # card below the results floor is a product of the department that was asked for.
+         ('Herbal', '', 'Herbal'),
+         ('Biologicals', '', 'Biologicals'),
+         ('Biocides', '', 'Biocides'),
+         ('Medical Devices', '', 'Devices')]
 
 def suite_v3badges():
     """One capture per department, each reached through its own chip, so the badge on the page belongs
@@ -9485,24 +9506,38 @@ def suite_v3badges():
         # The rail is scrolled at its own height and the movement is proven (main, 2026-12-10).
         return _tap_chip_label(label, CHIP_LABELS)
 
+    last = {'why': None}
+
     def open_dept(chip, q, tag):
+        last['why'] = None
         _ensure_home(); _home_top()
         if not open_search_field():
+            last['why'] = 'the search field did not open for %s' % chip
             return None
         clear_all()
         if not tap_chip(chip):
+            last['why'] = 'the %s chip was never reached in the department rail' % chip
             rec.append('!! chip %r never reached' % chip)
             return None
         if not open_search_field():
+            last['why'] = 'the search field did not reopen after tapping %s' % chip
             return None
-        clear_all(); typ_slow(q); time.sleep(2.5)
-        step(tag + '_suggest')
-        key(4); time.sleep(2)
-        step(tag + '_cards')
-        if not _open_first_result(tag + '_open', header=DETAIL_OPEN, q=q):
+        clear_all()
+        if q:
+            typ_slow(q); time.sleep(2.5)
+            step(tag + '_suggest')
+            key(4); time.sleep(2)
+            step(tag + '_cards')
+        if not _open_first_result(tag + '_open', header=DETAIL_OPEN, q=q or None):
+            seen = [d[2] for d in DEPTS if d[2].upper() in [w.strip().upper() for w in texts(dump())]]
+            last['why'] = ('no product page opened from the %s list; the page still showed %s'
+                           % (chip, seen or 'no department badge at all'))
             return None
         time.sleep(2)
-        return step(tag)
+        ns3 = step(tag)
+        if ns3 is None:
+            last['why'] = 'the product page for %s never came on screen' % chip
+        return ns3
 
     if not _clean_launch():
         log('!! relaunch failed')
@@ -9516,16 +9551,19 @@ def suite_v3badges():
         tag = 'v3g_' + badge.lower().replace(' ', '_')
         ns = open_dept(chip, q, tag)
         if ns is None:
-            _v('v3g_%s_badge' % badge.lower(), False, 'a %s page never opened' % chip)
+            _v('v3g_%s_badge' % badge.lower(), False,
+               last['why'] or ('a %s page never opened' % chip))
             continue
         t = keep(tag, ns)
         shot(tag)
         shots[badge] = tag
         words = [w.strip().upper() for w in t.split('|')]
         seen_badge = [w for w in words if w == badge.upper()]
+        page_badges = [d[2] for d in DEPTS if d[2].upper() in words]
         others = [d[2] for d in DEPTS if d[2] != badge and d[2].upper() in words]
         _v('v3g_%s_badge' % badge.lower(), bool(seen_badge) and not others,
-           'badge=%s other departments on the page=%s' % (bool(seen_badge), others))
+           'expected badge %s; badges on the page=%s; other departments on the page=%s'
+           % (badge, page_badges, others))
         # The header band only: the title is one node near the top, and a whole-page search for a
         # department name would also match a nav label or a suggestion row and read as a defect that is
         # not there. All seven read their department name now (user, 2026-12-09 22:43). Medicines and
