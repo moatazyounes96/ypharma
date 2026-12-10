@@ -619,8 +619,8 @@ fun DoseScreen(
                         Text(
                             if (leafletMissing) (if (arabic) "لا توجد نشرة لهذا المستحضر، فلا يوجد نص نشرة ولا قاعدة جرعة. لا يُحسب أي شيء هنا." else "We have no leaflet for this product, so there is no label text and no dosing rule for it. Nothing is calculated here.")
                             else (if (arabic) "لم تُحسب أي جرعة. جرعة هذا المستحضر كما وردت في نشرته معروضة في صفحة الدواء، وليست بديلًا عن قرار الطبيب." else "Nothing is calculated here. This product's own label dosing is shown on its medicine page, and it is not a substitute for a prescriber's decision."),
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                         )
                     }
 
@@ -651,8 +651,8 @@ fun DoseScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             body,
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                         )
                         if ((conflict || strengthMiss || suspended) && !state.detail.isNullOrBlank()) {
                             Spacer(Modifier.height(6.dp))
@@ -660,8 +660,8 @@ fun DoseScreen(
                                 (if (suspended) (if (arabic) "ملاحظة القاعدة: " else "The rule's note: ")
                                  else if (strengthMiss) (if (arabic) "القاعدة مكتوبة لقوة: " else "Rule written for: ")
                                  else (if (arabic) "سجل الكتالوج: " else "Catalog record: ")) + state.detail,
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                                else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
                             )
                         }
                     }
@@ -674,7 +674,7 @@ fun DoseScreen(
                         )
                         // The lookup's own message comes from the data layer in English; it belongs
                         // in the English UI only, not under an Arabic heading.
-                        if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                        if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                     }
 
                     is DoseLookup.Rules -> {
@@ -697,8 +697,8 @@ fun DoseScreen(
                                 Text(
                                     if (arabic) "قواعد هذه المادة مكتوبة من نص النشرة، لكنها لم تُعتمد بعد (${approval?.approvedCount ?: 0} من ${approval?.ruleCount ?: state.rules.size} قاعدة). لم تُحسب جرعة."
                                     else "The label rules for this ingredient are written but not approved yet (${approval?.approvedCount ?: 0} of ${approval?.ruleCount ?: state.rules.size} rules). No dose was calculated.",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                 )
                             }
                         } else {
@@ -717,8 +717,8 @@ fun DoseScreen(
                                             " · " + (approval.approvedAt?.take(10) ?: "") + " · v" + approval.rulesVersion
                                     else if (arabic) "قواعد هذا الشكل معتمدة (${formRules.count { it.isApproved }} من ${formRules.size} قاعدة). أشكال أخرى من هذه المادة لم تُعتمد بعد."
                                     else "This form's rules are approved (${formRules.count { it.isApproved }} of ${formRules.size}). Other forms of this ingredient are not approved yet.",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (formApproved) YpColor.MintDark else YpColor.Warning)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = if (formApproved) YpColor.MintDark else YpColor.Warning)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = if (formApproved) ddTokens().emerald else ddTokens().accentLookalike)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = if (formApproved) ddTokens().emerald else ddTokens().accentLookalike)
                                 )
                             }
 
@@ -734,8 +734,8 @@ fun DoseScreen(
                                     Text(
                                         if (arabic) "جرعات هذا الدواء تختلف بحسب الداعي، ولا تُحسب جرعة قبل اختياره."
                                         else "This medicine's doses differ by indication, so no dose is calculated until one is chosen.",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                                        else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
                                     )
                                     Spacer(Modifier.height(YpSpace.S8))
                                     state.rules.map { it.indicationKey to it.indication(if (arabic) "ar" else "en") }
@@ -781,8 +781,8 @@ fun DoseScreen(
                                     Text(
                                         if (arabic) "النشرة تذكر مجموعًا يوميًا؛ اختيار عدد الجرعات يقسمه، ويُعرض الرقمان."
                                         else "The label states a daily total; choosing the number of doses divides it, and both numbers are shown.",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                                        else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
                                     )
                                     Spacer(Modifier.height(YpSpace.S8))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -828,8 +828,8 @@ fun DoseScreen(
                                         Text(
                                             if (arabic) "القواعد المتاحة لهذا الداعي لا تغطي هذه الفئة. لم تُحسب جرعة."
                                             else "The rules for this indication do not cover this group. No dose was calculated.",
-                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                         )
                                     }
 
@@ -843,8 +843,8 @@ fun DoseScreen(
                                         Text(
                                             if (arabic) "أدخل وزن الجسم لحساب الجرعة لهذه القواعد."
                                             else "Enter a body weight to calculate the dose for these rules.",
-                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                         )
                                     }
 
@@ -858,16 +858,16 @@ fun DoseScreen(
                                         Text(
                                             if (arabic) "أدخل عمر المريض لحساب الجرعة لهذه القواعد."
                                             else "Enter the patient's age to calculate the dose for these rules.",
-                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                         )
                                     }
 
                                     needsConfirm && !weightConfirmed -> Card {
                                         Text(
                                             if (arabic) "بانتظار تأكيد الوزن" else "Waiting for weight confirmation",
-                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
-                                            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
+                                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = ddTokens().accentLookalike)
+                                            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = ddTokens().accentLookalike)
                                         )
                                     }
 
@@ -1203,8 +1203,8 @@ private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean, tokens: DdTo
         Text(
             if (arabic) "إرشادات النشرة نفسها، وليست حسابًا من عندنا"
             else "The leaflet's own directions, not a calculation of ours",
-            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.MintDark)
-            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = ddTokens().emerald)
+            else YpType.Body.copy(fontWeight = FontWeight.Bold, color = ddTokens().emerald)
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -1223,8 +1223,8 @@ private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean, tokens: DdTo
         }
         Text(
             (if (arabic) "المصدر: " else "Source: ") + block.source,
-            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().emerald)
+            else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().emerald)
         )
     }
 }
