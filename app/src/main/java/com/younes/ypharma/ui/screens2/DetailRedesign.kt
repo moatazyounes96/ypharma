@@ -725,6 +725,7 @@ internal fun DdMakerCard(
                     )
                 }
             }
+        }
         if (registrationNumber != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
             Row(
