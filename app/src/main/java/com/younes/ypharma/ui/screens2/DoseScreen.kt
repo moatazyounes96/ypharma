@@ -1062,11 +1062,11 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         Icon(
             YpIcons.Syringe,
             contentDescription = null,
-            tint = emerald.copy(alpha = 0.20f),
+            tint = emerald.copy(alpha = 0.16f),
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 4.dp, bottom = 2.dp)
-                .size(60.dp),
+                .align(Alignment.TopEnd)
+                .padding(start = 6.dp, top = 2.dp)
+                .size(50.dp),
         )
         Column(Modifier.padding(14.dp)) {
             if (showIndication) {
