@@ -401,24 +401,20 @@ internal fun DdHeroCard(
                                 softWrap = true,
                             )
                             row.second?.let { dose ->
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(tokens.recessed)
-                                        .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    DdLtr {
-                                        // Sizes to its own text: no fixed width, no ellipsis. The chip was
-                                        // clipping the first ingredient to "١٠٠..." in the first render.
-                                        // No maxLines and no fixed width: a long strength wraps inside the
-                                        // chip instead of being cut to "1000..." by the chip's own clip.
-                                        Text(
-                                            dose,
-                                            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
-                                            softWrap = true,
-                                        )
-                                    }
+                                // One Text node carries the chip: background, border and padding sit on
+                                // the text itself, so the chip cannot measure narrower than its content
+                                // and clip the strength (the first ingredient read "1000..." before).
+                                DdLtr {
+                                    Text(
+                                        dose,
+                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                        softWrap = false,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .background(tokens.recessed, RoundedCornerShape(8.dp))
+                                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
                                 }
                             }
                         }
@@ -693,19 +689,44 @@ internal fun DdSectionTitle(text: String, tokens: DdTokens) {
 }
 
 /**
+ * Lucide's flask-conical, drawn in the app's own 24-grid outline style: the leaflet's composition
+ * mark. A flask rather than a cross, which the spec forbids anywhere on this screen.
+ */
+internal val DdFlaskIcon: ImageVector = ImageVector.Builder(
+    name = "dd-flask", defaultWidth = 24.dp, defaultHeight = 24.dp,
+    viewportWidth = 24f, viewportHeight = 24f,
+).addPath(
+    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+        "M10,2 v7.5 a2,2 0 0 1 -0.21,0.9 L4.72,20.55 a1,1 0 0 0 0.9,1.45 h12.76 a1,1 0 0 0 0.9,-1.45 L14.21,10.4 A2,2 0 0 1 14,9.5 V2 M8.5,2 h7 M7,16 h10",
+    ).toNodes(),
+    fill = null,
+    stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    strokeLineWidth = 1.8f,
+    strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+    strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+).build()
+
+/**
  * A bullet: a 6dp dot in its own box and the text in a weighted child, so a wrapped line stays
- * aligned under the first one instead of sliding under the dot.
+ * aligned under the first one instead of sliding under the dot. The dot takes the colour of the
+ * section it belongs to, which is how the mockup tells the leaflet sections apart.
  */
 @Composable
-internal fun DdBulletRow(text: String, tokens: DdTokens, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+internal fun DdBulletRow(
+    text: String,
+    tokens: DdTokens,
+    bold: Boolean = false,
+    dot: Color = tokens.emerald,
+    color: Color = tokens.textPrimary,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(tokens.emerald),
+            Modifier.padding(top = 6.5.dp).size(6.dp).clip(CircleShape).background(dot),
         )
         Spacer(Modifier.width(10.dp))
         Text(
             text,
-            style = ddSt(if (bold) 14f else 13.5f, if (bold) FontWeight.Bold else FontWeight.Normal, tokens.textPrimary, 20f),
+            style = ddSt(if (bold) 13f else 12f, if (bold) FontWeight.Bold else FontWeight.Normal, color, 19f),
             modifier = Modifier.weight(1f),
             softWrap = true,
         )

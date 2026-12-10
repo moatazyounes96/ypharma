@@ -784,11 +784,11 @@ fun DetailScreen(
                     val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "eda_registration" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
                         Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
-                            DdSectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", dd)
+                            DdSectionTitle(if (ar) "النشرة الدوائية" else "Drug Leaflet", dd)
                             DdCard(dd, padding = 0.dp) {
                                 sections.forEachIndexed { idx, sec ->
                                     if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
-                                    LeafletAccordion(sec, ar, p.sectionSources, dd, defaultOpen = idx == 0)
+                                    LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
                                 }
                             }
                         }
@@ -1217,64 +1217,94 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     }
 }
 
+/** The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup). */
+private data class LeafletTone(val icon: ImageVector, val color: Color)
+
+private val LeafletCrimson = Color(0xFFC81E42)
+private val LeafletSky = Color(0xFF0EA5E9)
+private val LeafletAmber = Color(0xFFF59E0B)
+
+/**
+ * Mockup mapping: composition reads as a flask in crimson, storage as a thermometer in sky,
+ * warnings and usage as a warning triangle in amber. Every other leaflet section takes a neutral
+ * mark in the app's accent, so an unknown section still gets a row that looks finished.
+ */
+private fun leafletTone(key: String, dd: DdTokens): LeafletTone = when (key) {
+    "composition", "active_ingredients" -> LeafletTone(DdFlaskIcon, LeafletCrimson)
+    "storage" -> LeafletTone(YpIcons.Thermometer, LeafletSky)
+    "warnings", "contraindications", "dosage", "driving" -> LeafletTone(YpIcons.WarningTriangle, LeafletAmber)
+    else -> LeafletTone(YpIcons.Info, dd.brand)
+}
+
+/** The bold line the mockup opens each known section with. Null for sections the mockup does not have. */
+private fun leafletHead(key: String, ar: Boolean): String? = when (key) {
+    "composition" -> if (ar) "التركيب الدوائي للجرعة المختارة:" else "Active composition for selected strength:"
+    "storage" -> if (ar) "شروط التخزين:" else "Storage conditions:"
+    "warnings", "contraindications", "dosage", "driving" -> if (ar) "إرشادات هامة:" else "Key guidance:"
+    else -> null
+}
+
 @Composable
 private fun LeafletAccordion(
     sec: DetailSectionItem,
     ar: Boolean,
-    sources: Map<String, Pair<String, String>> = emptyMap(),
+    p: PackageDetail,
     dd: DdTokens,
     defaultOpen: Boolean = false,
 ) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
     var open by rememberSaveable(sec.key) { mutableStateOf(defaultOpen) }
-    val src = sources["${sec.key}_${if (ar) "ar" else "en"}"] ?: sources["${sec.key}_${if (ar) "en" else "ar"}"]
+    // Mockup: every leaflet row carries its own coloured icon, and no two sections share a colour.
+    val tone = leafletTone(sec.key, dd)
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (ar) sec.labelAr else sec.labelEn, style = ddSt(13.5f, FontWeight.Bold, dd.textPrimary), softWrap = true)
-                if (src != null) {
-                    val kind = if (src.first == "substance") (if (ar) "عن المادة الفعالة" else "Active substance info")
-                               else (if (ar) "معلومات المنتج" else "Product info")
-                    Text(
-                        if (src.second.isBlank()) kind else kind + " · " + src.second,
-                        style = ddSt(10.5f, FontWeight.SemiBold, dd.textSecondary),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+            YpIcon(tone.icon, null, tone.color, size = 16.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                if (ar) sec.labelAr else sec.labelEn,
+                style = ddSt(14f, FontWeight.Bold, dd.textPrimary),
+                modifier = Modifier.weight(1f),
+                softWrap = true,
+            )
+            Spacer(Modifier.width(12.dp))
+            YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 16.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 // A row is a line or a bullet, whichever the record actually used: the leaflet text
                 // is line-wrapped and sometimes arrives as one line with its bullets still in it.
                 val lines = content.split('\n').flatMap { it.split('•') }
                     .map { it.trim() }
                     .filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
-                val single = lines.size == 1
-                lines.forEachIndexed { lineIndex, raw ->
-                    val srcNum = leafletNumber(raw)
-                    val clean = cleanLeafletLine(raw)
-                    val prevLine = lines.getOrNull(lineIndex - 1)?.let { cleanLeafletLine(it) }
-                    val heading = !single && looksLikeHeading(clean, prevLine)
-                    when {
-                        heading -> Text(clean, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 20f),
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), softWrap = true)
-                        single -> Text(clean, style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f), softWrap = true)
-                        // A numbered line keeps its number, but the dot and the text are still two
-                        // children, so a wrapped line never slides under the marker.
-                        srcNum != null -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                            Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(dd.emerald))
-                            Spacer(Modifier.width(10.dp))
-                            Text("$srcNum. $clean", style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f),
-                                modifier = Modifier.weight(1f), softWrap = true)
-                        }
-                        else -> DdBulletRow(clean, dd)
-                    }
+                val cleaned = lines.map { cleanLeafletLine(it) }
+                // Mockup: every open section starts with one bold head line. The three known sections
+                // carry the mockup's own label; any other section keeps the record's own heading when
+                // it has one, so the screen never invents a heading for a section it does not know.
+                val fixedHead = leafletHead(sec.key, ar)
+                val recordHead = if (fixedHead == null && cleaned.size > 1 && looksLikeHeading(cleaned.first(), null)) cleaned.first() else null
+                val body = if (recordHead != null) cleaned.drop(1) else cleaned
+                fixedHead?.let { head ->
+                    Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                    Spacer(Modifier.height(8.dp))
+                }
+                recordHead?.let { head ->
+                    Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                    Spacer(Modifier.height(8.dp))
+                }
+                // Composition reads as the mockup does: one bullet per ingredient, name then strength.
+                val bullets = if (sec.key == "composition") {
+                    ingredientRows(p, ar)
+                        .map { (name, strength) -> if (strength.isNullOrBlank()) "$name." else "$name — $strength." }
+                        .ifEmpty { body }
+                } else {
+                    body.mapIndexed { i, line -> leafletNumber(lines[i])?.let { "$it. $line" } ?: line }
+                }
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    bullets.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
                 }
             }
         }
