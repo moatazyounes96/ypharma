@@ -595,7 +595,7 @@ fun DetailScreen(
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
-                                priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
+                                priceNumber = ArNum.digits(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
                                 priceCurrency = if (ar) "ج.م" else "EGP",
                                 currencyLeads = ar,
                                 concentrations = ddConc,
@@ -664,11 +664,11 @@ fun DetailScreen(
                     val availOkN = p.availOk ?: 0
                     val availCheckedN = p.availChecked ?: 0
                     val availLabel = when (availState) {
-                        1 -> if (ar) "متوفر في $availOkN صيدلية" else "In stock at $availOkN pharmacies"
+                        1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
                         2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at the pharmacies checked"
                         else -> if (ar) "لم يُفحص بعد" else "Not checked yet"
                     }
-                    val priceShown = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }
+                    val priceShown = ArNum.digits(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // Something price-shaped is still on its way (the shop rows, the cosmetics worker, a live read):
                     // the button says so instead of looking ready. A product with no package row cannot have a
@@ -1489,7 +1489,7 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
     }
 }
 
-private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
+private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else ArNum.digits(if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v), ar) + (if (ar) " ج.م" else " EGP")
 
 /**
  * Moa, 2026-12-11: بديل is a different active ingredient with the same effect, and this catalog has no

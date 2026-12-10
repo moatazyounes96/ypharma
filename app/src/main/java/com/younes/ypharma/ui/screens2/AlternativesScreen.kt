@@ -236,7 +236,7 @@ fun AlternativesScreen(
             if (peers.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (if (arabic) "نفس المادة الفعالة" else "Same active ingredient") + " (" + peers.size + ")",
+                        (if (arabic) "نفس المادة الفعالة" else "Same active ingredient") + " (" + ArNum.digits("${peers.size}", arabic) + ")",
                         style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),
                     )
@@ -281,7 +281,7 @@ fun AlternativesScreen(
                                         if (pct > 0) {
                                             Spacer(Modifier.width(6.dp))
                                             DdPill(
-                                                text = ArNum.digits("-" + pct + "%", arabic),
+                                                text = if (arabic) ArNum.digits("$pct%", true) else "-$pct%",
                                                 background = tokens.emeraldSurface,
                                                 foreground = tokens.emerald,
                                                 border = tokens.emeraldBorder,

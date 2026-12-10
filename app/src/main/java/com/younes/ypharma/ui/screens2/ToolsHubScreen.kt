@@ -135,7 +135,7 @@ fun ToolsHubScreen(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        if (arabic) "${cards.size} أدوات" else "${cards.size} tools",
+                        if (arabic) ArNum.digits("${cards.size}", true) + " أدوات" else "${cards.size} tools",
                         style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7ECF3))
                         else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7ECF3)),
                         modifier = Modifier
