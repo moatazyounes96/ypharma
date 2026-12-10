@@ -82,13 +82,24 @@ internal val HomeHeaderShape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd
  */
 @Composable
 internal fun HomeWordmark(tokens: DdTokens, ar: Boolean) {
+    // Which of his artwork's three presentations the header draws. "plate" is his artwork exactly as
+    // sent; "noplate" is the same artwork on transparent with the tagline given room to read; "mark"
+    // is the wordmark, red plus and star alone. The variants exist so the choice is made on pixels.
+    val (res, height) = when (HomeWordmarkVariant) {
+        "noplate" -> com.younes.ypharma.R.drawable.ypharma_logo_header_noplate to 72.dp
+        "mark" -> com.younes.ypharma.R.drawable.ypharma_logo_header_mark to 36.dp
+        else -> com.younes.ypharma.R.drawable.ypharma_logo_header to 36.dp
+    }
     androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(com.younes.ypharma.R.drawable.ypharma_logo_header),
+        painter = androidx.compose.ui.res.painterResource(res),
         contentDescription = "ypharma",
-        modifier = Modifier.height(36.dp).testTag("home-wordmark"),
+        modifier = Modifier.height(height).testTag("home-wordmark"),
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
 }
+
+/** Test hook: plate | noplate | mark. Empty means the shipped plate version. */
+internal var HomeWordmarkVariant: String = ""
 
 /** The 36dp header control: bookmark, language. Same size and radius as the details top bar. */
 @Composable
