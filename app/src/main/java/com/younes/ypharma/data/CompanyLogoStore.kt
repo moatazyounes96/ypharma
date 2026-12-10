@@ -20,6 +20,10 @@ import java.util.concurrent.TimeUnit
 object CompanyLogoStore {
     private val client = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     @Volatile private var map: Map<String, String>? = null
+    /** Test seam: replaces the downloaded key table. Null in the app. */
+    @Volatile internal var lookupOverride: Map<String, String>? = null
+    /** Test seam: replaces the image download. Null in the app. */
+    @Volatile internal var urlBitmapOverride: ((String) -> Bitmap?)? = null
     /** logo_url -> "dark" | "light" from company_logo_ink, cached the same way. */
     @Volatile private var inkMap: Map<String, String>? = null
     private val bitmaps = HashMap<String, Bitmap?>()
@@ -33,6 +37,7 @@ object CompanyLogoStore {
 
     @Synchronized
     private fun ensureMap(ctx: Context): Map<String, String> {
+        lookupOverride?.let { return it }
         map?.let { return it }
         val f = File(ctx.filesDir, "company_logo_lookup.json")
         val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < DAY
@@ -90,22 +95,37 @@ object CompanyLogoStore {
         return ensureInkMap(ctx)[url]?.trim()?.lowercase() == "dark"
     }
 
+    /**
+     * The lookup key for a catalogue company name: the exact lower-cased key first, then the longest
+     * known key the name starts with at a word boundary. The catalogue writes long legal names
+     * ("Kahira Pharmaceutical & Chemical Industries, Cairo, Egypt", "القاهرة للأدوية والصناعات
+     * الكيماوية") while the table keys are the short names ("kahira", "القاهرة للأدوية"), so an exact
+     * match alone missed every logo for those companies and the card fell back to the bundled set.
+     * Keys shorter than 4 characters are never prefix-matched: too short to identify a company.
+     */
+    internal fun pickLogoKey(keys: Map<String, String>, name: String?): String? {
+        val n = name?.lowercase()?.trim().orEmpty()
+        if (n.isEmpty()) return null
+        if (keys.containsKey(n)) return n
+        var best: String? = null
+        for (k in keys.keys) {
+            if (k.length < 4 || !n.startsWith(k)) continue
+            if (n.length > k.length && n[k.length].isLetter()) continue
+            if (best == null || k.length > best.length) best = k
+        }
+        return best
+    }
+
+    /** Blocking (network/disk): the hosted logo URL for a manufacturer name. Null when none matches. */
+    fun hostedUrlFor(ctx: Context, name: String?): String? {
+        val m = ensureMap(ctx)
+        return pickLogoKey(m, name)?.let { m[it] }
+    }
+
     /** Blocking (network/disk): call from Dispatchers.IO. Null when the company has no hosted logo. */
     fun forManufacturer(ctx: Context, name: String?): Bitmap? {
-        val key = name?.lowercase()?.trim().orEmpty()
-        if (key.isEmpty()) return null
-        val url = ensureMap(ctx)[key] ?: return null
-        synchronized(bitmaps) { if (bitmaps.containsKey(url)) return bitmaps[url] }
-        val dir = DeviceCache.logoDir() ?: File(ctx.cacheDir, "company_logos").apply { mkdirs() }
-        val file = File(dir, MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + ".png")
-        var bmp: Bitmap? = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
-        if (bmp == null) runCatching {
-            client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (r.isSuccessful) { val b = r.body?.bytes(); if (b != null) { file.writeBytes(b); bmp = BitmapFactory.decodeByteArray(b, 0, b.size); DeviceCache.trimImages() } }
-            }
-        }
-        if (bmp != null) synchronized(bitmaps) { bitmaps[url] = bmp }
-        return bmp
+        val url = hostedUrlFor(ctx, name) ?: return null
+        return forUrl(ctx, url)
     }
 
     /**
@@ -114,6 +134,7 @@ object CompanyLogoStore {
      */
     fun forUrl(ctx: Context, url: String?): Bitmap? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return null
+        urlBitmapOverride?.let { return it(url) }
         synchronized(bitmaps) { if (bitmaps.containsKey(url)) return bitmaps[url] }
         val dir = DeviceCache.imageDir() ?: File(ctx.cacheDir, "product_images").apply { mkdirs() }
         val file = File(dir, MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + ".img")

@@ -107,18 +107,22 @@ object CloudCatalogRepository {
     )
 
     /**
-     * The slider as the admin left it: visible rows only, in the admin's order. An empty result is a
-     * normal state (the admin hid everything) and is not an error, so this never throws.
+     * The slider as the admin left it: visible rows only, in the admin's order.
+     *
+     * Returns null when the read itself failed (network, non-2xx, unreadable body) and a list -
+     * possibly empty - when the platform answered. The two are different facts: an empty list is the
+     * admin hiding everything, and null is the app not knowing. Conflating them is what made a failed
+     * read look like an admin decision.
      */
-    suspend fun fetchHomeSlides(): List<HomeSlide> = withContext(Dispatchers.IO) {
+    suspend fun fetchHomeSlides(): List<HomeSlide>? = withContext(Dispatchers.IO) {
         try {
             val path = "home_slides?select=id,sort_order,title_en,title_ar,body_en,body_ar,image_url,target" +
                 "&is_hidden=eq.false&order=sort_order.asc&limit=20"
             val request = newRequestBuilder(db1, path).get().build()
             httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext emptyList()
+                if (!response.isSuccessful) return@withContext null
                 val body = response.body?.string().orEmpty()
-                if (body.isBlank()) return@withContext emptyList()
+                if (body.isBlank()) return@withContext null
                 val arr = org.json.JSONArray(body)
                 (0 until arr.length()).mapNotNull { i ->
                     val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -137,9 +141,77 @@ object CloudCatalogRepository {
                 }
             }
         } catch (_: Exception) {
-            emptyList()
+            null
         }
     }
+
+    /**
+     * What the home slider shows, and the only rule it follows: the platform is the source of truth.
+     *
+     * - the platform answered: that answer is shown, even an empty one. An admin who hides every slide
+     *   keeps the section hidden, and the app never resurrects a default over that decision.
+     * - the read failed: that is not a decision, so the last known good list is shown instead of
+     *   nothing. With no last known good list (a first launch that never reached the platform) there
+     *   is nothing to show, and the section stays away rather than showing a placeholder.
+     */
+    suspend fun loadHomeSlides(context: android.content.Context): List<HomeSlide> {
+        val cached = readCachedHomeSlides(context)
+        val fresh = fetchHomeSlides()
+        if (fresh != null) writeCachedHomeSlides(context, fresh)
+        return decideHomeSlides(cached, fresh)
+    }
+
+    /** The rule above, as one line, so it can be proved without a network. */
+    internal fun decideHomeSlides(cached: List<HomeSlide>?, fresh: List<HomeSlide>?): List<HomeSlide> =
+        fresh ?: cached ?: emptyList()
+
+    internal fun readCachedHomeSlides(context: android.content.Context): List<HomeSlide>? {
+        val raw = context.getSharedPreferences(SLIDE_PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(SLIDE_CACHE_KEY, null) ?: return null
+        return try {
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("id").orEmpty()
+                if (id.isBlank()) return@mapNotNull null
+                HomeSlide(
+                    id = id,
+                    sortOrder = o.optInt("sort_order", 0),
+                    titleEn = o.optString("title_en").orEmpty(),
+                    titleAr = o.optString("title_ar").orEmpty(),
+                    bodyEn = o.optString("body_en").ifBlank { null },
+                    bodyAr = o.optString("body_ar").ifBlank { null },
+                    imageUrl = o.optString("image_url").ifBlank { null },
+                    target = o.optString("target").ifBlank { null }
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    internal fun writeCachedHomeSlides(context: android.content.Context, slides: List<HomeSlide>) {
+        val arr = org.json.JSONArray()
+        slides.forEach { s ->
+            arr.put(
+                org.json.JSONObject().apply {
+                    put("id", s.id)
+                    put("sort_order", s.sortOrder)
+                    put("title_en", s.titleEn)
+                    put("title_ar", s.titleAr)
+                    put("body_en", s.bodyEn)
+                    put("body_ar", s.bodyAr)
+                    put("image_url", s.imageUrl)
+                    put("target", s.target)
+                }
+            )
+        }
+        context.getSharedPreferences(SLIDE_PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString(SLIDE_CACHE_KEY, arr.toString()).apply()
+    }
+
+    private const val SLIDE_PREFS = "yp_home_slides"
+    private const val SLIDE_CACHE_KEY = "last_good_v1"
 
     /** F13: a category is one of the catalog's seven departments; anything else is invalid or injection. */
     fun isKnownCategory(category: String): Boolean = com.younes.ypharma.CategoryLabels.isDepartmentCode(category)

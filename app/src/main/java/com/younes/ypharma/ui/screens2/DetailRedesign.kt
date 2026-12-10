@@ -28,10 +28,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -241,9 +245,11 @@ internal fun DdArch(tokens: DdTokens) {
 
 internal data class DdHeroModel(
     val name: String,
-    val latinName: String?,
     val priceNumber: String?,
     val priceCurrency: String,
+    /** True on the Arabic screen: the currency is drawn to the left of the number, so the number is
+     *  read first (Moa, 10 Dec 2026: "خلي ج.م بعد الرقم مش قبله"). */
+    val currencyLeads: Boolean = false,
     val concentrations: List<String>,
     val selectedConcentration: Int,
     val classes: List<String>,
@@ -270,88 +276,96 @@ internal fun DdHeroCard(
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
-            // ---- identity row: the name takes the free space, the price badge never shrinks ----
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        YpIcon(YpIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // ---- identity row: the name takes the free space, the price badge never shrinks ----
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            YpIcon(YpIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
+                        }
                         Text(
                             model.name,
-                            style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary, 25f),
+                            style = ddSt(21f, FontWeight.ExtraBold, tokens.textPrimary, 27f),
                             softWrap = true,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f).testTag("detail-primary-name"),
                         )
-                        model.latinName?.let {
-                            Text(
-                                it,
-                                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
-                                softWrap = true,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                }
-                model.priceNumber?.let { num ->
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        DdLtr {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(num, style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f), maxLines = 1)
-                                Text(model.priceCurrency, style = ddSt(12f, FontWeight.Bold, tokens.priceText), maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- concentrations ----
-            if (model.concentrations.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    model.concentrations.forEachIndexed { index, label ->
-                        val active = index == model.selectedConcentration
+                    model.priceNumber?.let { num ->
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) tokens.emerald else tokens.recessed)
-                                .border(
-                                    1.dp,
-                                    if (active) tokens.emerald else tokens.recessedBorder,
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .clickable { onSelectConcentration(index) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(tokens.recessed)
+                                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
                             DdLtr {
-                                Text(
-                                    label,
-                                    style = ddSt(
-                                        12f,
-                                        FontWeight.ExtraBold,
-                                        if (active) Color.White else tokens.textSecondary,
-                                    ),
-                                    maxLines = 1,
-                                )
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    val numText = @Composable {
+                                        Text(
+                                            num,
+                                            style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f),
+                                            maxLines = 1,
+                                            modifier = Modifier.testTag("detail-price-number"),
+                                        )
+                                    }
+                                    val curText = @Composable {
+                                        Text(
+                                            model.priceCurrency,
+                                            style = ddSt(12f, FontWeight.Bold, tokens.priceText),
+                                            maxLines = 1,
+                                            modifier = Modifier.testTag("detail-price-currency"),
+                                        )
+                                    }
+                                    if (model.currencyLeads) { curText(); numText() } else { numText(); curText() }
+                                }
                             }
                         }
                     }
                 }
+
+                // ---- concentrations ----
+                if (model.concentrations.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.padding(start = 52.dp).testTag("detail-strength-row"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        model.concentrations.forEachIndexed { index, label ->
+                            val active = index == model.selectedConcentration
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) tokens.emerald else tokens.recessed)
+                                    .border(
+                                        1.dp,
+                                        if (active) tokens.emerald else tokens.recessedBorder,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { onSelectConcentration(index) }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                DdLtr {
+                                    Text(
+                                        label,
+                                        style = ddSt(
+                                            12f,
+                                            FontWeight.ExtraBold,
+                                            if (active) Color.White else tokens.textSecondary,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
             }
 
             // ---- therapeutic class tags, no "المجموعة العلاجية:" prefix ----
@@ -602,7 +616,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
 @Composable
 internal fun DdMakerCard(
     makerLabel: String,
-    makerName: String,
+    makerName: String?,
     originLabel: String?,
     logo: ImageBitmap?,
     registrationLabel: String,
@@ -614,53 +628,63 @@ internal fun DdMakerCard(
 ) {
     val clipboard = LocalClipboardManager.current
     DdCard(tokens, padding = 0.dp) {
-        // ---- manufacturer row ----
-        Box(Modifier.fillMaxWidth().clipToBounds()) {
-            if (logo != null) {
-                Image(
-                    bitmap = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .size(96.dp)
-                        .graphicsLayer { rotationZ = -12f; alpha = 0.07f },
-                )
-            } else {
-                YpIcon(
-                    YpIcons.Company, null, tokens.textSecondary.copy(alpha = 0.07f), size = 96.dp,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .graphicsLayer { rotationZ = -12f },
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
+        // Keep text and the real watermark in separate lanes in both layout directions.
+        Row(
+            Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
+                if (makerName != null) {
                     Text(
                         makerName,
                         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
                         softWrap = true,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("detail-maker-name"),
                     )
                 }
                 originLabel?.let {
                     Box(
                         Modifier
+                            .padding(top = 3.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(tokens.recessed)
                             .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                            .testTag("detail-maker-origin"),
                     ) {
                         Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary), maxLines = 1)
                     }
+                }
+            }
+            // No fallback graphic when the manufacturer has no logo.
+            if (logo != null) {
+                // Size from the mark's own aspect: square marks keep the 96dp box, wide lockups get up
+                // to 132dp of width with proportional height, so a wordmark reads without crowding a
+                // long maker name.
+                val aspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
+                val wide = aspect > 1.4f
+                val boxW = if (wide) 132.dp else 96.dp
+                val boxH = if (wide) (132f / aspect).dp else 96.dp
+                val fitsByWidth = aspect > boxW.value / boxH.value
+                val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
+                val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
+                // Dark theme only: the mark itself is drawn in the theme's light text colour so it
+                // reads on the dark card. No halo and no tile behind it, and the light theme keeps the
+                // shipped 7% watermark unchanged.
+                val markAlpha = if (tokens.isDark) 0.35f else 0.07f
+                Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
+                    Image(
+                        bitmap = logo,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        colorFilter = if (tokens.isDark) ColorFilter.tint(tokens.textPrimary, BlendMode.SrcIn) else null,
+                        modifier = Modifier.size(width = fitW, height = fitH)
+                            .graphicsLayer { rotationZ = -12f; alpha = markAlpha },
+                    )
                 }
             }
         }

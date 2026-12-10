@@ -2955,6 +2955,46 @@ def suite_navfix():
     log('  SUMMARY navfix', json.dumps(FULL, sort_keys=True))
 
 
+def suite_fixproof():
+    """Duphastone only: use the banner to reach standalone Search without the home input."""
+    def proof():
+        if not _clean_launch():
+            return False
+        tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8)
+        time.sleep(4); dismiss(); _ensure_home()
+        if not tap(r'^(Drug search|البحث الدوائي)$', wait=4):
+            step('fx_banner_missing'); return False
+        fld = next((x for x in dump() if 'EditText' in x['cls']), None)
+        if not fld:
+            step('fx_standalone_nofield'); return False
+        tapxy(fld['cx'], fld['cy'], wait=1)
+        clear_all(); typ_slow('Duphastone'); time.sleep(4)
+        key(4); time.sleep(2)
+        step('fx_duphastone_results')
+        if not _open_first_result('fx_duphastone', DETAIL_OPEN, q='Duphastone'):
+            step('fx_no_detail'); return False
+        if not _opened_product_name(dump(), r'Duphastone'):
+            step('fx_wrong_product'); return False
+        step('fx_duphastone_header')
+        for _ in range(7):
+            if any(re.search(r'Abbott|أبوت|ابوت', x['text'] or '', re.I) for x in dump()):
+                time.sleep(3)
+                step('fx_duphastone_manufacturer'); return True
+            swipe_up(0.36); time.sleep(1)
+        step('fx_manufacturer_unreached'); return False
+    _v('duphastone_manufacturer_reached', proof(), 'navigation evidence only; logo requires pixel inspection')
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
+def _fixproof_main():
+    if SUITE in ('fixproof',) and not _SUITE_DISPATCHED:
+        guard(suite_fixproof, 'fixproof')
+
+import atexit as _atexit_fixproof
+_atexit_fixproof.register(_fixproof_main)
+
+
 def _navfix_main():
     if SUITE in ('navfix',):
         guard(suite_navfix, 'navfix')
@@ -10421,3 +10461,4 @@ def _run_suite_now(name, fn):
 _run_suite_now('dosefix', suite_dosefix)
 _run_suite_now('full159', suite_full159)
 _run_suite_now('intframes', suite_intframes)
+_run_suite_now('fixproof', suite_fixproof)

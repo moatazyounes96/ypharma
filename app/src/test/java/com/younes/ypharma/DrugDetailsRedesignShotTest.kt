@@ -2,12 +2,19 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.CompanyLogoStore
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
@@ -20,6 +27,7 @@ import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
 import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +49,8 @@ class DrugDetailsRedesignShotTest {
     @After fun reset() {
         DetailPreviewOverride = null
         DetailReviewsPreviewOverride = null
+        CompanyLogoStore.lookupOverride = null
+        CompanyLogoStore.urlBitmapOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
     }
@@ -82,6 +92,15 @@ class DrugDetailsRedesignShotTest {
         claimsEn = "• Strong pain relief",
     )
 
+    private val tenotens = PackageDetail(
+        category = "drugs", rowNo = 3712L, productId = "3712",
+        tradeNameEn = "Tenotens", tradeNameAr = "تينوتينس", nameStrengthEn = "100 mg",
+        activeIngredientEn = "Atenolol", activeIngredientAr = "أتينولول", priceEgp = 11.0,
+        dosageFormStd = "Film-coated tablet", dosageFormStdAr = "قرص مغلف",
+        manufacturerEn = "Kahira Pharmaceutical &chemical Industries, Cairo, Egypt",
+        manufacturerAr = "القاهرة للأدوية والصناعات الكيماوية", registrationType = "Local",
+    )
+
     private val reviews = DetailReviewsPreview(
         count = 27,
         average = 4.4,
@@ -109,6 +128,156 @@ class DrugDetailsRedesignShotTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("dd-$name.png")
     }
+
+    private fun verifyHeaderAndMaker(ar: Boolean, dark: Boolean, long: Boolean = false, noArabicMaker: Boolean = false) {
+        val pkg = if (long) tenotens.copy(
+            tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
+            nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
+            activeIngredientEn = null, activeIngredientAr = null,
+        ) else if (noArabicMaker) tenotens.copy(manufacturerAr = null) else tenotens
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = ar)
+                }
+            }
+        }
+        rule.waitForIdle()
+        fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val primary = bounds("detail-primary-name")
+        val strengths = bounds("detail-strength-row")
+        assertTrue(primary.bottom <= strengths.top)
+        rule.onAllNodesWithText(if (ar) pkg.tradeNameEn else pkg.tradeNameAr.orEmpty()).assertCountEquals(0)
+        if (noArabicMaker) rule.onNodeWithTag("detail-maker-name").assertDoesNotExist()
+        else rule.onNodeWithTag("detail-maker-name").assertTextEquals(if (ar) pkg.manufacturerAr.orEmpty() else pkg.manufacturerEn.orEmpty())
+        assertTrue(if (ar) primary.right == strengths.right else primary.left == strengths.left)
+        if (long) assertTrue(strengths.height > 38f)
+        rule.onAllNodesWithText(if (ar) "قرص مغلف" else "Film-coated tablet").assertCountEquals(1)
+        val tag = bounds("detail-maker-origin")
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        val logo = bounds("detail-maker-logo")
+        if (!noArabicMaker) assertTrue(bounds("detail-maker-name").bottom < tag.top)
+        assertTrue(if (ar) logo.right <= tag.left else tag.right <= logo.left)
+        val lang = if (ar) "ar" else "en"
+        val theme = if (dark) "dark" else "light"
+        val sample = if (long) "long" else if (noArabicMaker) "no-ar-maker" else "tenotens"
+        rule.onRoot().captureRoboImage("dd-header-$sample-$lang-$theme.png")
+    }
+
+    /**
+     * Draws the Tenotens card with the hosted logo sources replaced by a fixed image and captures it.
+     * [hosted] is the real hosted Kahira lockup (351x99, the file the collection serves), so the frame
+     * shows what the card will draw on the device: the wide wordmark where the bundled square used to
+     * be. If neither the stored URL nor the tolerant name lookup were consulted, the bundled Kahira
+     * square would appear instead, and the frame would show it.
+     */
+    private fun shotMakerLogo(
+        name: String,
+        ar: Boolean,
+        dark: Boolean,
+        hostedUrl: String?,
+        lookup: Map<String, String>,
+        longName: Boolean = false,
+    ) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val mark = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+        CompanyLogoStore.lookupOverride = lookup
+        CompanyLogoStore.urlBitmapOverride = { mark }
+        val pkg = if (longName) tenotens.copy(
+            tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
+            nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
+            manufacturerLogoUrl = hostedUrl,
+        ) else tenotens.copy(manufacturerLogoUrl = hostedUrl)
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = ar)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        rule.onRoot().captureRoboImage("dd-logo-$name.png")
+    }
+
+    /**
+     * The price badge order he asked for: "ج.م" comes after the number, so on the Arabic screen the
+     * currency sits to the left of the number and the number is what is read first.
+     */
+    private fun priceBadgeOrder(ar: Boolean) {
+        DetailPreviewOverride = tenotens
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = tenotens.rowNo, productId = tenotens.productId, arabic = ar)
+                }
+            }
+        }
+        rule.waitForIdle()
+        val number = rule.onNodeWithTag("detail-price-number").fetchSemanticsNode().boundsInRoot
+        val currency = rule.onNodeWithTag("detail-price-currency").fetchSemanticsNode().boundsInRoot
+        if (ar) assertTrue("currency must sit left of the number", currency.right <= number.left + 0.5f)
+        else assertTrue("currency must sit right of the number", number.right <= currency.left + 0.5f)
+    }
+
+    @Test fun arabicPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(true)
+
+    @Test fun englishPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(false)
+
+    /**
+     * The mark the card draws now: the bundled Kahira square, as it was before this branch. He asked
+     * for exactly that back ("خلي لوجو شركة القاهرة يظهر زى ماكان كده"), so these two frames are the
+     * light and dark cases of the bundled mark.
+     */
+    @Test fun bundledMarkLight() =
+        shotMakerLogo("bundled-ar-light", ar = true, dark = false, hostedUrl = null, lookup = emptyMap())
+
+    @Test fun bundledMarkDark() =
+        shotMakerLogo("bundled-ar-dark", ar = true, dark = true, hostedUrl = null, lookup = emptyMap())
+
+    /** A square mark keeps the 96dp box; the box comes from the mark's own aspect, not a fixed size. */
+    /** The maker mark's box, measured from the laid-out card: no overrides, the bundled mark only. */
+    private fun logoBoxShape(): Pair<Float, Float> {
+        CompanyLogoStore.lookupOverride = emptyMap()
+        CompanyLogoStore.urlBitmapOverride = null
+        val pkg = tenotens.copy(manufacturerLogoUrl = null)
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = false)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        val b = rule.onNodeWithTag("detail-maker-logo").fetchSemanticsNode().boundsInRoot
+        return b.width to b.height
+    }
+
+    @Test fun bundledSquareKeepsTheSquareBox() {
+        val (w, h) = logoBoxShape()
+        assertTrue("square mark keeps the 96dp box: ${w}x$h", kotlin.math.abs(w - h) < 1f)
+        assertTrue("square box is 96dp: $w", kotlin.math.abs(w - 96f) < 1f)
+    }
+
+    @Test fun tenotensLightArabic() = verifyHeaderAndMaker(true, false)
+    @Test fun tenotensDarkArabic() = verifyHeaderAndMaker(true, true)
+    @Test fun tenotensLightEnglish() = verifyHeaderAndMaker(false, false)
+    @Test fun tenotensDarkEnglish() = verifyHeaderAndMaker(false, true)
+    @Test fun arabicMakerAbsentKeepsLogoAndTag() = verifyHeaderAndMaker(true, false, noArabicMaker = true)
+    @Test fun longArabicWraps() = verifyHeaderAndMaker(true, false, true)
+    @Test fun longEnglishWraps() = verifyHeaderAndMaker(false, false, true)
 
     @Test fun lightArabicSignedIn() = shot("light-ar-signedin", ar = true, glass = false, dark = false, signedIn = true)
     @Test fun darkArabicSignedIn() = shot("dark-ar-signedin", ar = true, glass = false, dark = true, signedIn = true)

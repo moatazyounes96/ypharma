@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -417,13 +418,26 @@ private fun HomeRecents(
 private val robolectricRuntime: Boolean =
     Build.FINGERPRINT?.equals("robolectric", ignoreCase = true) == true
 
+/**
+ * Test hook: the list the section draws, for the three states the platform can put it in. Null means
+ * read the platform as usual.
+ */
+internal var HomeSlidesOverride: List<CloudCatalogRepository.HomeSlide>? = null
+
 @Composable
 private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     var slides by remember { mutableStateOf<List<CloudCatalogRepository.HomeSlide>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        slides = HomeSlidesPreviewOverride
-            ?: if (HomeSlideDebug.variant == "empty" || robolectricRuntime) emptyList()
-            else try { CloudCatalogRepository.fetchHomeSlides() } catch (_: Exception) { emptyList() }
+        val injected = HomeSlidesPreviewOverride ?: HomeSlidesOverride
+        slides = when {
+            injected != null -> injected
+            HomeSlideDebug.variant == "empty" -> emptyList()
+            robolectricRuntime -> emptyList()
+            // The platform is the only source of truth; a failed read keeps the last known good list
+            // instead of being mistaken for the admin hiding the section. See loadHomeSlides.
+            else -> CloudCatalogRepository.loadHomeSlides(context)
+        }
     }
     val list = slides ?: return
     if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
@@ -487,6 +501,12 @@ private fun HomeSlideRail(
     }
 }
 
+/**
+ * Test hook: the picture the slide card draws instead of asking Coil for it. Robolectric has no
+ * network, so without this a frame of the slider can only ever show the text-only layout.
+ */
+internal var HomeSlideImageOverride: android.graphics.Bitmap? = null
+
 @Composable
 private fun HomeSlideCard(
     slide: CloudCatalogRepository.HomeSlide,
@@ -505,7 +525,10 @@ private fun HomeSlideCard(
     // the image is loading, or if it fails, the card renders the plain layout rather than white
     // text on nothing.
     val painter = rememberAsyncImagePainter(model = imageUrl)
-    val onImage = imageUrl != null && painter.state is AsyncImagePainter.State.Success
+    // Test hook: Robolectric has no network, so a frame can only show the card's real look if the
+    // picture is handed in. Null in the app, where Coil owns the request.
+    val imageOverride = HomeSlideImageOverride
+    val onImage = imageOverride != null || (imageUrl != null && painter.state is AsyncImagePainter.State.Success)
 
     Box(
         Modifier
@@ -523,7 +546,14 @@ private fun HomeSlideCard(
         // so gating the Image on State.Success meant the request never started and every card stayed
         // a white box (run 48143169860, four cards with the photo area blank). An empty or failed
         // painter draws nothing, and the card keeps its plain layout underneath.
-        if (imageUrl != null) {
+        if (imageOverride != null) {
+            Image(
+                bitmap = imageOverride.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+        } else if (imageUrl != null) {
             Image(
                 painter = painter,
                 contentDescription = null,

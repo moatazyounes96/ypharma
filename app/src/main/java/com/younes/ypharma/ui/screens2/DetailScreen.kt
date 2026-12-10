@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 /** Test hook: when set, the screen shows this record instead of loading from the network. */
 internal var DetailPreviewOverride: PackageDetail? = null
 
+
 /**
  * Test hook: when set, the reviews card renders this data in the signed-in state without a network
  * read, so the signed-in and guest states can both be photographed. Same shape as
@@ -166,6 +167,28 @@ internal fun arabicTradeName(nameStrengthAr: String?): String? {
     val words = last.split(" ").takeWhile { w -> w.none { it.isDigit() } && w != "مجم" && w != "ملجم" && w != "جم" && w != "مسحوق" && w != "أقراص" && w != "قرص" && w != "كبسولات" && w != "شراب" && w != "حقن" && w != "كريم" && w != "محلول" }
     val name = words.take(3).joinToString(" ").trim()
     return name.takeIf { it.length in 2..30 && ar.containsMatchIn(it) }
+}
+
+/**
+ * Which logo the manufacturer card draws, in order: the company's own hosted URL, the hosted name
+ * lookup, then the bundled set. A stored URL always belongs to the company on the card, so it is
+ * drawn even when the name lookup is blocked for an applicant name; the name lookups are skipped
+ * then, because those names are not trusted to identify a logo.
+ */
+internal fun resolveMakerLogo(
+    hostedUrl: String?,
+    names: List<String>,
+    allowNameLookup: Boolean,
+    hosted: (String) -> android.graphics.Bitmap?,
+    byName: (String) -> android.graphics.Bitmap?,
+    bundled: (String) -> android.graphics.Bitmap?,
+): android.graphics.Bitmap? {
+    if (!hostedUrl.isNullOrBlank()) hosted(hostedUrl)?.let { return it }
+    // A bundled mark is the app's own asset, so it is the fallback whether or not the hosted name
+    // lookup is allowed; blocking hosted sources must not take the bundled mark away with them.
+    if (!allowNameLookup) return names.firstNotNullOfOrNull(bundled)
+    names.firstNotNullOfOrNull(byName)?.let { return it }
+    return names.firstNotNullOfOrNull(bundled)
 }
 
 internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
@@ -558,9 +581,9 @@ fun DetailScreen(
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
-                        val ddName = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
-                            ?: p.tradeNameEn.trim().ifBlank { "—" }
-                        val ddLatin = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != ddName } else f.form
+                        val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
+                        val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
+                        val ddName = (if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—"
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
@@ -571,9 +594,9 @@ fun DetailScreen(
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
-                                latinName = ddLatin,
                                 priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
                                 priceCurrency = if (ar) "ج.م" else "EGP",
+                                currencyLeads = ar,
                                 concentrations = ddConc,
                                 selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
                                 classes = classTags,
@@ -712,15 +735,30 @@ fun DetailScreen(
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
                     // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
-                    if (!f.manufacturer.isNullOrBlank() || !f.regNo.isNullOrBlank()) {
+                    val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                    val originLabel = f.origin?.takeIf { it.isNotBlank() }
+                        ?.let { com.younes.ypharma.data.CatalogLocalize.registrationType(it, ar) ?: it }
+                    if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
+                        (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
                         val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                        val makerLogo by produceState<android.graphics.Bitmap?>(
-                            if (f.manuLogoAllowed) com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) else null, f.manufacturer) {
-                            if (!f.manuLogoAllowed) return@produceState
-                            val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer)
+                        // Logo lookup may use either recorded name of the same manufacturer; display stays localized.
+                        val logoNames = listOfNotNull(f.manufacturer,
+                            if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
+                            .distinct()
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, p.manufacturerLogoUrl, logoNames, f.manuLogoAllowed) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                resolveMakerLogo(
+                                    // Bundled mark only, as the card drew it before this branch: he
+                                    // asked for the Kahira mark back exactly as it was, so the hosted
+                                    // logo_url precedence stays parked until he says otherwise.
+                                    hostedUrl = null,
+                                    names = logoNames,
+                                    allowNameLookup = false,
+                                    hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
+                                    byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
+                                    bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
+                                )
                             }
-                            if (remote != null) value = remote
                         }
                         Box(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
                             DdMakerCard(
@@ -730,9 +768,8 @@ fun DetailScreen(
                                     ar -> "المصنع"
                                     else -> "Manufacturer"
                                 },
-                                makerName = f.manufacturer.orEmpty(),
-                                originLabel = f.origin?.takeIf { it.isNotBlank() }
-                                    ?.let { com.younes.ypharma.data.CatalogLocalize.registrationType(it, ar) ?: it },
+                                makerName = visibleMaker,
+                                originLabel = originLabel,
                                 logo = makerLogo?.asImageBitmap(),
                                 registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
                                 registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
