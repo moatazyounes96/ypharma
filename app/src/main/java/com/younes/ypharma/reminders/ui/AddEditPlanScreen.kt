@@ -450,10 +450,17 @@ fun AddEditPlanScreen(
                             lineHeight = 15.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
+                        // The reason is the raw exception text, in English, and it was printed under an
+                        // Arabic warning on an Arabic screen (review H-09). The state is the message:
+                        // the check could not run, and the leaflet stays the reference. The throw itself
+                        // is deliberate (RemindersRepository documents failing loudly over returning an
+                        // empty list), so only its presentation changes.
                         Text(
-                            text = failedCheck.reason,
-                            fontSize = 10.sp,
-                            color = YpColor.TextMuted
+                            text = if (arabic) "تعذّر تشغيل الفحص الآن. النشرة الداخلية للدواء هي المرجع."
+                            else "The check could not run just now. The medicine's leaflet is the reference.",
+                            fontSize = 11.sp,
+                            color = YpColor.TextMuted,
+                            lineHeight = 15.sp
                         )
                     }
                 }
