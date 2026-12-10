@@ -110,6 +110,19 @@ jobs:
           echo "auth status: $code"
           jq -r '{error_code: (.error_code // "none"), msg: (.msg // .error_description // "none"), has_access_token: has("access_token")}' /tmp/auth.json || true
 
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
@@ -392,6 +405,19 @@ jobs:
             echo "YP_API_KEY=${YP_API_KEY}"
             echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
+      # A cold runner asks Maven Central for every artifact, and a 429 there is a red leg that never
+      # ran a test (error_prone_annotations, run 48556196128). This cache is keyed on the gradle files
+      # and shared across jobs and workflows by restore-key, so a job that never warmed still finds the
+      # modules a previous run already fetched (main, 2026-12-10 15:28).
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
       # Robolectric fetches its android-all jar on first run, which needs the network and a minute.
