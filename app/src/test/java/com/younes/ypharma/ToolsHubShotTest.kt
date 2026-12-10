@@ -10,6 +10,7 @@ import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.ToolsHubScreen
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
+import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -30,8 +31,10 @@ class ToolsHubShotTest {
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent {
-            CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
-                ToolsHubScreen(arabic = true)
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    ToolsHubScreen(arabic = true)
+                }
             }
         }
         rule.waitForIdle()
