@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -308,18 +309,7 @@ fun InteractionsScreen(
                 .joinToString("، ") { it.second }
             if (crossPairs.isNotEmpty()) {
                 DdCard(tokens = tokens, radius = 24.dp) {
-                    DdCardTitle(
-                        if (arabic) "تداخل بين الأدوية المضافة" else "Interaction between the medicines in your list",
-                        tokens,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (arabic) "كل سطر يذكر الدوائين المعنيين، والمستحضر الذي جاء بكل جانب منهما."
-                        else "Each row names the two medicines and the product that supplied each side.",
-                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                    )
                     crossPairs.values.forEach { pr ->
-                        Spacer(Modifier.height(10.dp))
                         PairBlock(pr, arabic, pr.a + " (" + sideNames(pr.a) + ") + " + pr.b + " (" + sideNames(pr.b) + ")")
                     }
                 }
@@ -369,12 +359,6 @@ fun InteractionsScreen(
                             }
                             when {
                                 own.isNotEmpty() -> {
-                                    Text(
-                                        if (arabic) "التداخلات المسجلة (${own.size})"
-                                        else "Recorded interactions (${own.size})",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brandInk)
-                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brandInk)
-                                    )
                                     own.forEach { p -> PairBlock(p, arabic) }
                                 }
 
@@ -474,18 +458,23 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             .border(1.dp, tint.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
             .padding(12.dp),
     ) {
-        DdLtr {
-            Text(
-                text = header ?: (p.a + " + " + p.b),
-                style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DdLtr {
+                Text(
+                    text = header ?: (p.a + " + " + p.b),
+                    style = ddSt(12.5f, FontWeight.ExtraBold, tint),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.weight(1f))
+            DdPill(
+                text = severityLabel(p.severity, arabic),
+                background = if (isFilledSeverity(p.severity)) tint else tint.copy(alpha = 0.18f),
+                foreground = if (isFilledSeverity(p.severity)) Color.White else tint,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        DdPill(
-            text = severityLabel(p.severity, arabic),
-            background = tint,
-            foreground = Color.White,
-        )
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
             Text(
@@ -625,11 +614,15 @@ private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
     "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"
-    "major" -> if (arabic) "تداخل شديد" else "Major"
-    "moderate" -> if (arabic) "تداخل متوسط" else "Moderate"
-    "minor" -> if (arabic) "تداخل خفيف" else "Minor"
+    "major" -> if (arabic) "خطورة عالية" else "Major"
+    "moderate" -> if (arabic) "متوسط" else "Moderate"
+    "minor" -> if (arabic) "خفيف" else "Minor"
     else -> severity
 }
+
+/** The mockup fills the pill only for the top severity; the lower ones are a tint of their colour. */
+private fun isFilledSeverity(severity: String): Boolean =
+    severity.lowercase() == "contraindicated" || severity.lowercase() == "major"
 
 @Composable
 private fun severityColor(severity: String): Color {
