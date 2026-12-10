@@ -41,12 +41,19 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
     var results by remember { mutableStateOf<List<CloudCatalogRepository.LasaCand>>(emptyList()) }
     var base by remember { mutableStateOf<CloudCatalogRepository.LasaCand?>(null) }
     var loading by remember { mutableStateOf(false) }
-    LaunchedEffect(query) {
+    var failed by remember { mutableStateOf(false) }
+    var reloadTick by remember { mutableStateOf(0) }
+    LaunchedEffect(query, reloadTick) {
         val qb = baseName(query)
-        if (qb.length < 3) { results = emptyList(); base = null; return@LaunchedEffect }
+        // The early return has to clear the flag: it used to leave the spinner up forever when the
+        // query fell back below three characters while a search was in flight.
+        if (qb.length < 3) { results = emptyList(); base = null; loading = false; failed = false; return@LaunchedEffect }
         loading = true
+        failed = false
         delay(350)
-        val cands = CloudCatalogRepository.lasaCandidates(query.trim().take(2)).distinctBy { it.key }
+        val fetched = CloudCatalogRepository.lasaCandidatesOrNull(query.trim().take(2))
+        if (fetched == null) { results = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
+        val cands = fetched.distinctBy { it.key }
         val me = cands.firstOrNull { baseName(it.name) == qb } ?: cands.firstOrNull { baseName(it.name).startsWith(qb) }
         base = me
         val myBase = me?.let { baseName(it.name) } ?: qb
@@ -89,7 +96,22 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                     androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(28.dp), color = YpColor.Mint, strokeWidth = 2.5.dp)
                 }
             }
-            if (query.trim().length >= 3 && !loading && results.isEmpty()) {
+            if (failed) {
+                Column(Modifier.fillMaxWidth().padding(vertical = YpSpace.S16), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        if (arabic) "تعذّر البحث. تحقّق من الاتصال وحاول مرة أخرى." else "Could not search. Check the connection and try again.",
+                        style = (if (arabic) YpType.Secondary.ar() else YpType.Secondary).copy(color = YpColor.TextMuted),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(YpSpace.S12))
+                    YpMintButton(
+                        text = if (arabic) "إعادة المحاولة" else "Try again",
+                        onClick = { reloadTick++ },
+                        arabic = arabic
+                    )
+                }
+            }
+            if (query.trim().length >= 3 && !loading && !failed && results.isEmpty()) {
                 Text(if (arabic) "لا توجد أسماء مشابهة بمواد فعالة مختلفة" else "No similar names with a different active ingredient", style = YpType.Secondary.copy(color = YpColor.TextMuted), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
             results.forEach { c ->
