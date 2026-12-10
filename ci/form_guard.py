@@ -74,7 +74,9 @@ def host_counts(url, key):
         with urllib.request.urlopen(req, timeout=30) as r:
             rows = json.load(r)
     except urllib.error.HTTPError as e:
-        fail('dose_rule_public answered HTTP %s: %s. Nothing was checked.'
+        fail('dose_rule_public answered HTTP %s: %s. Nothing was checked. A 401 here means the '
+             'key does not belong to this project: the api schema answers YP_API_KEY and rejects '
+             'CLINICAL_ANON_KEY.'
              % (e.code, e.read().decode('utf8', 'replace')[:300]))
     except Exception as e:
         fail('could not reach dose_rule_public: %s. Nothing was checked.' % e)
@@ -89,10 +91,19 @@ def host_counts(url, key):
 
 def main():
     url = os.environ.get('CLINICAL_URL', '').strip()
-    key = os.environ.get('CLINICAL_ANON_KEY', '').strip()
+    # The api schema on the unified project answers YP_API_KEY and rejects CLINICAL_ANON_KEY with
+    # 401 Invalid API key (measured 2026-12-10). Take the key the app itself uses, and say which one
+    # was used, so a 401 can never be mistaken for a data problem.
+    key, which = '', ''
+    for name in ('YP_API_KEY', 'CLINICAL_ANON_KEY'):
+        if os.environ.get(name, '').strip():
+            key, which = os.environ[name].strip(), name
+            break
     if not url or not key:
-        fail('CLINICAL_URL / CLINICAL_ANON_KEY are not set, so nothing was checked. A guard that '
-             'passes when it cannot check is the false green it exists to prevent.')
+        fail('CLINICAL_URL and YP_API_KEY (or CLINICAL_ANON_KEY) are not set, so nothing was '
+             'checked. A guard that passes when it cannot check is the false green it exists to '
+             'prevent.')
+    print('key        : %s' % which)
 
     mapped = app_mapped_values()
     counts = host_counts(url, key)

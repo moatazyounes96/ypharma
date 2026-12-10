@@ -232,5 +232,6 @@ jobs:
       - name: Every form_filter in dose_rule_public is mapped by the app
         env:
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
         run: python3 ci/form_guard.py

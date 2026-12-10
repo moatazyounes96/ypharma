@@ -45,13 +45,16 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           missing=""
           for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
                       SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
                       AUTH_URL AUTH_PUBLISHABLE_KEY \
-                      CLINICAL_URL CLINICAL_ANON_KEY; do
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -68,6 +71,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
 
       - name: Make the Gradle wrapper executable
@@ -339,5 +345,6 @@ jobs:
       - name: Every form_filter in dose_rule_public is mapped by the app
         env:
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
         run: python3 ci/form_guard.py
