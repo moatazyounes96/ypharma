@@ -604,8 +604,6 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
 // 4) Manufacturer + registration in one card
 // ---------------------------------------------------------------------------------------------
 
-@Composable
-
 /**
  * Mean luminance (0..1) of the mark's visible pixels, sampled on a coarse grid. It decides how much of
  * the watermark has to show so it reads on the card behind it; the mark itself is never recoloured.
@@ -632,6 +630,7 @@ internal fun logoLuminance(logo: ImageBitmap): Float {
     return if (n == 0) 0.5f else (sum / n).toFloat()
 }
 
+@Composable
 internal fun DdMakerCard(
     makerLabel: String,
     makerName: String?,
