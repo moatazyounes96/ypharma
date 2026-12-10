@@ -133,3 +133,41 @@ tell the two classes apart. This is the reason the column exists.
 
 For the Neon build: carry source type and document id as two columns from the start, with the
 gate reading the type rather than inferring it from which field happens to be filled.
+
+## An ATC code is never inferred from inside the catalogue (2026-12-10)
+
+**The rule: an `atc_code` may only come from an authoritative registration source. Do not infer one
+from another row in this catalogue, however clean the match looks.**
+
+Tried on 2026-12-10 and reverted the same hour, with 129 rows written and then cleared. Two
+independent pieces of evidence killed it.
+
+1. **The same product resolved to two different codes.** Product "Mirablad" exists on two rows. One
+   resolved to `A10BD20` (combinations of oral blood glucose lowering drugs) and the other to
+   `N05AH04` (diazepines). Both passed the rule that was supposed to make the match safe: a single
+   code among coded products of the same record type, matched on registration number or on an
+   identical ingredient-and-strength signature. Two twins produced two codes for one drug, so the
+   uniqueness the rule tested was uniqueness per row, not uniqueness per product.
+
+2. **41% of the only checkable rows contradicted their own group name.** Of the 129 coded rows, 58
+   already carried a group name that could be compared with the code's WHO name. Three matched
+   exactly, 31 shared a significant word, and **24 shared no word at all** - a row asserting
+   `A10BD20` while its own group field said `Urologicals, urinary antispasmodics`. The other 71 rows
+   had no name to check against, which is not the same as being right.
+
+The reason the rule exists: a wrong ATC code is worse than a missing one. Missing means "we do not
+know". Wrong means the app asserts a pharmacological class the product is not in, and a pharmacist
+reading it has no way to tell.
+
+**Related finding: `registration_no` is not a unique product key.** 6,186 pairs of rows share a
+registration number across record types, 4,994 product-side rows over 4,969 numbers - 6,181 of them
+cosmetic-to-drug. Cosmetics and biocides are numbered in their own series starting from small
+integers (biocide seq 6933 is registration `97`) and the drug series overlaps them numerically, so a
+mascara pairs with dasatinib. Anything that treats `registration_no` as unique - duplicate
+resolution included - will be wrong. Evidence:
+`/downloads/atc-backup/registration_no_shared_across_record_types_20261210.csv`.
+
+What stays true from that attempt: 62,727 of 83,404 rows have no `atc_code`. 5,582 had a
+catalogue-internal candidate, of which 480 survived a same-record-type test and 129 survived the
+`match_status` filter, and all 129 are blank again. The rest of the 62,727 need a real registration
+source, which is a sourcing decision with a cost, not a script.
