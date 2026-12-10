@@ -480,13 +480,14 @@ fun CommunityScreen(
                             )
                         }
                     }
-                    items(tags) { tg ->
+                    items(tags.filter { TopicLabels.containsKey(it) }) { tg ->
                         val on = tagFilter == tg
-                        val tagAr = tg.any { it in '\u0600'..'\u06FF' }
+                        val label = TopicLabels[tg] ?: tg
+                        val tagAr = label.any { it in '\u0600'..'\u06FF' }
                         // The chip is sized from its own tag and the tag is never cut: no fixed width,
                         // no ellipsis, no clipping. The allowance below is generous for both faces at
                         // 11sp bold, and the row scrolls when the tags do not fit.
-                        val chipWidth = (24 + (tg.length + 1) * 8).dp.coerceAtMost(300.dp)
+                        val chipWidth = (24 + (label.length + 1) * 8).dp.coerceAtMost(300.dp)
                         Box(
                             Modifier.width(chipWidth).clip(RoundedCornerShape(20.dp))
                                 .background(if (on) theme.accent else theme.bgSurface)
@@ -495,7 +496,7 @@ fun CommunityScreen(
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                "#" + tg,
+                                "#" + label,
                                 color = if (on) Color.White else theme.textMuted,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 fontFamily = if (tagAr) YpFont.Arabic else YpFont.Quicksand,
@@ -604,6 +605,19 @@ internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Lis
  * from the key. Filled with the names Moataz approves for the 13 keys.
  */
 internal val TopicLabels = mapOf<String, String>(
+    "العناية_بالبشرة" to "العناية بالبشرة",
+    "اسعار_الادوية" to "أسعار الأدوية",
+    "تذكير_الدواء" to "تذكير الدواء",
+    "واقي_الشمس" to "واقي الشمس",
+    "الفيتامينات" to "الفيتامينات",
+    "الضغط" to "الضغط",
+    "السكر" to "السكر",
+    "المضادات_الحيوية" to "المضادات الحيوية",
+    "الحساسية" to "الحساسية",
+    "البدائل" to "البدائل",
+    "الصداع" to "الصداع",
+    "حب_الشباب" to "حب الشباب",
+    "talk" to "منوعات",
 )
 internal val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
