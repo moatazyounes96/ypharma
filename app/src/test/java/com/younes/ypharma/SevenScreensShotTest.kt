@@ -51,13 +51,17 @@ import org.robolectric.annotation.GraphicsMode
  * The seven redesigned screens, one PNG per frame, rendered from the real composables.
  *
  * Arabic light and Arabic dark for every one of the seven, plus glass dark for the dose calculator and
- * the notifications inbox, which is the set Moa asked to see. The themes are the app's own two axes, so
- * the spec's names map like this: LIGHT = STANDARD+LIGHT, DARK = STANDARD+DARK, GLASS_DARK = GLASS+DARK.
+ * the notifications inbox, which is the set that was asked for. The themes are the app's own two axes,
+ * so the spec's names map like this: LIGHT = STANDARD+LIGHT, DARK = STANDARD+DARK,
+ * GLASS_DARK = GLASS+DARK.
  *
  * The data each screen would fetch is supplied through the same preview hooks the details and home
- * frames use, so a frame shows a reviewed dose, a recorded interaction, real alternatives rows, a
- * confusable pair, a filled inbox and two saved medicines instead of the empty state a harness with no
- * network always lands in. Nothing here writes to the app's data.
+ * frames use, so a frame shows a reviewed dose, a recorded interaction, real alternatives rows with
+ * their savings, a confusable pair with its similarity, a filled inbox and two saved medicines instead
+ * of the empty state a harness with no network always lands in. Nothing here writes to the app's data.
+ *
+ * One test per frame on purpose: a Compose rule takes one setContent, so a second theme in the same
+ * test would render the first one again under a new name.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,7 +84,7 @@ class SevenScreensShotTest {
         ingredientAr = "أموكسيسيلين + حمض الكلافولانيك",
     )
 
-    private val rule1 = DoseRule(
+    private val amoxRule = DoseRule(
         id = 350L,
         ingredientKey = "amoxicillin",
         ingredientLabel = "Amoxicillin",
@@ -141,14 +145,14 @@ class SevenScreensShotTest {
     )
 
     @Before
-    fun setUp() {
+    fun installFixtures() {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
             lookup = DoseLookup.Rules(
                 ingredientKey = "amoxicillin",
                 ingredientLabel = "Amoxicillin",
-                rules = listOf(rule1),
+                rules = listOf(amoxRule),
                 approval = null,
                 concentrationMgPerMl = 91.4,
             ),
@@ -163,7 +167,7 @@ class SevenScreensShotTest {
                         inDataset = true,
                         ingredientCount = 1,
                         coveredCount = 1,
-                        ingredients = listOf(InteractionIngredient("Warfarin", "وارفارين", true, "Warfarin")),
+                        ingredients = listOf(InteractionIngredient("Warfarin", "وارفارين", true, "DailyMed")),
                         pairs = listOf(pair),
                         dataset = "DailyMed",
                         license = "CC BY 4.0",
@@ -174,7 +178,7 @@ class SevenScreensShotTest {
                         inDataset = true,
                         ingredientCount = 1,
                         coveredCount = 1,
-                        ingredients = listOf(InteractionIngredient("Aspirin", "أسبرين", true, "Aspirin")),
+                        ingredients = listOf(InteractionIngredient("Aspirin", "أسبرين", true, "DailyMed")),
                         pairs = listOf(pair),
                         dataset = "DailyMed",
                         license = "CC BY 4.0",
@@ -254,22 +258,16 @@ class SevenScreensShotTest {
                 target = "",
             ),
         )
-        Recents.toggleSaved(savedHit(1L, "Augmentin 1 g Film-Coated Tablets", "أوجمنتين ١ جم أقراص مغلفة"))
-        Recents.toggleSaved(savedHit(2L, "Panadol Extra 500 mg Tablets", "بنادول إكسترا ٥٠٠ مجم أقراص"))
+        // Saved items live on a singleton, so reset rather than toggle: setUp runs before every frame.
+        val panadol = savedHit(2L, "Panadol Extra 500 mg Tablets", "بنادول إكسترا ٥٠٠ مجم أقراص")
+        val augmentin = savedHit(1L, "Augmentin 1 g Film-Coated Tablets", "أوجمنتين ١ جم أقراص مغلفة")
+        listOf(augmentin, panadol).forEach { if (Recents.isSaved(it)) Recents.toggleSaved(it) }
+        Recents.toggleSaved(panadol)
+        Recents.toggleSaved(augmentin)
     }
 
-    private fun savedHit(id: Long, en: String, ar: String) = SearchHit(
-        entityType = EntityType.MARKET_ITEM,
-        entityId = id,
-        name = en,
-        subtitle = "drugs",
-        status = "",
-        nameAr = ar,
-        productId = "p$id",
-    )
-
     @After
-    fun tearDown() {
+    fun clearFixtures() {
         DosePreviewOverride = null
         InteractionsFrameOverride = null
         InteractionsFrameSelected = null
@@ -283,13 +281,24 @@ class SevenScreensShotTest {
         AppThemeState.systemDark = false
     }
 
+    private fun savedHit(id: Long, en: String, ar: String) = SearchHit(
+        entityType = EntityType.MARKET_ITEM,
+        entityId = id,
+        name = en,
+        subtitle = "drugs",
+        status = "",
+        nameAr = ar,
+        productId = "p$id",
+    )
+
     private fun setTheme(style: ThemeStyle, dark: Boolean) {
         AppThemeState.style = style
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.systemDark = dark
     }
 
-    private fun frame(name: String, style: ThemeStyle, dark: Boolean, screen: @Composable () -> Unit) {
+    /** Renders one screen in one theme and writes exactly one PNG for it. */
+    private fun shot(name: String, style: ThemeStyle, dark: Boolean, screen: @Composable () -> Unit) {
         setTheme(style, dark)
         rule.setContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
@@ -300,23 +309,50 @@ class SevenScreensShotTest {
         rule.onRoot().captureRoboImage("seven-$name.png")
     }
 
-    private fun allThemes(prefix: String, screen: @Composable () -> Unit, glassDark: Boolean = false) {
-        frame("$prefix-light-ar", ThemeStyle.STANDARD, false, screen)
-        frame("$prefix-dark-ar", ThemeStyle.STANDARD, true, screen)
-        if (glassDark) frame("$prefix-glass-dark-ar", ThemeStyle.GLASS, true, screen)
+    // ---- the dose calculator, three themes ---------------------------------------------------
+    @Test fun doseLightAr() = shot("dose-light-ar", ThemeStyle.STANDARD, false) { DoseScreen(arabic = true) }
+    @Test fun doseDarkAr() = shot("dose-dark-ar", ThemeStyle.STANDARD, true) { DoseScreen(arabic = true) }
+    @Test fun doseGlassDarkAr() = shot("dose-glass-dark-ar", ThemeStyle.GLASS, true) { DoseScreen(arabic = true) }
+
+    // ---- interactions, two themes ------------------------------------------------------------
+    @Test fun interactionsLightAr() =
+        shot("interactions-light-ar", ThemeStyle.STANDARD, false) { InteractionsScreen(arabic = true) }
+    @Test fun interactionsDarkAr() =
+        shot("interactions-dark-ar", ThemeStyle.STANDARD, true) { InteractionsScreen(arabic = true) }
+
+    // ---- alternatives, two themes ------------------------------------------------------------
+    @Test fun alternativesLightAr() =
+        shot("alternatives-light-ar", ThemeStyle.STANDARD, false) { AlternativesScreen(arabic = true) }
+    @Test fun alternativesDarkAr() =
+        shot("alternatives-dark-ar", ThemeStyle.STANDARD, true) { AlternativesScreen(arabic = true) }
+
+    // ---- look-alike / sound-alike, two themes ------------------------------------------------
+    @Test fun lasaLightAr() = shot("lasa-light-ar", ThemeStyle.STANDARD, false) {
+        LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {})
+    }
+    @Test fun lasaDarkAr() = shot("lasa-dark-ar", ThemeStyle.STANDARD, true) {
+        LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {})
     }
 
-    @Test fun dose() = allThemes("dose", { DoseScreen(arabic = true) }, glassDark = true)
+    // ---- notifications, three themes ---------------------------------------------------------
+    @Test fun notificationsLightAr() =
+        shot("notifications-light-ar", ThemeStyle.STANDARD, false) { NotificationsScreen(arabic = true) }
+    @Test fun notificationsDarkAr() =
+        shot("notifications-dark-ar", ThemeStyle.STANDARD, true) { NotificationsScreen(arabic = true) }
+    @Test fun notificationsGlassDarkAr() =
+        shot("notifications-glass-dark-ar", ThemeStyle.GLASS, true) { NotificationsScreen(arabic = true) }
 
-    @Test fun interactions() = allThemes("interactions", { InteractionsScreen(arabic = true) })
+    // ---- updates, two themes -----------------------------------------------------------------
+    @Test fun updatesLightAr() =
+        shot("updates-light-ar", ThemeStyle.STANDARD, false) { UpdatesScreen(arabic = true, onBack = {}) }
+    @Test fun updatesDarkAr() =
+        shot("updates-dark-ar", ThemeStyle.STANDARD, true) { UpdatesScreen(arabic = true, onBack = {}) }
 
-    @Test fun alternatives() = allThemes("alternatives", { AlternativesScreen(arabic = true) })
-
-    @Test fun lookAlike() = allThemes("lasa", { LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {}) })
-
-    @Test fun notifications() = allThemes("notifications", { NotificationsScreen(arabic = true) }, glassDark = true)
-
-    @Test fun updates() = allThemes("updates", { UpdatesScreen(arabic = true) })
-
-    @Test fun saved() = allThemes("saved", { SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {}) })
+    // ---- saved medicines, two themes ---------------------------------------------------------
+    @Test fun savedLightAr() = shot("saved-light-ar", ThemeStyle.STANDARD, false) {
+        SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {})
+    }
+    @Test fun savedDarkAr() = shot("saved-dark-ar", ThemeStyle.STANDARD, true) {
+        SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {})
+    }
 }

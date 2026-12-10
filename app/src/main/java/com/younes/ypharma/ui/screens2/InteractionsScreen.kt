@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.younes.ypharma.ui.screens2
 
 import android.content.Context
