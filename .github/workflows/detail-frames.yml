@@ -129,15 +129,20 @@ jobs:
         run: |
           count() {
             if [ -z "$2" ] || [ -z "$3" ]; then echo "$1: endpoint not configured"; return; fi
-            hdr=$(curl -s -o /dev/null -D - -X HEAD "$2/rest/v1/products?select=id&$4" \
-              -H "apikey: $3" -H "Authorization: Bearer $3" \
-              -H "Prefer: count=exact" -H "Range: 0-0" || true)
-            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F'/' '/^content-range:/ {print $2}' | head -1)
-            echo "$1: ${n:-unknown}"
+            body=$(mktemp)
+            hdr=$(curl -s -D - -o "$body" "$2/rest/v1/$5?select=$6&$4&limit=1" \
+              -H "apikey: $3" -H "Authorization: Bearer $3" -H "Prefer: count=exact" || true)
+            code=$(printf '%s' "$hdr" | tr -d '\r' | awk '/^HTTP/ {c=$2} END {print c}')
+            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F'/' 'tolower($1) ~ /^content-range/ {print $2}' | head -1)
+            echo "$1: http ${code:-none} count ${n:-unknown}"
+            if [ -z "$n" ]; then head -c 300 "$body"; echo; fi
           }
-          count "primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "id=not.is.null"
-          count "primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null"
-          count "primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq."
-          count "secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "id=not.is.null"
-          count "secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null"
-          count "secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq."
+          for t in products search_idx; do
+            echo "== table $t"
+            count "$t primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "id=not.is.null" "$t" "id"
+            count "$t primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null" "$t" "id"
+            count "$t primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq." "$t" "id"
+            count "$t secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "id=not.is.null" "$t" "id"
+            count "$t secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null" "$t" "id"
+            count "$t secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq." "$t" "id"
+          done
