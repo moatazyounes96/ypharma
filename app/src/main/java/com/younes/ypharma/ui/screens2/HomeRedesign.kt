@@ -73,33 +73,21 @@ import com.younes.ypharma.ui.theme.YpFont
 internal val HomeHeaderShape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
 
 /**
- * The brand: his own logo artwork, exactly as he sent it on 25 Nov 2026, on its own navy plate.
- * app/src/main/res/drawable/ypharma_logo_header.xml is generated from
- * design-assets/ypharma-logo-original.svg through the already-shipped conversion, so the wordmark,
- * his tagline, the red plus and the star are his paths, not a drawing of them. No other slogan is
- * shown anywhere; the tagline that used to sit under the wordmark was a string in this file and is
- * gone with it.
+ * The brand: the original logo asset the app itself has always shipped,
+ * app/src/main/res/drawable/ypharma_logo_brand.xml - 44 paths, viewport 1101x263, md5 38350da6,
+ * byte-identical in 0.1.44, 1.0.142 and 1.0.252. It is drawn at 30dp straight onto the header navy,
+ * no plate and no crop, which is exactly what the 0.1.44 header did through YpWordmark. Nothing here
+ * draws the name as text, and no slogan other than the one inside his artwork is shown anywhere.
  */
 @Composable
 internal fun HomeWordmark(tokens: DdTokens, ar: Boolean) {
-    // Which of his artwork's three presentations the header draws. "plate" is his artwork exactly as
-    // sent; "noplate" is the same artwork on transparent with the tagline given room to read; "mark"
-    // is the wordmark, red plus and star alone. The variants exist so the choice is made on pixels.
-    val (res, height) = when (HomeWordmarkVariant) {
-        "noplate" -> com.younes.ypharma.R.drawable.ypharma_logo_header_noplate to 72.dp
-        "mark" -> com.younes.ypharma.R.drawable.ypharma_logo_header_mark to 36.dp
-        else -> com.younes.ypharma.R.drawable.ypharma_logo_header to 36.dp
-    }
     androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(res),
+        painter = androidx.compose.ui.res.painterResource(com.younes.ypharma.R.drawable.ypharma_logo_brand),
         contentDescription = "ypharma",
-        modifier = Modifier.height(height).testTag("home-wordmark"),
+        modifier = Modifier.height(30.dp).testTag("home-wordmark"),
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
     )
 }
-
-/** Test hook: plate | noplate | mark. Empty means the shipped plate version. */
-internal var HomeWordmarkVariant: String = ""
 
 /** The 36dp header control: bookmark, language. Same size and radius as the details top bar. */
 @Composable
