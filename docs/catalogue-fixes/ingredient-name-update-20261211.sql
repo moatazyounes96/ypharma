@@ -1,3 +1,10 @@
+-- DO NOT APPLY WITHOUT CHECKING THE SALT PATH FIRST (main, 2026-12-11 01:44).
+-- The app resolves salt spellings server side: api.product_interactions_for "resolves the product's own
+-- ingredient names (salt spellings included)". This file rewrites active_ingredient_en for 56 rows, and
+-- three of them spell the salt as "HCl". Before it runs, someone with the write key has to read that
+-- function (and any other consumer of active_ingredient_en) and confirm it still resolves a row whose
+-- ingredient now reads "Bromhexine hydrochloride" instead of "bromhexine HCl".
+--
 -- active_ingredient_en cleanup, 2026-12-11.
 -- Display fix only: HCl/HBr spelled out, grade suffixes dropped, first letter capitalised,
 -- word order corrected, one missing space fixed. No substance changes and no salt removed.
