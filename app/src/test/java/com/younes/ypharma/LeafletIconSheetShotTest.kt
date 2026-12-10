@@ -78,7 +78,7 @@ private fun IconSheet(dark: Boolean) {
     val muted = if (dark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     Column(
         Modifier.fillMaxSize().background(canvas).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             if (dark) "أيقونات النشرة الدوائية — الثيم الداكن" else "أيقونات النشرة الدوائية — الثيم الفاتح",
@@ -98,25 +98,25 @@ private fun IconSheet(dark: Boolean) {
                     .clip(RoundedCornerShape(14.dp))
                     .background(panel)
                     .border(1.dp, edge, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    Modifier.size(62.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(color.copy(alpha = 0.13f))
-                        .border(1.dp, color.copy(alpha = 0.38f), RoundedCornerShape(12.dp)),
+                        .border(1.dp, color.copy(alpha = 0.38f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    YpIcon(row.icon, null, color, size = 22.dp)
+                    YpIcon(row.icon, null, color, size = 42.dp)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(row.ar, color = ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(row.lucide, color = muted, fontSize = 9.5.sp, fontWeight = FontWeight.Medium)
+                    Text(row.ar, color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(row.lucide + "   " + hex, color = muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(hex, color = color, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text(hex, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
