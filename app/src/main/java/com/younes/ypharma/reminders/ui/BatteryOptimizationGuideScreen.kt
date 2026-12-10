@@ -41,6 +41,19 @@ fun BatteryOptimizationGuideScreen(
             } else true
         )
     }
+    // The user grants the exemption in the system dialog, which leaves this screen and comes back.
+    // Read once in remember{} it stayed at the old answer, so the screen kept asking for a permission
+    // the user had already given (review H-10). Re-read it on every resume.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                isIgnoringBattery = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
