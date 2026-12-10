@@ -1389,7 +1389,7 @@ internal fun isPlaceholderLine(t: String): Boolean {
  * one-to-three character tag of the same shape). Bracketed abbreviations inside the text, such as
  * (RA) or (OA), are real content: round brackets, never at the start of a line, so they are left be.
  */
-private val LeafletTag = Regex("^\\s*\\[([A-Za-z0-9]{1,3})\\]\\s*[:.]?\\s*")
+private val LeafletTag = Regex("^\\s*\\[([^\\]\\n]{1,20})\\]\\s*[:.]?\\s*")
 
 /** The header text this line carries once its markup tag is removed, or null when the line is not a header. */
 internal fun leafletHeading(raw: String): String? {

@@ -67,4 +67,10 @@ class LeafletItemsTest {
         assertEquals("text after a tag", stripLeafletTags("[B] text after a tag"))
         assertEquals("نص بعد وسم", stripLeafletTags("[2] نص بعد وسم"))
     }
+
+    @Test fun catalogueQualityNotesAreStrippedAndNeverShown() {
+        assertEquals("نص النشرة", stripLeafletTags("[Fragment] نص النشرة"))
+        assertEquals("leaflet text", stripLeafletTags("[جزء ناقص] leaflet text"))
+        assertNull(leafletHeading("[Fragment] نص النشرة"))
+    }
 }
