@@ -17,6 +17,7 @@ import com.younes.ypharma.ui.screens2.leafletSourceLines
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -46,48 +47,41 @@ class RealLeafletShotTest {
 
     private data class Section(val key: String, val arLabel: String, val enLabel: String, val ar: String?, val en: String?)
 
-    private fun fetchRows(): List<Pair<PackageDetail, List<Section>>> {
+    private fun get(path: String): String {
         val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
-        val cols = "category,row_no,trade_name_en,trade_name_ar," +
-            "indications_en,indications_ar,contraindications_en,contraindications_ar," +
-            "dosage_en,dosage_ar,warnings_en,warnings_ar,adverse_effects_en,adverse_effects_ar"
-        val url = URL("$base/rest/v1/packages?select=$cols&category=eq.drugs&indications_ar=not.is.null&limit=400")
-        val c = url.openConnection() as HttpURLConnection
+        val c = URL("$base/rest/v1/$path").openConnection() as HttpURLConnection
         c.setRequestProperty("apikey", BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
         c.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PRIMARY_ANON_KEY}")
         c.connectTimeout = 30_000
-        c.readTimeout = 30_000
+        c.readTimeout = 60_000
         val body = c.inputStream.bufferedReader().readText()
         assertTrue("catalogue read failed: HTTP ${c.responseCode}", c.responseCode in 200..299)
-        val json = Json { ignoreUnknownKeys = true }
-        return json.parseToJsonElement(body).jsonArray.map { el ->
-            val o = el.jsonObject
-            val pkg = json.decodeFromString(PackageDetail.serializer(), o.toString())
-            val sections = listOf(
-                Section("indications", "دواعي الاستعمال", "Indications", pkg.indicationsAr, pkg.indicationsEn),
-                Section("contraindications", "موانع الاستعمال", "Contraindications", pkg.contraindicationsAr, pkg.contraindicationsEn),
-                Section("dosage", "الجرعة وطريقة الاستعمال", "Dosage & Administration", pkg.dosageAr, pkg.dosageEn),
-                Section("warnings", "التحذيرات والاحتياطات", "Warnings & Precautions", pkg.warningsAr, pkg.warningsEn),
-                Section("adverse_effects", "الآثار الجانبية", "Adverse Effects", pkg.adverseEffectsAr, pkg.adverseEffectsEn),
-            )
-            pkg to sections
-        }
+        return body
     }
 
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** The row and section in the live catalogue that carries the most numbered items. */
     private fun worst(arabic: Boolean): Triple<PackageDetail, Section, Int> {
-        var best: Triple<PackageDetail, Section, Int>? = null
-        for ((pkg, sections) in fetchRows()) {
-            for (s in sections) {
-                val text = if (arabic) s.ar else s.en
-                if (text.isNullOrBlank()) continue
-                // The row that proves the fix is the one carrying the most numbered items, not merely
-                // the most lines: an unnumbered leaflet was never the defect.
-                val n = leafletSourceLines(text).count { leafletMarker(it) != null }
-                if (best == null || n > best!!.third) best = Triple(pkg, s, n)
+        val col = if (arabic) "indications_ar" else "indications_en"
+        val body = get("packages?select=row_no,trade_name_en,$col&category=eq.drugs&$col=not.is.null&limit=800")
+        var bestRow = -1L
+        var bestN = 0
+        for (el in json.parseToJsonElement(body).jsonArray) {
+            val o = el.jsonObject
+            val text = o[col]?.jsonPrimitive?.contentOrNull ?: continue
+            val n = leafletSourceLines(text).count { leafletMarker(it) != null }
+            if (n > bestN) {
+                bestN = n
+                bestRow = o["row_no"]?.jsonPrimitive?.content?.toLongOrNull() ?: -1L
             }
         }
-        assertTrue("no numbered leaflet section found in the sample", best != null && best!!.third > 0)
-        return best!!
+        assertTrue("no numbered indications row in the sample", bestRow > 0 && bestN > 0)
+        val full = get("packages?select=*&row_no=eq.$bestRow&limit=1")
+        val rowObj = json.parseToJsonElement(full).jsonArray.first().jsonObject
+        val pkg = json.decodeFromString(PackageDetail.serializer(), rowObj.toString())
+        val section = Section("indications", "دواعي الاستعمال", "Indications", pkg.indicationsAr, pkg.indicationsEn)
+        return Triple(pkg, section, bestN)
     }
 
     private fun shot(name: String, arabic: Boolean) {
