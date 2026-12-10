@@ -666,7 +666,7 @@ internal fun DdMakerCard(
                 // Dark theme only: the mark itself is drawn in the theme's light text colour so it
                 // reads on the dark card. No halo and no tile behind it, and the light theme keeps the
                 // shipped 7% watermark unchanged.
-                val markAlpha = if (tokens.isDark) 0.12f else 0.07f
+                val markAlpha = if (tokens.isDark) 0.35f else 0.07f
                 Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
                     Image(
                         bitmap = logo,
