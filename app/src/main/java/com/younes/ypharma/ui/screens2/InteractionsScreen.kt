@@ -283,6 +283,16 @@ fun InteractionsScreen(
             val crossPairs = linkedMapOf<String, InteractionPair>()
             var anyPairAtAll = false
             if (sel is SelectionLookup.Loaded && selected.size >= 2) {
+                fun keyOf(pr: InteractionPair) =
+                    listOf(pr.a.trim().lowercase(), pr.b.trim().lowercase()).sorted().joinToString("|")
+                // The pairs the selected medicines share with each other arrive in their own array,
+                // not on the product rows: that array is the whole reason a second medicine is added,
+                // so it is read first and drawn before the per-product cards.
+                sel.data.pairs.forEach { sp ->
+                    anyPairAtAll = true
+                    val pr = sp.asPair()
+                    crossPairs.getOrPut(keyOf(pr)) { pr }
+                }
                 val owners = mutableMapOf<String, MutableSet<Long>>()
                 sel.data.products.forEach { p ->
                     p.ingredients.forEach { ing ->
@@ -295,8 +305,7 @@ fun InteractionsScreen(
                         val a = owners[pr.a.trim().lowercase()].orEmpty()
                         val b = owners[pr.b.trim().lowercase()].orEmpty()
                         if ((a + b).size >= 2) {
-                            val key = listOf(pr.a.trim().lowercase(), pr.b.trim().lowercase()).sorted().joinToString("|")
-                            crossPairs.getOrPut(key) { pr }
+                            crossPairs.getOrPut(keyOf(pr)) { pr }
                         }
                     }
                 }
