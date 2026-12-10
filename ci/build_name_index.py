@@ -73,23 +73,27 @@ def shard_rows(name, url, key):
     out = []
     for department in DEPARTMENTS:
         for stored in STORED[department]:
-            last = -1
-            while True:
-                query = (f"packages?select={SELECT}&category=eq.{stored}&row_no=gt.{last}"
-                         f"&order=row_no.asc&limit={PAGE}")
-                rows = page(url, key, query)
+            window = 1000
+            start = 0
+            empty = 0
+            while empty < 3 and start < 400000:
+                # A row_no window instead of an ordered scan: the ordered select on this table hits the
+                # statement timeout, while (category, row_no) ranges read straight off the index.
+                query = (f"packages?select={SELECT}&category=eq.{stored}"
+                         f"&row_no=gte.{start}&row_no=lt.{start + window}&limit={window}")
+                rows = fetch(url, key, query)[0]
                 if not rows:
-                    break
-                for r in rows:
-                    if r.get("row_no") is None:
-                        continue
-                    out.append((name, normalise(r.get("category")), r.get("row_no"),
-                                (r.get("trade_name_en") or "").strip(), (r.get("trade_name_ar") or "").strip(),
-                                (r.get("active_ingredient_en") or "").strip(),
-                                (r.get("active_ingredient_ar") or "").strip()))
-                last = rows[-1]["row_no"]
-                if len(rows) < PAGE:
-                    break
+                    empty += 1
+                else:
+                    empty = 0
+                    for r in rows:
+                        if r.get("row_no") is None:
+                            continue
+                        out.append((name, normalise(r.get("category")), r.get("row_no"),
+                                    (r.get("trade_name_en") or "").strip(), (r.get("trade_name_ar") or "").strip(),
+                                    (r.get("active_ingredient_en") or "").strip(),
+                                    (r.get("active_ingredient_ar") or "").strip()))
+                start += window
         print(f"{name}: {department} -> running total {len(out)}", file=sys.stderr)
     print(f"{name}: read {len(out)} rows", file=sys.stderr)
     return out
