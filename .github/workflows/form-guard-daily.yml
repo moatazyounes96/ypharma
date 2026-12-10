@@ -1,0 +1,32 @@
+# The dose form vocabulary guard reads the host, so what drifts is the data, not the code:
+# a push trigger would not catch it. A schedule can only fire from the default branch, and
+# the guard and the app source it checks live on v3/new-api, so this job checks that branch
+# out and runs the guard from there. The same job also runs inside android.yml on v3/new-api.
+name: Dose form vocabulary guard (daily)
+
+on:
+  schedule:
+    # 03:17 UTC every day, a quiet hour for the host and for the runners.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: form-guard-daily
+  cancel-in-progress: false
+
+jobs:
+  form-guard:
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out v3/new-api, where the guard and the app source live
+        uses: actions/checkout@v4
+        with:
+          ref: v3/new-api
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py
