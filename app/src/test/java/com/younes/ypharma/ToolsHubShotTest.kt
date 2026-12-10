@@ -47,6 +47,28 @@ class ToolsHubShotTest {
         }
     }
 
+    /** Three doses scheduled for today, written through the app's own reminders repository. */
+    private fun seedDosesToday() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val todayStart = cal.timeInMillis
+        kotlinx.coroutines.runBlocking {
+            val repo = com.younes.ypharma.reminders.data.RemindersRepository.getInstance(ctx)
+            repo.savePlan(
+                com.younes.ypharma.reminders.data.MedicationPlan(
+                    customName = "Fixture medicine",
+                    startDate = todayStart,
+                    scheduleType = com.younes.ypharma.reminders.data.ScheduleType.FIXED_TIMES,
+                ),
+                listOf("08:00", "14:00", "20:00"),
+            )
+            repo.generateRollingDoses(daysAhead = 0)
+        }
+    }
+
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent {
@@ -60,6 +82,6 @@ class ToolsHubShotTest {
         rule.onRoot().captureRoboImage("tools-$name.png")
     }
 
-    @Test fun light() { seedSaved(4); shot("light-ar", dark = false) }
-    @Test fun dark() { seedSaved(4); shot("dark-ar", dark = true) }
+    @Test fun light() { seedSaved(4); seedDosesToday(); shot("light-ar", dark = false) }
+    @Test fun dark() { seedSaved(4); seedDosesToday(); shot("dark-ar", dark = true) }
 }
