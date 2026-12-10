@@ -697,7 +697,7 @@ fun DetailScreen(
                     LaunchedEffect(stateKey, p.category) {
                         val lookupHere = DetailPreviewOverride == null && isDrugDept && rowNo > 0L
                         interactionPairs = if (!lookupHere) null else
-                            when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo)) {
+                            when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo, p.category)) {
                                 is com.younes.ypharma.data.InteractionsLookup.Loaded -> r.data.pairs.size.takeIf { it > 0 }
                                 else -> null
                             }

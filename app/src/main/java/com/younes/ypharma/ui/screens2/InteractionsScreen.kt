@@ -69,6 +69,9 @@ fun InteractionsScreen(
         )
     }
     var states by remember { mutableStateOf<Map<Long, InteractionsLookup>>(emptyMap()) }
+    // The list is keyed by the catalogue row number, but resolving that number to a uuid needs the
+    // department too: some products carry two legacy row numbers, one per department.
+    var catById by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     // The product's own leaflet text, read separately from the pair dataset: a product can be in
     // the pair dataset and still carry label sentences the pair record does not quote.
     var labelStates by remember { mutableStateOf<Map<Long, LabelInteraction>>(emptyMap()) }
@@ -102,7 +105,7 @@ fun InteractionsScreen(
     LaunchedEffect(selected) {
         selected.forEach { (id, _) ->
             if (!states.containsKey(id)) {
-                states = states + (id to ClinicalReference.productInteractions(id))
+                states = states + (id to ClinicalReference.productInteractions(id, catById[id]))
             }
             if (!labelStates.containsKey(id)) {
                 labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic))
@@ -177,7 +180,10 @@ fun InteractionsScreen(
                         else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth().clickable {
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                            if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
+                            if (selected.none { it.first == row.rowNo }) {
+                                selected = selected + (row.rowNo to name)
+                                catById = catById + (row.rowNo to row.category)
+                            }
                             query = ""; results = emptyList()
                             dismissKeyboard()
                         }.padding(vertical = 4.dp)

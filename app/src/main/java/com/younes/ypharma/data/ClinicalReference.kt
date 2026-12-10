@@ -1,6 +1,7 @@
 package com.younes.ypharma.data
 
 import com.younes.ypharma.BuildConfig
+import com.younes.ypharma.data.v3.YpCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -336,6 +337,7 @@ object ClinicalReference {
             .addHeader("apikey", key)
             .addHeader("Authorization", "Bearer $key")
             .addHeader("Accept", "application/json")
+            .addHeader("Accept-Profile", CLINICAL_PROFILE)
             .get().build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
@@ -347,11 +349,23 @@ object ClinicalReference {
         BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/') + "/rest/v1/" + path
 
     /**
-     * Dose rules and interaction pairs live in their own project once CLINICAL_URL is set; until
-     * then this resolves to the primary catalogue project and nothing changes for the app.
+     * Dose rules and interaction pairs live in the unified project's api schema, and CLINICAL_URL
+     * names that project. The schema header and the credential that make it reachable are in
+     * get() and post(), because the URL alone answers 404 or 401 with the data sitting there.
      */
     private fun clinicalUrl(path: String): String =
         BuildConfig.CLINICAL_URL.trimEnd('/') + "/rest/v1/" + path
+
+    /** The schema every clinical read must name. Measured 2026-12-10 on the unified project:
+     *  without it PostgREST resolves to public and answers 404 "Could not find the table", which
+     *  reads as "no rules written" rather than "wrong schema", and an RPC also needs
+     *  Content-Profile or it answers 404 PGRST202 for a function that exists. */
+    private const val CLINICAL_PROFILE = "api"
+
+    /** The credential of the project these views live in. Measured 2026-12-10: api.dose_product_public
+     *  answers 200 with YP_API_KEY and 401 "Invalid API key" with the retired clinical project's key,
+     *  so the base URL and the key have to come from the same project. Not a fallback chain. */
+    private val clinicalKey: String get() = BuildConfig.YP_API_KEY
 
     /** L-03: any value that reaches a PostgREST filter is percent-encoded, never interpolated raw.
      *  A rule key is ASCII today, but a key with an ampersand or a space would otherwise end the
@@ -368,6 +382,8 @@ object ClinicalReference {
             .addHeader("apikey", key)
             .addHeader("Authorization", "Bearer $key")
             .addHeader("Accept", "application/json")
+            .addHeader("Accept-Profile", CLINICAL_PROFILE)
+            .addHeader("Content-Profile", CLINICAL_PROFILE)
             .post(body.toRequestBody("application/json".toMediaType()))
             .build()
         http.newCall(req).execute().use { resp ->
@@ -377,21 +393,35 @@ object ClinicalReference {
     }
 
     /**
-     * Recorded interactions for one catalog product, read through the read-only wrapper
-     * public.product_interactions_for. The wrapper resolves the product's own ingredient names
-     * (salt spellings included) and returns exactly the three states the screen renders.
+     * Recorded interactions for one catalog product, read through api.product_interactions on the
+     * unified project. The function resolves the product's own ingredient names (salt spellings
+     * included) and returns the pairs the dataset records for it.
+     *
+     * [productId] is the old catalogue row number, which is what every caller holds; the function
+     * keys the product by uuid, so the id is resolved first through api.resolve_legacy.
      */
-    suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
+    suspend fun productInteractions(productId: Long, category: String? = null): InteractionsLookup = withContext(Dispatchers.IO) {
         try {
-            val body = "{\"p_product_id\":$productId}"
-            val json = post(clinicalUrl("rpc/product_interactions_for"), body, BuildConfig.CLINICAL_ANON_KEY)
+            // An id that does not map is reported, never rendered as a product with no
+            // interactions: those two look identical on the screen and there is no error to catch.
+            val uuid = YpCatalog.resolveLegacy(category, productId)
+                ?: return@withContext InteractionsLookup.Failed("row $productId could not be mapped to a catalogue id")
+            val body = "{\"p_product_id\":\"$uuid\"}"
+            val json = post(clinicalUrl("rpc/product_interactions"), body, clinicalKey)
                 ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
             val o = JSONObject(json)
             val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
             val pairArr = o.optJSONArray("pairs") ?: JSONArray()
+            // This function does not report dataset membership yet: in_dataset, covered_count and
+            // the per-ingredient covered flags arrive with the widening. Until then an empty pair
+            // list is not evidence that the product is outside the dataset, so the coverage state
+            // is reported as unknown instead of being read as non-coverage.
+            if (pairArr.length() == 0 && !o.has("in_dataset")) {
+                return@withContext InteractionsLookup.Failed("the interaction dataset does not report coverage for this product yet")
+            }
             InteractionsLookup.Loaded(
                 ProductInteractions(
-                    productId = o.optLong("product_id", productId),
+                    productId = productId,
                     inDataset = o.optBoolean("in_dataset", false),
                     ingredientCount = o.optInt("ingredient_count", 0),
                     coveredCount = o.optInt("covered_count", 0),
@@ -440,7 +470,7 @@ object ClinicalReference {
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
             val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
-                BuildConfig.CLINICAL_ANON_KEY)
+                clinicalKey)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
             if (mapArr.length() == 0) return@withContext DoseLookup.NotCovered
@@ -459,7 +489,7 @@ object ClinicalReference {
                 return@withContext DoseLookup.NotApplicable(key, why, formNote)
             }
             val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq." + enc(key) + "&order=id"),
-                BuildConfig.CLINICAL_ANON_KEY)
+                clinicalKey)
                 ?: return@withContext DoseLookup.Failed("dose rules unavailable")
             val arr = JSONArray(rulesJson)
             val formClass = mapRow.optString("form_class")
@@ -577,7 +607,7 @@ object ClinicalReference {
     suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
         try {
             val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq." + enc(ingredientKey) + "&limit=1"),
-                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
+                clinicalKey) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext null
             val o = arr.getJSONObject(0)
@@ -601,7 +631,7 @@ object ClinicalReference {
     suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
         try {
             val json = get(clinicalUrl("dose_calc_status?select=status&limit=1"),
-                BuildConfig.CLINICAL_ANON_KEY) ?: return@withContext null
+                clinicalKey) ?: return@withContext null
             val arr = JSONArray(json)
             if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
         } catch (e: Exception) {

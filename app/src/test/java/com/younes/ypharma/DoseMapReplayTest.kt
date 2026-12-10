@@ -44,6 +44,7 @@ class DoseMapReplayTest {
             val c = URL(base.trimEnd('/') + "/rest/v1/" + path).openConnection() as HttpURLConnection
             c.setRequestProperty("apikey", key)
             c.setRequestProperty("Authorization", "Bearer $key")
+            c.setRequestProperty("Accept-Profile", "api")
             c.setRequestProperty("Range", "$start-${start + 999}")
             c.setRequestProperty("Range-Unit", "items")
             c.connectTimeout = 30_000
@@ -60,8 +61,10 @@ class DoseMapReplayTest {
     @Test
     fun replayTheWholeDoseMap() {
         val url = credential("CLINICAL_URL")
-        val key = credential("CLINICAL_ANON_KEY")
-        assumeTrue("CLINICAL_URL and CLINICAL_ANON_KEY are not available to this JVM",
+        // The dose views live in the unified project's api schema and answer to that project's
+        // key; the retired clinical project's key answers 401 here (measured 2026-12-10).
+        val key = credential("YP_API_KEY")
+        assumeTrue("CLINICAL_URL and YP_API_KEY are not available to this JVM",
             url != null && key != null)
 
         val map = rows(url!!, key!!,
