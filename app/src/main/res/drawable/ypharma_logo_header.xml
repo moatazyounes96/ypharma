@@ -2,13 +2,14 @@
 <!-- His own ypharma logo artwork, exactly as pasted on 25 Nov 2026, on its own navy plate.
      Generated from design-assets/ypharma-logo-original.svg through the already-shipped conversion in
      ypharma_logo_brand.xml: same 44 paths, same transforms, nothing redrawn or recoloured. The
-     artwork's own bounding box starts at (101,133) in his 1290x531 canvas, so it is placed back
-     there inside the full canvas and the plate is drawn behind it. -->
+     artwork's own bounding box measures (104,137)-(1186,379) in his 1290x531 canvas; the viewport is
+     cropped to that box so the wordmark and his tagline fill the space instead of sitting in a
+     badge-sized plate, and the plate is drawn behind the crop. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="1290dp" android:height="531dp"
-    android:viewportWidth="1290" android:viewportHeight="531">
-    <path android:fillColor="#FF1A274A" android:pathData="M0,0h1290v531h-1290z"/>
-    <group android:translateX="101" android:translateY="133">
+    android:width="1082dp" android:height="242dp"
+    android:viewportWidth="1082" android:viewportHeight="242">
+    <path android:fillColor="#FF1A274A" android:pathData="M0,0h1082v242h-1082z"/>
+    <group android:translateX="-3" android:translateY="-4">
 <group android:translateX="-101" android:translateY="-133">
  <group android:translateX="633.0" android:translateY="265.5">
  <group android:scaleX="0.86" android:scaleY="0.86">
