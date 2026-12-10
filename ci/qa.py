@@ -2955,6 +2955,41 @@ def suite_navfix():
     log('  SUMMARY navfix', json.dumps(FULL, sort_keys=True))
 
 
+def suite_fixproof():
+    """Proof frames for the price and logo mapping fix, on real products from the live backend.
+
+    Dispatch with suite=fixproof on the fix branch. The gate that hid every logo is gone and the
+    price now reads products.price_egp, so these frames answer both defects against real rows rather
+    than against a fixture: Duphastone (Abbott) for a hosted logo, Tenotens (Kahira, 8 EGP) and
+    Samsca (Egypt Otsuka, 2,345 to 3,500 EGP) for a price, and Abilia, whose row carries no price at
+    all, for the empty case that must show nothing rather than a placeholder.
+    """
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss(); _ensure_home()
+    _ensure_english()
+    _v('proof_logo_abbott', _open_product_card('Duphastone', 'fx_logo_abbott'),
+       'could not open Duphastone')
+    _v('proof_price_tenotens', _open_product_card('Tenotens', 'fx_price_tenotens'),
+       'could not open Tenotens')
+    _v('proof_price_samsca', _open_product_card('Samsca', 'fx_price_samsca'),
+       'could not open Samsca')
+    _v('proof_no_price', _open_product_card('Abilia', 'fx_no_price'), 'could not open Abilia')
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    log('  SUMMARY fixproof', json.dumps(FULL, sort_keys=True))
+
+
+def _fixproof_main():
+    if SUITE in ('fixproof',) and not _SUITE_DISPATCHED:
+        guard(suite_fixproof, 'fixproof')
+
+import atexit as _atexit_fixproof
+_atexit_fixproof.register(_fixproof_main)
+
+
 def _navfix_main():
     if SUITE in ('navfix',):
         guard(suite_navfix, 'navfix')
@@ -10421,3 +10456,4 @@ def _run_suite_now(name, fn):
 _run_suite_now('dosefix', suite_dosefix)
 _run_suite_now('full159', suite_full159)
 _run_suite_now('intframes', suite_intframes)
+_run_suite_now('fixproof', suite_fixproof)
