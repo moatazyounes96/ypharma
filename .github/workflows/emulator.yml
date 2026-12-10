@@ -270,6 +270,35 @@ jobs:
             adb shell input keyevent 4
             sleep 3
           done 3< "$OUT/tabs.txt"
+          # --- maker-card logo proof (10 Dec): Amoun, which the app never bundled and the hosted
+          # table always had, and Ramco, which the Drive folder filled tonight. The card must draw a
+          # logo for both, and the same card must survive the dark theme, where company_logo_ink
+          # decides whether a tile goes behind the mark.
+          logo_leg() {
+            NAME="$1"; TAG="$2"
+            adb shell input keyevent 4; sleep 2
+            adb shell input tap "$(awk "BEGIN{printf \"%d\", $W*0.10}")" "$((H-110))"; sleep 6
+            python3 /tmp/tap.py 'What are you looking for|ابحث' >/dev/null 2>&1; sleep 3
+            adb shell input text "$NAME"; sleep 6
+            dump_ui; cp /tmp/ui.xml "$OUT/ui-$TAG-list.xml"
+            adb exec-out screencap -p > "$OUT/$TAG-list.png"
+            python3 /tmp/card.py "$W" "$H" >/dev/null 2>&1; sleep 10
+            k=0
+            while [ "$k" -lt 4 ]; do
+              adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 400; sleep 3
+              k=$((k+1))
+            done
+            dump_ui; cp /tmp/ui.xml "$OUT/ui-$TAG-card.xml"
+            adb exec-out screencap -p > "$OUT/$TAG-card.png"
+            echo "$TAG $(md5sum "$OUT/$TAG-card.png" | cut -c1-12)" >> "$OUT/logo.txt"
+            adb shell input keyevent 4; sleep 2
+          }
+          logo_leg Amoun amoun-light
+          logo_leg Ramco ramco-light
+          python3 /tmp/tap.py 'Settings|الإعدادات' >/dev/null 2>&1; sleep 6
+          python3 /tmp/tap.py '^(Dark|داكن)$' >/dev/null 2>&1; sleep 6
+          adb shell input keyevent 4; sleep 2
+          logo_leg Amoun amoun-dark
           adb logcat -d > "$OUT/logcat.txt"
           grep -q Success "$OUT/install.txt" || exit 1
           SH
