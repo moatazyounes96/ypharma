@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       render_all:
-        description: 'Record every roborazzi test in the unit-test task and upload every PNG under app/build (before/after evidence)'
+        description: 'Upload every PNG the unit-test run left under app/. Frames are rendered by detail-frames.yml, not here'
         type: boolean
         default: false
       universal_apk:
@@ -199,25 +199,18 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
 
-      # Before/after evidence: runs every unit test with roborazzi in record mode, no class filter,
-      # and uploads every PNG the run produced under app/build.
-      - name: Record every roborazzi shot
-        if: always() && inputs.render_all
-        run: |
-          set -o pipefail
-          ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --stacktrace 2>&1 | tee render-all.log
-          find app/build -name '*.png' > /tmp/pngs.txt || true
-          echo "pngs under app/build: $(wc -l < /tmp/pngs.txt)"
-          sed -n '1,50p' /tmp/pngs.txt
-
-      - name: Upload every rendered PNG
+      # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
+      # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
+      # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle
+      # read as up to date, so the tests never ran again and the step reported success while writing
+      # no image. A render also has no business failing a release job.
+      - name: Upload every PNG under app
         if: always() && inputs.render_all
         uses: actions/upload-artifact@v4
         with:
           name: rendered-shots
           path: |
-            app/build/**/*.png
-            render-all.log
+            app/**/*.png
           if-no-files-found: warn
 
       - name: Assemble debug APK
