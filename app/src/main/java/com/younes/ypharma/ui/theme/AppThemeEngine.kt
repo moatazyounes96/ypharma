@@ -142,9 +142,9 @@ val GlassDarkPalette = YpharmaPalette(
     borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    // 4.5:1 on the frosted card as it is actually drawn (#25302C), against 3.4:1 for the #808080
-    // this replaces. The third grey level survives here only because the sheet is a dark pane.
-    textSoft = Color(0xFF949494),
+    // 4.96:1 on the frosted card as it is actually drawn (#25302C), against 3.4:1 for the #808080 this
+    // replaces. It was #949494, which measures 4.49:1, and 4.49 is not 4.5: raised rather than argued.
+    textSoft = Color(0xFF9C9C9C),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),
@@ -384,16 +384,18 @@ private fun GlassBackdrop(dark: Boolean) {
     val mint = Color(0xFF0E9F66).copy(alpha = if (dark) 0.20f else 0.22f)
     val blue = Color(0xFF3B82F6).copy(alpha = if (dark) 0.12f else 0.14f)
     androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+        // The outer stop is the same colour at zero alpha, not Color.Transparent: that stop is not
+        // premultiplied, so it fades toward grey and leaves a faint halo instead of the blob.
         drawRect(
             Brush.radialGradient(
-                0f to mint, 1f to Color.Transparent,
+                0f to mint, 1f to mint.copy(alpha = 0f),
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.10f),
                 radius = size.width * 1.15f
             )
         )
         drawRect(
             Brush.radialGradient(
-                0f to blue, 1f to Color.Transparent,
+                0f to blue, 1f to blue.copy(alpha = 0f),
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.58f),
                 radius = size.width * 1.0f
             )

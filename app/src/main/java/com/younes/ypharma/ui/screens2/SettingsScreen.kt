@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -94,7 +95,7 @@ fun SettingsScreen(
         com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO
         else -> ThemeMode.LIGHT
     }
-    val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, 3)]
+    val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
     // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
     val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
@@ -102,7 +103,6 @@ fun SettingsScreen(
         com.younes.ypharma.ui.theme.AppThemeState.style =
             if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
             else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
-        com.younes.ypharma.ui.theme.AppThemeState.save()
     }
     val setMode: (ThemeMode) -> Unit = { mode ->
         com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
@@ -110,7 +110,6 @@ fun SettingsScreen(
             ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
             else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
         }
-        com.younes.ypharma.ui.theme.AppThemeState.save()
     }
 
     // Verification & notifications
@@ -985,7 +984,7 @@ internal fun GlassAppearanceSection(
             Spacer(Modifier.height(6.dp))
             accentColors.chunked(3).forEachIndexed { rowIndex, row ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1095,7 +1094,7 @@ private fun GlassOptions(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.chunked(columns).forEachIndexed { rowIndex, row ->
             Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 row.forEachIndexed { colIndex, label ->
