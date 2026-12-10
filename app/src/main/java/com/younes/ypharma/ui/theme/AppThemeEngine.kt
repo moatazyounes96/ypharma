@@ -312,6 +312,11 @@ fun YpharmaTheme(
     androidx.compose.material3.MaterialTheme(colorScheme = appColorScheme, typography = appTypography) {
     CompositionLocalProvider(
         LocalAppTheme provides palette,
+        // A Text or an icon given a style with no colour falls back to LocalContentColor, whose default
+        // is black. Outside a Material Surface that made the label black in dark mode - the home page's
+        // section label drew at 1.18:1 on the #000000 page. The palette's main ink is the right default
+        // in both modes, and anything that sets its own colour still wins.
+        androidx.compose.material3.LocalContentColor provides palette.textMain,
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = ff)
     ) {
         androidx.compose.foundation.layout.Box(
