@@ -396,6 +396,7 @@ object YpCatalog {
             },
             manufacturerEn = company?.nameEn,
             manufacturerAr = company?.nameAr,
+            manufacturerLogoUrl = company?.logoUrl,
             productDescriptionEn = prod.text("description_en"),
             productDescriptionAr = prod.text("description_ar"),
             atcEn = atcEn,

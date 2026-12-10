@@ -168,6 +168,26 @@ internal fun arabicTradeName(nameStrengthAr: String?): String? {
     return name.takeIf { it.length in 2..30 && ar.containsMatchIn(it) }
 }
 
+/**
+ * Which logo the manufacturer card draws, in order: the company's own hosted URL, the hosted name
+ * lookup, then the bundled set. A stored URL always belongs to the company on the card, so it is
+ * drawn even when the name lookup is blocked for an applicant name; the name lookups are skipped
+ * then, because those names are not trusted to identify a logo.
+ */
+internal fun resolveMakerLogo(
+    hostedUrl: String?,
+    names: List<String>,
+    allowNameLookup: Boolean,
+    hosted: (String) -> android.graphics.Bitmap?,
+    byName: (String) -> android.graphics.Bitmap?,
+    bundled: (String) -> android.graphics.Bitmap?,
+): android.graphics.Bitmap? {
+    if (!hostedUrl.isNullOrBlank()) hosted(hostedUrl)?.let { return it }
+    if (!allowNameLookup) return null
+    names.firstNotNullOfOrNull(byName)?.let { return it }
+    return names.firstNotNullOfOrNull(bundled)
+}
+
 internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val fm = bulletLines(if (ar) (p.formManufacturerAr ?: p.formManufacturerEn) else p.formManufacturerEn)
     val kv = kvMap(fm)
@@ -721,13 +741,17 @@ fun DetailScreen(
                         val logoNames = listOfNotNull(f.manufacturer,
                             if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
                             .distinct()
-                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
-                            if (!f.manuLogoAllowed) return@produceState
-                            val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                logoNames.firstNotNullOfOrNull { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, it) }
-                                    ?: logoNames.firstNotNullOfOrNull { com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, it) }
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, p.manufacturerLogoUrl, logoNames, f.manuLogoAllowed) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                resolveMakerLogo(
+                                    hostedUrl = p.manufacturerLogoUrl,
+                                    names = logoNames,
+                                    allowNameLookup = f.manuLogoAllowed,
+                                    hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
+                                    byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
+                                    bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
+                                )
                             }
-                            if (remote != null) value = remote
                         }
                         Box(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
                             DdMakerCard(

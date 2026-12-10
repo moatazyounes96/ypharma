@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.CompanyLogoStore
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
@@ -47,6 +49,8 @@ class DrugDetailsRedesignShotTest {
     @After fun reset() {
         DetailPreviewOverride = null
         DetailReviewsPreviewOverride = null
+        CompanyLogoStore.lookupOverride = null
+        CompanyLogoStore.urlBitmapOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
     }
@@ -162,6 +166,45 @@ class DrugDetailsRedesignShotTest {
         val sample = if (long) "long" else if (noArabicMaker) "no-ar-maker" else "tenotens"
         rule.onRoot().captureRoboImage("dd-header-$sample-$lang-$theme.png")
     }
+
+    /**
+     * Draws the Tenotens card with the logo sources replaced by a fixed image (the Apex mark, so the
+     * frame shows a logo that is not Kahira's), and captures it. Proves which source the card used
+     * without any network: if the stored URL or the tolerant name lookup were not consulted, the
+     * bundled Kahira square would appear in the frame instead.
+     */
+    private fun shotMakerLogo(name: String, ar: Boolean, dark: Boolean, hostedUrl: String?, lookup: Map<String, String>) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val mark = ctx.assets.open("company_logos/apex.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+        CompanyLogoStore.lookupOverride = lookup
+        CompanyLogoStore.urlBitmapOverride = { mark }
+        val pkg = tenotens.copy(manufacturerLogoUrl = hostedUrl)
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = ar)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        rule.onRoot().captureRoboImage("dd-logo-$name.png")
+    }
+
+    @Test fun storedCompanyUrlIsTheLogoDrawn() =
+        shotMakerLogo("hosted-url-ar-light", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
+
+    @Test fun storedCompanyUrlInDarkTheme() =
+        shotMakerLogo("hosted-url-en-dark", ar = false, dark = true, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
+
+    @Test fun longCompanyNameReachesTheHostedLogo() =
+        shotMakerLogo(
+            "name-lookup-ar-light", ar = true, dark = false, hostedUrl = null,
+            lookup = mapOf("kahira" to "https://logos.test/kahira.png"),
+        )
 
     @Test fun tenotensLightArabic() = verifyHeaderAndMaker(true, false)
     @Test fun tenotensDarkArabic() = verifyHeaderAndMaker(true, true)

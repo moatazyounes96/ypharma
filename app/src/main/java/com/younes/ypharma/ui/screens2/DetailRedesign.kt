@@ -632,13 +632,28 @@ internal fun DdMakerCard(
             }
             // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
-                Image(
-                    bitmap = logo,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(96.dp).testTag("detail-maker-logo")
-                        .graphicsLayer { rotationZ = -12f; alpha = 0.07f },
-                )
+                Box(Modifier.size(96.dp).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
+                    // Dark theme only: a soft white halo behind the mark, so the faint watermark reads
+                    // against the dark card. The light theme draws nothing behind it.
+                    if (tokens.isDark) {
+                        Box(
+                            Modifier.matchParentSize().background(
+                                Brush.radialGradient(
+                                    0f to Color.White.copy(alpha = 0.14f),
+                                    0.55f to Color.White.copy(alpha = 0.06f),
+                                    1f to Color.Transparent,
+                                ),
+                                CircleShape,
+                            ),
+                        )
+                    }
+                    Image(
+                        bitmap = logo,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = -12f; alpha = 0.07f },
+                    )
+                }
             }
         }
         if (registrationNumber != null) {
