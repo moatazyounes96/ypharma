@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
@@ -421,7 +423,7 @@ fun DoseScreen(
             // The mockup keeps this line Latin: it is the generic name, and the Arabic is the title.
             val selectedIngredient = leaflet?.let { d ->
                 (d.activeIngredientEn ?: d.activeIngredientAr)?.takeIf { it.isNotBlank() }
-            }
+            } ?: (lookup as? DoseLookup.Rules)?.ingredientLabel?.takeIf { it.isNotBlank() }
             DdCard(tokens = tokens, radius = 24.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -487,14 +489,17 @@ fun DoseScreen(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 DdLatin(
-                                    (weight?.let { fmt(it) } ?: "—") + (if (arabic) " كجم" else " kg"),
+                                    (weight?.let { fmt(it) } ?: "—") + " kg",
                                     tokens,
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
-                                    color = brand,
+                                    color = tokens.textPrimary,
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
+                            // The mockup runs the scale 5 kg on the left to 45 kg on the right inside an
+                            // Arabic screen, so the slider and its labels are laid out left to right.
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             androidx.compose.material3.Slider(
                                 value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
                                 onValueChange = { v ->
@@ -513,6 +518,7 @@ fun DoseScreen(
                                 listOf("5 kg", "25 kg", "45 kg").forEach { t ->
                                     DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                 }
+                            }
                             }
                         }
                     }
@@ -1031,21 +1037,20 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
 }
 
 /**
- * The computed dose, in the spec's green box: the per-dose amount at 18sp, the label's own frequency
- * as a capsule, and the daily ceiling and the source under a divider. Every line the old card printed
- * is still printed - the indication, the condition, the daily total, the volume when the catalog
- * carries a concentration, both ceilings, the age-floor and weight-floor notes, the rule's note, the
- * publisher and its badge, the source title and section, the label's excerpt and the URL - because
- * that is the audit trail a reviewed dose has to keep.
+ * The computed dose, drawn the way the mockup draws it: the per-dose amount as the volume with the
+ * milligrams beside it, the label's own frequency in a capsule, then the per-dose maximum and the
+ * leaflet it comes from under a divider. The indication heads the card only when the pool holds more
+ * than one, because then the reader cannot otherwise tell which rule the number belongs to.
+ *
+ * The caveats a rule carries (an assumed age floor, a weight floor, the label's own note) still print
+ * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
 private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
-    val daily = rule.dailyAmount(weightKg, dosesPerDay)
     val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
-    val unitDaily = unitLabel(rule.doseUnit, daily?.second ?: 1.0, arabic)
 
     Box(
         Modifier
@@ -1089,11 +1094,12 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        modifier = Modifier.weight(1f, fill = false),
-                    ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
                                 if (volume != null) rangeText(volume.first, volume.second, "mL") else mgText,
@@ -1106,11 +1112,12 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                                 Text(
                                     "(" + mgText + ")",
                                     style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
                     if (freq.isNotBlank()) {
                         DdPill(
@@ -1138,20 +1145,6 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                         style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
                     )
                 }
-                // The daily cap stays under the per-dose line, small: the mockup draws the per-dose
-                // ceiling, and a daily cap is a different number a reader must not confuse with it.
-                if (daily != null && rule.maxDailyMg != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Text(
-                            if (arabic) "الحد الأقصى اليومي" else "Daily ceiling",
-                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        DdLatin(rangeText(daily.first, daily.second, unitDaily), tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textSecondary)
-                    }
-                }
             }
         if (rule.ageFloorAssumed) {
             Spacer(Modifier.height(4.dp))
@@ -1168,40 +1161,6 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         val note = if (arabic) (rule.noteAr ?: rule.noteEn) else (rule.noteEn ?: rule.noteAr)
         note?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
-        }
-        val publisher = rule.sourcePublisher?.trim().orEmpty()
-        if (publisher.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            DdDivider(tokens)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                sourceBadge(publisher, arabic),
-                style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(publisher, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
-        }
-        // M-07: the source line is two optional parts joined by a separator, so a missing section
-        // must not leave a trailing " · " and a missing title must not open with an empty name.
-        // A rule that names neither has no source line to show at all, so it gets no "Source:"
-        // label: a label with nothing after it claims a source the card cannot name.
-        val sourceLine = listOfNotNull(
-            rule.sourceTitle?.trim()?.takeIf { it.isNotEmpty() },
-            rule.sourceSection?.trim()?.takeIf { it.isNotEmpty() }
-        ).joinToString(" · ")
-        if (sourceLine.isNotEmpty()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                (if (arabic) "المصدر: " else "Source: ") + sourceLine,
-                style = ddSt(10.5f, FontWeight.Medium, emerald),
-            )
-        }
-        // The excerpt in the card's language, with the same fallback the frequency and note lines use:
-        // an Arabic card shows source_quote_ar when the rule has one and the English quote otherwise.
-        // A rule with no excerpt at all shows no excerpt line, never an empty one.
-        sourceQuoteFor(rule, arabic)?.let {
-            Spacer(Modifier.height(4.dp))
             Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
         }
         rule.sourceUrl?.let {
