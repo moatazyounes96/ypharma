@@ -6,6 +6,10 @@ name: Android build
 on:
   workflow_dispatch:
     inputs:
+      design_sheet:
+        description: 'Also record the kit design sheet (216 PNGs) and upload it as an artifact'
+        type: boolean
+        default: false
       universal_apk:
         description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
         type: boolean
@@ -126,6 +130,25 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
+
+      # Manual runs only: renders the kit design sheet and uploads the PNGs. Separate from the
+      # normal unit-test step so a recording run never changes what a normal build does.
+      - name: Record the design sheet
+        if: always() && inputs.design_sheet
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests '*DesignSheetShotTest*' -Proborazzi.test.record=true --stacktrace 2>&1 | tee design-sheet.log
+          echo "images: $(ls app/build/design-sheet/*.png 2>/dev/null | wc -l)"
+
+      - name: Upload the design sheet
+        if: always() && inputs.design_sheet
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-sheet
+          path: |
+            app/build/design-sheet/*.png
+            design-sheet.log
+          if-no-files-found: warn
 
       - name: Assemble debug APK
         run: |
