@@ -47,6 +47,9 @@ import com.younes.ypharma.ui.components.YpIcons
  * states the spec names - an empty card with the -12 degree bookmark watermark, and one card per saved
  * medicine with its remove control. The list itself, the toggle and the open callback are unchanged.
  */
+/** Test-only: the frames draw the catalogue line without a network. Null in the app. */
+internal var SavedPackOverride: Map<String, PackageDetail>? = null
+
 @Composable
 fun SavedScreen(
     arabic: Boolean,
@@ -59,6 +62,7 @@ fun SavedScreen(
     // not answered yet or a saved row no longer resolves, and the row then draws only what it carries.
     var packs by remember { mutableStateOf<Map<String, PackageDetail>>(emptyMap()) }
     LaunchedEffect(items.size, items.joinToString("|") { it.id }) {
+        SavedPackOverride?.let { packs = it; return@LaunchedEffect }
         val byCat = items.groupBy { it.subtitle.ifBlank { "drugs" } }
         val out = HashMap<String, PackageDetail>()
         byCat.forEach { (cat, hits) ->
