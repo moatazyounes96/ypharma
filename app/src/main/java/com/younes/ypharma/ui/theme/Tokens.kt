@@ -53,7 +53,9 @@ object YpColor {
     val Bg: Color get() = (if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)).copy(alpha = 0.82f)  // Canvas: App background
     val Surface: Color get() = if (AppThemeState.isDark) Color(0xFF0A0A0A) else Color(0xFFFFFFFF)
     val SurfaceSubtle: Color get() = if (AppThemeState.isDark) Color(0xFF141414) else Color(0xFFF8F9FD)
-    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF262626) else Color(0xFFDCE0EC)        // Border
+    // Dark: #383838 is 1.61:1 on the card (#111111) and 1.79:1 on the page (#000000); the old #262626
+    // was 1.25:1 on the card, which drew no edge at all.
+    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF383838) else Color(0xFFDCE0EC)        // Border
     val BorderOutline: Color get() = if (AppThemeState.isDark) Color(0xFF333333) else Color(0xFFC5CBDD) // Outline
     val Divider: Color get() = if (AppThemeState.isDark) Color(0xFF1F1F1F) else Color(0xFFE4E7F0)
 

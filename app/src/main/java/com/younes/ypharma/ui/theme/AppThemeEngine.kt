@@ -74,7 +74,8 @@ val StandardDarkPalette = YpharmaPalette(
     bgPage = Color(0xFF000000),
     bgSurface = Color(0xFF0E0E0E),
     bgCard = Color(0xFF111111),
-    borderCard = Color(0xFF262626),
+    // 1.61:1 on the card. At #262626 it was 1.25:1 and the card had no edge in dark mode.
+    borderCard = Color(0xFF383838),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
     // 4.78:1 on the card (#111111) and 4.89:1 on the surface (#0E0E0E), against 3.98:1 before.
