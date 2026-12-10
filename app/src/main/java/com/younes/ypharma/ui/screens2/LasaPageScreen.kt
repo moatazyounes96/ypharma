@@ -47,14 +47,6 @@ private fun lev(a: String, b: String): Int {
 
 private fun ing(s: String?): String = (s ?: "").lowercase().replace(Regex("[^a-z]"), "")
 
-/** How close two spellings are, as the percentage the spec puts on the pair card. */
-private fun similarityPercent(a: String, b: String): Int {
-    val longest = maxOf(a.length, b.length)
-    if (longest == 0) return 0
-    val pct = Math.round((1.0 - lev(a, b).toDouble() / longest) * 100.0).toInt()
-    return pct.coerceIn(0, 100)
-}
-
 /**
  * Computed look-alike names. NOT an official list: names are compared by spelling only.
  *
@@ -189,7 +181,6 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
 
         results.forEach { c ->
             val cb = baseName(c.name)
-            val pct = similarityPercent(myBase ?: cb, cb)
             DdCard(tokens = tokens, radius = 20.dp, padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdLtr {
@@ -202,10 +193,6 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Text(
-                                text = "  ⇄  ",
-                                style = ddSt(13f, FontWeight.Bold, tokens.textSecondary),
-                            )
-                            Text(
                                 text = c.name,
                                 style = ddSt(15f, FontWeight.ExtraBold, tokens.brandInk),
                                 maxLines = 1,
@@ -214,12 +201,12 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                             )
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
-                    DdPill(
-                        text = "$pct%",
-                        background = amber.copy(alpha = 0.10f),
-                        foreground = amber,
-                        border = amber.copy(alpha = 0.38f),
+                    Spacer(Modifier.width(12.dp))
+                    // The pair mark lives on the leading edge now that the percentage is gone: a
+                    // spelling-similarity number reads as a risk level on this screen, and it is not one.
+                    Text(
+                        text = "⇄",
+                        style = ddSt(17f, FontWeight.ExtraBold, amber.copy(alpha = 0.75f)),
                     )
                 }
                 Spacer(Modifier.height(10.dp))
