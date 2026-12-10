@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
@@ -208,14 +209,25 @@ fun AppRoot() {
 
 @Composable
 fun AppNav(lang: AppLanguage) {
-    if (RecoveryPending.value) {
-        ResetPasswordScreen(
-            arabic = lang == AppLanguage.ARABIC,
-            onDone = { RecoveryPending.value = false },
-            onCancel = { RecoveryPending.value = false }
-        )
-        return
+    // A recovery deep link used to return before rememberNavController(), so the whole NavHost was
+    // disposed and the app lost its back stack and every screen's transient state (review H-08).
+    // The reset screen is drawn over the app instead: its root is an opaque fillMaxSize Box with a
+    // solid navy background, so nothing shows through, and closing it returns the user exactly
+    // where they were.
+    Box(Modifier.fillMaxSize()) {
+        AppNavHost(lang)
+        if (RecoveryPending.value) {
+            ResetPasswordScreen(
+                arabic = lang == AppLanguage.ARABIC,
+                onDone = { RecoveryPending.value = false },
+                onCancel = { RecoveryPending.value = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun AppNavHost(lang: AppLanguage) {
     val nav: NavHostController = rememberNavController()
     DisposableEffect(nav) {
         val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
