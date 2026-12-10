@@ -2,7 +2,9 @@ package com.younes.ypharma
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -60,7 +62,10 @@ class SearchChipRailTest {
     @Test
     fun aHorizontalSwipeBringsTheFarDepartmentsIn() {
         openScreen()
-        rule.onNode(hasScrollAction()).performTouchInput { swipeLeft() }
+        // The chips row, not the results list: both report ScrollBy, and matching on the action alone
+        // picked two nodes and failed the test on the selector rather than on the swipe (run 48551860893).
+        rule.onNode(hasScrollAction() and hasAnyDescendant(hasText("Human Medicines")))
+            .performTouchInput { swipeLeft() }
         rule.waitForIdle()
         rule.onNodeWithText("Herbal").assertIsDisplayed()
     }
