@@ -184,7 +184,9 @@ internal fun resolveMakerLogo(
     bundled: (String) -> android.graphics.Bitmap?,
 ): android.graphics.Bitmap? {
     if (!hostedUrl.isNullOrBlank()) hosted(hostedUrl)?.let { return it }
-    if (!allowNameLookup) return null
+    // A bundled mark is the app's own asset, so it is the fallback whether or not the hosted name
+    // lookup is allowed; blocking hosted sources must not take the bundled mark away with them.
+    if (!allowNameLookup) return names.firstNotNullOfOrNull(bundled)
     names.firstNotNullOfOrNull(byName)?.let { return it }
     return names.firstNotNullOfOrNull(bundled)
 }
