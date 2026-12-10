@@ -9819,7 +9819,32 @@ _atexit_update.register(_update_main)
 # older projects, and the catalogue view there stores 'supplement' singular while the app's department
 # code is 'supplements'. A dex shows what the app would ask for; only a device shows what it gets back.
 # So this suite installs the published APK and asks the supplements department directly.
-PUB_APK_URL = 'https://ypharma.kineticegypt.com/releases/ypharma-1190.apk'
+# The APK is the one the app_versions row hands out, not a literal file name: the constant here used
+# to be ypharma-1190.apk, and the day 1.0.204 was published this leg would have kept installing a
+# build nobody runs and reporting green or red about it. Reading the row keeps the leg on the build
+# that is actually published, and a row that cannot be read fails the leg by name.
+def _published_apk_url():
+    """The apk_url of the active app_versions row, read the way the app reads it."""
+    try:
+        props = {}
+        for line in open('local.properties'):
+            line = line.strip()
+            if '=' in line and not line.startswith('#'):
+                k, v = line.split('=', 1)
+                props[k] = v
+        url = (props['AUTH_URL'].rstrip('/') + '/rest/v1/app_versions'
+               '?select=apk_url,version_name&is_active=eq.true'
+               '&order=version_code.desc&limit=1')
+        key = props['AUTH_PUBLISHABLE_KEY']
+        req = urllib.request.Request(url, headers={'apikey': key, 'Authorization': 'Bearer ' + key})
+        rows = json.load(urllib.request.urlopen(req, timeout=30))
+        if rows and rows[0].get('apk_url'):
+            return str(rows[0]['apk_url'])
+        log('  [v3pub] the endpoint returned no active row with an apk_url')
+    except Exception as e:
+        log('  [v3pub] the app_versions row could not be read:', repr(e))
+    return None
+
 PUB_EMPTY = ('no results', 'nothing found', 'no products', 'لا توجد نتائج', 'لا نتائج', 'لم يتم العثور')
 
 
@@ -9831,10 +9856,14 @@ def suite_v3pub():
             os.remove(path)
     except Exception:
         pass
-    r = subprocess.run(['curl', '-sSL', '-o', path, '--max-time', '300', PUB_APK_URL], capture_output=True)
+    apk_url = _published_apk_url()
+    _v('v3p_apk_url', bool(apk_url), 'app_versions named no apk_url' if not apk_url else apk_url)
+    if not apk_url:
+        return
+    r = subprocess.run(['curl', '-sSL', '-o', path, '--max-time', '300', apk_url], capture_output=True)
     size = os.path.getsize(path) if os.path.exists(path) else 0
     ok = r.returncode == 0 and size > 10 * 1024 * 1024
-    _v('v3p_download', ok, 'curl exit=%d bytes=%d' % (r.returncode, size))
+    _v('v3p_download', ok, 'curl exit=%d bytes=%d url=%s' % (r.returncode, size, apk_url))
     if not ok:
         return
     # The published build is signed with the release key and the CI build with the CI key, so the old
