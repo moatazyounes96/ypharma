@@ -3,7 +3,10 @@ package com.younes.ypharma
 // THROWAWAY: the "before" half of the before/after pair for the alignment and dark-mode work.
 // It lives only on the render/before-20261210 branch and is never merged into the app.
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -18,7 +21,9 @@ import com.younes.ypharma.ui.screens2.SearchScreen
 import com.younes.ypharma.ui.screens2.SettingsScreen
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
+import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,11 +52,51 @@ class BeforeAfterShotTest {
 
     @After fun reset() { DetailPreviewOverride = null; AppThemeState.mode = ThemeMode.LIGHT }
 
+    /** Mean relative luminance of the captured frame. The guard below fails a leg that
+     *  photographed the wrong theme instead of letting a light frame pass as "dark". */
+    private fun meanLuma(name: String): Double {
+        val f = java.io.File("build/before/$name.png")
+        assertTrue("shot was not written: ${f.absolutePath}", f.isFile)
+        val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath)
+            ?: throw AssertionError("shot could not be decoded: ${f.absolutePath}")
+        var sum = 0.0
+        var n = 0
+        var y = 0
+        while (y < bmp.height) {
+            var x = 0
+            while (x < bmp.width) {
+                val p = bmp.getPixel(x, y)
+                val r = ((p shr 16) and 0xFF) / 255.0
+                val g = ((p shr 8) and 0xFF) / 255.0
+                val b = (p and 0xFF) / 255.0
+                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                n++
+                x += 3
+            }
+            y += 3
+        }
+        return sum / n
+    }
+
     private fun shot(name: String, dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() } }
+        // The real tree: every screen draws with LocalAppTheme and MaterialTheme as well as YpColor,
+        // so a frame captured without YpharmaTheme shows the light palette under dark text.
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    Box(Modifier.fillMaxSize()) { content() }
+                }
+            }
+        }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/before/$name.png")
+        val luma = meanLuma(name)
+        if (dark) {
+            assertTrue("$name: expected a dark frame, mean luminance was $luma", luma < 0.40)
+        } else {
+            assertTrue("$name: expected a light frame, mean luminance was $luma", luma > 0.55)
+        }
     }
 
     @Test fun home_light() = shot("before_home_ar_light", false) { HomeScreen(arabic = true) }
