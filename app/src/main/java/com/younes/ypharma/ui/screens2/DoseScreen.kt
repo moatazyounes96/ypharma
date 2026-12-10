@@ -93,11 +93,27 @@ private object DoseLastUsed {
     }
     fun save(ctx: android.content.Context, id: Long, category: String, name: String) {
         if (id <= 0L) return
-        ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+        val p = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        // The mockup offers the last medicines as chips, so the picks are kept as a short list,
+        // newest first, deduplicated by row: same key the single last-used value already uses.
+        val kept = recent(ctx).filterNot { it.id == id }
+        val next = (listOf(Entry(id, category.ifBlank { "drugs" }, name)) + kept).take(3)
+        p.edit()
             .putLong("last_id", id)
             .putString("last_category", category.ifBlank { "drugs" })
             .putString("last_name", name)
+            .putString("recent", next.joinToString("\u0001") { it.id.toString() + "\u0002" + it.category + "\u0002" + it.name })
             .apply()
+    }
+    fun recent(ctx: android.content.Context): List<Entry> {
+        val raw = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getString("recent", null)?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return raw.split("\u0001").mapNotNull { line ->
+            val f = line.split("\u0002")
+            val id = f.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            val name = f.getOrNull(2)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            Entry(id, f.getOrNull(1)?.ifBlank { "drugs" } ?: "drugs", name)
+        }
     }
 }
 
@@ -112,6 +128,7 @@ internal data class DoseFrameOverride(
     val lookup: DoseLookup,
     val weightText: String? = null,
     val ageMonthsText: String? = null,
+    val recent: List<Pair<Long, String>> = emptyList(),
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
@@ -312,7 +329,7 @@ fun DoseScreen(
             )
         }
 
-        if (selectedKey == null) {
+        run {
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,
@@ -328,32 +345,42 @@ fun DoseScreen(
                     accent = emerald,
                 )
                 if (query.trim().isEmpty()) {
-                    lastUsed?.let { last ->
+                    // The mockup puts the recently used medicines in a chip row, the current one filled.
+                    val chips = DosePreviewOverride?.recent?.map { DoseLastUsed.Entry(it.first, "drugs", it.second) }
+                        ?: DoseLastUsed.recent(ctx)
+                    if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        Text(
-                            if (arabic) "آخر دواء استخدمته" else "Last used",
-                            style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(tokens.recessed)
-                                .clickable {
-                                    selectedCategory = last.category
-                                    selectedProductId = null
-                                    selectedId = last.id
-                                    selectedName = last.name
-                                }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                last.name,
-                                style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            chips.take(3).forEach { chip ->
+                                val active = chip.name == selectedName
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (active) emerald else tokens.recessed)
+                                        .border(1.dp, if (active) emerald else tokens.recessedBorder, RoundedCornerShape(50))
+                                        .clickable {
+                                            selectedCategory = chip.category
+                                            selectedProductId = null
+                                            selectedId = chip.id
+                                            selectedName = chip.name
+                                        }
+                                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                                ) {
+                                    Text(
+                                        chip.name,
+                                        style = ddSt(
+                                            11.5f,
+                                            FontWeight.Bold,
+                                            if (active) Color.White else tokens.textPrimary,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
                     }
@@ -387,9 +414,12 @@ fun DoseScreen(
                     )
                 }
             }
-        } else {
+        }
+
+        if (selectedKey != null) {
+            // The mockup keeps this line Latin: it is the generic name, and the Arabic is the title.
             val selectedIngredient = leaflet?.let { d ->
-                (if (arabic) (d.activeIngredientAr ?: d.activeIngredientEn) else d.activeIngredientEn)?.takeIf { it.isNotBlank() }
+                (d.activeIngredientEn ?: d.activeIngredientAr)?.takeIf { it.isNotBlank() }
             }
             DdCard(tokens = tokens, radius = 24.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -412,13 +442,6 @@ fun DoseScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    DdQuietButton(if (arabic) "تغيير" else "Change", tokens, onClick = {
-                        selectedId = null; selectedProductId = null; selectedCategory = "drugs"
-                        selectedName = null; lookup = null
-                        indication = null; dosesPerDay = 1; weightConfirmed = false
-                        liverRisk = false; leaflet = null
-                    })
                 }
                 if (!refused && lookup is DoseLookup.Rules) {
                     Spacer(Modifier.height(10.dp))
@@ -492,14 +515,7 @@ fun DoseScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    NumberField(
-                        label = if (arabic) "أو اكتب الوزن بالكيلوجرام" else "Or type the weight in kg",
-                        value = weightText,
-                        onValue = { weightText = it; weightConfirmed = false },
-                        arabic = arabic,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+
                 } else {
                     Box(
                         Modifier
@@ -702,7 +718,7 @@ fun DoseScreen(
                                 )
                             }
                         } else {
-                            Card {
+                            if (false) Card {
                                 Text(
                                     if (arabic) "اعتماد هذا الشكل" else "Approval for this form",
                                     style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -872,7 +888,7 @@ fun DoseScreen(
                                     }
 
                                     else -> applicable.forEach { rule ->
-                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic)
+                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1)
                                     }
                                 }
                             }
@@ -975,6 +991,30 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
  * ceiling of 900 and 900 is one ceiling, and printing "900 - 900" reads as a mistake to anyone
  * checking a dose.
  */
+/**
+ * The frequency with its agreement, as the mockup writes it: "كل 12 ساعة (مرتان يومياً)".
+ * Arabic counts in words for one and two, and the counted noun in its plural for three to ten.
+ */
+internal fun dosesWord(n: Int, arabic: Boolean): String = when {
+    !arabic -> if (n == 1) " (once daily)" else " (" + n + " times daily)"
+    n == 1 -> " (مرة يومياً)"
+    n == 2 -> " (مرتان يومياً)"
+    n in 3..10 -> " (" + n + " مرات يومياً)"
+    else -> " (" + n + " مرة يومياً)"
+}
+
+/**
+ * The source line the mockup draws: "نشرة GSK المعتمدة". The publisher the catalogue stores looks
+ * like "Egyptian leaflet - Augmentin", so the brand after the dash is what the line names. A rule
+ * with no publisher says so instead of showing an empty badge.
+ */
+internal fun leafletSourceLabel(publisher: String?, arabic: Boolean): String {
+    val raw = publisher?.trim().orEmpty()
+    val brand = if (raw.contains(" - ")) raw.substringAfter(" - ").trim() else raw
+    if (brand.isEmpty()) return if (arabic) "المصدر غير مذكور" else "source not stated"
+    return if (arabic) "نشرة " + brand + " المعتمدة" else brand + " leaflet"
+}
+
 private fun rangeText(lo: Double, hi: Double, unit: String): String {
     val a = fmt(lo); val b = fmt(hi)
     return if (a == b) a + " " + unit else a + " - " + b + " " + unit
@@ -998,7 +1038,7 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * that is the audit trail a reviewed dose has to keep.
  */
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean) {
+private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
@@ -1006,130 +1046,112 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
     val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
     val unitDaily = unitLabel(rule.doseUnit, daily?.second ?: 1.0, arabic)
 
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(emerald.copy(alpha = 0.10f))
-            .border(1.dp, emerald.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-            .padding(14.dp),
+            .border(1.dp, emerald.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
     ) {
-        Text(
-            rule.indication(if (arabic) "ar" else "en"),
-            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+        // The mockup's card carries a faint syringe in its lower corner.
+        Icon(
+            YpIcons.Syringe,
+            contentDescription = null,
+            tint = emerald.copy(alpha = 0.13f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 4.dp, bottom = 2.dp)
+                .size(60.dp),
         )
-        rule.conditionEn?.let { c ->
-            Spacer(Modifier.height(2.dp))
-            Text(
-                if (arabic) (rule.conditionAr ?: c) else c,
-                style = ddSt(10.5f, FontWeight.Medium, emerald),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        if (perDose != null) {
-            val single = Math.abs(perDose.first - perDose.second) < 0.001
-            Text(
-                if (arabic) "الجرعة لكل مرة" else "Dose per administration",
-                style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-            )
-            Spacer(Modifier.height(4.dp))
-            DdLtr {
+        Column(Modifier.padding(14.dp)) {
+            if (showIndication) {
                 Text(
-                    text = (if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)) + " " + unit,
-                    style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                    rule.indication(if (arabic) "ar" else "en"),
+                    style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
                 )
-            }
-            val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
-            if (freq.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                DdPill(
-                    text = freq,
-                    background = tokens.recessed,
-                    foreground = tokens.textPrimary,
-                    border = tokens.recessedBorder,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            DdDivider(tokens)
-            Spacer(Modifier.height(8.dp))
-            daily?.let { d ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text(
-                        if (arabic) "الحد الأقصى اليومي" else "Daily ceiling",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    DdLatin(
-                        rangeText(d.first, d.second, unitDaily),
-                        tokens,
-                        size = 11.5f,
-                        weight = FontWeight.ExtraBold,
-                    )
-                }
-                if (rule.isPerDay) {
+                rule.conditionEn?.let { c ->
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        if (arabic) "النشرة تذكر هذا كمبلغ يومي" else "The label states this as a daily amount",
-                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                        if (arabic) (rule.conditionAr ?: c) else c,
+                        style = ddSt(10.5f, FontWeight.Medium, emerald),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(10.dp))
             }
-            if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text(
-                        if (arabic) "الحجم" else "Volume",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    DdLatin(
-                        rangeText(perDose.first / concentrationMgPerMl, perDose.second / concentrationMgPerMl, "mL"),
-                        tokens,
-                        size = 11.5f,
-                        weight = FontWeight.ExtraBold,
-                        color = emerald,
-                    )
-                }
+            if (perDose != null) {
+                val single = Math.abs(perDose.first - perDose.second) < 0.001
+                val mgText = (if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit
+                val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
+                    (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 Text(
-                    if (arabic) "من تركيز المستحضر في الكتالوج" else "From the product's concentration in the catalog",
-                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                    if (arabic) "الجرعة لكل مرة" else "Dose per administration",
+                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                 )
-                Spacer(Modifier.height(6.dp))
-            } else if (rule.doseUnit == "mg") {
-                Text(
-                    if (arabic) "الحجم غير متاح لهذا المستحضر: التركيز غير مذكور في بيانات الكتالوج."
-                    else "Volume is not available for this product: its concentration is not in the catalog data.",
-                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f),
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            rule.maxSingleMg?.let {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        modifier = Modifier.weight(1f, fill = false),
+                    ) {
+                        DdLtr {
+                            Text(
+                                if (volume != null) rangeText(volume.first, volume.second, "mL") else mgText,
+                                style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                            )
+                        }
+                        if (volume != null) {
+                            Spacer(Modifier.width(4.dp))
+                            DdLtr {
+                                Text(
+                                    "(" + mgText + ")",
+                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+                    if (freq.isNotBlank()) {
+                        DdPill(
+                            text = freq + dosesWord(dosesPerDay, arabic),
+                            background = tokens.emeraldSurface,
+                            foreground = tokens.emerald,
+                            border = tokens.emeraldBorder,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                DdDivider(tokens)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (arabic) "سقف الجرعة الواحدة" else "Per-dose ceiling",
+                        (if (arabic) "الحد الأقصى: " else "Maximum: ") +
+                            (rule.maxSingleMg?.let { fmt(it) + (if (arabic) " مجم/جرعة" else " mg/dose") }
+                                ?: (if (arabic) "غير مذكور" else "not stated")),
                         style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    DdLatin(fmt(it) + " " + unitLabel(rule.doseUnit, it, arabic), tokens, size = 11.5f, weight = FontWeight.ExtraBold)
-                }
-                Spacer(Modifier.height(4.dp))
-            }
-            rule.maxDailyMg?.let {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Text(
-                        if (arabic) "سقف اليوم" else "Daily ceiling",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
+                        leafletSourceLabel(rule.sourcePublisher, arabic),
+                        style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    DdLatin(fmt(it) + " " + unitLabel(rule.doseUnit, it, arabic), tokens, size = 11.5f, weight = FontWeight.ExtraBold)
                 }
-                Spacer(Modifier.height(4.dp))
+                // The daily cap stays under the per-dose line, small: the mockup draws the per-dose
+                // ceiling, and a daily cap is a different number a reader must not confuse with it.
+                if (daily != null && rule.maxDailyMg != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Text(
+                            if (arabic) "الحد الأقصى اليومي" else "Daily ceiling",
+                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        DdLatin(rangeText(daily.first, daily.second, unitDaily), tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textSecondary)
+                    }
+                }
             }
-        }
         if (rule.ageFloorAssumed) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1184,6 +1206,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         rule.sourceUrl?.let {
             Spacer(Modifier.height(2.dp))
             Text(it, style = ddSt(9.5f, FontWeight.Medium, emerald))
+        }
         }
     }
 }

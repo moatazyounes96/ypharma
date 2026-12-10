@@ -160,6 +160,11 @@ class SevenScreensScreenShotTest {
             // The rule set is dosed per weight and per age band, so a frame with only a weight stops at
             // "enter the age" and never draws the dose. 36 months is inside this rule's 3 to 144 band.
             ageMonthsText = "36",
+            recent = listOf(
+                30259L to "أوجمنتين ١ جم أقراص مغلفة",
+                30260L to "بنادول",
+                30261L to "أسبرين",
+            ),
         )
         InteractionsFrameSelected = listOf(1L to "Warfarin 5 mg tablets", 2L to "Aspirin 81 mg tablets")
         InteractionsFrameOverride = SelectionLookup.Loaded(
