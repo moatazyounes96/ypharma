@@ -49,7 +49,7 @@ enum class ThemeMode(val labelEn: String, val labelAr: String) {
 
 enum class BgStyle(val labelEn: String, val labelAr: String) {
     MESH("Mesh", "ألوان ناعمة"),
-    SILK("Silk", "خطوط انسيابية"),
+    SILK("Silk", "خيوط"),
     PLAIN("Plain", "بسيط"),
     DOTS("Dots", "نقاط")
 }
