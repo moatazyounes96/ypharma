@@ -132,6 +132,8 @@ internal data class DoseFrameOverride(
     val weightText: String? = null,
     val ageMonthsText: String? = null,
     val recent: List<Pair<Long, String>> = emptyList(),
+    /** The catalog's own short dosage form for the frame product; the app reads it off the leaflet. */
+    val form: String? = null,
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
@@ -441,6 +443,27 @@ fun DoseScreen(
                                 size = 11f,
                                 weight = FontWeight.Medium,
                                 color = tokens.textSecondary,
+                            )
+                        }
+                        // Moa, 2026-12-11: the dosage form with the concentration the catalog states for
+                        // this product (mg of active ingredient per mL) on the same line. The number is the
+                        // catalog's own: when it states no concentration, only the form is written.
+                        val doseForm = leaflet?.let { d ->
+                            if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
+                            else d.dosageFormShortEn ?: d.dosageFormShortAr
+                        } ?: DosePreviewOverride?.form
+                        val concMgPerMl = (lookup as? DoseLookup.Rules)?.concentrationMgPerMl
+                            ?.takeIf { it > 0 }
+                        if (!doseForm.isNullOrBlank() || concMgPerMl != null) {
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                listOfNotNull(
+                                    doseForm?.takeIf { it.isNotBlank() },
+                                    concMgPerMl?.let { fmt(it) + (if (arabic) " مجم/مل" else " mg/mL") },
+                                ).joinToString(" · "),
+                                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

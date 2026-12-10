@@ -163,6 +163,9 @@ class SevenScreensScreenShotTest {
             // The rule set is dosed per weight and per age band, so a frame with only a weight stops at
             // "enter the age" and never draws the dose. 36 months is inside this rule's 3 to 144 band.
             ageMonthsText = "36",
+            // The fixture rule below is a suspension rule (457 mg / 5 ml = 91.4 mg/mL), so the frame's
+            // product and form say suspension too: the app reads this form off the catalog leaflet.
+            form = "معلق",
             recent = listOf(
                 30259L to "أوجمنتين ١ جم أقراص مغلفة",
                 30260L to "بنادول",
@@ -331,7 +334,7 @@ class SevenScreensScreenShotTest {
     private fun doseScreen() = DoseScreen(
         arabic = true,
         productId = 30259L,
-        productName = "أوجمنتين ١ جم أقراص مغلفة",
+        productName = "أوجمنتين ٤٥٧ مجم/٥ مل معلق",
     )
 
     // ---- the dose calculator, three themes ---------------------------------------------------
