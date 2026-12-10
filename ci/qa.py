@@ -684,6 +684,106 @@ def detail_open(text):
     return bool(re.search(DETAIL_OPEN, text or '', re.I))
 
 
+def _inside(child, parent, pad=2):
+    """True when the child's box sits inside the parent's box."""
+    b, p = child['b'], parent['b']
+    return b[0] >= p[0] - pad and b[2] <= p[2] + pad and b[1] >= p[1] - pad and b[3] <= p[3] + pad
+
+
+def _search_field(ns):
+    return next((x for x in ns if 'EditText' in x['cls']), None)
+
+
+def _suggest_panel(ns):
+    """The search suggestion panel: a scrollable list that opens directly under the search field.
+
+    Main's harness fix (2026-12-10 11:51): a tap meant for the first result landed in this panel and
+    opened another department's product (run 48406516663), which read as a badge defect on a page the
+    suite never meant to open. The panel is found geometrically because the dump carries no resource
+    ids: a ListView whose top is at the field's bottom and which is shorter than the screen.
+    """
+    fld = _search_field(ns)
+    if not fld:
+        return None
+    bottom = fld['b'][3]
+    for x in ns:
+        b = x['b']
+        if 'ListView' in x['cls'] and b[1] >= bottom - 40 and b[3] > b[1] and (b[3] - b[1]) < 1300:
+            return x
+    return None
+
+
+def _dismiss_suggestions(tries=3):
+    """Close the suggestion panel before anything taps the results underneath it. Returns True when
+    the panel is gone. BACK is only pressed while the panel is actually there, so this cannot walk
+    the app out of the search screen."""
+    for _ in range(tries):
+        if not _suggest_panel(dump()):
+            return True
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(1.3)
+    return not _suggest_panel(dump())
+
+
+def _result_containers(ns):
+    """Every scrollable list on screen that is not the suggestion panel."""
+    panel = _suggest_panel(ns)
+    out = []
+    for x in ns:
+        if 'ListView' not in x['cls'] and 'RecyclerView' not in x['cls']:
+            continue
+        if panel and (_inside(x, panel) or _inside(panel, x)):
+            continue
+        out.append(x)
+    return out
+
+
+def _chip_rail(ns, labels):
+    """The horizontal band the department chips sit in, as (y, x0, x1), or None when no chip is on
+    screen. Scrolling is aimed at the rail itself: a swipe at a guessed height moves the page and the
+    chip row never moves (run 48406516663)."""
+    chips = [x for x in ns if (x.get('text') or '').strip() in labels and 0 < (x['b'][3] - x['b'][1]) < 200]
+    if not chips:
+        return None
+    y = sum(c['cy'] for c in chips) // len(chips)
+    x0 = min(c['b'][0] for c in chips)
+    x1 = max(c['b'][2] for c in chips)
+    for x in ns:
+        b = x['b']
+        if 'ListView' in x['cls'] and b[1] <= y <= b[3] and (b[2] - b[0]) > (x1 - x0):
+            return (y, b[0] + 30, b[2] - 30)
+    return (y, max(x0 - 40, 30), min(x1 + 40, 1050))
+
+
+def _tap_chip_label(label, labels, tries=9):
+    """Tap a chip by its own label, scrolling the rail sideways until it is on screen, and prove the
+    rail moved rather than the page: the chip x positions have to change after a swipe."""
+    for _ in range(tries):
+        ns = dump()
+        hit = next((x for x in ns if (x.get('text') or '').strip() == label
+                    and 0 < (x['b'][3] - x['b'][1]) < 200), None)
+        if hit:
+            adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy']))
+            time.sleep(3.5)
+            return True
+        rail = _chip_rail(ns, labels)
+        if rail is None:
+            # No chip on screen: bring the rail into view vertically. Never swipe sideways blind.
+            adb('shell', 'input', 'swipe', '540', '1400', '540', '900', '350')
+            time.sleep(1.5)
+            continue
+        y, x0, x1 = rail
+        before = [c['cx'] for c in ns if (x.get('text') or '').strip() in labels]
+        adb('shell', 'input', 'swipe', str(x1), str(y), str(x0), str(y), '350')
+        time.sleep(1.5)
+        after = [c['cx'] for c in dump() if (c.get('text') or '').strip() in labels]
+        if after == before:
+            # RTL profile: the other direction moves it.
+            adb('shell', 'input', 'swipe', str(x0), str(y), str(x1), str(y), '350')
+            time.sleep(1.5)
+    return False
+
+
 def _open_first_result(tag, header=DETAIL_OPEN, q=None):
     """Open the first result card, from the dump when the query is known.
 
@@ -695,16 +795,36 @@ def _open_first_result(tag, header=DETAIL_OPEN, q=None):
     in hand, tap the lowest node carrying it: that is the card, not the suggestion row above it.
     """
     if q:
+        # Main's harness fix (2026-12-10): close the suggestion panel, then only tap a node that sits
+        # inside a results container, so a tap cannot land in the panel and open another page.
+        _dismiss_suggestions()
         ns = dump()
+        conts = _result_containers(ns)
         cands = [x for x in ns if re.search(re.escape(q), x['text'] or '', re.I)
                  and x['cy'] > 700 and 0 < (x['b'][3] - x['b'][1]) < 400]
-        if cands:
-            c = max(cands, key=lambda z: z['cy'])
+        good = [c for c in cands if any(_inside(c, k) for k in conts)]
+        if good:
+            c = max(good, key=lambda z: z['cy'])
+            holder = next(k for k in conts if _inside(c, k))
+            log('  [result tap] %r y=%d inside %s bounds=%s'
+                % ((c['text'] or '')[:40], c['cy'], holder['cls'], holder['b']))
             adb('shell', 'input', 'tap', str(c['cx']), str(c['cy'])); time.sleep(4)
             if find(header):
                 return True
             adb('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
-    for y in (1050, 950, 900, 1650, 1450, 1250):
+        elif cands:
+            log('  [result tap] %d candidates, none inside a results container; not tapping blind'
+                % len(cands))
+    # Positional fallback, but only at heights that lie inside a results container. A fixed y that the
+    # container does not cover is how a tap used to land on the wrong page.
+    _dismiss_suggestions()
+    ns = dump()
+    ys = []
+    for k in _result_containers(ns):
+        b = k['b']
+        for frac in (0.12, 0.3, 0.5):
+            ys.append(b[1] + int((b[3] - b[1]) * frac))
+    for y in (ys or [1050, 950, 900]):
         adb('shell', 'input', 'tap', '540', str(y)); time.sleep(4)
         if find(header):
             return True
@@ -8772,30 +8892,16 @@ def suite_v3dept():
     shot('v3d_narrow_home')
 
     def chip_y(ns=None):
+        """The chip rail's own height, for the two visibility swipes below. Falls back to the old
+        constant only when no chip is on screen at all."""
         ns = ns if ns is not None else dump()
-        for x in ns:
-            if (x.get('text') or '').strip() in ARABIC_LABELS + EN_LABELS:
-                return str(x['cy'])
-        return '640'
+        rail = _chip_rail(ns, ARABIC_LABELS + EN_LABELS)
+        return str(rail[0]) if rail else '640'
 
     def tap_chip(label):
-        """Tap a chip by its own label, scrolling the row sideways until the label is on screen.
-        A positional tap is wrong here: the row scrolls, and All sits at the head of it.
-        Nine swipes, not five: run 48374415265 gave up two chips short and recorded "chip not found"
-        for biocides and devices, which reads like a missing department rather than a scroll."""
-        for _ in range(9):
-            ns = dump()
-            hit = next((x for x in ns if (x.get('text') or '').strip() == label
-                        and 0 < (x['b'][3] - x['b'][1]) < 200), None)
-            if hit:
-                adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy'])); time.sleep(3.5)
-                return True
-            # The row is RTL in this profile, so the next chips are to the LEFT and a right-to-left
-            # swipe moves nothing (run 48366512237: two byte-identical dumps). Try the other way too.
-            adb('shell', 'input', 'swipe', '650', chip_y(ns), '150', chip_y(ns), '350'); time.sleep(1.5)
-            if not any((x.get('text') or '').strip() == label for x in dump()):
-                adb('shell', 'input', 'swipe', '150', chip_y(ns), '650', chip_y(ns), '350'); time.sleep(1.5)
-        return False
+        """Tap a chip by its own label. The rail is scrolled at its own height and the movement is
+        proven, so a swipe cannot scroll the page instead (main, 2026-12-10)."""
+        return _tap_chip_label(label, ARABIC_LABELS + EN_LABELS)
 
     if not open_search_field():
         _v('v3d_chips_visible', False, 'the search screen never opened on the narrow profile')
@@ -9338,25 +9444,11 @@ def suite_v3badges():
         rec.append('== %s\n%s\n' % (tag, t))
         return t
 
-    def chip_y(ns=None):
-        ns = ns if ns is not None else dump()
-        for x in ns:
-            if (x.get('text') or '').strip() in [d[0] for d in DEPTS]:
-                return str(x['cy'])
-        return '640'
+    CHIP_LABELS = [d[0] for d in DEPTS]
 
     def tap_chip(label):
-        for _ in range(9):
-            ns = dump()
-            hit = next((x for x in ns if (x.get('text') or '').strip() == label
-                        and 0 < (x['b'][3] - x['b'][1]) < 200), None)
-            if hit:
-                adb('shell', 'input', 'tap', str(hit['cx']), str(hit['cy'])); time.sleep(3.5)
-                return True
-            adb('shell', 'input', 'swipe', '650', chip_y(ns), '150', chip_y(ns), '350'); time.sleep(1.5)
-            if not any((x.get('text') or '').strip() == label for x in dump()):
-                adb('shell', 'input', 'swipe', '150', chip_y(ns), '650', chip_y(ns), '350'); time.sleep(1.5)
-        return False
+        # The rail is scrolled at its own height and the movement is proven (main, 2026-12-10).
+        return _tap_chip_label(label, CHIP_LABELS)
 
     def open_dept(chip, q, tag):
         _ensure_home(); _home_top()
