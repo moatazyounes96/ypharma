@@ -431,8 +431,13 @@ fun SettingsScreen(
                                             .clip(CircleShape)
                                             .background(color)
                                             .border(
-                                                if (isSelected) 3.dp else 0.dp,
-                                                if (isSelected) YpColor.Navy else Color.Transparent,
+                                                // Light keeps the exact hexes, but amber (1.9:1) and sky (2.5:1)
+                                                // sit under the 3:1 a graphic needs against the card, so an
+                                                // unselected dot gets a hairline of its own colour darkened.
+                                                if (isSelected) 3.dp else if (!com.younes.ypharma.ui.theme.AppThemeState.isDark) 1.5.dp else 0.dp,
+                                                if (isSelected) YpColor.Navy
+                                                else if (!com.younes.ypharma.ui.theme.AppThemeState.isDark) androidx.compose.ui.graphics.lerp(color, Color.Black, 0.45f)
+                                                else Color.Transparent,
                                                 CircleShape
                                             )
                                             .clickable { com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
