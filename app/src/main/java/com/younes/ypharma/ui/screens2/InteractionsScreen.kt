@@ -383,7 +383,7 @@ fun InteractionsScreen(
                                                  else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
                                     else (if (d.rolesKnown) "No active ingredients are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."
                                           else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary).accentLookalike)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                     else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
 
@@ -392,7 +392,7 @@ fun InteractionsScreen(
                                                  else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
                                     else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
                                           else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary).accentLookalike)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                     else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
 
