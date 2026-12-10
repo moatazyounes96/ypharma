@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -652,19 +654,21 @@ internal fun DdMakerCard(
             // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
                 Box(Modifier.size(width = logoWidth, height = 96.dp).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
-                    // Dark theme only: a soft white halo behind the mark, so the faint watermark reads
-                    // against the dark card. The light theme draws nothing behind it.
+                    // Dark theme only: the mark's own silhouette in white, drawn twice and slightly
+                    // enlarged behind it, so the glow follows the icon instead of filling a disc
+                    // (a disc reads as a smudge under a wide wordmark). Light theme draws nothing.
                     if (tokens.isDark) {
-                        Box(
-                            Modifier.matchParentSize().background(
-                                Brush.radialGradient(
-                                    0f to Color.White.copy(alpha = 0.14f),
-                                    0.55f to Color.White.copy(alpha = 0.06f),
-                                    1f to Color.Transparent,
-                                ),
-                                CircleShape,
-                            ),
-                        )
+                        listOf(1.16f to 0.05f, 1.07f to 0.08f).forEach { (grow, a) ->
+                            Image(
+                                bitmap = logo,
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn),
+                                modifier = Modifier.fillMaxSize().graphicsLayer {
+                                    rotationZ = -12f; alpha = a; scaleX = grow; scaleY = grow
+                                },
+                            )
+                        }
                     }
                     Image(
                         bitmap = logo,

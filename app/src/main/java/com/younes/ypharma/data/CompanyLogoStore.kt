@@ -125,17 +125,7 @@ object CompanyLogoStore {
     /** Blocking (network/disk): call from Dispatchers.IO. Null when the company has no hosted logo. */
     fun forManufacturer(ctx: Context, name: String?): Bitmap? {
         val url = hostedUrlFor(ctx, name) ?: return null
-        synchronized(bitmaps) { if (bitmaps.containsKey(url)) return bitmaps[url] }
-        val dir = DeviceCache.logoDir() ?: File(ctx.cacheDir, "company_logos").apply { mkdirs() }
-        val file = File(dir, MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + ".png")
-        var bmp: Bitmap? = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
-        if (bmp == null) runCatching {
-            client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (r.isSuccessful) { val b = r.body?.bytes(); if (b != null) { file.writeBytes(b); bmp = BitmapFactory.decodeByteArray(b, 0, b.size); DeviceCache.trimImages() } }
-            }
-        }
-        if (bmp != null) synchronized(bitmaps) { bitmaps[url] = bmp }
-        return bmp
+        return forUrl(ctx, url)
     }
 
     /**
