@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.younes.ypharma.Recents
+import kotlinx.coroutines.flow.first
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 
@@ -45,7 +48,7 @@ private data class ToolCard(
     val tall: Boolean = true,
 )
 
-private fun toolCards(arabic: Boolean, unread: Int): List<ToolCard> = listOf(
+private fun toolCards(arabic: Boolean, unread: Int, savedCount: Int, dosesToday: Int): List<ToolCard> = listOf(
     ToolCard(
         "interactions", YpIcons.Interactions,
         "التداخلات الدوائية", "Drug interactions",
@@ -68,13 +71,17 @@ private fun toolCards(arabic: Boolean, unread: Int): List<ToolCard> = listOf(
         "reminders", YpIcons.DoseClock,
         "التذكيرات", "Reminders",
         "جرعاتك اليومية", "Your daily doses",
-        null, null, Color(0xFF4F46E5),
+        if (dosesToday > 0) (if (arabic) "$dosesToday اليوم" else "$dosesToday today") else null,
+        if (dosesToday > 0) (if (arabic) "$dosesToday اليوم" else "$dosesToday today") else null,
+        Color(0xFF4F46E5),
     ),
     ToolCard(
         "saved", YpIcons.Bookmark,
         "المحفوظات", "Saved",
         "الأدوية التي حفظتها", "Medicines you saved",
-        null, null, Color(0xFFE11D48), tall = false,
+        if (savedCount > 0) (if (arabic) "$savedCount محفوظة" else "$savedCount saved") else null,
+        if (savedCount > 0) (if (arabic) "$savedCount محفوظة" else "$savedCount saved") else null,
+        Color(0xFFE11D48), tall = false,
     ),
     ToolCard(
         "notifications", YpIcons.Bell,
@@ -92,7 +99,12 @@ fun ToolsHubScreen(
     onSelectTab: (String) -> Unit = {},
     onOpen: (String) -> Unit = {}
 ) {
-    val cards = toolCards(arabic, NotifBadge.count)
+    // The two count chips read the app's own stores, never a number made up here: the saved list the
+    // saved screen draws, and today's doses from the reminders database the reminders screen reads.
+    // A store that answers nothing leaves its chip off.
+    val savedCount = Recents.saved.size
+    val dosesToday = rememberDosesToday()
+    val cards = toolCards(arabic, NotifBadge.count, savedCount, dosesToday)
     Scaffold(containerColor = YpColor.Bg,
         bottomBar = {
             YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
@@ -144,6 +156,26 @@ fun ToolsHubScreen(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+/** Today's scheduled doses, from the same reminders database the reminders screen reads. 0 when unknown. */
+@Composable
+private fun rememberDosesToday(): Int {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val count by androidx.compose.runtime.produceState(0) {
+        val n = runCatching {
+            val repo = com.younes.ypharma.reminders.data.RemindersRepository.getInstance(context)
+            val cal = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }
+            val start = cal.timeInMillis
+            val end = start + 24L * 60L * 60L * 1000L
+            repo.getEventsBetween(start, end).first().size
+        }.getOrDefault(0)
+        value = n
+    }
+    return count
 }
 
 @Composable
