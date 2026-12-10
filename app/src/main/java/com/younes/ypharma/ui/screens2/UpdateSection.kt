@@ -1,6 +1,8 @@
 package com.younes.ypharma.ui.screens2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -15,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppUpdate
 import com.younes.ypharma.AppUpdater
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpShape
 import kotlinx.coroutines.Dispatchers
@@ -24,9 +28,21 @@ import java.io.File
 
 private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downloading, Ready, HashBad, SigBad, DlFailed }
 
-/** Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install. */
+/**
+ * Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install.
+ *
+ * Two entry points, one updater: [UpdateSection] is the shipped card and is what every call site and the
+ * screen-shot test use, unchanged. [UpdateSectionCard] is the redesigned Settings screen's version card,
+ * which draws the same state and makes the same calls in the detail-screen material. DdTokens is internal
+ * to this module, so only the token-taking one is internal.
+ */
 @Composable
 fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
+    UpdateSectionCard(arabic = arabic, tokens = null, onOpenUpdates = onOpenUpdates)
+}
+
+@Composable
+internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf(UpdStage.Idle) }
@@ -83,40 +99,97 @@ fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
         UpdStage.DlFailed -> if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
     }
 
-    Column(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)
-    ) {
-        Text(if (arabic) "إصدار التطبيق" else "App version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
-        Text(current, fontSize = 12.sp, color = YpColor.TextMuted)
-        if (status != null) Text(status, fontSize = 12.sp, color = YpColor.Navy, modifier = Modifier.padding(top = 6.dp))
-        if (stage == UpdStage.Downloading) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+    val busy = stage == UpdStage.Checking || stage == UpdStage.Downloading
+    val buttonLabel = when (stage) {
+        UpdStage.Ready -> if (arabic) "تثبيت" else "Install"
+        UpdStage.Available -> if (arabic) "تحديث" else "Update"
+        else -> if (arabic) "تحقق من تحديث" else "Check for update"
+    }
+    val onButton: () -> Unit = {
+        when (stage) {
+            UpdStage.Ready -> file?.let { f ->
+                if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
+            }
+            UpdStage.Available -> onOpenUpdates()
+            else -> doCheck()
         }
-        Spacer(Modifier.height(10.dp))
-        val busy = stage == UpdStage.Checking || stage == UpdStage.Downloading
-        Button(
-            onClick = {
-                when (stage) {
-                    UpdStage.Ready -> file?.let { f ->
-                        if (AppUpdater.canInstall(ctx)) AppUpdater.install(ctx, f) else AppUpdater.openInstallPermission(ctx)
-                    }
-                    UpdStage.Available -> onOpenUpdates()
-                    else -> doCheck()
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth(),
-            shape = YpShape.button,
-            colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+    }
+
+    if (tokens == null) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(14.dp)
         ) {
-            Text(
-                when (stage) {
-                    UpdStage.Ready -> if (arabic) "تثبيت" else "Install"
-                    UpdStage.Available -> if (arabic) "تحديث" else "Update"
-                    else -> if (arabic) "تحقق من تحديث" else "Check for update"
-                },
-                fontSize = 13.sp
-            )
+            Text(if (arabic) "إصدار التطبيق" else "App version", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = YpColor.Navy)
+            Text(current, fontSize = 12.sp, color = YpColor.TextMuted)
+            if (status != null) Text(status, fontSize = 12.sp, color = YpColor.Navy, modifier = Modifier.padding(top = 6.dp))
+            if (stage == UpdStage.Downloading) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onButton,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                shape = YpShape.button,
+                colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+            ) {
+                Text(buttonLabel, fontSize = 13.sp)
+            }
+        }
+    } else {
+        val shape = RoundedCornerShape(12.dp)
+        DdCard(tokens, radius = 24.dp, padding = 16.dp) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (arabic) "إصدار التطبيق" else "App version",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary)
+                )
+                // The version string keeps its Latin order on both pages.
+                DdLtr {
+                    Text(
+                        text = current,
+                        style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+            if (status != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(status, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+            }
+            if (stage == UpdStage.Downloading) {
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = tokens.brand
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            val fill = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF141926)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(shape)
+                    .background(if (busy) fill.copy(alpha = 0.6f) else fill)
+                    .border(1.dp, if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color.Transparent, shape)
+                    .clickable(enabled = !busy, onClick = onButton),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                YpIcon(YpIcons.SwapArrows, null, Color.White, size = 14.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(buttonLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
+            }
         }
     }
 
