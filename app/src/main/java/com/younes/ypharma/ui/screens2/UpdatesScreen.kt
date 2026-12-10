@@ -198,10 +198,6 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     if (arabic) "جارٍ التحقق..." else "Checking...",
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
                 )
-                upToDate -> Text(
-                    if (arabic) "أنت على آخر إصدار" else "You are on the latest version",
-                    style = ddSt(12.5f, FontWeight.Bold, tokens.emerald),
-                )
                 failed -> Text(
                     if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
