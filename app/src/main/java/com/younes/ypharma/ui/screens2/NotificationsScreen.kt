@@ -76,10 +76,11 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
         val mins = java.time.Duration.between(at, java.time.Instant.now()).toMinutes().coerceAtLeast(0)
         return when {
             mins < 1 -> if (arabic) "الآن" else "Just now"
-            mins < 60 -> if (arabic) "قبل $mins دقيقة" else "$mins min ago"
+            mins < 60 -> if (arabic) agoArabic(mins.toInt(), "دقيقة", "دقيقتين", "دقائق")
+                         else "$mins min ago"
             else -> {
                 val hrs = mins / 60
-                if (arabic) "قبل $hrs ساعة" else "$hrs h ago"
+                if (arabic) agoArabic(hrs.toInt(), "ساعة", "ساعتين", "ساعات") else "$hrs h ago"
             }
         }
     }
@@ -272,11 +273,6 @@ fun NotificationsScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                notifWhen(n.createdAt, arabic),
-                                                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                                                maxLines = 1,
-                                            )
                                         }
                                         if (dispBody.isNotBlank()) {
                                             Spacer(Modifier.height(4.dp))
@@ -295,6 +291,15 @@ fun NotificationsScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
+                                        }
+                                        val whenText = notifWhen(n.createdAt, arabic)
+                                        if (whenText.isNotBlank()) {
+                                            Spacer(Modifier.height(3.dp))
+                                            Text(
+                                                whenText,
+                                                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                                                maxLines = 1,
+                                            )
                                         }
                                     }
                                     Spacer(Modifier.width(8.dp))
@@ -351,4 +356,16 @@ fun NotificationsScreen(
             onDismiss = { confirmAll = false },
         )
     }
+}
+
+/**
+ * An elapsed time in Arabic, with the agreement the count asks for: قبل ساعة, قبل ساعتين, قبل 3 ساعات.
+ * The singular noun follows one, the dual follows two, the plural follows three to ten, and eleven and
+ * up go back to the singular accusative, which is what a counted noun does.
+ */
+private fun agoArabic(n: Int, one: String, two: String, many: String): String = when {
+    n == 1 -> "قبل " + one
+    n == 2 -> "قبل " + two
+    n in 3..10 -> "قبل $n " + many
+    else -> "قبل $n " + one
 }
