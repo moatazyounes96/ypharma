@@ -55,7 +55,11 @@ class BeforeAfterShotTest {
     /** Mean relative luminance of the captured frame. The guard below fails a leg that
      *  photographed the wrong theme instead of letting a light frame pass as "dark". */
     private fun meanLuma(name: String): Double {
-        val f = java.io.File("build/before/$name.png")
+        // captureRoboImage resolves "build/before/..." against the app module dir, while File()
+        // resolves against the Gradle working directory (the repo root), so try both.
+        val rel = "build/before/$name.png"
+        val f = listOf(java.io.File(rel), java.io.File("app/$rel")).firstOrNull { it.isFile }
+            ?: java.io.File(rel)
         assertTrue("shot was not written: ${f.absolutePath}", f.isFile)
         val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath)
             ?: throw AssertionError("shot could not be decoded: ${f.absolutePath}")
