@@ -194,8 +194,9 @@ object YpCatalog {
             // which is a human-written label (main, 2026-12-09 17:26).
             sEn = strengthOf(r),
             subtitle = listOfNotNull(r.text("form_en")).joinToString("|").takeIf { it.isNotEmpty() },
-            price = if (r.isNull("price_from_egp")) null else r.optDouble("price_from_egp", 0.0)
-                .takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
+            price = listOf("price_egp", "price_from_egp")
+                .firstNotNullOfOrNull { k -> if (r.isNull(k)) null else r.optDouble(k, 0.0) }
+                ?.takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
             shortFormEn = r.text("form_en"),
             shortFormAr = r.text("form_ar"),
             ingredientEn = ingredient.takeIf { it.isNotEmpty() },
@@ -356,9 +357,20 @@ object YpCatalog {
             prod.text("atc_group_ar")
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
 
-        val price = if (prod.isNull("price_from_egp")) null else prod.optDouble("price_from_egp", 0.0).takeIf { it > 0 }
+        // The column is price_egp. "price_from_egp" was asked for by this reader and by the search card
+        // and is produced by nothing in the catalogue, so every price came back null and the screen fell
+        // back to the leaflet line. Read the column that exists, keep the old key as a second chance for
+        // a payload that still sends it, and treat 0 as no price rather than a free product.
+        val price = listOf("price_egp", "price_from_egp")
+            .firstNotNullOfOrNull { k -> if (prod.isNull(k)) null else prod.optDouble(k, 0.0) }
+            ?.takeIf { it > 0 }
 
+        // The logo gate: companyLogoOk is @Transient and defaults to false, and only the legacy
+        // repository ever set it, so on this path DetailScreen returned before looking at either logo
+        // source. A company row here is enough to let the hosted lookup answer, with the bundled set
+        // as the offline fallback.
         return PackageDetail(
+            companyLogoOk = company != null,
             category = category,
             rowNo = rowNo,
             productId = prod.text("product_id"),
