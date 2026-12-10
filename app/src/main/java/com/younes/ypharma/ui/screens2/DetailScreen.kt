@@ -54,11 +54,6 @@ import kotlinx.coroutines.launch
 /** Test hook: when set, the screen shows this record instead of loading from the network. */
 internal var DetailPreviewOverride: PackageDetail? = null
 
-/**
- * Test hook: forces the width of the manufacturer watermark box so the two candidate sizes can be
- * rendered side by side. Nothing in a normal run sets it; the card uses 96dp.
- */
-internal var MakerLogoWidthOverride: androidx.compose.ui.unit.Dp? = null
 
 /**
  * Test hook: when set, the reviews card renders this data in the signed-in state without a network
@@ -780,7 +775,6 @@ fun DetailScreen(
                                     p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
                                 ).joinToString(" · ").ifBlank { null },
                                 tokens = dd,
-                                logoWidth = MakerLogoWidthOverride ?: 96.dp,
                                 onCopyRegistration = {},
                             )
                         }

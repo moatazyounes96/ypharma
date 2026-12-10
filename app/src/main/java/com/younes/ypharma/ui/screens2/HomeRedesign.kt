@@ -73,38 +73,21 @@ import com.younes.ypharma.ui.theme.YpFont
 internal val HomeHeaderShape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
 
 /**
- * The brand wordmark: the text "ypharma" with a 6dp crimson dot after it, and the tagline under it.
- * No medical cross anywhere: the shipped logo artwork carries one, so this screen draws the name
- * instead of the bitmap (spec §1.2).
+ * The brand: his own logo artwork, exactly as he sent it on 25 Nov 2026, on its own navy plate.
+ * app/src/main/res/drawable/ypharma_logo_header.xml is generated from
+ * design-assets/ypharma-logo-original.svg through the already-shipped conversion, so the wordmark,
+ * his tagline, the red plus and the star are his paths, not a drawing of them. No other slogan is
+ * shown anywhere; the tagline that used to sit under the wordmark was a string in this file and is
+ * gone with it.
  */
 @Composable
 internal fun HomeWordmark(tokens: DdTokens, ar: Boolean) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = "ypharma",
-                style = ddSt(23f, FontWeight.ExtraBold, tokens.headerInk).copy(
-                    // The display face is the app's one heavy Latin family; no serif is shipped.
-                    fontFamily = YpFont.Unbounded,
-                    letterSpacing = (-0.4).sp,
-                ),
-            )
-            Box(
-                Modifier
-                    .padding(start = 3.dp, top = 3.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(tokens.brand)
-            )
-        }
-        Text(
-            text = if (ar) "اعرف الدواء. شارك في الحوار" else "Know the Medicine. Join the Conversation",
-            style = ddSt(9f, FontWeight.Medium, tokens.headerInk.copy(alpha = 0.55f)).copy(letterSpacing = 0.2.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-    }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.younes.ypharma.R.drawable.ypharma_logo_header),
+        contentDescription = "ypharma",
+        modifier = Modifier.height(36.dp).testTag("home-wordmark"),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+    )
 }
 
 /** The 36dp header control: bookmark, language. Same size and radius as the details top bar. */

@@ -18,7 +18,6 @@ import com.younes.ypharma.data.CompanyLogoStore
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
-import com.younes.ypharma.ui.screens2.MakerLogoWidthOverride
 import com.younes.ypharma.ui.screens2.DetailReviewsPreviewOverride
 import com.younes.ypharma.ui.screens2.DetailScreen
 import com.younes.ypharma.ui.screens2.RatingComment
@@ -52,7 +51,6 @@ class DrugDetailsRedesignShotTest {
         DetailReviewsPreviewOverride = null
         CompanyLogoStore.lookupOverride = null
         CompanyLogoStore.urlBitmapOverride = null
-        MakerLogoWidthOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
     }
@@ -182,14 +180,17 @@ class DrugDetailsRedesignShotTest {
         dark: Boolean,
         hostedUrl: String?,
         lookup: Map<String, String>,
-        logoWidth: androidx.compose.ui.unit.Dp? = null,
+        longName: Boolean = false,
     ) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val mark = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
         CompanyLogoStore.lookupOverride = lookup
         CompanyLogoStore.urlBitmapOverride = { mark }
-        MakerLogoWidthOverride = logoWidth
-        val pkg = tenotens.copy(manufacturerLogoUrl = hostedUrl)
+        val pkg = if (longName) tenotens.copy(
+            tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
+            nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
+            manufacturerLogoUrl = hostedUrl,
+        ) else tenotens.copy(manufacturerLogoUrl = hostedUrl)
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -237,8 +238,50 @@ class DrugDetailsRedesignShotTest {
     @Test fun storedCompanyUrlInDarkTheme() =
         shotMakerLogo("hosted-url-en-dark", ar = false, dark = true, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
 
-    @Test fun wideHostedLogoInAWidenedBox() =
-        shotMakerLogo("hosted-url-ar-light-wide", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap(), logoWidth = 132.dp)
+    /**
+     * The watermark box comes from the mark's own aspect: a wide lockup gets up to 132dp of width with
+     * proportional height, a square mark keeps the 96dp box. No manual flag, no second fixed size.
+     */
+    private fun logoBoxShape(square: Boolean): Pair<Float, Float> {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val mark = if (square) {
+            ctx.assets.open("company_logos/kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+        } else {
+            javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+        }
+        CompanyLogoStore.lookupOverride = emptyMap()
+        CompanyLogoStore.urlBitmapOverride = { mark }
+        val pkg = tenotens.copy(manufacturerLogoUrl = "https://logos.test/kahira.png")
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = false)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        val b = rule.onNodeWithTag("detail-maker-logo").fetchSemanticsNode().boundsInRoot
+        return b.width to b.height
+    }
+
+    @Test fun wideLockupGetsTheWideBox() {
+        val (w, h) = logoBoxShape(square = false)
+        assertTrue("wide lockup must be wider than tall: ${w}x$h", w > h * 2f)
+        assertTrue("wide box must stay within 132dp: $w", w <= 132f + 1f)
+    }
+
+    @Test fun squareMarkKeepsTheSquareBox() {
+        val (w, h) = logoBoxShape(square = true)
+        assertTrue("square mark keeps the 96dp box: ${w}x$h", kotlin.math.abs(w - h) < 1f)
+        assertTrue("square box is 96dp: $w", kotlin.math.abs(w - 96f) < 1f)
+    }
+
+    @Test fun longNameWithAWideLockup() =
+        shotMakerLogo("long-name-wide-logo-ar-light", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap(), longName = true)
 
     @Test fun longArabicNameReachesTheHostedLogo() =
         shotMakerLogo(

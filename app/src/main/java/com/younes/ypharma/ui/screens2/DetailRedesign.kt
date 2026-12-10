@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -604,6 +605,33 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
 // ---------------------------------------------------------------------------------------------
 
 @Composable
+
+/**
+ * Mean luminance (0..1) of the mark's visible pixels, sampled on a coarse grid. It decides how much of
+ * the watermark has to show so it reads on the card behind it; the mark itself is never recoloured.
+ */
+internal fun logoLuminance(logo: ImageBitmap): Float {
+    val map = logo.toPixelMap()
+    val stepX = maxOf(1, logo.width / 64)
+    val stepY = maxOf(1, logo.height / 64)
+    var sum = 0.0
+    var n = 0
+    var y = 0
+    while (y < logo.height) {
+        var x = 0
+        while (x < logo.width) {
+            val c = map[x, y]
+            if (c.alpha > 0.16f) {
+                sum += 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+                n++
+            }
+            x += stepX
+        }
+        y += stepY
+    }
+    return if (n == 0) 0.5f else (sum / n).toFloat()
+}
+
 internal fun DdMakerCard(
     makerLabel: String,
     makerName: String?,
@@ -614,7 +642,6 @@ internal fun DdMakerCard(
     statusLabel: String?,
     registrationExtra: String? = null,
     tokens: DdTokens,
-    logoWidth: Dp = 96.dp,
     onCopyRegistration: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -653,32 +680,51 @@ internal fun DdMakerCard(
             }
             // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
-                Box(Modifier.size(width = logoWidth, height = 96.dp).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
-                    // Dark theme only: the mark's own silhouette in white, drawn twice and slightly
-                    // enlarged behind it, so the glow follows the icon instead of filling a disc
-                    // (a disc reads as a smudge under a wide wordmark). Light theme draws nothing.
+                // Size from the mark's own aspect: square marks keep the 96dp box, wide lockups get up
+                // to 132dp of width with proportional height, so a wordmark reads without crowding a
+                // long maker name.
+                val aspect = logo.width.toFloat() / logo.height.coerceAtLeast(1)
+                val wide = aspect > 1.4f
+                val boxW = if (wide) 132.dp else 96.dp
+                val boxH = if (wide) (132f / aspect).dp else 96.dp
+                val fitsByWidth = aspect > boxW.value / boxH.value
+                val fitW = if (fitsByWidth) boxW else (boxH.value * aspect).dp
+                val fitH = if (fitsByWidth) (boxW.value / aspect).dp else boxH
+                // The watermark is drawn at the opacity that gives it the same subtle contrast on any
+                // card: a light lockup on a white card needs more of itself than a navy mark does, and
+                // a mark that already contrasts keeps the shipped 7%.
+                val markLuma = remember(logo) { logoLuminance(logo) }
+                val cardLuma = if (tokens.isDark) 0.06f else 0.97f
+                val gap = kotlin.math.abs(markLuma - cardLuma)
+                val markAlpha = (0.085f / gap.coerceAtLeast(0.02f)).coerceIn(0.07f, 0.30f)
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val haloRadius = with(density) { (maxOf(fitW, fitH) / 2).toPx() }
+                Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
+                    // Dark theme only: the soft round halo he asked for, sized to the mark's own box so
+                    // it stays behind the mark and never reaches toward the maker name.
                     if (tokens.isDark) {
-                        listOf(1.16f to 0.05f, 1.07f to 0.08f).forEach { (grow, a) ->
-                            Image(
-                                bitmap = logo,
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn),
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    rotationZ = -12f; alpha = a; scaleX = grow; scaleY = grow
-                                },
-                            )
-                        }
+                        Box(
+                            Modifier.size(width = fitW, height = fitH).background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.16f),
+                                        Color.White.copy(alpha = 0.06f),
+                                        Color.Transparent,
+                                    ),
+                                    radius = haloRadius,
+                                ),
+                            ),
+                        )
                     }
                     Image(
                         bitmap = logo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = -12f; alpha = 0.07f },
+                        modifier = Modifier.size(width = fitW, height = fitH)
+                            .graphicsLayer { rotationZ = -12f; alpha = markAlpha },
                     )
                 }
             }
-        }
         if (registrationNumber != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
             Row(
