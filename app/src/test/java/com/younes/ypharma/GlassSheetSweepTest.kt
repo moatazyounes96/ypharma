@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
  *    the brightest and the darkest point of the backdrop, without guessing where a text-free patch of a
  *    real card is.
  *
+ * The shipped levels are light 52% and dark 90%, and they differ on purpose (see GlassDarkPalette).
  * Only the card sheet moves. The bars keep their own alpha (65% light, 88% dark), because they are a
  * separate constant; if the chosen level should move them too, that is a second decision.
  */

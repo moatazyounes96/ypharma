@@ -102,12 +102,15 @@ val StandardDarkPalette = YpharmaPalette(
 val GlassLightPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_LIGHT,
     bgPage = Color(0xFFEDF3F1),
-    // The frosted sheet: white at 65% for bars and 72% for cards over the tinted page. Measured on the
-    // darkest point of the backdrop (the mint blob under a damped ink mesh, #9BC7C4): the card draws as
-    // #E3EFEF, navy ink 12.2:1 and muted ink 5.2:1. Its step above the page is 1.08:1, which
-    // is small - in the light style the depth is carried by the shadow and the specular line, not by tint.
+    // The frosted sheet: white at 65% for bars and 52% for cards over the tinted page. He chose 52% on
+    // 2026-12-10 ("ده كويس" on that frame of the alpha sweep) because the cards read solid at 72%.
+    // Measured on the frames at this alpha: the card draws as #EBF5F7 at the brightest point of the
+    // backdrop and #DCEBF4 at the darkest, navy ink 11.73:1 and muted ink 5.03:1 at the worse of the two,
+    // soft 5.75:1. Its step above the page is 1.12:1 at the brightest point, 1.26:1 at the darkest -
+    // in the light style the depth is carried by the shadow and the specular line, not by tint.
+    // Dark deliberately does NOT match: see GlassDarkPalette below.
     bgSurface = Color(0xA6FFFFFF),
-    bgCard = Color(0xB8FFFFFF),
+    bgCard = Color(0x85FFFFFF),
     borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
@@ -131,14 +134,18 @@ val GlassDarkPalette = YpharmaPalette(
     // so this is only the window behind it. AMOLED note: the glass page is deliberately not #000000 - a
     // sheet needs a page just above black to sit on, and that costs a few black pixels.
     bgPage = Color(0xFF05070A),
-    // The dark sheet is a smoked pane, not a white wash. Measured: white at 12% over the mint blob put
-    // the muted ink at 2.9:1 on the brightest point of the backdrop, and raising the white made it worse,
-    // because in dark the text is light and a whiter sheet walks toward it. A dark pane at 88% for bars
-    // and 90% for cards keeps all three text levels legible on the brightest point (#2C5847): the card
-    // draws as #25302C, main ink 12.5:1, muted 5.4:1, soft 4.5:1, and it sits 1.42:1
-    // above the page. What is given up is glow through the sheet: 10% of the backdrop shows, not 88%.
+    // The dark sheet is a smoked pane, not a white wash. White at 12% over the mint blob put the muted
+    // ink at 2.9:1 on the brightest point of the backdrop, and raising the white made it worse, because
+    // in dark the text is light and a whiter sheet walks toward it.
+    // Cards are 60% and bars 88%, chosen on 2026-12-10, and deliberately not the light 52%: in dark the
+    // constraint is the card's own edge, not the ink. Measured at the glow as it was, a 70% card drew as
+    // #1D2D2A on a #0D2F2C backdrop at the brightest point - an edge of 1.00:1, no boundary at all where
+    // the mint blob peaks; a 60% card computes to 0.997:1 there. Walking the alpha back was not the fix,
+    // because he chose the thinner sheet. So the glow itself was halved (GlassBackdrop and the pattern
+    // damping below): modelled at half glow the 60% card sits about 1.10:1 above that backdrop. That
+    // number is computed from the measured frames, not rendered - the render belongs on a runner.
     bgSurface = Color(0xE0212826),
-    bgCard = Color(0xE6242C29),
+    bgCard = Color(0x99242C29),
     borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
@@ -259,6 +266,12 @@ fun YpharmaTheme(
      * palette from [AppThemeState].
      */
     paletteOverride: YpharmaPalette? = null,
+    /**
+     * Test-only: multiplies the strength of the glass backdrop (the two brand blobs and the pattern
+     * damping), so a render can measure the card's edge against the glow at a strength that is not the
+     * shipped one. 1f everywhere in the app.
+     */
+    glowScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val isSystemDark = isSystemInDarkTheme()
@@ -362,13 +375,13 @@ fun YpharmaTheme(
                     if (palette.isGlass) glassPage(palette.isDark)
                     else androidx.compose.ui.graphics.SolidColor(palette.bgPage)
                 )
-                .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
+                .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase, glowScale)
         ) {
             // Two brand blobs over the pattern, under the content. No blur: the only thing behind a card
             // is this same gradient, so a RenderEffect here blurred the blobs themselves at full-screen
             // cost and changed nothing. Frosted glass over moving content needs layer capture, which the
             // brief rules out; what the sheet does instead is dim and lift (see the palettes).
-            if (palette.isGlass) GlassBackdrop(palette.isDark)
+            if (palette.isGlass) GlassBackdrop(palette.isDark, glowScale)
             content()
         }
     }
@@ -388,9 +401,12 @@ private fun glassPage(dark: Boolean): Brush = Brush.verticalGradient(
  * background used to move when the app language changed.
  */
 @Composable
-private fun GlassBackdrop(dark: Boolean) {
-    val mint = Color(0xFF0E9F66).copy(alpha = if (dark) 0.20f else 0.22f)
-    val blue = Color(0xFF3B82F6).copy(alpha = if (dark) 0.12f else 0.14f)
+private fun GlassBackdrop(dark: Boolean, glow: Float = 1f) {
+    // Half strength in dark (2026-12-10): on a 60% sheet the glow is what erases the card's edge at its
+    // peak, so it pays for the transparency he chose. Light keeps the full glow - a white sheet over a
+    // pale page never had the problem. `glow` is a render-only multiplier; the app leaves it at 1f.
+    val mint = Color(0xFF0E9F66).copy(alpha = (if (dark) 0.10f else 0.22f) * glow)
+    val blue = Color(0xFF3B82F6).copy(alpha = (if (dark) 0.06f else 0.14f) * glow)
     androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
         // The outer stop is the same colour at zero alpha, not Color.Transparent: that stop is not
         // premultiplied, so it fades toward grey and leaves a faint halo instead of the blob.
@@ -411,14 +427,16 @@ private fun GlassBackdrop(dark: Boolean) {
     }
 }
 
-private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>): androidx.compose.ui.Modifier =
+private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>, glow: Float = 1f): androidx.compose.ui.Modifier =
     this.then(androidx.compose.ui.Modifier.drawWithContent {
         // The pattern is the page background: paint it first, then the content on top.
         // Drawing it after drawContent() put silk lines and dot grids over cards and text.
         if (style != 2) {
         // Damped in the glass style rather than boosted: the sheet is translucent, so a loud pattern
         // under it is noise, and at 1.4x the pattern alone pushed the dark card's ink to 4.36:1.
-        val k = (if (dark) 0.6f else 0.55f) * (if (glass) 0.6f else 1f)
+        // The ink mesh is part of the backdrop that eats the card edge, so it is halved in dark with the
+        // blobs. Light keeps 0.55.
+        val k = (if (dark) 0.3f else 0.55f) * (if (glass) 0.6f else 1f) * glow
         val p = phase.value * 2f * Math.PI.toFloat()
         val ink = if (dark) Color.White else Color(0xFF0D2B45)
         val teal = Color(0xFF26A69A)
