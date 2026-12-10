@@ -136,9 +136,6 @@ fun SettingsScreen(
     // The palette's own list, crimson first: crimson, emerald, sky, blue, purple, amber. It is the
     // theme-aware one, so the six dots read on a black page as well as on a white one.
     val accentColors = AppThemeState.accentsForTheme
-    // A picked segment, a picked tile and the activate button keep the palette's base hex in both
-    // themes, as the mockup draws them; only an accent used as ink on dark is the lifted variant.
-    val accentFill = accentBaseFill(accent)
     val setStyle: (AppStyle) -> Unit = { style ->
         AppThemeState.style = if (style == AppStyle.GLASS) ThemeStyle.GLASS else ThemeStyle.STANDARD
     }
