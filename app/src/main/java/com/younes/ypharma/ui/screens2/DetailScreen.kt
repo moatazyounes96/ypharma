@@ -55,6 +55,12 @@ import kotlinx.coroutines.launch
 internal var DetailPreviewOverride: PackageDetail? = null
 
 /**
+ * Test hook: forces the width of the manufacturer watermark box so the two candidate sizes can be
+ * rendered side by side. Nothing in a normal run sets it; the card uses 96dp.
+ */
+internal var MakerLogoWidthOverride: androidx.compose.ui.unit.Dp? = null
+
+/**
  * Test hook: when set, the reviews card renders this data in the signed-in state without a network
  * read, so the signed-in and guest states can both be photographed. Same shape as
  * [DetailPreviewOverride]: nothing in a normal run sets it.
@@ -593,6 +599,7 @@ fun DetailScreen(
                                 name = ddName,
                                 priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
                                 priceCurrency = if (ar) "ج.م" else "EGP",
+                                currencyLeads = ar,
                                 concentrations = ddConc,
                                 selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
                                 classes = classTags,
@@ -773,6 +780,7 @@ fun DetailScreen(
                                     p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
                                 ).joinToString(" · ").ifBlank { null },
                                 tokens = dd,
+                                logoWidth = MakerLogoWidthOverride ?: 96.dp,
                                 onCopyRegistration = {},
                             )
                         }

@@ -235,6 +235,9 @@ internal data class DdHeroModel(
     val name: String,
     val priceNumber: String?,
     val priceCurrency: String,
+    /** True on the Arabic screen: the currency is drawn to the left of the number, so the number is
+     *  read first (Moa, 10 Dec 2026: "خلي ج.م بعد الرقم مش قبله"). */
+    val currencyLeads: Boolean = false,
     val concentrations: List<String>,
     val selectedConcentration: Int,
     val classes: List<String>,
@@ -291,8 +294,23 @@ internal fun DdHeroCard(
                         ) {
                             DdLtr {
                                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(num, style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f), maxLines = 1)
-                                    Text(model.priceCurrency, style = ddSt(12f, FontWeight.Bold, tokens.priceText), maxLines = 1)
+                                    val numText = @Composable {
+                                        Text(
+                                            num,
+                                            style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f),
+                                            maxLines = 1,
+                                            modifier = Modifier.testTag("detail-price-number"),
+                                        )
+                                    }
+                                    val curText = @Composable {
+                                        Text(
+                                            model.priceCurrency,
+                                            style = ddSt(12f, FontWeight.Bold, tokens.priceText),
+                                            maxLines = 1,
+                                            modifier = Modifier.testTag("detail-price-currency"),
+                                        )
+                                    }
+                                    if (model.currencyLeads) { curText(); numText() } else { numText(); curText() }
                                 }
                             }
                         }
@@ -594,6 +612,7 @@ internal fun DdMakerCard(
     statusLabel: String?,
     registrationExtra: String? = null,
     tokens: DdTokens,
+    logoWidth: Dp = 96.dp,
     onCopyRegistration: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -632,7 +651,7 @@ internal fun DdMakerCard(
             }
             // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
-                Box(Modifier.size(96.dp).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = logoWidth, height = 96.dp).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
                     // Dark theme only: a soft white halo behind the mark, so the faint watermark reads
                     // against the dark card. The light theme draws nothing behind it.
                     if (tokens.isDark) {

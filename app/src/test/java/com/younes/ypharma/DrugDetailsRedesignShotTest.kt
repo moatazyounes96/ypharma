@@ -18,6 +18,7 @@ import com.younes.ypharma.data.CompanyLogoStore
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
+import com.younes.ypharma.ui.screens2.MakerLogoWidthOverride
 import com.younes.ypharma.ui.screens2.DetailReviewsPreviewOverride
 import com.younes.ypharma.ui.screens2.DetailScreen
 import com.younes.ypharma.ui.screens2.RatingComment
@@ -51,6 +52,7 @@ class DrugDetailsRedesignShotTest {
         DetailReviewsPreviewOverride = null
         CompanyLogoStore.lookupOverride = null
         CompanyLogoStore.urlBitmapOverride = null
+        MakerLogoWidthOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
     }
@@ -168,16 +170,25 @@ class DrugDetailsRedesignShotTest {
     }
 
     /**
-     * Draws the Tenotens card with the logo sources replaced by a fixed image (the Apex mark, so the
-     * frame shows a logo that is not Kahira's), and captures it. Proves which source the card used
-     * without any network: if the stored URL or the tolerant name lookup were not consulted, the
-     * bundled Kahira square would appear in the frame instead.
+     * Draws the Tenotens card with the hosted logo sources replaced by a fixed image and captures it.
+     * [hosted] is the real hosted Kahira lockup (351x99, the file the collection serves), so the frame
+     * shows what the card will draw on the device: the wide wordmark where the bundled square used to
+     * be. If neither the stored URL nor the tolerant name lookup were consulted, the bundled Kahira
+     * square would appear instead, and the frame would show it.
      */
-    private fun shotMakerLogo(name: String, ar: Boolean, dark: Boolean, hostedUrl: String?, lookup: Map<String, String>) {
+    private fun shotMakerLogo(
+        name: String,
+        ar: Boolean,
+        dark: Boolean,
+        hostedUrl: String?,
+        lookup: Map<String, String>,
+        logoWidth: androidx.compose.ui.unit.Dp? = null,
+    ) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val mark = ctx.assets.open("company_logos/apex.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+        val mark = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
         CompanyLogoStore.lookupOverride = lookup
         CompanyLogoStore.urlBitmapOverride = { mark }
+        MakerLogoWidthOverride = logoWidth
         val pkg = tenotens.copy(manufacturerLogoUrl = hostedUrl)
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
@@ -194,13 +205,42 @@ class DrugDetailsRedesignShotTest {
         rule.onRoot().captureRoboImage("dd-logo-$name.png")
     }
 
+    /**
+     * The price badge order he asked for: "ج.م" comes after the number, so on the Arabic screen the
+     * currency sits to the left of the number and the number is what is read first.
+     */
+    private fun priceBadgeOrder(ar: Boolean) {
+        DetailPreviewOverride = tenotens
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = tenotens.rowNo, productId = tenotens.productId, arabic = ar)
+                }
+            }
+        }
+        rule.waitForIdle()
+        val number = rule.onNodeWithTag("detail-price-number").fetchSemanticsNode().boundsInRoot
+        val currency = rule.onNodeWithTag("detail-price-currency").fetchSemanticsNode().boundsInRoot
+        if (ar) assertTrue("currency must sit left of the number", currency.right <= number.left + 0.5f)
+        else assertTrue("currency must sit right of the number", number.right <= currency.left + 0.5f)
+    }
+
+    @Test fun arabicPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(true)
+
+    @Test fun englishPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(false)
+
     @Test fun storedCompanyUrlIsTheLogoDrawn() =
         shotMakerLogo("hosted-url-ar-light", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
 
     @Test fun storedCompanyUrlInDarkTheme() =
         shotMakerLogo("hosted-url-en-dark", ar = false, dark = true, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap())
 
-    @Test fun longCompanyNameReachesTheHostedLogo() =
+    @Test fun wideHostedLogoInAWidenedBox() =
+        shotMakerLogo("hosted-url-ar-light-wide", ar = true, dark = false, hostedUrl = "https://logos.test/kahira.png", lookup = emptyMap(), logoWidth = 132.dp)
+
+    @Test fun longArabicNameReachesTheHostedLogo() =
         shotMakerLogo(
             "name-lookup-ar-light", ar = true, dark = false, hostedUrl = null,
             lookup = mapOf("kahira" to "https://logos.test/kahira.png"),
