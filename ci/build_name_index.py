@@ -15,7 +15,8 @@ import hashlib
 import json
 import os
 import sys
-import urllib.parse
+import time
+import urllib.error
 import urllib.request
 
 PAGE = 1000
@@ -33,16 +34,25 @@ def normalise(category):
 
 
 def fetch(url, key, path, extra_headers=None):
+    stamp = int(time.time() * 1000)
     headers = {
         "apikey": key,
         "Authorization": "Bearer " + key,
         "Accept": "application/json",
+        # The catalogue refuses requests that do not carry the app's own client signature.
+        "X-Client-App": "ypharma-android-" + os.environ.get("CLIENT_VERSION", "1.0.253"),
+        "X-Client-Timestamp": str(stamp),
+        "X-Client-Nonce": format((stamp * 31) ^ 0x5F3759DF, "x"),
     }
     headers.update(extra_headers or {})
     req = urllib.request.Request(url.rstrip("/") + "/rest/v1/" + path, headers=headers)
-    with urllib.request.urlopen(req, timeout=120) as response:
-        body = json.load(response)
-        return body, response.headers.get("Content-Range")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as response:
+            body = json.load(response)
+            return body, response.headers.get("Content-Range")
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:400]
+        raise SystemExit(f"{path} -> HTTP {error.code}: {detail}") from None
 
 
 DEPARTMENTS = ["drugs", "cosmetics", "supplements", "herbal", "biological", "biocides", "devices"]
