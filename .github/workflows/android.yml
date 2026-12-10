@@ -161,8 +161,9 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --stacktrace 2>&1 | tee render-all.log
-          echo "pngs under app/build: $(find app/build -name '*.png' | wc -l)"
-          find app/build -name '*.png' | sed 's#^#  #' | head -50
+          find app/build -name '*.png' > /tmp/pngs.txt || true
+          echo "pngs under app/build: $(wc -l < /tmp/pngs.txt)"
+          sed -n '1,50p' /tmp/pngs.txt
 
       - name: Upload every rendered PNG
         if: always() && inputs.render_all
