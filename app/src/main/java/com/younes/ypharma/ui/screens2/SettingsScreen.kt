@@ -133,8 +133,12 @@ fun SettingsScreen(
     }
     val bgStyle = BgStyle.values()[AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = AppThemeState.accentIndex
-    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
-    val accentColors = AppThemeState.accents
+    // The palette's own list, crimson first: crimson, emerald, sky, blue, purple, amber. It is the
+    // theme-aware one, so the six dots read on a black page as well as on a white one.
+    val accentColors = AppThemeState.accentsForTheme
+    // A picked segment, a picked tile and the activate button keep the palette's base hex in both
+    // themes, as the mockup draws them; only an accent used as ink on dark is the lifted variant.
+    val accentFill = accentBaseFill(accent)
     val setStyle: (AppStyle) -> Unit = { style ->
         AppThemeState.style = if (style == AppStyle.GLASS) ThemeStyle.GLASS else ThemeStyle.STANDARD
     }
@@ -464,7 +468,7 @@ private fun SettingsProfileCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
-                SettingsAvatar(56.dp, 16.dp)
+                SettingsAvatar(name = name, size = 56.dp, radius = 16.dp, fill = accentBaseFill(accent))
                 if (verified) {
                     Box(
                         Modifier
@@ -597,10 +601,11 @@ private fun SettingsAppearanceCard(
 ) {
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
         SettingsCardHeader(
-            text = if (arabic) "المظهر والتخصيص البصري" else "Appearance & Customization",
+            text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & CUSTOMIZATION",
             tokens = tokens,
             icon = YpIcons.Palette,
-            tint = accent
+            tint = accent,
+            muted = true
         )
         Spacer(Modifier.height(14.dp))
 
@@ -630,7 +635,7 @@ private fun SettingsAppearanceCard(
         Spacer(Modifier.height(6.dp))
         // The panel's own order, which is the spec's: soft, lines, dots, then simple.
         ChipSegments(
-            labels = if (arabic) listOf("ألوان ناعمة", "خطوط انسيابية", "نقاط", "بسيط")
+            labels = if (arabic) listOf("ألوان ناعمة", "خيوط", "نقاط", "بسيط")
             else listOf("Soft Colors", "Flow Lines", "Dots", "Minimal"),
             selected = glassBgOrder.indexOf(bgStyle),
             tokens = tokens,
@@ -663,13 +668,14 @@ private fun SettingsAppearanceCard(
                 ) {
                     // The ring is drawn on a fixed 40dp frame, so picking a colour neither shrinks the
                     // dot nor moves its neighbours.
+                    // Light: the ring is the swatch's own colour, darkened, so it reads on the white
+                    // card. Dark: a white ring, the only ring that reads against six lifted hues.
+                    val ring = if (tokens.isDark) Color.White
+                    else Color(color.red * 0.62f, color.green * 0.62f, color.blue * 0.62f, 1f)
                     Box(
                         Modifier
                             .size(40.dp)
-                            .then(
-                                if (selected) Modifier.border(2.dp, color.copy(alpha = 0.45f), CircleShape)
-                                else Modifier
-                            )
+                            .then(if (selected) Modifier.border(2.dp, ring, CircleShape) else Modifier)
                     )
                     Box(
                         Modifier.size(36.dp).clip(CircleShape).background(color),
@@ -731,7 +737,7 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
         // Moa struck out of this screen today, and "Scraping Guard" never appears in the English copy.
         Text(
             text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل مع حد استعلام يومي."
-            else "Database protection against bulk scraping (Scraping Guard) with a daily query limit.",
+            else "Database protection against bulk scraping with a daily query limit.",
             style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
         )
         Spacer(Modifier.height(12.dp))
@@ -806,7 +812,7 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
                 Modifier
                     .height(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (canRedeem) accent else accent.copy(alpha = 0.45f))
+                    .background(accentBaseFill(accent))
                     .clickable(enabled = canRedeem) {
                         redeemBusy = true; redeemMsg = null
                         TierServer.redeem(inviteCode.trim()) { res ->
@@ -859,7 +865,7 @@ private fun SettingsLanguageCard(arabic: Boolean, tokens: DdTokens, accent: Colo
         SettingsCardHeader(
             text = if (arabic) "اللغة" else "Language",
             tokens = tokens,
-            icon = YpIcons.Globe,
+            icon = YpIcons.Languages,
             tint = accent
         )
         Spacer(Modifier.height(10.dp))
@@ -918,7 +924,7 @@ private fun SettingsNotificationsCard(
         SettingsWideButton(
             label = if (granted) (if (arabic) "إعدادات الإشعارات" else "Notification Settings")
             else (if (arabic) "السماح بالإشعارات" else "Allow notifications"),
-            icon = YpIcons.Gear,
+            icon = YpIcons.SlidersHorizontal,
             tokens = tokens,
             onClick = onOpen
         )
@@ -1009,7 +1015,12 @@ private fun SettingsTalkCard(
 @Composable
 private fun SettingsSupportCard(arabic: Boolean, tokens: DdTokens, accent: Color, onOpen: () -> Unit) {
     DdCard(tokens, radius = 24.dp, padding = 16.dp, watermark = {
-        SettingsWatermark(YpIcons.Heart, 64.dp, Color(0xFFC81E42).copy(alpha = 0.13f), Alignment.BottomEnd)
+        SettingsWatermark(
+            YpIcons.HeartHandshake,
+            64.dp,
+            if (tokens.isDark) Color(0xFFFB7185).copy(alpha = 0.14f) else Color(0xFFC81E42).copy(alpha = 0.12f),
+            Alignment.BottomEnd
+        )
     }) {
         // Wrapped in a clickable column: the whole card is the target, as it is in the mockup.
         Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
@@ -1052,7 +1063,7 @@ private fun SettingsStandardsCard(arabic: Boolean, tokens: DdTokens, onOpenPolic
         )
         SettingsRow(
             label = if (arabic) "معايير المجتمع" else "Community guidelines",
-            icon = YpIcons.Community,
+            icon = YpIcons.BookOpenCheck,
             iconTint = tokens.textSecondary,
             tokens = tokens,
             arabic = arabic,
@@ -1068,7 +1079,7 @@ private fun SettingsStandardsCard(arabic: Boolean, tokens: DdTokens, onOpenPolic
         )
         SettingsRow(
             label = if (arabic) "إخلاء المسؤولية" else "Disclaimer",
-            icon = YpIcons.WarningTriangle,
+            icon = YpIcons.FileWarning,
             iconTint = tokens.textSecondary,
             tokens = tokens,
             arabic = arabic,
@@ -1089,7 +1100,13 @@ private fun BoxScope.SettingsWatermark(icon: ImageVector, size: Dp, tint: Color,
 }
 
 @Composable
-private fun SettingsCardHeader(text: String, tokens: DdTokens, icon: ImageVector, tint: Color) {
+private fun SettingsCardHeader(
+    text: String,
+    tokens: DdTokens,
+    icon: ImageVector,
+    tint: Color,
+    muted: Boolean = false
+) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1097,12 +1114,20 @@ private fun SettingsCardHeader(text: String, tokens: DdTokens, icon: ImageVector
     ) {
         Text(
             text = text,
-            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+            // The appearance heading is the mockup's muted small label, not a card title.
+            style = if (muted) ddSt(12f, FontWeight.ExtraBold, tokens.textSecondary).copy(letterSpacing = 0.6.sp)
+            else ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
             modifier = Modifier.weight(1f)
         )
         Spacer(Modifier.width(8.dp))
         YpIcon(icon, null, tint, size = 16.dp)
     }
+}
+
+/** The palette's base hex for the accent in use: the fill the mockup gives a picked control. */
+private fun accentBaseFill(fallback: Color): Color {
+    val list = AppThemeState.accents
+    return list.getOrElse(AppThemeState.accentIndex.coerceIn(0, list.lastIndex)) { fallback }
 }
 
 @Composable
@@ -1166,12 +1191,12 @@ private fun RecessedSegments(
     onPick: (Int) -> Unit
 ) {
     val inner = RoundedCornerShape(12.dp)
+    val fill = accentBaseFill(accent)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(tokens.recessed)
-            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1183,7 +1208,7 @@ private fun RecessedSegments(
                     .weight(1f)
                     .heightIn(min = 34.dp)
                     .clip(inner)
-                    .background(if (active) accent else Color.Transparent)
+                    .background(if (active) fill else Color.Transparent)
                     .selectable(selected = active, role = Role.RadioButton, onClick = { onPick(index) })
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
@@ -1218,6 +1243,7 @@ private fun ChipSegments(
     onPick: (Int) -> Unit
 ) {
     val shape = RoundedCornerShape(12.dp)
+    val fill = accentBaseFill(accent)
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1228,12 +1254,12 @@ private fun ChipSegments(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 31.dp)
                     .clip(shape)
-                    .background(if (active) accent else Color.Transparent)
+                    .background(if (active) fill else Color.Transparent)
                     .border(
                         1.dp,
-                        if (active) accent else tokens.textSecondary.copy(alpha = 0.20f),
+                        if (active) Color.Transparent else tokens.textSecondary.copy(alpha = 0.20f),
                         shape
                     )
                     .selectable(selected = active, role = Role.RadioButton, onClick = { onPick(index) })
@@ -1244,11 +1270,11 @@ private fun ChipSegments(
                     text = label,
                     style = ddSt(
                         11f,
-                        if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                        if (active) FontWeight.ExtraBold else FontWeight.Bold,
                         if (active) Color.White else tokens.textPrimary
                     ),
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1330,32 +1356,32 @@ private fun SettingsCodeField(
  * asks for; MyAvatar clips to a circle, which is what the profile screen draws.
  */
 @Composable
-private fun SettingsAvatar(size: Dp, radius: Dp) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { MyAvatarState.ensureLoaded() }
-    val shape = RoundedCornerShape(radius)
-    Box(Modifier.size(size).clip(shape)) {
-        val bmp = MyAvatarState.bmp
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size)
-            )
-        } else {
-            Image(
-                painter = painterResource(
-                    id = RoleAvatars.drawableFor(
-                        AuthStore.requestedRole(),
-                        AuthStore.signedInId ?: "guest"
-                    )
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size)
-            )
-        }
+private fun SettingsAvatar(name: String, size: Dp, radius: Dp, fill: Color) {
+    val initials = remember(name) { settingsInitials(name) }
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(radius)).background(fill),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = initials,
+            style = ddSt(size.value * 0.32f, FontWeight.ExtraBold, Color.White)
+                .copy(fontFamily = YpFont.Quicksand),
+            maxLines = 1
+        )
     }
+}
+
+/**
+ * The two letters the mockup's tile carries: the first letter of the first two words of the name.
+ * Titles and honorifics are dropped, so "د. qa.tester" gives "QT" rather than "دQ".
+ */
+private fun settingsInitials(name: String): String {
+    val skip = setOf("د", "د.", "dr", "dr.", "prof", "prof.", "أ", "أ.", "eng", "eng.")
+    val words = name.split(' ', '.', '_', '-', '@', '،')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && it.lowercase() !in skip }
+    val letters = words.take(2).mapNotNull { w -> w.firstOrNull()?.uppercaseChar() }
+    return if (letters.isEmpty()) "?" else letters.joinToString("")
 }
 
 /** The sign-out confirmation: a sheet, so the destructive button is never one tap away. */

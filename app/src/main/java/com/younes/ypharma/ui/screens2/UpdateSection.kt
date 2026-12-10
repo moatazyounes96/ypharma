@@ -186,7 +186,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                YpIcon(YpIcons.SwapArrows, null, Color.White, size = 14.dp)
+                YpIcon(YpIcons.RefreshCw, null, Color.White, size = 14.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(buttonLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White))
             }

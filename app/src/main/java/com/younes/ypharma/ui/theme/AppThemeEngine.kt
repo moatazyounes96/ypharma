@@ -197,7 +197,23 @@ object AppThemeState {
         Color(0xFF8B5CF6), // purple
         Color(0xFFF59E0B), // amber
     )
-    val accent: Color get() = accents[accentIndex.coerceIn(0, accents.size - 1)]
+    /**
+     * The same six on a dark card. The light hexes are tuned for a white page: on near-black they read
+     * as neon and glow off the surface. These are the same hues lifted and slightly desaturated so a dot
+     * sits on the card instead of burning out of it, and still carry the contrast a control needs.
+     * The light theme keeps the exact hexes that were specified.
+     */
+    val accentsDark = listOf(
+        Color(0xFFE4697F), // crimson
+        Color(0xFF45C08D), // emerald
+        Color(0xFF5FC1F0), // sky
+        Color(0xFF7BA6F8), // blue
+        Color(0xFFAE93F8), // purple
+        Color(0xFFF7B84E), // amber
+    )
+    /** The six for the theme on screen: the dots and the controls both read this. */
+    val accentsForTheme: List<Color> get() = if (isDark) accentsDark else accents
+    val accent: Color get() = accentsForTheme[accentIndex.coerceIn(0, accents.size - 1)]
     /** Luminous accent in dark mode for contrast on black. */
     val effectiveAccent: Color get() = if (isDark) androidx.compose.ui.graphics.lerp(accent, Color.White, 0.28f) else accent
     val isDark: Boolean get() = when (mode) {

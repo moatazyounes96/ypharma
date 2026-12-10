@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.AuthStore
+import com.younes.ypharma.data.SecureStore
 import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.screens2.SettingsScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -23,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -39,7 +42,33 @@ import org.robolectric.annotation.GraphicsMode
 class SettingsFullShotTest {
     @get:Rule val rule = createComposeRule()
 
+    /**
+     * Signs the harness in as a verified pharmacist. AuthStore reads a session from the same
+     * preferences the app writes, so seeding them here is what puts the screen in its signed-in
+     * state; no network call is made.
+     */
+    private fun signIn() {
+        val ctx = RuntimeEnvironment.getApplication()
+        AuthStore.init(ctx)
+        SecureStore(ctx, "yp_auth").putString("access", "qa-session")
+        ctx.getSharedPreferences("yp_auth", android.content.Context.MODE_PRIVATE).edit()
+            .putString("email", "qa.tester@ypharma.test")
+            .putString("role", "pharmacist")
+            .putString("name_ar", "د. qa.tester")
+            .putString("name_en", "qa.tester")
+            .putBoolean("verified", true)
+            .apply()
+    }
+
+    private fun signOut() {
+        val ctx = RuntimeEnvironment.getApplication()
+        AuthStore.init(ctx)
+        SecureStore(ctx, "yp_auth").clear()
+        ctx.getSharedPreferences("yp_auth", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
     @After fun reset() {
+        signOut()
         AppSettings.language = AppLanguage.ENGLISH
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
@@ -63,7 +92,14 @@ class SettingsFullShotTest {
         rule.onRoot().captureRoboImage("$name.png")
     }
 
+    private fun signedIn(name: String, dark: Boolean) {
+        signIn()
+        full(name, dark, ThemeStyle.STANDARD)
+    }
+
     @Test fun standardDark() = full("settingsfull-standard-dark", true, ThemeStyle.STANDARD)
     @Test fun glassDark() = full("settingsfull-glass-dark", true, ThemeStyle.GLASS)
     @Test fun standardLight() = full("settingsfull-standard-light", false, ThemeStyle.STANDARD)
+    @Test fun signedInDark() = signedIn("settingsfull-signedin-dark", true)
+    @Test fun signedInLight() = signedIn("settingsfull-signedin-light", false)
 }
