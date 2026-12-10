@@ -3,8 +3,10 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -88,12 +90,11 @@ class DrugDetailsRedesignShotTest {
 
     private val tenotens = PackageDetail(
         category = "drugs", rowNo = 3712L, productId = "3712",
-        tradeNameEn = "Tenotens", tradeNameAr = "تينوتنس", nameStrengthEn = "100 mg",
+        tradeNameEn = "Tenotens", tradeNameAr = "تينوتينس", nameStrengthEn = "100 mg",
         activeIngredientEn = "Atenolol", activeIngredientAr = "أتينولول", priceEgp = 11.0,
         dosageFormStd = "Film-coated tablet", dosageFormStdAr = "قرص مغلف",
         manufacturerEn = "Kahira Pharmaceutical &chemical Industries, Cairo, Egypt",
-        // Use the same bundled logo match in both directions. This is a layout, not a hosted-logo proof.
-        manufacturerAr = "Kahira Pharmaceutical &chemical Industries, Cairo, Egypt", registrationType = "Local",
+        manufacturerAr = "القاهرة للأدوية والصناعات الكيماوية", registrationType = "Local",
     )
 
     private val reviews = DetailReviewsPreview(
@@ -128,6 +129,7 @@ class DrugDetailsRedesignShotTest {
         val pkg = if (long) tenotens.copy(
             tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
             nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
+            activeIngredientEn = null, activeIngredientAr = null,
         ) else tenotens
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
@@ -143,13 +145,15 @@ class DrugDetailsRedesignShotTest {
         fun bounds(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val primary = bounds("detail-primary-name")
         val strengths = bounds("detail-strength-row")
-        val other = bounds("detail-other-name")
-        assertTrue(primary.bottom <= strengths.top && strengths.bottom <= other.top)
+        assertTrue(primary.bottom <= strengths.top)
+        rule.onAllNodesWithText(if (ar) pkg.tradeNameEn else pkg.tradeNameAr.orEmpty()).assertCountEquals(0)
+        rule.onNodeWithTag("detail-maker-name").assertTextEquals(if (ar) pkg.manufacturerAr.orEmpty() else pkg.manufacturerEn.orEmpty())
         assertTrue(if (ar) primary.right == strengths.right else primary.left == strengths.left)
         if (long) assertTrue(strengths.height > 38f)
         rule.onAllNodesWithText(if (ar) "قرص مغلف" else "Film-coated tablet").assertCountEquals(1)
         val maker = bounds("detail-maker-name")
         val tag = bounds("detail-maker-origin")
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
         val logo = bounds("detail-maker-logo")
         assertTrue(maker.bottom < tag.top)
         assertTrue(if (ar) logo.right <= tag.left else tag.right <= logo.left)

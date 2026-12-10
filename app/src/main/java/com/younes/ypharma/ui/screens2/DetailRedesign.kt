@@ -233,7 +233,6 @@ internal fun DdArch(tokens: DdTokens) {
 
 internal data class DdHeroModel(
     val name: String,
-    val otherName: String?,
     val priceNumber: String?,
     val priceCurrency: String,
     val concentrations: List<String>,
@@ -337,16 +336,6 @@ internal fun DdHeroCard(
                     }
                 }
 
-                model.otherName?.let {
-                    Text(
-                        it,
-                        style = ddSt(13f, FontWeight.SemiBold, tokens.textSecondary),
-                        softWrap = true,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 52.dp).testTag("detail-other-name"),
-                    )
-                }
             }
 
             // ---- therapeutic class tags, no "المجموعة العلاجية:" prefix ----

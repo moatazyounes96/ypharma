@@ -561,7 +561,6 @@ fun DetailScreen(
                         val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
                         val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
                         val ddName = (if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—"
-                        val ddOther = (if (ar) nameEn else nameAr)?.takeUnless { it.equals(ddName, ignoreCase = true) }
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
@@ -572,7 +571,6 @@ fun DetailScreen(
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
-                                otherName = ddOther,
                                 priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
                                 priceCurrency = if (ar) "ج.م" else "EGP",
                                 concentrations = ddConc,
@@ -715,11 +713,14 @@ fun DetailScreen(
                     // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
                     if (!f.manufacturer.isNullOrBlank() || !f.regNo.isNullOrBlank()) {
                         val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                        val makerLogo by produceState<android.graphics.Bitmap?>(
-                            if (f.manuLogoAllowed) com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) else null, f.manufacturer) {
+                        // Logo lookup may use either recorded name of the same manufacturer; display stays localized.
+                        val logoNames = listOfNotNull(f.manufacturer, if (f.manuIsCompany) p.companyEn else p.manufacturerEn)
+                            .distinct()
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
                             if (!f.manuLogoAllowed) return@produceState
                             val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer)
+                                logoNames.firstNotNullOfOrNull { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, it) }
+                                    ?: logoNames.firstNotNullOfOrNull { com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, it) }
                             }
                             if (remote != null) value = remote
                         }
