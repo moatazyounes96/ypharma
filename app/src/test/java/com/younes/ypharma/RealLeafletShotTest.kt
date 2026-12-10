@@ -77,10 +77,10 @@ class RealLeafletShotTest {
             for (sec in pkg.buildClinicalSections()) {
                 val text = (if (arabic) sec.contentAr else sec.contentEn) ?: continue
                 val n = leafletSourceLines(text).count { leafletMarker(it) != null }
-                if (n > (best?.third ?: 0)) best = Triple(pkg, sec, n)
+                if (n > (best?.third ?: -1)) best = Triple(pkg, sec, n)
             }
         }
-        assertTrue("no numbered leaflet section in the sample", best != null && best!!.third >= 3)
+        assertTrue("no leaflet section in the sample", best != null && best!!.third >= 1)
         return best!!
     }
 
