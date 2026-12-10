@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.ypharma.Recents
+import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.SearchHit
 import com.younes.ypharma.ui.components.YpBottomNav
 import com.younes.ypharma.ui.components.YpIcon
@@ -52,6 +55,22 @@ fun SavedScreen(
     onSelectTab: (String) -> Unit
 ) {
     val items = Recents.saved
+    // The catalogue row behind each saved medicine, keyed "category:row_no". Empty when the read has
+    // not answered yet or a saved row no longer resolves, and the row then draws only what it carries.
+    var packs by remember { mutableStateOf<Map<String, PackageDetail>>(emptyMap()) }
+    LaunchedEffect(items.size, items.joinToString("|") { it.id }) {
+        val byCat = items.groupBy { it.subtitle.ifBlank { "drugs" } }
+        val out = HashMap<String, PackageDetail>()
+        byCat.forEach { (cat, hits) ->
+            val rows = try {
+                CloudCatalogRepository.savedPackageRows(cat, hits.map { it.entityId })
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            rows.forEach { (rowNo, detail) -> out["$cat:$rowNo"] = detail }
+        }
+        packs = out
+    }
     // The mockup's header carries a control that shows the empty card without touching what is saved.
     var showEmpty by remember { mutableStateOf(false) }
     val tokens = ddTokens()
@@ -126,6 +145,7 @@ fun SavedScreen(
         } else {
             items.forEach { hit ->
                 val title = if (arabic) (hit.nameAr ?: hit.name) else hit.name
+                val pack = packs["${hit.subtitle.ifBlank { "drugs" }}:${hit.entityId}"]
                 // A saved row's subtitle from a search hit is just the category ("drugs"), which says
                 // nothing the list does not already show. The label table decides, so a supplement or
                 // a device is hidden too instead of printing the raw code it used to.
@@ -165,6 +185,31 @@ fun SavedScreen(
                                     }
                                 }
                             }
+                            pack?.let { p ->
+                                val latin = p.activeIngredientEn?.takeIf { it.isNotBlank() }
+                                val maker = (if (arabic) p.formManufacturerAr ?: p.formManufacturerEn
+                                else p.formManufacturerEn ?: p.formManufacturerAr)?.takeIf { it.isNotBlank() }
+                                val line = listOfNotNull(latin, maker).joinToString("  ·  ")
+                                if (line.isNotEmpty()) {
+                                    Spacer(Modifier.height(5.dp))
+                                    DdLatin(
+                                        text = line,
+                                        tokens = tokens,
+                                        size = 11f,
+                                        weight = FontWeight.Medium,
+                                        color = tokens.textSecondary,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                        pack?.priceEgp?.let { price ->
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                priceLabel(price, arabic),
+                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                maxLines = 1,
+                            )
                         }
                         Spacer(Modifier.width(10.dp))
                         Box(

@@ -299,7 +299,7 @@ fun AlternativesScreen(
 }
 
 /** A price as the app writes it: the number in Latin digits with the currency beside it. */
-private fun priceLabel(value: Double, arabic: Boolean): String {
+internal fun priceLabel(value: Double, arabic: Boolean): String {
     val number = String.format(Locale.US, "%.2f", value)
     return number + (if (arabic) " ج.م" else " EGP")
 }
