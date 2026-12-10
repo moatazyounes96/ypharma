@@ -45,25 +45,6 @@ object YpBrandColors {
 }
 
 /**
- * Official ypharma Logo Icon:
- * Pure standalone letter "y" matching the official brand logo down to the millimeter.
- */
-@Composable
-fun YpLogoY(
-    size: Dp = 44.dp,
-    onDark: Boolean = false,
-    color: Color? = null,
-    modifier: Modifier = Modifier
-) {
-    Image(
-        painter = painterResource(id = R.drawable.ypharma_y_logo),
-        contentDescription = "y",
-        modifier = modifier.size(size),
-        contentScale = ContentScale.Fit
-    )
-}
-
-/**
  * Draws the wordmark's underline bar and the small bandage at its right end
  * (the bandage matches the launcher icon mark).
  */

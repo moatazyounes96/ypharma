@@ -86,8 +86,3 @@ object Verification {
         return L10n.t(key, lang)
     }
 }
-
-@Composable
-fun VerificationDot(status: String) {
-    Box(Modifier.size(10.dp).clip(CircleShape).background(Verification.dotColor(status)))
-}
