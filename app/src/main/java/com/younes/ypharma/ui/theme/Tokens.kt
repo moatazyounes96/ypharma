@@ -73,7 +73,9 @@ object YpColor {
         AppThemeState.style == ThemeStyle.GLASS -> Color(0xFF4A5A72)
         else -> Color(0xFF5A647E)
     }
-    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF8C8C8C) else Color(0xFFB4BBD0)  // Disabled
+    // Dark: 3.54:1 on the card, against 5.62:1 for the old #8C8C8C, which sat close enough to the muted
+    // token (#A3A3A3, 7.49:1) that a disabled control still read as a live one.
+    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF6B6B6B) else Color(0xFFB4BBD0)  // Disabled
     val TextOnNavyMuted = Color(0xFF9FB0C8)
 
     // Notice & Alerts

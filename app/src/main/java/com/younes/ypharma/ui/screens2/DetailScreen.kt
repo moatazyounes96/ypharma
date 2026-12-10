@@ -1129,7 +1129,7 @@ private object RC {
     val Avatar get() = if (dark) Color(0xFF1B2A44) else Color(0xFFDCE7F5)
     val Dash get() = if (dark) Color(0xFF6B7488) else Color(0xFF94A0B8)
     val BtnOffBg get() = if (dark) Color(0xFF1B1D23) else Color(0xFFE3E9F2)
-    val BtnOffText get() = if (dark) Color(0xFF7C879A) else Color(0xFF5B6B85)
+    val BtnOffText get() = if (dark) Color(0xFF5A6270) else Color(0xFF5B6B85)
     val BtnOnBg get() = if (dark) Color(0xFFE8EEFB) else Color(0xFF14284B)
     val BtnOnText get() = if (dark) Color(0xFF14284B) else Color.White
     val Field get() = if (dark) Color(0xFF14161B) else Color.White
