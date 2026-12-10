@@ -262,32 +262,33 @@ object YpIcons {
 
 
     // ---- Leaflet section marks: one per section, from the 17:09 icon list (Lucide names) ----
-    /** Lucide "flask-conical", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val FlaskConical = yp("M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7")
-    /** Lucide "stethoscope", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Stethoscope = yp("M11 2v2 M5 2v2 M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1 M8 15a6 6 0 0 0 12 0v-3 M18,10 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0")
-    /** Lucide "pill", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val PillDose = yp("M10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7 M8.5 8.5 7 7")
-    /** Lucide "ban", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Ban = yp("M2,12 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0 M4.929 4.929 19.07 19.071")
-    /** Lucide "triangle-alert", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val TriangleAlert = yp("M21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01")
-    /** Lucide "heart-pulse", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val HeartPulse = yp("M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5 M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27")
-    /** Lucide "git-compare", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val GitCompare = yp("M15,18 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 M3,6 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 M13 6h3a2 2 0 0 1 2 2v7 M11 18H8a2 2 0 0 1-2-2V9")
-    /** Lucide "baby", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Baby = yp("M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5 M15 12h.01 M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1 M9 12h.01")
-    /** Lucide "siren", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Siren = yp("M7 18v-6a5 5 0 1 1 10 0v6 M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z M21 12h1 M18.5 4.5 18 5 M2 12h1 M12 2v1 M4.929 4.929.707.707 M12 12v6")
-    /** Lucide "thermometer-snowflake", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val ThermometerSnowflake = yp("M10 20-1.25-2.5L6 18 M10 4 8.75 6.5 6 6 M10.585 15H10 M2 12h6.5L10 9 M20 14.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z M4 10 1.5 2L4 14 M7 21 3-6-1.5-3 M7 3 3 6h2")
-    /** Lucide "car", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Car = yp("M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2 M5,17 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 M9 17h6 M15,17 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0")
-    /** Lucide "microscope", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Microscope = yp("M6 18h8 M3 22h18 M14 22a7 7 0 1 0 0-14h-1 M9 14h2 M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3")
-    /** Lucide "layers", transcribed path for path (stroke 1.8, round caps like the rest of the set). */
-    val Layers = yp("M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12 M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17")
+    /** Lucide "flask-conical", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val FlaskConical = yp("M14,2 L14,8 A2,2 0 0 0 14.245,8.96 L19.755,19.04 A2,2 0 0 1 18,22 L6,22 A2,2 0 0 1 4.245,19.04 L9.755,8.96 A2,2 0 0 0 10,8 L10,2 M6.453,15 L17.547,15 M8.5,2 L15.5,2")
+    /** Lucide "stethoscope", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Stethoscope = yp("M11,2 L11,4 M5,2 L5,4 M5,3 L4,3 A2,2 0 0 0 2,5 L2,9 A6,6 0 0 0 14,9 L14,5 A2,2 0 0 0 12,3 L11,3 M8,15 A6,6 0 0 0 20,15 L20,12 M18,10 A2,2 0 1 0 22,10 A2,2 0 1 0 18,10 Z")
+    /** Lucide "pill", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val PillDose = yp("M10.5,20.5 L20.5,10.5 A4.95,4.95 0 1 0 13.5,3.5 L3.5,13.5 A4.95,4.95 0 1 0 10.5,20.5 M8.5,8.5 L15.5,15.5")
+    /** Lucide "ban", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Ban = yp("M2,12 A10,10 0 1 0 22,12 A10,10 0 1 0 2,12 Z M4.929,4.929 L19.07,19.071")
+    /** Lucide "triangle-alert", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val TriangleAlert = yp("M21.73,18 L13.73,4 A2,2 0 0 0 10.25,4 L2.25,18 A2,2 0 0 0 4,21 L20,21 A2,2 0 0 0 21.73,18 M12,9 L12,13 M12,17 L12.01,17")
+    /** Lucide "heart-pulse", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val HeartPulse = yp("M2,9.5 A5.5,5.5 0 0 1 11.591,5.824 A0.56,0.56 0 0 0 12.409,5.824 A5.49,5.49 0 0 1 22,9.5 C22,11.79 20.5,13.5 19,15 L13.508,20.313 A2,2 0 0 1 10.508,20.332 L5,15 C3.5,13.5 2,11.8 2,9.5 M3.22,13 L9.5,13 L10,12 L12,16.5 L14,9.5 L15.5,13 L20.77,13")
+    /** Lucide "git-compare", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val GitCompare = yp("M15,18 A3,3 0 1 0 21,18 A3,3 0 1 0 15,18 Z M3,6 A3,3 0 1 0 9,6 A3,3 0 1 0 3,6 Z M13,6 L16,6 A2,2 0 0 1 18,8 L18,15 M11,18 L8,18 A2,2 0 0 1 6,16 L6,9")
+    /** Lucide "baby", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Baby = yp("M10,16 C10.5,16.3 11.2,16.5 12,16.5 M15,12 L15.01,12 M19.38,6.813 A9,9 0 0 1 20.8,10.2 A2,2 0 0 1 20.8,13.8 A9,9 0 0 1 3.2,13.8 A2,2 0 0 1 3.2,10.2 A9,9 0 0 1 12,3 C14,3 15.5,4.1 15.5,5.5 C14.7,5.5 14,5.1 14,4.5 M9,12 L9.01,12")
+    /** Lucide "siren", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Siren = yp("M7,18 L7,12 A5,5 0 1 1 17,12 L17,18 M5,21 A1,1 0 0 0 6,22 L18,22 A1,1 0 0 0 19,21 L19,20 A2,2 0 0 0 17,18 L7,18 A2,2 0 0 0 5,20 Z M21,12 L22,12 M18.5,4.5 L18,5 M2,12 L3,12 M12,2 L12,3 M4.929,4.929 L5.636,5.636 M12,12 L12,18")
+    /** Lucide "thermometer-snowflake", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val ThermometerSnowflake = yp("M10,20 L8.75,17.5 L6,18 M10,4 L8.75,6.5 L6,6 M10.585,15 L10,15 M2,12 L8.5,12 L10,9 M20,14.54 A4,4 0 1 1 16,14.54 L16,4 A2,2 0 0 1 20,4 Z M4,10 L5.5,12 L4,14 M7,21 L10,15 L8.5,12 M7,3 L10,9 L12,9")
+    /** Lucide "car", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Car = yp("M19,17 L21,17 C21.6,17 22,16.6 22,16 L22,13 C22,12.1 21.3,11.3 20.5,11.1 C18.7,10.6 16,10 16,10 C15.5,9.6 14.9,9.3 14.2,9.3 L5,9.3 C4.4,9.3 3.9,9.7 3.6,10.2 L2.2,13.1 A3.7,3.7 0 0 0 2,12 L2,16 C2,16.6 2.4,17 3,17 L5,17 M5,17 A2,2 0 1 0 9,17 A2,2 0 1 0 5,17 Z M9,17 L15,17 M15,17 A2,2 0 1 0 19,17 A2,2 0 1 0 15,17 Z")
+    /** Lucide "microscope", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Microscope = yp("M6,18 L14,18 M3,22 L21,22 M14,22 A7,7 0 1 0 14,8 L13,8 M9,14 L11,14 M9,12 A2,2 0 0 1 7,10 L7,6 L13,6 L13,10 A2,2 0 0 1 11,12 Z M12,6 L12,3 A1,1 0 0 0 11,2 L9,2 A1,1 0 0 0 8,3 L8,6")
+    /** Lucide "layers", path transcribed and made absolute (stroke 1.8, round caps like the rest of the set). */
+    val Layers = yp("M12.83,2.18 A2,2 0 0 0 11.17,2.18 L2.6,6.08 A1,1 0 0 0 2.6,7.91 L11.18,11.82 A2,2 0 0 0 12.84,11.82 L21.42,7.92 A1,1 0 0 0 21.42,6.09 Z M2,12 A1,1 0 0 0 2.58,12.91 L11.18,16.82 A2,2 0 0 0 12.83,16.82 L21.41,12.92 A1,1 0 0 0 22,12 M2,17 A1,1 0 0 0 2.58,17.91 L11.18,21.82 A2,2 0 0 0 12.83,21.82 L21.41,17.92 A1,1 0 0 0 22,17")
+
     val Tools = yp("M4,4 h6 v6 h-6 Z M14,4 h6 v6 h-6 Z M4,14 h6 v6 h-6 Z M14,14 h6 v6 h-6 Z")
     val Pill = yp("M4.5,10.5 a4.2,4.2 0 0 1 6,-6 l9,9 a4.2,4.2 0 0 1 -6,6 l-9,-9 Z M8,14 L14,8")
 

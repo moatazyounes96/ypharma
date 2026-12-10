@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -113,10 +114,10 @@ private fun IconSheet(dark: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(row.ar, color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(row.lucide + "   " + hex, color = muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(row.lucide, color = muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(hex, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Text(hex, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, textDirection = TextDirection.Ltr)
             }
         }
     }
