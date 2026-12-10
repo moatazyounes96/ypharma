@@ -494,15 +494,30 @@ def _full_interactions_v2():
     not cover at all. The screen must never turn a missing record into reassurance."""
     _relaunch()
     _ensure_english()
+    # 2026-12-10, the repoint: these legs now read the unified project's api.product_interactions,
+    # measured read-only before the run. Two things changed under them and neither is the screen
+    # breaking. (1) That function does not emit in_dataset / covered_count yet; the widening is the
+    # data side's and lands separately. An empty pair list is therefore not evidence that a product
+    # is outside the dataset, so the app reports the coverage state as unknown, and the three legs
+    # that used to assert the covered / not-covered sentences assert that message instead. They
+    # still fail on a 401 ("interaction dataset unavailable") or an id that does not map, because
+    # both of those print a different message. (2) Dolcyl M carries one pair on the unified project
+    # (Metformin + Glimepiride, moderate) where the clinical copy had none, so it is asserted as a
+    # pair now, with its key left alone so the verdict history stays comparable.
+    COVERAGE_UNKNOWN = r'the interaction dataset does not report coverage for this product yet'
     cases = [
         ('int_pairs', 'Haemocomplex', 'f_int_pairs',
          r'Recorded interactions', r'Label sentence', r'No action is stated in the label'),
+        # Kerella is the product the build lane was asked to prove by name: salicylic acid with
+        # betamethasone, one moderate DDInter pair. The card has to print the pair and its citation.
+        ('int_kerella_ddinter', 'Kerella', 'f_int_kerella',
+         r'Recorded interactions', r'Salicylic Acid \+ Betamethasone', r'DDInter'),
         ('int_covered_no_pair', 'Dolcyl M', 'f_int_covered',
-         r'records no interaction between them', r'gap in the data', None),
+         r'Recorded interactions', r'Metformin', None),
         ('int_covered_partial', 'Hibiotic', 'f_int_partial',
-         r'records no interaction between them', r'gap in the data', None),
+         COVERAGE_UNKNOWN, r'could not be loaded', None),
         ('int_not_covered', 'Polvomidine', 'f_int_notcovered',
-         r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
+         COVERAGE_UNKNOWN, r'could not be loaded', None),
     ]
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
@@ -1286,8 +1301,12 @@ def _full_interactions_provenance():
         _skip('int_provenance_external', 'Migracid did not open on the interactions screen')
         return
     if not ext:
+        # Since the repoint the card cannot know a pair is external: api.product_interactions does
+        # not emit source_kind / source_setid / source_version / source_attribution yet, so every
+        # pair reads as label-via-dataset. That is the widening's job, so this is a SKIP with the
+        # real reason, not a FAIL against a screen that has nothing to print.
         _skip('int_provenance_external',
-              'Migracid opened with label pairs only; no reachable product prints an external pair yet')
+              'api.product_interactions does not emit source_kind yet, so no pair can render as external (the widening lands separately)')
         return
     _v('int_provenance_external', ext and pairs,
        'external_line=%s label_link=%s pairs=%s' % (ext, label_link, pairs))
