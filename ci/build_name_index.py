@@ -45,30 +45,44 @@ def fetch(url, key, path, extra_headers=None):
         return body, response.headers.get("Content-Range")
 
 
+DEPARTMENTS = ["drugs", "cosmetics", "supplements", "herbal", "biological", "biocides", "devices"]
+STORED = {"supplements": ["supplements", "supplement"], "devices": ["devices", "device"],
+          "biocides": ["biocides", "biocide"], "drugs": ["drugs", "drug"], "cosmetics": ["cosmetics", "cosmetic"],
+          "herbal": ["herbal"], "biological": ["biological"]}
+
+
+def page(url, key, query):
+    """One keyset page: no count header and no offset, so a big table does not time out."""
+    return fetch(url, key, query)
+
+
 def shard_rows(name, url, key):
     if not url or not key:
         print(f"{name}: no url or key, skipped", file=sys.stderr)
         return []
-    first, content_range = fetch(url, key, f"packages?select={SELECT}&order=row_no.asc&limit={PAGE}", {"Prefer": "count=exact"})
-    total = None
-    if content_range and "/" in content_range:
-        try:
-            total = int(content_range.split("/")[1])
-        except ValueError:
-            total = None
-    rows = list(first)
-    offset = len(rows)
-    while len(first) == PAGE:
-        first, _ = fetch(url, key, f"packages?select={SELECT}&order=row_no.asc&limit={PAGE}&offset={offset}")
-        rows.extend(first)
-        offset += len(first)
-    print(f"{name}: read {len(rows)} rows (count header said {total})", file=sys.stderr)
-    if total is not None and total != len(rows):
-        raise SystemExit(f"{name}: read {len(rows)} rows but the count header said {total}")
-    return [(name, normalise(r.get("category")), r.get("row_no"),
-             (r.get("trade_name_en") or "").strip(), (r.get("trade_name_ar") or "").strip(),
-             (r.get("active_ingredient_en") or "").strip(), (r.get("active_ingredient_ar") or "").strip())
-            for r in rows if r.get("row_no") is not None]
+    out = []
+    for department in DEPARTMENTS:
+        for stored in STORED[department]:
+            last = -1
+            while True:
+                query = (f"packages?select={SELECT}&category=eq.{stored}&row_no=gt.{last}"
+                         f"&order=row_no.asc&limit={PAGE}")
+                rows = page(url, key, query)
+                if not rows:
+                    break
+                for r in rows:
+                    if r.get("row_no") is None:
+                        continue
+                    out.append((name, normalise(r.get("category")), r.get("row_no"),
+                                (r.get("trade_name_en") or "").strip(), (r.get("trade_name_ar") or "").strip(),
+                                (r.get("active_ingredient_en") or "").strip(),
+                                (r.get("active_ingredient_ar") or "").strip()))
+                last = rows[-1]["row_no"]
+                if len(rows) < PAGE:
+                    break
+        print(f"{name}: {department} -> running total {len(out)}", file=sys.stderr)
+    print(f"{name}: read {len(out)} rows", file=sys.stderr)
+    return out
 
 
 def main():
