@@ -128,6 +128,11 @@ internal fun DdCard(
     modifier: Modifier = Modifier,
     radius: Dp = 16.dp,
     padding: Dp = 16.dp,
+    /**
+     * The large, mostly transparent glyph the seven redesigned screens put behind a card's own
+     * content (the spec's 80dp marks at -12 degrees). Drawn inside the same clipped box, before the
+     * content, so it can neither spill past the corners nor sit on top of a label.
+     */
     watermark: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
