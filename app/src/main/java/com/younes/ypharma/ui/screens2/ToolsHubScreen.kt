@@ -93,7 +93,7 @@ fun ToolsHubScreen(
     onOpen: (String) -> Unit = {}
 ) {
     val cards = toolCards(arabic, NotifBadge.count)
-    Scaffold(containerColor = Color.Transparent,
+    Scaffold(containerColor = YpColor.Bg,
         bottomBar = {
             YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
         }
@@ -150,8 +150,8 @@ fun ToolsHubScreen(
 private fun SectionLabel(text: String, arabic: Boolean) {
     Text(
         text,
-        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant),
+        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.TextMuted)
+        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.TextMuted),
         modifier = Modifier.padding(horizontal = 4.dp),
     )
 }
@@ -177,8 +177,8 @@ private fun ToolTile(card: ToolCard, arabic: Boolean, modifier: Modifier, onClic
         modifier
             .heightIn(min = if (card.tall) 116.dp else 112.dp)
             .clip(RoundedCornerShape(YpRadius.Card))
-            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-            .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(YpRadius.Card))
+            .background(YpColor.Surface)
+            .border(1.dp, YpColor.Border, RoundedCornerShape(YpRadius.Card))
             .clickable(onClick = onClick)
     ) {
         // Watermark: the card's own glyph, large, tilted and faint behind the text, as the mockup draws it.
@@ -202,15 +202,15 @@ private fun ToolTile(card: ToolCard, arabic: Boolean, modifier: Modifier, onClic
             Column {
                 Text(
                     if (arabic) card.titleAr else card.titleEn,
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    else YpType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.Text)
+                    else YpType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.Text),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     if (arabic) card.subAr else card.subEn,
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    else YpType.Body.copy(fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant),
+                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
