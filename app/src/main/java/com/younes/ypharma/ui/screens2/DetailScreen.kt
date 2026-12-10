@@ -595,7 +595,7 @@ fun DetailScreen(
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
-                                priceNumber = ArNum.digits(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
+                                priceNumber = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar),
                                 priceCurrency = if (ar) "ج.م" else "EGP",
                                 currencyLeads = ar,
                                 concentrations = ddConc,
@@ -668,7 +668,7 @@ fun DetailScreen(
                         2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at the pharmacies checked"
                         else -> if (ar) "لم يُفحص بعد" else "Not checked yet"
                     }
-                    val priceShown = ArNum.digits(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
+                    val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
                     // Something price-shaped is still on its way (the shop rows, the cosmetics worker, a live read):
                     // the button says so instead of looking ready. A product with no package row cannot have a

@@ -24,6 +24,9 @@ internal object ArNum {
         return sb.toString()
     }
 
+    /** The same, for a value that may be absent: null stays null, so a card draws no number at all. */
+    fun digitsOrNull(text: String?, arabic: Boolean): String? = text?.let { digits(it, arabic) }
+
     /** A measurement unit as the Arabic screen words it. English keeps the label's own form. */
     fun unit(unit: String, arabic: Boolean): String {
         if (!arabic) return unit
