@@ -1,14 +1,16 @@
 package com.younes.ypharma
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -72,7 +74,17 @@ class DesignSheetShotTest {
                     LocalLayoutDirection provides if (rtl.value) LayoutDirection.Rtl else LayoutDirection.Ltr
                 ) {
                     Surface(color = YpColor.Bg, modifier = Modifier.fillMaxSize()) {
-                        YpKitCell(KitSheet.all[cellIndex.value], arabic = rtl.value)
+                        // The cell is captured through this tag, not through the root: a root capture is
+                        // a whole device screen with the component somewhere in it, which made every
+                        // image read as "the control fills the screen". Each PNG is now the component's
+                        // own pixels, with the screen's own background behind it.
+                        androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .testTag("cell")
+                        ) {
+                            YpKitCell(KitSheet.all[cellIndex.value], arabic = rtl.value)
+                        }
                     }
                 }
             }
@@ -85,7 +97,7 @@ class DesignSheetShotTest {
                 cellIndex.value = i
                 composeRule.waitForIdle()
                 val lang = if (arabic) "ar" else "en"
-                composeRule.onRoot().captureRoboImage("$outDir/${cell.id}_${lang}_${styleName}_$appearance.png")
+                composeRule.onNodeWithTag("cell").captureRoboImage("$outDir/${cell.id}_${lang}_${styleName}_$appearance.png")
             }
         }
     }
