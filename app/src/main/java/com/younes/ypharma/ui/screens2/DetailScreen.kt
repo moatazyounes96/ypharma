@@ -1400,8 +1400,12 @@ private fun splitAtNumbering(piece: String): List<String> {
     val cuts = mutableListOf<Int>()
     var prev: Int? = null
     for (m in LeafletMarker.findAll(piece)) {
-        val before = piece.substring(0, m.range.first)
-        val boundary = before.isBlank() || before.last().let { it.isWhitespace() || it == '-' || it == '\u2013' || it == '\u2014' }
+        // A new item only starts where the record ended the one before it: a separator dash, the end
+        // of a sentence, or the start of the text. "take 2. 3 times a day" is one item, not two.
+        val before = piece.substring(0, m.range.first).trimEnd()
+        val boundary = before.isEmpty() || before.last().let {
+            it == '-' || it == '\u2013' || it == '\u2014' || it == '.' || it == '!' || it == '?' || it == '\u06D4'
+        }
         if (!boundary) continue
         val v = m.groupValues[1].map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }
             .joinToString("").toIntOrNull() ?: continue
