@@ -30,6 +30,10 @@ class ToolsHubShotTest {
     @After fun reset() { AppThemeState.mode = ThemeMode.LIGHT }
 
     private fun seedSaved(n: Int) {
+        // Seed the app's own saved store the way the app fills it: init reads "yp_recents" and
+        // toggleSaved writes both the in-memory list and the preferences, so the frame's chip reads
+        // the same list the saved screen draws.
+        Recents.init(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         repeat(n) { i ->
             Recents.toggleSaved(
                 SearchHit(
