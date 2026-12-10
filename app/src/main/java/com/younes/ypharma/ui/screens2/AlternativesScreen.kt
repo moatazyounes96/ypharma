@@ -115,8 +115,8 @@ fun AlternativesScreen(
             DdCurvedHeader(
                 tokens = tokens,
                 ar = arabic,
-                title = if (arabic) "البدائل" else "Alternatives",
-                subtitle = if (arabic) "نفس المادة الفعالة" else "Same active ingredient",
+                title = if (arabic) "المشابهات" else "Similar medicines",
+                subtitle = if (arabic) "نفس المادة الفعالة، أي تركيز" else "Same active ingredient, any strength",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.
                     if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack()
@@ -236,7 +236,7 @@ fun AlternativesScreen(
             if (peers.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (if (arabic) "المثائل المتطابقة" else "Matching alternatives") + " (" + peers.size + ")",
+                        (if (arabic) "نفس المادة الفعالة" else "Same active ingredient") + " (" + peers.size + ")",
                         style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),
                     )

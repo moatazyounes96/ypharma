@@ -697,12 +697,12 @@ fun DetailScreen(
                     }
                     val ddTools = buildList {
                         add(DdTool(
-                            title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
+                            title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "المشابهات" else "Similar medicines"),
                             sub = alts?.let { a ->
                                 when {
-                                    a.isNotEmpty() -> if (ar) "${a.size} بدائل متاحة" else "${a.size} available"
-                                    altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} matches"
-                                    isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد بدائل" else "No alternatives"
+                                    a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
+                                    altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
+                                    isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
                             } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
@@ -1491,16 +1491,34 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
 
 private fun egp(v: Double?, ar: Boolean): String = if (v == null) "—" else (if (v % 1.0 == 0.0) v.toLong().toString() else String.format(java.util.Locale.US, "%.2f", v)) + (if (ar) " ج.م" else " EGP")
 
+/**
+ * Moa, 2026-12-11: بديل is a different active ingredient with the same effect, and this catalog has no
+ * data path for it. What this screen lists is مشابه: the same active ingredient, either at the same
+ * strength or at another one. So the count names which of the two it is instead of saying "بدائل".
+ */
+private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
+    if (ar) {
+        val tail = if (sameStrength) "بنفس التركيز" else "بتركيز مختلف"
+        when (n) {
+            1 -> "مشابه واحد $tail"
+            2 -> "مشابهان $tail"
+            else -> "$n من المشابهات $tail"
+        }
+    } else {
+        val tail = if (sameStrength) "same strength" else "different strength"
+        if (n == 1) "1 similar medicine, $tail" else "$n similar medicines, $tail"
+    }
+
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
                               same: List<CloudCatalogRepository.AltRow> = emptyList()) {
-    SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
-        Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات بدائل لهذا القسم بعد" else "The catalog does not hold alternative data for this category yet")
+    SheetFrame(if (ar) "المشابهات" else "Similar medicines", ar, onClose) {
+        Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
         if (items.isEmpty() && same.isEmpty()) {
-            Text(if (unlisted) (if (ar) "لم نبحث عن بدائل لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
-                else (if (ar) "لا توجد بدائل مؤكدة بنفس المادة الفعالة والتركيز." else "No alternatives with the same active ingredient and strength."),
+            Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Similar medicines have not been looked up for this category yet, so this is not an answer of \"none\".")
+                else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
         }
         if (items.isEmpty() && same.isNotEmpty()) {
