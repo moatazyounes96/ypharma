@@ -888,8 +888,8 @@ private enum class GlassOpenRow { Style, Mode, Background }
 private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
 
 /** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
-private val glassAccentNamesAr = listOf("نعناعي", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
-private val glassAccentNamesEn = listOf("Mint", "Cyan", "Blue", "Purple", "Pink", "Gold")
+private val glassAccentNamesAr = listOf("قرمزي", "زمردي", "سماوي", "أزرق", "بنفسجي", "كهرماني")
+private val glassAccentNamesEn = listOf("Crimson", "Emerald", "Sky", "Blue", "Purple", "Amber")
 
 /**
  * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside a
