@@ -240,6 +240,11 @@ object YpIcons {
     val Info = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,11 v5 M12,7.6 h0.01")
     val Globe = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M3.6,12 h16.8 M12,3.6 c2.5,2.3 2.5,14.5 0,16.8 M12,3.6 c-2.5,2.3 -2.5,14.5 0,16.8")
 
+    /** Updates: check for a new build. */
+    val Refresh = yp("M20.5,12 a8.5,8.5 0 1 1 -2.6,-6.1 M20.5,3.5 v5 h-5")
+    /** Saved medicines: the remove control on a saved row. */
+    val BookmarkRemove = yp("M6.5,3.5 h11 v17 l-5.5,-3.9 -5.5,3.9 Z M9.5,9.6 h5")
+
     // ==========================================
     // DYNAMIC DOSAGE FORMS (الشكل الصيدلاني)
     // ==========================================

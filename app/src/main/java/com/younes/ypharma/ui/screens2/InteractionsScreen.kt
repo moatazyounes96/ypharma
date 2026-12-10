@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,6 +37,8 @@ import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.data.SelectionLookup
 import com.younes.ypharma.ui.components.*
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -52,6 +55,7 @@ import kotlinx.coroutines.delay
  * The label sentences are quoted in English, which is how the source carries them; the UI labels
  * follow the screen language.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun InteractionsScreen(
     arabic: Boolean = false,
@@ -127,71 +131,54 @@ fun InteractionsScreen(
             InteractionsLookup.Failed("row $id is not a product in the catalogue") else null
     }
 
-    Column(Modifier.fillMaxSize()) {
-        YpHeader {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                YpBackButton(onClick = onBack)
-                Spacer(Modifier.width(YpSpace.S10))
-                Column {
-                    Text(
-                        text = if (arabic) "التداخلات الدوائية" else "Drug interactions",
-                        style = if (arabic) YpType.DrugName.ar().copy(color = Color.White)
-                        else YpType.DrugName.copy(color = Color.White)
-                    )
-                    Spacer(Modifier.height(YpSpace.S2))
-                    Text(
-                        text = if (arabic) "ما تسجله النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة لكل مستحضر"
-                        else "What the official labels and licensed interaction datasets record for each product",
-                        style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
-                        else YpType.Body.copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
-                    )
-                }
-            }
-        }
+    val tokens = ddTokens()
+    val brand = tokens.brand
+    val amber = tokens.accentLookalike
 
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = YpSpace.ScreenPadding, vertical = YpSpace.S16),
-            verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
-        ) {
-            Card {
-                Text(
-                    if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة، وغياب السجل لا يعني أن الدواءين آمنان معًا."
-                    else "This screen does not compute interactions. It shows what the official labels and licensed interaction datasets record; a missing record does not mean two medicines are safe together.",
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+    DdScreenFrame(
+        tokens = tokens,
+        header = {
+            DdCurvedHeader(
+                tokens = tokens,
+                ar = arabic,
+                title = if (arabic) "التداخلات الدوائية" else "Drug interactions",
+                subtitle = if (arabic) "ما تسجله النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة لكل مستحضر"
+                else "What the official labels and licensed interaction datasets record for each product",
+                onBack = onBack,
+            )
+        },
+        bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+    ) {
+            DdNoticeCard(
+                icon = YpIcons.Info,
+                tint = amber,
+                title = null,
+                body = if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة، وغياب السجل لا يعني أن الدواءين آمنان معًا."
+                else "This screen does not compute interactions. It shows what the official labels and licensed interaction datasets record; a missing record does not mean two medicines are safe together.",
+                tokens = tokens,
+            )
+
+            DdCard(
+                tokens = tokens,
+                radius = 24.dp,
+                watermark = { DdWatermark(YpIcons.Interactions, brand.copy(alpha = 0.12f)) },
+            ) {
+                DdCardTitle(if (arabic) "أضف دواءً" else "Add a medicine", tokens)
+                Spacer(Modifier.height(10.dp))
+                DdSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = if (arabic) "اسم الدواء" else "Medicine name",
+                    tokens = tokens,
+                    accent = brand,
                 )
-            }
-
-            Card {
-                Text(if (arabic) "أضف دواءً" else "Add a medicine",
-                    style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                    else YpType.Body.copy(fontWeight = FontWeight.Bold))
-                Spacer(Modifier.height(YpSpace.S8))
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
-                        .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    if (query.isEmpty()) {
-                        Text(if (arabic) "اسم الدواء" else "Medicine name",
-                            style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextMuted, fontSize = 13.sp)
-                            else YpType.Body.copy(color = YpColor.TextMuted, fontSize = 13.sp))
-                    }
-                    BasicTextField(
-                        value = query, onValueChange = { query = it },
-                        textStyle = (if (arabic) YpType.Body.ar() else YpType.Body).copy(color = YpColor.Text),
-                        cursorBrush = SolidColor(YpColor.MintDark),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
                 results.forEach { row ->
-                    Spacer(Modifier.height(YpSpace.S8))
+                    Spacer(Modifier.height(8.dp))
+                    DdDivider(tokens)
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         (if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
-                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.SemiBold)
-                        else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
+                        style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
                         modifier = Modifier.fillMaxWidth().clickable {
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                             if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
@@ -203,12 +190,73 @@ fun InteractionsScreen(
             }
 
             if (selected.isEmpty()) {
-                Card {
+                DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
                         if (arabic) "لم تُضف أدوية بعد" else "No medicines added yet",
-                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                        else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (arabic) "أضف دواءين أو أكثر لترى ما تسجّله النشرات ومجموعات البيانات بينها."
+                        else "Add two or more medicines to see what the labels and the datasets record between them.",
+                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                    )
+                }
+            } else {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        DdCardTitle(
+                            (if (arabic) "الأدوية المختارة" else "Selected medicines") + " (" + selected.size + ")",
+                            tokens,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        DdQuietButton(if (arabic) "مسح الكل" else "Clear all", tokens, onClick = {
+                            selected = emptyList(); labelStates = emptyMap()
+                        }, ink = brand)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        selected.forEach { (id, name) ->
+                            Row(
+                                Modifier
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(tokens.recessed)
+                                    .border(1.dp, tokens.recessedBorder, androidx.compose.foundation.shape.CircleShape)
+                                    .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    name,
+                                    style = ddSt(11f, FontWeight.Bold, tokens.textPrimary),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 190.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Box(
+                                    Modifier
+                                        .size(20.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .clickable {
+                                            selected = selected.filterNot { it.first == id }
+                                            labelStates = labelStates - id
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    YpIcon(
+                                        YpIcons.Close,
+                                        if (arabic) "حذف الدواء" else "Remove medicine",
+                                        tokens.textSecondary,
+                                        size = 12.dp,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -371,9 +419,6 @@ fun InteractionsScreen(
             }
 
             Spacer(Modifier.height(YpSpace.S8))
-        }
-
-        YpBottomNav(activeId = "interact", arabic = arabic, onSelect = onSelectTab)
     }
 }
 
@@ -381,17 +426,28 @@ fun InteractionsScreen(
 @Composable
 private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    Spacer(Modifier.height(YpSpace.S10))
+    val tokens = ddTokens()
+    val tint = severityColor(p.severity)
+    Spacer(Modifier.height(10.dp))
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
-            .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp)).padding(YpSpace.S12)
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tint.copy(alpha = 0.10f))
+            .border(1.dp, tint.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
     ) {
-        Text(header ?: "${p.a} + ${p.b}",
-            style = YpType.DrugName.copy(fontSize = 13.sp, color = YpColor.Text))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            severityLabel(p.severity, arabic),
-            style = YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = severityColor(p.severity))
+        DdLtr {
+            Text(
+                text = header ?: (p.a + " + " + p.b),
+                style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        DdPill(
+            text = severityLabel(p.severity, arabic),
+            background = tint,
+            foreground = Color.White,
         )
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
@@ -538,18 +594,18 @@ private fun severityLabel(severity: String, arabic: Boolean): String = when (sev
     else -> severity
 }
 
-private fun severityColor(severity: String): Color = when (severity.lowercase()) {
-    "contraindicated", "major" -> YpColor.Danger
-    "moderate" -> YpColor.Warning
-    else -> YpColor.TextMuted
+@Composable
+private fun severityColor(severity: String): Color {
+    val tokens = ddTokens()
+    return when (severity.lowercase()) {
+        "contraindicated", "major" -> tokens.brand
+        "moderate" -> tokens.accentLookalike
+        else -> tokens.textSecondary
+    }
 }
 
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-            .border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
-            .padding(YpSpace.S14),
-        content = content
-    )
+    val tokens = ddTokens()
+    DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) { content() }
 }

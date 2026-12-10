@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -100,6 +101,15 @@ private object DoseLastUsed {
     }
 }
 
+/**
+ * Test-only: a fixed answer for the screenshot frames, so a picture can show a real reviewed rule
+ * instead of the "could not reach the server" state a harness with no network always lands in.
+ * Null in the app; nothing reads it unless a test sets it.
+ */
+internal data class DoseFrameOverride(val pending: Boolean, val releaseUnknown: Boolean, val lookup: DoseLookup)
+internal var DosePreviewOverride: DoseFrameOverride? = null
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -134,6 +144,12 @@ fun DoseScreen(
     var lastUsed by remember { mutableStateOf(DoseLastUsed.read(ctx)) }
 
     LaunchedEffect(Unit) {
+        val frame = DosePreviewOverride
+        if (frame != null) {
+            releaseUnknown = frame.releaseUnknown
+            reviewPending = frame.pending
+            return@LaunchedEffect
+        }
         val status = ClinicalReference.reviewStatus()
         releaseUnknown = status == null
         reviewPending = status?.equals("approved", ignoreCase = true) != true
@@ -161,6 +177,8 @@ fun DoseScreen(
         weightConfirmed = false
         liverRisk = false
         leaflet = null
+        val frame = DosePreviewOverride
+        if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         if (id != null) {
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
                 DoseLastUsed.save(ctx, id, cat, n)
@@ -245,119 +263,112 @@ fun DoseScreen(
         is DoseLookup.Failed -> false
     }
 
-    Column(Modifier.fillMaxSize()) {
-        YpHeader {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                YpBackButton(onClick = onBack)
-                Spacer(Modifier.width(YpSpace.S10))
-                Column {
-                    Text(
-                        text = if (arabic) "حاسبة الجرعات" else "Dose calculator",
-                        style = if (arabic) YpType.DrugName.ar().copy(color = Color.White)
-                        else YpType.DrugName.copy(color = Color.White)
-                    )
-                    Spacer(Modifier.height(YpSpace.S2))
-                    Text(
-                        text = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
-                        else "Label-sourced dosing, with the source on every rule",
-                        style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
-                        else YpType.Body.copy(color = YpColor.TextOnNavyMuted, fontSize = 13.sp)
-                    )
-                }
-            }
+    val tokens = ddTokens()
+    val brand = tokens.brand
+    val emerald = tokens.emerald
+    val amber = tokens.accentLookalike
+    var ageMode by remember { mutableStateOf(false) }
+    val showModeSwitch = showWeight && showAge
+    val modeIndex = when {
+        !showWeight -> 1
+        !showAge -> 0
+        ageMode -> 1
+        else -> 0
+    }
+
+    DdScreenFrame(
+        tokens = tokens,
+        header = {
+            DdCurvedHeader(
+                tokens = tokens,
+                ar = arabic,
+                title = if (arabic) "حاسبة الجرعات" else "Dose calculator",
+                subtitle = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
+                else "Label-sourced dosing, with the source on every rule",
+                onBack = onBack,
+            )
+        },
+        bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+    ) {
+        if (reviewPending) {
+            DdNoticeCard(
+                icon = YpIcons.Info,
+                tint = amber,
+                title = if (releaseUnknown) (if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable")
+                else (if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"),
+                body = if (releaseUnknown)
+                    (if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من الاتصال ثم افتح هذه الشاشة مرة أخرى."
+                     else "The app could not check the release state just now, so no dose is calculated. Check your connection and open this screen again.")
+                else
+                    (if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
+                     else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on."),
+                tokens = tokens,
+            )
         }
 
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .padding(horizontal = YpSpace.ScreenPadding, vertical = YpSpace.S16),
-            verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
-        ) {
-            if (reviewPending) {
-                Card {
-                    Text(
-                        if (releaseUnknown) (if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable")
-                        else (if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"),
-                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
-                        else YpType.Body.copy(fontWeight = FontWeight.Bold, color = YpColor.Warning)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (releaseUnknown)
-                            (if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من الاتصال ثم افتح هذه الشاشة مرة أخرى."
-                             else "The app could not check the release state just now, so no dose is calculated. Check your connection and open this screen again.")
-                        else
-                            (if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
-                             else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on."),
-                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                        else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                    )
-                }
-            }
-
-            if (selectedKey == null) {
-                Card {
-                    Text(
-                        if (arabic) "ابحث عن الدواء" else "Search for a medicine",
-                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                        else YpType.Body.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Spacer(Modifier.height(YpSpace.S8))
-                    Box(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
-                            .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp)
-                    ) {
-                        if (query.isEmpty()) {
-                            Text(if (arabic) "اسم الدواء" else "Medicine name",
-                                style = if (arabic) YpType.Body.ar().copy(color = YpColor.TextMuted, fontSize = 13.sp)
-                                else YpType.Body.copy(color = YpColor.TextMuted, fontSize = 13.sp))
-                        }
-                        BasicTextField(
-                            value = query, onValueChange = { query = it },
-                            textStyle = (if (arabic) YpType.Body.ar() else YpType.Body).copy(color = YpColor.Text),
-                            cursorBrush = SolidColor(YpColor.MintDark),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            modifier = Modifier.fillMaxWidth()
+        if (selectedKey == null) {
+            DdCard(
+                tokens = tokens,
+                radius = 24.dp,
+                watermark = { DdWatermark(YpIcons.Calculator, emerald.copy(alpha = 0.11f)) },
+            ) {
+                DdCardTitle(if (arabic) "ابحث عن الدواء" else "Search for a medicine", tokens)
+                Spacer(Modifier.height(10.dp))
+                DdSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = if (arabic) "اسم الدواء" else "Medicine name",
+                    tokens = tokens,
+                    accent = emerald,
+                )
+                if (query.trim().isEmpty()) {
+                    lastUsed?.let { last ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (arabic) "آخر دواء استخدمته" else "Last used",
+                            style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                         )
-                    }
-                    if (query.trim().isEmpty()) {
-                        // Not a blank page: the medicine opened last time comes back as one row, and a
-                        // line says what the calculator will and will not answer.
-                        Spacer(Modifier.height(YpSpace.S10))
-                        lastUsed?.let { last ->
-                            Text(
-                                if (arabic) "آخر دواء استخدمته" else "Last used",
-                                style = (if (arabic) YpType.Body.ar() else YpType.Body)
-                                    .copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                            )
-                            Spacer(Modifier.height(YpSpace.S2))
-                            Text(
-                                last.name,
-                                style = (if (arabic) YpType.Body.ar() else YpType.Body)
-                                    .copy(fontWeight = FontWeight.SemiBold),
-                                modifier = Modifier.fillMaxWidth().clickable {
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.recessed)
+                                .clickable {
                                     selectedCategory = last.category
                                     selectedProductId = null
                                     selectedId = last.id
                                     selectedName = last.name
-                                }.padding(vertical = 4.dp)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                last.name,
+                                style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.height(YpSpace.S8))
                         }
-                        Text(
-                            if (arabic) "اكتب حرفين على الأقل. تُحسب الجرعة للدواء الذي له قاعدة مراجعة، ولغيره تقول البطاقة ذلك صريحًا."
-                            else "Type at least two letters. A dose is calculated only for a medicine with a reviewed rule; for anything else the card says so plainly.",
-                            style = (if (arabic) YpType.Body.ar() else YpType.Body)
-                                .copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                        )
+                        Spacer(Modifier.height(10.dp))
                     }
-                    results.forEach { row ->
-                        Spacer(Modifier.height(YpSpace.S8))
-                        Text(
-                            if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn,
-                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.SemiBold)
-                            else YpType.Body.copy(fontWeight = FontWeight.SemiBold),
-                            modifier = Modifier.fillMaxWidth().clickable {
+                    Text(
+                        if (arabic) "اكتب حرفين على الأقل. تُحسب الجرعة للدواء الذي له قاعدة مراجعة، ولغيره تقول البطاقة ذلك صريحًا."
+                        else "Type at least two letters. A dose is calculated only for a medicine with a reviewed rule; for anything else the card says so plainly.",
+                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                    )
+                }
+                results.forEach { row ->
+                    Spacer(Modifier.height(8.dp))
+                    DdDivider(tokens)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn,
+                        style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
                                 if (row.rowNo > 0L || !row.productId.isNullOrBlank()) {
                                     selectedCategory = row.category.ifBlank { "drugs" }
                                     selectedProductId = row.productId
@@ -365,84 +376,195 @@ fun DoseScreen(
                                     selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                                     query = ""; results = emptyList()
                                 }
-                            }.padding(vertical = 4.dp)
-                        )
-                    }
-                }
-            } else {
-                Card {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(selectedName ?: "",
-                                style = if (arabic) YpType.DrugName.ar().copy(fontSize = 16.sp)
-                                else YpType.DrugName.copy(fontSize = 16.sp))
-                            Spacer(Modifier.height(2.dp))
-                            Text(if (arabic) "الدواء المختار" else "Selected medicine",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
-                        }
-                        Text(
-                            if (arabic) "تغيير" else "Change",
-                            style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark),
-                            modifier = Modifier.clickable {
-                                selectedId = null; selectedProductId = null; selectedCategory = "drugs"
-                                selectedName = null; lookup = null
-                                indication = null; dosesPerDay = 1; weightConfirmed = false
-                                liverRisk = false; leaflet = null
                             }
+                            .padding(vertical = 2.dp),
+                    )
+                }
+            }
+        } else {
+            val selectedIngredient = leaflet?.let { d ->
+                (if (arabic) (d.activeIngredientAr ?: d.activeIngredientEn) else d.activeIngredientEn)?.takeIf { it.isNotBlank() }
+            }
+            DdCard(tokens = tokens, radius = 24.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            selectedName ?: "",
+                            style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (selectedIngredient != null) {
+                            Spacer(Modifier.height(3.dp))
+                            DdLatin(
+                                selectedIngredient,
+                                tokens,
+                                size = 11f,
+                                weight = FontWeight.Medium,
+                                color = tokens.textSecondary,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    DdQuietButton(if (arabic) "تغيير" else "Change", tokens, onClick = {
+                        selectedId = null; selectedProductId = null; selectedCategory = "drugs"
+                        selectedName = null; lookup = null
+                        indication = null; dosesPerDay = 1; weightConfirmed = false
+                        liverRisk = false; leaflet = null
+                    })
+                }
+                if (!refused && lookup is DoseLookup.Rules) {
+                    Spacer(Modifier.height(10.dp))
+                    DdPill(
+                        text = if (arabic) "قاعدة موثقة" else "Reviewed rule",
+                        background = tokens.emeraldSurface,
+                        foreground = tokens.emerald,
+                        border = tokens.emeraldBorder,
+                    )
+                }
+            }
+
+            DdCard(tokens = tokens, radius = 24.dp) {
+                if (showModeSwitch) {
+                    DdSegmented(
+                        labels = listOf(
+                            if (arabic) "حسب الوزن (كجم)" else "By weight (kg)",
+                            if (arabic) "حسب السن" else "By age",
+                        ),
+                        selected = modeIndex,
+                        tokens = tokens,
+                        accent = brand,
+                        onPick = { ageMode = it == 1 },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                val useWeight = showWeight && !(showAge && ageMode)
+                if (useWeight) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                            .padding(12.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (arabic) "وزن الجسم" else "Body weight",
+                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                DdLatin(
+                                    (weight?.let { fmt(it) } ?: "—") + (if (arabic) " كجم" else " kg"),
+                                    tokens,
+                                    size = 18f,
+                                    weight = FontWeight.ExtraBold,
+                                    color = brand,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            androidx.compose.material3.Slider(
+                                value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
+                                onValueChange = { v ->
+                                    weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
+                                    else String.format(Locale.US, "%.1f", v)
+                                    weightConfirmed = false
+                                },
+                                valueRange = 5f..45f,
+                                colors = androidx.compose.material3.SliderDefaults.colors(
+                                    thumbColor = brand,
+                                    activeTrackColor = brand,
+                                    inactiveTrackColor = tokens.recessedBorder,
+                                ),
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                listOf("5 kg", "25 kg", "45 kg").forEach { t ->
+                                    DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    NumberField(
+                        label = if (arabic) "أو اكتب الوزن بالكيلوجرام" else "Or type the weight in kg",
+                        value = weightText,
+                        onValue = { weightText = it; weightConfirmed = false },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                            .padding(12.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (arabic) "العمر" else "Age",
+                                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            DdLatin(
+                                ageMonths?.let { m ->
+                                    if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
+                                    else fmt(m) + (if (arabic) " شهر" else " mo")
+                                } ?: "—",
+                                tokens,
+                                size = 18f,
+                                weight = FontWeight.ExtraBold,
+                                color = brand,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    NumberField(
+                        label = if (arabic) "أو اكتب العمر بالشهور" else "Or type the age in months",
+                        value = ageMonthsText,
+                        onValue = { ageMonthsText = it; weightConfirmed = false },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val bands = rulePool.mapNotNull { r ->
+                        val lo = r.ageMinMonths ?: return@mapNotNull null
+                        Triple(lo, r.ageMaxMonths, ageBandLabel(lo, r.ageMaxMonths, arabic))
+                    }.distinctBy { it.first to it.second }
+                    if (bands.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            bands.forEach { band ->
+                                val chosen = ageMonths != null &&
+                                    ageMonths!! >= band.first &&
+                                    (band.second == null || ageMonths!! <= band.second!!)
+                                DdChip(
+                                    label = band.third,
+                                    selected = chosen,
+                                    tokens = tokens,
+                                    accent = brand,
+                                    onClick = { ageMonthsText = band.first.toString(); weightConfirmed = false },
+                                )
+                            }
+                        }
                     }
                 }
-
-                Card {
-                    Text(
-                        when {
-                            !showWeight && showAge -> if (arabic) "العمر" else "Age"
-                            showWeight && !showAge -> if (arabic) "الوزن" else "Weight"
-                            else -> if (arabic) "الوزن والعمر" else "Weight and age"
-                        },
-                        style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                        else YpType.Body.copy(fontWeight = FontWeight.Bold)
-                    )
-                    if (!showWeight || !showAge) {
-                        Spacer(Modifier.height(4.dp))
+                if (hasLiverRiskVariant) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            when {
-                                !showWeight && showAge -> if (arabic) "جرعة هذا المستحضر تُحسب بالعمر وحده، فلا حاجة لكتابة الوزن."
-                                else "This product is dosed by age alone, so there is no weight to enter."
-                                showWeight && !showAge -> if (arabic) "جرعة هذا المستحضر تُحسب بالوزن وحده، فلا حاجة لكتابة العمر."
-                                else "This product is dosed by weight alone, so there is no age to enter."
-                                else -> ""
-                            },
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                            if (arabic) "عوامل خطر على الكبد" else "Liver risk factors",
+                            style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                    Spacer(Modifier.height(YpSpace.S8))
-                    Row(horizontalArrangement = Arrangement.spacedBy(YpSpace.S12)) {
-                        if (showWeight) {
-                            NumberField(
-                                label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
-                                value = weightText, onValue = { weightText = it; weightConfirmed = false }, arabic = arabic,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (showAge) {
-                            NumberField(
-                                label = if (arabic) "العمر (شهور)" else "Age (months)",
-                                value = ageMonthsText, onValue = { ageMonthsText = it; weightConfirmed = false }, arabic = arabic,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    if (hasLiverRiskVariant) {
-                        Spacer(Modifier.height(YpSpace.S8))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                if (arabic) "عوامل خطر على الكبد" else "Liver risk factors",
-                                style = if (arabic) YpType.Body.ar() else YpType.Body
-                            )
-                            Switch(checked = liverRisk, onCheckedChange = { on ->
+                        androidx.compose.material3.Switch(
+                            checked = liverRisk,
+                            onCheckedChange = { on ->
                                 liverRisk = on
                                 // The chips and the toggle are two ways of saying the same thing, so the
                                 // toggle picks the matching indication too. Without this the card said
@@ -451,25 +573,25 @@ fun DoseScreen(
                                 // pair could not be reached at all (run 48167068608).
                                 val keys = rulePool.map { it.indicationKey }.distinct()
                                 keys.firstOrNull { it.endsWith("_liver_risk") == on }?.let { indication = it }
-                            })
-                        }
-                    }
-                    if (needsConfirm && !weightConfirmed) {
-                        Spacer(Modifier.height(YpSpace.S8))
-                        Text(
-                            if (arabic) "هذا الوزن غير معتاد لهذا العمر. تأكد أنه مكتوب صحيحًا قبل الحساب."
-                            else "This weight is unusual for this age. Check that it is typed correctly before calculating.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (arabic) "الوزن صحيح، احسب" else "The weight is right, calculate",
-                            style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark),
-                            modifier = Modifier.clickable { weightConfirmed = true }
+                            },
                         )
                     }
                 }
+                if (needsConfirm && !weightConfirmed) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "هذا الوزن غير معتاد لهذا العمر. تأكد أنه مكتوب صحيحًا قبل الحساب."
+                        else "This weight is unusual for this age. Check that it is typed correctly before calculating.",
+                        style = ddSt(11.5f, FontWeight.Bold, amber, lh = 17f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (arabic) "الوزن صحيح، احسب" else "The weight is right, calculate",
+                        style = ddSt(11.5f, FontWeight.ExtraBold, brand),
+                        modifier = Modifier.clickable { weightConfirmed = true },
+                    )
+                }
+            }
 
                 val state = lookup
                 when (state) {
@@ -753,65 +875,7 @@ fun DoseScreen(
                 }
             }
 
-            if (refused && labelBlock != null) LabelDirectionsCard(labelBlock, arabic)
-
-            Spacer(Modifier.height(YpSpace.S8))
-        }
-
-        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
-    }
-}
-
-@Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-            .border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
-            .padding(YpSpace.S14),
-        content = content
-    )
-}
-
-@Composable
-private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(20.dp))
-            .background(if (selected) YpColor.MintDark else YpColor.Bg)
-            .border(1.dp, if (selected) YpColor.MintDark else YpColor.Border, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(
-            label,
-            style = (if (arabic) YpType.Body.ar() else YpType.Body).copy(
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) Color.White else YpColor.Text
-            )
-        )
-    }
-}
-
-@Composable
-private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-        else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
-        Spacer(Modifier.height(4.dp))
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.background)
-                .border(1.dp, YpColor.Border, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            BasicTextField(
-                value = value,
-                onValueChange = { s -> onValue(s.filter { it.isDigit() || it == '.' || it == ',' }) },
-                textStyle = YpType.Body.copy(color = YpColor.Text),
-                cursorBrush = SolidColor(YpColor.MintDark),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+            if (refused && labelBlock != null) LabelDirectionsCard(labelBlock, arabic, tokens)
     }
 }
 
@@ -856,122 +920,227 @@ private fun unitLabel(unit: String, count: Double, arabic: Boolean): String {
     }
 }
 
+/** One card in the theme's material: every branch below draws its content inside this. */
+@Composable
+private fun Card(content: @Composable ColumnScope.() -> Unit) {
+    val tokens = ddTokens()
+    DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) { content() }
+}
+
+/** A capsule choice, in the screen's own tokens. */
+@Composable
+private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () -> Unit) {
+    val tokens = ddTokens()
+    DdChip(label = label, selected = selected, tokens = tokens, accent = tokens.brand, onClick = onClick)
+}
+
+/** The exact-entry field beside the slider: a weight the slider's 1kg steps cannot land on is still typeable. */
+@Composable
+private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier) {
+    val tokens = ddTokens()
+    Column(modifier) {
+        Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+        Spacer(Modifier.height(4.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { s -> onValue(s.filter { it.isDigit() || it == '.' || it == ',' }) },
+                singleLine = true,
+                textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                cursorBrush = SolidColor(tokens.brand),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** An age band as the label writes it: months under two years, years above. */
+private fun ageBandLabel(lo: Int, hi: Int?, arabic: Boolean): String {
+    fun side(m: Int): String = if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
+    else fmt(m.toDouble()) + (if (arabic) " شهر" else " mo")
+    return if (hi == null) (if (arabic) "من " else "from ") + side(lo)
+    else side(lo) + " – " + side(hi)
+}
+
+/**
+ * The computed dose, in the spec's green box: the per-dose amount at 18sp, the label's own frequency
+ * as a capsule, and the daily ceiling and the source under a divider. Every line the old card printed
+ * is still printed - the indication, the condition, the daily total, the volume when the catalog
+ * carries a concentration, both ceilings, the age-floor and weight-floor notes, the rule's note, the
+ * publisher and its badge, the source title and section, the label's excerpt and the URL - because
+ * that is the audit trail a reviewed dose has to keep.
+ */
 @Composable
 private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean) {
+    val tokens = ddTokens()
+    val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
     val daily = rule.dailyAmount(weightKg, dosesPerDay)
     val unit = unitLabel(rule.doseUnit, perDose?.second ?: 1.0, arabic)
     val unitDaily = unitLabel(rule.doseUnit, daily?.second ?: 1.0, arabic)
-    Card {
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(emerald.copy(alpha = 0.10f))
+            .border(1.dp, emerald.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+    ) {
         Text(
             rule.indication(if (arabic) "ar" else "en"),
-            style = if (arabic) YpType.DrugName.ar().copy(fontSize = 14.sp)
-            else YpType.DrugName.copy(fontSize = 14.sp)
+            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
         )
         rule.conditionEn?.let { c ->
             Spacer(Modifier.height(2.dp))
             Text(
                 if (arabic) (rule.conditionAr ?: c) else c,
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                style = ddSt(10.5f, FontWeight.Medium, emerald),
             )
         }
-        Spacer(Modifier.height(YpSpace.S8))
+        Spacer(Modifier.height(10.dp))
         if (perDose != null) {
             val single = Math.abs(perDose.first - perDose.second) < 0.001
             Text(
-                (if (arabic) "الجرعة الواحدة: " else "Per dose: ") +
-                    (if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)) +
-                    " $unit",
-                style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                if (arabic) "الجرعة لكل مرة" else "Dose per administration",
+                style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
             )
-            daily?.let { d ->
-                Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
+            DdLtr {
                 Text(
-                    (if (arabic) "المجموع اليومي: " else "Daily total: ") + fmt(d.first) + " – " + fmt(d.second) + " $unitDaily" +
-                        (if (rule.isPerDay) (if (arabic) "  (من النشرة كمبلغ يومي)" else "  (the label states a daily amount)") else ""),
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
+                    text = (if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)) + " " + unit,
+                    style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
                 )
             }
-            if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    (if (arabic) "الحجم: " else "Volume: ") +
-                        fmt(perDose.first / concentrationMgPerMl) + " - " +
-                        fmt(perDose.second / concentrationMgPerMl) + " mL" +
-                        (if (arabic) "  (من تركيز المستحضر في الكتالوج)" else "  (from the product's concentration in the catalog)"),
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.MintDark)
-                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.MintDark)
+            val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+            if (freq.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                DdPill(
+                    text = freq,
+                    background = tokens.recessed,
+                    foreground = tokens.textPrimary,
+                    border = tokens.recessedBorder,
                 )
+            }
+            Spacer(Modifier.height(10.dp))
+            DdDivider(tokens)
+            Spacer(Modifier.height(8.dp))
+            daily?.let { d ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(
+                        if (arabic) "الحد الأقصى اليومي" else "Daily ceiling",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    DdLatin(
+                        fmt(d.first) + " – " + fmt(d.second) + " " + unitDaily,
+                        tokens,
+                        size = 11.5f,
+                        weight = FontWeight.ExtraBold,
+                    )
+                }
+                if (rule.isPerDay) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (arabic) "النشرة تذكر هذا كمبلغ يومي" else "The label states this as a daily amount",
+                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(
+                        if (arabic) "الحجم" else "Volume",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    DdLatin(
+                        fmt(perDose.first / concentrationMgPerMl) + " - " + fmt(perDose.second / concentrationMgPerMl) + " mL",
+                        tokens,
+                        size = 11.5f,
+                        weight = FontWeight.ExtraBold,
+                        color = emerald,
+                    )
+                }
+                Text(
+                    if (arabic) "من تركيز المستحضر في الكتالوج" else "From the product's concentration in the catalog",
+                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                )
+                Spacer(Modifier.height(6.dp))
             } else if (rule.doseUnit == "mg") {
-                Spacer(Modifier.height(2.dp))
                 Text(
                     if (arabic) "الحجم غير متاح لهذا المستحضر: التركيز غير مذكور في بيانات الكتالوج."
                     else "Volume is not available for this product: its concentration is not in the catalog data.",
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                    else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
+                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f),
                 )
+                Spacer(Modifier.height(6.dp))
             }
             rule.maxSingleMg?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    (if (arabic) "سقف الجرعة الواحدة: " else "Per-dose ceiling: ") + fmt(it) + " " +
-                        unitLabel(rule.doseUnit, it, arabic),
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(
+                        if (arabic) "سقف الجرعة الواحدة" else "Per-dose ceiling",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    DdLatin(fmt(it) + " " + unitLabel(rule.doseUnit, it, arabic), tokens, size = 11.5f, weight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(4.dp))
             }
             rule.maxDailyMg?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    (if (arabic) "سقف اليوم: " else "Daily ceiling: ") + fmt(it) + " " +
-                        unitLabel(rule.doseUnit, it, arabic),
-                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text(
+                        if (arabic) "سقف اليوم" else "Daily ceiling",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    DdLatin(fmt(it) + " " + unitLabel(rule.doseUnit, it, arabic), tokens, size = 11.5f, weight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: "")),
-            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp)
-            else YpType.Body.copy(fontSize = 12.sp)
-        )
         if (rule.ageFloorAssumed) {
             Spacer(Modifier.height(4.dp))
             Text(
                 if (arabic) "الحد الأدنى للعمر غير مذكور في النشرة، ويحتاج تأكيد المراجع."
                 else "The label states no lower age bound for this regimen; the floor shown needs reviewer confirmation.",
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
+                style = ddSt(10.5f, FontWeight.Medium, tokens.accentLookalike, lh = 16f),
             )
         }
         rule.weightFloorNote?.let { n ->
             Spacer(Modifier.height(4.dp))
-            Text(n, style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+            Text(n, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
         }
         val note = if (arabic) (rule.noteAr ?: rule.noteEn) else (rule.noteEn ?: rule.noteAr)
         note?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+            Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
         }
-        Spacer(Modifier.height(YpSpace.S8))
         val publisher = rule.sourcePublisher?.trim().orEmpty()
         if (publisher.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            DdDivider(tokens)
+            Spacer(Modifier.height(8.dp))
             Text(
                 sourceBadge(publisher, arabic),
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
             )
             Spacer(Modifier.height(2.dp))
-            Text(
-                publisher,
-                style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
-            )
-            Spacer(Modifier.height(4.dp))
+            Text(publisher, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary))
         }
         // M-07: the source line is two optional parts joined by a separator, so a missing section
         // must not leave a trailing " · " and a missing title must not open with an empty name.
@@ -982,38 +1151,38 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             rule.sourceSection?.trim()?.takeIf { it.isNotEmpty() }
         ).joinToString(" · ")
         if (sourceLine.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
             Text(
                 (if (arabic) "المصدر: " else "Source: ") + sourceLine,
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                style = ddSt(10.5f, FontWeight.Medium, emerald),
             )
         }
         // The excerpt in the card's language, with the same fallback the frequency and note lines use:
         // an Arabic card shows source_quote_ar when the rule has one and the English quote otherwise.
         // A rule with no excerpt at all shows no excerpt line, never an empty one.
         sourceQuoteFor(rule, arabic)?.let {
-            Spacer(Modifier.height(2.dp))
-            // The label's own text, shown as an excerpt. No quotation marks: the card cannot
-            // guarantee that a future rule's text is contiguous verbatim, so it does not make a
-            // typographic claim a later writer could break.
-            Text(it,
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
         }
         rule.sourceUrl?.let {
             Spacer(Modifier.height(2.dp))
-            Text(it, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.MintDark))
+            Text(it, style = ddSt(9.5f, FontWeight.Medium, emerald))
         }
     }
 }
 
-/** The leaflet's own directions, with the source they came from. Shown only where nothing was
- *  calculated, so every number on this card is the leaflet's, never ours. */
 private data class LabelBlock(val text: String, val brand: String, val source: String)
 
 @Composable
-private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean) {
-    Card {
+private fun LabelDirectionsCard(block: LabelBlock, arabic: Boolean, tokens: DdTokens) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+    ) {
         Text(
             if (arabic) "إرشادات النشرة نفسها، وليست حسابًا من عندنا"
             else "The leaflet's own directions, not a calculation of ours",
