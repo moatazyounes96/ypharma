@@ -711,10 +711,15 @@ fun DetailScreen(
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
                     // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
-                    if (!f.manufacturer.isNullOrBlank() || !f.regNo.isNullOrBlank()) {
+                    val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
+                    val originLabel = f.origin?.takeIf { it.isNotBlank() }
+                        ?.let { com.younes.ypharma.data.CatalogLocalize.registrationType(it, ar) ?: it }
+                    if (visibleMaker != null || !f.regNo.isNullOrBlank() || originLabel != null ||
+                        (ar && !(p.manufacturerEn ?: p.companyEn).isNullOrBlank())) {
                         val logoCtx = androidx.compose.ui.platform.LocalContext.current
                         // Logo lookup may use either recorded name of the same manufacturer; display stays localized.
-                        val logoNames = listOfNotNull(f.manufacturer, if (f.manuIsCompany) p.companyEn else p.manufacturerEn)
+                        val logoNames = listOfNotNull(f.manufacturer,
+                            if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
                             .distinct()
                         val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
                             if (!f.manuLogoAllowed) return@produceState
@@ -732,9 +737,8 @@ fun DetailScreen(
                                     ar -> "المصنع"
                                     else -> "Manufacturer"
                                 },
-                                makerName = f.manufacturer.orEmpty(),
-                                originLabel = f.origin?.takeIf { it.isNotBlank() }
-                                    ?.let { com.younes.ypharma.data.CatalogLocalize.registrationType(it, ar) ?: it },
+                                makerName = visibleMaker,
+                                originLabel = originLabel,
                                 logo = makerLogo?.asImageBitmap(),
                                 registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
                                 registrationNumber = f.regNo?.takeIf { it.isNotBlank() },

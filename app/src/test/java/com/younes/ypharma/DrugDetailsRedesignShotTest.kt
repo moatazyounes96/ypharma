@@ -3,6 +3,7 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -125,12 +126,12 @@ class DrugDetailsRedesignShotTest {
         rule.onRoot().captureRoboImage("dd-$name.png")
     }
 
-    private fun verifyHeaderAndMaker(ar: Boolean, dark: Boolean, long: Boolean = false) {
+    private fun verifyHeaderAndMaker(ar: Boolean, dark: Boolean, long: Boolean = false, noArabicMaker: Boolean = false) {
         val pkg = if (long) tenotens.copy(
             tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
             nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
             activeIngredientEn = null, activeIngredientAr = null,
-        ) else tenotens
+        ) else if (noArabicMaker) tenotens.copy(manufacturerAr = null) else tenotens
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -147,19 +148,19 @@ class DrugDetailsRedesignShotTest {
         val strengths = bounds("detail-strength-row")
         assertTrue(primary.bottom <= strengths.top)
         rule.onAllNodesWithText(if (ar) pkg.tradeNameEn else pkg.tradeNameAr.orEmpty()).assertCountEquals(0)
-        rule.onNodeWithTag("detail-maker-name").assertTextEquals(if (ar) pkg.manufacturerAr.orEmpty() else pkg.manufacturerEn.orEmpty())
+        if (noArabicMaker) rule.onNodeWithTag("detail-maker-name").assertDoesNotExist()
+        else rule.onNodeWithTag("detail-maker-name").assertTextEquals(if (ar) pkg.manufacturerAr.orEmpty() else pkg.manufacturerEn.orEmpty())
         assertTrue(if (ar) primary.right == strengths.right else primary.left == strengths.left)
         if (long) assertTrue(strengths.height > 38f)
         rule.onAllNodesWithText(if (ar) "قرص مغلف" else "Film-coated tablet").assertCountEquals(1)
-        val maker = bounds("detail-maker-name")
         val tag = bounds("detail-maker-origin")
         rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
         val logo = bounds("detail-maker-logo")
-        assertTrue(maker.bottom < tag.top)
+        if (!noArabicMaker) assertTrue(bounds("detail-maker-name").bottom < tag.top)
         assertTrue(if (ar) logo.right <= tag.left else tag.right <= logo.left)
         val lang = if (ar) "ar" else "en"
         val theme = if (dark) "dark" else "light"
-        val sample = if (long) "long" else "tenotens"
+        val sample = if (long) "long" else if (noArabicMaker) "no-ar-maker" else "tenotens"
         rule.onRoot().captureRoboImage("dd-header-$sample-$lang-$theme.png")
     }
 
@@ -167,6 +168,7 @@ class DrugDetailsRedesignShotTest {
     @Test fun tenotensDarkArabic() = verifyHeaderAndMaker(true, true)
     @Test fun tenotensLightEnglish() = verifyHeaderAndMaker(false, false)
     @Test fun tenotensDarkEnglish() = verifyHeaderAndMaker(false, true)
+    @Test fun arabicMakerAbsentKeepsLogoAndTag() = verifyHeaderAndMaker(true, false, noArabicMaker = true)
     @Test fun longArabicWraps() = verifyHeaderAndMaker(true, false, true)
     @Test fun longEnglishWraps() = verifyHeaderAndMaker(false, false, true)
 

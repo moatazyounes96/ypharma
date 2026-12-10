@@ -586,7 +586,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
 @Composable
 internal fun DdMakerCard(
     makerLabel: String,
-    makerName: String,
+    makerName: String?,
     originLabel: String?,
     logo: ImageBitmap?,
     registrationLabel: String,
@@ -606,14 +606,16 @@ internal fun DdMakerCard(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
-                Text(
-                    makerName,
-                    style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
-                    softWrap = true,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("detail-maker-name"),
-                )
+                if (makerName != null) {
+                    Text(
+                        makerName,
+                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                        softWrap = true,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("detail-maker-name"),
+                    )
+                }
                 originLabel?.let {
                     Box(
                         Modifier
