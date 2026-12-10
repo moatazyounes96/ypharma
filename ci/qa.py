@@ -1717,7 +1717,13 @@ def _full_dose_source_kind():
                 break
         ns = step(frame)
         t = ' | '.join(texts(ns))
-        for _ in range(2):
+        # Scroll until the source line is on screen rather than a fixed two swipes: run 48469166478
+        # failed this leg with the card still at the indication chips, which proved nothing about the
+        # app. If the line is still absent after six swipes, the rule section really is missing.
+        src_re = r'Egyptian leaflet\s*-\s*\S|DailyMed|emc \(UK\)|FDA'
+        for _ in range(6):
+            if re.search(src_re, t):
+                break
             swipe_up(0.35)
             time.sleep(1)
             t += ' | ' + ' | '.join(texts(dump()))
@@ -2240,9 +2246,9 @@ def _full_tools_hub():
     ans = step('f_tools_hub_ar')
     at = ' | '.join(texts(ans))
     # the Arabic build carries no English word on this screen
-    _v('tools_hub_ar', bool(re.search(r'التنبيهات', at)) and bool(re.search(r'التداخلات', at))
+    _v('tools_hub_ar', bool(re.search(r'الإشعارات', at)) and bool(re.search(r'التداخلات', at))
        and bool(re.search(r'حساب الجرعة', at)) and not re.search(r'Notifications|Drug interactions|Dose calculator|Tools', at), at[:240])
-    if tap(r'^(التنبيهات)$', wait=5):
+    if tap(r'^(الإشعارات)$', wait=5):
         ant = ' | '.join(texts(dump()))
         _v('tools_notif_row_ar', bool(re.search(r'إشعار|تحديث', ant)), ant[:160])
         key(4); time.sleep(2)

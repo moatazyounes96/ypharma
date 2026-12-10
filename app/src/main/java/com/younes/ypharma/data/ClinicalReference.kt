@@ -383,13 +383,20 @@ object ClinicalReference {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    private fun get(url: String, key: String): String? {
+    /**
+     * [profile] is the PostgREST schema to read through. The clinical project exposes `api`, but the
+     * details project exposes only `public`, and it answers 406 PGRST106 "Invalid schema: api" to a
+     * request that carries the clinical profile. A 406 reads here as a failed read, so the leaflet
+     * panel said "The leaflet text could not be loaded" for every product (run 48469166478, Cetal).
+     * Details reads therefore pass null and send no profile at all.
+     */
+    private fun get(url: String, key: String, profile: String? = CLINICAL_PROFILE): String? {
         val req = Request.Builder()
             .url(url)
             .addHeader("apikey", key)
             .addHeader("Authorization", "Bearer $key")
             .addHeader("Accept", "application/json")
-            .addHeader("Accept-Profile", CLINICAL_PROFILE)
+            .apply { if (profile != null) addHeader("Accept-Profile", profile) }
             .get().build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
@@ -873,7 +880,7 @@ object ClinicalReference {
     suspend fun labelInteractions(productId: Long, arabic: Boolean): LabelInteraction = withContext(Dispatchers.IO) {
         try {
             val json = get(detailsUrl("package_details?row_no=eq.$productId&limit=1"),
-                BuildConfig.DETAILS_ANON_KEY)
+                BuildConfig.DETAILS_ANON_KEY, profile = null)
                 ?: return@withContext LabelInteraction.Failed("leaflet service unavailable")
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext LabelInteraction.NotCovered
