@@ -1211,8 +1211,13 @@ private fun LeafletAccordion(
                         // text the record did not number keeps the bullet.
                         bodyRaw.forEach { raw ->
                             val marker = leafletMarker(raw)
+                            val heading = leafletHeading(raw)
                             val text = cleanLeafletLine(raw)
-                            if (text.isNotBlank()) {
+                            if (heading != null) {
+                                // "[H]" in the record marks the line as a header: the marker is markup
+                                // and never printed, and the line takes the section's bold head style.
+                                Text(heading, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                            } else if (text.isNotBlank()) {
                                 if (marker != null) DdNumberedRow(marker, text, dd, color = dd.textSecondary)
                                 else DdBulletRow(text, dd, dot = tone.color, color = dd.textSecondary)
                             }
@@ -1359,7 +1364,7 @@ internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
 }
 
 internal fun cleanLeafletLine(raw: String): String {
-    var t = raw.trim()
+    var t = stripLeafletTags(raw).trim()
     t = t.replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
     t = t.replace(Regex("^[0-9\\u0660-\\u0669]{1,3}\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*"), "")
     // A leaflet sub-part marker in front of its own text ("b. If any of…") is a divider, not content:
@@ -1378,6 +1383,23 @@ internal fun isPlaceholderLine(t: String): Boolean {
     val n = t.trim().trim('/', '.', '-', ' ')
     return n.matches(Regex("(?i)^(غير مذكور( في النشرة)?(\\s*/\\s*not stated)?|not stated|not mentioned)$"))
 }
+
+/**
+ * A leading square-bracket tag the record uses as markup ("[H]" for a header line, and any other
+ * one-to-three character tag of the same shape). Bracketed abbreviations inside the text, such as
+ * (RA) or (OA), are real content: round brackets, never at the start of a line, so they are left be.
+ */
+private val LeafletTag = Regex("^\\s*\\[([A-Za-z0-9]{1,3})\\]\\s*[:.]?\\s*")
+
+/** The header text this line carries once its markup tag is removed, or null when the line is not a header. */
+internal fun leafletHeading(raw: String): String? {
+    val m = LeafletTag.find(raw) ?: return null
+    if (!m.groupValues[1].equals("H", ignoreCase = true)) return null
+    return raw.substring(m.range.last + 1).trim().ifBlank { null }
+}
+
+/** The line with any leading markup tag removed; the text itself is untouched. */
+internal fun stripLeafletTags(raw: String): String = raw.replace(LeafletTag, "")
 
 /** One leaflet row as drawn: the marker the record gives it ("1." / "\u0661-"), or null when it gives none. */
 internal data class LeafletItem(val marker: String?, val text: String)

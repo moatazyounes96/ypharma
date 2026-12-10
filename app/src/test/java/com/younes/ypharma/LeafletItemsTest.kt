@@ -1,7 +1,9 @@
 package com.younes.ypharma
 
+import com.younes.ypharma.ui.screens2.leafletHeading
 import com.younes.ypharma.ui.screens2.leafletMarker
 import com.younes.ypharma.ui.screens2.leafletSourceLines
+import com.younes.ypharma.ui.screens2.stripLeafletTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -46,5 +48,23 @@ class LeafletItemsTest {
         val items = leafletSourceLines("Keep away from light.\nStore below 25 C.")
         assertEquals(2, items.size)
         assertNull(leafletMarker(items[0]))
+    }
+
+    @Test fun aHeaderTagBecomesTheHeadingTextAndIsNeverPrinted() {
+        assertEquals("يُستخدم فولتارين في:", leafletHeading("[H] يُستخدم فولتارين في:"))
+        assertEquals("How to use", leafletHeading("[H] How to use"))
+        assertNull(leafletHeading("يُستخدم فولتارين في:"))
+        assertEquals("plain line", stripLeafletTags("[H] plain line"))
+    }
+
+    @Test fun bracketedAbbreviationsAreRealTextAndStay() {
+        assertEquals("العلاج قصير المدى (RA) والتهاب المفاصل (OA)", stripLeafletTags("العلاج قصير المدى (RA) والتهاب المفاصل (OA)"))
+        assertNull(leafletHeading("العلاج قصير المدى (RA)"))
+        assertEquals("(RA) في بداية السطر", stripLeafletTags("(RA) في بداية السطر"))
+    }
+
+    @Test fun otherLeadingTagsAreStrippedAsMarkup() {
+        assertEquals("text after a tag", stripLeafletTags("[B] text after a tag"))
+        assertEquals("نص بعد وسم", stripLeafletTags("[2] نص بعد وسم"))
     }
 }
