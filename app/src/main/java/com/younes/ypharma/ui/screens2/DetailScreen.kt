@@ -171,7 +171,10 @@ internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
         ?.takeIf { !isLabelOnly(it) && looksLikeCompany(it) }
     if (!hasKv && fm.isNotEmpty()) {
         val plain = fm.filter { !it.contains(':') }
-        if (form == null && plain.isNotEmpty() && plain[0].length <= 40) form = plain[0]
+        // A plain line is only a form when it does not read as a company name: the manufacturer
+        // used to reach this slot and print as the dosage form (Moa, 10 Dec 2026).
+        if (form == null && plain.isNotEmpty() && plain[0].length <= 40 &&
+            !looksLikeCompany(plain[0]) && !isLabelOnly(plain[0])) form = plain[0]
         if (route == null && plain.size >= 3 && plain[1].length <= 32) route = plain[1]
         if (manu == null && plain.size >= 3 && looksLikeCompany(plain.last()) && !looksLikeFormText(plain.last()) && !isLabelOnly(plain.last())) manu = plain.last()
     }
