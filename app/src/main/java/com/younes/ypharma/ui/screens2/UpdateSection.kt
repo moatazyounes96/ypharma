@@ -31,13 +31,18 @@ private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downl
 /**
  * Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install.
  *
- * [tokens] is the redesigned Settings screen's material. When it is null the shipped card is drawn
- * exactly as it was (the screen-shot test renders that); when it is passed, the same state and the same
- * updater calls are drawn in the spec's version card instead. Nothing about the update flow itself
- * changes with the presentation.
+ * Two entry points, one updater: [UpdateSection] is the shipped card and is what every call site and the
+ * screen-shot test use, unchanged. [UpdateSectionCard] is the redesigned Settings screen's version card,
+ * which draws the same state and makes the same calls in the detail-screen material. DdTokens is internal
+ * to this module, so only the token-taking one is internal.
  */
 @Composable
-fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}, tokens: DdTokens? = null) {
+fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
+    UpdateSectionCard(arabic = arabic, tokens = null, onOpenUpdates = onOpenUpdates)
+}
+
+@Composable
+internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf(UpdStage.Idle) }

@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -61,6 +62,7 @@ import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.ar
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
 import com.younes.ypharma.ui.theme.YpType
@@ -265,7 +267,7 @@ fun SettingsScreen(
                     }
                     item { SettingsSupportCard(arabic = arabic, tokens = tokens, accent = accent, onOpen = onOpenSupport) }
                     item { SettingsStandardsCard(arabic = arabic, tokens = tokens, onOpenPolicy = onOpenPolicy) }
-                    item { UpdateSection(arabic = arabic, onOpenUpdates = onOpenUpdates, tokens = tokens) }
+                    item { UpdateSectionCard(arabic = arabic, tokens = tokens, onOpenUpdates = onOpenUpdates) }
                     item {
                         Text(
                             text = if (arabic) "الخصوصية: تُرسل تقارير أخطاء تقنية تلقائيًا لتحسين التطبيق: طراز الجهاز، إصدار أندرويد والتطبيق، الشاشة والوقت فقط. لا تُرسل بيانات الحساب أو البحث. تعليق البلاغ اختياري ويصل للإدارة عند اتصال الإنترنت."
