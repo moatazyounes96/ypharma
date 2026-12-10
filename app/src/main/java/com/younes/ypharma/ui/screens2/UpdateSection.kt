@@ -28,19 +28,6 @@ import java.io.File
 
 private enum class UpdStage { Idle, Checking, UpToDate, Failed, Available, Downloading, Ready, HashBad, SigBad, DlFailed }
 
-/**
- * Settings row: app version, check for update, download with SHA-256 + signer check, one-tap install.
- *
- * Two entry points, one updater: [UpdateSection] is the shipped card and is what every call site and the
- * screen-shot test use, unchanged. [UpdateSectionCard] is the redesigned Settings screen's version card,
- * which draws the same state and makes the same calls in the detail-screen material. DdTokens is internal
- * to this module, so only the token-taking one is internal.
- */
-@Composable
-fun UpdateSection(arabic: Boolean, onOpenUpdates: () -> Unit = {}) {
-    UpdateSectionCard(arabic = arabic, tokens = null, onOpenUpdates = onOpenUpdates)
-}
-
 @Composable
 internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates: () -> Unit = {}) {
     val ctx = LocalContext.current

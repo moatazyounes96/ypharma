@@ -519,16 +519,6 @@ fun VerifiedBadge(size: Dp = 14.dp) {
     )
 }
 
-/** The real Talk bubbles artwork at the requested size, brand colours kept. */
-@Composable
-fun TalkLogoMark(size: Dp) {
-    androidx.compose.foundation.Image(
-        imageVector = YpIcons.TalkBubbles,
-        contentDescription = null,
-        modifier = Modifier.size(size)
-    )
-}
-
 @Composable
 fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int = NotifBadge.count) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current

@@ -32,7 +32,6 @@ import com.younes.ypharma.ui.screens2.SettingsScreen
 import com.younes.ypharma.ui.screens2.SplashScreen
 import com.younes.ypharma.ui.screens2.StorageScreen
 import com.younes.ypharma.ui.screens2.SupportScreen
-import com.younes.ypharma.ui.screens2.UpdateSection
 import com.younes.ypharma.ui.screens2.UpdatesScreen
 import com.younes.ypharma.ui.screens2.UserProfileScreen
 import com.younes.ypharma.ui.screens2.VerificationScreen
@@ -103,7 +102,6 @@ class ScreensScreenShotTest {
     @Test fun splashAr() = shot("splash-rtl") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
     @Test fun storageAr() = shot("storage-rtl") { StorageScreen(arabic = true, onBack = {}, onSelectTab = {}) }
     @Test fun supportAr() = shot("support-rtl") { SupportScreen(arabic = true) }
-    @Test fun updateSectionAr() = shot("update-section-rtl") { UpdateSection(arabic = true) }
     @Test fun updatesAr() = shot("updates-rtl") { UpdatesScreen(arabic = true) }
     @Test fun userProfileAr() = shot("user-profile-rtl") { UserProfileScreen(arabic = true, authorId = "qa-peer") }
     @Test fun verificationAr() = shot("verification-rtl") { VerificationScreen(arabic = true) }

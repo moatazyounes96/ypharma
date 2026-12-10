@@ -64,20 +64,6 @@ fun YpLogoY(
 }
 
 /**
- * Compatibility alias for YpEmblem using the official "y" logo
- */
-@Composable
-fun YpEmblem(
-    size: Dp = 44.dp,
-    primaryColor: Color = YpColor.Mint,
-    secondaryColor: Color = YpColor.Navy,
-    glowEffect: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    YpLogoY(size = size, modifier = modifier)
-}
-
-/**
  * Draws the wordmark's underline bar and the small bandage at its right end
  * (the bandage matches the launcher icon mark).
  */
@@ -140,62 +126,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWordmarkBar(
 }
 
 /**
- * Gradient wordmark text ("y" + "pharma") drawn in code with the approved
- * gradients, underline bar and bandage end-mark. Replaces the old bitmap assets.
- */
-@Composable
-fun YpGradientWordmark(
-    fontSize: TextUnit = 26.sp,
-    onDark: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    val yBrush = if (onDark) {
-        Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFDCE6F5)))
-    } else {
-        Brush.linearGradient(
-            0.0f to Color(0xFF0F2038),
-            0.55f to Color(0xFF132A4E),
-            1.0f to Color(0xFF24407A)
-        )
-    }
-    val pharmaBrush = if (onDark) {
-        Brush.linearGradient(
-            0.0f to Color(0xFF2FBF87),
-            0.6f to Color(0xFF4FD39C),
-            1.0f to Color(0xFF7FE3B8)
-        )
-    } else {
-        Brush.linearGradient(
-            0.0f to Color(0xFF0A7A52),
-            0.45f to Color(0xFF0E9F66),
-            0.8f to Color(0xFF2FBD84),
-            1.0f to Color(0xFF4FD39C)
-        )
-    }
-    val word = buildAnnotatedString {
-        withStyle(SpanStyle(brush = yBrush, fontWeight = FontWeight.Bold)) { append("y") }
-        withStyle(SpanStyle(brush = pharmaBrush, fontWeight = FontWeight.Bold)) { append("pharma") }
-    }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Box(modifier = modifier.padding(bottom = (fontSize.value * 0.22f).sp.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toDp() } })) {
-        Text(
-            text = word,
-            fontFamily = YpFont.Quicksand,
-            fontWeight = FontWeight.Bold,
-            fontSize = fontSize,
-            letterSpacing = (-0.024f).em,
-            maxLines = 1,
-            onTextLayout = { layout = it }
-        )
-        layout?.let { res ->
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawWordmarkBar(res, word.length, fontSize.toPx(), onDark)
-            }
-        }
-    }
-}
-
-/**
  * Official ypharma Wordmark:
  * Gradient wordmark drawn in code (navy 'y' + emerald 'pharma' + underline bar
  * with a small bandage at its end, matching the launcher icon).
@@ -224,22 +154,6 @@ fun YpWordmark(
 }
 
 /**
- * Official Logo Image renderer using the user's exact uploaded bitmap asset
- */
-@Composable
-fun YpOfficialLogoImage(
-    modifier: Modifier = Modifier,
-    height: Dp = 32.dp
-) {
-    Image(
-        painter = painterResource(id = R.drawable.ypharma_logo_brand),
-        contentDescription = "ypharma",
-        modifier = modifier.height(height),
-        contentScale = ContentScale.Fit
-    )
-}
-
-/**
  * Large Hero Logo for Splash and Login Screens
  */
 @Composable
@@ -260,22 +174,5 @@ fun YpHeroLogo(
             showTagline = false,
             arabic = arabic
         )
-    }
-}
-
-/**
- * Compact Top-Bar Logo
- */
-@Composable
-fun YpCompactLogo(
-    onDark: Boolean = false,
-    arabic: Boolean = false,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        YpWordmark(sizeSp = 22f, onDark = onDark, arabic = arabic)
     }
 }

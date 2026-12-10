@@ -56,15 +56,6 @@ fun Modifier.ypCard(padding: Int = 16): Modifier =
         .background(YpColor.Surface)
         .padding(padding.dp)
 
-@Composable
-fun StatusTag(text: String, kind: TagKind) {
-    Text(text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = kind.fg,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(kind.bg)
-            .padding(horizontal = 10.dp, vertical = 4.dp))
-}
-
 /** Status rules: no_source -> hidden, machine_extracted -> warning, reviewed/verified -> shown. */
 object Verification {
     fun kindFor(status: String): TagKind {
@@ -99,92 +90,4 @@ object Verification {
 @Composable
 fun VerificationDot(status: String) {
     Box(Modifier.size(10.dp).clip(CircleShape).background(Verification.dotColor(status)))
-}
-
-@Composable
-fun StatusBadge(status: String, lang: AppLanguage) {
-    Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(Verification.dotColor(status)))
-        Spacer(Modifier.width(6.dp))
-        Text(Verification.label(status, lang), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White)
-    }
-}
-
-@Composable
-fun SectionLabel(text: String) {
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = YpColors.Sub, letterSpacing = 1.5.sp)
-}
-
-@Composable
-fun NoticeBanner(text: String, kind: TagKind = TagKind.BLUE) {
-    Text(text, fontSize = 14.sp, color = kind.fg,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(kind.bg)
-            .padding(14.dp))
-}
-
-/** Honest empty state for a data domain with no imported source. */
-@Composable
-fun EmptyDomainCard(title: String, status: DomainStatus?, lang: AppLanguage) {
-    Column(Modifier.fillMaxWidth().ypCard(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VerificationDot(status?.status ?: "no_source")
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = YpColors.Text)
-        }
-        if (status != null) {
-            Text("${status.domain}: ${status.rows} rows · ${status.note}", fontSize = 13.sp, color = YpColors.Sub)
-        }
-        Text(L10n.t("no_source_body", lang), fontSize = 13.sp, color = YpColors.Sub)
-    }
-}
-
-@Composable
-fun DashedNote(text: String) {
-    Text(text, fontSize = 14.sp, color = YpColors.Sub,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, Color(0xFFCFD8DC), RoundedCornerShape(14.dp))
-            .padding(16.dp))
-}
-
-@Composable
-fun MintButton(title: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = com.younes.ypharma.ui.theme.YpShape.button,
-        colors = ButtonDefaults.buttonColors(containerColor = YpColors.Mint, contentColor = YpColors.Navy)) {
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp))
-    }
-}
-
-@Composable
-fun YpOutlineButton(title: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth(),
-        shape = com.younes.ypharma.ui.theme.YpShape.button) {
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = YpColors.Text,
-            modifier = Modifier.padding(vertical = 4.dp))
-    }
-}
-
-/** Navy screen header with a bilingual title pair. */
-@Composable
-fun NavyHeader(titleKey: String, lang: AppLanguage, content: @Composable ColumnScope.() -> Unit = {}) {
-    val (primary, secondary) = L10n.pair(titleKey, lang)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(YpColors.Navy)
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(primary, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        if (secondary != null) Text(secondary, fontSize = 17.sp, color = Color.White.copy(alpha = 0.65f))
-        content()
-    }
 }
