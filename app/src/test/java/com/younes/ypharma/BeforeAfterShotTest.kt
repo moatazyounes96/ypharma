@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.AppLanguage
+import com.younes.ypharma.AppSettings
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
@@ -50,7 +52,11 @@ private val beforeDetail = PackageDetail(
 class BeforeAfterShotTest {
     @get:Rule val rule = createComposeRule()
 
-    @After fun reset() { DetailPreviewOverride = null; AppThemeState.mode = ThemeMode.LIGHT }
+    @After fun reset() {
+        DetailPreviewOverride = null
+        AppThemeState.mode = ThemeMode.LIGHT
+        AppSettings.language = AppLanguage.ENGLISH
+    }
 
     /** Mean relative luminance of the captured frame. The guard below fails a leg that
      *  photographed the wrong theme instead of letting a light frame pass as "dark". */
@@ -84,6 +90,9 @@ class BeforeAfterShotTest {
 
     private fun shot(name: String, dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+        // The frames are the Arabic app, and a few labels (the quick-tool titles) come from
+        // AppSettings.language rather than the screen's arabic flag, so set both.
+        AppSettings.language = AppLanguage.ARABIC
         // The real tree: every screen draws with LocalAppTheme and MaterialTheme as well as YpColor,
         // so a frame captured without YpharmaTheme shows the light palette under dark text.
         rule.setContent {
