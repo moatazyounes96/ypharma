@@ -244,8 +244,29 @@ class DrugDetailsRedesignShotTest {
         shotMakerLogo("bundled-ar-dark", ar = true, dark = true, hostedUrl = null, lookup = emptyMap())
 
     /** A square mark keeps the 96dp box; the box comes from the mark's own aspect, not a fixed size. */
+    /** The maker mark's box, measured from the laid-out card: no overrides, the bundled mark only. */
+    private fun logoBoxShape(): Pair<Float, Float> {
+        CompanyLogoStore.lookupOverride = emptyMap()
+        CompanyLogoStore.urlBitmapOverride = null
+        val pkg = tenotens.copy(manufacturerLogoUrl = null)
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = false)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        val b = rule.onNodeWithTag("detail-maker-logo").fetchSemanticsNode().boundsInRoot
+        return b.width to b.height
+    }
+
     @Test fun bundledSquareKeepsTheSquareBox() {
-        val (w, h) = logoBoxShape(square = true)
+        val (w, h) = logoBoxShape()
         assertTrue("square mark keeps the 96dp box: ${w}x$h", kotlin.math.abs(w - h) < 1f)
         assertTrue("square box is 96dp: $w", kotlin.math.abs(w - 96f) < 1f)
     }
