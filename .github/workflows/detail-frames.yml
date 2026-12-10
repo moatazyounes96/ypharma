@@ -1,0 +1,117 @@
+name: Detail frames
+
+# Renders one screenshot test class and hands the PNGs back as an artifact.
+#
+# Why this exists: the agent that built the DrugDetails redesign could not render its own frames
+# (its sandbox died twice at the 2 GB ceiling during compileDebugUnitTestKotlin), and the
+# render_all path in android.yml uploads only PNGs under app/build, while a captureRoboImage path
+# that does not start with build/ lands in the module directory (app/dd-*.png). This job renders the
+# class it is asked for and uploads every PNG it produced, wherever it landed. It publishes nothing:
+# no release, no signing, no upload to the site.
+on:
+  workflow_dispatch:
+    inputs:
+      test_filter:
+        description: 'Test class filter to render'
+        default: '*DrugDetailsRedesignShotTest*'
+      ref:
+        description: 'Branch to render'
+        default: 'v3/new-api'
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    name: Render one shot test class
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the branch to render
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          echo "Using sdkmanager: $SDKMANAGER (SDK: $SDK)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # The build reads these from local.properties and fails loudly if one is missing. They are
+      # NOT committed; they come from repository secrets and the CLINICAL_URL variable.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Render the test class
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -60
+          echo '--- PNGs under app:'
+          find app -name '*.png' | sort | head -60
+
+      - name: Upload the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frames
+          if-no-files-found: warn
+          path: |
+            app/**/*.png
+            app/build/**/*.png
+            frames.log
+            app/build/reports/tests/
+            app/build/test-results/
