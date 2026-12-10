@@ -811,6 +811,19 @@ def _tap_chip_label(label, labels, tries=9):
             continue
         y, x0, x1 = rail
         before = _xs(ns)
+        # The widths, because a row that cannot scroll is either eaten by a gesture or measured wider
+        # than its parent, and the two look identical from the chip x positions alone (main,
+        # 2026-12-10 15:01). If row_w equals the chips' own width sum there is nothing to scroll and
+        # the defect is a constraint, not a gesture.
+        chip_nodes = [x for x in ns if (x.get('text') or '').strip() in labels
+                      and 0 < (x['b'][3] - x['b'][1]) < 200]
+        span = (min(c['b'][0] for c in chip_nodes), max(c['b'][2] for c in chip_nodes)) if chip_nodes else None
+        widths = sum(c['b'][2] - c['b'][0] for c in chip_nodes)
+        row = next((x for x in ns if any(k in x['cls'] for k in ('ListView', 'RecyclerView', 'ScrollView', 'HorizontalScrollView', 'ComposeView'))
+                    and x['b'][1] <= y <= x['b'][3]), None)
+        print('   chip %r attempt %d: row_node=%s row_w=%s chips_span=%s chips_width_sum=%d'
+              % (label, attempt, (row['cls'] if row else None),
+                 ((row['b'][2] - row['b'][0]) if row else None), span, widths), flush=True)
         print('   chip %r attempt %d: rail=(y=%d x0=%d x1=%d) chips=%r xs=%r'
               % (label, attempt, y, x0, x1, _labels_on(ns), before), flush=True)
         adb('shell', 'input', 'swipe', str(x1), str(y), str(x0), str(y), '350')
@@ -9533,10 +9546,18 @@ def suite_v3badges():
         return t
 
     CHIP_LABELS = [d[0] for d in DEPTS]
+    # The Arabic chips carry CategoryLabels.categoryLabelAr, not the badge forms, and the rail helper
+    # finds chips by label. Handing it the English list on the Arabic screen is why run 48547081272
+    # logged "no chip on screen (rail=None)" nine times and the Arabic title leg skipped: the chip was
+    # never looked for under its own label. Arabic script is the discriminator, so no caller has to
+    # remember which list to pass.
+    AR_CHIP_LABELS = ['الأدوية البشرية', 'مستحضرات التجميل والعناية', 'المكملات الغذائية', 'الأعشاب',
+                      'المستحضرات الحيوية واللقاحات', 'المبيدات والمطهرات الحيوية', 'الأجهزة الطبية']
 
     def tap_chip(label):
         # The rail is scrolled at its own height and the movement is proven (main, 2026-12-10).
-        return _tap_chip_label(label, CHIP_LABELS)
+        labels = AR_CHIP_LABELS if any('\u0600' <= ch <= '\u06ff' for ch in label) else CHIP_LABELS
+        return _tap_chip_label(label, labels)
 
     last = {'why': None}
 
