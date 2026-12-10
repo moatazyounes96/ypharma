@@ -104,6 +104,9 @@ class BeforeAfterShotTest {
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/before/$name.png")
+        // Only the roborazzi record pass writes the file; the plain verify pass in the same job
+        // compares against stored goldens and writes nothing, so the guard belongs to record mode.
+        if (System.getProperty("roborazzi.test.record")?.toBoolean() != true) return
         val luma = meanLuma(name)
         if (dark) {
             assertTrue("$name: expected a dark frame, mean luminance was $luma", luma < 0.40)
