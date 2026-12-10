@@ -809,7 +809,6 @@ internal val DdStoreIcon: ImageVector = ddGlyph(
  * aligned under the first one instead of sliding under the dot. The dot takes the colour of the
  * section it belongs to, which is how the mockup tells the leaflet sections apart.
  */
-@Composable
 /**
  * A leaflet row the record itself numbered: the number is the marker, so no bullet is drawn beside it
  * and the number is shown exactly as the record writes it.
@@ -833,6 +832,7 @@ internal fun DdNumberedRow(marker: String, text: String, tokens: DdTokens, color
     }
 }
 
+@Composable
 internal fun DdBulletRow(
     text: String,
     tokens: DdTokens,
