@@ -70,6 +70,8 @@ data class CommunityPost(
     val poll: PollData? = null,
     val reposts: Int = 0,
     val myRepost: Boolean = false,
+    /** Topic key for a topic post: the exact talk_posts.drug_id string. Never a drug code. */
+    val topicKey: String? = null,
 )
 
 @Composable
@@ -529,9 +531,9 @@ fun CommunityScreen(
                         Text(
                             loadMsg ?: (if (df != null)
                                 (if (arabic)
-                                    "الفلتر على «${df.second}» ولم يرجع أي منشور. المفتاح المرسل: ${df.first}. جرّب إلغاء الفلتر."
+                                    "لا توجد منشورات عن ${df.second} بعد"
                                 else
-                                    "Filter is on for \"${df.second}\" and nothing came back. Key sent: ${df.first}. Try clearing the filter.")
+                                    "No posts about ${df.second} yet")
                             else
                                 (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")),
                             color = theme.textMuted,
@@ -543,7 +545,7 @@ fun CommunityScreen(
                         CommunityPostCard(
                             post = post,
                             arabic = arabic,
-                            onOpenDrug = { post.drugCode?.let { c -> drugFilter = c to (DrugNameCache[c + (if (arabic) "#ar" else "")] ?: DrugNameCache[c] ?: (if (arabic) "الدواء" else "Drug")) } },
+                            onOpenDrug = { post.topicKey?.let { k -> TopicLabels[k]?.let { lbl -> drugFilter = k to lbl } } },
                             myVote = post.myVote, saved = post.saved,
                             onVote = { v -> scope.launch { com.younes.ypharma.data.CommunityApi.vote("post", post.id, v); reload++ } },
                             onSave = { want -> scope.launch { com.younes.ypharma.data.CommunityApi.save(post.id, want); reload++ } },
@@ -593,6 +595,16 @@ private object HiddenPosts {
 }
 
 internal val FeedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<CommunityPost>, String?>>()
+
+/**
+ * Arabic display names for the topic keys carried in talk_posts.drug_id when catalog = 'topic'.
+ * There is no topics table and no label column anywhere in the database, and the key itself
+ * (for example the underscore-joined topic slug) is a database value, not a label a reader should
+ * see. So the topic control only appears for a key that has a name here, and nothing is derived
+ * from the key. Filled with the names Moataz approves for the 13 keys.
+ */
+internal val TopicLabels = mapOf<String, String>(
+)
 internal val DrugNameCache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
 @Composable
@@ -697,6 +709,12 @@ fun CommunityPostCard(
                             append(drugLabel ?: post.drugName ?: (if (arabic) "دواء (كتالوج قديم)" else "Drug (legacy catalog)"))
                         }
                     } else null
+                    val topicPart = if (post.drugCode == null) post.topicKey?.let { k -> TopicLabels[k] }?.let { lbl ->
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = theme.textMain)) { append(if (arabic) " في " else " in ") }
+                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = theme.accent)) { append(lbl) }
+                        }
+                    } else null
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             namePart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 1,
@@ -706,6 +724,10 @@ fun CommunityPostCard(
                         if (post.isVerified) com.younes.ypharma.ui.components.UserIdentity.Badge(14)
                         if (drugPart != null) Text(
                             drugPart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).clickable { onOpenDrug() }
+                        ) else if (topicPart != null) Text(
+                            topicPart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).clickable { onOpenDrug() }
                         )
@@ -906,6 +928,7 @@ internal fun parseCommunityPosts(arr: org.json.JSONArray, arabic: Boolean = fals
             isVerified = o.optBoolean("verified"), timeAgoEn = en, timeAgoAr = arT,
             statusEn = o.optString("status").uppercase(), statusAr = if (o.optString("status") == "pending") "قيد المراجعة" else o.optString("status"),
             drugCode = if (o.optString("catalog") == "topic") null else o.optString("drug_id").ifBlank { null }, drugName = null,
+            topicKey = if (o.optString("catalog") == "topic") o.optString("drug_id").ifBlank { null } else null,
             titleEn = o.optString("title"), titleAr = o.optString("title"),
             contentEn = o.optString("body"), contentAr = o.optString("body"),
             likesCount = o.optInt("likes", o.optInt("vote_score")), dislikesCount = 0, commentsCount = o.optInt("comment_count"),
