@@ -1152,6 +1152,11 @@ private fun LeafletAccordion(
 ) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
+    // Main's rule of 2026-12-09: foreign text may appear on the Arabic screen only when it says it is
+    // foreign. Three leaflet sections (pharmacology, pregnancy/lactation, overdose) carry no Arabic in
+    // the leaflet project at all, so in Arabic the body falls back to the English text; the row now
+    // carries the "EN" chip instead of looking like unannounced English.
+    val fellBackToEnglish = ar && sec.contentAr.isNullOrBlank() && !sec.contentEn.isNullOrBlank()
     // Collapsed on every open: the row is not remembered from a previous visit, so the leaflet always
     // starts closed and the reader taps the section they want.
     var open by remember(sec.key) { mutableStateOf(defaultOpen) }
@@ -1172,6 +1177,10 @@ private fun LeafletAccordion(
                 softWrap = true,
             )
             Spacer(Modifier.width(12.dp))
+            if (fellBackToEnglish) {
+                EnTag()
+                Spacer(Modifier.width(8.dp))
+            }
             YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 16.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
