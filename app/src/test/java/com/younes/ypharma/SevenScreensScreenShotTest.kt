@@ -334,6 +334,8 @@ class SevenScreensScreenShotTest {
         shot("interactions-light-ar", ThemeStyle.STANDARD, false) { InteractionsScreen(arabic = true) }
     @Test fun interactionsDarkAr() =
         shot("interactions-dark-ar", ThemeStyle.STANDARD, true) { InteractionsScreen(arabic = true) }
+    @Test fun interactionsGlassDarkAr() =
+        shot("interactions-glass-dark-ar", ThemeStyle.GLASS, true) { InteractionsScreen(arabic = true) }
 
     // ---- alternatives, two themes ------------------------------------------------------------
     @Test fun alternativesLightAr() =
