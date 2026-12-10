@@ -2969,14 +2969,35 @@ def suite_fixproof():
     if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
         log('  no guest control; continuing in whatever state the app is in')
     time.sleep(5); dismiss(); _ensure_home()
-    _ensure_english()
-    _v('proof_logo_abbott', _open_product_card('Duphastone', 'fx_logo_abbott'),
-       'could not open Duphastone')
-    _v('proof_price_tenotens', _open_product_card('Tenotens', 'fx_price_tenotens'),
-       'could not open Tenotens')
-    _v('proof_price_samsca', _open_product_card('Samsca', 'fx_price_samsca'),
-       'could not open Samsca')
-    _v('proof_no_price', _open_product_card('Abilia', 'fx_no_price'), 'could not open Abilia')
+    # open_search_field() returned None on this build's redesigned home and every leg died before
+    # typing a query (run 48587820544). Tap the placeholder box by the bounds the dump reports, and
+    # refuse to type unless an EditText actually appeared, so a miss fails loudly in one frame.
+    def open_field():
+        ns = dump()
+        box = next((x for x in ns if re.search(r'Trade name|اسم الدواء|What are you looking for', x['text'] or '')
+                    and (x['b'][2] - x['b'][0]) > 300), None)
+        if not box:
+            log('  !! no search placeholder on screen'); return False
+        tapxy((box['b'][0] + box['b'][2]) // 2, (box['b'][1] + box['b'][3]) // 2, wait=3)
+        fld = next((x for x in dump() if 'EditText' in x['cls']), None)
+        if not fld:
+            log('  !! placeholder tapped but no EditText appeared'); return False
+        tapxy(fld['cx'], fld['cy'], wait=1)
+        return True
+
+    def open_product(name, tag):
+        _ensure_home(); time.sleep(2)
+        if not open_field():
+            step(tag + '_nofield'); return False
+        clear_all(); typ_slow(name); time.sleep(2.5)
+        step(tag + '_suggest'); key(4); time.sleep(2)
+        step(tag + '_cards')
+        return bool(_open_first_result(tag, DETAIL_OPEN, q=name))
+
+    _v('proof_price_tenotens', open_product('Tenotens', 'fx_price_tenotens'), 'could not open Tenotens')
+    _v('proof_logo_abbott', open_product('Duphastone', 'fx_logo_abbott'), 'could not open Duphastone')
+    _v('proof_price_samsca', open_product('Samsca', 'fx_price_samsca'), 'could not open Samsca')
+    _v('proof_no_price', open_product('Abilia', 'fx_no_price'), 'could not open Abilia')
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
     log('  SUMMARY fixproof', json.dumps(FULL, sort_keys=True))
