@@ -6,8 +6,9 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,7 +17,6 @@ import com.younes.ypharma.ui.screens2.SearchPreviewOverride
 import com.younes.ypharma.ui.screens2.SearchScreen
 import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,25 +68,28 @@ class SearchChipRailReachabilityTest {
         rule.onNodeWithText("Medical Devices").assertIsNotDisplayed()
     }
 
-    /** The row scrolls: a programmatic scroll reaches the last department. This is the container working. */
+    /**
+     * The row scrolls: a programmatic scroll reaches the last department, and the chip is then on
+     * screen. The redesign made the rail a LazyRow (testTag "search-dept-rail"), so the far chips are
+     * not composed at rest and there is no node to scroll to; the rail is scrolled by its tag and the
+     * chip is asserted after, which is the same claim the Row version made: the far department is
+     * reachable, not merely that a scrollable exists.
+     */
     @Test
     fun theFarDepartmentCanBeScrolledTo() {
         openScreen()
-        rule.onNodeWithText("Medical Devices").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("search-dept-rail").performScrollToNode(hasText("Medical Devices"))
+        rule.onNodeWithText("Medical Devices").assertIsDisplayed()
     }
 
     /**
-     * Known app defect, run with YPHARMA_KNOWN_DEFECTS=true. A horizontal swipe on the chips row does
-     * not move it, while performScrollTo does, so the container scrolls and the drag never lands.
-     * Run 48552466927 failed here with "The component is not displayed!" for Herbal after the swipe.
-     * Delete the assumption when the rebuilt home screen lands a rail that scrolls on drag.
+     * A drag on the rail brings the far departments in. This carried a YPHARMA_KNOWN_DEFECTS guard
+     * while the rail was a Row(horizontalScroll) that scrolled when told and never on a swipe (run
+     * 48552466927 failed here with "The component is not displayed!" for Herbal). The redesign's
+     * LazyRow is the drag target, so the guard is gone and the test runs on every build.
      */
     @Test
     fun aHorizontalSwipeBringsTheFarDepartmentsIn() {
-        assumeTrue(
-            "known app defect: the chip rail does not scroll on a drag gesture",
-            System.getenv("YPHARMA_KNOWN_DEFECTS") == "true" || System.getProperty("ypharma.knownDefects") == "true"
-        )
         openScreen()
         theChipsRow().performTouchInput { swipeLeft() }
         rule.waitForIdle()
