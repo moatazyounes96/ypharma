@@ -965,9 +965,9 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
 }
 
 /** An age band as the label writes it: months under two years, years above. */
-private fun ageBandLabel(lo: Int, hi: Int?, arabic: Boolean): String {
-    fun side(m: Int): String = if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
-    else fmt(m.toDouble()) + (if (arabic) " شهر" else " mo")
+private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
+    fun side(m: Double): String = if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
+    else fmt(m) + (if (arabic) " شهر" else " mo")
     return if (hi == null) (if (arabic) "من " else "from ") + side(lo)
     else side(lo) + " – " + side(hi)
 }
