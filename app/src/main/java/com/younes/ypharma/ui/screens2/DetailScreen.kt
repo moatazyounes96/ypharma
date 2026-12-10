@@ -684,6 +684,10 @@ fun DetailScreen(
                     val priceBusy = !pricesUnavailable && (pharm == null || cosLoading || liveLoading)
                     // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
                     if (!pricesUnavailable) Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
+                        // REVIEW ONLY (render/btn-edge): the fill he picked, #0B2545, stays exactly as it is;
+                        // this 1px edge is the same #4A4A4A the dark card border now carries, so the slab's
+                        // shape reads against the #000000 page without changing the colour he chose.
+                        .border(1.dp, Color(0xFF4A4A4A), com.younes.ypharma.ui.theme.YpShape.button)
                         .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
