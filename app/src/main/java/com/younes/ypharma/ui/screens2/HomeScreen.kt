@@ -90,18 +90,6 @@ fun HomeScreen(
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
-    val term = query.trim()
-    val showResults = term.length >= 2 || category != null
-    val hits by key(term, category, refresh) {
-        produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
-            value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
-                Resource.Success(emptyList())
-            } else {
-                delay(280)
-                loadCatalogResults(term, category)
-            }
-        }
-    }
     var searchFocusSignal by remember { mutableIntStateOf(0) }
     fun activateInlineSearch() {
         panelOpen = true
@@ -117,16 +105,6 @@ fun HomeScreen(
         panelOpen = false
         focus.clearFocus()
     }
-    val suggestions = remember(query, ar) {
-        if (query.trim().length < 2) emptyList()
-        else (HomeSuggestionOverride ?: runCatching {
-            NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
-        }.getOrElse { emptyList() })
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinctBy { it.lowercase() }
-            .take(6)
-    }
 
     CompositionLocalProvider(
         LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -134,6 +112,29 @@ fun HomeScreen(
     ) {
         Box(Modifier.fillMaxSize()) {
             DdCanvas(tokens) {
+                val term = query.trim()
+                val showResults = term.length >= 2 || category != null
+                val hits by key(term, category, refresh) {
+                    produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
+                        value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
+                            Resource.Success(emptyList())
+                        } else {
+                            delay(280)
+                            loadCatalogResults(term, category)
+                        }
+                    }
+                }
+                val suggestions = remember(query, ar) {
+                    if (query.trim().length < 2) emptyList()
+                    else (HomeSuggestionOverride ?: runCatching {
+                        NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+                    }.getOrElse { emptyList() })
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinctBy { it.lowercase() }
+                        .take(6)
+                }
+
                 // ===== HEADER: curved, wordmark, prompt, live search =====
                 Column(
                     Modifier
