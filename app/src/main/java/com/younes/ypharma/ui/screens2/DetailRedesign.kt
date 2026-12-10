@@ -445,17 +445,19 @@ internal fun DdHeroCard(
                         .height(44.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(tokens.brand)
-                        .clickable(onClick = onPrices),
+                        .clickable(enabled = !model.priceBusy, onClick = onPrices),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (model.priceBusy) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
-                            )
-                        } else {
-                            YpIcon(DdStoreIcon, null, Color.White, size = 16.dp)
-                        }
+                        // The glyph is drawn in every state. A spinner in its place was captured as a
+                        // lone arc that sat above the label; the button's interior stays the glyph and
+                        // the label, and a button that is still waiting just reads quieter.
+                        YpIcon(
+                            DdStoreIcon,
+                            null,
+                            Color.White.copy(alpha = if (model.priceBusy) 0.55f else 1f),
+                            size = 16.dp,
+                        )
                         Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
                     }
                 }
