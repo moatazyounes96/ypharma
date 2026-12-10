@@ -12,6 +12,7 @@ import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
 import com.younes.ypharma.ui.screens2.DetailScreen
+import com.younes.ypharma.ui.screens2.leafletMarker
 import com.younes.ypharma.ui.screens2.leafletSourceLines
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
@@ -79,11 +80,13 @@ class RealLeafletShotTest {
             for (s in sections) {
                 val text = if (arabic) s.ar else s.en
                 if (text.isNullOrBlank()) continue
-                val n = leafletSourceLines(text).count { it.isNotBlank() }
+                // The row that proves the fix is the one carrying the most numbered items, not merely
+                // the most lines: an unnumbered leaflet was never the defect.
+                val n = leafletSourceLines(text).count { leafletMarker(it) != null }
                 if (best == null || n > best!!.third) best = Triple(pkg, s, n)
             }
         }
-        assertTrue("no numbered leaflet section found in the sample", best != null)
+        assertTrue("no numbered leaflet section found in the sample", best != null && best!!.third > 0)
         return best!!
     }
 
