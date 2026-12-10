@@ -14,8 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.ui.components.YpCard
 import com.younes.ypharma.ui.theme.AppThemeState
-import com.younes.ypharma.ui.theme.AppThemeMode
-import com.younes.ypharma.ui.theme.BgStyle
+import com.younes.ypharma.ui.screens2.BgStyle
+import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
 import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
