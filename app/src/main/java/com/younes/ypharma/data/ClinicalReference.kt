@@ -361,6 +361,8 @@ data class ProductInteractions(
     val productId: Long,
     val inDataset: Boolean,
     val ingredientCount: Int,
+    /** False when the catalogue's ingredient rows are not a usable role list (a sentence in a name column). */
+    val rolesKnown: Boolean = true,
     val coveredCount: Int,
     val ingredients: List<InteractionIngredient>,
     val pairs: List<InteractionPair>,
@@ -471,6 +473,7 @@ object ClinicalReference {
                     productId = productId,
                     inDataset = o.optBoolean("in_dataset", false),
                     ingredientCount = o.optInt("ingredient_count", 0),
+                    rolesKnown = o.optBoolean("ingredient_roles_known", true),
                     coveredCount = o.optInt("covered_count", 0),
                     ingredients = (0 until ingArr.length()).map { i ->
                         val x = ingArr.getJSONObject(i)
@@ -570,6 +573,7 @@ object ClinicalReference {
                     productId = row,
                     inDataset = r.optBoolean("in_dataset", false),
                     ingredientCount = r.optInt("ingredient_count", 0),
+                    rolesKnown = r.optBoolean("ingredient_roles_known", true),
                     coveredCount = r.optInt("covered_count", 0),
                     ingredients = (0 until ingArr.length()).map { k ->
                         val x = ingArr.getJSONObject(k)

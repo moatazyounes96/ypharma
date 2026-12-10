@@ -291,9 +291,20 @@ fun InteractionsScreen(
                                     d.pairs.forEach { p -> PairBlock(p, arabic) }
                                 }
 
+                                d.ingredientCount == 0 -> Text(
+                                    if (arabic) (if (d.rolesKnown) "لا تُسجَّل أي مادة فعالة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة."
+                                                 else "لا تُسجَّل أي مكوّنات لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
+                                    else (if (d.rolesKnown) "No active ingredients are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."
+                                          else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                )
+
                                 d.inDataset -> Text(
-                                    if (arabic) "قاعدة البيانات تغطي ${d.coveredCount} من ${d.ingredientCount} مادة فعالة في هذا المستحضر، ولا تحتوي على سجل تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
-                                    else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} active ingredients and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety.",
+                                    if (arabic) (if (d.rolesKnown) "قاعدة البيانات تغطي ${d.coveredCount} من ${d.ingredientCount} مادة فعالة في هذا المستحضر، ولا تحتوي على سجل تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                                 else "قاعدة البيانات تغطي ${d.coveredCount} من ${d.ingredientCount} مكوّن مسجّل في هذا المستحضر، ولا تحتوي على سجل تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
+                                    else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
+                                          else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
                                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
                                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
                                 )
@@ -305,8 +316,10 @@ fun InteractionsScreen(
                                     else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
                                 )
                             }
-                            Spacer(Modifier.height(YpSpace.S8))
-                            IngredientCoverage(d, arabic)
+                            if (d.ingredients.isNotEmpty()) {
+                                Spacer(Modifier.height(YpSpace.S8))
+                                IngredientCoverage(d, arabic)
+                            }
                             Spacer(Modifier.height(YpSpace.S6))
                             Text(
                                 if (arabic) "المصدر: ${d.attribution}"
@@ -452,6 +465,8 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
 
 private val SECTION_MARKER = Regex("""\[\s*Section\s*:[^\]]*\]""")
 
+private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
+
 /** The citation's own [Section: ...] marker, which is kept even when the excerpt text is dropped. */
 private fun sectionMarker(citation: String): String? = SECTION_MARKER.find(citation)?.value
 
@@ -467,7 +482,8 @@ private fun sameAsQuotedSentence(citation: String, quote: String?): Boolean {
 @Composable
 private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, arabic: Boolean) {
     Text(
-        if (arabic) "المواد الفعالة" else "Active ingredients",
+        if (d.rolesKnown) (if (arabic) "المواد الفعالة" else "Active ingredients")
+        else (if (arabic) "المكوّنات المسجّلة" else "Recorded components"),
         style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
         else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
     )

@@ -513,6 +513,17 @@ def _full_interactions_v2():
          r'records no interaction between them', r'gap in the data', None),
         ('int_not_covered', 'Polvomidine', 'f_int_notcovered',
          r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
+        # A product whose ingredient rows are not a usable role list (ingredient_roles_known false):
+        # the heading must not claim "Active ingredients" the catalogue never recorded. Imigran has
+        # one recorded component, in the dataset, and no pairs, so the card is short and the heading
+        # is on screen after one swipe.
+        ('int_roles_unknown', 'Imigran', 'f_int_roles_unknown',
+         r'Recorded components', r'1 of this product.s 1 recorded component', None),
+        # A product with no ingredient rows at all: the card must say the ingredients are not
+        # recorded, not that none of its active ingredients is in the dataset, which asserts it has
+        # some. Vardinacare carries ingredient_count 0.
+        ('int_no_ingredients', 'Vardinacare', 'f_int_no_ingredients',
+         r'No components are recorded for this product', r'nothing to compare with the interaction dataset', None),
     ]
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
@@ -529,6 +540,12 @@ def _full_interactions_v2():
         if pat3:
             # a blank management line has to say so, never render as silence
             ok = ok and bool(re.search(pat3, t, re.I))
+        if ok and key == 'int_roles_unknown':
+            # The old heading asserted a role the catalogue does not record.
+            ok = not bool(re.search(r'Active ingredients', t))
+        if ok and key == 'int_no_ingredients':
+            # The old sentence asserted the product has active ingredients it does not have.
+            ok = not bool(re.search(r'active ingredients is in the interaction dataset', t))
         _v(key, ok, '' if ok else t[:300])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # Arabic: UI labels Arabic, the quoted label sentence still English. The switch has to be
@@ -551,6 +568,25 @@ def _full_interactions_v2():
     _v('int_arabic', bool(re.search(r'التداخلات المسجلة|التداخلات المسجّلة', t)),
        'Arabic labels: ' + t[:200])
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    # The two states that exist only in copy, in Arabic: Moa approves copy he has seen rendered.
+    for key, q, tag, pat in [
+        ('int_roles_unknown_ar', 'Imigran', 'f_int_roles_unknown_ar',
+         r'\u0627\u0644\u0645\u0643\u0648\u0651\u0646\u0627\u062a\u0020\u0627\u0644\u0645\u0633\u062c\u0651\u0644\u0629'),
+        ('int_no_ingredients_ar', 'Vardinacare', 'f_int_no_ingredients_ar',
+         r'\u0644\u0627\u0020\u062a\u064f\u0633\u062c\u064e\u0651\u0644\u0020\u0623\u064a\u0020\u0645\u0643\u0648\u0651\u0646\u0627\u062a'),
+    ]:
+        if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
+            _hskip(key, 'the Interactions tool did not open in Arabic'); continue
+        if _int_add_and_read(q) is None:
+            _hskip(key, 'the product was not added to the interactions list in Arabic'); continue
+        swipe_up(0.3); time.sleep(1)
+        ns = step(tag)
+        t = ' | '.join(texts(ns))
+        ok = bool(re.search(pat, t))
+        if ok and key == 'int_roles_unknown_ar':
+            ok = not bool(re.search(r'\u0627\u0644\u0645\u0648\u0627\u062f\u0020\u0627\u0644\u0641\u0639\u0627\u0644\u0629', t))
+        _v(key, ok, '' if ok else t[:260])
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     _set_language_english()
 
 def _full_company_fallback():
