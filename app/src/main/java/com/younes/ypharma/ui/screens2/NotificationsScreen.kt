@@ -261,7 +261,7 @@ fun NotificationsScreen(
                                         } else n.body
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             if (n.unread) {
-                                                Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.brand))
+                                                Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.brandInk))
                                                 Spacer(Modifier.width(6.dp))
                                             }
                                             Text(
