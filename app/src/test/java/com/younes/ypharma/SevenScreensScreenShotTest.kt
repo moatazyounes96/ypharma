@@ -31,7 +31,9 @@ import com.younes.ypharma.ui.screens2.InteractionsFrameOverride
 import com.younes.ypharma.ui.screens2.InteractionsFrameSelected
 import com.younes.ypharma.ui.screens2.InteractionsScreen
 import com.younes.ypharma.ui.screens2.LasaFrameOverride
+import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.screens2.LasaInitialQuery
+import com.younes.ypharma.ui.screens2.SavedPackOverride
 import com.younes.ypharma.ui.screens2.LasaPageScreen
 import com.younes.ypharma.ui.screens2.NotificationsFrameOverride
 import com.younes.ypharma.ui.screens2.NotificationsScreen
@@ -268,8 +270,10 @@ class SevenScreensScreenShotTest {
             ),
         )
         // Saved items live on a singleton, so reset rather than toggle: setUp runs before every frame.
-        val panadol = savedHit(2L, "Panadol Extra 500 mg Tablets", "بنادول إكسترا ٥٠٠ مجم أقراص")
-        val augmentin = savedHit(1L, "Augmentin 1 g Film-Coated Tablets", "أوجمنتين ١ جم أقراص مغلفة")
+        // The two seeded medicines are real catalogue rows, read from the base on 10 Dec 2026, so the
+        // frame shows the row exactly as it draws with its own price, generic and manufacturer.
+        val panadol = savedHit(4269L, "Panadol Extra", "بانادول إكسترا")
+        val augmentin = savedHit(1719L, "Augmentin", "اوجمينتين")
         listOf(augmentin, panadol).forEach { if (Recents.isSaved(it)) Recents.toggleSaved(it) }
         Recents.toggleSaved(panadol)
         Recents.toggleSaved(augmentin)
@@ -379,10 +383,36 @@ class SevenScreensScreenShotTest {
         shot("updates-dark-ar", ThemeStyle.STANDARD, true) { UpdatesScreen(arabic = true, onBack = {}) }
 
     // ---- saved medicines, two themes ---------------------------------------------------------
+    private fun savedPacks() = mapOf(
+        "drugs:4269" to PackageDetail(
+            category = "drugs",
+            rowNo = 4269,
+            tradeNameEn = "Panadol Extra",
+            tradeNameAr = "بانادول إكسترا",
+            nameStrengthEn = "500 mg + 65 mg",
+            activeIngredientEn = "Paracetamol + Caffeine",
+            formManufacturerEn = "Film-coated tablets, orally / Alexandria",
+            formManufacturerAr = "أقراص مغلفة / الإسكندرية للأدوية",
+            priceEgp = 108.0,
+        ),
+        "drugs:1719" to PackageDetail(
+            category = "drugs",
+            rowNo = 1719,
+            tradeNameEn = "Augmentin",
+            tradeNameAr = "اوجمينتين",
+            nameStrengthEn = "875 mg + 1004.43 mg + 125 mg + 148.91 mg",
+            formManufacturerEn = "Film-coated tablets, oral / Glaxo SmithKline",
+            formManufacturerAr = "أقراص مغلفة / جلاكسو سميث كلاين",
+            priceEgp = 210.0,
+        ),
+    )
+
     @Test fun savedLightAr() = shot("saved-light-ar", ThemeStyle.STANDARD, false) {
+        SavedPackOverride = savedPacks()
         SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {})
     }
     @Test fun savedDarkAr() = shot("saved-dark-ar", ThemeStyle.STANDARD, true) {
+        SavedPackOverride = savedPacks()
         SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {})
     }
 }
