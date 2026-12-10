@@ -1302,7 +1302,12 @@ private fun LeafletAccordion(
                 // Composition reads as the mockup does: one bullet per ingredient, name then strength.
                 val bullets = if (sec.key == "composition") {
                     ingredientRows(p, ar, arabicDigits = false)
-                        .map { (name, strength) -> if (strength.isNullOrBlank()) "$name." else "$name — $strength." }
+                        // The strength and its full stop are one left-to-right isolate. Without it the
+                        // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
+                        // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
+                        .map { (name, strength) ->
+                            if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
+                        }
                         .ifEmpty { body }
                 } else {
                     body.mapIndexed { i, line -> leafletNumber(lines[i])?.let { "$it. $line" } ?: line }
