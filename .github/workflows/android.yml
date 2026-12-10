@@ -18,6 +18,14 @@ on:
         description: 'Delivery build for an arm64 phone (-Parm64Only, drops the 32-bit library)'
         type: boolean
         default: false
+      version_code:
+        description: 'Force versionCode (empty = 1000 + run number). Refused unless it beats the highest published app_versions row.'
+        type: string
+        default: ''
+      version_name:
+        description: 'Force versionName (empty = 1.0.<run number>), e.g. 1.0.238'
+        type: string
+        default: ''
   push:
     branches: [ main, master ]
 
@@ -132,6 +140,53 @@ jobs:
             echo "YPHARMA_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
+      # A manual version number is only safe if it cannot go backwards or collide: the in-app updater
+      # compares versionCode, so a code at or below the highest published row is invisible to every
+      # installed phone, and a duplicate of a shipped build is worse. Reads both projects because
+      # app_versions lives in ypharma-users, not in the catalogue project.
+      - name: Refuse a forced version that is not newer than the published one
+        if: inputs.version_code != ''
+        env:
+          VC: ${{ inputs.version_code }}
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          case "$VC" in
+            ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
+          esac
+          max=0
+          answered=0
+          for pair in "PRIMARY|${PRIMARY_URL}|${PRIMARY_KEY}" "SECONDARY|${SECONDARY_URL}|${SECONDARY_KEY}"; do
+            name="${pair%%|*}"; rest="${pair#*|}"; url="${rest%%|*}"; key="${rest##*|}"
+            if [ -z "$url" ] || [ -z "$key" ]; then echo "$name: no url or key, skipped"; continue; fi
+            for profile in api public; do
+              body=$(curl -sS --max-time 30 -w '\n%{http_code}' \
+                -H "apikey: $key" -H "Authorization: Bearer $key" -H "Accept-Profile: $profile" \
+                "$url/rest/v1/app_versions?select=version_code&order=version_code.desc&limit=1" || true)
+              status=$(printf '%s' "$body" | tail -n1)
+              payload=$(printf '%s' "$body" | sed '$d')
+              if [ "$status" = "200" ]; then
+                code=$(printf '%s' "$payload" | jq -r 'if type=="array" then (.[0].version_code // empty) else empty end' 2>/dev/null || true)
+                echo "$name ($profile): highest published version_code=${code:-none}"
+                answered=$((answered+1))
+                if [ -n "${code:-}" ] && [ "$code" -gt "$max" ]; then max=$code; fi
+                break
+              fi
+            done
+          done
+          if [ "$answered" -eq 0 ]; then
+            echo "::error::could not read app_versions from either project, so a forced version_code cannot be checked"
+            exit 1
+          fi
+          echo "Highest published version_code: $max. Forcing $VC."
+          if [ "$VC" -le "$max" ]; then
+            echo "::error::version_code $VC is not greater than the highest published version_code $max"
+            exit 1
+          fi
+
       - name: Make the Gradle wrapper executable
         run: |
           if [ -f gradlew ]; then chmod +x gradlew; else
@@ -171,9 +226,17 @@ jobs:
           ./gradlew assembleDebug --stacktrace 2>&1 | tee -a gradle-build.log
 
       - name: Assemble release APK (unsigned)
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease ${{ inputs.arm64_only && '-Parm64Only' || '' }} --stacktrace 2>&1 | tee -a gradle-build.log
+          args=()
+          if [ "${{ inputs.arm64_only }}" = "true" ]; then args+=("-Parm64Only"); fi
+          if [ -n "${VC:-}" ]; then args+=("-PypharmaVersionCode=$VC"); fi
+          if [ -n "${VN:-}" ]; then args+=("-PypharmaVersionName=$VN"); fi
+          echo "assembleRelease ${args[*]:-}"
+          ./gradlew assembleRelease "${args[@]}" --stacktrace 2>&1 | tee -a gradle-build.log
 
       # Surfaces compiler/test errors on the run page: step logs get truncated, the summary does not.
       - name: Show build errors in the job summary
