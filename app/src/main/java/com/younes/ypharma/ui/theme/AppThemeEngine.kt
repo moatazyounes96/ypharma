@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
@@ -103,10 +102,12 @@ val StandardDarkPalette = YpharmaPalette(
 val GlassLightPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_LIGHT,
     bgPage = Color(0xFFEDF3F1),
-    // The frosted sheet he picked: 61% white over the tinted backdrop, blurred on API 31+ and lifted
-    // to 72% where there is no native blur (see GlassBackdrop).
+    // The frosted sheet: white at 65% for bars and 72% for cards over the tinted page. Measured on the
+    // darkest point of the backdrop (the mint blob under a damped ink mesh, #9BC7C4): the card draws as
+    // #E3EFEF, navy ink 12.2:1 and muted ink 5.2:1. Its step above the page is 1.08:1, which
+    // is small - in the light style the depth is carried by the shadow and the specular line, not by tint.
     bgSurface = Color(0xA6FFFFFF),
-    bgCard = Color(0x9CFFFFFF),
+    bgCard = Color(0xB8FFFFFF),
     borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
@@ -126,16 +127,24 @@ val GlassLightPalette = YpharmaPalette(
 
 val GlassDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_DARK,
-    // Pure black, same literal choice as the standard dark palette; see the note there.
-    bgPage = Color(0xFF000000),
-    // Dark sheet: 12% white over the near-black backdrop, which is what makes the blobs read through it.
-    bgSurface = Color(0x14FFFFFF),
-    bgCard = Color(0x1FFFFFFF),
+    // The glass page is a gradient now (#07100D at the top to #05070A at the bottom, see GlassBackdrop),
+    // so this is only the window behind it. AMOLED note: the glass page is deliberately not #000000 - a
+    // sheet needs a page just above black to sit on, and that costs a few black pixels.
+    bgPage = Color(0xFF05070A),
+    // The dark sheet is a smoked pane, not a white wash. Measured: white at 12% over the mint blob put
+    // the muted ink at 2.9:1 on the brightest point of the backdrop, and raising the white made it worse,
+    // because in dark the text is light and a whiter sheet walks toward it. A dark pane at 88% for bars
+    // and 90% for cards keeps all three text levels legible on the brightest point (#2C5847): the card
+    // draws as #25302C, main ink 12.5:1, muted 5.4:1, soft 4.5:1, and it sits 1.42:1
+    // above the page. What is given up is glow through the sheet: 10% of the backdrop shows, not 88%.
+    bgSurface = Color(0xE0212826),
+    bgCard = Color(0xE6242C29),
     borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
-    // 5.10:1 on the frosted card (#070707), against 4.25:1 for the old #737373.
-    textSoft = Color(0xFF808080),
+    // 4.5:1 on the frosted card as it is actually drawn (#25302C), against 3.4:1 for the #808080
+    // this replaces. The third grey level survives here only because the sheet is a dark pane.
+    textSoft = Color(0xFF949494),
     accent = Color(0xFF4FD39C),
     accentTint = Color(0x294FD39C),
     goldPrice = Color(0xFFF2C94C),
@@ -337,12 +346,20 @@ fun YpharmaTheme(
     ) {
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier
-                .background(palette.bgPage)
+                // In the glass style the page itself is the backdrop: a mint-to-blue gradient, with the
+                // chosen background pattern drawn over it by androidx_deco and the content over both. The
+                // gradient used to be painted inside the content, on top of the pattern, which is why the
+                // background-style setting changed nothing visible in the glass style.
+                .background(
+                    if (palette.isGlass) glassPage(palette.isDark)
+                    else androidx.compose.ui.graphics.SolidColor(palette.bgPage)
+                )
                 .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
         ) {
-            // The glass style is a sheet over a backdrop, so the backdrop has to be drawn: a mint-to-blue
-            // page with two brand blobs, blurred once on API 31+ so the sheet has something soft to sit on.
-            // Below 31 there is no native backdrop blur in Compose and the sheet's own alpha carries it.
+            // Two brand blobs over the pattern, under the content. No blur: the only thing behind a card
+            // is this same gradient, so a RenderEffect here blurred the blobs themselves at full-screen
+            // cost and changed nothing. Frosted glass over moving content needs layer capture, which the
+            // brief rules out; what the sheet does instead is dim and lift (see the palettes).
             if (palette.isGlass) GlassBackdrop(palette.isDark)
             content()
         }
@@ -351,38 +368,36 @@ fun YpharmaTheme(
 }
 
 
+private fun glassPage(dark: Boolean): Brush = Brush.verticalGradient(
+    if (dark) listOf(Color(0xFF07100D), Color(0xFF05070A))
+    else listOf(Color(0xFFE3F1EE), Color(0xFFD6E7F0))
+)
+
+/**
+ * The two brand blobs the glass page is made of, drawn over the pattern and under the content.
+ *
+ * Absolute positions inside the draw pass, not Modifier.offset: offset mirrors in RTL, so the
+ * background used to move when the app language changed.
+ */
 @Composable
 private fun GlassBackdrop(dark: Boolean) {
-    val top = if (dark) Color(0xFF07100D) else Color(0xFFE3F1EE)
-    val bottom = if (dark) Color(0xFF05070A) else Color(0xFFD6E7F0)
-    val mint = Color(0xFF0E9F66).copy(alpha = 0.22f)
-    val blue = Color(0xFF3B82F6).copy(alpha = 0.14f)
-    val blur = if (android.os.Build.VERSION.SDK_INT >= 31) {
-        androidx.compose.ui.Modifier.graphicsLayer {
-            renderEffect = android.graphics.RenderEffect.createBlurEffect(
-                24f, 24f, android.graphics.Shader.TileMode.CLAMP
-            ).asComposeRenderEffect()
-        }
-    } else androidx.compose.ui.Modifier
-    androidx.compose.foundation.layout.Box(
-        androidx.compose.ui.Modifier
-            .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
-    ) {
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(blur)) {
-            androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier
-                    .offset(x = (-60).dp, y = 20.dp)
-                    .size(380.dp)
-                    .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(mint, Color.Transparent)))
+    val mint = Color(0xFF0E9F66).copy(alpha = if (dark) 0.20f else 0.22f)
+    val blue = Color(0xFF3B82F6).copy(alpha = if (dark) 0.12f else 0.14f)
+    androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) {
+        drawRect(
+            Brush.radialGradient(
+                0f to mint, 1f to Color.Transparent,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.16f, size.height * 0.10f),
+                radius = size.width * 1.15f
             )
-            androidx.compose.foundation.layout.Box(
-                androidx.compose.ui.Modifier
-                    .offset(x = 150.dp, y = 330.dp)
-                    .size(320.dp)
-                    .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(blue, Color.Transparent)))
+        )
+        drawRect(
+            Brush.radialGradient(
+                0f to blue, 1f to Color.Transparent,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.58f),
+                radius = size.width * 1.0f
             )
-        }
+        )
     }
 }
 
@@ -391,7 +406,9 @@ private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color
         // The pattern is the page background: paint it first, then the content on top.
         // Drawing it after drawContent() put silk lines and dot grids over cards and text.
         if (style != 2) {
-        val k = (if (dark) 0.6f else 0.55f) * (if (glass) 1.4f else 1f)
+        // Damped in the glass style rather than boosted: the sheet is translucent, so a loud pattern
+        // under it is noise, and at 1.4x the pattern alone pushed the dark card's ink to 4.36:1.
+        val k = (if (dark) 0.6f else 0.55f) * (if (glass) 0.6f else 1f)
         val p = phase.value * 2f * Math.PI.toFloat()
         val ink = if (dark) Color.White else Color(0xFF0D2B45)
         val teal = Color(0xFF26A69A)

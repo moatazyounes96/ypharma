@@ -3,6 +3,7 @@ package com.younes.ypharma.ui.screens2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -10,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +30,9 @@ import com.younes.ypharma.ui.components.YpBottomNav
 import com.younes.ypharma.ui.theme.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
 
 enum class AppStyle(val labelEn: String, val labelAr: String) {
@@ -81,20 +86,32 @@ fun SettingsScreen(
         if (n > 0L) catalogCount = n
     }
 
-    // Theme & Appearance states
-    var appStyle by remember { mutableStateOf(if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD) }
-    var themeMode by remember { mutableStateOf(when (com.younes.ypharma.ui.theme.AppThemeState.mode) { com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK; com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO; else -> ThemeMode.LIGHT }) }
-    var bgStyle by remember { mutableStateOf(BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle]) }
-    var buttonShape by remember { mutableStateOf(ButtonShape.values()[com.younes.ypharma.ui.theme.AppThemeState.buttonShape]) }
-    var selectedAccentColor by remember { mutableStateOf(com.younes.ypharma.ui.theme.AppThemeState.accentIndex) } // 0: Mint, 1: Cyan, 2: Blue, 3: Purple, 4: Pink, 5: Gold
-    val accentColors = listOf(
-        Color(0xFF0E9F66), // Mint
-        Color(0xFF0EA5E9), // Cyan
-        Color(0xFF3B82F6), // Blue
-        Color(0xFF8B5CF6), // Purple
-        Color(0xFFEC4899), // Pink
-        Color(0xFFF59E0B)  // Gold
-    )
+    // Appearance state is read from AppThemeState and written back to it, and nowhere else. It used to be
+    // mirrored in local state, which meant a row could show one style while the screen drew another.
+    val appStyle = if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD
+    val themeMode = when (com.younes.ypharma.ui.theme.AppThemeState.mode) {
+        com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK
+        com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO
+        else -> ThemeMode.LIGHT
+    }
+    val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, 3)]
+    val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
+    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
+    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
+    val setStyle: (AppStyle) -> Unit = { style ->
+        com.younes.ypharma.ui.theme.AppThemeState.style =
+            if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
+            else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
+        com.younes.ypharma.ui.theme.AppThemeState.save()
+    }
+    val setMode: (ThemeMode) -> Unit = { mode ->
+        com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
+            ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
+            ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
+            else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
+        }
+        com.younes.ypharma.ui.theme.AppThemeState.save()
+    }
 
     // Verification & notifications
     var showUnverified by remember { mutableStateOf(false) }
@@ -265,25 +282,13 @@ fun SettingsScreen(
                     GlassAppearanceSection(
                         arabic = arabic,
                         appStyle = appStyle,
-                        onStyle = { style ->
-                            appStyle = style
-                            com.younes.ypharma.ui.theme.AppThemeState.style =
-                                if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
-                                else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
-                        },
+                        onStyle = setStyle,
                         themeMode = themeMode,
-                        onMode = { mode ->
-                            themeMode = mode
-                            com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
-                                ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
-                                ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
-                                else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
-                            }
-                        },
+                        onMode = setMode,
                         bgStyle = bgStyle,
-                        onBg = { bg -> bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) },
+                        onBg = { bg -> com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) },
                         accentIndex = selectedAccentColor,
-                        onAccent = { index -> selectedAccentColor = index; com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                        onAccent = { index -> com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
                         accentColors = accentColors
                     )
                 } else {
@@ -322,12 +327,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .ypChoice(active)
-                                            .clickable {
-                                                appStyle = style
-                                                com.younes.ypharma.ui.theme.AppThemeState.style =
-                                                    if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
-                                                    else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
-                                            }
+                                            .clickable { setStyle(style) }
                                             .padding(vertical = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -361,14 +361,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .ypChoice(active)
-                                            .clickable {
-                                                themeMode = mode
-                                                com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
-                                                    ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
-                                                    ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
-                                                    else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
-                                                }
-                                            }
+                                            .clickable { setMode(mode) }
                                             .padding(vertical = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -402,7 +395,7 @@ fun SettingsScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .ypChoice(active)
-                                            .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
                                             .padding(vertical = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -442,7 +435,7 @@ fun SettingsScreen(
                                                 if (isSelected) YpColor.Navy else Color.Transparent,
                                                 CircleShape
                                             )
-                                            .clickable { selectedAccentColor = index; com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isSelected) {
@@ -889,16 +882,22 @@ fun SettingsScreen(
 // The glass Appearance panel
 // ---------------------------------------------------------------------------------------------
 
-/** The accent names, used as the spoken label of a dot. Index order is AppThemeState's. */
-private val glassAccentNamesAr = listOf("منت", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
+/** Which row is open. An enum, not three magic strings, so a typo is a compile error. */
+private enum class GlassOpenRow { Style, Mode, Background }
+
+/** The background styles in the order the panel lists them. */
+private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
+
+/** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
+private val glassAccentNamesAr = listOf("نعناعي", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
 private val glassAccentNamesEn = listOf("Mint", "Cyan", "Blue", "Purple", "Pink", "Gold")
 
 /**
- * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside
- * a card. The sheet itself comes from YpCard, so the material is defined once.
+ * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside a
+ * card. The sheet itself comes from YpCard, so the material is defined once.
  */
 @Composable
-private fun GlassAppearanceSection(
+internal fun GlassAppearanceSection(
     arabic: Boolean,
     appStyle: AppStyle,
     onStyle: (AppStyle) -> Unit,
@@ -912,10 +911,8 @@ private fun GlassAppearanceSection(
 ) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     val rule = theme.textMain.copy(alpha = 0.10f)
-    // One row open at a time. Two open rows would push the accent out of sight, and this is a list of
-    // settings, not a form: the value each row shows is the state, the open row is only where you go
-    // to change it.
-    var openRow by remember { mutableStateOf<String?>(null) }
+    // One row open at a time, and it survives rotation and a language change.
+    var openRow by rememberSaveable { mutableStateOf<GlassOpenRow?>(null) }
 
     com.younes.ypharma.ui.components.YpCard(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -926,10 +923,11 @@ private fun GlassAppearanceSection(
         Spacer(Modifier.height(2.dp))
 
         GlassValueRow(
+            arabic = arabic,
             label = if (arabic) "النمط البصري" else "Style",
             value = if (arabic) appStyle.labelAr else appStyle.labelEn,
-            open = openRow == "style",
-            onToggle = { openRow = if (openRow == "style") null else "style" },
+            open = openRow == GlassOpenRow.Style,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Style) null else GlassOpenRow.Style },
             rule = rule
         ) {
             GlassOptions(
@@ -941,10 +939,11 @@ private fun GlassAppearanceSection(
         }
 
         GlassValueRow(
+            arabic = arabic,
             label = if (arabic) "الوضع" else "Theme mode",
             value = if (arabic) themeMode.labelAr else themeMode.labelEn,
-            open = openRow == "mode",
-            onToggle = { openRow = if (openRow == "mode") null else "mode" },
+            open = openRow == GlassOpenRow.Mode,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Mode) null else GlassOpenRow.Mode },
             rule = rule
         ) {
             GlassOptions(
@@ -956,24 +955,26 @@ private fun GlassAppearanceSection(
         }
 
         GlassValueRow(
+            arabic = arabic,
             label = if (arabic) "نمط الخلفية" else "Background style",
             value = if (arabic) bgStyle.labelAr else bgStyle.labelEn,
-            open = openRow == "bg",
-            onToggle = { openRow = if (openRow == "bg") null else "bg" },
+            open = openRow == GlassOpenRow.Background,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Background) null else GlassOpenRow.Background },
             rule = rule
         ) {
-            // Two columns, not the four-up row this replaced: on a 320dp phone four Arabic labels in
-            // equal quarters is where the clipping came from.
+            // Two columns, not the four-up row this replaced: four Arabic labels in equal quarters is
+            // where the clipping on a 320dp phone came from.
             GlassOptions(
-                labels = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).map { if (arabic) it.labelAr else it.labelEn },
-                selected = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).indexOf(bgStyle),
+                labels = glassBgOrder.map { if (arabic) it.labelAr else it.labelEn },
+                selected = glassBgOrder.indexOf(bgStyle),
                 columns = 2,
-                onPick = { onBg(listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)[it]) }
+                onPick = { onBg(glassBgOrder[it]) }
             )
         }
 
-        // The accent is always open: two rows of three, so each dot keeps a 44dp tap target on a
-        // 320dp phone and the selected one has room for its ring.
+        // The accent is always open: it is a colour, and a colour is picked by looking at it. Two rows of
+        // three, so each dot keeps a 44dp target on a 320dp phone and the selected one has room for its
+        // ring without the row changing height.
         Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             Text(
                 text = if (arabic) "اللون المميز" else "Accent color",
@@ -991,21 +992,26 @@ private fun GlassAppearanceSection(
                     row.forEachIndexed { colIndex, color ->
                         val index = rowIndex * 3 + colIndex
                         val selected = index == accentIndex
-                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" } else glassAccentNamesEn.getOrElse(index) { "" }
+                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                        else glassAccentNamesEn.getOrElse(index) { "" }
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
                                 .semantics { contentDescription = name }
-                                .clickable { onAccent(index) },
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onAccent(index) }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            // The ring sits inside the dot's own 38dp, so selecting a colour does not
-                            // change the dot's size and the row does not jump.
+                            // The ring sits inside the dot's own 38dp with a 3dp gap (2dp ring + 5dp
+                            // padding), so selecting a colour neither shrinks the dot nor moves the row.
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
-                                    .padding(if (selected) 3.dp else 0.dp)
+                                    .padding(if (selected) 5.dp else 0.dp)
                                     .clip(CircleShape)
                                     .background(color)
                             )
@@ -1019,17 +1025,18 @@ private fun GlassAppearanceSection(
 }
 
 /**
- * One row of the glass panel: what it is on one side, what it is set to on the other, and a chevron
- * that turns over when the row is open. The rule under the row is the panel's only separator.
+ * One row of the glass panel: what it is on one side, what it is set to on the other, and a chevron that
+ * turns over when the row is open. The rule under the row is the panel's only separator. The row
+ * announces whether it is open, because a chevron says nothing to a screen reader.
  */
 @Composable
 private fun GlassValueRow(
+    arabic: Boolean,
     label: String,
     value: String,
     open: Boolean,
     onToggle: () -> Unit,
     rule: Color,
-    last: Boolean = false,
     options: @Composable () -> Unit
 ) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
@@ -1037,6 +1044,15 @@ private fun GlassValueRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    stateDescription = when {
+                        open && arabic -> "مفتوح"
+                        open -> "Expanded"
+                        arabic -> "مغلق"
+                        else -> "Collapsed"
+                    }
+                }
                 .clickable(onClick = onToggle)
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1055,7 +1071,7 @@ private fun GlassValueRow(
         if (open) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) { options() }
         }
-        if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
     }
 }
 
@@ -1063,8 +1079,9 @@ private fun GlassValueRow(
  * The options a row opens, in fixed equal columns. A short last row keeps its empty cells instead of
  * stretching one chip, so a four-option list does not read as a two-option list with a wide one.
  *
- * Selected state is a mint wash, a mint outline and bold ink - three signals, so it does not depend
- * on white text on mint, which measures 1.89:1 in the dark palette.
+ * Selected state is a mint wash, a mint outline and bold ink - three signals, so it never depends on
+ * white text on mint, which measures 1.89:1 in the dark palette. Rows share the tallest chip's height
+ * so a label that wraps at a large font does not leave the row ragged.
  */
 @Composable
 private fun GlassOptions(
@@ -1078,7 +1095,7 @@ private fun GlassOptions(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.chunked(columns).forEachIndexed { rowIndex, row ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 row.forEachIndexed { colIndex, label ->
@@ -1087,6 +1104,7 @@ private fun GlassOptions(
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .heightIn(min = 44.dp)
                             .clip(shape)
                             .background(if (active) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
@@ -1095,7 +1113,11 @@ private fun GlassOptions(
                                 if (active) theme.accent else theme.textMain.copy(alpha = 0.18f),
                                 shape
                             )
-                            .clickable { onPick(index) }
+                            .selectable(
+                                selected = active,
+                                role = Role.RadioButton,
+                                onClick = { onPick(index) }
+                            )
                             .padding(horizontal = 10.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
