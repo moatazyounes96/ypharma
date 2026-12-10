@@ -300,17 +300,10 @@ fun InteractionsScreen(
                     }
                 }
             }
-            fun sideNames(ingredient: String): String = selected
-                .filter { (id, _) ->
-                    (sel as? SelectionLookup.Loaded)?.data?.products
-                        ?.firstOrNull { it.productId == id }
-                        ?.ingredients?.any { it.name.equals(ingredient, ignoreCase = true) } == true
-                }
-                .joinToString("، ") { it.second }
             if (crossPairs.isNotEmpty()) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     crossPairs.values.forEach { pr ->
-                        PairBlock(pr, arabic, pr.a + " (" + sideNames(pr.a) + ") + " + pr.b + " (" + sideNames(pr.b) + ")")
+                        PairBlock(pr, arabic, pr.a + " + " + pr.b)
                     }
                 }
             } else if (sel is SelectionLookup.Loaded && selected.size >= 2 &&

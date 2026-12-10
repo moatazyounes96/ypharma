@@ -1,6 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +52,8 @@ fun SavedScreen(
     onSelectTab: (String) -> Unit
 ) {
     val items = Recents.saved
+    // The mockup's header carries a control that shows the empty card without touching what is saved.
+    var showEmpty by remember { mutableStateOf(false) }
     val tokens = ddTokens()
     val accent = tokens.brandInk
 
@@ -58,13 +65,31 @@ fun SavedScreen(
                 ar = arabic,
                 title = if (arabic) "الأدوية المحفوظة" else "Saved medicines",
                 subtitle = if (items.isEmpty()) null
-                else if (arabic) "${items.size} دواء محفوظ" else "${items.size} saved",
+                else if (arabic) savedCount(items.size) else "${items.size} saved",
                 onBack = onBack,
-            )
+            ) {
+                if (items.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp))
+                            .clickable { showEmpty = !showEmpty }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            if (showEmpty) (if (arabic) "عرض المحفوظ" else "Show saved")
+                            else (if (arabic) "عرض فارغ" else "Empty view"),
+                            style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         },
         bottomBar = { YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab) },
     ) {
-        if (items.isEmpty()) {
+        if (items.isEmpty() || showEmpty) {
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,
@@ -112,27 +137,39 @@ fun SavedScreen(
                         Column(
                             Modifier.weight(1f).clickable { onOpen(hit) },
                         ) {
-                            Text(
-                                title,
-                                style = ddSt(13.5f, FontWeight.Bold, tokens.textPrimary),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (sub != null) {
-                                Spacer(Modifier.height(6.dp))
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(tokens.recessed)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                ) {
-                                    Text(
-                                        sub,
-                                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    title,
+                                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                val form = (if (arabic) (hit.shortFormAr ?: hit.shortFormEn) else (hit.shortFormEn ?: hit.shortFormAr))
+                                    ?.takeIf { it.isNotBlank() }
+                                if (form != null) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(tokens.recessed)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            form,
+                                            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
+                            }
+                            (hit.ingredientEn ?: hit.ingredientAr)?.takeIf { it.isNotBlank() }?.let { ing ->
+                                Spacer(Modifier.height(3.dp))
+                                DdLatin(ing, tokens, size = 11f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                            }
+                            (hit.price ?: hit.finalPrice)?.toDoubleOrNull()?.let { price ->
+                                Spacer(Modifier.height(3.dp))
+                                DdPrice(savedPrice(price, arabic), tokens, size = 12f)
                             }
                         }
                         Spacer(Modifier.width(10.dp))
@@ -154,12 +191,18 @@ fun SavedScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(2.dp))
-            Text(
-                if (arabic) "الحفظ على هذا الجهاز وحده." else "Saving stays on this device.",
-                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
+
+/** "3 أدوية محفوظة للوصول السريع", with the agreement Arabic counts ask for. */
+private fun savedCount(n: Int): String = when (n) {
+    1 -> "دواء واحد محفوظ للوصول السريع"
+    2 -> "دواءان محفوظان للوصول السريع"
+    in 3..10 -> n.toString() + " أدوية محفوظة للوصول السريع"
+    else -> n.toString() + " دواءً محفوظاً للوصول السريع"
+}
+
+/** A saved price as the mockup writes it: two decimals, Latin digits, the currency beside it. */
+private fun savedPrice(value: Double, arabic: Boolean): String =
+    String.format(java.util.Locale.US, "%.2f", value) + (if (arabic) " ج.م" else " EGP")
