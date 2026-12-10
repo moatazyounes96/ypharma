@@ -573,7 +573,7 @@ def _full_interactions_v2():
         ('int_roles_unknown_ar', 'Imigran', 'f_int_roles_unknown_ar',
          r'\u0627\u0644\u0645\u0643\u0648\u0651\u0646\u0627\u062a\u0020\u0627\u0644\u0645\u0633\u062c\u0651\u0644\u0629'),
         ('int_no_ingredients_ar', 'Vardinacare', 'f_int_no_ingredients_ar',
-         r'\u0644\u0627\u0020\u062a\u064f\u0633\u062c\u064e\u0651\u0644\u0020\u0623\u064a\u0020\u0645\u0643\u0648\u0651\u0646\u0627\u062a'),
+         r'\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0645\u0643\u0648\u0651\u0646\u0627\u062a\u0020\u0645\u0633\u062c\u0651\u0644\u0629'),
     ]:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
             _hskip(key, 'the Interactions tool did not open in Arabic'); continue
