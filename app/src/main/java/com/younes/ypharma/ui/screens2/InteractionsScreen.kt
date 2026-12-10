@@ -20,9 +20,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.ClinicalReference
@@ -489,16 +491,23 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
     )
     d.ingredients.forEach { ing ->
         val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Top) {
-            Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
-            Spacer(Modifier.width(6.dp))
-            Text(label, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp)
-            else YpType.Body.copy(fontSize = 11.sp), modifier = Modifier.weight(1f))
-            Text(
-                if (ing.covered) (if (arabic) "مشمولة" else "in dataset") else (if (arabic) "غير مشمولة" else "not covered"),
-                style = YpType.Body.copy(fontSize = 10.sp,
-                    color = if (ing.covered) YpColor.MintDark else YpColor.Warning)
-            )
+        // The row has to mirror with its text. Under RTL the bullet belongs on the right and the
+        // coverage tag on the left; without this the Row keeps left-to-right order and the tag lands
+        // jammed against the name ("مشمولةSumatriptan"), which run 48483158344's Arabic frames show.
+        CompositionLocalProvider(
+            LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+        ) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Top) {
+                Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                Spacer(Modifier.width(6.dp))
+                Text(label, style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp)
+                else YpType.Body.copy(fontSize = 11.sp), modifier = Modifier.weight(1f))
+                Text(
+                    if (ing.covered) (if (arabic) "مشمولة" else "in dataset") else (if (arabic) "غير مشمولة" else "not covered"),
+                    style = YpType.Body.copy(fontSize = 10.sp,
+                        color = if (ing.covered) YpColor.MintDark else YpColor.Warning)
+                )
+            }
         }
     }
 }

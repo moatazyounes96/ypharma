@@ -511,19 +511,23 @@ def _full_interactions_v2():
          r'Recorded interactions', r'Metformin', None),
         ('int_covered_partial', 'Hibiotic', 'f_int_partial',
          r'records no interaction between them', r'gap in the data', None),
-        ('int_not_covered', 'Polvomidine', 'f_int_notcovered',
-         r'None of this product.s active ingredients is in the interaction dataset', r'non-coverage, not a result', None),
+        # Polvomidine has ingredient_count 0, so the fourth state is the sentence it owes. This leg
+        # used to assert the non-coverage sentence, which asserts the product has active ingredients;
+        # run 48483158344 showed the card correctly saying "No components are recorded" instead.
+        ('int_no_components', 'Polvomidine', 'f_int_no_components',
+         r'No components are recorded for this product', r'nothing to compare with the interaction dataset', None),
         # A product whose ingredient rows are not a usable role list (ingredient_roles_known false):
         # the heading must not claim "Active ingredients" the catalogue never recorded. Imigran has
         # one recorded component, in the dataset, and no pairs, so the card is short and the heading
         # is on screen after one swipe.
         ('int_roles_unknown', 'Imigran', 'f_int_roles_unknown',
          r'Recorded components', r'1 of this product.s 1 recorded component', None),
-        # A product with no ingredient rows at all: the card must say the ingredients are not
-        # recorded, not that none of its active ingredients is in the dataset, which asserts it has
-        # some. Vardinacare carries ingredient_count 0.
-        ('int_no_ingredients', 'Vardinacare', 'f_int_no_ingredients',
-         r'No components are recorded for this product', r'nothing to compare with the interaction dataset', None),
+        # The leaflet text actually loaded, not merely its heading: Cetal carries interactions_en of
+        # 1878 characters on the details project, so the panel has to print the label's own words.
+        # Run 48469166478 printed "The leaflet text could not be loaded" here (the 406, fixed in
+        # 32b7bf2), so the negative below is the assertion that the fix holds.
+        ('int_leaflet_text', 'Cetal', 'f_int_leaflet_text',
+         r'Official leaflet text', r'[Hh]epatotoxic|[Pp]aracetamol|[Pp]robenecid|[Ww]arfarin', None),
     ]
     for key, q, tag, pat1, pat2, pat3 in cases:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
@@ -543,9 +547,10 @@ def _full_interactions_v2():
         if ok and key == 'int_roles_unknown':
             # The old heading asserted a role the catalogue does not record.
             ok = not bool(re.search(r'Active ingredients', t))
-        if ok and key == 'int_no_ingredients':
-            # The old sentence asserted the product has active ingredients it does not have.
-            ok = not bool(re.search(r'active ingredients is in the interaction dataset', t))
+        if ok and key == 'int_leaflet_text':
+            # The panel said this for every product while the details read carried the clinical
+            # schema header; the fix is only proved if the error line is gone.
+            ok = not bool(re.search(r'could not be loaded', t))
         _v(key, ok, '' if ok else t[:300])
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # Arabic: UI labels Arabic, the quoted label sentence still English. The switch has to be
@@ -572,7 +577,7 @@ def _full_interactions_v2():
     for key, q, tag, pat in [
         ('int_roles_unknown_ar', 'Imigran', 'f_int_roles_unknown_ar',
          r'\u0627\u0644\u0645\u0643\u0648\u0651\u0646\u0627\u062a\u0020\u0627\u0644\u0645\u0633\u062c\u0651\u0644\u0629'),
-        ('int_no_ingredients_ar', 'Vardinacare', 'f_int_no_ingredients_ar',
+        ('int_no_components_ar', 'Polvomidine', 'f_int_no_components_ar',
          r'\u0644\u0627\u0020\u062a\u0648\u062c\u062f\u0020\u0645\u0643\u0648\u0651\u0646\u0627\u062a\u0020\u0645\u0633\u062c\u0651\u0644\u0629'),
     ]:
         if not _open_tool_named(r'^(Interactions|التداخلات)$', r'Drug interactions|التداخلات الدوائية'):
