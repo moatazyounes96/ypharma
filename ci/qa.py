@@ -1319,6 +1319,22 @@ def _full_interactions_cross():
             ok = t.count('Amoxicillin (Biomox)') == 1
         _v(key, ok, '' if ok else 'missing=%s text=%s' % (missing, t[:280]))
         adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    # The Arabic path, because Moa approves the copy and will not approve Arabic he has not seen
+    # rendered. The pair line itself stays Latin (the dataset's ingredient names carry no Arabic),
+    # but the section heading is ours and has to render in the screen's language.
+    _set_language_arabic()
+    ns = _int_add_two('Coumadin', 'Biomox')
+    if ns is None:
+        _hskip('int_cross_arabic', 'the two medicines were not both added in Arabic')
+    else:
+        swipe_up(0.3); time.sleep(1)
+        ns = step('f_int_cross_arabic')
+        t = ' | '.join(texts(ns))
+        ok = bool(re.search(r'\u062a\u062f\u0627\u062e\u0644\u0627\u062a \u0628\u064a\u0646 \u0627\u0644\u0623\u062f\u0648\u064a\u0629 \u0627\u0644\u0645\u0636\u0627\u0641\u0629', t)) \
+             and bool(re.search(r'Amoxicillin', t))
+        _v('int_cross_arabic', ok, '' if ok else t[:280])
+        adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
+    _set_language_english()
 
 
 def _full_interactions_provenance():
@@ -2674,7 +2690,8 @@ def suite_dosefix():
     log('  SUMMARY dosefix', json.dumps(FULL, sort_keys=True))
 
 def _dosefix_main():
-    if SUITE in ('dosefix',):
+    # Dispatched at module level below, so the atexit pass must not run it a second time.
+    if SUITE in ('dosefix',) and not _SUITE_DISPATCHED:
         guard(suite_dosefix, 'dosefix')
 
 import atexit as _atexit_dosefix
@@ -2690,7 +2707,8 @@ import atexit as _atexit_frames
 _atexit_frames.register(_frames_main)
 
 def _full159_main():
-    if SUITE in ('full159',):
+    # Dispatched at module level below, so the atexit pass must not run it a second time.
+    if SUITE in ('full159',) and not _SUITE_DISPATCHED:
         guard(suite_full159, 'full159')
 
 import atexit as _atexit_full
@@ -9900,3 +9918,35 @@ def suite_v3remember():
         f.write('\n'.join(rec))
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+
+
+# ---------------- deterministic dispatch, added after run 48467665252 ----------------
+# That run booted the emulator, installed the APK and printed DONE 2.3 seconds later with zero legs
+# and no frame. Two things made that possible and both are fixed here. The suites were dispatched
+# from an atexit handler, and the verdict handler registered ahead of them ends the process with
+# os._exit(1) when no verdict exists yet, so a dispatch that never got a chance to run was
+# indistinguishable from a suite that ran and produced nothing. os._exit also suppresses the
+# traceback of whatever failed first, which is why the log showed nothing at all.
+#
+# So the two suites the build lane dispatches are run at module level, where a failure to start is a
+# traceback rather than silence, and a suite that executes zero legs fails loudly and names itself.
+_SUITE_DISPATCHED = []
+
+
+def _run_suite_now(name, fn):
+    if SUITE != name or _SUITE_DISPATCHED:
+        return
+    _SUITE_DISPATCHED.append(name)
+    guard(fn, name)
+    if not FULL:
+        print('!! suite %r executed zero legs: nothing was tested' % name, flush=True)
+        print('!! requested SUITE=%r, dispatched=%r, verdicts=%d'
+              % (SUITE, _SUITE_DISPATCHED, len(FULL)), flush=True)
+        import sys as _sys_suite
+        _sys_suite.stdout.flush()
+        _sys_suite.stderr.flush()
+        os._exit(1)
+
+
+_run_suite_now('dosefix', suite_dosefix)
+_run_suite_now('full159', suite_full159)
