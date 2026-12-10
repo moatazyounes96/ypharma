@@ -59,9 +59,10 @@ object AppSettings {
     fun updateRememberMe(v: Boolean) { rememberMe = v; store?.edit()?.putBoolean("yp_remember_me", v)?.apply() }
 
     fun num(value: Double, maxFraction: Int = 1): String {
-        val f = NumberFormat.getNumberInstance(
-            if (arabicIndicNumerals && language != AppLanguage.ENGLISH) Locale("ar", "EG") else Locale.US
-        )
+        // Numerals are Western in every language: Moa, 10 Dec 2026, "خلي كله 1235". This function and
+        // time() below are the only two places allowed to decide a numeral; a screen that builds its
+        // own digit string is how the convention drifts.
+        val f = NumberFormat.getNumberInstance(Locale.US)
         f.maximumFractionDigits = maxFraction
         f.minimumFractionDigits = 0
         return f.format(value)
@@ -77,9 +78,11 @@ object AppSettings {
      * the marker after the time.
      */
     fun time(epochMillis: Long, arabic: Boolean, pattern: String = "hh:mm"): String {
-        val locale = if (arabic) Locale("ar", "EG") else Locale.ENGLISH
-        val digits = SimpleDateFormat(pattern, locale).format(Date(epochMillis))
-        val marker = SimpleDateFormat("a", locale).format(Date(epochMillis))
+        // Western digits in both languages (Moa, 10 Dec 2026); only the marker is localised, so the
+        // two pieces are formatted from two locales rather than one.
+        val digits = SimpleDateFormat(pattern, Locale.US).format(Date(epochMillis))
+        val marker = SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.ENGLISH)
+            .format(Date(epochMillis))
         // A no-break space: the label is two pieces joined here, and on a narrow row a plain space
         // would let the marker wrap away from the time it belongs to. It cannot cause a wrap.
         val label = digits + "\u00A0" + marker
