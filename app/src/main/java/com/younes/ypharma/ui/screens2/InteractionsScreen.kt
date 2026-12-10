@@ -344,20 +344,20 @@ fun InteractionsScreen(
             selected.forEach { (id, name) ->
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, style = if (arabic) YpType.DrugName.ar().copy(fontSize = 15.sp)
-                        else YpType.DrugName.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
+                        Text(name, style = if (arabic) YpType.DrugName.ar().copy(fontSize = 15.sp, color = ddTokens().textPrimary)
+                        else YpType.DrugName.copy(fontSize = 15.sp, color = ddTokens().textPrimary), modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(YpSpace.S8))
                     when (val s = lookupFor(id)) {
                         null -> Text(if (arabic) "جاري التحميل…" else "Loading…",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.TextMuted)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.TextMuted))
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary))
 
                         is InteractionsLookup.Failed -> Text(
                             if (arabic) "تعذر تحميل بيانات التداخلات. حاول مرة أخرى."
                             else "Interaction data could not be loaded: ${s.message}",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brand)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brand)
                         )
 
                         is InteractionsLookup.Loaded -> {
@@ -372,8 +372,8 @@ fun InteractionsScreen(
                                     Text(
                                         if (arabic) "التداخلات المسجلة (${own.size})"
                                         else "Recorded interactions (${own.size})",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
-                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brand)
+                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brand)
                                     )
                                     own.forEach { p -> PairBlock(p, arabic) }
                                 }
@@ -383,8 +383,8 @@ fun InteractionsScreen(
                                                  else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
                                     else (if (d.rolesKnown) "No active ingredients are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."
                                           else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary).accentLookalike)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
 
                                 d.inDataset -> Text(
@@ -392,15 +392,15 @@ fun InteractionsScreen(
                                                  else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
                                     else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
                                           else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary).accentLookalike)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
 
                                 else -> Text(
                                     if (arabic) "لا توجد أي مادة فعالة من هذا المستحضر في قاعدة بيانات التداخلات، فلا يوجد ما يُعرض له. هذا عدم شمول، وليس نتيجة."
                                     else "None of this product's active ingredients is in the interaction dataset, so nothing is recorded for it. That is non-coverage, not a result.",
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                                    else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
                             }
                             if (d.ingredients.isNotEmpty()) {
@@ -411,8 +411,8 @@ fun InteractionsScreen(
                             Text(
                                 if (arabic) "المصدر: ${d.attribution}"
                                 else "Source: ${d.attribution}",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
-                                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted)
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+                                else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                             )
                         }
                     }
@@ -423,8 +423,8 @@ fun InteractionsScreen(
                         is LabelInteraction.Text -> {
                             Text(
                                 if (arabic) "نص النشرة الرسمية" else "Official leaflet text",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark)
-                                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark)
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().brand)
+                                else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().brand)
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(li.text,
@@ -435,21 +435,21 @@ fun InteractionsScreen(
                         is LabelInteraction.NoSection -> Text(
                             if (arabic) "نشرة هذا المستحضر في قاعدة البيانات لا تحتوي على قسم للتداخلات. هذا نقص في البيانات، وليس تأكيدًا لعدم وجود تداخل."
                             else "This product's leaflet in the dataset has no interactions section. That is a gap in the data, not a confirmation that no interaction exists.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                         )
 
                         is LabelInteraction.NotCovered -> Text(
                             if (arabic) "هذا المستحضر غير مشمول في بيانات النشرات، فلا توجد معلومات تداخلات له."
                             else "This product is not in the leaflet dataset, so no interaction information exists for it.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Warning)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                         )
 
                         is LabelInteraction.Failed -> Text(
                             if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = YpColor.Danger)
-                            else YpType.Body.copy(fontSize = 12.sp, color = YpColor.Danger)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brand)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brand)
                         )
                     }
                 }
@@ -494,9 +494,9 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 } else {
                     if (arabic) "نص النشرة (بالإنجليزية كما ورد)" else "Label sentence (quoted)"
                 },
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.TextMuted)
-                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
-            Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = YpColor.Text))
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+                else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary))
+            Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textPrimary))
         }
         Spacer(Modifier.height(YpSpace.S8))
         val management = p.management?.takeIf { it.isNotBlank() }
@@ -509,9 +509,9 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 else "No action is stated in the label for this interaction."
             },
             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+                color = if (management == null) ddTokens().textSecondary else ddTokens().textPrimary)
             else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                color = if (management == null) YpColor.TextMuted else YpColor.Text)
+                color = if (management == null) ddTokens().textSecondary else ddTokens().textPrimary)
         )
         p.citation?.let { c ->
             // Moa, 09:01:50: drop the repeated excerpt ("شيل المكرر"), but only when the excerpt says
@@ -519,11 +519,11 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             // whitespace, with the [Section: ...] marker set aside, because the marker stays either way.
             if (!sameAsQuotedSentence(c, p.mechanism)) {
                 Spacer(Modifier.height(YpSpace.S8))
-                Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+                Text(c, style = YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary))
             } else {
                 sectionMarker(c)?.let { m ->
                     Spacer(Modifier.height(YpSpace.S8))
-                    Text(m, style = YpType.Body.copy(fontSize = 10.sp, color = YpColor.TextMuted))
+                    Text(m, style = YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary))
                 }
             }
         }
@@ -533,8 +533,8 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             Text(
                 if (arabic) "المصدر ليس النشرة: " + p.externalSourceLine()
                 else "Not from the label: " + p.externalSourceLine(),
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = YpColor.Warning)
-                else YpType.Body.copy(fontSize = 10.sp, color = YpColor.Warning)
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().accentLookalike)
+                else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().accentLookalike)
             )
         }
         if (!p.isExternal) {
@@ -543,8 +543,8 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 java.net.URLEncoder.encode(p.a, "UTF-8")
             Text(
                 if (arabic) "ابحث عن النشرة في DailyMed (رابط بحث)" else "Search DailyMed for the label (search link)",
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold)
-                else YpType.Body.copy(fontSize = 11.sp, color = YpColor.MintDark, fontWeight = FontWeight.Bold),
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = tokens.accentAvailability, fontWeight = FontWeight.Bold)
+                else YpType.Body.copy(fontSize = 11.sp, color = tokens.accentAvailability, fontWeight = FontWeight.Bold),
                 modifier = Modifier.clickable {
                     runCatching {
                         context.startActivity(
@@ -579,8 +579,8 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
     Text(
         if (d.rolesKnown) (if (arabic) "المواد الفعالة" else "Active ingredients")
         else (if (arabic) "المكوّنات المسجّلة" else "Recorded components"),
-        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
-        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted)
+        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ddTokens().textSecondary)
+        else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ddTokens().textSecondary)
     )
     d.ingredients.forEach { ing ->
         val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
@@ -601,9 +601,9 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
                     Spacer(Modifier.width(8.dp))
                     Text(label, style = YpType.Body.ar().copy(fontSize = 11.sp))
                     Spacer(Modifier.width(6.dp))
-                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                 } else {
-                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted))
+                    Text("•", style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                     Spacer(Modifier.width(6.dp))
                     Text(label, style = YpType.Body.copy(fontSize = 11.sp))
                     Spacer(Modifier.width(8.dp))
@@ -620,7 +620,7 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
 @Composable
 private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
     fontSize = 10.sp,
-    color = if (covered) YpColor.MintDark else YpColor.Warning
+    color = if (covered) ddTokens().emerald else ddTokens().accentLookalike
 )
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
