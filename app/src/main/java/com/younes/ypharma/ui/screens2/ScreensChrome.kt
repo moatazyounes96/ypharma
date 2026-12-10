@@ -437,13 +437,19 @@ internal fun DdNoticeCard(
     tokens: DdTokens,
     radius: Dp = 16.dp,
     modifier: Modifier = Modifier,
+    /** The mockup's quiet weight: the panel ground with a tinted edge, no tint over the fill. */
+    quiet: Boolean = false,
 ) {
     // On a dark page a 10% tint over the canvas turns muddy olive and the amber body text sits too
     // close to it in value. The dark themes blend the tint into the panel instead, so the banner reads
     // as a surface with a visible edge, and lift the body to the primary ink.
     val dark = com.younes.ypharma.ui.theme.AppThemeState.isDark
-    val ground = if (dark) androidx.compose.ui.graphics.lerp(tokens.panel, tint, 0.22f) else tint.copy(alpha = 0.10f)
-    val edge = if (dark) tint.copy(alpha = 0.55f) else tint.copy(alpha = 0.30f)
+    val ground = when {
+        quiet -> tokens.panel
+        dark -> androidx.compose.ui.graphics.lerp(tokens.panel, tint, 0.22f)
+        else -> tint.copy(alpha = 0.10f)
+    }
+    val edge = if (quiet) tint.copy(alpha = 0.30f) else if (dark) tint.copy(alpha = 0.55f) else tint.copy(alpha = 0.30f)
     val ink = if (dark) tokens.textPrimary else tokens.textSecondary
     Row(
         modifier

@@ -164,6 +164,7 @@ fun InteractionsScreen(
                 body = if (arabic) "هذه الشاشة لا تحسب تداخلًا من عندها. تعرض ما سجّلته النشرات الرسمية ومجموعات بيانات التداخلات المرخّصة، وغياب السجل لا يعني أن الدواءين آمنان معًا."
                 else "This screen does not compute interactions. It shows what the official labels and licensed interaction datasets record; a missing record does not mean two medicines are safe together.",
                 tokens = tokens,
+                quiet = true,
             )
 
             DdCard(
