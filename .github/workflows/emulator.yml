@@ -325,3 +325,19 @@ jobs:
           name: emulator-logcat
           path: /tmp/emulator-out
           if-no-files-found: warn
+
+  form-vocabulary:
+    # A form_filter the app does not map is silent: the rule exists in the data, no rule matches it,
+    # and the screen says there is no reviewed dosing rule. This asks the host which values exist and
+    # reads the app's own mapping, so a new value fails here by name instead of going dark.
+    name: Dose form vocabulary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Every form_filter in dose_rule_public is mapped by the app
+        env:
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+        run: python3 ci/form_guard.py
