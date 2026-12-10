@@ -1174,8 +1174,9 @@ private fun LeafletAccordion(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 // A row is a line or a bullet, whichever the record actually used: the leaflet text
                 // is line-wrapped and sometimes arrives as one line with its bullets still in it.
-                val lines = content.split('\n').flatMap { it.split('•') }
-                    .map { it.trim() }
+                // The record's own breaks, plus a break wherever its numbering starts a new item, so
+                // "1. a - 2. b - 3. c" arrives as three rows instead of one wrapped paragraph.
+                val lines = leafletSourceLines(content)
                     .filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
                 val cleaned = lines.map { cleanLeafletLine(it) }
                 // Mockup: every open section starts with one bold head line. The three known sections
@@ -1184,6 +1185,7 @@ private fun LeafletAccordion(
                 val fixedHead = leafletHead(sec.key, ar)
                 val recordHead = if (fixedHead == null && cleaned.size > 1 && looksLikeHeading(cleaned.first(), null)) cleaned.first() else null
                 val body = if (recordHead != null) cleaned.drop(1) else cleaned
+                val bodyRaw = if (recordHead != null) lines.drop(1) else lines
                 fixedHead?.let { head ->
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
                     Spacer(Modifier.height(8.dp))
@@ -1192,21 +1194,30 @@ private fun LeafletAccordion(
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
                     Spacer(Modifier.height(8.dp))
                 }
-                // Composition reads as the mockup does: one bullet per ingredient, name then strength.
-                val bullets = if (sec.key == "composition") {
-                    ingredientRows(p, ar, arabicDigits = false)
-                        // The strength and its full stop are one left-to-right isolate. Without it the
-                        // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
-                        // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
-                        .map { (name, strength) ->
-                            if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
-                        }
-                        .ifEmpty { body }
-                } else {
-                    body.mapIndexed { i, line -> leafletNumber(lines[i])?.let { "$it. $line" } ?: line }
-                }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    bullets.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
+                    if (sec.key == "composition") {
+                        // Composition reads as the mockup does: one bullet per ingredient, name then strength.
+                        val rows = ingredientRows(p, ar, arabicDigits = false)
+                            // The strength and its full stop are one left-to-right isolate. Without it the
+                            // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
+                            // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
+                            .map { (name, strength) ->
+                                if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
+                            }
+                            .ifEmpty { body }
+                        rows.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
+                    } else {
+                        // A numbered item keeps the record's own number and gets no bullet beside it;
+                        // text the record did not number keeps the bullet.
+                        bodyRaw.forEach { raw ->
+                            val marker = leafletMarker(raw)
+                            val text = cleanLeafletLine(raw)
+                            if (text.isNotBlank()) {
+                                if (marker != null) DdNumberedRow(marker, text, dd, color = dd.textSecondary)
+                                else DdBulletRow(text, dd, dot = tone.color, color = dd.textSecondary)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1366,6 +1377,57 @@ internal fun isSubPartMarker(raw: String): Boolean =
 internal fun isPlaceholderLine(t: String): Boolean {
     val n = t.trim().trim('/', '.', '-', ' ')
     return n.matches(Regex("(?i)^(غير مذكور( في النشرة)?(\\s*/\\s*not stated)?|not stated|not mentioned)$"))
+}
+
+/** One leaflet row as drawn: the marker the record gives it ("1." / "\u0661-"), or null when it gives none. */
+internal data class LeafletItem(val marker: String?, val text: String)
+
+/** A number and the delimiter the record puts after it, in either digit set. */
+private val LeafletMarker = Regex("([0-9\u0660-\u0669]{1,3})\\s*([-.)\u060C])")
+
+/** The record's own line breaks, plus a break wherever its numbering starts a new item. */
+internal fun leafletSourceLines(content: String): List<String> =
+    content.replace("\r", "").split('\n').flatMap { it.split('\u2022') }
+        .flatMap { splitAtNumbering(it) }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+/**
+ * Splits one run of text at the record's own numbering. Only a number that continues the run it is in
+ * starts a new item, so "2. 3 times a day" stays inside its sentence instead of becoming an item.
+ */
+private fun splitAtNumbering(piece: String): List<String> {
+    val cuts = mutableListOf<Int>()
+    var prev: Int? = null
+    for (m in LeafletMarker.findAll(piece)) {
+        val before = piece.substring(0, m.range.first)
+        val boundary = before.isBlank() || before.last().let { it.isWhitespace() || it == '-' || it == '\u2013' || it == '\u2014' }
+        if (!boundary) continue
+        val v = m.groupValues[1].map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }
+            .joinToString("").toIntOrNull() ?: continue
+        if (prev == null) { prev = v; continue }
+        if (v == prev + 1) { cuts += m.range.first; prev = v }
+    }
+    if (cuts.isEmpty()) return listOf(piece)
+    val out = mutableListOf<String>()
+    var start = 0
+    for (c in cuts) { out += piece.substring(start, c); start = c }
+    out += piece.substring(start)
+    return out.map { it.trim().trimEnd('-', '\u2013', '\u2014', ' ', ',').trim() }
+}
+
+/**
+ * The marker the record itself puts in front of this line, exactly as it writes it, or null. A number
+ * inside a measurement ("2.5 mg") is not a marker: the delimiter has to end the token.
+ */
+internal fun leafletMarker(raw: String): String? {
+    val t = raw.trim().trimStart('\u2022', '-', '\u2013', '\u2014', ' ').trim()
+    val m = LeafletMarker.find(t) ?: return null
+    if (m.range.first != 0) return null
+    val rest = t.substring(m.range.last + 1)
+    if (rest.isEmpty() || !rest.first().isWhitespace()) return null
+    if (rest.trimStart().firstOrNull()?.isDigit() == true) return null
+    return m.groupValues[1] + m.groupValues[2]
 }
 
 /** The number the source data itself gives this line ("1-", "2."), as Western digits, or null when the line is not numbered in the data. */
