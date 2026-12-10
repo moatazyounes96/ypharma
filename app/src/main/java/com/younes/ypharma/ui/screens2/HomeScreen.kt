@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -430,19 +429,11 @@ private fun HomeSlideSection(arabic: Boolean, onOpenTarget: (String) -> Unit) {
     if (list.isEmpty()) return   // an empty (or fully hidden) table hides the section instead of leaving a gap
     // No header and no badge (main, 20:31): the four cards say what they are, and the categories
     // header that used to sit here named the wrong thing. A wrong header costs more than none.
-    Spacer(Modifier.height(YpSpace.S10))
-    Box(Modifier.testTag("home-admin-carousel")) { HomeSlideRail(list, arabic, onOpenTarget) }
-}
-
-/** Lets a child paint across the screen's horizontal padding, for the full-bleed slide option. */
-private fun Modifier.fullBleed(): Modifier = layout { measurable, constraints ->
-    val pad = YpSpace.ScreenPadding.roundToPx()
-    val wide = constraints.copy(
-        minWidth = constraints.maxWidth + 2 * pad,
-        maxWidth = constraints.maxWidth + 2 * pad
-    )
-    val placeable = measurable.measure(wide)
-    layout(placeable.width - 2 * pad, placeable.height) { placeable.place(-pad, 0) }
+    // Exact footprint of the former Drug search hero in this slot.
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.padding(horizontal = 16.dp).testTag("home-admin-carousel")) {
+        HomeSlideRail(list, arabic, onOpenTarget)
+    }
 }
 
 @Composable
@@ -466,14 +457,9 @@ private fun HomeSlideRail(
             state.animateScrollToItem((state.firstVisibleItemIndex + 1) % slides.size)
         }
     }
-    // The full-bleed option (Moa asked for "full width"): the card starts at the screen edge instead
-    // of inside the page padding. It is a frames-only variant until he answers, so the shipped
-    // default stays exactly as the approved sample.
-    val bleed = HomeSlideDebug.variant == "bleed"
-    BoxWithConstraints(if (bleed) Modifier.fillMaxWidth().fullBleed() else Modifier.fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = YpSpace.S10
-        // One card fills the rail, so there is no second card to peek at and the "wide" frames-only
-        // variant is the same width as the default now.
+        // One card fills the inset rail, with no part of a second card visible.
         val cardWidth: Dp = maxWidth
         LazyRow(
             state = state,
@@ -509,7 +495,7 @@ private fun HomeSlideCard(
     onClick: () -> Unit
 ) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
-    val shape = RoundedCornerShape(YpRadius.Card)
+    val shape = RoundedCornerShape(24.dp)
     val title = if (arabic) slide.titleAr.ifBlank { slide.titleEn } else slide.titleEn.ifBlank { slide.titleAr }
     // The body never crosses languages: an English card with no body_en shows no body line rather than
     // the Arabic one. The title may fall back, because a blank title is worse than a translated one.
@@ -524,7 +510,7 @@ private fun HomeSlideCard(
     Box(
         Modifier
             .width(width)
-            .height(152.dp)
+            .height(160.dp)
             .clip(shape)
             .background(if (onImage) YpColor.SurfaceSubtle else YpColor.Surface)
             .then(

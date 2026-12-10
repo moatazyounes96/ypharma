@@ -38,8 +38,8 @@ class HomeInlineSearchShotTest {
         AppThemeState.systemDark = false
     }
 
-    private fun capture(ar: Boolean, dark: Boolean, suffix: String) {
-        AppThemeState.style = ThemeStyle.STANDARD
+    private fun capture(ar: Boolean, dark: Boolean, suffix: String, glass: Boolean = false) {
+        AppThemeState.style = if (glass) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.systemDark = dark
         HomeSlidesPreviewOverride = listOf(HomeSlide(
@@ -58,7 +58,11 @@ class HomeInlineSearchShotTest {
         val field = rule.onNodeWithTag("home-search-query")
         val rail = rule.onNodeWithTag("dept-rail")
         assertTrue(field.fetchSemanticsNode().boundsInRoot.bottom <= rail.fetchSemanticsNode().boundsInRoot.top)
-        assertTrue(rail.fetchSemanticsNode().boundsInRoot.bottom <= banner.fetchSemanticsNode().boundsInRoot.top)
+        val bounds = banner.fetchSemanticsNode().boundsInRoot
+        assertTrue(rail.fetchSemanticsNode().boundsInRoot.bottom <= bounds.top)
+        assertEquals(16f, bounds.left, 0.1f)
+        assertEquals(374f, bounds.right, 0.1f)
+        assertEquals(160f, bounds.height, 0.1f)
         rule.onNodeWithTag("home-hero").assertDoesNotExist()
         rule.onRoot().captureRoboImage("medicines-$suffix-empty.png")
         field.performClick()
@@ -86,4 +90,8 @@ class HomeInlineSearchShotTest {
     @Test fun darkArabic() = capture(true, true, "ar-dark")
     @Test fun lightEnglish() = capture(false, false, "en-light")
     @Test fun darkEnglish() = capture(false, true, "en-dark")
+    @Test fun glassLightArabic() = capture(true, false, "ar-glass-light", glass = true)
+    @Test fun glassDarkArabic() = capture(true, true, "ar-glass-dark", glass = true)
+    @Test fun glassLightEnglish() = capture(false, false, "en-glass-light", glass = true)
+    @Test fun glassDarkEnglish() = capture(false, true, "en-glass-dark", glass = true)
 }
