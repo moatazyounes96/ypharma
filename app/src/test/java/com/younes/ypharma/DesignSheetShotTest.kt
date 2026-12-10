@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
  * Run with:
  *   ./gradlew :app:testDebugUnitTest --tests '*DesignSheetShotTest*' -Proborazzi.test.record=true
  * Output:
- *   app/build/design-sheet/*.png
+ *   one PNG per cell under app/build/design-sheet/
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
