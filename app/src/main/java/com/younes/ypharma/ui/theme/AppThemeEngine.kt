@@ -253,13 +253,21 @@ private fun rememberBackgroundPhase(animate: Boolean): State<Float> {
 
 @Composable
 fun YpharmaTheme(
+    /**
+     * Test-only: replaces the resolved palette, so a render can measure a sheet alpha that is not the
+     * shipped one. Null everywhere in the app; the appearance screen and every screen use the resolved
+     * palette from [AppThemeState].
+     */
+    paletteOverride: YpharmaPalette? = null,
     content: @Composable () -> Unit
 ) {
     val isSystemDark = isSystemInDarkTheme()
     SideEffect { AppThemeState.systemDark = isSystemDark }
     LaunchedEffect(AppThemeState.style, AppThemeState.mode) { AppThemeState.save() }
-    val palette = remember(AppThemeState.style, AppThemeState.mode, isSystemDark, AppThemeState.accentIndex) {
-        AppThemeState.resolvePalette(isSystemDark)
+    val palette = remember(
+        AppThemeState.style, AppThemeState.mode, isSystemDark, AppThemeState.accentIndex, paletteOverride
+    ) {
+        paletteOverride ?: AppThemeState.resolvePalette(isSystemDark)
     }
 
     // System bars follow the theme: no navy status bar on a white screen, no white strip
