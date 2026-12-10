@@ -1009,7 +1009,10 @@ private fun SettingsTalkCard(
 @Composable
 private fun SettingsSupportCard(arabic: Boolean, tokens: DdTokens, accent: Color, onOpen: () -> Unit) {
     DdCard(tokens, radius = 24.dp, padding = 16.dp, watermark = {
-        SettingsWatermark(YpIcons.Heart, 64.dp, Color(0xFFC81E42).copy(alpha = 0.13f), Alignment.BottomEnd)
+        // A deep red at 13% disappears on a dark card, so dark gets a lighter red at a higher alpha.
+        val heartInk = if (tokens.isDark) Color(0xFFFF5C7A).copy(alpha = 0.34f)
+        else Color(0xFFC81E42).copy(alpha = 0.13f)
+        SettingsWatermark(YpIcons.Heart, 64.dp, heartInk, Alignment.BottomEnd)
     }) {
         // Wrapped in a clickable column: the whole card is the target, as it is in the mockup.
         Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
@@ -1260,14 +1263,18 @@ private fun ChipSegments(
 @Composable
 private fun SettingsWideButton(label: String, icon: ImageVector, tokens: DdTokens, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    val fill = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF141926)
+    // The wide button is the light theme's near-black pill with white type. In dark it used to be
+    // white at 10%, which lands as a grey pill carrying white text: the label washed out against the
+    // card. It keeps the same near-black fill in both themes, with a hairline edge so the pill still
+    // reads as a control on a dark card.
+    val fill = Color(0xFF141926)
     Row(
         Modifier
             .fillMaxWidth()
             .height(40.dp)
             .clip(shape)
             .background(fill)
-            .border(1.dp, if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color.Transparent, shape)
+            .border(1.dp, if (tokens.isDark) Color.White.copy(alpha = 0.22f) else Color.Transparent, shape)
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
