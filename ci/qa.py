@@ -2663,6 +2663,28 @@ def suite_frames():
     log('  SUMMARY frames', json.dumps(FULL, sort_keys=True))
 
 
+def suite_intframes():
+    """Only the interactions screen: the per-product states and the cross-product section, English
+    and Arabic, one frame per state. Dispatched with suite=intframes when the frames are the whole
+    deliverable and the full sweep would run past the job timeout."""
+    if not _clean_launch():
+        log('!! relaunch failed'); return
+    if not tap(r'Continue as Guest|متابعة كزائر|تصفح كضيف', wait=8):
+        log('  no guest control; continuing in whatever state the app is in')
+    time.sleep(5); dismiss()
+    _ensure_home()
+    for name, fn in [('interactions_v2', _full_interactions_v2),
+                     ('interactions_cross', _full_interactions_cross)]:
+        _try(name, fn)
+    with open(OUT + '/verdicts.json', 'w') as f:
+        json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
+    with open(OUT + '/summary.md', 'w') as f:
+        f.write('| function | result |\n|---|---|\n')
+        for k in sorted(FULL):
+            f.write('| %s | %s |\n' % (k, _mark(k)))
+    log('  SUMMARY intframes', json.dumps(FULL, sort_keys=True))
+
+
 def suite_navfix():
     """Only the two legs the release needs frames for: the liver-risk toggle pair on the dose card,
     and the bottom bar swap (Notifications in the bar, Reminders still on the Tools screen).
@@ -9986,3 +10008,4 @@ def _run_suite_now(name, fn):
 
 _run_suite_now('dosefix', suite_dosefix)
 _run_suite_now('full159', suite_full159)
+_run_suite_now('intframes', suite_intframes)
