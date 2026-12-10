@@ -99,8 +99,8 @@ jobs:
       - name: Render the test class
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -60
-          echo '--- PNGs under app:'
+          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log
+          grep -E "^e: |error: " frames.log | head -40 || true; echo "--- PNGs under app:"
           find app -name '*.png' | sort | head -60
 
       - name: Upload the frames
