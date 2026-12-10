@@ -3,7 +3,14 @@ package com.younes.ypharma.ui.theme
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloat
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
@@ -96,8 +103,10 @@ val StandardDarkPalette = YpharmaPalette(
 val GlassLightPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_LIGHT,
     bgPage = Color(0xFFEDF3F1),
-    bgSurface = Color(0x8CFFFFFF), // 55% opacity (1051: more see-through)
-    bgCard = Color(0x66FFFFFF),    // 40% opacity frosted (1051)
+    // The frosted sheet he picked: 61% white over the tinted backdrop, blurred on API 31+ and lifted
+    // to 72% where there is no native blur (see GlassBackdrop).
+    bgSurface = Color(0xA6FFFFFF),
+    bgCard = Color(0x9CFFFFFF),
     borderCard = Color(0xCCFFFFFF),// 80% opacity specular edge
     textMain = Color(0xFF132A4E),
     textMuted = Color(0xFF52637A),
@@ -119,8 +128,9 @@ val GlassDarkPalette = YpharmaPalette(
     themeType = AppVisualTheme.GLASS_DARK,
     // Pure black, same literal choice as the standard dark palette; see the note there.
     bgPage = Color(0xFF000000),
-    bgSurface = Color(0x990A0A0A), // 1051: more see-through
-    bgCard = Color(0x61121212),
+    // Dark sheet: 12% white over the near-black backdrop, which is what makes the blobs read through it.
+    bgSurface = Color(0x14FFFFFF),
+    bgCard = Color(0x1FFFFFFF),
     borderCard = Color(0x4DFFFFFF),
     textMain = Color(0xFFF5F5F5),
     textMuted = Color(0xFFA3A3A3),
@@ -329,11 +339,52 @@ fun YpharmaTheme(
             androidx.compose.ui.Modifier
                 .background(palette.bgPage)
                 .androidx_deco(bgs, acc, palette.isDark, palette.isGlass, phase)
-        ) { content() }
+        ) {
+            // The glass style is a sheet over a backdrop, so the backdrop has to be drawn: a mint-to-blue
+            // page with two brand blobs, blurred once on API 31+ so the sheet has something soft to sit on.
+            // Below 31 there is no native backdrop blur in Compose and the sheet's own alpha carries it.
+            if (palette.isGlass) GlassBackdrop(palette.isDark)
+            content()
+        }
     }
     }
 }
 
+
+@Composable
+private fun GlassBackdrop(dark: Boolean) {
+    val top = if (dark) Color(0xFF07100D) else Color(0xFFE3F1EE)
+    val bottom = if (dark) Color(0xFF05070A) else Color(0xFFD6E7F0)
+    val mint = Color(0xFF0E9F66).copy(alpha = 0.22f)
+    val blue = Color(0xFF3B82F6).copy(alpha = 0.14f)
+    val blur = if (android.os.Build.VERSION.SDK_INT >= 31) {
+        androidx.compose.ui.Modifier.graphicsLayer {
+            renderEffect = android.graphics.RenderEffect.createBlurEffect(
+                24f, 24f, android.graphics.Shader.TileMode.CLAMP
+            ).asComposeRenderEffect()
+        }
+    } else androidx.compose.ui.Modifier
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)))
+    ) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(blur)) {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .offset(x = (-60).dp, y = 20.dp)
+                    .size(380.dp)
+                    .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(mint, Color.Transparent)))
+            )
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .offset(x = 150.dp, y = 330.dp)
+                    .size(320.dp)
+                    .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(blue, Color.Transparent)))
+            )
+        }
+    }
+}
 
 private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color, dark: Boolean, glass: Boolean, phase: State<Float>): androidx.compose.ui.Modifier =
     this.then(androidx.compose.ui.Modifier.drawWithContent {

@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -281,15 +282,38 @@ fun YpDetailTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit,
 /** White card: 1px border, r14, padding 12/14 (spec 3). No shadows anywhere. */
 @Composable
 fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(YpRadius.Card))
-            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-            .border(YpStroke.CardBorder, borderColor, RoundedCornerShape(YpRadius.Card))
-            .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
-        content = content
-    )
+    val glass = com.younes.ypharma.ui.theme.LocalAppTheme.current.isGlass
+    val dark = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
+    val shape = RoundedCornerShape(YpRadius.Card)
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                // In the glass style the sheet is translucent and lifted: depth comes from the shadow and
+                // a 1dp line of light along the top edge, not from a grey outline on all four sides.
+                .then(
+                    if (glass) Modifier.shadow(
+                        22.dp, shape,
+                        ambientColor = if (dark) Color(0x99000000) else Color(0x1F132A4E),
+                        spotColor = if (dark) Color(0x99000000) else Color(0x1F132A4E),
+                    ) else Modifier
+                )
+                .clip(shape)
+                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                .then(if (glass) Modifier else Modifier.border(YpStroke.CardBorder, borderColor, shape))
+                .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
+            content = content
+        )
+        if (glass) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .clip(RoundedCornerShape(topStart = YpRadius.Card, topEnd = YpRadius.Card))
+                    .background(if (dark) Color(0x33FFFFFF) else Color(0xE6FFFFFF))
+            )
+        }
+    }
 }
 
 enum class YpChipKind {
