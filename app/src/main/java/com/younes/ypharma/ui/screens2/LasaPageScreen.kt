@@ -126,7 +126,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             DdSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = if (arabic) "اكتب اسم الدواء بالإنجليزية" else "Type the drug name in English",
+                placeholder = if (arabic) "اكتب اسم الدواء بالإنجليزية، مثلا Losec" else "Type the drug name in English, e.g. Losec",
                 tokens = tokens,
                 accent = amber,
                 ltr = true,
@@ -140,6 +140,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                 else "Computed from spelling similarity between drug names. Not an official list. Always check the active ingredient before dispensing.",
                 tokens = tokens,
                 radius = 14.dp,
+                quiet = true,
             )
         }
 
