@@ -55,11 +55,19 @@ import kotlinx.coroutines.launch
 internal var DetailPreviewOverride: PackageDetail? = null
 
 /**
+ * Test hook: when set, the reviews card renders this data in the signed-in state without a network
+ * read, so the signed-in and guest states can both be photographed. Same shape as
+ * [DetailPreviewOverride]: nothing in a normal run sets it.
+ */
+internal class DetailReviewsPreview(val count: Int, val average: Double?, val comments: List<RatingComment>)
+internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
+
+/**
  * The family every text style on this screen uses. The screen has its own AR/EN toggle that is
  * independent of the app language, so the family is provided per-view: Cairo for the Arabic view,
  * Quicksand for the English view. Both are the only two families the app ships.
  */
-private val LocalDetailFont = compositionLocalOf { YpFont.Quicksand }
+internal val LocalDetailFont = compositionLocalOf { YpFont.Quicksand }
 
 private object DC {
     val dark get() = AppThemeState.isDark
@@ -449,7 +457,8 @@ fun DetailScreen(
         LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand
     ) {
-        Column(Modifier.fillMaxSize().background(DC.Page).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().background(ddTokens().canvas).verticalScroll(rememberScrollState())) {
+            val dd = ddTokens()
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
             // 1051: a product opened from anywhere (search, alternatives, interactions, saved) goes into Home's recent list.
@@ -459,82 +468,34 @@ fun DetailScreen(
             }
             val facts = pkg?.let { extractFacts(it, ar) }
 
-            // ===== HEADER =====
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(DC.Navy).statusBarsPadding()
-                    .padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 20.dp, bottom = if (pkg != null) 80.dp else 28.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                        YpIcon(if (ar) YpIcons.ChevronRight else YpIcons.ChevronLeft, if (ar) "رجوع" else "Back", Color.White, size = 22.dp)
-                    }
-                    // All seven departments read their own name here. Medicines and Biologicals used to say
-                    // "Drug details" while the other five said the department name, and the user asked for the
-                    // seven to be consistent on the department name (2026-12-09 22:43). The label comes from
-                    // CategoryLabels, the same table everything else names a department from.
-                    Text(
-                        com.younes.ypharma.CategoryLabels.categoryLabelAr(category).ifBlank { "تفاصيل المستحضر" }
-                            .takeIf { ar } ?: com.younes.ypharma.CategoryLabels.categoryLabelEn(category).ifBlank { "Product details" },
-                        style = st(17f, FontWeight.SemiBold, Color.White),
-                        modifier = Modifier.weight(1f).padding(start = 6.dp, end = 6.dp))
-                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(DC.Mint).clickable { com.younes.ypharma.AppSettings.updateLanguage(if (ar) com.younes.ypharma.AppLanguage.ENGLISH else com.younes.ypharma.AppLanguage.ARABIC) }.padding(horizontal = 18.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(if (ar) "EN" else "ع", style = st(15f, FontWeight.Bold, DC.Navy))
-                    }
-                    // The bookmark writes a key, not a label. It used to build the hit without the
-                    // product_id while the recents push a few lines up carried it, so a saved row was
-                    // stored with "p":"" and could only ever reopen by the legacy row number (run
-                    // 48354855154, yp_saved). A product opened by product_id alone (rowNo 0) can be
-                    // saved too, so the control is enabled whenever there is an identity to store.
-                    val savedProductId = pkg?.productId ?: productId
-                    Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(enabled = !detailPkgName.isNullOrBlank() && (rowNo > 0 || savedProductId != null)) {
-                        val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, detailPkgName ?: return@clickable, category, "", pkg?.tradeNameAr, savedProductId)
-                        com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
-                    }, contentAlignment = Alignment.Center) {
-                        val isSavedNow = if (savedProductId != null) com.younes.ypharma.Recents.saved.any { it.productId == savedProductId }
-                            else com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
-                        YpIcon(YpIcons.Bookmark, if (ar) "حفظ المنتج" else "Save product", if (isSavedNow || saved) DC.Mint else Color.White, size = 22.dp)
-                    }
-                }
-                if (pkg != null && facts != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // The badge is the department in the app's own words: the English badge is the
-                            // short form in capitals, the Arabic one is the short form, both from the one
-                            // table. This was a third copy of the seven names with its own wording.
-                            val badgeEn = com.younes.ypharma.CategoryLabels.categoryShortEn(pkg.category)
-                            val badgeAr = com.younes.ypharma.CategoryLabels.categoryShortAr(pkg.category)
-                            val (catEn, catAr) = if (badgeEn.isEmpty() && badgeAr.isEmpty()) {
-                                pkg.category.uppercase() to ""
-                            } else {
-                                badgeEn.uppercase() to badgeAr
-                            }
-                            // Legible for all seven departments on the navy header (main, 2026-12-09 20:12):
-                            // the badge used the department's own hue as its foreground, and a dark one
-                            // (MEDICINES was slate grey) disappeared on navy while SUPPLEMENTS' green read
-                            // fine. A fixed light foreground on the tinted container is one rule that
-                            // cannot fail per department.
-                            Row(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(formStyleFor(pkg, facts?.form).color.copy(alpha = 0.22f)).padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val fsChip = formStyleFor(pkg, facts?.form)
-                                YpIcon(fsChip.icon, null, Color.White, size = 14.dp)
-                                Text(if (ar) catAr else catEn, style = st(12f, FontWeight.Bold, Color.White, if (ar) 0f else 1f))
-                            }
-                            val fr = listOfNotNull(facts.form, facts.route).joinToString(" · ")
-                            if (fr.isNotBlank()) {
-                                Box(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                                    Text(fr, style = st(12f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
+            // ===== HEADER: top app bar + the curved arch (Moa's redesign, 10 Dec 2026) =====
+            Column(Modifier.fillMaxWidth().background(dd.header).statusBarsPadding()) {
+                DdTopBar(
+                    ar = ar,
+                    title = if (ar) com.younes.ypharma.CategoryLabels.categoryLabelAr(category).ifBlank { "الأدوية البشرية" }
+                            else com.younes.ypharma.CategoryLabels.categoryLabelEn(category).ifBlank { "Human Medicines" },
+                    saved = saved || run {
+                        val sid = pkg?.productId ?: productId
+                        if (sid != null) com.younes.ypharma.Recents.saved.any { it.productId == sid }
+                        else com.younes.ypharma.Recents.saved.any { it.entityId == rowNo && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }
+                    },
+                    tokens = dd,
+                    onBack = onBack,
+                    onLanguage = {
+                        com.younes.ypharma.AppSettings.updateLanguage(
+                            if (ar) com.younes.ypharma.AppLanguage.ENGLISH else com.younes.ypharma.AppLanguage.ARABIC)
+                    },
+                    onSaved = {
+                        val sid = pkg?.productId ?: productId
+                        val nm = pkg?.tradeNameEn
+                        if (!nm.isNullOrBlank() && (rowNo > 0 || sid != null)) {
+                            val h = com.younes.ypharma.SearchHit(com.younes.ypharma.EntityType.MARKET_ITEM, rowNo, nm, category, "", pkg?.tradeNameAr, sid)
+                            com.younes.ypharma.Recents.toggleSaved(h); onToggleSaved()
                         }
-                        // Manufacturer sits only in the manufacturer card below; this header line
-                        // repeated it, so Moa had it removed (6 Dec 2026).
                     }
-                }
+                )
             }
+            DdArch(dd)
 
             when (val state = detailState) {
                 is Resource.Loading -> Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -590,45 +551,47 @@ fun DetailScreen(
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
                     // The shop rows load for every product; the card shows the shop's own photo when one exists,
                     // so an antiseptic reads as the product it is and the form icon stays only where no shop has one.
+                    var sheet by remember(stateKey) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
+                    var ddConcSel by remember(stateKey) { mutableStateOf(0) }
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
-                    if (isCos) CosmeticSummaryCard(p, cos, ar) else MedicineSummaryCard(p, f, ar, shopPhoto)
-
-                    // ===== SHAPE & MARKINGS (products.description_ar / _en, exposed since 1.0.154) =====
-                    val shape = run {
-                        // Some rows carry the manufacturer's postal address in this field instead of a
-                        // description (Yasmin: "باير AG، شارع كايزر فيلهلم 1 51368 ليفركوزن، ألمانيا").
-                        // Showing an address under "Shape & markings" is wrong, so it is dropped.
-                        val arDesc = p.productDescriptionAr?.trim()
-                            ?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.looksLikeAddress(it) }
-                        val enDesc = p.productDescriptionEn?.trim()
-                            ?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.looksLikeAddress(it) }
-                        if (ar) shapeMarkings(arDesc, f.form)?.let { it to false }
-                            ?: shapeMarkings(enDesc, f.form)?.let { it to true }
-                        else shapeMarkings(enDesc, f.form)?.let { it to false }
-                            ?: shapeMarkings(arDesc, f.form)?.let { it to true }
-                    }
-                    if (shape != null) {
-                        CardBox(modifier = Modifier.padding(top = 16.dp), padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
-                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                IconTile(YpIcons.Molecule, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        // The card shows products.description_*, a free-text column that
-                                        // holds physical descriptions, indications, addresses and marketing
-                                        // lines. Titling it "Shape & markings" claimed something the column
-                                        // does not promise; it says what it holds now (main, 2026-12-09 19:49).
-                                        Text(if (ar) "نبذة" else "About", style = st(11f, FontWeight.Normal, DC.Muted))
-                                        if (shape.second) EnTag()
-                                    }
-                                    Text(shape.first, style = st(13f, FontWeight.Medium, DC.Ink).copy(textDirection = TextDirection.Content))
-                                }
-                            }
-                        }
+                    if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
+                        val ddName = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
+                            ?: p.tradeNameEn.trim().ifBlank { "—" }
+                        val ddLatin = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != ddName } else f.form
+                        val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
+                        val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
+                        val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+                        val ddRows = ingredientRows(p, ar)
+                        val ddConc = strengthParts(p)
+                        DdHeroCard(
+                            model = DdHeroModel(
+                                name = ddName,
+                                latinName = ddLatin,
+                                priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
+                                priceCurrency = if (ar) "ج.م" else "EGP",
+                                concentrations = ddConc,
+                                selectedConcentration = ddConcSel.coerceIn(0, maxOf(0, ddConc.size - 1)),
+                                classes = classTags,
+                                ingredientLabel = if (ddRows.size > 1) (if (ar) "المواد الفعالة" else "Active ingredients") else (if (ar) "المادة الفعالة" else "Active ingredient"),
+                                ingredients = ddRows,
+                                unpairedStrength = unpairedStrengthLine(p, ar),
+                                routeLabel = if (ar) "طريقة التناول" else "Route",
+                                route = f.route,
+                                formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
+                                form = f.form,
+                                priceButtonLabel = if (ar) "الأسعار في الصيدليات" else "Pharmacy prices",
+                                priceAvailable = rowNo > 0L,
+                                priceBusy = rowNo > 0L && (pharm == null || cosLoading),
+                            ),
+                            formIcon = formStyleFor(p, f.form).icon,
+                            tokens = dd,
+                            onSelectConcentration = { ddConcSel = it },
+                            onPrices = { sheet = 2 },
+                        )
                     }
 
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
-                    var sheet by remember(stateKey) { mutableStateOf(0) } // 1 alternatives, 2 price sheet
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
@@ -686,15 +649,6 @@ fun DetailScreen(
                     // control that can never finish is worse than one that is not there.
                     val pricesUnavailable = rowNo <= 0L
                     val priceBusy = !pricesUnavailable && (pharm == null || cosLoading || liveLoading)
-                    // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
-                    if (!pricesUnavailable) Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
-                        .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = DC.OnBtn, strokeWidth = 2.dp)
-                            else YpIcon(YpIcons.PriceTag, null, DC.OnBtn, size = 20.dp)
-                            Text(if (ar) "الأسعار في الصيدليات" else "Pharmacy prices", style = st(16f, FontWeight.SemiBold, DC.OnBtn))
-                        }
-                    }
                     // How many pairs the dataset records for this product, for the fourth tile.
                     // null until the lookup answers, and null again when the answer is "no record" or
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen
@@ -713,135 +667,76 @@ fun DetailScreen(
                                 else -> null
                             }
                     }
-                    Row(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
-                        listOf(
-                            Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
-                                alts?.let { a ->
-                                    when {
-                                        a.isNotEmpty() -> if (ar) "${a.size} بديل" else "${a.size} found"
-                                        // "8 same ingredient" does not fit a quarter-width tile and truncated mid-word on the
-                                // emulator frame ("8 same ingredi..."). "8 matches" says the same thing in
-                                // the width the tile has; the sheet below spells out the ingredient.
-                                altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} matches"
-                                        isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) ->
-                                            if (ar) "لا توجد بدائل" else "No alternatives"
-                                        // The catalog keeps no alternative data outside drugs and cosmetics (the RPC
-                                        // returns [] for a biocide), so say that instead of letting an empty list
-                                        // read as "this product has none".
-                                        // "Not listed for this category" truncated to "Not listed for this cat..."
-                                        // in a quarter-width tile (48366512237 frame 16).
-                                        else -> if (ar) "غير مدرج" else "Not listed"
-                                    }
-                                } ?: "…", DC.Muted) { sheet = 1 },
-                            Tile(YpIcons.Check, if (ar) "التوفر" else "Availability",
-                                if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
-                                when (availState) { 1 -> DC.Green; 2 -> Color(0xFFB91C1C); else -> DC.Muted }) { sheet = 2 },
-                            Tile(YpIcons.DoseClock, if (ar) "ذكّرني" else "Remind me", if (ar) "ضبط تذكير" else "Set reminder", DC.Muted) { onRemindMe(p.ingredientIds, p.tradeNameEn) },
-                            Tile(YpIcons.Interactions, if (ar) "التداخلات" else "Interactions",
-                                interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" }
-                                    ?: (if (ar) "عرض" else "View"), DC.Muted) { onInteractions(rowNo, p.tradeNameEn) }
-                        ).filter { t -> isDrugDept || t.label != (if (ar) "التداخلات" else "Interactions") }.forEach { t ->
-                            Column(Modifier.weight(1f).height(100.dp).clip(RoundedCornerShape(20.dp)).background(DC.Card)
-                                .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).clickable(onClick = t.act),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
-                                IconTile(t.ic, 34.dp, 11.dp, DC.MintTint, DC.MintDark, 19.dp)
-                                Text(t.label, style = st(11.5f, FontWeight.SemiBold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(t.sub, style = st(11f, FontWeight.Bold, t.subColor), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                    val ddTools = buildList {
+                        add(DdTool(
+                            title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
+                            sub = alts?.let { a ->
+                                when {
+                                    a.isNotEmpty() -> if (ar) "${a.size} بدائل متاحة" else "${a.size} available"
+                                    altsSame.isNotEmpty() -> if (ar) "${altsSame.size} بنفس المادة" else "${altsSame.size} matches"
+                                    isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد بدائل" else "No alternatives"
+                                    else -> if (ar) "غير مدرج" else "Not listed"
+                                }
+                            } ?: "…",
+                            accent = dd.accentAlternatives,
+                            icon = YpIcons.SwapArrows,
+                        ) { sheet = 1 })
+                        add(DdTool(
+                            title = if (ar) "التوفر" else "Availability",
+                            sub = if (isCos) (if (ar) "في صفحة الأسعار" else "In prices") else availLabel,
+                            accent = dd.accentAvailability,
+                            icon = YpIcons.Check,
+                        ) { sheet = 2 })
+                        add(DdTool(
+                            title = if (ar) "ذكّرني" else "Remind me",
+                            sub = if (ar) "ضبط تنبيه يومي" else "Daily reminder",
+                            accent = dd.accentRemind,
+                            icon = YpIcons.Bell,
+                        ) { onRemindMe(p.ingredientIds, p.tradeNameEn) })
+                        if (isDrugDept) add(DdTool(
+                            title = if (ar) "التداخلات" else "Interactions",
+                            sub = interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" } ?: (if (ar) "فحص الأمان" else "Safety check"),
+                            accent = dd.accentInteractions,
+                            icon = YpIcons.Interactions,
+                        ) { onInteractions(rowNo, p.tradeNameEn) })
+                    }
+                    Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
+                        DdToolsGrid(ddTools, dd)
                     }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
-                    // ===== MANUFACTURER =====
-                    if (!f.manufacturer.isNullOrBlank()) {
-                        CardBox(padding = PaddingValues(0.dp), modifier = Modifier.padding(top = 16.dp)) {
-                            val logoCtx = androidx.compose.ui.platform.LocalContext.current
-                            // Hosted logo first (table company_logo_lookup), then the 37 bundled ones, else the generic icon.
-                            val logo by produceState<android.graphics.Bitmap?>(
-                                if (f.manuLogoAllowed) com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) else null, f.manufacturer) {
-                                if (!f.manuLogoAllowed) return@produceState
-                                val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer) }
-                                if (remote != null) value = remote
+                    // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
+                    if (!f.manufacturer.isNullOrBlank() || !f.regNo.isNullOrBlank()) {
+                        val logoCtx = androidx.compose.ui.platform.LocalContext.current
+                        val makerLogo by produceState<android.graphics.Bitmap?>(
+                            if (f.manuLogoAllowed) com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, f.manufacturer) else null, f.manufacturer) {
+                            if (!f.manuLogoAllowed) return@produceState
+                            val remote = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, f.manufacturer)
                             }
-                            // company_logo_ink decides the tile: a dark wordmark needs a light backing in the
-                            // dark theme, a light mark does not, and the light theme is untouched.
-                            val inkDark by produceState(false, f.manufacturer) {
-                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                    com.younes.ypharma.data.CompanyLogoStore.inkIsDark(logoCtx, f.manufacturer)
-                                }
-                            }
-                            Box(Modifier.fillMaxWidth()) {
-                                if (logo != null) {
-                                    // Watermark: the same logo, large, tilted, translucent, cropped by the card. Light tone in the dark theme so dark logos stay visible.
-                                    androidx.compose.foundation.Image(
-                                        bitmap = logo!!.asImageBitmap(), contentDescription = null,
-                                        modifier = Modifier.align(Alignment.Center).size(width = 220.dp, height = 90.dp).rotate(-14f).alpha(if (AppThemeState.isDark) 0.09f else 0.12f),
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                        colorFilter = if (AppThemeState.isDark) androidx.compose.ui.graphics.ColorFilter.tint(Color.White) else null)
-                                }
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            when {
-                                                f.manuIsCompany && ar -> "الشركة"
-                                                f.manuIsCompany -> "Company"
-                                                ar -> "المصنع"
-                                                else -> "Manufacturer"
-                                            },
-                                            style = st(11f, FontWeight.Normal, DC.Muted))
-                                        Text(f.manufacturer, style = st(15f, FontWeight.Bold, DC.Ink, 0f, 19f))
-                                        if (!f.origin.isNullOrBlank()) Box(Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).background(DC.MintTint).padding(horizontal = 10.dp, vertical = 1.dp)) {
-                                            // Catalog value ("Imported", "Local"...), Arabic on the Arabic page.
-                                            Text(
-                                                com.younes.ypharma.data.CatalogLocalize.registrationType(f.origin, ar) ?: f.origin,
-                                                style = st(12f, FontWeight.Bold, DC.MintDark).copy(textDirection = if (ar) TextDirection.Rtl else TextDirection.Ltr)
-                                            )
-                                        }
-                                    }
-                                    // Logo on the opposite side from before, no frame, no tile background, filling its slot.
-                                    if (logo != null) {
-                                        val tiled = AppThemeState.isDark && inkDark
-                                        Box(
-                                            modifier = Modifier
-                                                .then(if (tiled) Modifier.background(Color.White, RoundedCornerShape(8.dp)) else Modifier)
-                                                .padding(if (tiled) 6.dp else 0.dp)
-                                        ) {
-                                            androidx.compose.foundation.Image(
-                                                bitmap = logo!!.asImageBitmap(), contentDescription = f.manufacturer,
-                                                modifier = Modifier.size(width = 52.dp, height = 40.dp),
-                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                                        }
-                                    } else IconTile(YpIcons.Company, 40.dp, 13.dp, DC.Soft, DC.Ink, 20.dp)
-                                }
-                            }
+                            if (remote != null) value = remote
                         }
-                    }
-
-                    // ===== REGISTRATION =====
-                    if (!f.regNo.isNullOrBlank()) {
-                        SectionTitle(if (ar) "التسجيل" else "REGISTRATION", 24.dp)
-                        CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                IconTile(YpIcons.Check, 48.dp, 16.dp, DC.Soft, DC.Ink, 24.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.", style = st(12f, FontWeight.Normal, DC.Muted))
-                                    Text(f.regNo.orEmpty(), style = st(17f, FontWeight.SemiBold, DC.Ink).copy(textDirection = TextDirection.Ltr))
-                                }
-                                if (!f.license.isNullOrBlank()) {
-                                    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(DC.MintTint).padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        YpIcon(YpIcons.Check, null, DC.MintDark, size = 14.dp)
-                                        // Catalog value ("Valid"...), Arabic on the Arabic page.
-                                        Text(
-                                            com.younes.ypharma.data.CatalogLocalize.licenseStatus(f.license, ar) ?: f.license,
-                                            style = st(13f, FontWeight.Bold, DC.MintDark)
-                                        )
-                                    }
-                                }
-                            }
+                        Box(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
+                            DdMakerCard(
+                                makerLabel = when {
+                                    f.manuIsCompany && ar -> "الشركة"
+                                    f.manuIsCompany -> "Company"
+                                    ar -> "المصنع"
+                                    else -> "Manufacturer"
+                                },
+                                makerName = f.manufacturer.orEmpty(),
+                                originLabel = f.origin?.takeIf { it.isNotBlank() }
+                                    ?.let { com.younes.ypharma.data.CatalogLocalize.registrationType(it, ar) ?: it },
+                                logo = makerLogo?.asImageBitmap(),
+                                registrationLabel = if (ar) "رقم التسجيل بهيئة الدواء" else "EDA registration no.",
+                                registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
+                                statusLabel = f.license?.takeIf { it.isNotBlank() }
+                                    ?.let { com.younes.ypharma.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                tokens = dd,
+                                onCopyRegistration = {},
+                            )
                         }
                     }
 
@@ -880,11 +775,17 @@ fun DetailScreen(
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
-                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
+                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "registration" && it.key != "reg_no" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
-                        Column(Modifier.padding(horizontal = YpSpace.ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            sections.forEach { sec -> LeafletAccordion(sec, ar, p.sectionSources) }
+                        Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
+                            DdSectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", dd)
+                            DdCard(dd, padding = 0.dp) {
+                                sections.forEachIndexed { idx, sec ->
+                                    if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
+                                    LeafletAccordion(sec, ar, p.sectionSources, dd, defaultOpen = idx == 0)
+                                }
+                            }
                         }
                     }
                     // Three empty states, three sentences (main, 2026-12-09 18:17). "not_usable" is a
@@ -1118,7 +1019,7 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
     }
 }
 
-private data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
+internal data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 
 /** Colours of the rating card, from Moa's "Ratings Card" design (light), with dark-theme equivalents. */
 private object RC {
@@ -1199,8 +1100,17 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
         null -> null
         else -> (if (ar) "تعذر التنفيذ: " else "Failed: ") + code
     }
-    val signedIn = !com.younes.ypharma.data.AuthStore.accessToken.isNullOrBlank()
+    val preview = DetailReviewsPreviewOverride
+    val signedIn = preview != null || !com.younes.ypharma.data.AuthStore.accessToken.isNullOrBlank()
     LaunchedEffect(drugId, reload, signedIn) {
+        if (preview != null) {
+            count = preview.count
+            avg = preview.average
+            comments = preview.comments
+            dist = (1..5).map { n -> preview.comments.count { it.rating == n } }
+            msg = null
+            return@LaunchedEffect
+        }
         if (!signedIn) {
             msg = errText("AUTH_REQUIRED")
             return@LaunchedEffect
@@ -1225,93 +1135,49 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
             msg = null
         } else msg = errText(r.error)
     }
-    CardBox(padding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text(if (ar) "التقييمات والآراء" else "Rating & reviews", style = st(18f, FontWeight.SemiBold, RC.Ink))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(Modifier.widthIn(min = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (count == 0 || avg == null) Box(Modifier.padding(vertical = 22.dp).size(width = 16.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(RC.Dash))
-                    else Text(String.format(java.util.Locale.US, "%.1f", avg), style = st(52f, FontWeight.Bold, RC.Ink, 0f, 54f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        val filled = if (count == 0) 0 else Math.round(avg ?: 0.0).toInt()
-                        for (n in 1..5) RStar(16.dp, if (n <= filled) RC.StarOn else RC.StarOff)
-                    }
-                    Text(if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet") else (if (ar) "$count تقييم" else "$count ratings"),
-                        style = st(13f, FontWeight.Normal, RC.Muted))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val total = maxOf(1, dist.sum())
-                    for (n in 5 downTo 1) {
-                        val c = dist[n - 1]
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$n", style = st(12f, FontWeight.Normal, RC.Muted), modifier = Modifier.width(8.dp))
-                            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(RC.Rule)) {
-                                if (c > 0) Box(Modifier.fillMaxWidth(c.toFloat() / total).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(RC.Fill))
-                            }
-                            Text("$c", style = st(12f, FontWeight.Normal, RC.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.End), modifier = Modifier.width(20.dp))
-                        }
-                    }
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(RC.Rule))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    if (count == 0) (if (ar) "كن أول من يقيّم هذه المعلومات" else "Be the first to rate this information")
-                    else (if (ar) "ما مدى دقة هذه المعلومات؟" else "How accurate is this information?"),
-                    style = st(15f, FontWeight.Medium, RC.Ink))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (n in 1..5) Box(Modifier.size(44.dp).clip(CircleShape).clickable {
-                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
-                        pick = n
-                    }, contentAlignment = Alignment.Center) { RStar(32.dp, if (n <= pick) RC.StarOn else RC.StarOff) }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (ar) "أضف تعليقًا (اختياري)" else "Add a comment (optional)", style = st(13f, FontWeight.Normal, RC.Muted))
-                androidx.compose.material3.OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp), minLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    textStyle = st(15f, FontWeight.Normal, RC.Ink),
-                    placeholder = { Text(if (ar) "اكتب تعليقك على هذا المنتج" else "Write a comment about this product", style = st(15f, FontWeight.Normal, RC.Placeholder)) },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = RC.Field, unfocusedContainerColor = RC.Field,
-                        focusedBorderColor = RC.Ink, unfocusedBorderColor = RC.FieldBorder, cursorColor = RC.Ink))
-                val on = pick > 0 && !busy
-                Box(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(if (on) RC.BtnOnBg else RC.BtnOffBg)
-                    .clickable(enabled = on) {
-                        if (!signedIn) { msg = errText("AUTH_REQUIRED"); return@clickable }
+    val dd = ddTokens()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DdReviewsHeader(
+            ar = ar,
+            countLabel = if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
+                         else (if (ar) "$count تقييم" else "$count ratings"),
+            tokens = dd,
+        )
+        if (!signedIn) {
+            DdReviewsGuest(ar, dd) { msg = errText("AUTH_REQUIRED") }
+        } else {
+            DdCard(dd, padding = 16.dp) {
+                DdReviewsSignedIn(
+                    ar = ar,
+                    count = count,
+                    average = avg,
+                    pick = pick,
+                    onPick = { pick = it },
+                    text = text,
+                    onText = { text = it },
+                    onSend = {
                         scope.launch {
                             busy = true
                             val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, pick, text.trim().ifEmpty { null })
                             busy = false
                             if (r.ok) { myRating = pick; text = ""; msg = null; reload++ } else msg = errText(r.error)
                         }
-                    }, contentAlignment = Alignment.Center) {
-                    Text(if (ar) "إرسال" else "Submit", style = st(16f, FontWeight.SemiBold, if (on) RC.BtnOnText else RC.BtnOffText))
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(RC.Rule))
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (comments.isEmpty()) Text(if (ar) "لا توجد تعليقات بعد" else "No comments yet", style = st(14f, FontWeight.Normal, RC.Muted).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), modifier = Modifier.fillMaxWidth())
-                else {
-                    Row { Text(if (ar) "التعليقات" else "Comments", style = st(15f, FontWeight.Medium, RC.Ink)); Text("  ·  ${comments.size}", style = st(15f, FontWeight.Normal, RC.Muted)) }
-                    comments.forEach { c ->
-                        val nm = c.name.ifBlank { if (ar) "مستخدم" else "User" }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(RC.Avatar), contentAlignment = Alignment.Center) {
-                                Text(nm.take(1).uppercase(), style = st(14f, FontWeight.SemiBold, RC.Ink))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                                    Text(nm, style = st(14f, FontWeight.Medium, RC.Ink))
-                                    Text(relTime(c.whenMs, ar), style = st(12f, FontWeight.Normal, RC.Muted))
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) { for (n in 1..5) RStar(12.dp, if (n <= c.rating) RC.StarOn else RC.StarOff) }
-                                Text(c.body, style = st(14f, FontWeight.Normal, RC.Body, 0f, 20f))
-                                if (c.status == "pending") Text(if (ar) "قيد المراجعة" else "Pending review", style = st(12f, FontWeight.Normal, RC.Muted))
-                            }
-                        }
-                    }
-                }
+                    },
+                    sendEnabled = pick > 0 && !busy,
+                    comments = comments.map {
+                        DdReviewItem(
+                            name = it.name.ifBlank { if (ar) "مستخدم" else "User" },
+                            rating = it.rating,
+                            body = it.body,
+                            whenText = relTime(it.whenMs, ar),
+                            pending = it.status == "pending",
+                        )
+                    },
+                    tokens = dd,
+                )
             }
         }
     }
@@ -1347,64 +1213,58 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
 }
 
 @Composable
-private fun LeafletAccordion(sec: DetailSectionItem, ar: Boolean, sources: Map<String, Pair<String, String>> = emptyMap()) {
+private fun LeafletAccordion(
+    sec: DetailSectionItem,
+    ar: Boolean,
+    sources: Map<String, Pair<String, String>> = emptyMap(),
+    dd: DdTokens,
+    defaultOpen: Boolean = false,
+) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
-    var open by rememberSaveable(sec.key) { mutableStateOf(false) }
-    // Provenance of this section's text: substance-level monograph vs product-specific (Moa, msg 44152656).
+    var open by rememberSaveable(sec.key) { mutableStateOf(defaultOpen) }
     val src = sources["${sec.key}_${if (ar) "ar" else "en"}"] ?: sources["${sec.key}_${if (ar) "en" else "ar"}"]
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(DC.Card)
-            .border(1.dp, DC.Border, RoundedCornerShape(20.dp)).animateContentSize()
-    ) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (ar) sec.labelAr else sec.labelEn, style = st(15f, FontWeight.SemiBold, DC.Ink))
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (ar) sec.labelAr else sec.labelEn, style = ddSt(13.5f, FontWeight.Bold, dd.textPrimary), softWrap = true)
                 if (src != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val substance = src.first == "substance"
-                        Box(Modifier.clip(RoundedCornerShape(8.dp))
-                            .background(if (substance) DC.MintTint else DC.PeriTint)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)) {
-                            Text(
-                                if (substance) (if (ar) "عن المادة الفعالة" else "Active substance info")
-                                else (if (ar) "معلومات المنتج" else "Product info"),
-                                style = st(10.5f, FontWeight.Bold, if (substance) DC.MintDark else DC.Peri), maxLines = 1)
-                        }
-                        if (src.second.isNotBlank()) {
-                            Text(src.second, style = st(10.5f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    val kind = if (src.first == "substance") (if (ar) "عن المادة الفعالة" else "Active substance info")
+                               else (if (ar) "معلومات المنتج" else "Product info")
+                    Text(
+                        if (src.second.isBlank()) kind else kind + " · " + src.second,
+                        style = ddSt(10.5f, FontWeight.SemiBold, dd.textSecondary),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            YpIcon(YpIcons.ChevronDown, null, DC.Muted, size = 20.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+            YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
-        if (open) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(DC.Soft))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        androidx.compose.animation.AnimatedVisibility(visible = open) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
                 val lines = content.lines().filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
-                // A single-line section is one statement, not a list: no bullet dot or number badge (Moa, msg 43848861).
                 val single = lines.size == 1
                 lines.forEachIndexed { lineIndex, raw ->
                     val srcNum = leafletNumber(raw)
                     val clean = cleanLeafletLine(raw)
                     val prevLine = lines.getOrNull(lineIndex - 1)?.let { cleanLeafletLine(it) }
                     val heading = !single && looksLikeHeading(clean, prevLine)
-                    Row(Modifier.fillMaxWidth().padding(vertical = if (heading) 6.dp else 4.dp), verticalAlignment = Alignment.Top) {
-                        if (!single && !heading) {
-                            Box(Modifier.padding(top = 2.dp).size(20.dp).clip(CircleShape).background(if (srcNum != null) DC.MintTint else Color.Transparent), contentAlignment = Alignment.Center) {
-                                if (srcNum != null) {
-                                    // The bullet number is a numeral, so it is formatted by the one
-                                    // function allowed to decide one. The leaflet's own text is left
-                                    // exactly as the source has it.
-                                    val num = srcNum.trim().toIntOrNull()?.let { AppSettings.num(it) } ?: srcNum
-                                    Text(num, style = st(10f, FontWeight.Bold, DC.MintDark))
-                                } else Box(Modifier.size(6.dp).clip(CircleShape).background(DC.Muted))
-                            }
+                    when {
+                        heading -> Text(clean, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 20f),
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), softWrap = true)
+                        single -> Text(clean, style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f), softWrap = true)
+                        // A numbered line keeps its number, but the dot and the text are still two
+                        // children, so a wrapped line never slides under the marker.
+                        srcNum != null -> Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(dd.emerald))
                             Spacer(Modifier.width(10.dp))
+                            Text("$srcNum. $clean", style = ddSt(13.5f, FontWeight.Normal, dd.textPrimary, 20f),
+                                modifier = Modifier.weight(1f), softWrap = true)
                         }
-                        Text(clean, style = st(if (heading) 15f else 14f, if (heading) FontWeight.Bold else FontWeight.Normal, DC.Ink, 0f, 22f), modifier = Modifier.weight(1f))
+                        else -> DdBulletRow(clean, dd)
                     }
                 }
             }

@@ -1,0 +1,896 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
+
+/**
+ * The presentation half of the drug details redesign (Moa's spec, 10 Dec 2026).
+ *
+ * Everything here is stateless and takes plain values: DetailScreen keeps its ViewModel, its
+ * StateFlows and its callbacks and only hands the values down. Nothing in this file fetches.
+ */
+
+/** Text style in the screen's own font (Cairo on the Arabic page, Quicksand on the English one). */
+@Composable
+internal fun ddSt(size: Float, weight: FontWeight = FontWeight.Normal, color: Color, lh: Float? = null): TextStyle =
+    TextStyle(
+        fontFamily = LocalDetailFont.current,
+        fontSize = size.sp,
+        fontWeight = weight,
+        color = color,
+        lineHeight = (lh ?: (size * 1.35f)).sp,
+        textDirection = TextDirection.Content,
+    )
+
+/** Numbers, units and registration codes keep their Latin order inside an Arabic page. */
+@Composable
+internal fun DdLtr(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { content() }
+}
+
+private fun DrawScope.ddGlow(glow: DdGlow) {
+    val r = size.minDimension * glow.radiusFrac
+    val center = Offset(size.width * glow.xFrac, size.height * glow.yFrac)
+    drawCircle(
+        brush = Brush.radialGradient(listOf(glow.color, Color.Transparent), center = center, radius = r),
+        radius = r,
+        center = center,
+    )
+}
+
+/** Page background: the theme's canvas, plus the soft lights the two glass themes ask for. */
+@Composable
+internal fun DdCanvas(tokens: DdTokens, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .background(tokens.canvas)
+            .drawBehind { tokens.glows.forEach { ddGlow(it) } },
+        content = content,
+    )
+}
+
+/** One card in the theme's own material: fill, border, inner top edge and the light theme's soft shadow. */
+@Composable
+internal fun DdCard(
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+    radius: Dp = 16.dp,
+    padding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(radius)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .then(
+                if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false)
+                else Modifier
+            )
+            .clip(shape)
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, shape)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(padding), content = content)
+        tokens.cardTopHighlight?.let { hl ->
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, hl, Color.Transparent)))
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1) Top app bar + the curved arch behind the hero card
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun DdTopBar(
+    ar: Boolean,
+    title: String,
+    saved: Boolean,
+    tokens: DdTokens,
+    onBack: () -> Unit,
+    onLanguage: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Mirrored by the layout direction, never by a hard-coded left/right chevron.
+            YpIcon(if (ar) YpIcons.ChevronRight else YpIcons.ChevronLeft, if (ar) "رجوع" else "Back", tokens.headerInk, size = 20.dp)
+        }
+        Text(
+            title,
+            style = ddSt(14f, FontWeight.Bold, tokens.headerInk),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Box(
+            Modifier
+                .height(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .clickable(onClick = onLanguage)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(if (ar) "EN" else "ع", style = ddSt(12f, FontWeight.Bold, tokens.headerInk))
+        }
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.10f))
+                .clickable(onClick = onSaved),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(
+                YpIcons.Bookmark,
+                if (ar) "حفظ المنتج" else "Save product",
+                if (saved) tokens.brand else tokens.headerInk,
+                size = 20.dp,
+            )
+        }
+    }
+}
+
+/** The 56dp arch that continues the header under the hero card, with its 30dp bottom corners. */
+@Composable
+internal fun DdArch(tokens: DdTokens) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+            .background(tokens.header)
+    ) {
+        tokens.headerHairline?.let { hair ->
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(1.dp).background(hair))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 2) Hero card
+// ---------------------------------------------------------------------------------------------
+
+internal data class DdHeroModel(
+    val name: String,
+    val latinName: String?,
+    val priceNumber: String?,
+    val priceCurrency: String,
+    val concentrations: List<String>,
+    val selectedConcentration: Int,
+    val classes: List<String>,
+    val ingredientLabel: String,
+    val ingredients: List<Pair<String, String?>>,
+    val unpairedStrength: String?,
+    val routeLabel: String,
+    val route: String?,
+    val formLabel: String,
+    val form: String?,
+    val priceButtonLabel: String,
+    val priceAvailable: Boolean,
+    val priceBusy: Boolean,
+)
+
+@Composable
+internal fun DdHeroCard(
+    model: DdHeroModel,
+    formIcon: ImageVector,
+    tokens: DdTokens,
+    onSelectConcentration: (Int) -> Unit,
+    onPrices: () -> Unit,
+) {
+    DdCard(tokens, radius = 24.dp, padding = 16.dp) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+
+            // ---- identity row: the name takes the free space, the price badge never shrinks ----
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        YpIcon(YpIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            model.name,
+                            style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary, 25f),
+                            softWrap = true,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        model.latinName?.let {
+                            Text(
+                                it,
+                                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                                softWrap = true,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                model.priceNumber?.let { num ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        DdLtr {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(num, style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f), maxLines = 1)
+                                Text(model.priceCurrency, style = ddSt(12f, FontWeight.Bold, tokens.priceText), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- concentrations ----
+            if (model.concentrations.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    model.concentrations.forEachIndexed { index, label ->
+                        val active = index == model.selectedConcentration
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) tokens.emerald else tokens.recessed)
+                                .border(
+                                    1.dp,
+                                    if (active) tokens.emerald else tokens.recessedBorder,
+                                    RoundedCornerShape(10.dp),
+                                )
+                                .clickable { onSelectConcentration(index) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            DdLtr {
+                                Text(
+                                    label,
+                                    style = ddSt(
+                                        12f,
+                                        FontWeight.ExtraBold,
+                                        if (active) Color.White else tokens.textSecondary,
+                                    ),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- therapeutic class tags, no "المجموعة العلاجية:" prefix ----
+            if (model.classes.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    model.classes.forEach { tag ->
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(tokens.recessed)
+                                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                tag,
+                                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                                softWrap = true,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---- active ingredient panel ----
+            if (model.ingredients.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(tokens.emeraldSurface)
+                        .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(16.dp))
+                        .padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(tokens.emerald),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            YpIcon(YpIcons.Molecule, null, Color.White, size = 15.dp)
+                        }
+                        Text(model.ingredientLabel, style = ddSt(11f, FontWeight.ExtraBold, tokens.emerald))
+                    }
+                    model.ingredients.forEachIndexed { index, row ->
+                        if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.emeraldDivider))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                row.first,
+                                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                                modifier = Modifier.weight(1f),
+                                softWrap = true,
+                            )
+                            row.second?.let { dose ->
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(tokens.recessed)
+                                        .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                ) {
+                                    DdLtr { Text(dose, style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1) }
+                                }
+                            }
+                        }
+                    }
+                    model.unpairedStrength?.let {
+                        Text(it, style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary), softWrap = true)
+                    }
+                }
+            }
+
+            // ---- route + dosage form: two equal cards, both icons are watermarks behind the text ----
+            if (model.route != null || model.form != null) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    model.route?.let { route ->
+                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route))
+                    }
+                    model.form?.let { form ->
+                        DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f)
+                    }
+                }
+            }
+
+            // ---- primary action ----
+            if (model.priceAvailable) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(tokens.brand)
+                        .clickable(onClick = onPrices),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (model.priceBusy) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
+                            )
+                        } else {
+                            YpIcon(YpIcons.Company, null, Color.White, size = 17.dp)
+                        }
+                        Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.DdTile(
+    tokens: DdTokens,
+    label: String,
+    value: String,
+    icon: ImageVector,
+    tilt: Float = 0f,
+) {
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .heightIn(min = 76.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+            .clipToBounds(),
+    ) {
+        YpIcon(
+            icon, null, tokens.textSecondary.copy(alpha = 0.18f), size = 56.dp,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 8.dp)
+                .graphicsLayer { rotationZ = tilt },
+        )
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+            Text(
+                value,
+                style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                softWrap = true,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 3) Quick tools, 2x2: no front icon in a box, the icon is a tilted watermark
+// ---------------------------------------------------------------------------------------------
+
+internal data class DdTool(
+    val title: String,
+    val sub: String,
+    val accent: Color,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+@Composable
+internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tools.chunked(2).forEach { rowTools ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rowTools.forEach { tool ->
+                    DdToolCard(tool, tokens, Modifier.weight(1f))
+                }
+                if (rowTools.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .heightIn(min = 84.dp)
+            .then(if (tokens.cardShadow > 0.dp) Modifier.shadow(tokens.cardShadow, shape, clip = false) else Modifier)
+            .clip(shape)
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, shape)
+            .clipToBounds()
+            .clickable(onClick = tool.onClick),
+    ) {
+        YpIcon(
+            tool.icon, null, tool.accent.copy(alpha = 0.16f), size = 56.dp,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 8.dp, y = 8.dp)
+                .graphicsLayer { rotationZ = -12f },
+        )
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(tool.title, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), softWrap = true)
+            Text(
+                tool.sub,
+                style = ddSt(11f, FontWeight.SemiBold, tool.accent),
+                softWrap = true,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4) Manufacturer + registration in one card
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun DdMakerCard(
+    makerLabel: String,
+    makerName: String,
+    originLabel: String?,
+    logo: ImageBitmap?,
+    registrationLabel: String,
+    registrationNumber: String?,
+    statusLabel: String?,
+    tokens: DdTokens,
+    onCopyRegistration: () -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    DdCard(tokens, padding = 0.dp) {
+        // ---- manufacturer row ----
+        Box(Modifier.fillMaxWidth().clipToBounds()) {
+            if (logo != null) {
+                Image(
+                    bitmap = logo,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .size(96.dp)
+                        .graphicsLayer { rotationZ = -12f; alpha = 0.07f },
+                )
+            } else {
+                YpIcon(
+                    YpIcons.Company, null, tokens.textSecondary.copy(alpha = 0.07f), size = 96.dp,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .graphicsLayer { rotationZ = -12f },
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(makerLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Text(
+                        makerName,
+                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                        softWrap = true,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                originLabel?.let {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    ) {
+                        Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary), maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (registrationNumber != null) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(registrationLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Row(
+                        Modifier.clickable {
+                            clipboard.setText(AnnotatedString(registrationNumber))
+                            onCopyRegistration()
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        DdLtr {
+                            Text(registrationNumber, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
+                        }
+                        YpIcon(YpIcons.Clipboard, null, tokens.textSecondary, size = 14.dp)
+                    }
+                }
+                statusLabel?.let {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.emeraldSurface)
+                            .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        YpIcon(YpIcons.Check, null, tokens.emerald, size = 12.dp)
+                        Text(it, style = ddSt(11f, FontWeight.Bold, tokens.emerald), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 5) Leaflet accordion: one card, a divider per section, bullets as real rows
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun DdSectionTitle(text: String, tokens: DdTokens) {
+    Text(
+        text,
+        style = ddSt(12f, FontWeight.ExtraBold, tokens.textSecondary),
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+    )
+}
+
+/**
+ * A bullet: a 6dp dot in its own box and the text in a weighted child, so a wrapped line stays
+ * aligned under the first one instead of sliding under the dot.
+ */
+@Composable
+internal fun DdBulletRow(text: String, tokens: DdTokens, bold: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(tokens.emerald),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text,
+            style = ddSt(if (bold) 14f else 13.5f, if (bold) FontWeight.Bold else FontWeight.Normal, tokens.textPrimary, 20f),
+            modifier = Modifier.weight(1f),
+            softWrap = true,
+        )
+    }
+}
+
+@Composable
+internal fun DdAccordion(
+    title: String,
+    tokens: DdTokens,
+    defaultOpen: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable(title) { mutableStateOf(defaultOpen) }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                title,
+                style = ddSt(13.5f, FontWeight.Bold, tokens.textPrimary),
+                modifier = Modifier.weight(1f),
+                softWrap = true,
+            )
+            YpIcon(YpIcons.ChevronDown, null, tokens.textSecondary, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
+        }
+        AnimatedVisibility(visible = open) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), content = content)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 6) Reviews
+// ---------------------------------------------------------------------------------------------
+
+internal data class DdReviewItem(
+    val name: String,
+    val rating: Int,
+    val body: String,
+    val whenText: String,
+    val pending: Boolean,
+)
+
+private const val StarPath = "M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.2 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"
+
+@Composable
+private fun DdStar(size: Dp, color: Color) {
+    val path = remember { androidx.compose.ui.graphics.vector.PathParser().parsePathString(StarPath).toPath() }
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.width / 24f
+        withTransform({ scale(k, k, Offset.Zero) }) {
+            drawPath(path, color)
+        }
+    }
+}
+
+@Composable
+internal fun DdReviewsHeader(ar: Boolean, countLabel: String, tokens: DdTokens) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (ar) "التقييمات والآراء" else "Ratings & reviews", style = ddSt(12f, FontWeight.ExtraBold, tokens.textSecondary), modifier = Modifier.weight(1f))
+        Text(countLabel, style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary))
+    }
+}
+
+/** Guest state: one compressed bar, no stars and no field to fill in. */
+@Composable
+internal fun DdReviewsGuest(ar: Boolean, tokens: DdTokens, onSignIn: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.brand.copy(alpha = 0.10f))
+            .border(1.dp, tokens.brand.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            if (ar) "سجّل الدخول لإضافة تقييم أو تعليق" else "Sign in to rate or comment",
+            style = ddSt(12.5f, FontWeight.SemiBold, tokens.textPrimary),
+            modifier = Modifier.weight(1f),
+            softWrap = true,
+        )
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.brand)
+                .clickable(onClick = onSignIn)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Text(if (ar) "تسجيل الدخول" else "Sign in", style = ddSt(12f, FontWeight.Bold, Color.White), maxLines = 1)
+        }
+    }
+}
+
+/** Signed in: average, the five stars, the comment field and the send button, all already visible. */
+@Composable
+internal fun DdReviewsSignedIn(
+    ar: Boolean,
+    count: Int,
+    average: Double?,
+    pick: Int,
+    onPick: (Int) -> Unit,
+    text: String,
+    onText: (String) -> Unit,
+    onSend: () -> Unit,
+    sendEnabled: Boolean,
+    comments: List<DdReviewItem>,
+    tokens: DdTokens,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (count > 0 && average != null) {
+                DdLtr {
+                    Text(String.format(java.util.Locale.US, "%.1f", average), style = ddSt(30f, FontWeight.ExtraBold, tokens.textPrimary, 32f), maxLines = 1)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val filled = Math.round(average).toInt()
+                        for (n in 1..5) DdStar(13.dp, if (n <= filled) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.35f))
+                    }
+                    Text(if (ar) "$count تقييم" else "$count ratings", style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary))
+                }
+            } else {
+                Text(
+                    if (ar) "كن أول من يقيّم هذه المعلومات" else "Be the first to rate this information",
+                    style = ddSt(13f, FontWeight.SemiBold, tokens.textPrimary),
+                    modifier = Modifier.weight(1f),
+                    softWrap = true,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (n in 1..5) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).clickable { onPick(n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DdStar(28.dp, if (n <= pick) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.30f))
+                }
+            }
+        }
+        OutlinedTextField(
+            value = text,
+            onValueChange = onText,
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2,
+            maxLines = 4,
+            shape = RoundedCornerShape(14.dp),
+            textStyle = ddSt(13.5f, FontWeight.Normal, tokens.textPrimary, 20f),
+            placeholder = {
+                Text(
+                    if (ar) "اكتب تعليقك (اختياري)" else "Write a comment (optional)",
+                    style = ddSt(13f, FontWeight.Normal, tokens.textSecondary),
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = tokens.recessed,
+                unfocusedContainerColor = tokens.recessed,
+                focusedBorderColor = tokens.brand.copy(alpha = 0.55f),
+                unfocusedBorderColor = tokens.recessedBorder,
+                cursorColor = tokens.brand,
+            ),
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (sendEnabled) tokens.brand else tokens.recessed)
+                .border(1.dp, if (sendEnabled) tokens.brand else tokens.recessedBorder, RoundedCornerShape(14.dp))
+                .clickable(enabled = sendEnabled, onClick = onSend),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (ar) "إرسال" else "Submit",
+                style = ddSt(13.5f, FontWeight.Bold, if (sendEnabled) Color.White else tokens.textSecondary),
+            )
+        }
+        if (comments.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider))
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                comments.forEach { c ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(tokens.recessed),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(c.name.take(1).uppercase(), style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                                Text(c.name, style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(c.whenText, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                for (n in 1..5) DdStar(10.dp, if (n <= c.rating) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.30f))
+                            }
+                            Text(c.body, style = ddSt(13f, FontWeight.Normal, tokens.textPrimary, 19f), softWrap = true)
+                            if (c.pending) Text(if (ar) "قيد المراجعة" else "Pending review", style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
