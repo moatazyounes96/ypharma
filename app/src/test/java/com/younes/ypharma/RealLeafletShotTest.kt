@@ -101,4 +101,21 @@ class RealLeafletShotTest {
 
     @Test fun worstSectionAr() = shot("leaflet-worst-ar", arabic = true)
     @Test fun worstSectionEn() = shot("leaflet-worst-en", arabic = false)
+
+    /** What bracket tags the live leaflet text actually carries, so only real markup is stripped. */
+    @Test fun bracketTagsInTheLiveCatalogue() {
+        val body = get("packages?select=indications_ar,indications_en,warnings_ar,warnings_en,dosage_ar,dosage_en&category=eq.drugs&limit=300")
+        val rows = json.parseToJsonElement(body).jsonArray
+        val sq = sortedMapOf<String, Int>()
+        val paren = sortedMapOf<String, Int>()
+        val reSq = Regex("\\[[^\\]\\n]{1,8}\\]")
+        val rePa = Regex("\\([A-Z]{2,4}\\)")
+        for (el in rows) for ((_, v) in el.jsonObject) {
+            val t = v.jsonPrimitive.contentOrNull ?: continue
+            reSq.findAll(t).forEach { sq[it.value] = (sq[it.value] ?: 0) + 1 }
+            rePa.findAll(t).forEach { paren[it.value] = (paren[it.value] ?: 0) + 1 }
+        }
+        println("BRACKET-TAGS " + sq.entries.sortedByDescending { it.value }.take(40).joinToString(" | ") { "${it.key}=${it.value}" })
+        println("PAREN-ABBREV " + paren.entries.sortedByDescending { it.value }.take(20).joinToString(" | ") { "${it.key}=${it.value}" })
+    }
 }
