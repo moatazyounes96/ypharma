@@ -696,23 +696,34 @@ internal fun DdMakerCard(
                 val cardLuma = if (tokens.isDark) 0.06f else 0.97f
                 val gap = kotlin.math.abs(markLuma - cardLuma)
                 val markAlpha = (0.085f / gap.coerceAtLeast(0.02f)).coerceIn(0.07f, 0.30f)
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val haloRadius = with(density) { (maxOf(fitW, fitH) / 2).toPx() }
                 Box(Modifier.size(width = boxW, height = boxH).testTag("detail-maker-logo"), contentAlignment = Alignment.Center) {
-                    // Dark theme only: the soft round halo he asked for, sized to the mark's own box so
-                    // it stays behind the mark and never reaches toward the maker name.
+                    // Dark theme only: the soft round halo he asked for, drawn as an ellipse inside the
+                    // mark's own box so it fades to nothing at the box edge instead of showing a cut, and
+                    // it never reaches toward the maker name.
                     if (tokens.isDark) {
                         Box(
-                            Modifier.size(width = fitW, height = fitH).background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.16f),
-                                        Color.White.copy(alpha = 0.06f),
-                                        Color.Transparent,
-                                    ),
-                                    radius = haloRadius,
-                                ),
-                            ),
+                            Modifier.size(width = fitW, height = fitH).drawBehind {
+                                val r = size.minDimension / 2f
+                                scale(
+                                    scaleX = size.width / size.minDimension,
+                                    scaleY = size.height / size.minDimension,
+                                    pivot = center,
+                                ) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.20f),
+                                                Color.White.copy(alpha = 0.08f),
+                                                Color.Transparent,
+                                            ),
+                                            center = center,
+                                            radius = r,
+                                        ),
+                                        radius = r,
+                                        center = center,
+                                    )
+                                }
+                            },
                         )
                     }
                     Image(
