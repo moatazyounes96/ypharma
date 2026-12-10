@@ -81,7 +81,7 @@ The style and the background styles. Proof is a run id plus the frames, and a pi
 ## Ordered outside the review
 
 - ingredient_ids: fix the whole chain and prove a reminder check answers instead of Unavailable.
-- AppSettings.arabicIndicNumerals must actually apply in DoseScreen and Reminders.
+- Display numerals are Western everywhere (Moa, 10 Dec 2026: "خلي كله 1235"), decided in AppSettings.num and AppSettings.time and nowhere else; the Arabic-Indic display flag and its Settings switch are removed. Input is the separate question: an Arabic keyboard can still type ٠١٢٣, so every numeric field must keep parsing Arabic-Indic digits (B-02, M-03) even though nothing displays them.
 - Delete the [SAMPLE] block in docs/home-slides/home-slides.sql.
 - Restore must close and reset Room before writing over reminders.db (H-09).
 
