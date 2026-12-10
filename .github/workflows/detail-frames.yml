@@ -115,3 +115,29 @@ jobs:
             frames.log
             app/build/reports/tests/
             app/build/test-results/
+
+  arabic-count:
+    # Read-only: sizes the Arabic-name gap on the catalogue the app ships on. Counts only.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count catalogue rows with no Arabic trade name
+        env:
+          PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          PRIMARY_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+        run: |
+          count() {
+            if [ -z "$2" ] || [ -z "$3" ]; then echo "$1: endpoint not configured"; return; fi
+            hdr=$(curl -s -o /dev/null -D - -X HEAD "$2/rest/v1/products?select=id&$4" \
+              -H "apikey: $3" -H "Authorization: Bearer $3" \
+              -H "Prefer: count=exact" -H "Range: 0-0" || true)
+            n=$(printf '%s' "$hdr" | tr -d '\r' | awk -F'/' '/^content-range:/ {print $2}' | head -1)
+            echo "$1: ${n:-unknown}"
+          }
+          count "primary   all rows"        "$PRIMARY_URL"   "$PRIMARY_KEY"   "id=not.is.null"
+          count "primary   arabic is null"  "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=is.null"
+          count "primary   arabic is empty" "$PRIMARY_URL"   "$PRIMARY_KEY"   "trade_name_ar=eq."
+          count "secondary all rows"        "$SECONDARY_URL" "$SECONDARY_KEY" "id=not.is.null"
+          count "secondary arabic is null"  "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=is.null"
+          count "secondary arabic is empty" "$SECONDARY_URL" "$SECONDARY_KEY" "trade_name_ar=eq."
