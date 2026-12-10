@@ -80,8 +80,8 @@ private fun toolCards(arabic: Boolean, unread: Int): List<ToolCard> = listOf(
         "notifications", YpIcons.Bell,
         "الإشعارات", "Notifications",
         "تحديثات وإشعارات", "Alerts and updates",
-        if (unread > 0) (if (arabic) "$unread جديدة" else "$unread new") else null,
-        if (unread > 0) (if (arabic) "$unread جديدة" else "$unread new") else null,
+        if (unread > 0) (if (arabic) ArNum.digits("$unread", arabic) + " جديدة" else "$unread new") else null,
+        if (unread > 0) (if (arabic) ArNum.digits("$unread", arabic) + " جديدة" else "$unread new") else null,
         Color(0xFFD97706), tall = false,
     ),
 )

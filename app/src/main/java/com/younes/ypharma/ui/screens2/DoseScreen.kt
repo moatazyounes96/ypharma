@@ -459,7 +459,7 @@ fun DoseScreen(
                             Text(
                                 listOfNotNull(
                                     doseForm?.takeIf { it.isNotBlank() },
-                                    concMgPerMl?.let { fmt(it) + (if (arabic) " مجم/مل" else " mg/mL") },
+                                    concMgPerMl?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/مل" else " mg/mL") },
                                 ).joinToString(" · "),
                                 style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
                                 maxLines = 1,
@@ -511,7 +511,7 @@ fun DoseScreen(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 DdLatin(
-                                    (weight?.let { fmt(it) } ?: "—") + " kg",
+                                    ArNum.digits(weight?.let { fmt(it) } ?: "—", arabic) + " " + ArNum.unit("kg", arabic),
                                     tokens,
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
@@ -537,7 +537,7 @@ fun DoseScreen(
                                 ),
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("5 kg", "25 kg", "45 kg").forEach { t ->
+                                listOf("5", "25", "45").map { ArNum.digits(it, arabic) + " " + ArNum.unit("kg", arabic) }.forEach { t ->
                                     DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                 }
                             }
@@ -562,8 +562,8 @@ fun DoseScreen(
                             Spacer(Modifier.weight(1f))
                             DdLatin(
                                 ageMonths?.let { m ->
-                                    if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
-                                    else fmt(m) + (if (arabic) " شهر" else " mo")
+                                    if (m >= 24) ArNum.digits(fmt(m / 12.0), arabic) + (if (arabic) " سنة" else " yr")
+                                    else ArNum.digits(fmt(m), arabic) + (if (arabic) " شهر" else " mo")
                                 } ?: "—",
                                 tokens,
                                 size = 18f,
@@ -1044,15 +1044,15 @@ internal fun leafletSourceLabel(publisher: String?, arabic: Boolean): String {
     return if (arabic) "نشرة " + brand + " المعتمدة" else brand + " leaflet"
 }
 
-private fun rangeText(lo: Double, hi: Double, unit: String): String {
+private fun rangeText(lo: Double, hi: Double, unit: String, arabic: Boolean): String {
     val a = fmt(lo); val b = fmt(hi)
-    return if (a == b) a + " " + unit else a + " - " + b + " " + unit
+    return ArNum.digits(if (a == b) a + " " + unit else a + " - " + b + " " + unit, arabic)
 }
 
 /** An age band as the label writes it: months under two years, years above. */
 private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
-    fun side(m: Double): String = if (m >= 24) fmt(m / 12.0) + (if (arabic) " سنة" else " yr")
-    else fmt(m) + (if (arabic) " شهر" else " mo")
+    fun side(m: Double): String = if (m >= 24) ArNum.digits(fmt(m / 12.0), arabic) + (if (arabic) " سنة" else " yr")
+    else ArNum.digits(fmt(m), arabic) + (if (arabic) " شهر" else " mo")
     return if (hi == null) (if (arabic) "من " else "from ") + side(lo)
     else if (side(lo) == side(hi)) side(lo)
     else side(lo) + " – " + side(hi)
@@ -1108,7 +1108,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             }
             if (perDose != null) {
                 val single = Math.abs(perDose.first - perDose.second) < 0.001
-                val mgText = (if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit
+                val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
                 val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 Text(
@@ -1124,7 +1124,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
-                                if (volume != null) rangeText(volume.first, volume.second, "mL") else mgText,
+                                if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
                                 style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
                             )
                         }
@@ -1156,7 +1156,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         (if (arabic) "الحد الأقصى: " else "Maximum: ") +
-                            (rule.maxSingleMg?.let { fmt(it) + (if (arabic) " مجم/جرعة" else " mg/dose") }
+                            (rule.maxSingleMg?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/جرعة" else " mg/dose") }
                                 ?: (if (arabic) "غير مذكور" else "not stated")),
                         style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),

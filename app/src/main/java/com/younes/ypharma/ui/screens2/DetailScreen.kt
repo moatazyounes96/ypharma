@@ -588,9 +588,9 @@ fun DetailScreen(
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-                        // Latin digits on purpose: the mockup prints strengths as "1000 mg", and an
-                        // Arabic-Indic 1000 (a stroke plus three dot-shaped zeros) reads as an ellipsis.
-                        val ddRows = ingredientRows(p, ar, arabicDigits = false)
+                        // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
+                        // take the same Arabic-Indic digits the rest of the card uses.
+                        val ddRows = ingredientRows(p, ar)
                         val ddConc = strengthParts(p)
                         DdHeroCard(
                             model = DdHeroModel(
@@ -1201,7 +1201,7 @@ private fun LeafletAccordion(
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (sec.key == "composition") {
                         // Composition reads as the mockup does: one bullet per ingredient, name then strength.
-                        val rows = ingredientRows(p, ar, arabicDigits = false)
+                        val rows = ingredientRows(p, ar)
                             // The strength and its full stop are one left-to-right isolate. Without it the
                             // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
                             // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
@@ -1688,7 +1688,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         if (price != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(specPanel).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (ar) "السعر المسعّر" else "Set price", style = st(14f, FontWeight.SemiBold, DC.Ink))
-            Text(price + (if (ar) " ج.م" else " EGP"), style = st(22f, FontWeight.ExtraBold, specPrice))
+            Text(ArNum.digits(price, ar) + (if (ar) " ج.م" else " EGP"), style = st(22f, FontWeight.ExtraBold, specPrice))
         }
         val availLine = when {
             avail == "Unknown" || avail == "غير معروف" -> null
@@ -1955,7 +1955,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
         // over the card's top edge (Moa, 2026-12-05: it used to print as green text inside the card).
         if (setPrice != null) {
             Box(Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = (-17).dp)) {
-                PriceBadge(setPrice, if (ar) "ج.م" else "EGP")
+                PriceBadge(ArNum.digits(setPrice, ar), if (ar) "ج.م" else "EGP")
             }
         }
     }

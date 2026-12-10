@@ -281,7 +281,7 @@ fun AlternativesScreen(
                                         if (pct > 0) {
                                             Spacer(Modifier.width(6.dp))
                                             DdPill(
-                                                text = "-" + pct + "%",
+                                                text = ArNum.digits("-" + pct + "%", arabic),
                                                 background = tokens.emeraldSurface,
                                                 foreground = tokens.emerald,
                                                 border = tokens.emeraldBorder,
@@ -298,8 +298,8 @@ fun AlternativesScreen(
     }
 }
 
-/** A price as the app writes it: the number in Latin digits with the currency beside it. */
+/** A price as the app writes it: the number in the screen's own digits with the currency beside it. */
 internal fun priceLabel(value: Double, arabic: Boolean): String {
-    val number = String.format(Locale.US, "%.2f", value)
+    val number = ArNum.digits(String.format(Locale.US, "%.2f", value), arabic)
     return number + (if (arabic) " ج.م" else " EGP")
 }

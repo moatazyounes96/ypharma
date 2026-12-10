@@ -1,0 +1,41 @@
+package com.younes.ypharma.ui.screens2
+
+/**
+ * Moa, 2026-12-11: the Arabic screen mixed Latin digits ("18 kg", "4.9 mL", "4 محفوظة", "108.00 ج.م")
+ * with Arabic-Indic digits ("٤٥٧ مجم/٥ مل") in the same view. Every number and unit the Arabic UI draws
+ * now goes through here: Arabic-Indic digits, the Arabic percent sign, and the unit as an Arabic word.
+ * English is untouched. The decimal point stays a point, which is what the catalogue's own Arabic
+ * strength text already prints, so a number never changes shape between two lines of the same card.
+ */
+internal object ArNum {
+    private const val AR = "٠١٢٣٤٥٦٧٨٩"
+
+    /** ASCII digits and the percent sign -> Arabic-Indic, only when [arabic]. */
+    fun digits(text: String, arabic: Boolean): String {
+        if (!arabic) return text
+        val sb = StringBuilder(text.length)
+        for (c in text) sb.append(
+            when {
+                c in '0'..'9' -> AR[c - '0']
+                c == '%' -> '٪'
+                else -> c
+            }
+        )
+        return sb.toString()
+    }
+
+    /** A measurement unit as the Arabic screen words it. English keeps the label's own form. */
+    fun unit(unit: String, arabic: Boolean): String {
+        if (!arabic) return unit
+        return when (unit.trim().lowercase()) {
+            "kg" -> "كجم"
+            "mg" -> "مجم"
+            "ml" -> "مل"
+            "g" -> "جم"
+            "mcg", "µg" -> "ميكروجرام"
+            "l" -> "لتر"
+            "iu" -> "وحدة دولية"
+            else -> unit
+        }
+    }
+}
