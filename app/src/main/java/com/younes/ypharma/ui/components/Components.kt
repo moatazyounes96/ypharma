@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -278,15 +279,47 @@ fun YpDetailTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit,
     }
 }
 
-/** White card: 1px border, r14, padding 12/14 (spec 3). No shadows anywhere. */
+/**
+ * The app's card, in two materials from one definition. The standard style draws a 1px border and no
+ * shadow; the glass style draws a translucent sheet, a shadow in light only, and a 1dp specular line
+ * along its top edge.
+ *
+ * The caller's modifier goes on the Column, so a card asked for a height still fills it. The specular
+ * line is drawn inside the clip instead of being a rounded 1dp Box, which collapsed to a 1dp radius at
+ * the corners and ran the line out past them.
+ */
 @Composable
 fun YpCard(modifier: Modifier = Modifier, borderColor: Color = YpColor.Border, content: @Composable ColumnScope.() -> Unit) {
+    val glass = com.younes.ypharma.ui.theme.LocalAppTheme.current.isGlass
+    val dark = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
+    val shape = RoundedCornerShape(YpRadius.Card)
+    val specular = if (dark) Color(0x33FFFFFF) else Color(0xE6FFFFFF)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(YpRadius.Card))
+            // Depth in the glass style comes from a shadow only where a shadow can be seen: on a near-black
+            // page a black shadow is draw cost with no effect. Kept at 10dp because ambientColor and
+            // spotColor are ignored below API 28, where the same value draws as a plain grey shadow.
+            .then(
+                if (glass && !dark) Modifier.shadow(
+                    10.dp, shape,
+                    ambientColor = Color(0x1F132A4E),
+                    spotColor = Color(0x1F132A4E),
+                ) else Modifier
+            )
+            .clip(shape)
             .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-            .border(YpStroke.CardBorder, borderColor, RoundedCornerShape(YpRadius.Card))
+            .then(
+                if (glass) Modifier.drawBehind {
+                    drawRect(specular, size = Size(size.width, 1.dp.toPx()))
+                } else Modifier.border(YpStroke.CardBorder, borderColor, shape)
+            )
+            // A card that asks for a semantic border - a warning, a red interaction - keeps it in the glass
+            // style too: dropping it would silently remove the only signal that card carries.
+            .then(
+                if (glass && borderColor != YpColor.Border) Modifier.border(YpStroke.CardBorder, borderColor, shape)
+                else Modifier
+            )
             .padding(vertical = YpSpace.S12, horizontal = YpSpace.S14),
         content = content
     )

@@ -3,6 +3,8 @@ package com.younes.ypharma.ui.screens2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -10,9 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +31,9 @@ import com.younes.ypharma.ui.components.YpBottomNav
 import com.younes.ypharma.ui.theme.*
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
 
 enum class AppStyle(val labelEn: String, val labelAr: String) {
@@ -79,23 +87,30 @@ fun SettingsScreen(
         if (n > 0L) catalogCount = n
     }
 
-    // Theme & Appearance states
-    var appStyle by remember { mutableStateOf(if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD) }
-    var themeMode by remember { mutableStateOf(when (com.younes.ypharma.ui.theme.AppThemeState.mode) { com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK; com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO; else -> ThemeMode.LIGHT }) }
-    var bgStyle by remember { mutableStateOf(BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle]) }
-    var buttonShape by remember { mutableStateOf(ButtonShape.values()[com.younes.ypharma.ui.theme.AppThemeState.buttonShape]) }
-    var selectedAccentColor by remember { mutableStateOf(com.younes.ypharma.ui.theme.AppThemeState.accentIndex) } // 0: Mint, 1: Cyan, 2: Blue, 3: Purple, 4: Pink, 5: Gold
-    val accentColors = listOf(
-        Color(0xFF0E9F66), // Mint
-        Color(0xFF0EA5E9), // Cyan
-        Color(0xFF3B82F6), // Blue
-        Color(0xFF8B5CF6), // Purple
-        Color(0xFFEC4899), // Pink
-        Color(0xFFF59E0B)  // Gold
-    )
-
-    // Language & Numerals
-    var arabicNumerals by remember { mutableStateOf(AppSettings.arabicIndicNumerals) }
+    // Appearance state is read from AppThemeState and written back to it, and nowhere else. It used to be
+    // mirrored in local state, which meant a row could show one style while the screen drew another.
+    val appStyle = if (com.younes.ypharma.ui.theme.AppThemeState.style == com.younes.ypharma.ui.theme.ThemeStyle.GLASS) AppStyle.GLASS else AppStyle.STANDARD
+    val themeMode = when (com.younes.ypharma.ui.theme.AppThemeState.mode) {
+        com.younes.ypharma.ui.theme.ThemeMode.DARK -> ThemeMode.DARK
+        com.younes.ypharma.ui.theme.ThemeMode.AUTO -> ThemeMode.AUTO
+        else -> ThemeMode.LIGHT
+    }
+    val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
+    val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
+    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
+    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
+    val setStyle: (AppStyle) -> Unit = { style ->
+        com.younes.ypharma.ui.theme.AppThemeState.style =
+            if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
+            else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
+    }
+    val setMode: (ThemeMode) -> Unit = { mode ->
+        com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
+            ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
+            ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
+            else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
+        }
+    }
 
     // Verification & notifications
     var showUnverified by remember { mutableStateOf(false) }
@@ -257,166 +272,174 @@ fun SettingsScreen(
                 }
 
                 // 3. APPEARANCE & 4 THEMES SECTION
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
-                            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
-                            color = YpColor.TextMuted
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
+                // Two renderings of the same four settings. The basic style keeps the segmented rows it
+                // shipped with, untouched. The glass style shows one panel of rows: each row states the
+                // value that is set and opens its own options, because a row that shows a value with no
+                // visible way to change it is a label, not a control. The accent is the exception and is
+                // always open - it is a colour, and a colour is picked by looking at it.
+                if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isGlass) {
+                    GlassAppearanceSection(
+                        arabic = arabic,
+                        appStyle = appStyle,
+                        onStyle = setStyle,
+                        themeMode = themeMode,
+                        onMode = setMode,
+                        bgStyle = bgStyle,
+                        onBg = { bg -> com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) },
+                        accentIndex = selectedAccentColor,
+                        onAccent = { index -> com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                        accentColors = accentColors
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
+                                style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+                                color = YpColor.TextMuted
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                        // STYLE TOGGLE: Standard vs Glass
-                        Text(
-                            text = if (arabic) "النمط البصري (Style)" else "Style",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val darkNow = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
-                            AppStyle.values().forEach { style ->
-                                val active = appStyle == style
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .ypChoice(active)
-                                        .clickable {
-                                            appStyle = style
-                                            com.younes.ypharma.ui.theme.AppThemeState.style =
-                                                if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
-                                                else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) style.labelAr else style.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 17.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // MODE: Auto / Light / Dark
-                        Text(
-                            text = if (arabic) "الوضع (Mode)" else "Theme Mode",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemeMode.values().forEach { mode ->
-                                val active = themeMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .ypChoice(active)
-                                        .clickable {
-                                            themeMode = mode
-                                            com.younes.ypharma.ui.theme.AppThemeState.mode = when (mode) {
-                                                ThemeMode.DARK -> com.younes.ypharma.ui.theme.ThemeMode.DARK
-                                                ThemeMode.AUTO -> com.younes.ypharma.ui.theme.ThemeMode.AUTO
-                                                else -> com.younes.ypharma.ui.theme.ThemeMode.LIGHT
-                                            }
-                                        }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) mode.labelAr else mode.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // BACKGROUND STYLE: Diffusion / Orbits / Plain
-                        Text(
-                            text = if (arabic) "نمط الخلفية (Background Style)" else "Background Style",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).forEach { bg ->
-                                val active = bgStyle == bg
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .ypChoice(active)
-                                        .clickable { bgStyle = bg; com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
-                                        .padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (arabic) bg.labelAr else bg.labelEn,
-                                        color = if (active) Color.White else YpColor.Navy,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // ACCENT COLOR PICKER
-                        Text(
-                            text = if (arabic) "اللون المميز (Accent Color)" else "Accent Color",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
-                            color = YpColor.Navy
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            accentColors.forEachIndexed { index, color ->
-                                val isSelected = selectedAccentColor == index
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(color)
-                                        .border(
-                                            if (isSelected) 3.dp else 0.dp,
-                                            if (isSelected) YpColor.Navy else Color.Transparent,
-                                            CircleShape
+                            // STYLE TOGGLE: Standard vs Glass
+                            Text(
+                                text = if (arabic) "النمط البصري" else "Style",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val darkNow = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
+                                AppStyle.values().forEach { style ->
+                                    val active = appStyle == style
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { setStyle(style) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (arabic) style.labelAr else style.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 17.sp
                                         )
-                                        .clickable { selectedAccentColor = index; com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isSelected) {
-                                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 18.dp, Color.White)
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // MODE: Auto / Light / Dark
+                            Text(
+                                text = if (arabic) "الوضع" else "Theme Mode",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ThemeMode.values().forEach { mode ->
+                                    val active = themeMode == mode
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { setMode(mode) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (arabic) mode.labelAr else mode.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // BACKGROUND STYLE: Diffusion / Orbits / Plain
+                            Text(
+                                text = if (arabic) "نمط الخلفية" else "Background Style",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN).forEach { bg ->
+                                    val active = bgStyle == bg
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .ypChoice(active)
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setBg(bg.ordinal) }
+                                            .padding(vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = if (arabic) bg.labelAr else bg.labelEn,
+                                            color = if (active) Color.White else YpColor.Navy,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // ACCENT COLOR PICKER
+                            Text(
+                                text = if (arabic) "اللون المميز" else "Accent Color",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = YpColor.Navy
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                accentColors.forEachIndexed { index, color ->
+                                    val isSelected = selectedAccentColor == index
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(color)
+                                            .border(
+                                                if (isSelected) 3.dp else 0.dp,
+                                                if (isSelected) YpColor.Navy else Color.Transparent,
+                                                CircleShape
+                                            )
+                                            .clickable { com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Check, 18.dp, Color.White)
+                                        }
                                     }
                                 }
                             }
@@ -574,7 +597,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 5. LANGUAGE & NUMERALS
+                // 5. LANGUAGE
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -583,7 +606,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = if (arabic) "اللغة والأرقام" else "LANGUAGE & LOCALIZATION",
+                            text = if (arabic) "اللغة" else "LANGUAGE & LOCALIZATION",
                             style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
                             color = YpColor.TextMuted
                         )
@@ -615,36 +638,6 @@ fun SettingsScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Switch: Arabic-Indic numerals (١٢٣)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = if (arabic) "الأرقام العربية المشرقية (١٢٣)" else "Arabic-Indic numerals (١٢٣)",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = YpColor.Navy
-                                )
-                                Text(
-                                    text = if (arabic) "عرض الأسعار والتواريخ بصيغة ١٢٣" else "Render prices and quantities with ١٢٣",
-                                    fontSize = 11.sp,
-                                    color = YpColor.TextMuted
-                                )
-                            }
-                            Switch(
-                                checked = arabicNumerals,
-                                onCheckedChange = {
-                                    arabicNumerals = it
-                                    AppSettings.updateArabicIndic(it)
-                                },
-                                colors = ypSwitchColors()
-                            )
-                        }
                     }
                 }
 
@@ -878,6 +871,265 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// The glass Appearance panel
+// ---------------------------------------------------------------------------------------------
+
+/** Which row is open. An enum, not three magic strings, so a typo is a compile error. */
+private enum class GlassOpenRow { Style, Mode, Background }
+
+/** The background styles in the order the panel lists them. */
+private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
+
+/** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
+private val glassAccentNamesAr = listOf("نعناعي", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
+private val glassAccentNamesEn = listOf("Mint", "Cyan", "Blue", "Purple", "Pink", "Gold")
+
+/**
+ * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside a
+ * card. The sheet itself comes from YpCard, so the material is defined once.
+ */
+@Composable
+internal fun GlassAppearanceSection(
+    arabic: Boolean,
+    appStyle: AppStyle,
+    onStyle: (AppStyle) -> Unit,
+    themeMode: ThemeMode,
+    onMode: (ThemeMode) -> Unit,
+    bgStyle: BgStyle,
+    onBg: (BgStyle) -> Unit,
+    accentIndex: Int,
+    onAccent: (Int) -> Unit,
+    accentColors: List<Color>
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val rule = theme.textMain.copy(alpha = 0.10f)
+    // One row open at a time, and it survives rotation and a language change.
+    var openRow by rememberSaveable { mutableStateOf<GlassOpenRow?>(null) }
+
+    com.younes.ypharma.ui.components.YpCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = if (arabic) "المظهر والتخصيص البصري" else "APPEARANCE & THEMES",
+            style = if (arabic) YpType.SectionLabel.ar() else YpType.SectionLabel,
+            color = theme.textMuted
+        )
+        Spacer(Modifier.height(2.dp))
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "النمط البصري" else "Style",
+            value = if (arabic) appStyle.labelAr else appStyle.labelEn,
+            open = openRow == GlassOpenRow.Style,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Style) null else GlassOpenRow.Style },
+            rule = rule
+        ) {
+            GlassOptions(
+                labels = AppStyle.values().map { if (arabic) it.labelAr else it.labelEn },
+                selected = AppStyle.values().indexOf(appStyle),
+                columns = 2,
+                onPick = { onStyle(AppStyle.values()[it]) }
+            )
+        }
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "الوضع" else "Theme mode",
+            value = if (arabic) themeMode.labelAr else themeMode.labelEn,
+            open = openRow == GlassOpenRow.Mode,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Mode) null else GlassOpenRow.Mode },
+            rule = rule
+        ) {
+            GlassOptions(
+                labels = ThemeMode.values().map { if (arabic) it.labelAr else it.labelEn },
+                selected = ThemeMode.values().indexOf(themeMode),
+                columns = 3,
+                onPick = { onMode(ThemeMode.values()[it]) }
+            )
+        }
+
+        GlassValueRow(
+            arabic = arabic,
+            label = if (arabic) "نمط الخلفية" else "Background style",
+            value = if (arabic) bgStyle.labelAr else bgStyle.labelEn,
+            open = openRow == GlassOpenRow.Background,
+            onToggle = { openRow = if (openRow == GlassOpenRow.Background) null else GlassOpenRow.Background },
+            rule = rule
+        ) {
+            // Two columns, not the four-up row this replaced: four Arabic labels in equal quarters is
+            // where the clipping on a 320dp phone came from.
+            GlassOptions(
+                labels = glassBgOrder.map { if (arabic) it.labelAr else it.labelEn },
+                selected = glassBgOrder.indexOf(bgStyle),
+                columns = 2,
+                onPick = { onBg(glassBgOrder[it]) }
+            )
+        }
+
+        // The accent is always open: it is a colour, and a colour is picked by looking at it. Two rows of
+        // three, so each dot keeps a 44dp target on a 320dp phone and the selected one has room for its
+        // ring without the row changing height.
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text(
+                text = if (arabic) "اللون المميز" else "Accent color",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = theme.textMain
+            )
+            Spacer(Modifier.height(6.dp))
+            accentColors.chunked(3).forEachIndexed { rowIndex, row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    row.forEachIndexed { colIndex, color ->
+                        val index = rowIndex * 3 + colIndex
+                        val selected = index == accentIndex
+                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                        else glassAccentNamesEn.getOrElse(index) { "" }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .semantics { contentDescription = name }
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onAccent(index) }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // The ring sits inside the dot's own 38dp with a 3dp gap (2dp ring + 5dp
+                            // padding), so selecting a colour neither shrinks the dot nor moves the row.
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
+                                    .padding(if (selected) 5.dp else 0.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.size(44.dp)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One row of the glass panel: what it is on one side, what it is set to on the other, and a chevron that
+ * turns over when the row is open. The rule under the row is the panel's only separator. The row
+ * announces whether it is open, because a chevron says nothing to a screen reader.
+ */
+@Composable
+private fun GlassValueRow(
+    arabic: Boolean,
+    label: String,
+    value: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    rule: Color,
+    options: @Composable () -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    role = Role.Button
+                    stateDescription = when {
+                        open && arabic -> "مفتوح"
+                        open -> "Expanded"
+                        arabic -> "مغلق"
+                        else -> "Collapsed"
+                    }
+                }
+                .clickable(onClick = onToggle)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = theme.textMain)
+            Spacer(Modifier.weight(1f))
+            Text(value, fontSize = 13.sp, color = theme.textMuted)
+            Spacer(Modifier.width(6.dp))
+            com.younes.ypharma.ui.components.YpGlyph(
+                com.younes.ypharma.ui.components.YpIcons.ChevronDown,
+                16.dp,
+                theme.textMuted,
+                Modifier.rotate(if (open) 180f else 0f)
+            )
+        }
+        if (open) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) { options() }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+    }
+}
+
+/**
+ * The options a row opens, in fixed equal columns. A short last row keeps its empty cells instead of
+ * stretching one chip, so a four-option list does not read as a two-option list with a wide one.
+ *
+ * Selected state is a mint wash, a mint outline and bold ink - three signals, so it never depends on
+ * white text on mint, which measures 1.89:1 in the dark palette. Rows share the tallest chip's height
+ * so a label that wraps at a large font does not leave the row ragged.
+ */
+@Composable
+private fun GlassOptions(
+    labels: List<String>,
+    selected: Int,
+    columns: Int,
+    onPick: (Int) -> Unit
+) {
+    val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.chunked(columns).forEachIndexed { rowIndex, row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEachIndexed { colIndex, label ->
+                    val index = rowIndex * columns + colIndex
+                    val active = index == selected
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 44.dp)
+                            .clip(shape)
+                            .background(if (active) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
+                            .border(
+                                1.dp,
+                                if (active) theme.accent else theme.textMain.copy(alpha = 0.18f),
+                                shape
+                            )
+                            .selectable(
+                                selected = active,
+                                role = Role.RadioButton,
+                                onClick = { onPick(index) }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = if (active) theme.textMain else theme.textMuted,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

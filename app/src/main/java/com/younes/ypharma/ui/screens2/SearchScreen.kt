@@ -553,23 +553,15 @@ fun SearchScreen(
                                 itemsIndexed(hits, key = { i, h -> h.productId ?: "row-$i" }) { idx, item ->
                                     // Parse fields cleanly for the reference card layout
                                     val hasArLetters = { l: String -> l.any { it in '\u0600'..'\u06FF' } }
-                                    // Substance names come from packages.active_ingredient_* (enriched); the older
-                                    // s_en/s_ar strength text is only a fallback.
-                                    // No fallback to the strength text or the trade name here: the card's
-                                    // pill line is substances only, and an empty list hides the line.
+                                    // Substance names come from packages.active_ingredient_* (enriched).
+                                    // Nothing else may stand in for them: a leaflet fragment and the
+                                    // trade name both used to reach this pill, so the card could label a
+                                    // product with a sentence from its leaflet or with its own name
+                                    // (review H-06). With no substance, the line is hidden instead.
                                     val activeIng = if (isArabicView) {
-                                        item.ingredientAr?.takeIf { it.isNotBlank() }
-                                            ?: item.sAr?.lineSequence()
-                                                ?.firstOrNull { it.contains("يحتوي") || it.contains("مجم") }
-                                                ?.let { cleanLeafletLine(it) }
-                                                ?.replace(Regex("^يحتوي\\s+(كل\\s+\\S+\\s+)?(على\\s+)?"), "")
-                                                ?.trim()
-                                                ?.takeIf { l -> hasArLetters(l) && l.length <= 90 }
+                                        item.ingredientAr?.takeIf { it.isNotBlank() && hasArLetters(it) }
                                     } else {
                                         item.ingredientEn?.takeIf { it.isNotBlank() }
-                                            ?: item.sEn?.lineSequence()?.firstOrNull { it.contains("mg", ignoreCase = true) || it.contains("contains", ignoreCase = true) }
-                                                ?.replace("each", "", ignoreCase = true)?.let { cleanLeafletLine(it) }
-                                                ?: item.tradeNameEn
                                     }
                                     // Total strength only (Moa, msg 44615936); the full breakdown stays on
                                     // the detail page. totalStrength lives in DetailScreen.kt (same package).

@@ -381,12 +381,8 @@ fun YpCategoryGridCard(
                         .background(theme.bgPage)
                         .padding(horizontal = YpSpace.S8, vertical = 2.dp)
                 ) {
-                    val grouped = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(category.count)
-                    val countStr = if (arabic && com.younes.ypharma.AppSettings.arabicIndicNumerals) {
-                        com.younes.ypharma.I18n.formatNumerals(grouped, true).replace(',', '\u066C')
-                    } else {
-                        grouped
-                    }
+                    // A count is a numeral: one function decides how every numeral in the app looks.
+                    val countStr = com.younes.ypharma.AppSettings.num(category.count.toDouble(), 0)
                     Text(
                         text = countStr,
                         style = YpType.Caption.copy(fontWeight = FontWeight.Bold, color = theme.textMain),

@@ -4,3 +4,6 @@ local.properties
 build/
 .gradle/
 ci/__pycache__/
+
+# Kotlin compiler session files
+.kotlin/

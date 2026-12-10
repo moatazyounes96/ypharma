@@ -53,7 +53,11 @@ object YpColor {
     val Bg: Color get() = (if (AppThemeState.isDark) Color(0xFF000000) else Color(0xFFF3F5FA)).copy(alpha = 0.82f)  // Canvas: App background
     val Surface: Color get() = if (AppThemeState.isDark) Color(0xFF0A0A0A) else Color(0xFFFFFFFF)
     val SurfaceSubtle: Color get() = if (AppThemeState.isDark) Color(0xFF141414) else Color(0xFFF8F9FD)
-    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF262626) else Color(0xFFDCE0EC)        // Border
+    // Dark: #4A4A4A is 2.16:1 on the card (#111111) and 2.37:1 on the page (#000000). The old #262626
+    // was 1.25:1 and drew no edge at all; the WCAG component-boundary number for this card is #666666
+    // (3.34:1), which was deliberately not taken because at that weight the border reads as a drawn
+    // outline and the card starts to look boxed.
+    val Border: Color get() = if (AppThemeState.isDark) Color(0xFF4A4A4A) else Color(0xFFDCE0EC)        // Border
     val BorderOutline: Color get() = if (AppThemeState.isDark) Color(0xFF333333) else Color(0xFFC5CBDD) // Outline
     val Divider: Color get() = if (AppThemeState.isDark) Color(0xFF1F1F1F) else Color(0xFFE4E7F0)
 
@@ -71,7 +75,9 @@ object YpColor {
         AppThemeState.style == ThemeStyle.GLASS -> Color(0xFF4A5A72)
         else -> Color(0xFF5A647E)
     }
-    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF8C8C8C) else Color(0xFFB4BBD0)  // Disabled
+    // Dark: 3.54:1 on the card, against 5.62:1 for the old #8C8C8C, which sat close enough to the muted
+    // token (#A3A3A3, 7.49:1) that a disabled control still read as a live one.
+    val TextDisabled: Color get() = if (AppThemeState.isDark) Color(0xFF6B6B6B) else Color(0xFFB4BBD0)  // Disabled
     val TextOnNavyMuted = Color(0xFF9FB0C8)
 
     // Notice & Alerts

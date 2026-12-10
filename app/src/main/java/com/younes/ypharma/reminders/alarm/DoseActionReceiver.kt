@@ -55,7 +55,14 @@ class DoseActionReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE -> {
                         repository.markDoseSnoozed(eventId)
                         persisted = true
-                        AlarmScheduler.scheduleSnoozeAlarm(context, eventId, snoozeMinutes = 10)
+                        // The snooze length is the user's setting, written by ReminderSettingsScreen
+                        // ("default_snooze_min"). It used to be hardcoded to 10 here, so the screen's
+                        // choice was saved and then ignored by the button the user actually pressed
+                        // (review H-02). Same prefs file, same key, same default of 10.
+                        val snoozeMinutes = context
+                            .getSharedPreferences("yp_reminder_prefs", android.content.Context.MODE_PRIVATE)
+                            .getInt("default_snooze_min", 10)
+                        AlarmScheduler.scheduleSnoozeAlarm(context, eventId, snoozeMinutes = snoozeMinutes)
                     }
                     ACTION_SKIP -> {
                         repository.markDoseSkipped(eventId)

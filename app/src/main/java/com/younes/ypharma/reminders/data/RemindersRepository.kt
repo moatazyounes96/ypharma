@@ -3,6 +3,7 @@ package com.younes.ypharma.reminders.data
 import android.content.Context
 import com.younes.ypharma.InteractionRow
 import com.younes.ypharma.reminders.alarm.AlarmScheduler
+import com.younes.ypharma.reminders.notification.NotificationHelper
 import com.younes.ypharma.reminders.widget.NextDoseWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -153,6 +154,29 @@ class RemindersRepository(
         appContext?.let { NextDoseWidgetProvider.refresh(it) }
     }
 
+    /**
+     * A dose that is no longer pending must not still be able to ring. The notification path
+     * cancelled its alarms and the in-app path did not, so a dose marked taken or skipped inside the
+     * app still fired a reminder later, and the widget kept offering it (review H-03).
+     */
+    private fun cancelAlarms(eventId: Long) {
+        val ctx = appContext ?: return
+        AlarmScheduler.cancelDoseAlarm(ctx, eventId)
+        AlarmScheduler.cancelSnoozeAlarm(ctx, eventId)
+    }
+
+    /**
+     * The refill warning was only ever raised from the notification action. A user who logged doses
+     * from the app never saw it, which is the same defect from the other side (review H-03).
+     */
+    private suspend fun warnIfLowStock(planId: Long, customName: String) {
+        val ctx = appContext ?: return
+        val stock = stockDao.getStockForPlan(planId) ?: return
+        if (stock.remainingUnits <= stock.refillThreshold) {
+            NotificationHelper.showRefillWarning(ctx, customName, stock.remainingUnits, stock.unitName)
+        }
+    }
+
     suspend fun markDoseTaken(eventId: Long) = withContext(Dispatchers.IO) {
         val eventWithPlan = eventDao.getEventWithPlanById(eventId) ?: return@withContext
         eventDao.updateStatus(eventId, DoseStatus.TAKEN, System.currentTimeMillis())
@@ -160,14 +184,23 @@ class RemindersRepository(
         // Decrement stock if stock tracking is enabled for this plan
         val plan = eventWithPlan.plan
         stockDao.decrementStock(plan.id, plan.doseAmount)
+
+        cancelAlarms(eventId)
+        refreshWidget()
+        warnIfLowStock(plan.id, plan.customName)
     }
 
     suspend fun markDoseSkipped(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.updateStatus(eventId, DoseStatus.SKIPPED, System.currentTimeMillis())
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     suspend fun markDoseSnoozed(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.snoozeEvent(eventId)
+        // The caller schedules the snooze alarm; the pending dose alarm must not survive beside it.
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     /**
@@ -201,6 +234,8 @@ class RemindersRepository(
 
     suspend fun markDoseMissed(eventId: Long) = withContext(Dispatchers.IO) {
         eventDao.updateStatus(eventId, DoseStatus.MISSED, null)
+        cancelAlarms(eventId)
+        refreshWidget()
     }
 
     /**
