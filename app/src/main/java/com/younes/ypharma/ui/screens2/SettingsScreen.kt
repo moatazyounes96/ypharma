@@ -495,10 +495,8 @@ private fun SettingsProfileCard(
                     Text(
                         text = AuthStore.signedInId ?: (if (arabic) "غير مسجّل" else "Not signed in"),
                         style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                        textAlign = TextAlign.Start,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -632,8 +630,9 @@ private fun SettingsAppearanceCard(
         Spacer(Modifier.height(6.dp))
         // The panel's own order, which is the spec's: soft, lines, dots, then simple.
         ChipSegments(
-            labels = if (arabic) listOf("ألوان ناعمة", "خيوط", "نقاط", "بسيط")
-            else listOf("Soft Colors", "Flow Lines", "Dots", "Minimal"),
+            // The mockup's four tiles, in its order, carrying the enum's own label so a tile can never
+            // be named for a pattern it does not draw.
+            labels = glassBgOrder.map { if (arabic) it.labelAr else it.labelEn },
             selected = glassBgOrder.indexOf(bgStyle),
             tokens = tokens,
             accent = accent,
@@ -771,7 +770,7 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
                         .fillMaxWidth(pct / 100f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(accent)
+                        .background(accentBaseFill(accent))
                 )
             }
         }
@@ -1192,8 +1191,9 @@ private fun RecessedSegments(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1251,7 +1251,7 @@ private fun ChipSegments(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .heightIn(min = 31.dp)
+                    .heightIn(min = 46.dp)
                     .clip(shape)
                     .background(if (active) fill else Color.Transparent)
                     .border(
@@ -1271,7 +1271,7 @@ private fun ChipSegments(
                         if (active) Color.White else tokens.textPrimary
                     ),
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1283,7 +1283,9 @@ private fun ChipSegments(
 @Composable
 private fun SettingsWideButton(label: String, icon: ImageVector, tokens: DdTokens, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    val fill = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF141926)
+    // Dark: a neutral raised surface. White at 10% over this card measured near-black next to the
+    // mockup's #333B3B button, so the lift is 14% with a 10% hairline, as the mockup composites it.
+    val fill = if (tokens.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF141926)
     Row(
         Modifier
             .fillMaxWidth()

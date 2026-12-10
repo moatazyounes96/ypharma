@@ -174,7 +174,8 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                 )
             }
             Spacer(Modifier.height(12.dp))
-            val fill = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF141926)
+            // The mockup's neutral raised surface in dark; #141926 is its own yp-navy in light.
+            val fill = if (tokens.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF141926)
             Row(
                 Modifier
                     .fillMaxWidth()
