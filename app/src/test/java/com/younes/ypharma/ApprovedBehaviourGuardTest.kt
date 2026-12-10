@@ -114,8 +114,15 @@ class ApprovedBehaviourGuardTest {
         )
         val screen = source("app/src/main/java/com/younes/ypharma/ui/screens2/DetailScreen.kt")
         assertTrue(
-            "the maker logo call site must keep the hosted precedence parked",
-            screen.contains("hostedUrl = null") && screen.contains("allowNameLookup = false"),
+            // The stored logo_url precedence stays parked exactly as he asked for Kahira. What is on
+            // is the hosted name lookup, because switching it off on 10 Dec took the logo off every
+            // company the app does not bundle, Amoun among them.
+            "the maker logo call site must keep the stored logo_url precedence parked",
+            screen.contains("hostedUrl = null"),
+        )
+        assertTrue(
+            "the hosted name lookup must stay on, or every unbundled company loses its logo again",
+            screen.contains("allowNameLookup = true"),
         )
     }
 
