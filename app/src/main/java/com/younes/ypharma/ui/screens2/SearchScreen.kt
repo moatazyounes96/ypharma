@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
@@ -32,6 +33,7 @@ import com.younes.ypharma.ErrorReporter
 import com.younes.ypharma.ReportErrorDialog
 import com.younes.ypharma.dbFailureMessage
 import com.younes.ypharma.data.CloudCatalogRepository
+import com.younes.ypharma.data.NameIndex
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.data.UserTierManager
@@ -51,6 +53,11 @@ import kotlinx.coroutines.launch
  */
 // Test hook for JVM screenshot rendering: when set, doSearch() returns these rows instead of hitting the network.
 internal var SearchPreviewOverride: List<SearchIdxRow>? = null
+
+// Test hook for the suggestion panel: when set, the panel is fed from here instead of the on-device
+// name index, which reads an encrypted cache and has no rows in a JVM test. Only the panel's own
+// visibility rule is under test, never the ranking.
+internal var SuggestionPreviewOverride: List<NameIndex.Hit>? = null
 
 @Composable
 fun SearchScreen(
@@ -138,6 +145,16 @@ fun SearchScreen(
                 .padding(horizontal = YpSpace.ScreenPadding, vertical = 10.dp)
         ) {
             var picked by remember { mutableStateOf("") }
+            // Whether the user is editing the query right now, and the one thing the suggestion panel
+            // follows (main, 2026-12-10 14:30, finding S-04). It used to follow the text alone, so a
+            // department chip left an unfiltered suggestion list sitting on top of the filtered
+            // results: the screen answered the same question two ways and the louder answer was the
+            // wrong one (frame 18, Biologicals selected, cosmetics still offered). Focus is the
+            // editing state, not a second flag: the chip tap already clears focus, so the panel closes
+            // there and the next keystroke (which needs the field focused) brings it back with the text
+            // untouched. Nothing clears the query on a chip tap, because the filtered search is what
+            // that text is for.
+            var editing by remember { mutableStateOf(false) }
             // SEARCH INPUT FIELD (Clean search field without barcode scanner)
             Row(
                 Modifier
@@ -167,7 +184,7 @@ fun SearchScreen(
                         cursorBrush = SolidColor(theme.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { picked = text; doSearch() }),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { editing = it.isFocused }
                     )
                 }
                 if (text.isNotEmpty()) {
@@ -197,11 +214,13 @@ fun SearchScreen(
             // and pack, so "Augmentin" used to appear six times with nothing to tell the rows apart.
             val suggestions = remember(text, isArabicView) {
                 if (text.isBlank() || text == picked) emptyList()
-                else com.younes.ypharma.data.NameIndex.ranked(text, 24)
+                else (SuggestionPreviewOverride ?: NameIndex.ranked(text, 24))
                     .distinctBy { if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase() else it.entry.en.trim().lowercase() }
                     .take(6)
             }
-            if (suggestions.isNotEmpty()) {
+            // The panel shows while the query is being edited and is gone the moment editing ends
+            // (S-04): a department chip tap, a result tap or leaving the screen all close it.
+            if (editing && suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(YpRadius.Input)).background(if (theme.isDark) theme.bgCard else Color.White)
@@ -304,6 +323,9 @@ fun SearchScreen(
                             .clip(RoundedCornerShape(YpRadius.Pill))
                             .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
                             .clickable {
+                                // A chip tap ends editing, and the suggestion panel follows editing
+                                // (S-04): the panel closes here and the typed query stays, because the
+                                // filtered search is what that text is for.
                                 focusMgr.clearFocus()
                                 selectedCategory = if (isSelected) null else catId
                                 doSearch()
