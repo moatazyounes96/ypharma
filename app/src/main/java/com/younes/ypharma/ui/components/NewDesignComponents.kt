@@ -101,32 +101,6 @@ fun CatalogTopBar(
 }
 
 /**
- * Filter Chip (All, Tablet, Syrup, Injection, etc.)
- */
-@Composable
-fun CatalogFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(YpRadius.Pill))
-            .background(if (selected) YpColor.NavyFill else YpColor.Surface)
-            .border(1.dp, if (selected) YpColor.Navy else YpColor.Border, RoundedCornerShape(YpRadius.Pill))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Text(
-            text = label,
-            style = YpType.BodyStrong.copy(fontSize = 13.sp),
-            color = if (selected) Color.White else YpColor.Text
-        )
-    }
-}
-
-/**
  * Modern Medicine Card with DYNAMIC DOSAGE FORM & CATEGORY ICONS:
  * - Dynamically renders:
  *   • Syringe icon for Injections / Infusions

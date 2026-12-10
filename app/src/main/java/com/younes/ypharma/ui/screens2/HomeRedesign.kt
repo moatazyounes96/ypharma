@@ -525,12 +525,6 @@ internal fun HomeSectionLabel(text: String, tokens: DdTokens) {
     )
 }
 
-/** Numbers and Latin names keep their own order inside an Arabic page. */
-@Composable
-internal fun HomeLtr(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { content() }
-}
-
 /** The search field's placeholder in both languages, for callers that need it before composing. */
 internal fun homeSearchPlaceholder(ar: Boolean): String =
     if (ar) "الاسم التجاري، المادة الفعالة أو الاسم العربي..."

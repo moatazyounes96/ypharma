@@ -56,11 +56,6 @@ fun YpLabel(text: String) {
 }
 
 @Composable
-fun YpNote(text: String, color: Color = YpColor.TextMuted) {
-    Text(text, color = color, fontSize = YpDs.NoteSize)
-}
-
-@Composable
 private fun ypFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedTextColor = YpColor.Text,
     unfocusedTextColor = YpColor.Text,

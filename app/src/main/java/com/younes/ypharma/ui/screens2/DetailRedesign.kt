@@ -830,34 +830,6 @@ internal fun DdBulletRow(
     }
 }
 
-@Composable
-internal fun DdAccordion(
-    title: String,
-    tokens: DdTokens,
-    defaultOpen: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    var open by rememberSaveable(title) { mutableStateOf(defaultOpen) }
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                title,
-                style = ddSt(13.5f, FontWeight.Bold, tokens.textPrimary),
-                modifier = Modifier.weight(1f),
-                softWrap = true,
-            )
-            YpIcon(YpIcons.ChevronDown, null, tokens.textSecondary, size = 18.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
-        }
-        AnimatedVisibility(visible = open) {
-            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), content = content)
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // 6) Reviews
 // ---------------------------------------------------------------------------------------------
