@@ -12,6 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.CloudCatalogRepository.HomeSlide
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.HomeScreen
+import com.younes.ypharma.ui.screens2.HomeSlideImageOverride
 import com.younes.ypharma.ui.screens2.HomeSlidesOverride
 import com.younes.ypharma.ui.screens2.HomeSuggestionOverride
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -38,6 +39,7 @@ class HomeSlidesCasesShotTest {
     @get:Rule val rule = createComposeRule()
 
     @After fun clear() {
+        HomeSlideImageOverride = null
         HomeSlidesOverride = null
         HomeSuggestionOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
@@ -51,7 +53,14 @@ class HomeSlidesCasesShotTest {
         HomeSlide("s4", 70, "Drug interactions", "التفاعلات الدوائية", "Check two drugs against each other", "اختبر تفاعل دوائين", null, "feature:interactions"),
     )
 
-    private fun frame(name: String, slides: List<HomeSlide>, ar: Boolean) {
+    /** The live artwork the platform serves for one of its own promos, 1536x1024. */
+    private fun liveArtwork(): android.graphics.Bitmap =
+        javaClass.classLoader!!.getResourceAsStream("slide-live-1.jpg").use {
+            android.graphics.BitmapFactory.decodeStream(it)
+        }
+
+    private fun frame(name: String, slides: List<HomeSlide>, ar: Boolean, artwork: Boolean = false) {
+        HomeSlideImageOverride = if (artwork) liveArtwork() else null
         HomeSlidesOverride = slides
         HomeSuggestionOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
@@ -70,6 +79,10 @@ class HomeSlidesCasesShotTest {
 
     @Test fun seededAr() = frame("seeded-ar", seededSlides(), ar = true)
     @Test fun seededEn() = frame("seeded-en", seededSlides(), ar = false)
+    // The same rows with the picture the platform actually serves, which is what the card looks like
+    // on a phone: the photo fills the card and the copy sits on its scrim.
+    @Test fun liveArtworkAr() = frame("live-ar", seededSlides(), ar = true, artwork = true)
+    @Test fun liveArtworkEn() = frame("live-en", seededSlides(), ar = false, artwork = true)
     @Test fun allHiddenAr() = frame("all-hidden-ar", emptyList(), ar = true)
     @Test fun allHiddenEn() = frame("all-hidden-en", emptyList(), ar = false)
 }
