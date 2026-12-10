@@ -118,21 +118,25 @@ fun SplashScreen(
             )
             if (capDesc.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                OneLineFit(
+                WrapFit(
                     capDesc,
                     color = Color(0xFFE6EDF3),
-                    maxSize = if (arabic) 15f else 16f,
-                    minSize = 9f,
+                    size = if (arabic) 15f else 16f,
+                    minSize = 12f,
+                    maxLines = 2,
                     fontFamily = if (arabic) SplashArScript else SplashScript,
                     fontWeight = FontWeight.Normal
                 )
             }
             Spacer(Modifier.height(10.dp))
-            OneLineFit(
+            // The plant line is a full sentence and the data already breaks it in two. It used to be
+            // drawn on one shrunk line, so everything after the first break was cut off at the edge.
+            WrapFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,
                 color = Color(0xFFD7E0E8),
-                maxSize = if (arabic) 18f else 17f,
-                minSize = 8f,
+                size = if (arabic) 18f else 17f,
+                minSize = 13f,
+                maxLines = 3,
                 fontFamily = if (arabic) SplashArSerif else SplashSerif,
                 fontWeight = FontWeight.Normal
             )
@@ -161,6 +165,52 @@ fun SplashScreen(
     }
 }
 
+
+/**
+ * A caption that wraps: centred, at a fixed size, on up to [maxLines] lines, shrinking only when the
+ * block would not fit even then and never below [minSize]. Used for the plant sentence and its
+ * descriptor, which are full phrases and were being clipped to one shrunk line.
+ */
+@Composable
+private fun WrapFit(
+    text: String, color: Color, size: Float, minSize: Float, maxLines: Int,
+    fontFamily: FontFamily?, fontWeight: FontWeight
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val maxW = (constraints.maxWidth * 0.92f).toInt()
+        var s = size
+        while (s > minSize) {
+            val laid = measurer.measure(
+                text,
+                androidx.compose.ui.text.TextStyle(
+                    fontSize = s.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = fontWeight,
+                    lineHeight = (s * 1.32f).sp,
+                ),
+                maxLines = maxLines,
+                softWrap = true,
+                constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW),
+            )
+            if (!laid.hasVisualOverflow) break
+            s -= 0.5f
+        }
+        Text(
+            text,
+            color = color,
+            fontSize = s.sp,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight,
+            fontStyle = FontStyle.Normal,
+            textAlign = TextAlign.Center,
+            lineHeight = (s * 1.32f).sp,
+            maxLines = maxLines,
+            softWrap = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
 
 /** Single line that shrinks (down to minSize) until it fits the available width; never wraps. */
 @Composable
