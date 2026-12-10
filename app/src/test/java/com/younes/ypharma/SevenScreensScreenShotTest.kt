@@ -66,7 +66,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2300dp-port-mdpi-keyshidden-nonav")
-class SevenScreensShotTest {
+class SevenScreensScreenShotTest {
     @get:Rule val rule = createComposeRule()
 
     private val amox = SearchIdxRow(
