@@ -2956,7 +2956,7 @@ def suite_navfix():
 
 
 def suite_fixproof():
-    """Tenotens only: use the banner to reach standalone Search without the home input."""
+    """Duphastone only: use the banner to reach standalone Search without the home input."""
     def proof():
         if not _clean_launch():
             return False
@@ -2968,21 +2968,21 @@ def suite_fixproof():
         if not fld:
             step('fx_standalone_nofield'); return False
         tapxy(fld['cx'], fld['cy'], wait=1)
-        clear_all(); typ_slow('Tenotens'); time.sleep(4)
+        clear_all(); typ_slow('Duphastone'); time.sleep(4)
         key(4); time.sleep(2)
-        step('fx_tenotens_results')
-        if not _open_first_result('fx_tenotens', DETAIL_OPEN, q='Tenotens'):
+        step('fx_duphastone_results')
+        if not _open_first_result('fx_duphastone', DETAIL_OPEN, q='Duphastone'):
             step('fx_no_detail'); return False
-        if not _opened_product_name(dump(), r'Tenotens'):
+        if not _opened_product_name(dump(), r'Duphastone'):
             step('fx_wrong_product'); return False
-        step('fx_tenotens_header')
+        step('fx_duphastone_header')
         for _ in range(7):
-            if any(re.search(r'Kahira|القاهرة', x['text'] or '', re.I) for x in dump()):
+            if any(re.search(r'Abbott|أبوت|ابوت', x['text'] or '', re.I) for x in dump()):
                 time.sleep(3)
-                step('fx_tenotens_manufacturer'); return True
+                step('fx_duphastone_manufacturer'); return True
             swipe_up(0.36); time.sleep(1)
         step('fx_manufacturer_unreached'); return False
-    _v('tenotens_manufacturer_reached', proof(), 'navigation evidence only; logo requires pixel inspection')
+    _v('duphastone_manufacturer_reached', proof(), 'navigation evidence only; logo requires pixel inspection')
     with open(OUT + '/verdicts.json', 'w') as f:
         json.dump({'verdicts': FULL}, f, indent=1, sort_keys=True)
 
