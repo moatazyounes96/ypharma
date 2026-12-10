@@ -827,7 +827,7 @@ fun DetailScreen(
                             DdCard(dd, padding = 0.dp) {
                                 sections.forEachIndexed { idx, sec ->
                                     if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
-                                    LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
+                                    LeafletAccordion(sec, ar, p, dd)
                                 }
                             }
                         }
@@ -1077,20 +1077,44 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
 /** The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup). */
 private data class LeafletTone(val icon: ImageVector, val color: Color)
 
-private val LeafletCrimson = Color(0xFFC81E42)
-private val LeafletSky = Color(0xFF0EA5E9)
-private val LeafletAmber = Color(0xFFF59E0B)
-
 /**
- * Mockup mapping: composition reads as a flask in crimson, storage as a thermometer in sky,
- * warnings and usage as a warning triangle in amber. Every other leaflet section takes a neutral
- * mark in the app's accent, so an unknown section still gets a row that looks finished.
+ * The thirteen leaflet marks, from Moa's own list of 10 Dec 2026: one Lucide icon and one colour per
+ * section. The hex is his; the dark value is the same hue lifted so it reads on the near-black canvas.
+ * The Lucide name is kept beside each icon. Sections the list does not name keep the neutral mark in the
+ * app's accent, so an unknown row still looks finished instead of borrowing a colour that means something.
  */
-private fun leafletTone(key: String, dd: DdTokens): LeafletTone = when (key) {
-    "composition", "active_ingredients" -> LeafletTone(DdFlaskIcon, LeafletCrimson)
-    "storage" -> LeafletTone(YpIcons.Thermometer, LeafletSky)
-    "warnings", "contraindications", "dosage", "driving" -> LeafletTone(YpIcons.WarningTriangle, LeafletAmber)
-    else -> LeafletTone(YpIcons.Info, dd.brand)
+private fun leafletTone(key: String, dd: DdTokens): LeafletTone {
+    fun tone(icon: ImageVector, light: Long, dark: Long) =
+        LeafletTone(icon, if (dd.isDark) Color(dark) else Color(light))
+    return when (key) {
+        // flask-conical
+        "composition", "active_ingredients" -> tone(YpIcons.FlaskConical, 0xFF4F46E5, 0xFF8B85F0)
+        // stethoscope
+        "indications" -> tone(YpIcons.Stethoscope, 0xFF1F9A66, 0xFF45C08D)
+        // pill
+        "dosage" -> tone(YpIcons.PillDose, 0xFF2563EB, 0xFF6BA6F8)
+        // ban
+        "contraindications" -> tone(YpIcons.Ban, 0xFFDC2626, 0xFFF0736F)
+        // triangle-alert
+        "warnings" -> tone(YpIcons.TriangleAlert, 0xFFF59E0B, 0xFFF7B84E)
+        // heart-pulse
+        "adverse_effects" -> tone(YpIcons.HeartPulse, 0xFFEA580C, 0xFFF58B4E)
+        // git-compare
+        "interactions" -> tone(YpIcons.GitCompare, 0xFF0D9488, 0xFF45C7BC)
+        // baby
+        "pregnancy_lactation" -> tone(YpIcons.Baby, 0xFFDB2777, 0xFFEE6FA6)
+        // siren
+        "overdose" -> tone(YpIcons.Siren, 0xFF9F1239, 0xFFD8506F)
+        // thermometer-snowflake
+        "storage" -> tone(YpIcons.ThermometerSnowflake, 0xFF65A30D, 0xFFA3CE4B)
+        // car
+        "driving" -> tone(YpIcons.Car, 0xFF475569, 0xFF93A2B5)
+        // microscope
+        "pharmacology" -> tone(YpIcons.Microscope, 0xFFC026D3, 0xFFDC74E6)
+        // layers
+        "atc" -> tone(YpIcons.Layers, 0xFFA16207, 0xFFCFA03A)
+        else -> LeafletTone(YpIcons.Info, dd.brand)
+    }
 }
 
 /** The bold line the mockup opens each known section with. Null for sections the mockup does not have. */
@@ -1111,7 +1135,9 @@ private fun LeafletAccordion(
 ) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
-    var open by rememberSaveable(sec.key) { mutableStateOf(defaultOpen) }
+    // Collapsed on every open: the row is not remembered from a previous visit, so the leaflet always
+    // starts closed and the reader taps the section they want.
+    var open by remember(sec.key) { mutableStateOf(defaultOpen) }
     // Mockup: every leaflet row carries its own coloured icon, and no two sections share a colour.
     val tone = leafletTone(sec.key, dd)
     Column(Modifier.fillMaxWidth()) {
