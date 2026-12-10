@@ -6,8 +6,6 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -47,9 +45,9 @@ class GlassAppearanceScreenShotTest {
         AppThemeState.setAccent(0)
     }
 
-    private fun shot(name: String, dark: Boolean, style: ThemeStyle = ThemeStyle.GLASS) {
+    private fun shot(name: String, dark: Boolean) {
         AppSettings.language = AppLanguage.ARABIC
-        AppThemeState.style = style
+        AppThemeState.style = ThemeStyle.GLASS
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
         rule.setContent {
@@ -103,31 +101,4 @@ class GlassAppearanceScreenShotTest {
     @Test fun light() = shot("glass-screen-light", false)
 
     @Test fun dark() = shot("glass-screen-dark", true)
-
-    // The standard dark theme, not the glass sheet: the accent dots have to sit on a plain dark card too.
-    @Test fun standardDark() = shot("settings-dark", true, ThemeStyle.STANDARD)
-
-    private fun shotScrolled(name: String, dark: Boolean, style: ThemeStyle, text: String) {
-        AppSettings.language = AppLanguage.ARABIC
-        AppThemeState.style = style
-        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
-        AppThemeState.setBg(BgStyle.MESH.ordinal)
-        rule.setContent {
-            YpharmaTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    SettingsScreen(arabic = true)
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithText(text).performScrollTo()
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage("$name.png")
-    }
-
-    // The notifications card (button and badge) and the bottom of the screen, per theme.
-    @Test fun notifStandardDark() = shotScrolled("settings-notif-dark", true, ThemeStyle.STANDARD, "حالة التواجد")
-    @Test fun notifGlassDark() = shotScrolled("settings-notif-glass-dark", true, ThemeStyle.GLASS, "حالة التواجد")
-    @Test fun notifLight() = shotScrolled("settings-notif-light", false, ThemeStyle.STANDARD, "حالة التواجد")
-    @Test fun bottomStandardDark() = shotScrolled("settings-bottom-dark", true, ThemeStyle.STANDARD, "إخلاء المسؤولية")
 }

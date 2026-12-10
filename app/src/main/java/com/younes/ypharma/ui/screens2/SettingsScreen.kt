@@ -49,7 +49,7 @@ enum class ThemeMode(val labelEn: String, val labelAr: String) {
 
 enum class BgStyle(val labelEn: String, val labelAr: String) {
     MESH("Mesh", "ألوان ناعمة"),
-    SILK("Silk", "خيوط"),
+    SILK("Silk", "خطوط انسيابية"),
     PLAIN("Plain", "بسيط"),
     DOTS("Dots", "نقاط")
 }
@@ -97,9 +97,8 @@ fun SettingsScreen(
     }
     val bgStyle = BgStyle.values()[com.younes.ypharma.ui.theme.AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = com.younes.ypharma.ui.theme.AppThemeState.accentIndex
-    // The six, in the order the panel lists them: crimson, emerald, sky, blue, purple, amber. The dark
-    // themes get their own lifted variants, so a dot sits on a dark card instead of glowing off it.
-    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accentsForTheme
+    // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
+    val accentColors = com.younes.ypharma.ui.theme.AppThemeState.accents
     val setStyle: (AppStyle) -> Unit = { style ->
         com.younes.ypharma.ui.theme.AppThemeState.style =
             if (style == AppStyle.GLASS) com.younes.ypharma.ui.theme.ThemeStyle.GLASS
@@ -236,7 +235,7 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (verified) (if (arabic) (if (vRole == "doctor") "طبيب موثق" else if (vRole == "dentist") "طبيب أسنان موثق" else if (vRole == "pharmacist") "صيدلي موثق" else "حساب موثق") else (if (vRole == "doctor") "Verified doctor" else if (vRole == "dentist") "Verified dentist" else if (vRole == "pharmacist") "Verified pharmacist" else "Verified account")) else (if (arabic) "غير موثق" else "Not verified"),
-                                        color = if (verified) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else YpColor.TextMuted,
+                                        color = if (verified) YpColor.MintDark else YpColor.TextMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -333,7 +332,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) style.labelAr else style.labelEn,
-                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
+                                            color = if (active) Color.White else YpColor.Navy,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 17.sp
                                         )
@@ -367,7 +366,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) mode.labelAr else mode.labelEn,
-                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
+                                            color = if (active) Color.White else YpColor.Navy,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 13.sp
                                         )
@@ -401,7 +400,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) bg.labelAr else bg.labelEn,
-                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
+                                            color = if (active) Color.White else YpColor.Navy,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 12.sp
                                         )
@@ -431,13 +430,8 @@ fun SettingsScreen(
                                             .clip(CircleShape)
                                             .background(color)
                                             .border(
-                                                // Light keeps the exact hexes, but amber (1.9:1) and sky (2.5:1)
-                                                // sit under the 3:1 a graphic needs against the card, so an
-                                                // unselected dot gets a hairline of its own colour darkened.
-                                                if (isSelected) 3.dp else if (!com.younes.ypharma.ui.theme.AppThemeState.isDark) 1.5.dp else 0.dp,
-                                                if (isSelected) YpColor.Navy
-                                                else if (!com.younes.ypharma.ui.theme.AppThemeState.isDark) androidx.compose.ui.graphics.lerp(color, Color.Black, 0.45f)
-                                                else Color.Transparent,
+                                                if (isSelected) 3.dp else 0.dp,
+                                                if (isSelected) YpColor.Navy else Color.Transparent,
                                                 CircleShape
                                             )
                                             .clickable { com.younes.ypharma.ui.theme.AppThemeState.setAccent(index) },
@@ -486,7 +480,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = quotaStatus,
-                                    style = YpType.Caption.copy(color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark), fontWeight = FontWeight.Bold),
+                                    style = YpType.Caption.copy(color = YpColor.MintDark, fontWeight = FontWeight.Bold),
                                     fontSize = 11.sp
                                 )
                             }
@@ -597,7 +591,7 @@ fun SettingsScreen(
                             Text(
                                 text = msg,
                                 fontSize = 12.sp,
-                                color = if (redeemOk) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFB3261E))
+                                color = if (redeemOk) YpColor.MintDark else Color(0xFFB3261E)
                             )
                         }
                     }
@@ -636,7 +630,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
+                                        color = if (active) Color.White else YpColor.Navy,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
@@ -668,13 +662,13 @@ fun SettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (notificationsGranted) YpColor.MintTint else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171).copy(alpha = 0.16f) else Color(0xFFFEE2E2)))
+                                    .background(if (notificationsGranted) YpColor.MintTint else Color(0xFFFEE2E2))
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = if (notificationsGranted) (if (arabic) "مفعلة" else "Granted")
                                     else (if (arabic) "غير مفعلة" else "Not granted"),
-                                    color = if (notificationsGranted) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
+                                    color = if (notificationsGranted) YpColor.MintDark else Color(0xFFDC2626),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp
                                 )
@@ -696,14 +690,9 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = com.younes.ypharma.ui.theme.YpShape.button,
-                            // Dark: the granted state used #1A1A1A on a #18181B card, grey on grey. It is an
-                            // outlined accent button there; the allow button gets dark ink on the lifted accent.
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (notificationsGranted) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color.Transparent else YpColor.NavyFill) else YpColor.Mint,
-                                contentColor = if (com.younes.ypharma.ui.theme.AppThemeState.isDark) (if (notificationsGranted) YpColor.Mint else Color(0xFF141926)) else Color.White
-                            ),
-                            border = if (notificationsGranted && com.younes.ypharma.ui.theme.AppThemeState.isDark)
-                                androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Mint) else null
+                                containerColor = if (notificationsGranted) YpColor.NavyFill else YpColor.Mint
+                            )
                         ) {
                             Text(
                                 text = if (notificationsGranted) (if (arabic) "إعدادات الإشعارات" else "Notification settings")
@@ -818,11 +807,11 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = if (arabic) "فتح صفحة الدعم" else "Open support page",
-                                color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark),
+                                color = YpColor.MintDark,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             )
-                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark))
+                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
                         }
                     }
                 }
@@ -878,7 +867,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = com.younes.ypharma.ui.theme.YpShape.button
                     ) {
-                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFDC2626)), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = Color(0xFFDC2626), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -899,8 +888,8 @@ private enum class GlassOpenRow { Style, Mode, Background }
 private val glassBgOrder = listOf(BgStyle.MESH, BgStyle.SILK, BgStyle.DOTS, BgStyle.PLAIN)
 
 /** The accent names, in AppThemeState.accents order, used as the spoken label of each dot. */
-private val glassAccentNamesAr = listOf("قرمزي", "زمردي", "سماوي", "أزرق", "بنفسجي", "كهرماني")
-private val glassAccentNamesEn = listOf("Crimson", "Emerald", "Sky", "Blue", "Purple", "Amber")
+private val glassAccentNamesAr = listOf("نعناعي", "سماوي", "أزرق", "بنفسجي", "وردي", "ذهبي")
+private val glassAccentNamesEn = listOf("Mint", "Cyan", "Blue", "Purple", "Pink", "Gold")
 
 /**
  * The Appearance panel in the glass style: one sheet, hairline rules between the rows, no card inside a
@@ -993,38 +982,41 @@ internal fun GlassAppearanceSection(
                 color = theme.textMain
             )
             Spacer(Modifier.height(6.dp))
-            // One row of six, not four plus two: a wrapped row reads as a broken row. Six 40dp targets
-            // with the space between them fit a 320dp phone, and the selected ring draws inside the dot's
-            // own space so picking a colour never moves the row or changes its height.
-            Row(
-                modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                accentColors.forEachIndexed { index, color ->
-                    val selected = index == accentIndex
-                    val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
-                    else glassAccentNamesEn.getOrElse(index) { "" }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .semantics { contentDescription = name }
-                            .selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = { onAccent(index) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
+            accentColors.chunked(3).forEachIndexed { rowIndex, row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().selectableGroup().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    row.forEachIndexed { colIndex, color ->
+                        val index = rowIndex * 3 + colIndex
+                        val selected = index == accentIndex
+                        val name = if (arabic) glassAccentNamesAr.getOrElse(index) { "" }
+                        else glassAccentNamesEn.getOrElse(index) { "" }
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
-                                .padding(if (selected) 3.dp else 0.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                        )
+                                .size(44.dp)
+                                .semantics { contentDescription = name }
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { onAccent(index) }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // The ring sits inside the dot's own 38dp with a 3dp gap (2dp ring + 5dp
+                            // padding), so selecting a colour neither shrinks the dot nor moves the row.
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .then(if (selected) Modifier.border(2.dp, theme.textMain, CircleShape) else Modifier)
+                                    .padding(if (selected) 5.dp else 0.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.size(44.dp)) }
                 }
             }
         }
