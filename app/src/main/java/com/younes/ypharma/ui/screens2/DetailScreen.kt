@@ -693,7 +693,7 @@ fun DetailScreen(
                             title = if (ar) "ذكّرني" else "Remind me",
                             sub = if (ar) "ضبط تنبيه يومي" else "Daily reminder",
                             accent = dd.accentRemind,
-                            icon = YpIcons.Bell,
+                            icon = DdBellRingIcon,
                         ) { onRemindMe(p.ingredientIds, p.tradeNameEn) })
                         if (isDrugDept) add(DdTool(
                             title = if (ar) "التداخلات" else "Interactions",

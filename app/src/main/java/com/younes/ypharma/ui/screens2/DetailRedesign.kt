@@ -319,15 +319,15 @@ internal fun DdHeroCard(
                         val active = index == model.selectedConcentration
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(if (active) tokens.emerald else tokens.recessed)
                                 .border(
                                     1.dp,
                                     if (active) tokens.emerald else tokens.recessedBorder,
-                                    RoundedCornerShape(10.dp),
+                                    RoundedCornerShape(8.dp),
                                 )
                                 .clickable { onSelectConcentration(index) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
                             DdLtr {
                                 Text(
@@ -407,13 +407,13 @@ internal fun DdHeroCard(
                                 DdLtr {
                                     Text(
                                         dose,
-                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                        style = ddSt(12f, FontWeight.ExtraBold, tokens.emerald),
                                         softWrap = false,
                                         maxLines = 1,
                                         modifier = Modifier
-                                            .background(tokens.recessed, RoundedCornerShape(8.dp))
-                                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                            .background(if (tokens.isDark) tokens.recessed else Color.White, RoundedCornerShape(8.dp))
+                                            .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 10.dp, vertical = 2.dp),
                                     )
                                 }
                             }
@@ -442,7 +442,7 @@ internal fun DdHeroCard(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(tokens.brand)
                         .clickable(onClick = onPrices),
@@ -489,8 +489,8 @@ private fun RowScope.DdTile(
                 .padding(end = 8.dp)
                 .graphicsLayer { rotationZ = tilt },
         )
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(label, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
             Text(
                 value,
                 style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
@@ -631,7 +631,7 @@ internal fun DdMakerCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(makerLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Text(
                         makerName,
                         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
@@ -661,7 +661,7 @@ internal fun DdMakerCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(registrationLabel, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary))
+                    Text(registrationLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
                     Row(
                         Modifier.clickable {
                             clipboard.setText(AnnotatedString(registrationNumber))
@@ -721,6 +721,21 @@ internal val DdFlaskIcon: ImageVector = ImageVector.Builder(
 ).addPath(
     pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
         "M10,2 v7.5 a2,2 0 0 1 -0.21,0.9 L4.72,20.55 a1,1 0 0 0 0.9,1.45 h12.76 a1,1 0 0 0 0.9,-1.45 L14.21,10.4 A2,2 0 0 1 14,9.5 V2 M8.5,2 h7 M7,16 h10",
+    ).toNodes(),
+    fill = null,
+    stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
+    strokeLineWidth = 1.8f,
+    strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+    strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+).build()
+
+/** Lucide's bell-ring: the mockup's Remind mark. A ringing bell, not a clock and not a plain bell. */
+internal val DdBellRingIcon: ImageVector = ImageVector.Builder(
+    name = "dd-bell-ring", defaultWidth = 24.dp, defaultHeight = 24.dp,
+    viewportWidth = 24f, viewportHeight = 24f,
+).addPath(
+    pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+        "M10.3,21 a2,2 0 0 0 3.4,0 M22,8 c0,-2.3 -0.8,-4.3 -2,-6 M3.3,15.3 A1,1 0 0 0 4,17 h16 a1,1 0 0 0 0.74,-1.67 C19.4,14 18,12.5 18,8 A6,6 0 0 0 6,8 c0,4.5 -1.4,6 -2.7,7.3 M4,2 C2.8,3.7 2,5.7 2,8",
     ).toNodes(),
     fill = null,
     stroke = androidx.compose.ui.graphics.SolidColor(Color.Black),
