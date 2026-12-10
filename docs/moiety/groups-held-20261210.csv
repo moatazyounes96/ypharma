@@ -1,0 +1,76 @@
+group_key,hold_reason,ingredient_name,products
+4 diaminophenoxyethanol,anion_only,4-Diaminophenoxyethanol Dihydrochloride,1
+4 diaminophenoxyethanol,anion_only,4-Diaminophenoxyethanol HCl,5
+4 diaminophenoxyethanol,anion_only,4-Diaminophenoxyethanol Sulfate,1
+benzalkonium,member_form_word,benzalkonium,32
+benzalkonium,member_form_word,Benzalkonium Chloride,13
+benzalkonium,member_form_word,Benzalkonium chloride solution,0
+cetyl,anion_only,Cetyl Acetate,7
+cetyl,anion_only,Cetyl Lactate,3
+cetyl,anion_only,Cetyl Phosphate,4
+copper,bare_element,Copper,262
+copper,bare_element,Copper chloride dihydrate,0
+copper,bare_element,Copper-zinc sulphate,1
+di c12 13 alkyl,anion_only,DI C12-13 Alkyl Malate,11
+di c12 13 alkyl,anion_only,Di-C12-13 Alkyl Tartrate,1
+diethylhexyl,anion_only,Diethylhexyl Carbonate,6
+diethylhexyl,anion_only,Diethylhexyl Maleate,3
+diethylhexyl,anion_only,Diethylhexyl Succinate,1
+dimethicone,oxide_form,Dimethicon,6
+dimethicone,oxide_form,Dimethicone,837
+dimethicone,oxide_form,Dimethicone Potassium Hydroxide,1
+dimethicone,oxide_form,Dimeticone,2
+electrolytes,member_form_word,Electrolyte Solution,1
+electrolytes,member_form_word,Electrolytes,2
+ethyl,anion_only,Ethyl Acetate,14
+ethyl,anion_only,Ethyl Chloride,2
+ethyl,anion_only,Ethyl Lactate,3
+gadolinium,bare_element,Gadolinium,1
+gadolinium,bare_element,Gadolinium oxide,1
+hydroxypropyl guar hydroxypropyltrimonium,anion_only,Hydroxypropyl Guar Hydroxypropyl Trimonium Chloride,1
+hydroxypropyl guar hydroxypropyltrimonium,anion_only,Hydroxypropyl Guar Hydroxypropyltrimonium Chloride,25
+iron,bare_element,Iron,63
+iron,bare_element,Iron fumarate,1
+iron,bare_element,Iron oxalate,1
+iron,bare_element,Iron Oxide,1
+manganese,bare_element,Manganesa,1
+manganese,bare_element,Manganese,127
+manganese,bare_element,Manganese chloride tetrahydrate,1
+manganese,bare_element,Manganese Gluconate,3
+manganese,bare_element,Manganese Sulfate,5
+manganese,bare_element,Manganese sulphate monohydrate,2
+manganese,bare_element,Manganesr,1
+methylene,anion_only,Methylene chloride,0
+methylene,anion_only,Methylene dichloride,0
+olive oil,oxide_form,Olive Oil,151
+olive oil,oxide_form,Olive oil-Zinc Oxide,1
+olive oil,oxide_form,Olive Oils,1
+panthenyl hydroxypropyl steardimonium,anion_only,Panthenyl Hydroxypropyl Steardimonium Chloride,3
+panthenyl hydroxypropyl steardimonium,anion_only,Panthenyl hydroxypropylsteardimonium chloride,1
+polyethylene,oxide_form,Polyethylene,82
+polyethylene,oxide_form,Polyethylene oxide,0
+saline,member_form_word,Saline,1
+saline,member_form_word,Saline Solution,2
+selenium,bare_element,Selenium,243
+selenium,bare_element,Selenium Sulphide,1
+silicone,negation_word,Silicon,3
+silicone,negation_word,Silicone,13
+silicone,negation_word,Silicone-free,1
+silicone,negation_word,Silicones,2
+silver,bare_element,Silver,2
+silver,bare_element,Silver Chloride,2
+silver,bare_element,Silver Nitrate,4
+sodium stearyl,anion_only,Sodium stearyl fumarate,2
+sodium stearyl,anion_only,Sodium Stearyl Sulfate,2
+sorbitol,member_form_word,Sorbitol,137
+sorbitol,member_form_word,Sorbitol solution,1
+stannous,anion_only,Stannous Chloride,3
+stannous,anion_only,Stannous Fluoride,1
+strontium,bare_element,Stronium Chloride,1
+strontium,bare_element,Strontium chloride,2
+sunitinib,anion_only,Sunitinib malate,1
+sunitinib,anion_only,Sunitinib maleate,1
+tea,anion_only,Tea-Lactate,2
+tea,anion_only,TEA-Sulfate,2
+zink,bare_element,Zink,3
+zink,bare_element,Zink Oxide,1
