@@ -88,7 +88,7 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
     return day.format(fmt)
 }
 
-private data class InboxItem(
+internal data class InboxItem(
     val id: String,
     val title: String,
     val body: String,
@@ -97,6 +97,9 @@ private data class InboxItem(
     val kind: String,
     val target: String
 )
+
+/** Test-only: the frames render a filled inbox without the network. Null in the app. */
+internal var NotificationsFrameOverride: List<InboxItem>? = null
 
 @Composable
 fun NotificationsScreen(
@@ -115,6 +118,14 @@ fun NotificationsScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(reload) {
         loading = true
+        val ov = NotificationsFrameOverride
+        if (ov != null) {
+            items = ov
+            error = null
+            loading = false
+            refreshing = false
+            return@LaunchedEffect
+        }
         val r = CommunityApi.myNotifications()
         error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")

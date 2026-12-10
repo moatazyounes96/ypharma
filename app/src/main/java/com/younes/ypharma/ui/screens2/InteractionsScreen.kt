@@ -56,6 +56,10 @@ import kotlinx.coroutines.delay
  * follow the screen language.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** Test-only: the frames render a recorded pair without the network. Null in the app. */
+internal var InteractionsFrameOverride: SelectionLookup? = null
+internal var InteractionsFrameSelected: List<Pair<Long, String>>? = null
+
 @Composable
 fun InteractionsScreen(
     arabic: Boolean = false,
@@ -71,7 +75,7 @@ fun InteractionsScreen(
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var selected by remember(initialProductId) {
         mutableStateOf(
-            if (initialProductId != null) listOf(initialProductId to initialProductName)
+            InteractionsFrameSelected ?: if (initialProductId != null) listOf(initialProductId to initialProductName)
             else emptyList()
         )
     }
@@ -109,6 +113,8 @@ fun InteractionsScreen(
     }
 
     LaunchedEffect(selected) {
+        val ov = InteractionsFrameOverride
+        if (ov != null) { selection = ov; return@LaunchedEffect }
         selection = if (selected.isEmpty()) null
                     else ClinicalReference.interactionsForProducts(selected.map { it.first })
         // The product's own leaflet text stays its own read: it is a different dataset from the

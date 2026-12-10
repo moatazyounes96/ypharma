@@ -106,7 +106,13 @@ private object DoseLastUsed {
  * instead of the "could not reach the server" state a harness with no network always lands in.
  * Null in the app; nothing reads it unless a test sets it.
  */
-internal data class DoseFrameOverride(val pending: Boolean, val releaseUnknown: Boolean, val lookup: DoseLookup)
+internal data class DoseFrameOverride(
+    val pending: Boolean,
+    val releaseUnknown: Boolean,
+    val lookup: DoseLookup,
+    val weightText: String? = null,
+    val ageMonthsText: String? = null,
+)
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -124,8 +130,8 @@ fun DoseScreen(
     var selectedCategory by remember { mutableStateOf("drugs") }
     var selectedProductId by remember { mutableStateOf<String?>(null) }
     var selectedName by remember { mutableStateOf(productName) }
-    var weightText by remember { mutableStateOf("") }
-    var ageMonthsText by remember { mutableStateOf("") }
+    var weightText by remember { mutableStateOf(DosePreviewOverride?.weightText ?: "") }
+    var ageMonthsText by remember { mutableStateOf(DosePreviewOverride?.ageMonthsText ?: "") }
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
     // Whether the release switch could not be read at all (no connection, server down). The gate fails

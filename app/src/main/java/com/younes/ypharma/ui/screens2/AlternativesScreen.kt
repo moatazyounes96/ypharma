@@ -53,6 +53,11 @@ import java.util.Locale
  * card, the reference strip for the picked medicine, and a price-ordered list of peers. The search,
  * the lookups and the equivalence sentence are exactly the ones this screen already made.
  */
+/** Test-only: the frames render real rows without a network. Null in the app. */
+internal var AlternativesHitsOverride: List<SearchIdxRow>? = null
+internal var AlternativesPeersOverride: List<CloudCatalogRepository.AltRow>? = null
+internal var AlternativesPickedOverride: SearchIdxRow? = null
+
 @Composable
 fun AlternativesScreen(
     arabic: Boolean = false,
@@ -62,13 +67,15 @@ fun AlternativesScreen(
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<SearchIdxRow?>(null) }
+    var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
 
     LaunchedEffect(query, picked) {
         if (picked != null) return@LaunchedEffect
+        val ov = AlternativesHitsOverride
+        if (ov != null) { hits = ov; loading = false; return@LaunchedEffect }
         if (query.trim().length < 2) { hits = emptyList(); loading = false; return@LaunchedEffect }
         loading = true
         delay(300)
@@ -80,6 +87,8 @@ fun AlternativesScreen(
     }
     LaunchedEffect(picked) {
         val p = picked ?: return@LaunchedEffect
+        val pov = AlternativesPeersOverride
+        if (pov != null) { peers = pov; peersLoading = false; peersLoaded = true; return@LaunchedEffect }
         peersLoading = true; peersLoaded = false
         peers = CloudCatalogRepository.fetchSameIngredient(
             PackageDetail(

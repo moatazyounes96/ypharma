@@ -63,9 +63,12 @@ private fun similarityPercent(a: String, b: String): Int {
  * two brand names in Latin order and the spelling-similarity percentage. The candidate fetch, the
  * scoring and the filter that keeps only different active ingredients are exactly as they were.
  */
+/** Test-only: the frames render a computed pair list without a network. Null in the app. */
+internal var LasaFrameOverride: Pair<CloudCatalogRepository.LasaCand, List<CloudCatalogRepository.LasaCand>>? = null
+
 @Composable
 fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(LasaFrameOverride?.first?.name ?: "") }
     var results by remember { mutableStateOf<List<CloudCatalogRepository.LasaCand>>(emptyList()) }
     var base by remember { mutableStateOf<CloudCatalogRepository.LasaCand?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -75,6 +78,8 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         val qb = baseName(query)
         // The early return has to clear the flag: it used to leave the spinner up forever when the
         // query fell back below three characters while a search was in flight.
+        val ov = LasaFrameOverride
+        if (ov != null) { base = ov.first; results = ov.second; loading = false; failed = false; return@LaunchedEffect }
         if (qb.length < 3) { results = emptyList(); base = null; loading = false; failed = false; return@LaunchedEffect }
         loading = true
         failed = false
