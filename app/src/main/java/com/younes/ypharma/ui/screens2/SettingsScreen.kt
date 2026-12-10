@@ -487,7 +487,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل (Scraping Guard) مع حد استعلام يومي."
+                            text = if (arabic) "حماية قاعدة البيانات ضد السحب الشامل مع حد استعلام يومي."
                             else "Database protected with rate limits and daily query tiers to prevent scraping.",
                             fontSize = 12.sp,
                             color = YpColor.TextMuted
@@ -723,7 +723,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (arabic) "حالة التواجد (Online status)" else "Online status",
+                                text = if (arabic) "حالة التواجد" else "Online status",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = YpColor.Navy
