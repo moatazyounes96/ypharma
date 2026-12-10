@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -808,6 +809,29 @@ internal val DdStoreIcon: ImageVector = ddGlyph(
  * aligned under the first one instead of sliding under the dot. The dot takes the colour of the
  * section it belongs to, which is how the mockup tells the leaflet sections apart.
  */
+/**
+ * A leaflet row the record itself numbered: the number is the marker, so no bullet is drawn beside it
+ * and the number is shown exactly as the record writes it.
+ */
+@Composable
+internal fun DdNumberedRow(marker: String, text: String, tokens: DdTokens, color: Color = tokens.textPrimary) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(
+            marker,
+            style = ddSt(12f, FontWeight.Bold, color, 19f),
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(22.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            style = ddSt(12f, FontWeight.Normal, color, 19f),
+            modifier = Modifier.weight(1f),
+            softWrap = true,
+        )
+    }
+}
+
 @Composable
 internal fun DdBulletRow(
     text: String,

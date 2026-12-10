@@ -831,7 +831,7 @@ fun DetailScreen(
                             DdCard(dd, padding = 0.dp) {
                                 sections.forEachIndexed { idx, sec ->
                                     if (idx > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(dd.divider))
-                                    LeafletAccordion(sec, ar, p, dd, defaultOpen = idx == 0)
+                                    LeafletAccordion(sec, ar, p, dd)
                                 }
                             }
                         }
@@ -1078,23 +1078,60 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     }
 }
 
-/** The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup). */
-private data class LeafletTone(val icon: ImageVector, val color: Color)
-
-private val LeafletCrimson = Color(0xFFC81E42)
-private val LeafletSky = Color(0xFF0EA5E9)
-private val LeafletAmber = Color(0xFFF59E0B)
+/**
+ * The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup).
+ * A supporting row is drawn lighter than the thirteen: smaller, and in a muted hue, so the reader
+ * can tell the rows he named from the four that only fill out the sheet.
+ */
+private data class LeafletTone(val icon: ImageVector, val color: Color, val quiet: Boolean = false)
 
 /**
- * Mockup mapping: composition reads as a flask in crimson, storage as a thermometer in sky,
- * warnings and usage as a warning triangle in amber. Every other leaflet section takes a neutral
- * mark in the app's accent, so an unknown section still gets a row that looks finished.
+ * The thirteen leaflet marks, from Moa's own list of 10 Dec 2026: one Lucide icon and one colour per
+ * section. The hex is his; the dark value is the same hue lifted so it reads on the near-black canvas.
+ * The Lucide name is kept beside each icon. Sections the list does not name keep the neutral mark in the
+ * app's accent, so an unknown row still looks finished instead of borrowing a colour that means something.
  */
-private fun leafletTone(key: String, dd: DdTokens): LeafletTone = when (key) {
-    "composition", "active_ingredients" -> LeafletTone(DdFlaskIcon, LeafletCrimson)
-    "storage" -> LeafletTone(YpIcons.Thermometer, LeafletSky)
-    "warnings", "contraindications", "dosage", "driving" -> LeafletTone(YpIcons.WarningTriangle, LeafletAmber)
-    else -> LeafletTone(YpIcons.Info, dd.brand)
+private fun leafletTone(key: String, dd: DdTokens): LeafletTone {
+    fun tone(icon: ImageVector, light: Long, dark: Long, quiet: Boolean = false) =
+        LeafletTone(icon, if (dd.isDark) Color(dark) else Color(light), quiet)
+    return when (key) {
+        // flask-conical
+        "composition", "active_ingredients" -> tone(YpIcons.FlaskConical, 0xFF4F46E5, 0xFF8B85F0)
+        // stethoscope
+        "indications" -> tone(YpIcons.Stethoscope, 0xFF1F9A66, 0xFF45C08D)
+        // pill
+        "dosage" -> tone(YpIcons.PillDose, 0xFF2563EB, 0xFF6BA6F8)
+        // ban
+        "contraindications" -> tone(YpIcons.Ban, 0xFFDC2626, 0xFFF0736F)
+        // triangle-alert
+        "warnings" -> tone(YpIcons.TriangleAlert, 0xFFF59E0B, 0xFFF7B84E)
+        // heart-pulse
+        "adverse_effects" -> tone(YpIcons.HeartPulse, 0xFFEA580C, 0xFFF58B4E)
+        // git-compare
+        "interactions" -> tone(YpIcons.GitCompare, 0xFF0D9488, 0xFF45C7BC)
+        // baby
+        "pregnancy_lactation" -> tone(YpIcons.Baby, 0xFFDB2777, 0xFFEE6FA6)
+        // siren
+        "overdose" -> tone(YpIcons.Siren, 0xFF9F1239, 0xFFD8506F)
+        // thermometer-snowflake
+        "storage" -> tone(YpIcons.ThermometerSnowflake, 0xFF65A30D, 0xFFA3CE4B)
+        // car
+        "driving" -> tone(YpIcons.Car, 0xFF475569, 0xFF93A2B5)
+        // microscope
+        "pharmacology" -> tone(YpIcons.Microscope, 0xFFC026D3, 0xFFDC74E6)
+        // layers
+        "atc" -> tone(YpIcons.Layers, 0xFFA16207, 0xFFCFA03A)
+        // The four rows his list does not name: own glyph, muted hue, drawn a step lighter.
+        // factory
+        "form_mfg" -> tone(YpIcons.Factory, 0xFF8A6E5A, 0xFFB79A83, quiet = true)
+        // package
+        "std_form" -> tone(YpIcons.Package, 0xFF7C8464, 0xFFA9B18F, quiet = true)
+        // route
+        "route" -> tone(YpIcons.Route, 0xFF7A6E93, 0xFFA79DBF, quiet = true)
+        // tag
+        "packs_price" -> tone(YpIcons.PriceTag, 0xFF6F6B66, 0xFFA5A09A, quiet = true)
+        else -> LeafletTone(YpIcons.Info, dd.brand)
+    }
 }
 
 /** The bold line the mockup opens each known section with. Null for sections the mockup does not have. */
@@ -1115,7 +1152,9 @@ private fun LeafletAccordion(
 ) {
     val content = if (ar) (sec.contentAr ?: sec.contentEn) else (sec.contentEn ?: sec.contentAr)
     if (content.isNullOrBlank()) return
-    var open by rememberSaveable(sec.key) { mutableStateOf(defaultOpen) }
+    // Collapsed on every open: the row is not remembered from a previous visit, so the leaflet always
+    // starts closed and the reader taps the section they want.
+    var open by remember(sec.key) { mutableStateOf(defaultOpen) }
     // Mockup: every leaflet row carries its own coloured icon, and no two sections share a colour.
     val tone = leafletTone(sec.key, dd)
     Column(Modifier.fillMaxWidth()) {
@@ -1123,7 +1162,8 @@ private fun LeafletAccordion(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            YpIcon(tone.icon, null, tone.color, size = 16.dp)
+            // Bare glyph on the page ground: no tile, no tint behind it.
+            YpIcon(tone.icon, null, tone.color, size = if (tone.quiet) 14.dp else 16.dp)
             Spacer(Modifier.width(10.dp))
             Text(
                 if (ar) sec.labelAr else sec.labelEn,
@@ -1138,8 +1178,9 @@ private fun LeafletAccordion(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 // A row is a line or a bullet, whichever the record actually used: the leaflet text
                 // is line-wrapped and sometimes arrives as one line with its bullets still in it.
-                val lines = content.split('\n').flatMap { it.split('•') }
-                    .map { it.trim() }
+                // The record's own breaks, plus a break wherever its numbering starts a new item, so
+                // "1. a - 2. b - 3. c" arrives as three rows instead of one wrapped paragraph.
+                val lines = leafletSourceLines(content)
                     .filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
                 val cleaned = lines.map { cleanLeafletLine(it) }
                 // Mockup: every open section starts with one bold head line. The three known sections
@@ -1148,6 +1189,7 @@ private fun LeafletAccordion(
                 val fixedHead = leafletHead(sec.key, ar)
                 val recordHead = if (fixedHead == null && cleaned.size > 1 && looksLikeHeading(cleaned.first(), null)) cleaned.first() else null
                 val body = if (recordHead != null) cleaned.drop(1) else cleaned
+                val bodyRaw = if (recordHead != null) lines.drop(1) else lines
                 fixedHead?.let { head ->
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
                     Spacer(Modifier.height(8.dp))
@@ -1156,21 +1198,35 @@ private fun LeafletAccordion(
                     Text(head, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
                     Spacer(Modifier.height(8.dp))
                 }
-                // Composition reads as the mockup does: one bullet per ingredient, name then strength.
-                val bullets = if (sec.key == "composition") {
-                    ingredientRows(p, ar, arabicDigits = false)
-                        // The strength and its full stop are one left-to-right isolate. Without it the
-                        // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
-                        // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
-                        .map { (name, strength) ->
-                            if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
-                        }
-                        .ifEmpty { body }
-                } else {
-                    body.mapIndexed { i, line -> leafletNumber(lines[i])?.let { "$it. $line" } ?: line }
-                }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    bullets.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
+                    if (sec.key == "composition") {
+                        // Composition reads as the mockup does: one bullet per ingredient, name then strength.
+                        val rows = ingredientRows(p, ar, arabicDigits = false)
+                            // The strength and its full stop are one left-to-right isolate. Without it the
+                            // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
+                            // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
+                            .map { (name, strength) ->
+                                if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
+                            }
+                            .ifEmpty { body }
+                        rows.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
+                    } else {
+                        // A numbered item keeps the record's own number and gets no bullet beside it;
+                        // text the record did not number keeps the bullet.
+                        bodyRaw.forEach { raw ->
+                            val marker = leafletMarker(raw)
+                            val heading = leafletHeading(raw)
+                            val text = cleanLeafletLine(raw)
+                            if (heading != null) {
+                                // "[H]" in the record marks the line as a header: the marker is markup
+                                // and never printed, and the line takes the section's bold head style.
+                                Text(heading, style = ddSt(14f, FontWeight.Bold, dd.textPrimary, 19f), softWrap = true)
+                            } else if (text.isNotBlank()) {
+                                if (marker != null) DdNumberedRow(marker, text, dd, color = dd.textSecondary)
+                                else DdBulletRow(text, dd, dot = tone.color, color = dd.textSecondary)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1312,7 +1368,7 @@ internal fun looksLikeHeading(t: String, prev: String? = null): Boolean {
 }
 
 internal fun cleanLeafletLine(raw: String): String {
-    var t = raw.trim()
+    var t = stripLeafletTags(raw).trim()
     t = t.replace(Regex("^[•\\u2022\\-–]+\\s*"), "")
     t = t.replace(Regex("^[0-9\\u0660-\\u0669]{1,3}\\s*[-.)\\u060C](?![0-9\\u0660-\\u0669])\\s*"), "")
     // A leaflet sub-part marker in front of its own text ("b. If any of…") is a divider, not content:
@@ -1330,6 +1386,78 @@ internal fun isSubPartMarker(raw: String): Boolean =
 internal fun isPlaceholderLine(t: String): Boolean {
     val n = t.trim().trim('/', '.', '-', ' ')
     return n.matches(Regex("(?i)^(غير مذكور( في النشرة)?(\\s*/\\s*not stated)?|not stated|not mentioned)$"))
+}
+
+/**
+ * A leading square-bracket tag the record uses as markup ("[H]" for a header line, and any other
+ * one-to-three character tag of the same shape). Bracketed abbreviations inside the text, such as
+ * (RA) or (OA), are real content: round brackets, never at the start of a line, so they are left be.
+ */
+private val LeafletTag = Regex("^\\s*\\[([^\\]\\n]{1,20})\\]\\s*[:.]?\\s*")
+
+/** The header text this line carries once its markup tag is removed, or null when the line is not a header. */
+internal fun leafletHeading(raw: String): String? {
+    val m = LeafletTag.find(raw) ?: return null
+    if (!m.groupValues[1].equals("H", ignoreCase = true)) return null
+    return raw.substring(m.range.last + 1).trim().ifBlank { null }
+}
+
+/** The line with any leading markup tag removed; the text itself is untouched. */
+internal fun stripLeafletTags(raw: String): String = raw.replace(LeafletTag, "")
+
+/** One leaflet row as drawn: the marker the record gives it ("1." / "\u0661-"), or null when it gives none. */
+internal data class LeafletItem(val marker: String?, val text: String)
+
+/** A number and the delimiter the record puts after it, in either digit set. */
+private val LeafletMarker = Regex("([0-9\u0660-\u0669]{1,3})\\s*([-.)\u060C])")
+
+/** The record's own line breaks, plus a break wherever its numbering starts a new item. */
+internal fun leafletSourceLines(content: String): List<String> =
+    content.replace("\r", "").split('\n').flatMap { it.split('\u2022') }
+        .flatMap { splitAtNumbering(it) }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+/**
+ * Splits one run of text at the record's own numbering. Only a number that continues the run it is in
+ * starts a new item, so "2. 3 times a day" stays inside its sentence instead of becoming an item.
+ */
+private fun splitAtNumbering(piece: String): List<String> {
+    val cuts = mutableListOf<Int>()
+    var prev: Int? = null
+    for (m in LeafletMarker.findAll(piece)) {
+        // A new item only starts where the record ended the one before it: a separator dash, the end
+        // of a sentence, or the start of the text. "take 2. 3 times a day" is one item, not two.
+        val before = piece.substring(0, m.range.first).trimEnd()
+        val boundary = before.isEmpty() || before.last().let {
+            it == '-' || it == '\u2013' || it == '\u2014' || it == '.' || it == '!' || it == '?' || it == '\u06D4'
+        }
+        if (!boundary) continue
+        val v = m.groupValues[1].map { if (it in '\u0660'..'\u0669') ('0' + (it - '\u0660')) else it }
+            .joinToString("").toIntOrNull() ?: continue
+        if (prev == null) { prev = v; continue }
+        if (v == prev + 1) { cuts += m.range.first; prev = v }
+    }
+    if (cuts.isEmpty()) return listOf(piece)
+    val out = mutableListOf<String>()
+    var start = 0
+    for (c in cuts) { out += piece.substring(start, c); start = c }
+    out += piece.substring(start)
+    return out.map { it.trim().trimEnd('-', '\u2013', '\u2014', ' ', ',').trim() }
+}
+
+/**
+ * The marker the record itself puts in front of this line, exactly as it writes it, or null. A number
+ * inside a measurement ("2.5 mg") is not a marker: the delimiter has to end the token.
+ */
+internal fun leafletMarker(raw: String): String? {
+    val t = raw.trim().trimStart('\u2022', '-', '\u2013', '\u2014', ' ').trim()
+    val m = LeafletMarker.find(t) ?: return null
+    if (m.range.first != 0) return null
+    val rest = t.substring(m.range.last + 1)
+    if (rest.isEmpty() || !rest.first().isWhitespace()) return null
+    if (rest.trimStart().firstOrNull()?.isDigit() == true) return null
+    return m.groupValues[1] + m.groupValues[2]
 }
 
 /** The number the source data itself gives this line ("1-", "2."), as Western digits, or null when the line is not numbered in the data. */
