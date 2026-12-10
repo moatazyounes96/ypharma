@@ -164,16 +164,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                    HomeSlideSection(arabic = ar, onOpenTarget = { target ->
-                        when {
-                            target == "feature:drug_search" -> activateInlineSearch()
-                            target.startsWith("category:") -> {
-                                val slug = target.removePrefix("category:")
-                                if (CloudCatalogRepository.isKnownCategory(slug)) selectCategory(slug)
-                            }
-                            else -> onOpenTarget(target)
-                        }
-                    })
                     Text(
                         text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
                         style = ddSt(19f, FontWeight.ExtraBold, tokens.headerInk),
@@ -267,10 +257,17 @@ fun HomeScreen(
                     }
                 } else {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        HomeSlideSection(arabic = ar, onOpenTarget = { target ->
+                            when {
+                                target == "feature:drug_search" -> activateInlineSearch()
+                                target.startsWith("category:") -> {
+                                    val slug = target.removePrefix("category:")
+                                    if (CloudCatalogRepository.isKnownCategory(slug)) selectCategory(slug)
+                                }
+                                else -> onOpenTarget(target)
+                            }
+                        })
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            Spacer(Modifier.height(14.dp))
-                            HomeHeroBanner(tokens = tokens, ar = ar, onOpen = { activateInlineSearch() })
-
                             Spacer(Modifier.height(18.dp))
                             HomeSectionLabel(if (ar) "الأدوات السريعة" else "QUICK TOOLS", tokens)
                             DdToolsGrid(homeQuickTools(tokens, ar, onTool) { onSelectTab("notifications") }, tokens)
