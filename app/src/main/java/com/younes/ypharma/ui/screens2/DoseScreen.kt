@@ -1062,7 +1062,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         Icon(
             YpIcons.Syringe,
             contentDescription = null,
-            tint = emerald.copy(alpha = 0.13f),
+            tint = emerald.copy(alpha = 0.20f),
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 4.dp, bottom = 2.dp)
@@ -1090,7 +1090,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
-                    style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                    style = ddSt(11f, FontWeight.Bold, emerald),
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -1156,11 +1156,6 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
         rule.weightFloorNote?.let { n ->
             Spacer(Modifier.height(4.dp))
             Text(n, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
-        }
-        val note = if (arabic) (rule.noteAr ?: rule.noteEn) else (rule.noteEn ?: rule.noteAr)
-        note?.let {
-            Spacer(Modifier.height(6.dp))
-            Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 16f))
         }
         rule.sourceUrl?.let {
             Spacer(Modifier.height(2.dp))
