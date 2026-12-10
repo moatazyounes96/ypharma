@@ -285,10 +285,15 @@ fun YpharmaTheme(
     // fell back to the default LIGHT scheme inside a dark app, which is why the dark-mode contrast
     // reports looked like a dozen separate styling bugs. It is derived from the same palette the
     // screens draw with, so there is still one source of colour.
+    // The dark scheme's accent is the light mint (#4FD39C), and white on it is 1.89:1 - unreadable.
+    // This navy ink measures 7.58:1 on it. Nothing paints a filled Material button today, which is
+    // exactly why this has to be right now: the next one added in dark mode would be illegible, and
+    // the cause would be two lines away from where the bug shows. Do not change these to white.
+    val darkOnAccent = Color(0xFF132A4E)
     val appColorScheme = if (palette.isDark) androidx.compose.material3.darkColorScheme(
-        primary = palette.accent, onPrimary = Color.White,
+        primary = palette.accent, onPrimary = darkOnAccent,
         primaryContainer = palette.accentTint, onPrimaryContainer = palette.textMain,
-        secondary = palette.accent, onSecondary = Color.White,
+        secondary = palette.accent, onSecondary = darkOnAccent,
         background = palette.bgPage, onBackground = palette.textMain,
         surface = palette.bgCard, onSurface = palette.textMain,
         surfaceVariant = palette.bgSurface, onSurfaceVariant = palette.textMuted,
