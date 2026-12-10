@@ -190,53 +190,53 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         results.forEach { c ->
             val cb = baseName(c.name)
             val pct = similarityPercent(myBase ?: cb, cb)
-            DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) {
+            DdCard(tokens = tokens, radius = 20.dp, padding = 18.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DdLtr {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = base?.name ?: query.trim(),
-                                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                                style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Text(
-                                text = "  ↔  ",
+                                text = "  ⇄  ",
                                 style = ddSt(13f, FontWeight.Bold, tokens.textSecondary),
                             )
                             Text(
                                 text = c.name,
-                                style = ddSt(13f, FontWeight.ExtraBold, tokens.brandInk),
+                                style = ddSt(15f, FontWeight.ExtraBold, tokens.brandInk),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     DdPill(
                         text = "$pct%",
-                        background = amber.copy(alpha = 0.14f),
+                        background = amber.copy(alpha = 0.10f),
                         foreground = amber,
-                        border = amber.copy(alpha = 0.30f),
+                        border = amber.copy(alpha = 0.38f),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 val mine = base?.ingredient?.takeIf { it.isNotBlank() }
                 DdLatin(
                     text = listOfNotNull(mine, c.ingredient?.takeIf { it.isNotBlank() }).joinToString("  ·  "),
                     tokens = tokens,
-                    size = 11f,
+                    size = 12.5f,
                     weight = FontWeight.Medium,
                     color = tokens.textSecondary,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (arabic) "المادتان الفعالتان مختلفتان: تشابه الاسم لا يعني تشابه الأثر."
                     else "The two active ingredients differ: a similar name is not a similar effect.",
-                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                    style = ddSt(12.5f, FontWeight.Medium, tokens.textSecondary, lh = 19f),
                 )
             }
         }
