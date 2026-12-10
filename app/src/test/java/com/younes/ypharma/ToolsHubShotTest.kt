@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.Recents
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.ToolsHubScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -28,6 +29,20 @@ class ToolsHubShotTest {
 
     @After fun reset() { AppThemeState.mode = ThemeMode.LIGHT }
 
+    private fun seedSaved(n: Int) {
+        repeat(n) { i ->
+            Recents.toggleSaved(
+                SearchHit(
+                    entityType = EntityType.MARKET_ITEM,
+                    entityId = 9000L + i,
+                    name = "Saved medicine ${i + 1}",
+                    subtitle = "drugs",
+                    status = "",
+                )
+            )
+        }
+    }
+
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent {
@@ -41,6 +56,6 @@ class ToolsHubShotTest {
         rule.onRoot().captureRoboImage("tools-$name.png")
     }
 
-    @Test fun light() = shot("light-ar", dark = false)
-    @Test fun dark() = shot("dark-ar", dark = true)
+    @Test fun light() { seedSaved(4); shot("light-ar", dark = false) }
+    @Test fun dark() { seedSaved(4); shot("dark-ar", dark = true) }
 }
