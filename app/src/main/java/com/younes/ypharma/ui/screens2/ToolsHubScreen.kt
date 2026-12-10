@@ -63,32 +63,32 @@ private fun toolCards(arabic: Boolean, unread: Int, savedCount: Int, dosesToday:
     ),
     ToolCard(
         "alternatives", YpIcons.SwapArrows,
-        "البدائل", "Alternatives",
+        "المشابهات", "Similar medicines",
         "نفس المادة الفعالة من شركات أخرى", "Same active ingredient, other companies",
-        "مثائل متطابقة", "Matching alternatives", Color(0xFF0284C7),
+        "نفس المادة الفعالة", "Same active ingredient", Color(0xFF0284C7),
     ),
     ToolCard(
         "reminders", YpIcons.DoseClock,
         "التذكيرات", "Reminders",
         "جرعاتك اليومية", "Your daily doses",
-        if (dosesToday > 0) (if (arabic) "$dosesToday اليوم" else "$dosesToday today") else null,
-        if (dosesToday > 0) (if (arabic) "$dosesToday اليوم" else "$dosesToday today") else null,
+        if (dosesToday > 0) (if (arabic) ArNum.digits("$dosesToday", true) + " اليوم" else "$dosesToday today") else null,
+        if (dosesToday > 0) (if (arabic) ArNum.digits("$dosesToday", true) + " اليوم" else "$dosesToday today") else null,
         Color(0xFF4F46E5),
     ),
     ToolCard(
         "saved", YpIcons.Bookmark,
         "المحفوظات", "Saved",
         "الأدوية التي حفظتها", "Medicines you saved",
-        if (savedCount > 0) (if (arabic) "$savedCount محفوظة" else "$savedCount saved") else null,
-        if (savedCount > 0) (if (arabic) "$savedCount محفوظة" else "$savedCount saved") else null,
+        if (savedCount > 0) (if (arabic) ArNum.digits("$savedCount", true) + " محفوظة" else "$savedCount saved") else null,
+        if (savedCount > 0) (if (arabic) ArNum.digits("$savedCount", true) + " محفوظة" else "$savedCount saved") else null,
         Color(0xFFE11D48), tall = false,
     ),
     ToolCard(
         "notifications", YpIcons.Bell,
         "الإشعارات", "Notifications",
         "تحديثات وإشعارات", "Alerts and updates",
-        if (unread > 0) (if (arabic) "$unread جديدة" else "$unread new") else null,
-        if (unread > 0) (if (arabic) "$unread جديدة" else "$unread new") else null,
+        if (unread > 0) (if (arabic) ArNum.digits("$unread", arabic) + " جديدة" else "$unread new") else null,
+        if (unread > 0) (if (arabic) ArNum.digits("$unread", arabic) + " جديدة" else "$unread new") else null,
         Color(0xFFD97706), tall = false,
     ),
 )
@@ -135,7 +135,7 @@ fun ToolsHubScreen(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        if (arabic) "${cards.size} أدوات" else "${cards.size} tools",
+                        if (arabic) ArNum.digits("${cards.size}", true) + " أدوات" else "${cards.size} tools",
                         style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7ECF3))
                         else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7ECF3)),
                         modifier = Modifier

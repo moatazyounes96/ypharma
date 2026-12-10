@@ -236,7 +236,7 @@ fun AlternativesScreen(
             if (peers.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        (if (arabic) "نفس المادة الفعالة" else "Same active ingredient") + " (" + peers.size + ")",
+                        (if (arabic) "نفس المادة الفعالة" else "Same active ingredient") + " (" + ArNum.digits("${peers.size}", arabic) + ")",
                         style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                         modifier = Modifier.weight(1f),
                     )
@@ -281,7 +281,7 @@ fun AlternativesScreen(
                                         if (pct > 0) {
                                             Spacer(Modifier.width(6.dp))
                                             DdPill(
-                                                text = "-" + pct + "%",
+                                                text = if (arabic) ArNum.digits("$pct%", true) else "-$pct%",
                                                 background = tokens.emeraldSurface,
                                                 foreground = tokens.emerald,
                                                 border = tokens.emeraldBorder,
@@ -298,8 +298,8 @@ fun AlternativesScreen(
     }
 }
 
-/** A price as the app writes it: the number in Latin digits with the currency beside it. */
+/** A price as the app writes it: the number in the screen's own digits with the currency beside it. */
 internal fun priceLabel(value: Double, arabic: Boolean): String {
-    val number = String.format(Locale.US, "%.2f", value)
+    val number = ArNum.digits(String.format(Locale.US, "%.2f", value), arabic)
     return number + (if (arabic) " ج.م" else " EGP")
 }
