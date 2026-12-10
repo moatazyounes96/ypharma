@@ -145,9 +145,11 @@ fun SavedScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                val form = (if (arabic) (hit.shortFormAr ?: hit.shortFormEn) else (hit.shortFormEn ?: hit.shortFormAr))
-                                    ?.takeIf { it.isNotBlank() }
-                                if (form != null) {
+                                // The saved row is a device-local hit: it carries the name, the Arabic
+                                // name and this one subtitle, so the form chip is what the row can show.
+                                // A price, a generic name or a manufacturer is not in the record, and
+                                // the row does not invent one.
+                                if (sub != null) {
                                     Spacer(Modifier.width(6.dp))
                                     Box(
                                         Modifier
@@ -156,20 +158,12 @@ fun SavedScreen(
                                             .padding(horizontal = 6.dp, vertical = 2.dp),
                                     ) {
                                         Text(
-                                            form,
+                                            sub,
                                             style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
                                             maxLines = 1,
                                         )
                                     }
                                 }
-                            }
-                            (hit.ingredientEn ?: hit.ingredientAr)?.takeIf { it.isNotBlank() }?.let { ing ->
-                                Spacer(Modifier.height(3.dp))
-                                DdLatin(ing, tokens, size = 11f, weight = FontWeight.Medium, color = tokens.textSecondary)
-                            }
-                            (hit.price ?: hit.finalPrice)?.toDoubleOrNull()?.let { price ->
-                                Spacer(Modifier.height(3.dp))
-                                DdPrice(savedPrice(price, arabic), tokens, size = 12f)
                             }
                         }
                         Spacer(Modifier.width(10.dp))
@@ -202,7 +196,3 @@ private fun savedCount(n: Int): String = when (n) {
     in 3..10 -> n.toString() + " أدوية محفوظة للوصول السريع"
     else -> n.toString() + " دواءً محفوظاً للوصول السريع"
 }
-
-/** A saved price as the mockup writes it: two decimals, Latin digits, the currency beside it. */
-private fun savedPrice(value: Double, arabic: Boolean): String =
-    String.format(java.util.Locale.US, "%.2f", value) + (if (arabic) " ج.م" else " EGP")
