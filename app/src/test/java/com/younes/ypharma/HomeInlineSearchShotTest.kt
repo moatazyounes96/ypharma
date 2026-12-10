@@ -61,12 +61,21 @@ class HomeInlineSearchShotTest {
         assertTrue(field.fetchSemanticsNode().boundsInRoot.bottom <= rail.fetchSemanticsNode().boundsInRoot.top)
         rule.onRoot().captureRoboImage("medicines-$suffix-empty.png")
         field.performClick()
-        rule.onNodeWithTag("home-search-input").assertIsFocused().performTextInput(match)
-        rule.onNodeWithTag("home-search-dropdown").assertIsDisplayed()
+        val input = rule.onNodeWithTag("home-search-input")
+        input.assertIsFocused().performTextInput(match)
+        val dropdown = rule.onNodeWithTag("home-search-dropdown")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("medicines-$suffix-suggestions.png")
+        try {
+            rule.waitUntil(5_000) { dropdown.isDisplayed() }
+        } catch (e: AssertionError) {
+            rule.onRoot(useUnmergedTree = true).printToLog("MedicinesSearchProof")
+            throw e
+        }
         rule.onNodeWithTag("dept-drugs").performClick()
         rule.onNodeWithTag("home-search-dropdown").assertDoesNotExist()
         val result = rule.onNode(hasAnyAncestor(hasTestTag("home-catalog-results")) and hasText(match))
-        result.assertIsDisplayed()
+        rule.waitUntil(5_000) { result.isDisplayed() }
         rule.onRoot().captureRoboImage("medicines-$suffix-results.png")
         result.performClick()
         rule.runOnIdle { assertEquals("3712", opened) }
