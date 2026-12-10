@@ -382,7 +382,7 @@ fun YpCategoryGridCard(
                         .padding(horizontal = YpSpace.S8, vertical = 2.dp)
                 ) {
                     // A count is a numeral: one function decides how every numeral in the app looks.
-                    val countStr = com.younes.ypharma.AppSettings.num(category.count)
+                    val countStr = com.younes.ypharma.AppSettings.num(category.count.toDouble(), 0)
                     Text(
                         text = countStr,
                         style = YpType.Caption.copy(fontWeight = FontWeight.Bold, color = theme.textMain),
