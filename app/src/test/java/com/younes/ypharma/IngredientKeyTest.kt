@@ -45,6 +45,15 @@ class IngredientKeyTest {
     }
 
     @Test
+    fun aLeadingCationIsNotTheSearchTerm() {
+        // The catalogue holds both spellings; both have to search for the substance, not the cation.
+        assertEquals("valproate", IngredientKey.lookupTerm("Sodium valproate"))
+        assertEquals("valproate", IngredientKey.lookupTerm("valproate Sodium"))
+        assertEquals(IngredientKey.of("Sodium valproate"), IngredientKey.of("valproate Sodium"))
+        assertEquals("valproate", IngredientKey.lookupTerm("Sodium Valproate"))
+    }
+
+    @Test
     fun theLookupTermFindsTheSubstanceNotTheSalt() {
         assertEquals("amoxicillin", IngredientKey.lookupTerm("Amoxicillin trihydrate"))
         assertEquals("ciprofloxacin", IngredientKey.lookupTerm("ciprofloxacin HCl monohydrate"))

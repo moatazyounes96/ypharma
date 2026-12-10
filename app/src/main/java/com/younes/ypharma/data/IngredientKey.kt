@@ -39,16 +39,27 @@ object IngredientKey {
         .sorted()
         .joinToString("+")
 
+    /** The cation a salt name may start with. It never names the substance, so it is not the search term. */
+    private val CATIONS = setOf("sodium", "potassium", "calcium", "magnesium")
+
     /**
      * A substring to send the server so it returns every candidate row for [ingredient], wide enough
      * to include the salt and hydrate spellings and narrow enough to stay one substance. The caller
      * still compares [of] on each row: the substring only decides what is fetched.
+     *
+     * A salt name can put the cation first ("Sodium valproate"), and searching for "sodium" would
+     * fetch every sodium salt in the catalogue instead of this substance (main, 2026-12-11: five
+     * valproate rows saw 5 candidates instead of 23, one saw none). So a leading cation is skipped
+     * and the substance after it is the term.
      */
-    fun lookupTerm(ingredient: String?): String = (ingredient ?: "")
-        .lowercase()
-        .split('+')
-        .firstOrNull()
-        ?.split(Regex("[^a-z0-9]+"))
-        ?.firstOrNull { it.isNotBlank() && it !in DROP && it.length >= 4 }
-        .orEmpty()
+    fun lookupTerm(ingredient: String?): String {
+        val tokens = (ingredient ?: "")
+            .lowercase()
+            .split('+')
+            .firstOrNull()
+            ?.split(Regex("[^a-z0-9]+"))
+            ?.filter { it.isNotBlank() && it !in DROP && it.length >= 4 }
+            .orEmpty()
+        return tokens.firstOrNull { it !in CATIONS } ?: tokens.firstOrNull().orEmpty()
+    }
 }
