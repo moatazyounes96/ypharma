@@ -272,41 +272,70 @@ fun InteractionsScreen(
             // A pair that is both inside one combination product and between two of them is one row
             // here and is not repeated on the product card below.
             val sel = selection
+            // A pair that two of the selected products both record is one risk, not two. It is drawn
+            // once here, tagged with the product that supplied each side, and dropped from the product
+            // cards below, so the same sentence never appears twice on one screen and the line above
+            // can never contradict the cards.
+            val crossPairs = linkedMapOf<String, InteractionPair>()
+            var anyPairAtAll = false
             if (sel is SelectionLookup.Loaded && selected.size >= 2) {
-                val shared = sel.data.pairs
-                if (shared.isNotEmpty()) {
-                    Card {
-                        Text(
-                            if (arabic) "تداخلات بين الأدوية المضافة" else "Interactions between the medicines in your list",
-                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Spacer(Modifier.height(YpSpace.S6))
-                        Text(
-                            if (arabic) "كل سطر يذكر الدوائين المعنيين." else "Each row names the two medicines it involves.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.TextMuted)
-                        )
-                        shared.forEach { sp ->
-                            val left = if (sp.aProducts.isEmpty()) sp.a else sp.a + " (" + sp.aProducts.joinToString(", ") + ")"
-                            val right = if (sp.bProducts.isEmpty()) sp.b else sp.b + " (" + sp.bProducts.joinToString(", ") + ")"
-                            PairBlock(sp.asPair(), arabic, "$left + $right")
+                val owners = mutableMapOf<String, MutableSet<Long>>()
+                sel.data.products.forEach { p ->
+                    p.ingredients.forEach { ing ->
+                        owners.getOrPut(ing.name.trim().lowercase()) { mutableSetOf() }.add(p.productId)
+                    }
+                }
+                sel.data.products.forEach { p ->
+                    p.pairs.forEach { pr ->
+                        anyPairAtAll = true
+                        val a = owners[pr.a.trim().lowercase()].orEmpty()
+                        val b = owners[pr.b.trim().lowercase()].orEmpty()
+                        if ((a + b).size >= 2) {
+                            val key = listOf(pr.a.trim().lowercase(), pr.b.trim().lowercase()).sorted().joinToString("|")
+                            crossPairs.getOrPut(key) { pr }
                         }
                     }
-                } else if (sel.data.products.any { it.inDataset }) {
-                    Card {
-                        Text(
-                            if (arabic) "لا يوجد تداخل مسجّل بين الأدوية المضافة." else "No interaction is recorded between the medicines in your list.",
-                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
-                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Spacer(Modifier.height(YpSpace.S6))
-                        Text(
-                            if (arabic) "هذا يعني أن السجل لا يحتوي على تداخل بينها، وليس تأكيدًا للسلامة." else "That means the record holds no interaction between them. It is not a confirmation of safety.",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = YpColor.Warning)
-                            else YpType.Body.copy(fontSize = 11.sp, color = YpColor.Warning)
-                        )
+                }
+            }
+            fun sideNames(ingredient: String): String = selected
+                .filter { (id, _) ->
+                    (sel as? SelectionLookup.Loaded)?.data?.products
+                        ?.firstOrNull { it.productId == id }
+                        ?.ingredients?.any { it.name.equals(ingredient, ignoreCase = true) } == true
+                }
+                .joinToString("، ") { it.second }
+            if (crossPairs.isNotEmpty()) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    DdCardTitle(
+                        if (arabic) "تداخل بين الأدوية المضافة" else "Interaction between the medicines in your list",
+                        tokens,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "كل سطر يذكر الدوائين المعنيين، والمستحضر الذي جاء بكل جانب منهما."
+                        else "Each row names the two medicines and the product that supplied each side.",
+                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                    )
+                    crossPairs.values.forEach { pr ->
+                        Spacer(Modifier.height(10.dp))
+                        PairBlock(pr, arabic, pr.a + " (" + sideNames(pr.a) + ") + " + pr.b + " (" + sideNames(pr.b) + ")")
                     }
+                }
+            } else if (sel is SelectionLookup.Loaded && selected.size >= 2 &&
+                !anyPairAtAll && sel.data.products.any { it.inDataset }
+            ) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    DdCardTitle(
+                        if (arabic) "لا يوجد تداخل مسجّل بين الأدوية المضافة"
+                        else "No interaction is recorded between the medicines in your list",
+                        tokens,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "هذا يعني أن السجل لا يحتوي على تداخل بينها، وليس تأكيدًا للسلامة."
+                        else "That means the record holds no interaction between them. It is not a confirmation of safety.",
+                        style = ddSt(11f, FontWeight.Medium, tokens.accentLookalike),
+                    )
                 }
             }
 
@@ -315,12 +344,6 @@ fun InteractionsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(name, style = if (arabic) YpType.DrugName.ar().copy(fontSize = 15.sp)
                         else YpType.DrugName.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
-                        Text(if (arabic) "حذف" else "Remove",
-                            style = YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.Danger),
-                            modifier = Modifier.clickable {
-                                selected = selected.filterNot { it.first == id }
-                                labelStates = labelStates - id
-                            })
                     }
                     Spacer(Modifier.height(YpSpace.S8))
                     when (val s = lookupFor(id)) {
@@ -337,15 +360,20 @@ fun InteractionsScreen(
 
                         is InteractionsLookup.Loaded -> {
                             val d = s.data
+                            val own = d.pairs.filterNot { pr ->
+                                crossPairs.containsKey(
+                                    listOf(pr.a.trim().lowercase(), pr.b.trim().lowercase()).sorted().joinToString("|")
+                                )
+                            }
                             when {
-                                d.pairs.isNotEmpty() -> {
+                                own.isNotEmpty() -> {
                                     Text(
-                                        if (arabic) "التداخلات المسجلة (${d.pairs.size})"
-                                        else "Recorded interactions (${d.pairs.size})",
+                                        if (arabic) "التداخلات المسجلة (${own.size})"
+                                        else "Recorded interactions (${own.size})",
                                         style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                                         else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
                                     )
-                                    d.pairs.forEach { p -> PairBlock(p, arabic) }
+                                    own.forEach { p -> PairBlock(p, arabic) }
                                 }
 
                                 d.ingredientCount == 0 -> Text(

@@ -157,6 +157,9 @@ class SevenScreensScreenShotTest {
                 concentrationMgPerMl = 91.4,
             ),
             weightText = "18",
+            // The rule set is dosed per weight and per age band, so a frame with only a weight stops at
+            // "enter the age" and never draws the dose. 36 months is inside this rule's 3 to 144 band.
+            ageMonthsText = "36",
         )
         InteractionsFrameSelected = listOf(1L to "Warfarin 5 mg tablets", 2L to "Aspirin 81 mg tablets")
         InteractionsFrameOverride = SelectionLookup.Loaded(

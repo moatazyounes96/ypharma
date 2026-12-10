@@ -128,9 +128,13 @@ fun AlternativesScreen(
         DdCard(
             tokens = tokens,
             radius = 24.dp,
-            watermark = { DdWatermark(YpIcons.SwapArrows, accent.copy(alpha = 0.12f)) },
+            watermark = if (picked == null) ({ DdWatermark(YpIcons.SwapArrows, accent.copy(alpha = 0.12f)) }) else null,
         ) {
-            DdCardTitle(if (arabic) "ابحث باسم الدواء" else "Search by drug name", tokens)
+            DdCardTitle(
+                if (picked == null) (if (arabic) "ابحث باسم الدواء" else "Search by drug name")
+                else (if (arabic) "الدواء المرجعي" else "Reference medicine"),
+                tokens,
+            )
             Spacer(Modifier.height(10.dp))
             if (picked == null) {
                 DdSearchField(
@@ -284,14 +288,14 @@ fun AlternativesScreen(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            Column(horizontalAlignment = Alignment.End) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 a.price?.let { price ->
                                     DdPrice(priceLabel(price, arabic), tokens, size = 13f)
                                     val ref = refPrice
                                     if (ref != null && ref > 0 && price < ref) {
                                         val pct = Math.round((1.0 - price / ref) * 100.0).toInt()
                                         if (pct > 0) {
-                                            Spacer(Modifier.height(4.dp))
+                                            Spacer(Modifier.width(6.dp))
                                             DdPill(
                                                 text = "-" + pct + "%",
                                                 background = tokens.emeraldSurface,
