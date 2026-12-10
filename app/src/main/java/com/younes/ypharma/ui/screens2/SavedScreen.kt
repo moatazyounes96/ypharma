@@ -191,18 +191,30 @@ fun SavedScreen(
                             }
                             pack?.let { p ->
                                 val latin = p.activeIngredientEn?.takeIf { it.isNotBlank() }
-                                val maker = (if (arabic) p.formManufacturerAr ?: p.formManufacturerEn
+                                // packages carries the scraped "form / company" blob. The company is the
+                                // tail after the slash; the form is already on the row, and the slash
+                                // itself breaks direction when it sits between Arabic and Latin text.
+                                val blob = (if (arabic) p.formManufacturerAr ?: p.formManufacturerEn
                                 else p.formManufacturerEn ?: p.formManufacturerAr)?.takeIf { it.isNotBlank() }
-                                val line = listOfNotNull(latin, maker).joinToString("  ·  ")
-                                if (line.isNotEmpty()) {
+                                val maker = blob?.substringAfterLast('/')?.trim()?.takeIf { it.isNotEmpty() } ?: blob
+                                latin?.let {
                                     Spacer(Modifier.height(5.dp))
                                     DdLatin(
-                                        text = line,
+                                        text = it,
                                         tokens = tokens,
                                         size = 11f,
                                         weight = FontWeight.Medium,
                                         color = tokens.textSecondary,
                                         modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                maker?.let {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        it,
+                                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }

@@ -192,6 +192,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
+                            Spacer(Modifier.width(7.dp))
                             Text(
                                 text = c.name,
                                 style = ddSt(15f, FontWeight.ExtraBold, tokens.brandInk),
