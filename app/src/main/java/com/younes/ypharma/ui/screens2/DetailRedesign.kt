@@ -78,8 +78,11 @@ internal fun DdLtr(content: @Composable () -> Unit) {
 }
 
 private fun DrawScope.ddGlow(glow: DdGlow) {
-    val r = size.minDimension * glow.radiusFrac
-    val center = Offset(size.width * glow.xFrac, size.height * glow.yFrac)
+    // Fractions of the width, but a fixed band of height: the page is one long scroll, so a glow at
+    // 8% of the whole column would sit above the fold and never be seen.
+    val band = 1100.dp.toPx()
+    val r = size.width * glow.radiusFrac * 1.7f
+    val center = Offset(size.width * glow.xFrac, band * glow.yFrac)
     drawCircle(
         brush = Brush.radialGradient(listOf(glow.color, Color.Transparent), center = center, radius = r),
         radius = r,
@@ -265,7 +268,7 @@ internal fun DdHeroCard(
                             model.name,
                             style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary, 25f),
                             softWrap = true,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -397,7 +400,9 @@ internal fun DdHeroCard(
                                         .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
-                                    DdLtr { Text(dose, style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1) }
+                                    DdLtr {
+                                        Text(dose, style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), softWrap = false)
+                                    }
                                 }
                             }
                         }
@@ -437,7 +442,7 @@ internal fun DdHeroCard(
                                 Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp,
                             )
                         } else {
-                            YpIcon(YpIcons.Company, null, Color.White, size = 17.dp)
+                            YpIcon(YpIcons.PriceTag, null, Color.White, size = 17.dp)
                         }
                         Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
                     }
@@ -557,6 +562,7 @@ internal fun DdMakerCard(
     registrationLabel: String,
     registrationNumber: String?,
     statusLabel: String?,
+    registrationExtra: String? = null,
     tokens: DdTokens,
     onCopyRegistration: () -> Unit,
 ) {
@@ -633,6 +639,9 @@ internal fun DdMakerCard(
                             Text(registrationNumber, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
                         }
                         YpIcon(YpIcons.Clipboard, null, tokens.textSecondary, size = 14.dp)
+                    }
+                    registrationExtra?.let {
+                        Text(it, style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), softWrap = true)
                     }
                 }
                 statusLabel?.let {

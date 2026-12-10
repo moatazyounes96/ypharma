@@ -399,7 +399,9 @@ fun DetailScreen(
     // The alternative's own department travels with the row (H-01): this used to be the old row number
     // alone, and MainActivity opened every one of them as "drugs", so an alternative from cosmetics,
     // supplements or devices landed on a drug page.
-    onOpenItem: (Long, String) -> Unit = { _, _ -> }
+    onOpenItem: (Long, String) -> Unit = { _, _ -> },
+    // The reviews card asks a guest to sign in; the host passes the app's own login route.
+    onSignIn: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -677,7 +679,7 @@ fun DetailScreen(
                                     isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد بدائل" else "No alternatives"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
-                            } ?: "…",
+                            } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
                             accent = dd.accentAlternatives,
                             icon = YpIcons.SwapArrows,
                         ) { sheet = 1 })
@@ -734,6 +736,10 @@ fun DetailScreen(
                                 registrationNumber = f.regNo?.takeIf { it.isNotBlank() },
                                 statusLabel = f.license?.takeIf { it.isNotBlank() }
                                     ?.let { com.younes.ypharma.data.CatalogLocalize.licenseStatus(it, ar) ?: it },
+                                registrationExtra = listOfNotNull(
+                                    p.marketingType?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسويق: " else "Marketing: ") + it },
+                                    p.pricingStatus?.takeIf { it.isNotBlank() }?.let { (if (ar) "التسعير: " else "Pricing: ") + it },
+                                ).joinToString(" · ").ifBlank { null },
                                 tokens = dd,
                                 onCopyRegistration = {},
                             )
@@ -775,9 +781,8 @@ fun DetailScreen(
 
                     // ===== LEAFLET ACCORDIONS (all collapsed until tapped) =====
                     // Sections that only repeat the card facts (form, route, manufacturer, ingredients, strength, price) are hidden (Moa, msg 43861003).
-                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "registration" && it.key != "reg_no" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
+                    val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.key != "eda_registration" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
-                        SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
                         Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
                             DdSectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", dd)
                             DdCard(dd, padding = 0.dp) {
@@ -818,7 +823,7 @@ fun DetailScreen(
                     // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
                     // and when that lands posts and ratings key on product_id and this DR scheme dies with
                     // the old host. Do not build anything new on it.
-                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar)
+                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar, onSignIn)
                     Spacer(Modifier.height(40.dp))
                 }
             }
@@ -1077,7 +1082,7 @@ private fun relTime(ms: Long?, ar: Boolean): String {
 }
 
 @Composable
-private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
+private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val drugId = "DR" + (1000000L + rowNo)
     val revision = remember(rowNo) {
@@ -1147,7 +1152,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
             tokens = dd,
         )
         if (!signedIn) {
-            DdReviewsGuest(ar, dd) { msg = errText("AUTH_REQUIRED") }
+            DdReviewsGuest(ar, dd, onSignIn)
         } else {
             DdCard(dd, padding = 16.dp) {
                 DdReviewsSignedIn(
@@ -1245,7 +1250,11 @@ private fun LeafletAccordion(
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                val lines = content.lines().filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
+                // A row is a line or a bullet, whichever the record actually used: the leaflet text
+                // is line-wrapped and sometimes arrives as one line with its bullets still in it.
+                val lines = content.split('\n').flatMap { it.split('•') }
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && !isSubPartMarker(it) && !isPlaceholderLine(cleanLeafletLine(it)) }
                 val single = lines.size == 1
                 lines.forEachIndexed { lineIndex, raw ->
                     val srcNum = leafletNumber(raw)
