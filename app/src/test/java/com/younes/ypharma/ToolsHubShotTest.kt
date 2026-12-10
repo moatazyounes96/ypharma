@@ -1,0 +1,43 @@
+package com.younes.ypharma
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.ui.components.YpTestStatusBarInset
+import com.younes.ypharma.ui.screens2.ToolsHubScreen
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeMode
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The Tools hub to Moa's mockup, Arabic light and Arabic dark. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ar-ldrtl-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
+class ToolsHubShotTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() { AppThemeState.mode = ThemeMode.LIGHT }
+
+    private fun shot(name: String, dark: Boolean) {
+        AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+        rule.setContent {
+            CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                ToolsHubScreen(arabic = true)
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("tools-$name.png")
+    }
+
+    @Test fun light() = shot("light-ar", dark = false)
+    @Test fun dark() = shot("dark-ar", dark = true)
+}
