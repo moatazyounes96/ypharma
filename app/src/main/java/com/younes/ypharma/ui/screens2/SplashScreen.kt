@@ -110,7 +110,7 @@ fun SplashScreen(
             OneLineFit(
                 capName,
                 color = Color.White,
-                maxSize = if (arabic) 38f else 42f,
+                maxSize = if (arabic) 46f else 50f,
                 minSize = 16f,
                 // 0.1.49: two families only — Cairo for Arabic, Quicksand for Latin.
                 fontFamily = if (arabic) SplashArScript else SplashScript,
@@ -121,7 +121,7 @@ fun SplashScreen(
                 WrapFit(
                     capDesc,
                     color = Color(0xFFE6EDF3),
-                    size = if (arabic) 15f else 16f,
+                    size = if (arabic) 16f else 17f,
                     minSize = 12f,
                     maxLines = 2,
                     fontFamily = if (arabic) SplashArScript else SplashScript,
@@ -134,7 +134,7 @@ fun SplashScreen(
             WrapFit(
                 if (arabic) plant.bodyAr else plant.bodyEn,
                 color = Color(0xFFD7E0E8),
-                size = if (arabic) 18f else 17f,
+                size = if (arabic) 19f else 18f,
                 minSize = 13f,
                 maxLines = 3,
                 fontFamily = if (arabic) SplashArSerif else SplashSerif,

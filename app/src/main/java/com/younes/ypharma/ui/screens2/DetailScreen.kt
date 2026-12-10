@@ -1074,8 +1074,12 @@ private fun sectionBeyondHeader(sec: DetailSectionItem, ar: Boolean, f: DrugFact
     }
 }
 
-/** The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup). */
-private data class LeafletTone(val icon: ImageVector, val color: Color)
+/**
+ * The mark and the colour a leaflet row carries. No two sections share a colour (Moa's mockup).
+ * A supporting row is drawn lighter than the thirteen: smaller, and in a muted hue, so the reader
+ * can tell the rows he named from the four that only fill out the sheet.
+ */
+private data class LeafletTone(val icon: ImageVector, val color: Color, val quiet: Boolean = false)
 
 /**
  * The thirteen leaflet marks, from Moa's own list of 10 Dec 2026: one Lucide icon and one colour per
@@ -1084,8 +1088,8 @@ private data class LeafletTone(val icon: ImageVector, val color: Color)
  * app's accent, so an unknown row still looks finished instead of borrowing a colour that means something.
  */
 private fun leafletTone(key: String, dd: DdTokens): LeafletTone {
-    fun tone(icon: ImageVector, light: Long, dark: Long) =
-        LeafletTone(icon, if (dd.isDark) Color(dark) else Color(light))
+    fun tone(icon: ImageVector, light: Long, dark: Long, quiet: Boolean = false) =
+        LeafletTone(icon, if (dd.isDark) Color(dark) else Color(light), quiet)
     return when (key) {
         // flask-conical
         "composition", "active_ingredients" -> tone(YpIcons.FlaskConical, 0xFF4F46E5, 0xFF8B85F0)
@@ -1113,6 +1117,15 @@ private fun leafletTone(key: String, dd: DdTokens): LeafletTone {
         "pharmacology" -> tone(YpIcons.Microscope, 0xFFC026D3, 0xFFDC74E6)
         // layers
         "atc" -> tone(YpIcons.Layers, 0xFFA16207, 0xFFCFA03A)
+        // The four rows his list does not name: own glyph, muted hue, drawn a step lighter.
+        // factory
+        "form_mfg" -> tone(YpIcons.Factory, 0xFF8A6E5A, 0xFFB79A83, quiet = true)
+        // package
+        "std_form" -> tone(YpIcons.ParcelBox, 0xFF7C8464, 0xFFA9B18F, quiet = true)
+        // route
+        "route" -> tone(YpIcons.Route, 0xFF7A6E93, 0xFFA79DBF, quiet = true)
+        // tag
+        "packs_price" -> tone(YpIcons.PriceTag, 0xFF6F6B66, 0xFFA5A09A, quiet = true)
         else -> LeafletTone(YpIcons.Info, dd.brand)
     }
 }
@@ -1145,7 +1158,8 @@ private fun LeafletAccordion(
             Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            YpIcon(tone.icon, null, tone.color, size = 16.dp)
+            // Bare glyph on the page ground: no tile, no tint behind it.
+            YpIcon(tone.icon, null, tone.color, size = if (tone.quiet) 14.dp else 16.dp)
             Spacer(Modifier.width(10.dp))
             Text(
                 if (ar) sec.labelAr else sec.labelEn,
