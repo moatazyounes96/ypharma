@@ -125,9 +125,9 @@ class GlassAppearanceScreenShotTest {
         rule.onRoot().captureRoboImage("$name.png")
     }
 
-    // The lower cards: notifications button, account actions, sign out. Dark and light.
-    @Test fun lowerCardsStandardDark() = shotScrolled("settings-notif-dark", true, ThemeStyle.STANDARD, "تسجيل الخروج")
-    @Test fun lowerCardsGlassDark() = shotScrolled("settings-notif-glass-dark", true, ThemeStyle.GLASS, "تسجيل الخروج")
-    @Test fun lowerCardsLight() = shotScrolled("settings-notif-light", false, ThemeStyle.STANDARD, "تسجيل الخروج")
-    @Test fun midCardsStandardDark() = shotScrolled("settings-mid-dark", true, ThemeStyle.STANDARD, "إشعارات الجهاز")
+    // The notifications card (button and badge) and the bottom of the screen, per theme.
+    @Test fun notifStandardDark() = shotScrolled("settings-notif-dark", true, ThemeStyle.STANDARD, "حالة التواجد")
+    @Test fun notifGlassDark() = shotScrolled("settings-notif-glass-dark", true, ThemeStyle.GLASS, "حالة التواجد")
+    @Test fun notifLight() = shotScrolled("settings-notif-light", false, ThemeStyle.STANDARD, "حالة التواجد")
+    @Test fun bottomStandardDark() = shotScrolled("settings-bottom-dark", true, ThemeStyle.STANDARD, "إخلاء المسؤولية")
 }
