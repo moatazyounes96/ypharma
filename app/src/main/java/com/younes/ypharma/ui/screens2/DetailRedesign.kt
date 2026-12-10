@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -232,7 +233,7 @@ internal fun DdArch(tokens: DdTokens) {
 
 internal data class DdHeroModel(
     val name: String,
-    val latinName: String?,
+    val otherName: String?,
     val priceNumber: String?,
     val priceCurrency: String,
     val concentrations: List<String>,
@@ -261,87 +262,90 @@ internal fun DdHeroCard(
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
-            // ---- identity row: the name takes the free space, the price badge never shrinks ----
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        YpIcon(YpIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // ---- identity row: the name takes the free space, the price badge never shrinks ----
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            YpIcon(YpIcons.Pill, null, Color(0xFF0EA5E9), size = 22.dp)
+                        }
                         Text(
                             model.name,
-                            style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary, 25f),
+                            style = ddSt(21f, FontWeight.ExtraBold, tokens.textPrimary, 27f),
                             softWrap = true,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f).testTag("detail-primary-name"),
                         )
-                        model.latinName?.let {
-                            Text(
-                                it,
-                                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
-                                softWrap = true,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
-                }
-                model.priceNumber?.let { num ->
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        DdLtr {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(num, style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f), maxLines = 1)
-                                Text(model.priceCurrency, style = ddSt(12f, FontWeight.Bold, tokens.priceText), maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- concentrations ----
-            if (model.concentrations.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    model.concentrations.forEachIndexed { index, label ->
-                        val active = index == model.selectedConcentration
+                    model.priceNumber?.let { num ->
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) tokens.emerald else tokens.recessed)
-                                .border(
-                                    1.dp,
-                                    if (active) tokens.emerald else tokens.recessedBorder,
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .clickable { onSelectConcentration(index) }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(tokens.recessed)
+                                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
                             DdLtr {
-                                Text(
-                                    label,
-                                    style = ddSt(
-                                        12f,
-                                        FontWeight.ExtraBold,
-                                        if (active) Color.White else tokens.textSecondary,
-                                    ),
-                                    maxLines = 1,
-                                )
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(num, style = ddSt(19f, FontWeight.ExtraBold, tokens.priceText, 22f), maxLines = 1)
+                                    Text(model.priceCurrency, style = ddSt(12f, FontWeight.Bold, tokens.priceText), maxLines = 1)
+                                }
                             }
                         }
                     }
+                }
+
+                // ---- concentrations ----
+                if (model.concentrations.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.padding(start = 52.dp).testTag("detail-strength-row"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        model.concentrations.forEachIndexed { index, label ->
+                            val active = index == model.selectedConcentration
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) tokens.emerald else tokens.recessed)
+                                    .border(
+                                        1.dp,
+                                        if (active) tokens.emerald else tokens.recessedBorder,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable { onSelectConcentration(index) }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                DdLtr {
+                                    Text(
+                                        label,
+                                        style = ddSt(
+                                            12f,
+                                            FontWeight.ExtraBold,
+                                            if (active) Color.White else tokens.textSecondary,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                model.otherName?.let {
+                    Text(
+                        it,
+                        style = ddSt(13f, FontWeight.SemiBold, tokens.textSecondary),
+                        softWrap = true,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 52.dp).testTag("detail-other-name"),
+                    )
                 }
             }
 
@@ -605,48 +609,45 @@ internal fun DdMakerCard(
 ) {
     val clipboard = LocalClipboardManager.current
     DdCard(tokens, padding = 0.dp) {
-        // ---- manufacturer row ----
-        Box(Modifier.fillMaxWidth().clipToBounds()) {
+        // Keep text and the real watermark in separate lanes in both layout directions.
+        Row(
+            Modifier.fillMaxWidth().clipToBounds().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
+                Text(
+                    makerName,
+                    style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                    softWrap = true,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("detail-maker-name"),
+                )
+                originLabel?.let {
+                    Box(
+                        Modifier
+                            .padding(top = 3.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                            .testTag("detail-maker-origin"),
+                    ) {
+                        Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary), maxLines = 1)
+                    }
+                }
+            }
+            // No fallback graphic when the manufacturer has no logo.
             if (logo != null) {
                 Image(
                     bitmap = logo,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .size(96.dp)
+                    modifier = Modifier.size(96.dp).testTag("detail-maker-logo")
                         .graphicsLayer { rotationZ = -12f; alpha = 0.07f },
                 )
-            }
-            // No else: a product with no logo shows nothing in the slot. The owner asked for the real
-            // logo or empty space, never a stand-in graphic (2026-12-10 16:58).
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(makerLabel, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
-                    Text(
-                        makerName,
-                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
-                        softWrap = true,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                originLabel?.let {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 9.dp, vertical = 4.dp),
-                    ) {
-                        Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary), maxLines = 1)
-                    }
-                }
             }
         }
         if (registrationNumber != null) {

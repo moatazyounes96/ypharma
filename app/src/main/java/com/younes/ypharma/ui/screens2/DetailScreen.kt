@@ -558,9 +558,10 @@ fun DetailScreen(
                     var pharm by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.PharmacyPrice>?>(null) }
                     val shopPhoto = pharm?.sortedBy { if (it.inStock == false) 1 else 0 }?.firstOrNull { !it.imageUrl.isNullOrBlank() }?.imageUrl
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
-                        val ddName = (if (ar) (p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)) else null)
-                            ?: p.tradeNameEn.trim().ifBlank { "—" }
-                        val ddLatin = if (ar) p.tradeNameEn.trim().takeIf { it.isNotBlank() && it != ddName } else f.form
+                        val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
+                        val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
+                        val ddName = (if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—"
+                        val ddOther = (if (ar) nameEn else nameAr)?.takeUnless { it.equals(ddName, ignoreCase = true) }
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
@@ -571,7 +572,7 @@ fun DetailScreen(
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
-                                latinName = ddLatin,
+                                otherName = ddOther,
                                 priceNumber = p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it },
                                 priceCurrency = if (ar) "ج.م" else "EGP",
                                 concentrations = ddConc,
