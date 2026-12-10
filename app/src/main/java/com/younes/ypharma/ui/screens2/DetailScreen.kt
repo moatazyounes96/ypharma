@@ -361,7 +361,7 @@ private fun SectionTitle(text: String, top: Dp) {
 
 @Composable
 private fun CardBox(modifier: Modifier = Modifier, padding: PaddingValues, content: @Composable () -> Unit) {
-    Box(modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(DC.Card)
+    Box(modifier.padding(horizontal = YpSpace.ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(DC.Card)
         .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(padding)) { content() }
 }
 
@@ -460,7 +460,7 @@ fun DetailScreen(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                     .background(DC.Navy).statusBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = if (pkg != null) 80.dp else 28.dp),
+                    .padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 20.dp, bottom = if (pkg != null) 80.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -683,7 +683,7 @@ fun DetailScreen(
                     val pricesUnavailable = rowNo <= 0L
                     val priceBusy = !pricesUnavailable && (pharm == null || cosLoading || liveLoading)
                     // ===== PRICES (wide button, 1057: swapped with Remind me, Moa msgs 49228373/49301794) =====
-                    if (!pricesUnavailable) Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
+                    if (!pricesUnavailable) Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth().height(56.dp).clip(com.younes.ypharma.ui.theme.YpShape.button).background(DC.Btn)
                         .clickable { sheet = 2 }, contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (priceBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
@@ -709,7 +709,7 @@ fun DetailScreen(
                                 else -> null
                             }
                     }
-                    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         data class Tile(val ic: ImageVector, val label: String, val sub: String, val subColor: Color, val act: () -> Unit)
                         listOf(
                             Tile(YpIcons.SwapArrows, if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
@@ -850,7 +850,7 @@ fun DetailScreen(
                         SectionTitle(if (ar) "الفوائد المعلنة" else "CLAIMS", 24.dp)
                         // CardBox puts its content in a Box, so header, list and the "more" link have to sit in
                         // one Column; as siblings they were drawn on top of each other.
-                        CardBox(modifier = Modifier.padding(horizontal = 20.dp), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+                        CardBox(modifier = Modifier.padding(horizontal = YpSpace.ScreenPadding), padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
                           Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(if (ar) "ما يقوله المصنع عن المنتج" else "What the manufacturer says", style = st(11.5f, FontWeight.Normal, DC.Muted))
@@ -879,7 +879,7 @@ fun DetailScreen(
                     val sections = remember(p, ar) { p.buildClinicalSections().filter { it.key != "product_id" && it.hasContent && sectionBeyondHeader(it, ar, f, p) } }
                     if (sections.isNotEmpty()) {
                         SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
-                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(horizontal = YpSpace.ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             sections.forEach { sec -> LeafletAccordion(sec, ar, p.sectionSources) }
                         }
                     }
@@ -900,7 +900,7 @@ fun DetailScreen(
                     }
                     if (leafletMsg != null) {
                         if (sections.isEmpty()) SectionTitle(if (ar) "النشرة الدوائية" else "LEAFLET", 24.dp)
-                        YpCard(Modifier.padding(horizontal = 20.dp)) {
+                        YpCard(Modifier.padding(horizontal = YpSpace.ScreenPadding)) {
                             Text(
                                 leafletMsg,
                                 style = (if (ar) YpType.Body.ar() else YpType.Body).copy(color = YpColor.TextMuted),
@@ -949,7 +949,7 @@ private fun MedicineSummaryCard(p: PackageDetail, f: DrugFacts, ar: Boolean, ima
     }
     val rows = ingredientRows(p, ar)
     val packText = packLineText(p, ar)
-    Box(Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()) {
+    Box(Modifier.pullUp(52.dp).padding(horizontal = YpSpace.ScreenPadding).fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth()
                 .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
@@ -1576,7 +1576,7 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).clip(RoundedCornerShape(28.dp)).background(DC.Card)
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)) {
+                .padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 12.dp, bottom = 20.dp)) {
                 // The mockup's grabber: the sheet reads as a sheet, not a dialog.
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp))
                     .background(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFF3A4258) else Color(0xFFD5DBE6))
@@ -2003,7 +2003,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
     val pack = cosPackSize(p.tradeNameEn)
     val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
     val desc = cos?.desc?.trim()
-    Box(Modifier.pullUp(52.dp).padding(horizontal = 20.dp).fillMaxWidth()) {
+    Box(Modifier.pullUp(52.dp).padding(horizontal = YpSpace.ScreenPadding).fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth()
                 .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = DC.Navy.copy(alpha = 0.14f), spotColor = DC.Navy.copy(alpha = 0.14f))
