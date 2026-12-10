@@ -1045,7 +1045,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // DISCLAIMER & PRIVACY NOTE
+            // DISCLAIMER
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1055,13 +1055,6 @@ fun LoginScreen(
                     else "For medication reminder only. Consult your physician or pharmacist.",
                     color = theme.textSoft,
                     fontSize = 11.sp,
-                    fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
-                )
-                Text(
-                    text = if (arabic) "بياناتك الصحية مشفرة ومحفوظة محلياً 100% على جهازك"
-                    else "All clinical records are 100% locally encrypted on your device.",
-                    color = theme.textSoft,
-                    fontSize = 10.sp,
                     fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
                 )
             }
