@@ -1,0 +1,61 @@
+name: Name index
+
+# Builds the local name index the app downloads (names.v3.tsv.gz + names.version.txt) from the same
+# two catalogue endpoints the app is built against. It publishes nothing: the artifacts are downloaded,
+# checked against the catalogue, and uploaded to the host by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      index_version:
+        description: 'Version to stamp in names.version.txt (empty = today, YYYYMMDD01)'
+        type: string
+        default: ''
+
+jobs:
+  build:
+    name: Build the name index
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the index
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          INDEX_VERSION: ${{ inputs.index_version }}
+          OUT_DIR: out
+        run: |
+          set -euo pipefail
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY; do
+            if [ -z "${!name:-}" ]; then echo "::error::$name is empty"; exit 1; fi
+          done
+          python3 ci/build_name_index.py 2>&1 | tee out.log
+
+      - name: Verify the built files
+        run: |
+          set -euo pipefail
+          ls -l out
+          python3 - <<'PY'
+          import gzip, hashlib, json
+          meta = json.load(open("out/names.version.txt"))
+          blob = open("out/names.v3.tsv.gz", "rb").read()
+          assert hashlib.sha256(blob).hexdigest() == meta["sha256"], "sha256 does not match the version file"
+          assert len(blob) == meta["bytes"], "byte count does not match the version file"
+          rows = gzip.decompress(blob).decode("utf-8").rstrip("\n").split("\n")
+          assert len(rows) == meta["rows"], f"row count {len(rows)} does not match the version file {meta['rows']}"
+          assert all(len(r.split("\t")) == 7 for r in rows), "a row does not have seven columns"
+          print("verified", meta)
+          PY
+
+      - name: Upload the index
+        uses: actions/upload-artifact@v4
+        with:
+          name: name-index
+          path: |
+            out/names.v3.tsv.gz
+            out/names.version.txt
+            out.log
