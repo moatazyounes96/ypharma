@@ -6,6 +6,10 @@ name: Android build
 on:
   workflow_dispatch:
     inputs:
+      render_all:
+        description: 'Record every roborazzi test in the unit-test task and upload every PNG under app/build (before/after evidence)'
+        type: boolean
+        default: false
       universal_apk:
         description: 'Also build the x86_64 emulator variant (-PuniversalApk)'
         type: boolean
@@ -126,6 +130,27 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
+
+      # Before/after evidence: runs every unit test with roborazzi in record mode, no class filter,
+      # and uploads every PNG the run produced under app/build.
+      - name: Record every roborazzi shot
+        if: always() && inputs.render_all
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --stacktrace 2>&1 | tee render-all.log
+          find app/build -name '*.png' > /tmp/pngs.txt || true
+          echo "pngs under app/build: $(wc -l < /tmp/pngs.txt)"
+          sed -n '1,50p' /tmp/pngs.txt
+
+      - name: Upload every rendered PNG
+        if: always() && inputs.render_all
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-shots
+          path: |
+            app/build/**/*.png
+            render-all.log
+          if-no-files-found: warn
 
       - name: Assemble debug APK
         run: |
