@@ -90,6 +90,14 @@ private fun DrawScope.ddGlow(glow: DdGlow) {
     )
 }
 
+/**
+ * The soft lights the two glass themes ask for, drawn on the page itself. The screen scrolls, so this
+ * has to sit on the scrolling column rather than on a fixed backdrop: without it the glass themes
+ * had nothing behind their translucent panes and read exactly like DARK.
+ */
+internal fun Modifier.ddGlassLights(tokens: DdTokens): Modifier =
+    if (tokens.glows.isEmpty()) this else this.drawBehind { tokens.glows.forEach { ddGlow(it) } }
+
 /** Page background: the theme's canvas, plus the soft lights the two glass themes ask for. */
 @Composable
 internal fun DdCanvas(tokens: DdTokens, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -401,7 +409,15 @@ internal fun DdHeroCard(
                                         .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
                                     DdLtr {
-                                        Text(dose, style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), softWrap = false)
+                                        // Sizes to its own text: no fixed width, no ellipsis. The chip was
+                                        // clipping the first ingredient to "١٠٠..." in the first render.
+                                        // No maxLines and no fixed width: a long strength wraps inside the
+                                        // chip instead of being cut to "1000..." by the chip's own clip.
+                                        Text(
+                                            dose,
+                                            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                            softWrap = true,
+                                        )
                                     }
                                 }
                             }

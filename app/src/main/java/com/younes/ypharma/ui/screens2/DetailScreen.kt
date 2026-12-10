@@ -459,7 +459,7 @@ fun DetailScreen(
         LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalDetailFont provides if (ar) YpFont.Cairo else YpFont.Quicksand
     ) {
-        Column(Modifier.fillMaxSize().background(ddTokens().canvas).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().background(ddTokens().canvas).ddGlassLights(ddTokens()).verticalScroll(rememberScrollState())) {
             val dd = ddTokens()
             val pkg = (detailState as? Resource.Success)?.data
             val detailPkgName = pkg?.tradeNameEn
