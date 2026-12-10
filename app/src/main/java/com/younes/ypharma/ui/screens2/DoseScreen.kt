@@ -826,20 +826,33 @@ private fun fmt(v: Double?): String = if (v == null) "-" else {
  */
 private fun unitLabel(unit: String, count: Double, arabic: Boolean): String {
     val n = Math.round(count).toInt()
-    return if (arabic) when (unit) {
+    // A unit the app does not know used to be labelled "mg"/"مجم", which invents a milligram figure
+    // for a rule that never said milligrams: an IU, mcg or gram rule would read as mg on a clinical
+    // dose line (review H-07). Every unit the app can name is listed; anything else is shown exactly
+    // as the dataset writes it, so the screen can be wrong only in the way the source is wrong.
+    val u = unit.trim().lowercase()
+    return if (arabic) when (u) {
         "puff" -> if (n == 2) "بختان" else if (n in 3..10) "بخات" else "بخة"
         "application" -> if (n == 2) "استخدامان" else if (n in 3..10) "استخدامات" else "استخدام"
         "drop" -> if (n == 2) "قطرتان" else if (n in 3..10) "قطرات" else "قطرة"
         "injection" -> if (n == 2) "حقنتان" else if (n in 3..10) "حقن" else "حقنة"
         "ml" -> "مل"
-        else -> "مجم"
-    } else when (unit) {
+        "mg" -> "مجم"
+        "mcg" -> "ميكروجرام"
+        "g" -> "جم"
+        "iu" -> "وحدة دولية"
+        else -> unit.trim()
+    } else when (u) {
         "puff" -> if (n == 1) "puff" else "puffs"
         "application" -> if (n == 1) "application" else "applications"
         "drop" -> if (n == 1) "drop" else "drops"
         "injection" -> if (n == 1) "injection" else "injections"
         "ml" -> "mL"
-        else -> "mg"
+        "mg" -> "mg"
+        "mcg" -> "mcg"
+        "g" -> "g"
+        "iu" -> "IU"
+        else -> unit.trim()
     }
 }
 
