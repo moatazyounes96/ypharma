@@ -31,9 +31,12 @@ object CommunityApi {
         action("feed", JSONObject().put("scope", scope).put("drug_id", drugId).put("cursor", cursor))
 
     suspend fun post(id: String) = action("post", JSONObject().put("id", id))
-    /** Home feed: foryou | following | trending, optional hashtag filter, cursor paging. */
-    suspend fun feed2(scope: String = "foryou", tag: String = "", cursor: String = "") =
-        rpc("talk_feed", JSONObject().put("p_scope", scope).put("p_tag", tag).put("p_cursor", cursor).put("p_limit", 20))
+    /**
+     * Home feed: foryou | following | trending, optional hashtag filter, cursor paging.
+     * [drug] must be the exact talk_posts.drug_id string (read from a post), never a product id or a display name.
+     */
+    suspend fun feed2(scope: String = "foryou", tag: String = "", cursor: String = "", drug: String = "") =
+        rpc("talk_feed", JSONObject().put("p_scope", scope).put("p_tag", tag).put("p_cursor", cursor).put("p_limit", 20).put("p_drug", drug))
 
     /** Top hashtags with post counts: {data:{tags:[{tag,count}]}}. */
     suspend fun hashtags() = rpc("talk_hashtags", JSONObject().put("p_limit", 14))

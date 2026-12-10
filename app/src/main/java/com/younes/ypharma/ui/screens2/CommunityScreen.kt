@@ -128,7 +128,7 @@ fun CommunityScreen(
         // Show the cached page at once, then refresh in the background.
         val cached = FeedCache[cacheKey]
         if (cached != null) { live = cached.first; cursor = cached.second; loading = false } else { live = emptyList(); loading = true }
-        val r = com.younes.ypharma.data.CommunityApi.feed2(effScope, tagFilter ?: "", "")
+        val r = com.younes.ypharma.data.CommunityApi.feed2(effScope, tagFilter ?: "", "", effDrug)
         if (!r.ok) {
             if (cached == null) live = emptyList()
             loadMsg = if (r.error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض talk" else "Sign in to see talk")
@@ -148,7 +148,7 @@ fun CommunityScreen(
             val c = cursor
             if (c != null && !loadingMore && !loading && live.isNotEmpty() && last >= live.size - 3) {
                 loadingMore = true
-                val r = com.younes.ypharma.data.CommunityApi.feed2(effScope, tagFilter ?: "", c)
+                val r = com.younes.ypharma.data.CommunityApi.feed2(effScope, tagFilter ?: "", c, effDrug)
                 if (r.ok) {
                     val more = parsePosts(com.younes.ypharma.data.CommunityApi.items(r)).let { ms -> if (effScope == "mine") ms.map { it.copy(mine = true) } else ms }
                     live = live + more.filter { m -> live.none { it.id == m.id } }
@@ -525,8 +525,15 @@ fun CommunityScreen(
                     val feed = live.filter { !HiddenPosts.isHidden(it.id) }
                     if (feed.isEmpty() && loading) items(4) { SkeletonCard() }
                     else if (feed.isEmpty()) item {
+                        val df = drugFilter
                         Text(
-                            loadMsg ?: (if (arabic) "لا توجد منشورات بعد" else "No community posts yet"),
+                            loadMsg ?: (if (df != null)
+                                (if (arabic)
+                                    "الفلتر على «${df.second}» ولم يرجع أي منشور. المفتاح المرسل: ${df.first}. جرّب إلغاء الفلتر."
+                                else
+                                    "Filter is on for \"${df.second}\" and nothing came back. Key sent: ${df.first}. Try clearing the filter.")
+                            else
+                                (if (arabic) "لا توجد منشورات بعد" else "No community posts yet")),
                             color = theme.textMuted,
                             modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
