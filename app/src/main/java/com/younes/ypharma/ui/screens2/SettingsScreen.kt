@@ -236,7 +236,7 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (verified) (if (arabic) (if (vRole == "doctor") "طبيب موثق" else if (vRole == "dentist") "طبيب أسنان موثق" else if (vRole == "pharmacist") "صيدلي موثق" else "حساب موثق") else (if (vRole == "doctor") "Verified doctor" else if (vRole == "dentist") "Verified dentist" else if (vRole == "pharmacist") "Verified pharmacist" else "Verified account")) else (if (arabic) "غير موثق" else "Not verified"),
-                                        color = if (verified) YpColor.MintDark else YpColor.TextMuted,
+                                        color = if (verified) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else YpColor.TextMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -333,7 +333,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) style.labelAr else style.labelEn,
-                                            color = if (active) Color.White else YpColor.Navy,
+                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 17.sp
                                         )
@@ -367,7 +367,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) mode.labelAr else mode.labelEn,
-                                            color = if (active) Color.White else YpColor.Navy,
+                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 13.sp
                                         )
@@ -401,7 +401,7 @@ fun SettingsScreen(
                                     ) {
                                         Text(
                                             text = if (arabic) bg.labelAr else bg.labelEn,
-                                            color = if (active) Color.White else YpColor.Navy,
+                                            color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
                                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 12.sp
                                         )
@@ -481,7 +481,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     text = quotaStatus,
-                                    style = YpType.Caption.copy(color = YpColor.MintDark, fontWeight = FontWeight.Bold),
+                                    style = YpType.Caption.copy(color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark), fontWeight = FontWeight.Bold),
                                     fontSize = 11.sp
                                 )
                             }
@@ -592,7 +592,7 @@ fun SettingsScreen(
                             Text(
                                 text = msg,
                                 fontSize = 12.sp,
-                                color = if (redeemOk) YpColor.MintDark else Color(0xFFB3261E)
+                                color = if (redeemOk) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFB3261E))
                             )
                         }
                     }
@@ -631,7 +631,7 @@ fun SettingsScreen(
                                 ) {
                                     Text(
                                         text = label,
-                                        color = if (active) Color.White else YpColor.Navy,
+                                        color = if (active) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF141926) else Color.White) else YpColor.Navy,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
@@ -663,13 +663,13 @@ fun SettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (notificationsGranted) YpColor.MintTint else Color(0xFFFEE2E2))
+                                    .background(if (notificationsGranted) YpColor.MintTint else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171).copy(alpha = 0.16f) else Color(0xFFFEE2E2)))
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = if (notificationsGranted) (if (arabic) "مفعلة" else "Granted")
                                     else (if (arabic) "غير مفعلة" else "Not granted"),
-                                    color = if (notificationsGranted) YpColor.MintDark else Color(0xFFDC2626),
+                                    color = if (notificationsGranted) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark) else (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp
                                 )
@@ -691,9 +691,14 @@ fun SettingsScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = com.younes.ypharma.ui.theme.YpShape.button,
+                            // Dark: the granted state used #1A1A1A on a #18181B card, grey on grey. It is an
+                            // outlined accent button there; the allow button gets dark ink on the lifted accent.
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (notificationsGranted) YpColor.NavyFill else YpColor.Mint
-                            )
+                                containerColor = if (notificationsGranted) (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color.Transparent else YpColor.NavyFill) else YpColor.Mint,
+                                contentColor = if (com.younes.ypharma.ui.theme.AppThemeState.isDark) (if (notificationsGranted) YpColor.Mint else Color(0xFF141926)) else Color.White
+                            ),
+                            border = if (notificationsGranted && com.younes.ypharma.ui.theme.AppThemeState.isDark)
+                                androidx.compose.foundation.BorderStroke(1.5.dp, YpColor.Mint) else null
                         ) {
                             Text(
                                 text = if (notificationsGranted) (if (arabic) "إعدادات الإشعارات" else "Notification settings")
@@ -808,11 +813,11 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = if (arabic) "فتح صفحة الدعم" else "Open support page",
-                                color = YpColor.MintDark,
+                                color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             )
-                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
+                            com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) YpColor.Mint else YpColor.MintDark))
                         }
                     }
                 }
@@ -868,7 +873,7 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = com.younes.ypharma.ui.theme.YpShape.button
                     ) {
-                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = Color(0xFFDC2626), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(text = if (arabic) "تسجيل الخروج" else "Sign out", color = (if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFDC2626)), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))

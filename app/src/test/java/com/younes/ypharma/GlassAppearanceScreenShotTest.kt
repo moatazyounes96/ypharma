@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -104,4 +106,28 @@ class GlassAppearanceScreenShotTest {
 
     // The standard dark theme, not the glass sheet: the accent dots have to sit on a plain dark card too.
     @Test fun standardDark() = shot("settings-dark", true, ThemeStyle.STANDARD)
+
+    private fun shotScrolled(name: String, dark: Boolean, style: ThemeStyle, text: String) {
+        AppSettings.language = AppLanguage.ARABIC
+        AppThemeState.style = style
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SettingsScreen(arabic = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText(text).performScrollTo()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$name.png")
+    }
+
+    // The lower cards: notifications button, account actions, sign out. Dark and light.
+    @Test fun lowerCardsStandardDark() = shotScrolled("settings-notif-dark", true, ThemeStyle.STANDARD, "تسجيل الخروج")
+    @Test fun lowerCardsGlassDark() = shotScrolled("settings-notif-glass-dark", true, ThemeStyle.GLASS, "تسجيل الخروج")
+    @Test fun lowerCardsLight() = shotScrolled("settings-notif-light", false, ThemeStyle.STANDARD, "تسجيل الخروج")
+    @Test fun midCardsStandardDark() = shotScrolled("settings-mid-dark", true, ThemeStyle.STANDARD, "إشعارات الجهاز")
 }

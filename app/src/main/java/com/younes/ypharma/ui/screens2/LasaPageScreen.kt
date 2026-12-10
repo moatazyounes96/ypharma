@@ -203,7 +203,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
                             )
                             Text(
                                 text = c.name,
-                                style = ddSt(13f, FontWeight.ExtraBold, tokens.brand),
+                                style = ddSt(13f, FontWeight.ExtraBold, tokens.brandInk),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),

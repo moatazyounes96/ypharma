@@ -168,8 +168,8 @@ fun NotificationsScreen(
                         Modifier
                             .height(34.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
                             .clickable { confirmAll = true }
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
@@ -191,7 +191,7 @@ fun NotificationsScreen(
         ) {
             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
                 when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = tokens.brand, strokeWidth = 2.5.dp)
+                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = tokens.brandInk, strokeWidth = 2.5.dp)
                     error != null -> Text(
                         // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
                         if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الإشعارات." else "Sign in to see notifications.")
@@ -222,7 +222,7 @@ fun NotificationsScreen(
                             val isReminder = n.kind == "reminder" || n.kind == "dose"
                             val isTalk = n.kind == "talk" || n.kind == "community" || n.kind == "reply"
                             val tint = when {
-                                isUpdate -> tokens.brand
+                                isUpdate -> tokens.brandInk
                                 isReminder -> tokens.emerald
                                 isTalk -> tokens.accentAvailability
                                 else -> tokens.textSecondary
@@ -308,7 +308,7 @@ fun NotificationsScreen(
                                             .clickable { confirmOne = n },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        YpIcon(YpIcons.Close, if (arabic) "حذف الإشعار" else "Delete notification", tokens.textSecondary, size = 14.dp)
+                                        YpIcon(YpIcons.Close, if (arabic) "حذف الإشعار" else "Delete notification", tokens.textPrimary, size = 14.dp)
                                     }
                                 }
                             }

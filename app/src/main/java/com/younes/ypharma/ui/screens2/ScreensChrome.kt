@@ -530,3 +530,11 @@ internal fun DdConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(cancel) } },
     )
 }
+
+/**
+ * The brand crimson as ink: text, icons and tinted tiles drawn straight on a dark card. #C81E42 is
+ * 3.0:1 on the dark card and less on its own 12% tint, so dark themes read the lifted crimson the
+ * Settings accent row uses (#E4697F, about 6:1). Fills that carry white text keep [DdTokens.brand].
+ */
+internal val DdTokens.brandInk: Color
+    get() = if (isDark) Color(0xFFE4697F) else brand

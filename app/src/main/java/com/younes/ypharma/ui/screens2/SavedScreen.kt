@@ -48,7 +48,7 @@ fun SavedScreen(
 ) {
     val items = Recents.saved
     val tokens = ddTokens()
-    val accent = tokens.brand
+    val accent = tokens.brandInk
 
     DdScreenFrame(
         tokens = tokens,
@@ -69,14 +69,14 @@ fun SavedScreen(
                 tokens = tokens,
                 radius = 24.dp,
                 padding = 20.dp,
-                watermark = { DdWatermark(YpIcons.Bookmark, accent.copy(alpha = 0.12f)) },
+                watermark = { DdWatermark(YpIcons.Bookmark, accent.copy(alpha = 0.16f)) },
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(accent.copy(alpha = 0.12f)),
+                            .background(accent.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         YpIcon(YpIcons.Bookmark, null, accent, size = 22.dp)
@@ -140,7 +140,7 @@ fun SavedScreen(
                             Modifier
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(accent.copy(alpha = 0.12f))
+                                .background(accent.copy(alpha = 0.16f))
                                 .clickable { Recents.toggleSaved(hit) },
                             contentAlignment = Alignment.Center,
                         ) {

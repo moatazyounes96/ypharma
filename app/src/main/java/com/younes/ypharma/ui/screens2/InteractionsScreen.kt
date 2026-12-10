@@ -356,8 +356,8 @@ fun InteractionsScreen(
                         is InteractionsLookup.Failed -> Text(
                             if (arabic) "تعذر تحميل بيانات التداخلات. حاول مرة أخرى."
                             else "Interaction data could not be loaded: ${s.message}",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brand)
-                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brand)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brandInk)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brandInk)
                         )
 
                         is InteractionsLookup.Loaded -> {
@@ -372,8 +372,8 @@ fun InteractionsScreen(
                                     Text(
                                         if (arabic) "التداخلات المسجلة (${own.size})"
                                         else "Recorded interactions (${own.size})",
-                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brand)
-                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brand)
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brandInk)
+                                        else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ddTokens().brandInk)
                                     )
                                     own.forEach { p -> PairBlock(p, arabic) }
                                 }
@@ -423,8 +423,8 @@ fun InteractionsScreen(
                         is LabelInteraction.Text -> {
                             Text(
                                 if (arabic) "نص النشرة الرسمية" else "Official leaflet text",
-                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().brand)
-                                else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().brand)
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().brandInk)
+                                else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().brandInk)
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(li.text,
@@ -448,8 +448,8 @@ fun InteractionsScreen(
 
                         is LabelInteraction.Failed -> Text(
                             if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",
-                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brand)
-                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brand)
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().brandInk)
+                            else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().brandInk)
                         )
                     }
                 }
