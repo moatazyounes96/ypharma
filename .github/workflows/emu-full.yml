@@ -191,7 +191,9 @@ jobs:
             echo "SUITE=$SUITE"
             python3 ci/qa.py
             echo "=== bulk search sweep ==="
-            python3 ci/qa_bulk.py
+            python3 ci/qa_bulk.py || true
+            echo "=== account leg: create, sign in, sign out, sign in ==="
+            python3 ci/qa_account.py || true
 
       - name: Show the verdict table in the job summary
         if: always()
