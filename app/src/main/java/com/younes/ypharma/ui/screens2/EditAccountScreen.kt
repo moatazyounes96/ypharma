@@ -103,6 +103,7 @@ class EditAccountActions(
     val onPhone: (String) -> Unit = {},
     val onSaveDetails: () -> Unit = {},
     val onRole: (String) -> Unit = {},
+    val onSyndicate: (String) -> Unit = {},
     val onPractice: (String) -> Unit = {},
     val onSaveRole: () -> Unit = {},
     val onOpenVerification: () -> Unit = {},
@@ -167,7 +168,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             }
         }
     }
-    val locked = vstatus == "approved"
+    val locked = vstatus == "approved" || vstatus == "verified"
     suspend fun loadAvatar(path: String?) {
         if (path.isNullOrBlank()) return
         val b = CommunityApi.avatarBytes(path) ?: return
@@ -317,6 +318,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 run(t("تم حفظ البيانات.", "Details saved.")) { AuthStore.updateAccount(nameAr, nameEn, phone) }
             },
             onRole = { if (!locked) { role = it; needsVerify = false } },
+            onSyndicate = { if (!locked) syndicate = it },
             onPractice = { if (!locked) practice = it },
             onSaveRole = {
                 // Verified accounts never reach the request: the button is not drawn, and the action
@@ -492,9 +494,14 @@ private fun StatusBanner(text: String, ok: Boolean, tokens: FourTokens, arabic: 
             .border(1.dp, tint.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
+        val bannerInk = if (ok) {
+            if (tokens.isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+        } else {
+            if (tokens.isDark) Color(0xFFFDA4AF) else Color(0xFF9F1239)
+        }
         Text(
             text,
-            style = fourStyle(arabic, 12f, FontWeight.SemiBold, if (tokens.isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)),
+            style = fourStyle(arabic, 12f, FontWeight.SemiBold, bannerInk),
         )
     }
 }
@@ -706,10 +713,12 @@ private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: Fou
                         Spacer(Modifier.height(6.dp))
                         FourField(
                             value = ui.syndicate,
-                            onChange = {},
+                            onChange = actions.onSyndicate,
                             tokens = tokens,
                             arabic = arabic,
                             ltr = true,
+                            kb = KeyboardType.Number,
+                            maxLength = 20,
                             enabled = !ui.locked,
                             // A verified account does not get an editable field here: no keyboard, no
                             // caret, no paste. It is drawn as a value that reads as locked, which is
@@ -1067,7 +1076,7 @@ private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
             // On the start side, behind the labels: both rows put their Change button at the end, and
             // a 12%-alpha watermark under a 12%-alpha button reads as a smudge, not as decoration.
             Watermark(
-                icon = YpIcons.Shield,
+                icon = YpIcons.ShieldSecurity,
                 tint = Color(0xFFC81E42).copy(alpha = if (tokens.isDark) 0.10f else 0.08f),
                 size = 80.dp,
                 alignment = Alignment.BottomStart,

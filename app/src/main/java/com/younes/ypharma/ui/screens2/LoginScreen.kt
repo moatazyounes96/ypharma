@@ -758,7 +758,7 @@ fun LoginScreen(
                                         }
                                     }
                                 }
-                                OutlinedTextField(value = phone, onValueChange = { phone = it.filter { ch -> ch.isDigit() }.take(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontSize = 15.sp, color = theme.textMain), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                                OutlinedTextField(value = phone, onValueChange = { phone = com.younes.ypharma.Digits.digitsOnly(it).take(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(12.dp), colors = fc0, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr, fontSize = 15.sp, color = theme.textMain), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                             }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -776,7 +776,7 @@ fun LoginScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             OutlinedTextField(
                                 value = handle,
-                                onValueChange = { v -> handle = v.lowercase().filter { ch -> (ch in 'a'..'z') || ch.isDigit() || ch == '_' || ch == '.' }.take(20) },
+                                onValueChange = { v -> handle = v.lowercase().filter { ch -> (ch in 'a'..'z') || (ch in '0'..'9') || ch == '_' || ch == '.' }.take(20) },
                                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = fch, singleLine = true,
                                 placeholder = { Text(if (arabic) "مثال: ahmed.pharm" else "e.g. ahmed.pharm", fontSize = 13.sp, color = theme.textSoft) }
                             )
@@ -796,7 +796,7 @@ fun LoginScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf(if (arabic) "ممارس" else "Practicing", if (arabic) "طالب" else "Student", if (arabic) "متقاعد" else "Retired").forEachIndexed { i, t ->
                                     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (practiceStatus == i) theme.accent else theme.bgCard).border(1.dp, theme.borderCard, RoundedCornerShape(20.dp)).clickable { practiceStatus = i }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                                        Text(t, fontSize = 12.sp, fontFamily = ff, fontWeight = FontWeight.Bold, color = if (practiceStatus == i) Color.White else theme.textMain)
+                                        Text(t, fontSize = 12.sp, fontFamily = ff, fontWeight = FontWeight.Bold, color = if (practiceStatus == i) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain)
                                     }
                                 }
                             }
@@ -959,7 +959,7 @@ fun LoginScreen(
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = Color.White,
+                            color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White),
                             fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
                         )
                     }

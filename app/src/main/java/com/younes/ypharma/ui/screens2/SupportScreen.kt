@@ -38,14 +38,15 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(if (arabic) "دعم التطبيق" else "Support the app", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }
+            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
     }) { pad ->
         Column(
             modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (arabic) "عن التطبيق" else "About the app", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     Text(
@@ -55,7 +56,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     )
                 }
             }
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (arabic) "لماذا الدعم" else "Why support", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     Text(
@@ -65,7 +66,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     )
                 }
             }
-            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
+            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(if (arabic) "قنوات الدعم" else "Support channels", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
                     OutlinedButton(onClick = { runCatching { uri.openUri("https://ipn.eg/S/moatazyounes96/instapay/8MONrB") } }, modifier = Modifier.fillMaxWidth()) {

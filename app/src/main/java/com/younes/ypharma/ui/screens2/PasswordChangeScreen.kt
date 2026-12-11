@@ -69,7 +69,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgSurface).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(YpColor.SurfaceSubtle).clickable { onBack() }, contentAlignment = Alignment.Center) {
@@ -97,9 +97,6 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                 Spacer(Modifier.height(14.dp))
                 if (mode == 0) {
                     YpField(t("كلمة المرور الحالية", "Current password"), current, { current = it }, KeyboardType.Password, secret = !show)
-                    TextButton(onClick = { show = !show }) {
-                        Text(if (show) t("إخفاء", "Hide") else t("إظهار", "Show"), color = YpColor.MintDark)
-                    }
                 } else {
                     Text(email, color = YpColor.Text, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
@@ -114,7 +111,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                             }
                         }
                     } else {
-                        YpField(t("الكود", "Code"), code, { code = it.filter { c -> c.isDigit() }.take(8) }, KeyboardType.Number)
+                        YpField(t("الكود", "Code"), code, { code = com.younes.ypharma.Digits.digitsOnly(it).take(8) }, KeyboardType.Number)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -123,6 +120,9 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                 YpField(t("كلمة المرور الجديدة", "New password"), np, { np = it }, KeyboardType.Password, secret = !show)
                 Spacer(Modifier.height(12.dp))
                 YpField(t("تأكيد كلمة المرور", "Confirm password"), np2, { np2 = it }, KeyboardType.Password, secret = !show)
+                TextButton(onClick = { show = !show }) {
+                    Text(if (show) t("إخفاء كلمة المرور", "Hide password") else t("إظهار كلمة المرور", "Show password"), color = YpColor.MintText)
+                }
                 Spacer(Modifier.height(16.dp))
                 YpPrimaryButton(
                     text = t("حفظ كلمة المرور", "Save the password"),
@@ -150,7 +150,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                 }
                 if (msg != null) {
                     Spacer(Modifier.height(10.dp))
-                    Text(msg!!, color = if (ok) YpColor.MintDark else YpColor.Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(msg!!, color = if (ok) YpColor.MintText else (if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else YpColor.Danger), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(30.dp))

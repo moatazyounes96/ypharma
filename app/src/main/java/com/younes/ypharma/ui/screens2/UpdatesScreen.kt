@@ -172,7 +172,7 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                         style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                     )
                     Spacer(Modifier.height(4.dp))
-                    DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brand)
+                    DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brandInk)
                 }
                 if (u != null) {
                     DdPill(
@@ -201,6 +201,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                 failed -> Text(
                     if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+                upToDate -> Text(
+                    if (arabic) "أنت على أحدث إصدار." else "You are on the latest version.",
+                    style = ddSt(12f, FontWeight.Bold, tokens.emerald),
                 )
                 u != null -> {
                     Text(

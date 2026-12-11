@@ -73,7 +73,7 @@ data class VerificationUi(
     val roleEditable: Boolean get() = !pendingLike && !verified
     /** One document at least, and a syndicate number whenever the role needs one. */
     val canSubmit: Boolean
-        get() = files.isNotEmpty() && (role == "user" || syndicate.trim().isNotEmpty()) && !busy
+        get() = files.isNotEmpty() && (role == "patient" || role == "user" || syndicate.trim().isNotEmpty()) && !busy
 }
 
 /** Every tap the screen can raise. */
@@ -453,7 +453,8 @@ private fun PendingStatusCard(ui: VerificationUi, tokens: FourTokens) {
                         style = fourStyle(arabic, 18f, FontWeight.ExtraBold, tokens.textPrimary, lineHeight = 23f),
                     )
                     Text(
-                        privacyText(arabic),
+                        if (arabic) "تم استلام طلبك ومستنداتك بنجاح، وتقوم الإدارة حالياً بمراجعتها بسرية تامة ولا تظهر لأي مستخدم آخر."
+                        else "Your request and documents have been received and are under private admin review. They are never shown to other users.",
                         style = fourStyle(arabic, 12f, FontWeight.Normal, tokens.textSecondary, lineHeight = 18f),
                     )
                 }
@@ -634,8 +635,7 @@ private fun VerifiedStatusCard(ui: VerificationUi, tokens: FourTokens) {
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            if (arabic) "شارة الصيدلي الموثق مفعّلة على حسابك"
-                            else "Verified pharmacist badge is active on your profile",
+                            verifiedBadgeSubtitle(ui.role, arabic),
                             style = fourStyle(
                                 arabic, 11f, FontWeight.SemiBold,
                                 if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669), lineHeight = 15f,
@@ -669,7 +669,7 @@ private fun VerifiedStatusCard(ui: VerificationUi, tokens: FourTokens) {
 // Role and syndicate: editable before submission, locked after it
 // ------------------------------------------------------------------------------------------------
 
-private val Roles = listOf("user", "pharmacist", "doctor", "dentist")
+private val Roles = listOf("patient", "pharmacist", "doctor", "dentist")
 private val Practices = listOf("practicing", "student", "retired")
 
 private fun roleLabel(key: String, arabic: Boolean) = when (key) {
@@ -677,6 +677,13 @@ private fun roleLabel(key: String, arabic: Boolean) = when (key) {
     "doctor" -> if (arabic) "طبيب" else "Doctor"
     "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
     else -> if (arabic) "مستخدم" else "User"
+}
+
+private fun verifiedBadgeSubtitle(role: String, arabic: Boolean) = when (role) {
+    "doctor" -> if (arabic) "شارة الطبيب الموثّق مفعّلة على حسابك" else "Verified doctor badge is active on your profile"
+    "dentist" -> if (arabic) "شارة طبيب الأسنان الموثّق مفعّلة على حسابك" else "Verified dentist badge is active on your profile"
+    "pharmacist" -> if (arabic) "شارة الصيدلي الموثّق مفعّلة على حسابك" else "Verified pharmacist badge is active on your profile"
+    else -> if (arabic) "شارة الحساب الموثّق مفعّلة على حسابك" else "Verified account badge is active on your profile"
 }
 
 private fun practiceLabel(key: String, arabic: Boolean) = when (key) {
@@ -754,6 +761,7 @@ private fun RoleSyndicateCard(ui: VerificationUi, actions: VerificationActions, 
                 }
             }
 
+            if (ui.role != "patient" && ui.role != "user") {
             Column {
                 Text(
                     if (arabic) "رقم القيد بالنقابة" else "Syndicate registration number",
@@ -784,6 +792,7 @@ private fun RoleSyndicateCard(ui: VerificationUi, actions: VerificationActions, 
                         ) { actions.onPractice(key) }
                     }
                 }
+            }
             }
         }
     }

@@ -197,7 +197,7 @@ fun CommunityScreen(
         AlertDialog(
             onDismissRequest = { commentFor = null },
             title = { Text(if (arabic) "أضف تعليقاً" else "Add a comment") },
-            text = { Column { OutlinedTextField(text, { text = it }, minLines = 2); err?.let { Text(it, color = Color.Red, fontSize = 12.sp) } } },
+            text = { Column { OutlinedTextField(text, { text = it }, minLines = 2); err?.let { Text(it, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontSize = 12.sp) } } },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
@@ -218,7 +218,7 @@ fun CommunityScreen(
             text = {
                 Column {
                     Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
-                    resultMsg?.let { Text(it, color = Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
+                    resultMsg?.let { Text(it, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
                 }
             },
             confirmButton = {
@@ -246,7 +246,7 @@ fun CommunityScreen(
                             deleteBusy = false
                         }
                     }
-                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
+                }) { Text(if (arabic) "حذف" else "Delete", color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F)) }
             },
             dismissButton = { TextButton(enabled = !deleteBusy, onClick = { deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )
@@ -264,7 +264,7 @@ fun CommunityScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(eTitle, { eTitle = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(if (arabic) "العنوان" else "Title") })
                     OutlinedTextField(eBody, { eBody = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { Text(if (arabic) "النص" else "Text") })
-                    errMsg?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                    errMsg?.let { Text(it, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontSize = 12.sp) }
                 }
             },
             confirmButton = {
@@ -497,7 +497,7 @@ fun CommunityScreen(
                         ) {
                             Text(
                                 "#" + label,
-                                color = if (on) Color.White else theme.textMuted,
+                                color = if (on) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMuted,
                                 fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                 fontFamily = if (tagAr) YpFont.Arabic else YpFont.Quicksand,
                                 maxLines = 1, softWrap = false,
@@ -774,12 +774,12 @@ fun CommunityPostCard(
                         )
                         if (mine) {
                             DropdownMenuItem(
-                                text = { Text(if (arabic) "حذف المنشور" else "Delete post", color = Color(0xFFD32F2F)) },
+                                text = { Text(if (arabic) "حذف المنشور" else "Delete post", color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFD32F2F)) },
                                 onClick = { menuOpen = false; onDelete() }
                             )
                         } else {
                             DropdownMenuItem(
-                                text = { Text(if (arabic) "الإبلاغ عن المنشور" else "Report post", color = Color(0xFFD32F2F)) },
+                                text = { Text(if (arabic) "الإبلاغ عن المنشور" else "Report post", color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFD32F2F)) },
                                 onClick = { menuOpen = false; onReport() }
                             )
                         }
@@ -881,7 +881,7 @@ fun CommunityPostCard(
                                     }
                                 }
                                 Box(Modifier.size(30.dp).clip(CircleShape).background(if (tc.myVote == 1) theme.accent else Color.Transparent).clickable { castVote(1) }, contentAlignment = Alignment.Center) {
-                                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 14.dp, if (tc.myVote == 1) Color(0xFF06281F) else theme.textMuted)
+                                    com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 14.dp, if (tc.myVote == 1) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMuted)
                                 }
                                 Text("${tc.score}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = theme.textMain, maxLines = 1, softWrap = false)
                                 Box(Modifier.size(30.dp).clip(CircleShape).background(if (tc.myVote == -1) theme.textMuted else Color.Transparent).clickable { castVote(-1) }, contentAlignment = Alignment.Center) {
@@ -892,7 +892,7 @@ fun CommunityPostCard(
                     }
                     OutlinedTextField(replyText, { replyText = it }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 4,
                         placeholder = { Text(if (arabic) "اكتب تعليقًا" else "Write a comment") })
-                    replyErr?.let { Text(it, color = Color.Red, fontSize = 12.sp) }
+                    replyErr?.let { Text(it, color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontSize = 12.sp) }
                     Button(onClick = {
                         val t = replyText.trim()
                         if (t.isEmpty()) return@Button
@@ -901,7 +901,7 @@ fun CommunityPostCard(
                             if (r.ok) { replyText = ""; replyErr = null; extraComments += 1; loadThread() }
                             else replyErr = (if (arabic) "تعذر الإرسال: " else "Failed: ") + (r.error ?: "?")
                         }
-                    }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = Color(0xFF06281F))) { Text(if (arabic) "إرسال" else "Send") }
+                    }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White))) { Text(if (arabic) "إرسال" else "Send") }
                 }
             }
         }

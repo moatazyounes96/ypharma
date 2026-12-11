@@ -101,7 +101,7 @@ fun PostCreateScreen(
                             fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                             fontFamily = cairo
                         ),
-                        color = if (on) Color.White else theme.textMain,
+                        color = if (on) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -188,7 +188,7 @@ fun PostCreateScreen(
         }
         err?.let {
             Spacer(Modifier.height(8.dp))
-            Text(it, color = Color(0xFFB3261E), style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo))
+            Text(it, color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFB3261E), style = MaterialTheme.typography.bodySmall.copy(fontFamily = cairo))
         }
         Spacer(Modifier.height(18.dp))
         Button(
@@ -245,11 +245,11 @@ fun PostCreateScreen(
             shape = YpDs.Shape,
             colors = ButtonDefaults.buttonColors(containerColor = theme.accent)
         ) {
-            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White), strokeWidth = 2.dp)
             else Text(
                 if (arabic) "نشر" else "Post",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, fontFamily = cairo),
-                color = Color.White
+                color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White)
             )
         }
         Spacer(Modifier.height(24.dp))

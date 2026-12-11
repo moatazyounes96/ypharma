@@ -85,10 +85,10 @@ fun UserProfileScreen(
         .ifBlank { if (arabic) "مستخدم" else "User" }
     // No invented fallback role: an unknown or empty role prints nothing.
     val roleLabel = when (role.lowercase()) {
-        "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
+        "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
         "doctor" -> if (arabic) "طبيب" else "Doctor"
         "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
-        "patient" -> if (arabic) "مستخدم" else "User"
+        "patient", "user" -> if (arabic) "مستخدم" else "User"
         else -> ""
     }
     val specialties = remember(author) {
@@ -132,7 +132,7 @@ fun UserProfileScreen(
                     ) {
                         Text(
                             if (arabic) "حظر" else "Block",
-                            color = Color(0xFFB3261E), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                            color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFB3261E), fontSize = 12.sp, fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -161,7 +161,7 @@ fun UserProfileScreen(
                                     }
                                 }
                             }
-                        ) { Text(if (arabic) "حظر" else "Block", color = Color(0xFFB3261E)) }
+                        ) { Text(if (arabic) "حظر" else "Block", color = if (theme.isDark) Color(0xFFF87171) else Color(0xFFB3261E)) }
                     },
                     dismissButton = {
                         androidx.compose.material3.TextButton(onClick = { blockConfirm = false }) {
@@ -233,10 +233,10 @@ fun UserProfileScreen(
                                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                YpGlyph(YpIcons.Check, 12.dp, YpColor.MintDark)
+                                                YpGlyph(YpIcons.Check, 12.dp, YpColor.MintText)
                                                 Text(
                                                     if (arabic) "موثّق" else "Verified",
-                                                    color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                                                    color = YpColor.MintText, fontSize = 11.sp, fontWeight = FontWeight.Bold
                                                 )
                                             }
                                         }
@@ -301,7 +301,7 @@ fun UserProfileScreen(
                                         ) {
                                             Text(
                                                 if (following) (if (arabic) "متابَع" else "Following") else (if (arabic) "متابعة" else "Follow"),
-                                                color = if (following) theme.textMain else Color(0xFF06281F),
+                                                color = if (following) theme.textMain else (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White),
                                                 fontWeight = FontWeight.Bold, fontSize = 14.sp
                                             )
                                         }
@@ -351,7 +351,7 @@ fun UserProfileScreen(
 @Composable
 private fun StatCell(label: String, value: String, theme: com.younes.ypharma.ui.theme.YpharmaPalette, modifier: Modifier = Modifier, accent: Boolean = false) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) Color(0xFF168A62) else theme.textMain, maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) theme.accent else theme.textMain, maxLines = 1)
         Text(label, fontSize = 11.sp, color = theme.textMuted, maxLines = 1)
     }
 }

@@ -544,6 +544,14 @@ fun DoseScreen(
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    NumberField(
+                        label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
+                        value = weightText,
+                        onValue = { weightText = it; weightConfirmed = false },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                 } else {
                     Box(

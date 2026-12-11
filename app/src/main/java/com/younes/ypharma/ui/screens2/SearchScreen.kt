@@ -329,14 +329,14 @@ fun SearchScreen(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(YpRadius.Pill))
-                            .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1C1C1C) else Color(0xFF2D3F70)))
                             .clickable { focusMgr.clearFocus(); selectedCategory = null; doSearch() }
                             .padding(horizontal = YpSpace.S12, vertical = 6.dp)
                     ) {
                         Text(
                             text = if (isArabicView) "الكل" else "All",
-                            style = if (isArabicView) YpType.Caption.ar().copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
-                            else YpType.Caption.copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                            style = if (isArabicView) YpType.Caption.ar().copy(color = if (allSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                            else YpType.Caption.copy(color = if (allSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
                         )
                     }
                 }
@@ -347,7 +347,7 @@ fun SearchScreen(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(YpRadius.Pill))
-                            .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1C1C1C) else Color(0xFF2D3F70)))
                             .clickable {
                                 // A chip tap ends editing, and the suggestion panel follows editing
                                 // (S-04): the panel closes here and the typed query stays, because the
@@ -362,17 +362,17 @@ fun SearchScreen(
                             YpIcon(
                                 icon = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) Color.White else Color(0xFFCFEBDC),
+                                tint = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFCFEBDC),
                                 size = 14.dp
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isArabicView) arLabel else enLabel,
                                 style = if (isArabicView) YpType.Caption.ar().copy(
-                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    color = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0),
                                     fontWeight = FontWeight.Bold
                                 ) else YpType.Caption.copy(
-                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    color = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0),
                                     fontWeight = FontWeight.Bold
                                 )
                             )

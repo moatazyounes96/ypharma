@@ -1541,11 +1541,11 @@ private fun SheetFrame(title: String, ar: Boolean, onClose: () -> Unit, content:
                 .padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 12.dp, bottom = 20.dp)) {
                 // The mockup's grabber: the sheet reads as a sheet, not a dialog.
                 Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp))
-                    .background(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFF3A4258) else Color(0xFFD5DBE6))
+                    .background(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFF3A3A3A) else Color(0xFFD5DBE6))
                     .align(Alignment.CenterHorizontally))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = st(20f, FontWeight.ExtraBold, DC.Ink), modifier = Modifier.weight(1f))
-                    Text(if (ar) "إغلاق" else "Close", style = st(15f, FontWeight.Bold, Color(0xFF14764D)),
+                    Text(if (ar) "إغلاق" else "Close", style = st(15f, FontWeight.Bold, DC.MintDark),
                         modifier = Modifier.clickable(onClick = onClose).heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 12.dp))
                 }
                 Column(Modifier.padding(top = 4.dp).verticalScroll(rememberScrollState()), content = content)
@@ -1620,7 +1620,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                     val (t, c) = when (a.availability) {
                         "available" -> (if (ar) "متوفر" else "Available") to DC.Green
                         null -> (if (ar) "التوفر غير معروف" else "Availability unknown") to DC.Muted
-                        else -> (if (ar) "غير متوفر" else "Not available") to Color(0xFFB91C1C)
+                        else -> (if (ar) "غير متوفر" else "Not available") to (if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFB91C1C))
                     }
                     Text(t, style = st(11f, FontWeight.Bold, c))
                 }
@@ -1637,8 +1637,8 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
 @Composable
 private fun PriceSkeletonRow() {
     val dk = com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark
-    val f1 = if (dk) Color(0xFF2A3350) else Color(0xFFE4E8F0)
-    val f2 = if (dk) Color(0xFF232B42) else Color(0xFFEEF1F6)
+    val f1 = if (dk) Color(0xFF262626) else Color(0xFFE4E8F0)
+    val f2 = if (dk) Color(0xFF1C1C1C) else Color(0xFFEEF1F6)
     Row(Modifier.fillMaxWidth().border(1.dp, f1, RoundedCornerShape(14.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.fillMaxWidth(0.60f).height(12.dp).clip(RoundedCornerShape(6.dp)).background(f1))
@@ -1682,7 +1682,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
     val specPrice = if (dk) Color(0xFF5FD6A0) else Color(0xFF0F6A44)
     val specBtn = if (dk) DC.MintDark else Color(0xFF14764D)
     val specPanel = if (dk) Color(0xFF10281E) else Color(0xFFE8F5EE)
-    val specTrack = if (dk) Color(0xFF2A3350) else Color(0xFFDDE2EC)
+    val specTrack = if (dk) Color(0xFF262626) else Color(0xFFDDE2EC)
     val specBar = Color(0xFF1F9A66)
     val specMuted = if (dk) DC.Muted else Color(0xFF53607A)
     val specBorder = if (dk) DC.Border else Color(0xFFE4E8F0)
@@ -1799,7 +1799,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                         Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
                         Text(ttl, style = dataSt(ttl, st(12f, FontWeight.Normal, DC.Muted)), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         packOf(c.titleEn.ifBlank { c.title })?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
-                        c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                        c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
                             modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                     }
                     Text(egp(c.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
@@ -1812,7 +1812,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                     Column(Modifier.weight(1f)) {
                         Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
                         r.checkedAt?.let { Text((if (ar) "آخر فحص: " else "Checked: ") + it.take(16).replace('T', ' '), style = st(11f, FontWeight.Normal, DC.Muted)) }
-                        r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                        r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
                             modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                     }
                     Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
@@ -1833,7 +1833,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                         Text((if (sh.inStock) (if (ar) "متوفر" else "In stock") else (if (ar) "غير متوفر" else "Out of stock")),
                             style = st(11f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(start = 6.dp))
                     }
-                    sh.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                    sh.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
                         modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                 }
                 Text(egp(sh.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
@@ -1846,7 +1846,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                     Text(shopName(r.source), style = st(14f, FontWeight.Bold, DC.Ink))
                     val rd = readDate(r.checkedAt)
                     if (rd.isNotBlank()) Text((if (ar) "قُرئ: " else "Read: ") + rd, style = st(11f, FontWeight.Normal, DC.Muted))
-                    r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                    r.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
                         modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
                 }
                 if (r.price != null) Text(egp(r.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
@@ -1902,7 +1902,7 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                     Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
                 }
                 if (wh.size > 3) Text(if (showAll) (if (ar) "عرض أقل" else "Show less") else (if (ar) "عرض كل العروض، ${wh.size} عروض" else "Show all ${wh.size} offers"),
-                    style = st(12f, FontWeight.Bold, Color(0xFF2F6FEB)), modifier = Modifier.clickable { showAll = !showAll }.padding(vertical = 8.dp))
+                    style = st(12f, FontWeight.Bold, DC.Link), modifier = Modifier.clickable { showAll = !showAll }.padding(vertical = 8.dp))
             }
         }
 
@@ -1916,9 +1916,9 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(specBtn).alpha(if (loading) 0.85f else 1f)
             .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = if (dk) Color(0xFF06281F) else Color.White, strokeWidth = 2.dp)
                 Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
-                    style = st(16f, FontWeight.Bold, Color.White))
+                    style = st(16f, FontWeight.Bold, if (dk) Color(0xFF06281F) else Color.White))
             }
         }
         Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
@@ -2117,7 +2117,7 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
                             else -> Text(if (ar) "تعذر الاتصال بالمصدر الآن" else "Could not reach this source now", style = st(12f, FontWeight.Normal, DC.Muted))
                         }
                         so.url?.let { u ->
-                            Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, Color(0xFF2F6FEB)),
+                            Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
                                 modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp))
                         }
                     }

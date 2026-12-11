@@ -170,8 +170,8 @@ fun AdherenceHistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.MintDark)
-                                Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = YpColor.MintDark)
+                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.MintText)
+                                Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = YpColor.MintText)
                             }
                         }
 
@@ -179,13 +179,14 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFEE2E2))
+                                .background(YpColor.DangerTint)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$missedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFFDC2626))
-                                Text((if (arabic) "فائتة" else stringResource(R.string.label_doses_missed)), fontSize = 11.sp, color = Color(0xFFDC2626))
+                                val missedInk = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                                Text("$missedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = missedInk)
+                                Text((if (arabic) "فائتة" else stringResource(R.string.label_doses_missed)), fontSize = 11.sp, color = missedInk)
                             }
                         }
 

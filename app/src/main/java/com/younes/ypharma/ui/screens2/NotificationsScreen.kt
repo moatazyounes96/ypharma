@@ -276,7 +276,7 @@ fun NotificationsScreen(
                                         }
                                         if (dispBody.isNotBlank()) {
                                             Spacer(Modifier.height(4.dp))
-                                            if (isUpdate && ver != null) {
+                                            if (isUpdate && ver != null && !arabic) {
                                                 DdLtr {
                                                     Text(
                                                         dispBody,

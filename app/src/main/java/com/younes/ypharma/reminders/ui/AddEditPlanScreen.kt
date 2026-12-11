@@ -354,8 +354,8 @@ fun AddEditPlanScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF2F2)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(Color(0xFFEF4444)))
+                    colors = CardDefaults.cardColors(containerColor = YpColor.DangerTint),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444)))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -365,14 +365,14 @@ fun AddEditPlanScreen(
                                 text = stringResource(R.string.ddinter_warning_title),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = Color(0xFF991B1B)
+                                color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B)
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.ddinter_source_tag),
                             fontSize = 10.sp,
-                            color = Color(0xFFB91C1C),
+                            color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFB91C1C),
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -402,7 +402,7 @@ fun AddEditPlanScreen(
                                             else interaction.severity.uppercase(),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp,
-                                            color = Color(0xFFDC2626)
+                                            color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
                                         )
                                     }
                                     if (interaction.notice.isNotBlank()) {
