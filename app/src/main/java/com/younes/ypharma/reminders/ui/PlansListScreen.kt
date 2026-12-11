@@ -38,10 +38,6 @@ fun PlansListScreen(
     val plans by repository.getAllPlans().collectAsState(initial = emptyList())
     var pendingDelete by remember { mutableStateOf<MedicationPlanWithDetails?>(null) }
 
-    // The shared token table, so this screen draws the same card and ink as the seven
-    // redesigned screens rather than its own copy of the palette.
-    val tokens = com.younes.ypharma.ui.screens2.ddTokens()
-
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
             com.younes.ypharma.ui.screens2.DdCurvedHeader(
@@ -53,7 +49,7 @@ fun PlansListScreen(
                     Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(tokens.brand)
+                        .background(com.younes.ypharma.ui.screens2.ddTokens().brand)
                         .clickable { onAddPlan() },
                     contentAlignment = Alignment.Center,
                 ) { Text("+", fontSize = 22.sp, color = Color.White, fontWeight = FontWeight.Bold) } },
@@ -75,7 +71,7 @@ fun PlansListScreen(
                     Text(
                         text = if (arabic) "لا توجد خطط أدوية مضافة حالياً" else "No medication plans added yet",
                         fontWeight = FontWeight.Bold,
-                        color = tokens.textPrimary,
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
                         fontSize = 16.sp
                     )
                 }
@@ -182,13 +178,13 @@ fun PlanCardItem(
                         text = plan.customName,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = if (plan.isActive) tokens.textPrimary else tokens.textSecondary
+                        color = if (plan.isActive) com.younes.ypharma.ui.screens2.ddTokens().textPrimary else com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                     )
                     if (!plan.strengthText.isNullOrBlank()) {
                         Text(
                             text = plan.strengthText,
                             fontSize = 12.sp,
-                            color = tokens.textSecondary
+                            color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                         )
                     }
                 }
@@ -198,7 +194,7 @@ fun PlanCardItem(
                     onCheckedChange = onToggleActive,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = tokens.brand
+                        checkedTrackColor = com.younes.ypharma.ui.screens2.ddTokens().brand
                     )
                 )
             }
@@ -214,7 +210,7 @@ fun PlanCardItem(
                 Text(
                     text = "${plan.doseAmount} ${plan.doseUnit} · $scheduleSummary",
                     fontSize = 12.sp,
-                    color = tokens.brand,
+                    color = com.younes.ypharma.ui.screens2.ddTokens().brand,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -222,21 +218,21 @@ fun PlanCardItem(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(tokens.emeraldSurface)
+                            .background(com.younes.ypharma.ui.screens2.ddTokens().emeraldSurface)
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (arabic) "متبقي: ${item.stock.remainingUnits.toInt()}" else "Stock: ${item.stock.remainingUnits.toInt()}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = tokens.brand
+                            color = com.younes.ypharma.ui.screens2.ddTokens().brand
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
-            Spacer(modifier = Modifier.height(1.dp).fillMaxWidth().background(tokens.cardBorder))
+            Spacer(modifier = Modifier.height(1.dp).fillMaxWidth().background(com.younes.ypharma.ui.screens2.ddTokens().cardBorder))
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -245,11 +241,11 @@ fun PlanCardItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onEdit) {
-                    Text(stringResource(R.string.btn_edit), fontSize = 12.sp, color = tokens.brand)
+                    Text(stringResource(R.string.btn_edit), fontSize = 12.sp, color = com.younes.ypharma.ui.screens2.ddTokens().brand)
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 TextButton(onClick = onDuplicate) {
-                    Text(stringResource(R.string.btn_duplicate), fontSize = 12.sp, color = tokens.textPrimary)
+                    Text(stringResource(R.string.btn_duplicate), fontSize = 12.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(onClick = onDelete) {
