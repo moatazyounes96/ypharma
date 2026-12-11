@@ -405,22 +405,22 @@ fun EditAccountContent(
                 }
                 item { IdentityCard(ui, actions, tokens) }
                 item {
-                    Section(if (arabic) "الدور والنقابة" else "Role and syndicate", tokens, arabic) {
+                    Section(if (arabic) "الدور والنقابة" else "ROLE AND SYNDICATE", tokens, arabic) {
                         RoleCard(ui, actions, tokens)
                     }
                 }
                 item {
-                    Section(if (arabic) "البيانات الشخصية" else "Personal details", tokens, arabic) {
+                    Section(if (arabic) "البيانات الشخصية" else "PERSONAL DETAILS", tokens, arabic) {
                         PersonalCard(ui, actions, tokens)
                     }
                 }
                 item {
-                    Section(if (arabic) "الملف العام" else "Public profile", tokens, arabic) {
+                    Section(if (arabic) "الملف العام" else "PUBLIC PROFILE", tokens, arabic) {
                         PublicProfileCard(ui, actions, tokens)
                     }
                 }
                 item {
-                    Section(if (arabic) "أمان الحساب" else "Account security", tokens, arabic) {
+                    Section(if (arabic) "أمان الحساب" else "ACCOUNT SECURITY", tokens, arabic) {
                         SecurityCard(ui, actions, tokens)
                     }
                 }
@@ -581,7 +581,7 @@ private fun IdentityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
                 UploadButton(ui.busy, tokens, arabic, actions.onPickPhoto)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (arabic) "JPG أو PNG أو WebP، حتى 5 ميجابايت."
+                    if (arabic) "JPG أو PNG أو WebP، بحد أقصى 5 ميجابايت."
                     else "JPG, PNG or WebP, up to 5 MB.",
                     style = fourStyle(arabic, 10f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.85f), lineHeight = 13f),
                 )
@@ -605,7 +605,7 @@ private fun VerifiedChip(tokens: FourTokens, arabic: Boolean) {
     ) {
         YpIcon(YpIcons.ShieldCheck, contentDescription = null, tint = text, size = 12.dp)
         Text(
-            if (arabic) "حساب موثّق" else "Verified",
+            if (arabic) "موثّق" else "Verified",
             style = fourStyle(arabic, 11f, FontWeight.ExtraBold, text, lineHeight = 14f),
         )
     }
@@ -765,7 +765,7 @@ private fun LockedBanner(tokens: FourTokens, arabic: Boolean) {
     ) {
         YpIcon(YpIcons.Padlock, contentDescription = null, tint = if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669), size = 16.dp)
         Text(
-            if (arabic) "حسابك موثّق، فالدور ورقم النقابة مقفولين. للتغيير تواصل مع الإدارة."
+            if (arabic) "حسابك موثّق، لذلك تم قفل الدور ورقم القيد بالنقابة. تواصل مع فريق الإدارة لتعديلهما."
             else "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them.",
             style = fourStyle(arabic, 11f, FontWeight.Medium, text, lineHeight = 17f),
         )
@@ -834,11 +834,11 @@ private fun PersonalCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
         ) {
             FourField(
                 value = ui.nameAr, onChange = actions.onNameAr, tokens = tokens, arabic = arabic,
-                label = if (arabic) "الاسم بالعربي" else "Name (Arabic)",
+                label = if (arabic) "الاسم (بالعربية)" else "Name (Arabic)",
             )
             FourField(
                 value = ui.nameEn, onChange = actions.onNameEn, tokens = tokens, arabic = arabic,
-                label = if (arabic) "الاسم بالإنجليزي" else "Name (English)", ltr = true,
+                label = if (arabic) "الاسم (بالإنجليزية)" else "Name (English)", ltr = true,
             )
             FourField(
                 value = ui.phone, onChange = actions.onPhone, tokens = tokens, arabic = arabic,
@@ -866,7 +866,7 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                if (arabic) "ده اللي بيظهر لباقي الأعضاء في توك." else "This is what other members see in Talk.",
+                if (arabic) "هذه البيانات تظهر للأعضاء الآخرين في talk." else "This is what other members see in Talk.",
                 style = fourStyle(arabic, 11f, FontWeight.Medium, tokens.textSecondary, lineHeight = 16f),
             )
 
@@ -901,22 +901,31 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    if (arabic) "${ui.handle.length} / 30 حرف، ويتغير مرة كل ٤٠ يوم."
-                    else "${ui.handle.length} / 30 characters. It can be changed once every 40 days.",
-                    style = fourStyle(
-                        arabic, 10f, FontWeight.Medium,
-                        if (ui.handle.length > 30) Color(0xFFE11D48) else tokens.textSecondary.copy(alpha = 0.85f),
-                        lineHeight = 13f,
-                    ),
-                    textAlign = TextAlign.Start,
-                )
+                // Two runs, not one string. "6 / 30" inside an Arabic sentence is a number, a slash and
+                // another number; bidi gives the slash the paragraph's direction, so the pair came out
+                // as "30 / 6". The counter is its own LTR run, the sentence keeps the page's direction,
+                // and the row places them in the page's order: counter first in both languages.
+                val counterColor =
+                    if (ui.handle.length > 30) Color(0xFFE11D48) else tokens.textSecondary.copy(alpha = 0.85f)
+                Row {
+                    Text(
+                        "${ui.handle.length} / 30",
+                        style = fourStyle(arabic, 10f, FontWeight.Medium, counterColor,
+                            lineHeight = 13f, direction = TextDirection.Ltr),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (arabic) "حرفاً. يمكن تغييره مرة كل 40 يوماً."
+                        else "characters. It can be changed once every 40 days.",
+                        style = fourStyle(arabic, 10f, FontWeight.Medium, counterColor, lineHeight = 13f),
+                    )
+                }
             }
 
             FourField(
                 value = ui.location, onChange = actions.onLocation, tokens = tokens, arabic = arabic,
-                label = if (arabic) "المدينة أو المكان" else "Location",
-                placeholder = if (arabic) "البحيرة، مصر" else "Beheira, Egypt",
+                label = if (arabic) "المكان" else "Location",
+                placeholder = if (arabic) "مثال: البحيرة، مصر" else "e.g. Beheira, Egypt",
             )
 
             // Short bio, with its counter in the label row.
@@ -927,6 +936,8 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
                         style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textPrimary.copy(alpha = 0.8f), lineHeight = 14f),
                         modifier = Modifier.weight(1f),
                     )
+                    // The same rule as the username counter: the pair is one LTR run so the two numbers
+                    // cannot swap places in an Arabic row.
                     Text(
                         "${ui.bio.length} / 400",
                         style = fourStyle(arabic, 10f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f),
@@ -950,7 +961,7 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FourField(
                         value = ui.specInput, onChange = actions.onSpecInput, tokens = tokens, arabic = arabic,
-                        placeholder = if (arabic) "مثال: أدوية قلب" else "e.g. Cardiology",
+                        placeholder = if (arabic) "مثال: صيدلة إكلينيكية" else "e.g. Cardiology",
                         height = 40.dp, maxLength = 40,
                         modifier = Modifier.weight(1f),
                     )
@@ -1103,7 +1114,7 @@ private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            if (arabic) "غيّرها بعد التأكد من هويتك." else "Change it after confirming it is you.",
+                            if (arabic) "يمكنك تغييرها بعد تأكيد هويتك." else "Change it after confirming it is you.",
                             style = fourStyle(arabic, 12f, FontWeight.Medium, tokens.textPrimary, lineHeight = 16f),
                         )
                     }

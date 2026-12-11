@@ -45,7 +45,13 @@ class EditAccountFourThemeShotTest {
         AppThemeState.mode = ThemeMode.LIGHT
     }
 
-    private fun state(arabic: Boolean) = EditAccountUi(
+    private fun state(
+        arabic: Boolean,
+        specialties: List<String> = listOf(
+            if (arabic) "صيدلة إكلينيكية" else "Clinical Pharmacy",
+            if (arabic) "صيدلة مجتمعية" else "Community Pharmacy",
+        ),
+    ) = EditAccountUi(
         arabic = arabic,
         nameAr = "معتز يونس",
         nameEn = "Moataz Younes",
@@ -63,11 +69,11 @@ class EditAccountFourThemeShotTest {
         handleOk = true,
         location = if (arabic) "البحيرة، مصر" else "Beheira, Egypt",
         bio = if (arabic) "صيدلي مهتم بالتداخلات الدوائية." else "Pharmacist, interested in drug interactions.",
-        specialties = listOf(if (arabic) "أدوية قلب" else "Cardiology", if (arabic) "سكر" else "Diabetes"),
+        specialties = specialties,
         canSaveDetails = true,
     )
 
-    private fun shot(name: String, theme: FourTheme, arabic: Boolean) {
+    private fun shot(name: String, theme: FourTheme, arabic: Boolean, ui: EditAccountUi? = null) {
         AppThemeState.style = if (theme == FourTheme.GLASS_DARK || theme == FourTheme.GLASS_LIGHT) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (theme == FourTheme.DARK || theme == FourTheme.GLASS_DARK) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent {
@@ -76,7 +82,7 @@ class EditAccountFourThemeShotTest {
                 YpTestStatusBarInset provides 12.dp,
             ) {
                 EditAccountContent(
-                    ui = state(arabic),
+                    ui = ui ?: state(arabic),
                     actions = EditAccountActions(),
                     tokens = fourThemeTokens(theme),
                     modifier = Modifier.fillMaxSize(),
@@ -91,6 +97,17 @@ class EditAccountFourThemeShotTest {
     @Test fun darkArabic() = shot("dark-ar", FourTheme.DARK, arabic = true)
     @Test fun glassDarkArabic() = shot("glass-dark-ar", FourTheme.GLASS_DARK, arabic = true)
     @Test fun glassLightArabic() = shot("glass-light-ar", FourTheme.GLASS_LIGHT, arabic = true)
+    /**
+     * The same card with four specialties, one of them long enough to need a second line: the chips
+     * wrap inside the card and the Add button stays beside the field on the narrow width.
+     */
+    @Test fun chipsOverflowArabic() = shot(
+        "light-ar-chips", FourTheme.LIGHT, arabic = true,
+        ui = state(true).copy(
+            specialties = listOf("صيدلة إكلينيكية", "صيدلة مجتمعية", "ضغط الدم", "أدوية القلب والأوعية الدموية"),
+        ),
+    )
+
     @Test fun lightEnglish() = shot("light-en", FourTheme.LIGHT, arabic = false)
     @Test fun darkEnglish() = shot("dark-en", FourTheme.DARK, arabic = false)
     @Test fun glassDarkEnglish() = shot("glass-dark-en", FourTheme.GLASS_DARK, arabic = false)
