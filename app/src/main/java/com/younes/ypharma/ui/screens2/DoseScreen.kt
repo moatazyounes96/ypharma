@@ -545,7 +545,11 @@ fun DoseScreen(
                         selected = modeIndex,
                         tokens = tokens,
                         accent = brand,
-                        onPick = { val next = it == 1; if (next != ageMode) { ageMode = next; if (next) weightText = "" else ageMonthsText = "" } },
+                        // The switch chooses which box is on screen; it must not destroy the other
+                        // value. Clearing it made the required state unreachable for a rule that
+                        // needs both: typing the weight and then the age wiped the weight, so the
+                        // screen asked for the weight again and never calculated (his loop).
+                        onPick = { ageMode = (it == 1) },
                     )
                     Spacer(Modifier.height(10.dp))
                 }

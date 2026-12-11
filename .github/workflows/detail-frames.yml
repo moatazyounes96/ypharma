@@ -141,6 +141,11 @@ jobs:
           tail -200 warm.log
           exit 1
 
+      - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
+        run: |
+          curl -sSf -o /tmp/names.v3.tsv.gz https://ypharma.kineticegypt.com/names.v3.tsv.gz
+          ls -l /tmp/names.v3.tsv.gz
+
       - name: Render the test class
         run: |
           set -o pipefail
