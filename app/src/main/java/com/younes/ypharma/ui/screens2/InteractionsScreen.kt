@@ -649,8 +649,14 @@ private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
 private fun severitySource(p: InteractionPair, arabic: Boolean): String {
     if (!p.isExternal) return if (arabic) "نص النشرة" else "the label"
     val name = p.sourceName.ifBlank { "external dataset" }
-    val version = p.sourceVersion.takeIf { it.isNotBlank() }
-    val base = if (version != null) "$name $version" else name
+    val version = p.sourceVersion.trim().takeIf { it.isNotBlank() }
+    // The live rows carry source_version = "DDInter 2.0 CSV download 2026-12-07", which already
+    // starts with the name; printing both would say DDInter 2.0 twice on one line.
+    val base = when {
+        version == null -> name
+        version.startsWith(name) -> version
+        else -> "$name $version"
+    }
     return if (arabic) "$base (قاعدة بيانات خارجية)" else "$base (external dataset)"
 }
 
