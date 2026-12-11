@@ -52,7 +52,9 @@ internal object SearchDedupe {
             val (bv, bu) = toBase(v, unit.ifEmpty { "x" })
             if (perU.isNotEmpty()) {
                 val vol = (perV ?: 1.0).let { if (perU == "l") it * 1000 else it }
-                Tok(bv / vol, "$bu/ml")
+                if (vol <= 0.0) return@mapNotNull null
+                val normPer = if (perU == "l") "ml" else perU
+                Tok(bv / vol, "$bu/$normPer")
             } else Tok(bv, bu)
         }
     }

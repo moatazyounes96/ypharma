@@ -507,8 +507,8 @@ object CloudCatalogRepository {
         rows.map { r ->
             found["${r.sourceDb}-${r.category}-${r.rowNo}"]?.let { p ->
                 r.copy(shortFormAr = p.formAr, shortFormEn = p.formEn, price = p.price ?: extractOfficialPrice(r.price),
-                    ingredientEn = p.ingEn, ingredientAr = p.ingAr,
-                    tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"])
+                    ingredientEn = p.ingEn ?: r.ingredientEn, ingredientAr = p.ingAr ?: r.ingredientAr,
+                    tradeNameAr = foundAr["${r.sourceDb}-${r.category}-${r.rowNo}"] ?: r.tradeNameAr)
             } ?: r.copy(price = extractOfficialPrice(r.price))
         }
     }

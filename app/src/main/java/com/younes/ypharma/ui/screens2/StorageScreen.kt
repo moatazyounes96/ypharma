@@ -73,11 +73,11 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = YpSpace.ScreenPadding)) {
             Spacer(Modifier.height(YpSpace.S14))
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)
                     .border(YpStroke.CardBorder, YpColor.Border, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 if (query.isEmpty()) Text(if (arabic) "ابحث باسم الدواء" else "Search by drug name", style = YpType.Body.copy(color = YpColor.TextMuted))
-                BasicTextField(query, { query = it }, singleLine = true, textStyle = YpType.Body.copy(color = YpColor.Text), modifier = Modifier.fillMaxWidth())
+                BasicTextField(query, { query = it }, singleLine = true, textStyle = YpType.Body.copy(color = YpColor.Text), cursorBrush = androidx.compose.ui.graphics.SolidColor(YpColor.Text), modifier = Modifier.fillMaxWidth())
             }
             Spacer(modifier = Modifier.height(YpSpace.S10))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -489,7 +489,7 @@ fun DoseScreen(
                         selected = modeIndex,
                         tokens = tokens,
                         accent = brand,
-                        onPick = { ageMode = it == 1 },
+                        onPick = { val next = it == 1; if (next != ageMode) { ageMode = next; if (next) weightText = "" else ageMonthsText = "" } },
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -544,6 +544,14 @@ fun DoseScreen(
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    NumberField(
+                        label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
+                        value = weightText,
+                        onValue = { weightText = it; weightConfirmed = false },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                 } else {
                     Box(
@@ -810,12 +818,13 @@ fun DoseScreen(
                                 state.rules.filter { !it.indicationKey.endsWith("_liver_risk") }
                             val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }
                             val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            val minDoses = pool.mapNotNull { it.dosesPerDayMin ?: it.dosesPerDayMax }.minOrNull()?.coerceIn(1, maxDoses) ?: 1
                             // The count comes from the rule, never from a constant. A hardcoded 2 divided
                             // every once-daily amount by two, and with the selector hidden (maxDoses 1)
                             // there was no control on screen to undo it: Aziwok at 20 kg printed 100 mg
                             // and 2.5 mL where the label's 10 mg/kg once daily is 200 mg and 5 mL.
                             LaunchedEffect(chosen, maxDoses) { dosesPerDay = maxDoses }
-                            if (maxDoses > 1 && pool.any { (it.dosesPerDayMin ?: it.dosesPerDayMax ?: 1) != maxDoses }) {
+                            if (maxDoses > minDoses) {
                                 Card {
                                     Text(
                                         if (arabic) "عدد الجرعات في اليوم" else "Doses per day",
@@ -831,7 +840,7 @@ fun DoseScreen(
                                     )
                                     Spacer(Modifier.height(YpSpace.S8))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        (1..maxDoses).forEach { n ->
+                                        (minDoses..maxDoses).forEach { n ->
                                             Chip(label = "$n", selected = dosesPerDay == n, arabic = arabic) { dosesPerDay = n }
                                         }
                                     }

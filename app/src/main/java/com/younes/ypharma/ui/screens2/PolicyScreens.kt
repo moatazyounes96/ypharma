@@ -63,7 +63,8 @@ fun PolicyScreen(which: String, arabic: Boolean = false, onBack: () -> Unit = {}
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
             title = { Text(title, fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } }
+            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+            colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
     }) { pad ->
         Column(

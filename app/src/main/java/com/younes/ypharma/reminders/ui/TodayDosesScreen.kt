@@ -226,7 +226,7 @@ fun TodayDosesScreen(
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) Color.White else theme.textMain,
+                            color = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             fontSize = 12.sp
                         )
@@ -256,7 +256,7 @@ fun TodayDosesScreen(
                             .background(theme.accent),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("+", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("+", color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
@@ -358,7 +358,7 @@ fun DoseEventCard(
         DoseStatus.PENDING -> theme.textMain
         DoseStatus.SNOOZED -> YpColor.Gold
         DoseStatus.SKIPPED -> theme.textMuted
-        DoseStatus.MISSED -> Color(0xFFDC2626)
+        DoseStatus.MISSED -> if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
     }
 
     val statusText = when (event.status) {

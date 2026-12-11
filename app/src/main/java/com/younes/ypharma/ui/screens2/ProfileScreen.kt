@@ -214,7 +214,7 @@ fun ProfileScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                    .background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgSurface)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Row(
@@ -278,13 +278,13 @@ fun ProfileScreen(
                 }
             }
             item {
-                Column(Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(horizontal = 16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     // Outer box is NOT clipped: the edit badge is drawn last, on top of the avatar ring,
                     // and only the avatar disc itself is clipped to the circle.
                     Box(
                         Modifier.offset(y = (-48).dp).size(96.dp)
                     ) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(4.dp)) {
+                        Box(Modifier.fillMaxSize().clip(CircleShape).background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgPage).padding(4.dp)) {
                         Box(
                             Modifier.fillMaxSize().clip(CircleShape)
                                 .background(Brush.linearGradient(listOf(YpColor.Mint, YpColor.Navy))),
@@ -313,7 +313,7 @@ fun ProfileScreen(
                             if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(18)
                         }
                         val roleText = when (reqRole) {
-                            "pharmacist" -> if (arabic) "صيدلي إكلينيكي" else "Clinical Pharmacist"
+                            "pharmacist" -> if (arabic) "صيدلي" else "Pharmacist"
                             "doctor" -> if (arabic) "طبيب" else "Doctor"
                             "dentist" -> if (arabic) "طبيب أسنان" else "Dentist"
                             else -> ""
@@ -323,7 +323,7 @@ fun ProfileScreen(
                                 .border(1.dp, YpColor.Mint, RoundedCornerShape(20.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            Text(roleText, color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(roleText, color = YpColor.MintText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
@@ -339,7 +339,7 @@ fun ProfileScreen(
                                 .clickable { showHandlePrompt = true }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", color = YpColor.MintDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(if (arabic) "اختر اسم المستخدم" else "Choose a username", color = YpColor.MintText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                         if (pubBio.isNotBlank()) Text(pubBio, fontSize = 13.sp, lineHeight = 19.sp, color = YpColor.Text)
                         if (pubSpec.isNotEmpty()) Text(
@@ -349,7 +349,7 @@ fun ProfileScreen(
                     }
                     Row(
                         Modifier.offset(y = (-28).dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface).border(1.dp, YpColor.Border, RoundedCornerShape(16.dp))
+                            .background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard).border(1.dp, com.younes.ypharma.ui.theme.LocalAppTheme.current.borderCard, RoundedCornerShape(16.dp))
                             .padding(vertical = 10.dp)
                     ) {
                         ProfileStat(if (arabic) "منشور" else "Posts", if (myPostsLoaded) myPosts.size.toString() + (if (myPostsMore) "+" else "") else "…", Modifier.weight(1f))
@@ -499,7 +499,7 @@ fun ProfileScreen(
             text = {
                 Column {
                     Text(if (arabic) "سيُحذف منشورك نهائياً. لا يمكن التراجع عن هذا." else "This will permanently remove your post. This can't be undone.")
-                    deleteMsg?.let { Text(it, color = Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
+                    deleteMsg?.let { Text(it, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontWeight = FontWeight.SemiBold) }
                 }
             },
             confirmButton = {
@@ -526,7 +526,7 @@ fun ProfileScreen(
                             delBusy = false
                         }
                     }
-                }) { Text(if (arabic) "حذف" else "Delete", color = Color(0xFFD32F2F)) }
+                }) { Text(if (arabic) "حذف" else "Delete", color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F)) }
             },
             dismissButton = { TextButton(enabled = !delBusy, onClick = { deleteMsg = null; deleteFor = null }) { Text(if (arabic) "إلغاء" else "Cancel") } }
         )

@@ -242,7 +242,8 @@ private fun AppNavHost(lang: AppLanguage) {
     LaunchedEffect(updPending, updBack?.destination?.route) {
         val r = updBack?.destination?.route
         if (updPending && r != null && r != "splash" && r != "login" && r != "more") {
-            nav.navigate("more") { launchSingleTop = true }
+            UpdateIntent.pending.value = false
+            nav.navigate("updates") { launchSingleTop = true }
         }
     }
 
@@ -742,7 +743,7 @@ private fun AppNavHost(lang: AppLanguage) {
 
                 // Short route for search with query only
                 composable("search/{q}") { entry ->
-                    val q = Uri.decode(entry.arguments?.getString("q") ?: "")
+                    val q = entry.arguments?.getString("q") ?: ""
                     SearchScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         initialQuery = q,
@@ -809,6 +810,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     arguments = listOf(
                         navArgument("category") { type = NavType.StringType },
                         navArgument("rowNo") { type = NavType.LongType },
+                        navArgument("sourceDb") { type = NavType.StringType; nullable = true; defaultValue = null },
                         navArgument("productId") { type = NavType.StringType; nullable = true; defaultValue = null }
                     )
                 ) { entry ->
@@ -836,7 +838,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         // so an alternative from cosmetics, supplements or devices opened as a drug.
                         onOpenItem = { rn, cat ->
                             val c = if (cat.isBlank()) "drugs" else cat
-                            nav.navigate("detail/$c/$rn")
+                            nav.navigate("detail/${Uri.encode(c)}/$rn")
                         },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()

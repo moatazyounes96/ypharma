@@ -261,7 +261,8 @@ object AppThemeState {
             style == ThemeStyle.STANDARD && effectiveDark -> StandardDarkPalette
             else -> StandardLightPalette
         }
-        val resolvedAccent = if (effectiveDark) androidx.compose.ui.graphics.lerp(accent, Color.White, 0.28f) else accent
+        val baseAccent = (if (effectiveDark) accentsDark else accents)[accentIndex.coerceIn(0, accents.size - 1)]
+        val resolvedAccent = if (effectiveDark) androidx.compose.ui.graphics.lerp(baseAccent, Color.White, 0.28f) else baseAccent
         return base.copy(accent = resolvedAccent, accentTint = resolvedAccent.copy(alpha = if (effectiveDark) 0.16f else 0.14f))
     }
 }
@@ -331,7 +332,7 @@ fun YpharmaTheme(
     // under the dark bottom bar. themes.xml keeps the launch-time default only.
     val barCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.SideEffect {
-        val win = (barCtx as? android.app.Activity)?.window
+        val win = barCtx.findActivity()?.window
         if (win != null) {
             win.statusBarColor = palette.bgSurface.toArgb()
             win.navigationBarColor = palette.bgPage.toArgb()
@@ -548,6 +549,12 @@ private fun androidx.compose.ui.Modifier.androidx_deco(style: Int, accent: Color
         drawContent()
     })
 
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** 1051: fill of the always-dark panels on the login photo. Standard style keeps 5% transparency; glass keeps the see-through look. */
 fun photoPanelFill(): Color =

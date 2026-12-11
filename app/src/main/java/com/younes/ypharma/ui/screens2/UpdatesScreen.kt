@@ -130,16 +130,23 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
+    var downloading by remember { mutableStateOf(false) }
+
     fun download(u: AppUpdate) {
-        progress = 0f; message = null
+        if (downloading) return
+        downloading = true; progress = 0f; message = null
         scope.launch {
-            when (val r = withContext(Dispatchers.IO) {
-                AppUpdater.download(ctx, u) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
-            }) {
-                is AppUpdater.Download.Ready -> { file = r.file; message = if (arabic) "تم التحميل والتحقق. اضغط تثبيت." else "Downloaded and verified. Tap install." }
-                AppUpdater.Download.HashMismatch -> message = if (arabic) "فشل التحقق من الملف. لم يتم التثبيت." else "File check failed. Nothing was installed."
-                AppUpdater.Download.WrongSignature -> message = if (arabic) "توقيع الملف لا يطابق التطبيق. لم يتم التثبيت." else "Signature does not match. Nothing was installed."
-                AppUpdater.Download.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+            try {
+                when (val r = withContext(Dispatchers.IO) {
+                    AppUpdater.download(ctx, u) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
+                }) {
+                    is AppUpdater.Download.Ready -> { file = r.file; message = if (arabic) "تم التحميل والتحقق. اضغط تثبيت." else "Downloaded and verified. Tap install." }
+                    AppUpdater.Download.HashMismatch -> message = if (arabic) "فشل التحقق من الملف. لم يتم التثبيت." else "File check failed. Nothing was installed."
+                    AppUpdater.Download.WrongSignature -> message = if (arabic) "توقيع الملف لا يطابق التطبيق. لم يتم التثبيت." else "Signature does not match. Nothing was installed."
+                    AppUpdater.Download.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+                }
+            } finally {
+                downloading = false
             }
         }
     }
@@ -172,7 +179,7 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                         style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                     )
                     Spacer(Modifier.height(4.dp))
-                    DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brand)
+                    DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brandInk)
                 }
                 if (u != null) {
                     DdPill(
@@ -201,6 +208,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                 failed -> Text(
                     if (arabic) "تعذر التحقق. تأكد من الإنترنت." else "Could not check. Check your connection.",
                     style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+                upToDate -> Text(
+                    if (arabic) "أنت على أحدث إصدار." else "You are on the latest version.",
+                    style = ddSt(12f, FontWeight.Bold, tokens.emerald),
                 )
                 u != null -> {
                     Text(

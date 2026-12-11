@@ -75,8 +75,6 @@ fun SavedScreen(
         }
         packs = out
     }
-    // The mockup's header carries a control that shows the empty card without touching what is saved.
-    var showEmpty by remember { mutableStateOf(false) }
     val tokens = ddTokens()
     val accent = tokens.brandInk
 
@@ -90,29 +88,11 @@ fun SavedScreen(
                 subtitle = if (items.isEmpty()) null
                 else if (arabic) savedCount(items.size) else "${items.size} saved",
                 onBack = onBack,
-            ) {
-                if (items.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp))
-                            .clickable { showEmpty = !showEmpty }
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            if (showEmpty) (if (arabic) "عرض المحفوظ" else "Show saved")
-                            else (if (arabic) "عرض فارغ" else "Empty view"),
-                            style = ddSt(10f, FontWeight.ExtraBold, tokens.textPrimary),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            )
         },
         bottomBar = { YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab) },
     ) {
-        if (items.isEmpty() || showEmpty) {
+        if (items.isEmpty()) {
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,

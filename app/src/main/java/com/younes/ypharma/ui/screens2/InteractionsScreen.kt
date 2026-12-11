@@ -114,9 +114,10 @@ fun InteractionsScreen(
         }
     }
 
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, arabic) {
         val ov = InteractionsFrameOverride
         if (ov != null) { selection = ov; return@LaunchedEffect }
+        selection = null
         selection = if (selected.isEmpty()) null
                     else ClinicalReference.interactionsForProducts(selected.map { it.first })
         // The product's own leaflet text stays its own read: it is a different dataset from the
@@ -192,7 +193,7 @@ fun InteractionsScreen(
                         style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
                         modifier = Modifier.fillMaxWidth().clickable {
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                            if (selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
+                            if (row.rowNo > 0L && selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
                             query = ""; results = emptyList()
                             dismissKeyboard()
                         }.padding(vertical = 4.dp)

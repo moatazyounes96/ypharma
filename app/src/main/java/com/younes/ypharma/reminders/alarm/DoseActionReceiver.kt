@@ -34,23 +34,8 @@ class DoseActionReceiver : BroadcastReceiver() {
 
                 when (action) {
                     ACTION_TAKE -> {
-                        val eventWithPlan = db.doseEventDao().getEventWithPlanById(eventId)
                         repository.markDoseTaken(eventId)
                         persisted = true
-
-                        // Check stock status after decrement
-                        if (eventWithPlan != null) {
-                            val plan = eventWithPlan.plan
-                            val stock = db.stockDao().getStockForPlan(plan.id)
-                            if (stock != null && stock.remainingUnits <= stock.refillThreshold) {
-                                NotificationHelper.showRefillWarning(
-                                    context,
-                                    plan.customName,
-                                    stock.remainingUnits,
-                                    stock.unitName
-                                )
-                            }
-                        }
                     }
                     ACTION_SNOOZE -> {
                         repository.markDoseSnoozed(eventId)

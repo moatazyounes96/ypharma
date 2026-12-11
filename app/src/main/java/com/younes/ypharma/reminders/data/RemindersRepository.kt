@@ -179,6 +179,7 @@ class RemindersRepository(
 
     suspend fun markDoseTaken(eventId: Long) = withContext(Dispatchers.IO) {
         val eventWithPlan = eventDao.getEventWithPlanById(eventId) ?: return@withContext
+        if (eventWithPlan.event.status == DoseStatus.TAKEN) return@withContext
         eventDao.updateStatus(eventId, DoseStatus.TAKEN, System.currentTimeMillis())
 
         // Decrement stock if stock tracking is enabled for this plan

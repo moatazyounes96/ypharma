@@ -130,6 +130,10 @@ fun SearchScreen(
         if (text.trim().isNotEmpty() || selectedCategory != null) {
             delay(280)
             doSearch()
+        } else {
+            searchJob?.cancel()
+            searchGen++
+            searchState = Resource.Success(emptyList())
         }
     }
 
@@ -329,14 +333,14 @@ fun SearchScreen(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(YpRadius.Pill))
-                            .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .background(if (allSelected) theme.accent else (if (theme.isDark) Color(0xFF1C1C1C) else Color(0xFF2D3F70)))
                             .clickable { focusMgr.clearFocus(); selectedCategory = null; doSearch() }
                             .padding(horizontal = YpSpace.S12, vertical = 6.dp)
                     ) {
                         Text(
                             text = if (isArabicView) "الكل" else "All",
-                            style = if (isArabicView) YpType.Caption.ar().copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
-                            else YpType.Caption.copy(color = if (allSelected) Color.White else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                            style = if (isArabicView) YpType.Caption.ar().copy(color = if (allSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
+                            else YpType.Caption.copy(color = if (allSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0), fontWeight = FontWeight.Bold)
                         )
                     }
                 }
@@ -347,7 +351,7 @@ fun SearchScreen(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(YpRadius.Pill))
-                            .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1E293B) else Color(0xFF2D3F70)))
+                            .background(if (isSelected) theme.accent else (if (theme.isDark) Color(0xFF1C1C1C) else Color(0xFF2D3F70)))
                             .clickable {
                                 // A chip tap ends editing, and the suggestion panel follows editing
                                 // (S-04): the panel closes here and the typed query stays, because the
@@ -362,17 +366,17 @@ fun SearchScreen(
                             YpIcon(
                                 icon = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) Color.White else Color(0xFFCFEBDC),
+                                tint = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFCFEBDC),
                                 size = 14.dp
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = if (isArabicView) arLabel else enLabel,
                                 style = if (isArabicView) YpType.Caption.ar().copy(
-                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    color = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0),
                                     fontWeight = FontWeight.Bold
                                 ) else YpType.Caption.copy(
-                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0),
+                                    color = if (isSelected) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else Color(0xFFE2E8F0),
                                     fontWeight = FontWeight.Bold
                                 )
                             )
@@ -513,11 +517,11 @@ fun SearchScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 YpHonestStateCard(
-                                    title = if (text.trim().length >= 2 || selectedCategory != null) (if (isArabicView) "لا توجد نتائج" else "No results found")
-                                        else if (text.trim().length == 1) (if (isArabicView) "اكتب حرفين على الأقل" else "Type at least 2 letters")
+                                    title = if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
+                                        else if (text.trim().length in 1..2) (if (isArabicView) "اكتب 3 أحرف على الأقل" else "Type at least 3 letters")
                                         else (if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog"),
-                                    message = if (text.trim().length >= 2 || selectedCategory != null) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
-                                        else if (text.trim().length == 1) (if (isArabicView) "البحث يبدأ من حرفين." else "Search starts from 2 letters.")
+                                    message = if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
+                                        else if (text.trim().length in 1..2) (if (isArabicView) "البحث يبدأ من 3 أحرف." else "Search starts from 3 letters.")
                                         else if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
                                     else "Type medicine name or active substance above to browse registered drugs.",
                                     arabic = isArabicView,

@@ -105,7 +105,7 @@ abstract class RemindersDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): RemindersDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
+                INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     RemindersDatabase::class.java,
                     "reminders.db"
@@ -113,32 +113,20 @@ abstract class RemindersDatabase : RoomDatabase() {
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
-                            // Do NOT call getInstance() here: INSTANCE is still null while build()
-                            // is running, so that would re-enter this synchronized block. Flag it and
-                            // let the code below prepopulate once the instance exists.
-                            needsPrepopulate = true
+                            // Insert synchronously inside onCreate so the default profile always
+                            // exists on fresh install (Room.build() is lazy and opens SQLite later).
+                            db.execSQL(
+                                "INSERT OR IGNORE INTO profile (id, name, role, accreditationStatus, accreditationDate, avatar, isDefault) " +
+                                    "VALUES (1, 'أنا', 'PATIENT', 'VERIFIED', ?, 'user', 1)",
+                                arrayOf(System.currentTimeMillis())
+                            )
                         }
                     })
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     // No fallbackToDestructiveMigration(): a missing migration must fail loudly
                     // instead of silently wiping the user's medication plans and dose history.
                     // Every new schema version needs its own Migration before version is bumped.
-                    .build()
-                INSTANCE = instance
-                if (needsPrepopulate) {
-                    needsPrepopulate = false
-                    CoroutineScope(Dispatchers.IO).launch {
-                        instance.profileDao().insertProfile(
-                            UserProfile(
-                                id = 1L,
-                                name = "أنا",
-                                avatar = "user",
-                                isDefault = true
-                            )
-                        )
-                    }
-                }
-                instance
+                    .build().also { INSTANCE = it }
             }
         }
     }

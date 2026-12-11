@@ -83,10 +83,13 @@ object Recents {
         return try {
             val a = JSONArray(json)
             (0 until a.length()).mapNotNull { i ->
-                val o = a.getJSONObject(i)
-                val t = EntityType.from(o.getString("t")) ?: return@mapNotNull null
-                SearchHit(t, o.getLong("i"), o.getString("n"), o.optString("s"), o.optString("v"), o.optString("na").ifBlank { null },
-                    o.optString("p").ifBlank { null })
+                try {
+                    val o = a.getJSONObject(i)
+                    val t = EntityType.from(o.getString("t")) ?: return@mapNotNull null
+                    val na = if (o.isNull("na")) null else o.optString("na").takeIf { it.isNotBlank() && it != "null" }
+                    val p = if (o.isNull("p")) null else o.optString("p").takeIf { it.isNotBlank() && it != "null" }
+                    SearchHit(t, o.getLong("i"), o.getString("n"), if (o.isNull("s")) "" else o.optString("s"), if (o.isNull("v")) "" else o.optString("v"), na, p)
+                } catch (_: Throwable) { null }
             }
         } catch (_: Throwable) { emptyList() }
     }

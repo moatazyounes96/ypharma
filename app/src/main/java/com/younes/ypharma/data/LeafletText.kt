@@ -242,7 +242,7 @@ object LeafletText {
     private fun parseDoses(raw: String?): List<Dose> {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return emptyList()
-        val re = Regex("([0-9]+(?:[.,][0-9]+)?)\\s*(مجم|ملجم|جم|ميكروجرام|ميكروغرام|وحدة دولية|وحدة|mg|mcg|µg|g|IU|ml|مل)")
+        val re = Regex("([0-9]+(?:[.,][0-9]+)?)\\s*(مجم|ملجم|جم|ميكروجرام|ميكروغرام|وحدة دولية|وحدة|mg|mcg|µg|g|IU|ml|مل)", RegexOption.IGNORE_CASE)
         return re.findAll(text).map { m ->
             Dose(m.groupValues[1].replace(',', '.'), m.groupValues[2])
         }.toList()

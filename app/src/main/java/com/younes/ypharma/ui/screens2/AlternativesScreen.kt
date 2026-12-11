@@ -132,7 +132,7 @@ fun AlternativesScreen(
         ) {
             DdSearchField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { query = it; if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } },
                 placeholder = if (arabic) "ابحث باسم الدواء" else "Search by drug name",
                 tokens = tokens,
                 accent = accent,

@@ -103,7 +103,7 @@ fun ForgotEmailScreen(
                 ) {
                     Text(
                         if (busy) (if (arabic) "جارٍ الإرسال…" else "Sending…") else (if (arabic) "إرسال الكود" else "Send code"),
-                        fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White, fontFamily = ff
+                        fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF06281F), fontFamily = ff
                     )
                 }
             }

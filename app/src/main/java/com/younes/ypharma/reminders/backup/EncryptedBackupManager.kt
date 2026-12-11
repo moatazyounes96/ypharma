@@ -89,9 +89,13 @@ object EncryptedBackupManager {
         val all = input.readBytes()
         if (all.size < SALT_LENGTH + GCM_IV_LENGTH) return null
         return if (all.size > HEADER_LENGTH && all.copyOfRange(0, 4).contentEquals(MAGIC)) {
+            val minLen = HEADER_LENGTH + SALT_LENGTH + GCM_IV_LENGTH + (GCM_TAG_LENGTH / 8)
+            if (all.size < minLen) return null
             val version = all[4].toInt()
             if (version != VERSION.toInt()) return null
-            val iterations = bytesToInt(all, 5).coerceAtLeast(MIN_ITERATIONS)
+            val rawIter = bytesToInt(all, 5)
+            if (rawIter !in MIN_ITERATIONS..1_000_000) return null
+            val iterations = rawIter
             var p = HEADER_LENGTH
             val salt = all.copyOfRange(p, p + SALT_LENGTH); p += SALT_LENGTH
             val iv = all.copyOfRange(p, p + GCM_IV_LENGTH); p += GCM_IV_LENGTH
@@ -145,7 +149,11 @@ object EncryptedBackupManager {
      */
     fun restoreEncryptedBackup(context: Context, passphrase: CharArray, backupFile: File): Boolean = try {
         val bytes = FileInputStream(backupFile).use { decrypt(it, passphrase) } ?: return false
-        FileOutputStream(context.getDatabasePath("reminders.db")).use { it.write(bytes) }
+        val dbFile = context.getDatabasePath("reminders.db")
+        File(dbFile.path + "-wal").delete()
+        File(dbFile.path + "-shm").delete()
+        File(dbFile.path + "-journal").delete()
+        FileOutputStream(dbFile).use { it.write(bytes) }
         true
     } catch (e: Exception) {
         e.printStackTrace()

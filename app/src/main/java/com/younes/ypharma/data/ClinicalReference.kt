@@ -121,18 +121,24 @@ data class DoseRule(
      */
     fun strengthFits(unitStrength: Double): Boolean {
         val exact = unitStrengthMg ?: return true
-        if (Math.abs(unitStrength - exact) <= 1.0) return true
+        val exactTol = minOf(1.0, exact * 0.01)
+        if (Math.abs(unitStrength - exact) <= exactTol) return true
         // A rule written per day states a total for the day, and the strength a pack has to be is one
         // administration, which is max_single_mg. Rule 286 rivaroxaban is 5 mg a day as 2.5 mg twice,
         // so 5 is the daily ceiling and 2.5 is the strength that fits; reading the daily figure as the
         // single dose puts every 2.5 mg pack outside its own rule.
         if (isPerDay) {
-            maxSingleMg?.let { return unitStrength >= it - 1.0 && unitStrength <= it + 1.0 }
+            maxSingleMg?.let {
+                val tol = minOf(1.0, it * 0.01)
+                return unitStrength >= it - tol && unitStrength <= it + tol
+            }
         }
         val low = fixedMgLow ?: return false
         val high = fixedMgHigh ?: return false
         if (high <= low) return false
-        return unitStrength >= low - 1.0 && unitStrength <= high + 1.0
+        val tolLow = minOf(1.0, low * 0.01)
+        val tolHigh = minOf(1.0, high * 0.01)
+        return unitStrength >= low - tolLow && unitStrength <= high + tolHigh
     }
 
     /**
@@ -204,6 +210,11 @@ data class DoseRule(
         // answer, never a reversed range.
         maxDailyMg?.let { cap ->
             hi = minOf(hi, cap)
+            lo = minOf(lo, hi)
+        }
+        if (weightKg != null && maxMgPerKgPerDay != null && maxMgPerKgPerDay > 0.0) {
+            val kgCap = maxMgPerKgPerDay * weightKg
+            hi = minOf(hi, kgCap)
             lo = minOf(lo, hi)
         }
         return lo to hi

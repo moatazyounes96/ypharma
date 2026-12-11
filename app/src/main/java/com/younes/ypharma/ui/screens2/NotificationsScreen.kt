@@ -147,7 +147,7 @@ fun NotificationsScreen(
             items = parsed
             // Opening the inbox reads it: mark every unread item read, then refresh the flags locally.
             parsed.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
-            items = parsed.map { it.copy(unread = false) }
+            items = items.map { it.copy(unread = false) }
             // Opening the inbox clears the bottom-bar badge.
             NotifBadge.count = 0
         }
@@ -276,7 +276,7 @@ fun NotificationsScreen(
                                         }
                                         if (dispBody.isNotBlank()) {
                                             Spacer(Modifier.height(4.dp))
-                                            if (isUpdate && ver != null) {
+                                            if (isUpdate && ver != null && !arabic) {
                                                 DdLtr {
                                                     Text(
                                                         dispBody,
