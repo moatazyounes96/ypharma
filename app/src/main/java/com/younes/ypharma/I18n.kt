@@ -87,6 +87,20 @@ object AppSettings {
     }
 }
 
+/**
+ * A run that must keep its own left-to-right order inside an Arabic line.
+ *
+ * A measure like "457 mg / 5 ml" is Latin and digits, so a right-to-left paragraph reorders it:
+ * the number jumps to the end ("mg / 5 ml 457"). The isolate is what holds the run together; it is
+ * the same guard the details page applies to a strength, and the reason the time already carries one.
+ */
+fun ltrRun(s: String): String = "\u2066" + s + "\u2069"
+
+/** A number and a unit that keep their order, whichever script the unit is written in. */
+fun ltrAmount(amount: String, unit: String): String =
+    if (unit.any { it.code in 65..90 || it.code in 97..122 }) ltrRun("$amount $unit")
+    else ltrRun(amount) + " " + unit
+
 object L10n {
     fun t(key: String, lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> en[key] ?: key

@@ -443,7 +443,9 @@ fun DoseEventCard(
             )
             if (!plan.strengthText.isNullOrBlank()) {
                 Text(
-                    text = plan.strengthText,
+                    // "457 mg / 5 ml" is a Latin measure: in a right-to-left line bidi reorders it to
+                    // "mg / 5 ml 457" unless the run is isolated.
+                    text = com.younes.ypharma.ltrRun(plan.strengthText),
                     fontSize = 12.sp,
                     color = theme.textMuted
                 )
@@ -457,7 +459,9 @@ fun DoseEventCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${plan.doseAmount} ${plan.doseUnit}",
+                    // "5.0 ml" read as "ml 5.0" in the Arabic cell; an Arabic unit ("قرص") keeps its
+                    // own order with only the number isolated.
+                    text = com.younes.ypharma.ltrAmount(plan.doseAmount.toString(), plan.doseUnit),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
                     color = theme.accent
