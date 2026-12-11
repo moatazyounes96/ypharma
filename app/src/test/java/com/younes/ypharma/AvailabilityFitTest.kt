@@ -40,13 +40,13 @@ class AvailabilityFitTest {
     private val contentDp = 142f
 
     private val strings = listOf(
-        "en-in-stock-both" to "In stock at 2 pharmacies and 1 warehouse",
+        "en-in-stock-both" to "2 pharmacies, 1 warehouse",
         "en-in-stock-shops" to "In stock at 2 pharmacies",
         "en-in-stock-warehouses" to "In stock at 1 warehouse",
         "en-not-found" to "Not found in the pharmacies checked",
         "en-checking" to "Checking pharmacies…",
         "en-failed" to "Couldn't check now",
-        "ar-in-stock-both" to "متوفر: ٢ صيدلية و١ مخزن",
+        "ar-in-stock-both" to "٢ صيدلية و١ مخزن",
         "ar-in-stock-shops" to "متوفر في ٢ صيدلية",
         "ar-in-stock-warehouses" to "متوفر في ١ مخزن",
         "ar-not-found" to "ملقاهوش في الصيدليات المفحوصة",

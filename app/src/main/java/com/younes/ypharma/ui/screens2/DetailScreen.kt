@@ -703,8 +703,8 @@ fun DetailScreen(
                             // Singular when the count is one: "1 warehouses" was in the first frame of
                             // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
                             liveShopsInStock > 0 && liveWarehouses > 0 ->
-                                if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
-                                else "In stock: $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
+                                if (ar) ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                else "$liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
                                      ", $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                             liveShopsInStock > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
