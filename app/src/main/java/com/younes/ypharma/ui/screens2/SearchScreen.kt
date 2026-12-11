@@ -247,8 +247,10 @@ fun SearchScreen(
             // (S-04): a department chip tap, a result tap or leaving the screen all close it.
             if (editing && suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val panelCap = (maxHeight * 0.42f).coerceIn(96.dp, 240.dp)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(YpRadius.Input)).background(if (theme.isDark) theme.bgCard else Color.White)
+                    Modifier.fillMaxWidth().heightIn(max = panelCap).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(YpRadius.Input)).testTag("search-suggest-panel").background(if (theme.isDark) theme.bgCard else Color.White)
                 ) {
                     suggestions.forEach { sg ->
                         val base = if (isArabicView) (sg.entry.ar ?: sg.entry.en) else sg.entry.en
@@ -281,6 +283,7 @@ fun SearchScreen(
                             }
                         }
                     }
+                }
                 }
             }
 
