@@ -158,6 +158,26 @@ jobs:
             exit "$status"
           fi
 
+      # A green test step can mean the filter matched nothing: gradle then exits 0 having run no
+      # test at all, and a frame from a previous run is what the artifact would carry. Same guard
+      # android.yml carries, for the same reason.
+      - name: Refuse a test run that executed nothing
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(app/build/test-results/testDebugUnitTest/*.xml)
+          if [ "${#files[@]}" = "0" ]; then
+            echo "::error::no test result XML was written: the filter matched nothing, or the run never executed a test"
+            exit 1
+          fi
+          total=$(grep -ho 'tests="[0-9]*"' "${files[@]}" | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+          echo "tests executed: $total across ${#files[@]} result files"
+          if [ "$total" = "0" ]; then
+            echo "::error::the run produced result files but executed zero tests"
+            exit 1
+          fi
+
       - name: Upload the frames
         if: always()
         uses: actions/upload-artifact@v4
