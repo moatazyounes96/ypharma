@@ -157,6 +157,7 @@ jobs:
           if-no-files-found: warn
           path: |
             app/**/*.png
+            app/build/semantics-*.txt
             app/build/**/*.png
             frames.log
             app/build/reports/tests/

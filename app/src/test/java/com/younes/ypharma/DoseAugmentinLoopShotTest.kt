@@ -164,8 +164,11 @@ class DoseAugmentinLoopShotTest {
         // Target each field by what it is, not by where it sits: the screen has a product search
         // box as well, and composition order is not a contract.
         rule.typeInto("dose-field:weight", "20")
-        // Read what the tree actually holds before touching the age field again.
-        println("SEMANTICS-BEFORE-AGE " + rule.onRoot().printToString(maxDepth = 40))
+        // Gradle does not forward a test's stdout, so the tree goes to a file the run uploads.
+        java.io.File("build/semantics-before-age.txt").apply {
+            parentFile?.mkdirs()
+            writeText(rule.onRoot().printToString(maxDepth = 40))
+        }
         rule.typeInto("dose-field:age-months", "24")
 
         // One rule means one indication, and the screen selects it itself; there is no chip to tap.
