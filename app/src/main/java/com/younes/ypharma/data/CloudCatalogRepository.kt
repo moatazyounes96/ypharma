@@ -909,11 +909,12 @@ object CloudCatalogRepository {
     suspend fun fetchAtcAlternatives(item: PackageDetail, prefixLen: Int = 4, limit: Int = 24): AtcAlternatives? =
         withContext(Dispatchers.IO) {
             try {
-                val body = JSONObject()
+                val json = JSONObject()
                     .put("p_category", item.category)
                     .put("p_row_no", item.rowNo)
                     .put("p_prefix_len", prefixLen)
                     .put("p_limit", limit)
+                val body = json.toString().toRequestBody("application/json".toMediaType())
                 val req = newRequestBuilder(db1, "rpc/atc_alternatives_for").post(body).build()
                 httpClient.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) return@withContext null
