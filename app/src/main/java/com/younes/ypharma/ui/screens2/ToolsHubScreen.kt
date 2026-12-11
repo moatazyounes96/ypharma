@@ -63,7 +63,7 @@ private fun toolCards(arabic: Boolean, unread: Int, savedCount: Int, dosesToday:
     ),
     ToolCard(
         "alternatives", YpIcons.SwapArrows,
-        "المشابهات", "Similar medicines",
+        "البدائل", "Alternatives",
         "نفس المادة الفعالة من شركات أخرى", "Same active ingredient, other companies",
         "نفس المادة الفعالة", "Same active ingredient", Color(0xFF0284C7),
     ),
