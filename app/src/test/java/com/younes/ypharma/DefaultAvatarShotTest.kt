@@ -3,7 +3,9 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -32,6 +34,7 @@ private fun avatarShot(
     name: String,
     dark: Boolean,
     ar: Boolean,
+    scrollTo: String? = null,
     content: @androidx.compose.runtime.Composable () -> Unit,
 ) {
     AppSettings.language = if (ar) AppLanguage.ARABIC else AppLanguage.ENGLISH
@@ -46,6 +49,8 @@ private fun avatarShot(
         }
     }
     rule.waitForIdle()
+    // The upload control sits at the bottom of the form, under the submit button.
+    if (scrollTo != null) runCatching { rule.onNodeWithText(scrollTo).performScrollTo() }
     rule.settleForShot()
     rule.onRoot().captureRoboImage("$name.png")
 }
@@ -66,12 +71,12 @@ class DefaultAvatarArabicShotTest {
 
     // Sign-up: the whole form at a tall viewport, because the avatar area is at the bottom.
     @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun signupLight() = avatarShot(rule, "one-avatar-signup-ar-light", false, true) {
+    @Test fun signupLight() = avatarShot(rule, "one-avatar-signup-ar-light", false, true, scrollTo = "إنشاء وتفعيل الحساب") {
         LoginScreen(arabic = true, initialMode = 1)
     }
 
     @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun signupDark() = avatarShot(rule, "one-avatar-signup-ar-dark", true, true) {
+    @Test fun signupDark() = avatarShot(rule, "one-avatar-signup-ar-dark", true, true, scrollTo = "إنشاء وتفعيل الحساب") {
         LoginScreen(arabic = true, initialMode = 1)
     }
 
@@ -98,7 +103,7 @@ class DefaultAvatarEnglishShotTest {
         AppThemeState.setBg(0)
     }
 
-    @Test fun signupEnglish() = avatarShot(rule, "one-avatar-signup-en-light", false, false) {
+    @Test fun signupEnglish() = avatarShot(rule, "one-avatar-signup-en-light", false, false, scrollTo = "Create Account") {
         LoginScreen(arabic = false, initialMode = 1)
     }
 
