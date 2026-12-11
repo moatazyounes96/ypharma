@@ -201,13 +201,13 @@ fun TodayDosesScreen(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
+                        // The second line used to read "ربط مباشر بقاعدة بيانات الأدوية الرسمية",
+                        // which described how the app is wired rather than what the button does.
+                        // Nothing true and useful can be said in that space about the tap itself,
+                        // so the banner carries the title alone.
                         Text(
                             text = if (arabic) "تسجيل جرعة جديدة" else "Record New Dose",
                             style = com.younes.ypharma.ui.screens2.ddSt(13f, FontWeight.Bold, com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
-                        )
-                        Text(
-                            text = if (arabic) "ربط مباشر بقاعدة بيانات الأدوية الرسمية" else "Linked to official medicines database",
-                            style = com.younes.ypharma.ui.screens2.ddSt(11f, FontWeight.Medium, com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                         )
                     }
                 }

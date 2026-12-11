@@ -210,13 +210,18 @@ fun ReminderSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(mealName, fontSize = 13.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
+                            // A 9% tint on a white card is invisible as a chip. The fill goes one
+                            // step deeper and gains an edge, and the text one weight up; the
+                            // geometry is unchanged.
+                            val chip = com.younes.ypharma.ui.screens2.ddTokens()
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(com.younes.ypharma.ui.screens2.ddTokens().emeraldSurface)
+                                    .background(chip.emerald.copy(alpha = 0.18f))
+                                    .border(1.dp, chip.emerald.copy(alpha = 0.38f), RoundedCornerShape(8.dp))
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
-                                Text(time, color = com.younes.ypharma.ui.screens2.ddTokens().brand, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(time, color = chip.brand, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                             }
                         }
                     }

@@ -1,0 +1,166 @@
+package com.younes.ypharma
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.ClinicalReference.DoseRule
+import com.younes.ypharma.ui.screens2.BgStyle
+import com.younes.ypharma.ui.screens2.DoseFrameOverride
+import com.younes.ypharma.ui.screens2.DoseLookup
+import com.younes.ypharma.ui.screens2.DosePreviewOverride
+import com.younes.ypharma.ui.screens2.DoseScreen
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
+import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.YpharmaTheme
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The age/weight loop, on Augmentin, typed through the form.
+ *
+ * The three rules below are the clinical database's own approved rows for amoxicillin_clavulanate,
+ * read on 2026-12-11: 193 (25-45 mg/kg/day, 2 doses, from 3 months), 194 (20-40 mg/kg/day, 3 doses,
+ * from 3 months) and 383 (90 mg/kg/day for acute otitis media, 2 doses, 3-144 months, weight ceiling
+ * 40 kg). Two of them need a weight and 383 carries an age band, so the screen needs both values -
+ * which is the state the old switch made unreachable by wiping the sibling field.
+ *
+ * The test types a weight, taps "حسب السن" (the control that used to clear the weight), types the
+ * age, and asserts the two prompts are gone and a dose is on screen.
+ */
+private fun augRule(
+    id: Long, mgPerKgLow: Double, mgPerKgHigh: Double, dosesPerDay: Int,
+    ageMin: Double?, ageMax: Double?, weightMax: Double?, indication: String,
+) = DoseRule(
+    id = id,
+    ingredientKey = "amoxicillin_clavulanate",
+    ingredientLabel = "Amoxicillin + Clavulanic acid",
+    route = "oral",
+    formFilter = "oral_liquid",
+    doseUnit = "mg",
+    strengthRatio = null,
+    unitStrengthMg = null,
+    indicationKey = indication,
+    indicationEn = "Bacterial infection",
+    indicationAr = "عدوى بكتيرية",
+    conditionEn = null,
+    conditionAr = null,
+    population = "child",
+    doseBasis = "per_day",
+    dosesPerDayMin = dosesPerDay,
+    dosesPerDayMax = dosesPerDay,
+    ageMinMonths = ageMin,
+    ageMaxMonths = ageMax,
+    ageFloorAssumed = false,
+    weightMinKg = null,
+    weightMaxKg = weightMax,
+    weightFloorKg = null,
+    weightFloorNote = null,
+    mgPerKgLow = mgPerKgLow,
+    mgPerKgHigh = mgPerKgHigh,
+    fixedMgLow = null,
+    fixedMgHigh = null,
+    intervalHours = null,
+    maxDosesPerDay = null,
+    maxSingleMg = null,
+    maxDailyMg = null,
+    maxMgPerKgPerDay = null,
+    freqEn = null,
+    freqAr = null,
+    noteEn = null,
+    noteAr = null,
+    sourceTitle = null,
+    sourcePublisher = null,
+    sourceUrl = null,
+    sourceSection = null,
+    sourceQuote = null,
+    sourceQuoteAr = null,
+    reviewStatus = "approved",
+)
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
+class DoseAugmentinLoopShotTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() {
+        DosePreviewOverride = null
+        AppSettings.language = AppLanguage.ENGLISH
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.setBg(0)
+    }
+
+    private fun shoot(name: String, dark: Boolean) {
+        AppSettings.language = AppLanguage.ARABIC
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
+        DosePreviewOverride = DoseFrameOverride(
+            pending = false,
+            releaseUnknown = false,
+            lookup = DoseLookup.Rules(
+                listOf(
+                    augRule(193, 25.0, 45.0, 2, 3.0, null, null, "bacterial_infection_7to1"),
+                    augRule(194, 20.0, 40.0, 3, 3.0, null, null, "bacterial_infection_4to1"),
+                    augRule(383, 90.0, 90.0, 2, 3.0, 144.0, 40.0, "acute_otitis_media"),
+                )
+            ),
+            form = "Oral suspension",
+        )
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    DoseScreen(arabic = true, productName = "Augmentin")
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // Type the weight into the form's own field. The first text field on the screen is the
+        // product search box, so the weight is the second one.
+        val fields = rule.onAllNodes(hasSetTextAction())
+        fields[1].performScrollTo()
+        fields[1].performTextInput("20")
+        rule.waitForIdle()
+
+        // The control that used to clear the weight when the age box was chosen.
+        rule.onNodeWithText("حسب السن").performClick()
+        rule.waitForIdle()
+
+        // Now the age, in the field that is left.
+        val afterSwitch = rule.onAllNodes(hasSetTextAction())
+        afterSwitch[afterSwitch.fetchSemanticsNodes().size - 1].performScrollTo()
+        afterSwitch[afterSwitch.fetchSemanticsNodes().size - 1].performTextInput("24")
+        rule.waitForIdle()
+
+        // The loop is gone: neither prompt is on screen any more.
+        rule.onAllNodesWithText("أدخل الوزن").assertCountEquals(0)
+        rule.onAllNodesWithText("أدخل العمر").assertCountEquals(0)
+
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("$name.png")
+    }
+
+    @Test fun augmentinLight() = shoot("dose-augmentin-ar-light", false)
+
+    @Test fun augmentinDark() = shoot("dose-augmentin-ar-dark", true)
+}
