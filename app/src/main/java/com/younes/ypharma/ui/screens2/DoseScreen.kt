@@ -1062,7 +1062,7 @@ private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () 
 @Composable
 private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier, tag: String) {
     val tokens = ddTokens()
-    Column(modifier.testTag("dose-field:" + tag)) {
+    Column(modifier) {
         Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
         Spacer(Modifier.height(4.dp))
         Box(
@@ -1082,7 +1082,8 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
                 textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                 cursorBrush = SolidColor(tokens.brand),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                // The tag belongs on the field itself, not its container: a test types into it.
+                modifier = Modifier.fillMaxWidth().testTag("dose-field:" + tag),
             )
         }
     }
