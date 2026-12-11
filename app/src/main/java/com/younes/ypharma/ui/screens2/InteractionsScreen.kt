@@ -395,7 +395,13 @@ fun InteractionsScreen(
                                 )
 
                                 d.inDataset -> Text(
-                                    if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                    // One ingredient has no "them" to be between, and no pair inside the
+                                    // product can exist. Saying so, and where its pairs do appear, is the
+                                    // honest sentence; a plural one read as a comparison that was made.
+                                    if (d.ingredientCount == 1) {
+                                        if (arabic) "لهذا المستحضر مادة فعالة واحدة في قاعدة البيانات، فلا يوجد زوج داخله. تظهر تداخلاته مع دواء آخر عند إضافته."
+                                        else "This product has one active ingredient in the dataset, so there is no pair inside it. Its interactions with another medicine appear when you add that medicine."
+                                    } else if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
                                                  else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
                                     else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
                                           else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
