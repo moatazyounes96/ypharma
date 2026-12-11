@@ -361,6 +361,19 @@ jobs:
           "$build_tools/apksigner" verify --print-certs app-release-signed.apk
           rm -f release.jks
 
+      - name: Publish guard - must pass the signed APK and refuse the unsigned one
+        run: |
+          set -euo pipefail
+          python3 tools/apk_guard.py --apk app-release-signed.apk --expect-version-code "${{ inputs.version_code }}"
+          if python3 tools/apk_guard.py \
+               --apk app/build/outputs/apk/release/app-release-unsigned.apk \
+               --expect-version-code "${{ inputs.version_code }}" \
+               --expect-name app-release-unsigned.apk; then
+            echo "::error::the guard accepted an unsigned APK; it is not a guard"
+            exit 1
+          fi
+          echo "guard refused the unsigned APK, which is the behaviour the publish depends on"
+
       - name: Optional x86_64 emulator APK
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.universal_apk }}
         run: ./gradlew assembleDebug -PuniversalApk --stacktrace
