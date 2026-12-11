@@ -507,14 +507,13 @@ private fun StatusBanner(text: String, ok: Boolean, tokens: FourTokens, arabic: 
 private fun IdentityCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
     val arabic = ui.arabic
     SurfaceGlass(tokens) {
-        Box(Modifier.fillMaxWidth()) {
+        // The card clips its own content, so a tilted watermark can never leave the rounded corner.
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
             Watermark(
                 icon = YpIcons.Verified,
                 tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.11f else 0.09f),
                 size = 80.dp,
                 alignment = Alignment.TopEnd,
-                offsetX = 8.dp,
-                offsetY = (-8).dp,
             )
             Column(
                 Modifier.fillMaxWidth().padding(20.dp),
@@ -660,14 +659,12 @@ private fun UploadButton(enabled: Boolean, tokens: FourTokens, arabic: Boolean, 
 private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
     val arabic = ui.arabic
     SurfaceGlass(tokens) {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
             Watermark(
                 icon = YpIcons.Padlock,
                 tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.09f else 0.08f),
                 size = 80.dp,
                 alignment = Alignment.BottomEnd,
-                offsetX = 8.dp,
-                offsetY = 12.dp,
             )
             Column(
                 Modifier.fillMaxWidth().padding(16.dp),
@@ -1066,14 +1063,14 @@ private fun SpecialtyChip(text: String, tokens: FourTokens, arabic: Boolean, onR
 private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
     val arabic = ui.arabic
     SurfaceGlass(tokens) {
-        Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
+            // On the start side, behind the labels: both rows put their Change button at the end, and
+            // a 12%-alpha watermark under a 12%-alpha button reads as a smudge, not as decoration.
             Watermark(
                 icon = YpIcons.Shield,
                 tint = Color(0xFFC81E42).copy(alpha = if (tokens.isDark) 0.10f else 0.08f),
                 size = 80.dp,
-                alignment = Alignment.BottomEnd,
-                offsetX = 8.dp,
-                offsetY = 12.dp,
+                alignment = Alignment.BottomStart,
             )
             Column(Modifier.fillMaxWidth()) {
                 // Email: the change only lands after the new address is confirmed.
