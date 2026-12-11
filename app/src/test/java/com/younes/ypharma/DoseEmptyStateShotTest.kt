@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.DoseLookup
+import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.screens2.DoseFrameOverride
 import com.younes.ypharma.ui.screens2.DosePreviewOverride
@@ -51,7 +52,32 @@ class DoseEmptyStateShotTest {
             lookup = DoseLookup.Rules(
                 ingredientKey = "amoxicillin_clavulanate",
                 ingredientLabel = "Amoxicillin + Clavulanic acid",
-                rules = emptyList(),
+                // A real approved rule, so the empty state is the one a parent actually sees:
+                // the product is chosen, nothing is typed yet, and the card asks for the weight
+                // rather than talking about missing review.
+                rules = listOf(
+                    DoseRule(
+                        id = 193, ingredientKey = "amoxicillin_clavulanate",
+                        ingredientLabel = "Amoxicillin + Clavulanic acid",
+                        route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null,
+                        unitStrengthMg = null, indicationKey = "bacterial_infection_7to1",
+                        indicationEn = "Susceptible bacterial infection, 7:1 formulation",
+                        indicationAr = "عدوى بكتيرية حساسة، تركيبة ٧:١",
+                        conditionEn = null, conditionAr = null, population = "child", doseBasis = "per_day",
+                        dosesPerDayMin = 2, dosesPerDayMax = 2, ageMinMonths = 3.0, ageMaxMonths = null,
+                        ageFloorAssumed = false, weightMinKg = null, weightMaxKg = null, weightFloorKg = null,
+                        weightFloorNote = null, mgPerKgLow = 25.0, mgPerKgHigh = 45.0, fixedMgLow = null,
+                        fixedMgHigh = null, intervalHours = null, maxDosesPerDay = null, maxSingleMg = null,
+                        maxDailyMg = null, maxMgPerKgPerDay = null,
+                        freqEn = "25 to 45 mg/kg per day, divided every 12 hours", freqAr = null,
+                        noteEn = null, noteAr = null,
+                        sourceTitle = "Egyptian leaflet - AUGMENTIN 457 mg/5 ml (EDA 24563)",
+                        sourcePublisher = "Augmentin 457 mg/5 ml powder for oral suspension",
+                        sourceUrl = null, sourceSection = "4.2 Posology and method of administration",
+                        sourceQuote = "Lower Dose: 25 mg/3.6 mg/kg/day to 45 mg/6.4 mg/kg/day",
+                        sourceQuoteAr = null, reviewStatus = "approved",
+                    ),
+                ),
                 approval = null,
                 concentrationMgPerMl = null,
             ),
