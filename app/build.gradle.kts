@@ -154,7 +154,15 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    tasks.withType<Test>().configureEach { maxHeapSize = "768m"; maxParallelForks = 1 }
+    tasks.withType<Test>().configureEach {
+        maxHeapSize = "768m"; maxParallelForks = 1
+        // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
+        // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
+        // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
+        // logged as it STARTS, so the last "started" line names the test that hung.
+        timeout.set(java.time.Duration.ofMinutes(12))
+        testLogging { events("started") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
