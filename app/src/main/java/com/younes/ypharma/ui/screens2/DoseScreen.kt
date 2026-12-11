@@ -560,7 +560,7 @@ fun DoseScreen(
                                     color = tokens.textPrimary,
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(GapLabel))
                             // In an Arabic screen the track runs from the right, so the minimum sits
                             // at the right end and the fill grows leftwards with the rest of the
                             // layout. The labels follow the same direction.
@@ -589,7 +589,7 @@ fun DoseScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(GapInGroup))
                     NumberField(
                         label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
                         value = weightText,
@@ -598,6 +598,8 @@ fun DoseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         tag = "weight",
                     )
+                    // Two groups: the weight group ends here and the age group starts at group spacing.
+                    Spacer(Modifier.height(GapGroup))
                 }
                 // Both blocks, always: the age block used to be the else of the weight block, so it
                 // disappeared the moment the weight was shown.
@@ -630,7 +632,7 @@ fun DoseScreen(
                                     color = tokens.textPrimary,
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(GapLabel))
                             // An age above the slider's top cannot be dragged to, and pinning the
                             // thumb at 18 years while the header says 20 would be the slider lying
                             // about the value. Above 216 months the slider is not drawn at all and
@@ -674,7 +676,7 @@ fun DoseScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(GapInGroup))
                     NumberField(
                         label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
                         value = ageYearsText,
@@ -687,7 +689,7 @@ fun DoseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         tag = "age-years",
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(GapField))
                     NumberField(
                         label = if (arabic) "أو اكتب العمر بالشهور" else "Or type the age in months",
                         value = ageMonthsText,
@@ -705,7 +707,9 @@ fun DoseScreen(
                         Triple(lo, r.ageMaxMonths, ageBandLabel(lo, r.ageMaxMonths, arabic))
                     }.distinctBy { it.first to it.second }
                     if (bands.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
+                        // The chip row belongs to the age group, so it is spaced like another field
+                        // in that group, not like a new group and not like a footer.
+                        Spacer(Modifier.height(GapField))
                         androidx.compose.foundation.layout.FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1091,6 +1095,17 @@ private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
  * (18 years), and 198 approved rules carry no upper band at all, so a slider that stopped at 24
  * months would be a dead end the parent could not drag past. One month per step.
  */
+/**
+ * One vertical rhythm for the dose card (Moa, 2026-12-11: "اظبط بس المسافات بين العناصر").
+ * A control and its own label or typed field are one group and sit tighter than two groups do:
+ * inside a group a control and its label use [GapLabel], two fields of the same group use
+ * [GapField], and two groups use [GapGroup]. Nothing in the card invents its own number.
+ */
+private val GapLabel = 4.dp
+private val GapInGroup = 6.dp
+private val GapField = 8.dp
+private val GapGroup = 16.dp
+
 private const val AGE_MAX_MONTHS = 216f
 
 /** An age in months written the way the card writes it above the slider: ٢ سنة و٤ شهور. */
