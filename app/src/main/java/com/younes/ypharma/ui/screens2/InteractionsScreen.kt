@@ -423,7 +423,12 @@ fun InteractionsScreen(
                             }
                             Spacer(Modifier.height(YpSpace.S6))
                             Text(
-                                if (arabic) "المصدر: ${d.attribution}"
+                                // The attribution is a dataset value and is printed verbatim: a
+                                // provenance line that gets translated is no longer provenance. It is
+                                // marked the way the English sentences above it are marked, so the card
+                                // reads consistently instead of one line being special, and the value
+                                // is isolated so a Latin run keeps its order in the Arabic line.
+                                if (arabic) "المصدر (بالإنجليزية كما ورد): " + com.younes.ypharma.ltrRun(d.attribution)
                                 else "Source: ${d.attribution}",
                                 style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                                 else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
