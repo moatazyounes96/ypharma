@@ -595,8 +595,10 @@ fun DoseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         tag = "weight",
                     )
-
-                } else {
+                }
+                // Both blocks, always: the age block used to be the else of the weight block, so it
+                // disappeared the moment the weight was shown.
+                if (showAge) {
                     Box(
                         Modifier
                             .fillMaxWidth()
