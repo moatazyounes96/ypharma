@@ -101,7 +101,14 @@ fun SearchScreen(
         searchJob = scope.launch {
             SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
             val q = text.trim()
-            if (q.length < 2 && selectedCategory == null && selectedFilter == "All") {
+            // Owner decision 2026-12-11: a two-character prefix is never sent to the seven-department
+            // fan-out. Measured through the app's own API: a one-character prefix costs 8.07 s on drugs
+            // and 4.00 s on cosmetics because the server's prefix match has no usable index for it, and
+            // two characters cost 0.63-1.25 s per department. Up to two characters the on-device name
+            // list answers (the suggestion panel); the fan-out is asked from three. A department or
+            // filter chip keeps its old minimum: that path is one request, measured 0.63 s.
+            val fanOut = selectedCategory == null && selectedFilter == "All"
+            if (q.length < (if (fanOut) 3 else 1)) {
                 searchState = Resource.Success(emptyList())
                 return@launch
             }
@@ -112,7 +119,12 @@ fun SearchScreen(
             // The catalogue is the new api schema now: api.search answers by product_id, and its own
             // ranking covers exact names, prefixes, a trigram fuzzy tier and same-brand variants, so
             // the phone's old name index is no longer consulted here.
-            val res = loadCatalogResults(q, selectedCategory)
+            // Paint each department as it answers instead of waiting for the slowest one (owner
+            // decision 2026-12-11). The generation check keeps a stale fan-out from painting over a
+            // newer query, and the Main dispatch is what makes the state write a UI-thread write.
+            val res = loadCatalogResults(q, selectedCategory) { partial ->
+                withContext(Dispatchers.Main) { if (gen == searchGen) searchState = Resource.Success(partial) }
+            }
             if (gen == searchGen) searchState = res
         }
     }
