@@ -101,14 +101,10 @@ fun SearchScreen(
         searchJob = scope.launch {
             SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
             val q = text.trim()
-            // Owner decision 2026-12-11: a two-character prefix is never sent to the seven-department
-            // fan-out. Measured through the app's own API: a one-character prefix costs 8.07 s on drugs
-            // and 4.00 s on cosmetics because the server's prefix match has no usable index for it, and
-            // two characters cost 0.63-1.25 s per department. Up to two characters the on-device name
-            // list answers (the suggestion panel); the fan-out is asked from three. A department or
-            // filter chip keeps its old minimum: that path is one request, measured 0.63 s.
             // Owner decision 2026-12-11: under three characters nothing goes to the server at all,
-            // with or without a chip. Up to two characters the on-device name list answers.
+            // with or without a department chip; up to two characters the on-device name list answers.
+            // Measured through the app's own API: one character costs 8.07 s on drugs and 4.00 s on
+            // cosmetics, two characters 0.63-1.25 s per department.
             if (q.length < 3) {
                 searchState = Resource.Success(emptyList())
                 return@launch
