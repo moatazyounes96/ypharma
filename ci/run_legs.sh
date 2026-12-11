@@ -36,6 +36,8 @@ run_leg suite   timeout 4200 python3 ci/qa.py
 run_leg bulk    timeout 3600 python3 ci/qa_bulk.py
 run_leg account timeout 900  python3 ci/qa_account.py
 run_leg arabic  timeout 900  python3 ci/qa_arabic_digits.py
+# Adds two medicines to the interactions screen: the suite's own legs add one each.
+run_leg int_two timeout 600  python3 ci/qa_int_two.py
 
 echo "leg status=$status" | tee -a out/legs.txt
 exit 0
