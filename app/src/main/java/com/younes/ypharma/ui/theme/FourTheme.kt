@@ -320,6 +320,8 @@ fun SurfaceGlass(
     tokens: FourTokens,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
+    /** Overridden by a card that carries a state colour, such as a rejected or a verified request. */
+    borderColor: Color = tokens.cardBorder,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -327,7 +329,7 @@ fun SurfaceGlass(
             .fillMaxWidth()
             .clip(shape)
             .background(tokens.card)
-            .border(1.dp, tokens.cardBorder, shape),
+            .border(1.dp, borderColor, shape),
         content = content,
     )
 }

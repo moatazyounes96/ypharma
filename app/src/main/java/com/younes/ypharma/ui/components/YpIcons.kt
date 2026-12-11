@@ -385,6 +385,21 @@ object YpIcons {
     /** Arrow out of a tray: upload a photo from files. */
     val Upload = yp("M12,16.4 V4.6 M7.6,9 L12,4.6 L16.4,9 M4.4,19.6 H19.6")
 
+    /** Shield with a question mark: no verification request yet. */
+    val ShieldQuestion = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M9.7,9.6 a2.3,2.3 0 1 1 2.9,2.2 c-0.4,0.2 -0.6,0.5 -0.6,0.9 v0.4 M12,16.2 h0.01")
+
+    /** Shield struck out: a rejected request. */
+    val ShieldX = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M9.2,8.9 L14.8,14.5 M14.8,8.9 L9.2,14.5")
+
+    /** Cloud with an arrow: the file dropzone. */
+    val UploadCloud = yp("M7.4,18.2 a4.4,4.4 0 0 1 -0.4,-8.8 a5.6,5.6 0 0 1 10.7,-1.2 a4.2,4.2 0 0 1 0.9,8.3 M12,20.6 V11.2 M8.9,14.1 L12,11 L15.1,14.1")
+
+    /** A page with a tick: one uploaded document. */
+    val FileCheck = yp("M6.5,3.4 h7.2 l4.3,4.3 v12.9 a1.6,1.6 0 0 1 -1.6,1.6 H6.5 a1.6,1.6 0 0 1 -1.6,-1.6 V5 a1.6,1.6 0 0 1 1.6,-1.6 Z M13.5,3.6 V8 h4.4 M8.8,14.6 L11,16.8 L15.2,11.8")
+
+    /** Paper plane: send the request. */
+    val Send = yp("M21.2,3.2 L2.9,10.4 L9.6,12.8 L12,19.5 Z M9.6,12.8 L21.2,3.2")
+
     /** Back arrow that mirrors itself in an RTL layout, so Arabic and English both point backwards. */
     val ArrowBack: ImageVector = ImageVector.Builder(
         name = "yp-arrow-back", defaultWidth = 24.dp, defaultHeight = 24.dp,
