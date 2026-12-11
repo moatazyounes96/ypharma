@@ -1067,7 +1067,7 @@ private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
             // On the start side, behind the labels: both rows put their Change button at the end, and
             // a 12%-alpha watermark under a 12%-alpha button reads as a smudge, not as decoration.
             Watermark(
-                icon = YpIcons.Shield,
+                icon = YpIcons.ShieldSecurity,
                 tint = Color(0xFFC81E42).copy(alpha = if (tokens.isDark) 0.10f else 0.08f),
                 size = 80.dp,
                 alignment = Alignment.BottomStart,

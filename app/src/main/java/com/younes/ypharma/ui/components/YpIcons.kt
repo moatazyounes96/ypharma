@@ -417,7 +417,7 @@ object YpIcons {
     val ShieldCheck = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M8.5,11.6 L11.1,14.2 L15.6,9.4")
 
     /** Plain shield: the account-security watermark. */
-    val Shield = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z")
+    val ShieldSecurity = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z")
 
     /** Sealed tick: the verified watermark on the identity card. */
     val Verified = yp("M12,12 m-8.6,0 a8.6,8.6 0 1 0 17.2,0 a8.6,8.6 0 1 0 -17.2,0 M8.4,12.2 L10.9,14.7 L15.7,9.3")
