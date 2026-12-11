@@ -1,5 +1,9 @@
 package com.younes.ypharma
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -104,11 +108,7 @@ class SearchSuggestOverlayKeyboardEnShotTest {
         SuggestionPreviewOverride = suggestRows
         rule.setContent {
             YpharmaTheme {
-                androidx.compose.foundation.layout.Box(
-                    androidx.compose.ui.Modifier
-                        .width(390.dp)
-                        .height(500.dp)
-                ) { SearchScreen(arabic = false) }
+                Box(Modifier.width(390.dp).height(500.dp)) { SearchScreen(arabic = false) }
             }
         }
         rule.waitForIdle()
