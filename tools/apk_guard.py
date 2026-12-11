@@ -146,7 +146,8 @@ def main():
     ap.add_argument("--apk", required=True)
     ap.add_argument("--expect-package", default="com.ypharma.app")
     ap.add_argument("--expect-version-code", type=int, required=True)
-    ap.add_argument("--expect-name", default="app-release-signed.apk")
+    ap.add_argument("--expect-name", default="app-release-signed.apk",
+                    help="file name the artifact must carry; pass an empty string to skip the check")
     ap.add_argument("--abi", default="arm64-v8a")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -160,7 +161,7 @@ def main():
 
     name = args.apk.rsplit("/", 1)[-1]
     if info:
-        if name != args.expect_name:
+        if args.expect_name and name != args.expect_name:
             failures.append("artifact is %s, not %s" % (name, args.expect_name))
         if info["debuggable"]:
             failures.append("this is a debuggable build, not a release build")
