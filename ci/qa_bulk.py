@@ -43,9 +43,15 @@ def read_drugs():
     rows = []
     # BULK_DRUGS_FILE lets a short leg run the same flow over a named list: main, 2026-12-11, asked
     # for ten drugs the suite already exercises instead of another 105-drug attempt.
+    # Run 48726300668 wrote no bulk.tsv at all: the workflow passes ci/qa_drugs10.tsv, joining it to
+    # the ci/ directory looked for ci/ci/qa_drugs10.tsv and raised before the first log line. Take the
+    # file by its name and let it sit next to this script.
     path = os.environ.get('BULK_DRUGS_FILE') or 'qa_drugs.tsv'
     if not os.path.isabs(path):
-        path = os.path.join(HERE, path)
+        path = os.path.join(HERE, os.path.basename(path))
+    if not os.path.exists(path):
+        qa.log('!! drugs file %r does not exist' % path)
+        raise SystemExit('drugs file not found: ' + path)
     with open(path, encoding='utf-8') as f:
         for line in f:
             line = line.rstrip('\n')
