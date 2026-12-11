@@ -107,6 +107,8 @@ fun RoleAvatar(role: String, seed: String, size: Dp, modifier: Modifier = Modifi
 
 /** The face at a specific index inside the role's set (the picker on the signup screen). */
 fun drawableAt(role: String, index: Int): Int {
+    // The picker draws by index, not by seed, so it needs the same seam drawableFor has.
+    if (RoleAvatars.replaceAllFaces) return RoleAvatars.DEFAULT
     val set = RoleAvatars.setFor(role)
     return set[Math.floorMod(index, set.size)]
 }
