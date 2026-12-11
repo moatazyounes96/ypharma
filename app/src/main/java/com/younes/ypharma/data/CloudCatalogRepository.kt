@@ -831,16 +831,24 @@ object CloudCatalogRepository {
                 }
             }
             if (ing.isEmpty()) return@withContext emptyList()
+            // The catalogue keeps the salt and the hydrate inside the ingredient name, so an exact
+            // match on that string hides peers of the same substance (IngredientKey explains the
+            // split). Ask for every row whose ingredient mentions the substance, then keep only the
+            // rows whose key equals this product's key.
+            val key = IngredientKey.of(ing)
+            val term = IngredientKey.lookupTerm(ing)
+            if (key.isEmpty() || term.isEmpty()) return@withContext emptyList()
             val path = "packages?select=row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar," +
-                "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar" +
-                "&category=eq.${q(item.category)}&active_ingredient_en=eq.${q(ing)}&row_no=neq.${item.rowNo}" +
-                "&order=price_egp.asc.nullsfirst&limit=$limit"
+                "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar,active_ingredient_en" +
+                "&category=eq.${q(item.category)}&active_ingredient_en=ilike.${q("*$term*")}&row_no=neq.${item.rowNo}" +
+                "&order=price_egp.asc.nullsfirst&limit=${limit * 3}"
             val req = newRequestBuilder(db1, path).get().build()
             httpClient.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext emptyList()
                 val a = JSONArray(r.body?.string().orEmpty())
                 (0 until a.length()).mapNotNull { i ->
                     val o = a.optJSONObject(i) ?: return@mapNotNull null
+                    if (IngredientKey.of(o.optString("active_ingredient_en")) != key) return@mapNotNull null
                     val nameEn = o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") }
                     val nameAr = o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") }
                     if (nameEn == null && nameAr == null) return@mapNotNull null
@@ -854,7 +862,7 @@ object CloudCatalogRepository {
                         form != null && item.dosageFormShortEn != null && form.equals(item.dosageFormShortEn, ignoreCase = true),
                         o.optString("name_strength_en").takeIf { it.isNotBlank() && !o.isNull("name_strength_en") },
                         o.optString("name_strength_ar").takeIf { it.isNotBlank() && !o.isNull("name_strength_ar") })
-                }
+                }.take(limit)
             }
         } catch (e: Exception) { emptyList() }
     }
