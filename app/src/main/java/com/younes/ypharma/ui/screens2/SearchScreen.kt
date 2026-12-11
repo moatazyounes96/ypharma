@@ -41,9 +41,11 @@ import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.data.UserTierManager
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Medicine Catalog Search Screen matching design reference (Pages 1 & 3):
@@ -209,11 +211,24 @@ fun SearchScreen(
             // Instant suggestions from the encrypted on-device name list
             // Ask for more names than we show, then keep one row per name: the index holds a row per strength
             // and pack, so "Augmentin" used to appear six times with nothing to tell the rows apart.
-            val suggestions = remember(text, isArabicView) {
-                if (text.isBlank() || text == picked) emptyList()
-                else (SuggestionPreviewOverride ?: NameIndex.ranked(text, 24))
-                    .distinctBy { if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase() else it.entry.en.trim().lowercase() }
-                    .take(6)
+            //
+            // The scan is off the main thread (2026-12-11). ranked() walks all 83,323 entries, and it used to
+            // run inside remember, which means during composition on the UI thread on every keystroke:
+            // measured 19-47 ms per scan on a desktop JIT, so a phone pays a multiple of that while typing.
+            // The previous answer stays on screen until the new one lands, so the panel does not flicker.
+            var suggestions by remember { mutableStateOf<List<NameIndex.Hit>>(emptyList()) }
+            LaunchedEffect(text, isArabicView, picked, editing) {
+                if (!editing || text.isBlank() || text == picked) { suggestions = emptyList(); return@LaunchedEffect }
+                val onePerName: (List<NameIndex.Hit>) -> List<NameIndex.Hit> = { hits ->
+                    hits.distinctBy {
+                        if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase()
+                        else it.entry.en.trim().lowercase()
+                    }.take(6)
+                }
+                val preview = SuggestionPreviewOverride
+                if (preview != null) { suggestions = onePerName(preview); return@LaunchedEffect }
+                delay(60)   // coalesce a fast typist's keystrokes into one scan
+                suggestions = onePerName(withContext(Dispatchers.Default) { NameIndex.ranked(text, 24) })
             }
             // The panel shows while the query is being edited and is gone the moment editing ends
             // (S-04): a department chip tap, a result tap or leaving the screen all close it.
