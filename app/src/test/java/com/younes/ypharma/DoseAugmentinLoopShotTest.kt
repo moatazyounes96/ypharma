@@ -3,13 +3,16 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -148,12 +151,13 @@ class DoseAugmentinLoopShotTest {
 
         // Target each field by what it is, not by where it sits: the screen has a product search
         // box as well, and composition order is not a contract.
-        rule.onNodeWithTag("dose-field:weight").performScrollTo()
+        // The card list is lazy, so a field below the fold is not composed until it is scrolled to.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-field:weight"))
         rule.onNodeWithTag("dose-field:weight").performTextInput("20")
         rule.waitForIdle()
 
         // Now the age, in the field that is left.
-        rule.onNodeWithTag("dose-field:age-months").performScrollTo()
+        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-field:age-months"))
         rule.onNodeWithTag("dose-field:age-months").performTextInput("24")
         rule.waitForIdle()
 
