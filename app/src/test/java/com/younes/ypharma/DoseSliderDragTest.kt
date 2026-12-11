@@ -295,7 +295,8 @@ class DoseSliderDragTest {
         // Press, move, and stop: the frame is taken with the finger still down.
         rule.onNodeWithTag("age-slider").performTouchInput { down(center) }
         rule.onNodeWithTag("age-slider").performTouchInput { moveTo(center + Offset(-70f, 0f)) }
-        rule.waitForIdle()
+        // settleForShot() is the gate, not waitForIdle(): ShotSettleGuardTest forbids the latter
+        // within three lines of a capture, because an unbounded wait hangs the capture for 60s.
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-slider-middrag.png")
         rule.onNodeWithTag("age-slider").performTouchInput { up() }
