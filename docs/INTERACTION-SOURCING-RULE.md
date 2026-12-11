@@ -76,13 +76,31 @@ These are recorded so that the rule is not mistaken for a description of the cur
   43,703 external rows carry both. Rule 1 is not met on the label side.
 - 45,609 of 46,207 live pairs carry no action line (all 43,703 external pairs and 1,906 label pairs).
   Rule 5 is met by the screen, but the data behind it is thin.
-- The current read path, `public.product_interactions_for`, returns a pair only when both of its
-  ingredients belong to the same product. The screen therefore compares a product with itself and
-  never one added medicine with another. That is a read-path defect against rule 4: for the 2,915
-  switched-on products with a single active ingredient, the only output is a sentence about a
-  comparison that cannot exist. Fixing it is a build task, approved in principle and queued behind
-  the guard result, the restore proof and the frames. When it starts: the read path must compare two
-  different products' ingredients, it must never render a single-product "no interaction recorded" line as a result, the
-  card design goes to the owner as a sample before it lands, and it is designed against this
-  coverage - 235 distinct active ingredients across the switched-on catalogue, and 3,280 of the
-  3,411 products that have ingredient rows have at least one of them in the dataset.
+- ~~The current read path, `public.product_interactions_for`, returns a pair only when both of its
+  ingredients belong to the same product.~~ **Superseded 2026-12-11 07:40; the claim was wrong.** See
+  "Correction, 2026-12-11" below. The read path compares two different products and always has since
+  the selection path was written.
+
+## Correction, 2026-12-11
+
+The read-path bullet above was written from the single-product function's shape and was never
+checked against the selection path. It is wrong, and the database settles it.
+
+`api.interactions_for_products(bigint[])` takes the whole list of catalogue row numbers and answers
+with the pairs whose two sides come from two different selected products. Called directly on
+2026-12-11, with the live rows the app sends:
+
+- Warfarin (row 74559, Coumadin) + Amiodarone (row 303, Ronecard) -> 1 pair, cross_product, major,
+  DDInter 2.0, source_version "DDInter 2.0 CSV download 2026-12-07".
+- Ketorolac (row 157, Ketolac) + Warfarin (row 74559) -> 1 pair, cross_product, major.
+- Metronidazol (row 762) + Mebendazol (row 75) -> 1 pair, cross_product, moderate.
+- Eight pairs drawn at random from `clinical.interaction_pair` and resolved to one product each:
+  8 of 8 returned the pair.
+
+So the two-medicine comparison works in the published build. A single selected medicine returns
+zero pairs because a comparison needs two, which is correct behaviour and not a defect. The empty
+sentence that a single medicine used to produce was a presentation gap, not a read-path one; the
+screen now asks for the second medicine instead.
+
+Rule 4 still binds, and it is what the presentation change serves: a bare severity is not a result,
+and an empty state must never read as reassurance.

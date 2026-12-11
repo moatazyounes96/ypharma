@@ -334,6 +334,26 @@ fun InteractionsScreen(
                 }
             }
 
+            // One medicine is not a comparison. The screen used to answer a single selection with
+            // nothing at all above the product card, and the product card's own sentence was the
+            // only thing on screen, which reads as an answer when the question has not been asked.
+            // It now asks for the second medicine in as many words.
+            if (sel is SelectionLookup.Loaded && selected.size == 1) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    DdCardTitle(
+                        if (arabic) "أضف دواءً آخر للمقارنة" else "Add a second medicine to compare",
+                        tokens,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "تُفحص التداخلات بين الأدوية في قائمتك. بدواء واحد لا يوجد ما يُقارن هنا، والبطاقة أدناه تغطي هذا المنتج وحده."
+                        else "Interactions are checked between the medicines in your list. With one medicine there is nothing to compare here, and the card below covers this product on its own.",
+                        style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().accentLookalike)
+                        else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().accentLookalike),
+                    )
+                }
+            }
+
             selected.forEach { (id, name) ->
                 Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +395,13 @@ fun InteractionsScreen(
                                 )
 
                                 d.inDataset -> Text(
-                                    if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                    // One ingredient has no "them" to be between, and no pair inside the
+                                    // product can exist. Saying so, and where its pairs do appear, is the
+                                    // honest sentence; a plural one read as a comparison that was made.
+                                    if (d.ingredientCount == 1) {
+                                        if (arabic) "لهذا المستحضر مادة فعالة واحدة في قاعدة البيانات، فلا يوجد زوج داخله. تظهر تداخلاته مع دواء آخر عند إضافته."
+                                        else "This product has one active ingredient in the dataset, so there is no pair inside it. Its interactions with another medicine appear when you add that medicine."
+                                    } else if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
                                                  else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
                                     else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
                                           else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
@@ -478,6 +504,14 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 foreground = if (isFilledSeverity(p.severity)) Color.White else tint,
             )
         }
+        // Severity is a value one source records, not the app's own verdict. The line that carries it
+        // names that source, so a bare "moderate" is never read as a judgement this app made.
+        Spacer(Modifier.height(YpSpace.S6))
+        Text(
+            if (arabic) "الشدة من " + severitySource(p, arabic) else "Severity from " + severitySource(p, arabic),
+            style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+            else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary),
+        )
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
             Text(
@@ -494,8 +528,10 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
         val management = p.management?.takeIf { it.isNotBlank() }
         Text(
             management ?: if (p.isExternal) {
-                if (arabic) "لا يوجد إجراء مذكور في قاعدة البيانات لهذا التداخل."
-                else "No action is stated in the dataset for this interaction."
+                // DDInter 2.0 ships a level and nothing else: no advice, no mechanism. Saying so is the
+                // honest line. A blank space under a severity reads as "nothing to do".
+                if (arabic) "قاعدة البيانات لا تحتوي على نص إرشاد لهذا التداخل، فلا يوجد نص يُعرض."
+                else "The dataset records no advice text for this interaction, so none can be shown."
             } else {
                 if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
                 else "No action is stated in the label for this interaction."
@@ -614,6 +650,22 @@ private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
     fontSize = 10.sp,
     color = if (covered) ddTokens().emerald else ddTokens().accentLookalike
 )
+
+/** Which source the severity value came from, named next to it. */
+private fun severitySource(p: InteractionPair, arabic: Boolean): String {
+    if (!p.isExternal) return if (arabic) "نص النشرة" else "the label"
+    val name = p.sourceName.ifBlank { "external dataset" }
+    val version = p.sourceVersion.trim().takeIf { it.isNotBlank() }
+    // The live rows carry source_version = "DDInter 2.0 CSV download 2026-12-07", which already
+    // starts with the name; printing both would say DDInter 2.0 twice on one line.
+    val base = when {
+        version == null -> name
+        version.startsWith(name) -> version
+        name.contains(version) -> name
+        else -> "$name $version"
+    }
+    return if (arabic) "$base (قاعدة بيانات خارجية)" else "$base (external dataset)"
+}
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
     "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"

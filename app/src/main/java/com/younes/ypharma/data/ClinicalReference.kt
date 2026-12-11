@@ -293,9 +293,20 @@ data class InteractionPair(
     val isExternal: Boolean get() = sourceKind == "external_dataset"
 
     /** The dataset that supplied an external pair, with its licence, in one line. */
-    fun externalSourceLine(): String =
-        listOfNotNull(sourceName.ifBlank { null }, sourceLicence, sourceVersion.ifBlank { null })
+    fun externalSourceLine(): String {
+        val name = sourceName.trim()
+        val version = sourceVersion.trim()
+        // A version that already names the dataset ("DDInter 2.0 CSV download 2026-12-07") says it
+        // once, so the line does not print the same name at both ends.
+        val head = when {
+            version.isBlank() -> name
+            name.isBlank() -> version
+            version.startsWith(name) -> version
+            else -> "$name $version"
+        }
+        return listOfNotNull(head.ifBlank { null }, sourceLicence?.ifBlank { null })
             .joinToString(" · ")
+    }
 }
 
 /**
