@@ -655,6 +655,7 @@ private fun severitySource(p: InteractionPair, arabic: Boolean): String {
     val base = when {
         version == null -> name
         version.startsWith(name) -> version
+        name.contains(version) -> name
         else -> "$name $version"
     }
     return if (arabic) "$base (قاعدة بيانات خارجية)" else "$base (external dataset)"

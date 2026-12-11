@@ -105,7 +105,7 @@ class InteractionsPresentationShotTest {
             management = null,
             citation = "DDInter 2.0 (Tian et al., Nucleic Acids Res 2025;53:D1356-D1362)",
             sourceName = "DDInter 2.0",
-            sourceVersion = "2.0",
+            sourceVersion = "DDInter 2.0 CSV download 2026-12-07",
             sourceSetId = null,
             evidenceLevel = "external-dataset",
             sourceKind = "external_dataset",
