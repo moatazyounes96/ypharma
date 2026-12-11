@@ -36,6 +36,8 @@ run_leg suite   timeout 4200 python3 ci/qa.py
 run_leg bulk    timeout 3600 python3 ci/qa_bulk.py
 run_leg account timeout 900  python3 ci/qa_account.py
 run_leg arabic  timeout 900  python3 ci/qa_arabic_digits.py
+# Needs no emulator: it asks the interaction function the same question the app asks.
+run_leg interaction timeout 300 python3 ci/interaction_spelling.py
 
 echo "leg status=$status" | tee -a out/legs.txt
 exit 0

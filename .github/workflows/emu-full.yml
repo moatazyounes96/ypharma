@@ -25,7 +25,7 @@ on:
         description: 'Published APK to install and test (default: the 1.0.254 release)'
         default: 'https://ypharma.kineticegypt.com/releases/ypharma-1254.apk'
       legs:
-        description: 'Which legs to run: all, diag, suite, bulk, account or arabic'
+        description: 'Which legs to run: all, diag, suite, bulk, account, arabic or interaction'
         default: all
       bulk_budget_min:
         description: 'Minutes the 105-drug bulk leg may take'
@@ -183,6 +183,9 @@ jobs:
           LEGS: ${{ github.event.inputs.legs || 'all' }}
           BULK_BUDGET_MIN: ${{ github.event.inputs.bulk_budget_min || '60' }}
           UPDATE_PROOF_FROM: ${{ github.event.inputs.update_proof_from }}
+          # The interaction-spelling leg asks the live function the same question the app asks.
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
         with:
           api-level: 30
           arch: x86_64
