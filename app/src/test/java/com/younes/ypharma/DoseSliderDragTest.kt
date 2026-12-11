@@ -122,7 +122,24 @@ class DoseSliderDragTest {
         return ""
     }
 
-    /** The digits of a field, so an Arabic-Indic value compares as a number. */
+    /**
+     * A field's value as a number. Arabic-Indic digits map to ASCII and the decimal separator is
+     * kept: stripping it (as the first version did) turned 15.3 into 153 and made a correct card
+     * look like a desynced one (run 48885768325).
+     */
+    private fun numberOf(s: String): Double? {
+        val sb = StringBuilder()
+        for (c in s) {
+            when {
+                c in '\u0660'..'\u0669' -> sb.append('0' + (c - '\u0660'))
+                c in '0'..'9' || c == '.' -> sb.append(c)
+                c == '\u066B' || c == ',' -> sb.append('.')
+            }
+        }
+        return sb.toString().trim('.').toDoubleOrNull()
+    }
+
+    /** The digits of a field, so an Arabic-Indic integer compares as a number. */
     private fun digitsOf(s: String): String = s.filter { it.isDigit() }
 
     /**
@@ -178,15 +195,15 @@ class DoseSliderDragTest {
         )
         assertNotEquals("the header must not still read the seeded value", headerBefore, headers.last())
 
-        val monthsAfter = digitsOf(textOf("dose-field:age-months"))
-        val yearsAfter = digitsOf(textOf("dose-field:age-years"))
+        val monthsAfter = numberOf(textOf("dose-field:age-months"))?.toString() ?: ""
+        val yearsAfter = numberOf(textOf("dose-field:age-years"))?.toString() ?: ""
         assertNotEquals("the months field must follow the slider", monthsBefore, monthsAfter)
         assertNotEquals("the years field must follow the slider", yearsBefore, yearsAfter)
         // Months and years are the same age: the years field must be the months value over twelve,
         // rounded to one decimal, so 30 months reads 2.5 and 36 reads 3.
-        val m = monthsAfter.toDouble()
+        val m = numberOf(textOf("dose-field:age-months"))!!
         val expectedYears = Math.round(m / 12.0 * 10.0) / 10.0
-        val shownYears = yearsAfter.toDouble()
+        val shownYears = numberOf(textOf("dose-field:age-years"))!!
         assertTrue(
             "years $shownYears must be months $m over twelve, expected $expectedYears",
             Math.abs(shownYears - expectedYears) < 0.001,
@@ -221,11 +238,15 @@ class DoseSliderDragTest {
     fun ageBelowTheRulesFloorTakesTheDoseOffTheCard() {
         seed(weight = "20", ageMonths = "24")
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
-        // Rightwards on an RTL track is towards the minimum, so this lands the thumb near zero.
-        rule.onNodeWithTag("age-slider").performTouchInput { swipe(center, centerRight, durationMillis = 300) }
+        // The minimum of an RTL track is its right-hand end: press there, which is where a parent
+        // dragging all the way to the newborn end would land.
+        rule.onNodeWithTag("age-slider").performTouchInput {
+            down(Offset(width - 2f, centerY))
+            up()
+        }
         rule.waitForIdle()
-        val months = digitsOf(textOf("dose-field:age-months"))
-        assertTrue("the drag must land the age under the 3-month floor, landed on $months", months.toInt() < 3)
+        val months = numberOf(textOf("dose-field:age-months"))
+        assertTrue("the drag must land the age under the 3-month floor, landed on $months", (months ?: 999.0) < 3.0)
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(0)
     }
 
