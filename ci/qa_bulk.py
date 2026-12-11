@@ -110,6 +110,48 @@ def shown(hay, needle):
     return n in h
 
 
+def area(n):
+    b = n['b']
+    return max(1, (b[2] - b[0]) * (b[3] - b[1]))
+
+
+def open_row(name, tag):
+    """Tap the row that carries this trade name and prove the drug page opened.
+
+    ci/qa_diag_rowtap.py answered this on run 48714960095: the name node itself is not clickable, the
+    clickable box that holds it is, and tapping the name's own centre lands in the field or the
+    "Similar medicines" sheet. So the smallest clickable box that holds the name's centre is what gets
+    tapped here. A miss keeps its frame and its screen text for the report.
+    """
+    ns = qa.dump()
+    fld = next((x for x in ns if 'EditText' in x['cls']), None)
+    floor = fld['b'][3] if fld else 0
+    def matches(x):
+        t = ((x['text'] or '').strip().lower())
+        d = ((x['desc'] or '').strip().lower())
+        want = name.strip().lower()
+        return want == t or (want in t) or (want in d)
+    names = [x for x in ns if 'EditText' not in x['cls'] and x['b'][1] >= floor and matches(x)]
+    if not names:
+        qa.shot(tag + '_norow')
+        return False
+    node = sorted(names, key=lambda z: z['b'][1])[0]
+    holders = [x for x in ns if x['click'] and x['b'][0] <= node['cx'] <= x['b'][2]
+               and x['b'][1] <= node['cy'] <= x['b'][3] and area(x) < 0.6 * 1080 * 2400]
+    target = sorted(holders, key=area)[0] if holders else (node if node['click'] else None)
+    if target is None:
+        qa.shot(tag + '_norow')
+        return False
+    qa.tapxy(target['cx'], target['cy'], wait=4)
+    time.sleep(2)
+    t = ' | '.join(qa.texts(qa.dump()))
+    if re.search(qa.DETAIL_OPEN, t, re.I):
+        return True
+    qa.log('  [row miss] %s %r :: %s' % (tag, name, t[:160]))
+    qa.shot(tag + '_miss')
+    return False
+
+
 def one(d, i, rows):
     tag = 'bulk_%03d' % i
     q = d['q']
@@ -124,7 +166,7 @@ def one(d, i, rows):
     ns = qa.step(tag + '_list')
     t = screen_text(ns)
     rec['search_hit'] = 'yes' if shown(t, q) else 'no'
-    ok = qa._b140_open_row(q, tag, qa.DETAIL_OPEN, res)
+    ok = open_row(q, tag)
     time.sleep(2.5)
     ns = qa.step(tag + '_detail')
     t = screen_text(ns)
@@ -133,7 +175,7 @@ def one(d, i, rows):
         # the suggestion panel that opens under the field.
         back_to_search()
         time.sleep(1.0)
-        qa._b140_open_row(q, tag + '_retry', qa.DETAIL_OPEN, res)
+        open_row(q, tag + '_retry')
         time.sleep(2.5)
         ns = qa.step(tag + '_detail_retry')
         t = screen_text(ns)
