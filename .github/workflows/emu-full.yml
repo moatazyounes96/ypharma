@@ -191,32 +191,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            cd "$GITHUB_WORKSPACE"
             mkdir -p out
             echo "APK under test: $APK_PATH ($APK_SOURCE)"
             adb install -r -d --no-incremental "$APK_PATH"
             adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
             echo "SUITE=$SUITE"
-            # Every leg runs whatever the one before it did, and a leg that exits non-zero is recorded
-            # instead of ending the step: run 48673829201 lost the whole 105-drug sweep because qa.py
-            # exited non-zero and the shell stopped before the bulk leg started.
-            legs="${LEGS:-all}"
-            echo "legs=$legs" | tee out/legs.txt
-            status=0
-            run_leg() {
-              name="$1"; shift
-              case "$legs" in all|"$name") ;; *) echo "== skip $name"; return 0 ;; esac
-              echo "=== $name ==="
-              if "$@"; then echo "$name exit=0" | tee -a out/legs.txt
-              else rc=$?; echo "$name exit=$rc" | tee -a out/legs.txt; status=1; fi
-            }
-            run_leg diag python3 ci/qa_diag_rowtap.py
-            run_leg suite python3 ci/qa.py
-            run_leg bulk python3 ci/qa_bulk.py
-            run_leg account python3 ci/qa_account.py
-            run_leg arabic python3 ci/qa_arabic_digits.py
-            echo "leg status=$status"
-            exit 0
+            bash ci/run_legs.sh
 
       - name: Show the verdict table in the job summary
         if: always()

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run the emulator legs, each one guarded.
+#
+# This lives in a file because the android-emulator-runner action feeds its `script:` to the device
+# shell one line at a time (`/usr/bin/sh -c <line>`), so a function, a case or an if block spread over
+# several lines never works: run 48699384845 lost both legs to "Syntax error: end of file unexpected".
+set -uo pipefail
+
+legs="${LEGS:-}"
+[ -z "$legs" ] && legs=all
+mkdir -p out
+echo "legs=$legs" | tee out/legs.txt
+echo "bulk budget: ${BULK_BUDGET_MIN:-60} min" | tee -a out/legs.txt
+
+status=0
+run_leg() {
+  name="$1"; shift
+  case "$legs" in
+    all|"$name") ;;
+    *) echo "== skip $name" | tee -a out/legs.txt; return 0 ;;
+  esac
+  echo "=== $name ===" | tee -a out/legs.txt
+  if "$@"; then
+    echo "$name exit=0" | tee -a out/legs.txt
+  else
+    rc=$?
+    echo "$name exit=$rc" | tee -a out/legs.txt
+    status=1
+  fi
+}
+
+run_leg diag    python3 ci/qa_diag_rowtap.py
+run_leg suite   python3 ci/qa.py
+run_leg bulk    python3 ci/qa_bulk.py
+run_leg account python3 ci/qa_account.py
+run_leg arabic  python3 ci/qa_arabic_digits.py
+
+echo "leg status=$status" | tee -a out/legs.txt
+exit 0
