@@ -121,18 +121,24 @@ data class DoseRule(
      */
     fun strengthFits(unitStrength: Double): Boolean {
         val exact = unitStrengthMg ?: return true
-        if (Math.abs(unitStrength - exact) <= 1.0) return true
+        val exactTol = minOf(1.0, exact * 0.01)
+        if (Math.abs(unitStrength - exact) <= exactTol) return true
         // A rule written per day states a total for the day, and the strength a pack has to be is one
         // administration, which is max_single_mg. Rule 286 rivaroxaban is 5 mg a day as 2.5 mg twice,
         // so 5 is the daily ceiling and 2.5 is the strength that fits; reading the daily figure as the
         // single dose puts every 2.5 mg pack outside its own rule.
         if (isPerDay) {
-            maxSingleMg?.let { return unitStrength >= it - 1.0 && unitStrength <= it + 1.0 }
+            maxSingleMg?.let {
+                val tol = minOf(1.0, it * 0.01)
+                return unitStrength >= it - tol && unitStrength <= it + tol
+            }
         }
         val low = fixedMgLow ?: return false
         val high = fixedMgHigh ?: return false
         if (high <= low) return false
-        return unitStrength >= low - 1.0 && unitStrength <= high + 1.0
+        val tolLow = minOf(1.0, low * 0.01)
+        val tolHigh = minOf(1.0, high * 0.01)
+        return unitStrength >= low - tolLow && unitStrength <= high + tolHigh
     }
 
     /**
@@ -206,6 +212,11 @@ data class DoseRule(
             hi = minOf(hi, cap)
             lo = minOf(lo, hi)
         }
+        // The per-kg daily cap the 12:49 tree added is deliberately absent: it binds on none of the
+        // 12 rules that carry max_mg_per_kg_per_day (in every one the cap is >= the rule's own
+        // per-kg high, so cap*kg can never be the smaller number), which means no fixture could
+        // exercise it. When a rule carries a real cap it gets written then, with that rule as its
+        // test (main, 11 Dec 2026).
         return lo to hi
     }
 }
