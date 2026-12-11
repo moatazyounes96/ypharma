@@ -18,9 +18,12 @@ import com.younes.ypharma.ui.screens2.DdTokensOverride
 import com.younes.ypharma.ui.screens2.DdToolsGrid
 import com.younes.ypharma.ui.screens2.ddTokens
 import com.younes.ypharma.ui.screens2.homeQuickTools
+import com.younes.ypharma.ui.theme.AppThemeMode
 import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.BgStyle
 import com.younes.ypharma.ui.theme.ThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w390dp-h1100dp-port-mdpi-keyshidden-nonav")
+@Config(qualifiers = "w390dp-h560dp-port-mdpi-keyshidden-nonav")
 class GlassBorderOptionsShotTest {
 
     @get:Rule val rule = createComposeRule()
@@ -59,9 +62,12 @@ class GlassBorderOptionsShotTest {
     }
 
     private fun setTheme(dark: Boolean) {
+        // Both halves matter: AppThemeState drives ddTokens(), and YpharmaTheme (below) is what
+        // publishes LocalAppTheme for every text and icon. Setting only the state left the text
+        // white on a light canvas - a dark frame that was not dark.
         AppThemeState.style = ThemeStyle.GLASS
-        AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        AppThemeState.systemDark = dark
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
     }
 
     private fun shot(option: String, dark: Boolean) {
@@ -73,6 +79,7 @@ class GlassBorderOptionsShotTest {
             else -> base.copy(cardBorder = androidx.compose.ui.graphics.Color.Transparent, cardShadow = 2.dp, cardTopHighlight = null)
         }
         rule.setContent {
+            YpharmaTheme {
             CompositionLocalProvider(
                 YpTestStatusBarInset provides 0.dp,
                 LocalLayoutDirection provides LayoutDirection.Rtl,
@@ -83,6 +90,7 @@ class GlassBorderOptionsShotTest {
                     val tokens = ddTokens()
                     DdToolsGrid(homeQuickTools(tokens, true, {}, {}), tokens)
                 }
+            }
             }
         }
         rule.settleForShot()
