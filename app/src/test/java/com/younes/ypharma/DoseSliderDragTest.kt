@@ -146,8 +146,14 @@ class DoseSliderDragTest {
         return seen
     }
 
+    /**
+     * What age actually does on a per-kg rule: it moves the header and the two fields, and it
+     * leaves the arithmetic alone, because the arithmetic is weight times mg/kg. Main, 2026-12-12:
+     * a 12-year-old at 20 kg is a pair no real child would be, so the dose changing is not proof of
+     * the drag - the fields are. The test name says what it proves.
+     */
     @Test
-    fun ageSliderDragMovesHeaderFieldsAndDose() {
+    fun ageSliderDragMovesHeaderAndBothFieldsAndLeavesTheDoseAlone() {
         seed(weight = "20", ageMonths = "24")
         val monthsBefore = digitsOf(textOf("dose-field:age-months"))
         val yearsBefore = digitsOf(textOf("dose-field:age-years"))
@@ -160,10 +166,15 @@ class DoseSliderDragTest {
 
         val headers = seen.map { it.first }
         assertTrue("the header must change at every drag step, saw $headers", headers.distinct().size >= 3)
+        // Age is not an input to this rule's arithmetic (25-45 mg/kg/day against a fixed weight),
+        // so the administered amount must NOT move when only the age moves. Asserting the negative
+        // is the honest version: it would catch the card quietly dosing from the age.
         val doses = seen.map { it.second }
-        assertTrue("the administered amount must change with the age, saw $doses", doses.distinct().size >= 2)
+        assertEquals(
+            "the administered amount must not change when only the age changes, saw $doses",
+            listOf(doseBefore), doses.distinct(),
+        )
         assertNotEquals("the header must not still read the seeded value", headerBefore, headers.last())
-        assertNotEquals("the dose must not still read the seeded value", doseBefore, doses.last())
 
         val monthsAfter = digitsOf(textOf("dose-field:age-months"))
         val yearsAfter = digitsOf(textOf("dose-field:age-years"))
@@ -197,6 +208,23 @@ class DoseSliderDragTest {
         assertNotEquals(headerBefore, headers.last())
         assertNotEquals(doseBefore, doses.last())
         assertNotEquals("the weight field must follow the slider", weightBefore, digitsOf(textOf("dose-field:weight")))
+    }
+
+    /**
+     * The other half of what age does: the rule applies from 3 months (rule 193's own ageMinMonths),
+     * so dragging the thumb below that must take the calculated dose off the card. This is the age
+     * effect the arithmetic does not show, and the one a parent would hit.
+     */
+    @Test
+    fun ageBelowTheRulesFloorTakesTheDoseOffTheCard() {
+        seed(weight = "20", ageMonths = "24")
+        rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
+        // Rightwards on an RTL track is towards the minimum, so this lands the thumb near zero.
+        rule.onNodeWithTag("age-slider").performTouchInput { swipe(center, centerRight, durationMillis = 300) }
+        rule.waitForIdle()
+        val months = digitsOf(textOf("dose-field:age-months"))
+        assertTrue("the drag must land the age under the 3-month floor, landed on $months", months.toInt() < 3)
+        rule.onAllNodesWithTag("dose-arith").assertCountEquals(0)
     }
 
     @Test
