@@ -162,11 +162,7 @@ class DoseAugmentinLoopShotTest {
         rule.onNodeWithTag("dose-field:age-months").performTextInput("24")
         rule.waitForIdle()
 
-        // Pick the indication, which is what makes the screen compute a dose. It is further down
-        // the lazy list, so scroll to it before tapping.
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("عدوى بكتيرية"))
-        rule.onNode(hasText("عدوى بكتيرية") and hasClickAction()).performClick()
-        rule.waitForIdle()
+        // One rule means one indication, and the screen selects it itself; there is no chip to tap.
 
         // The loop is gone: neither prompt is on screen any more.
         rule.onAllNodesWithText("أدخل الوزن").assertCountEquals(0)
