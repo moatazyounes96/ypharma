@@ -33,9 +33,10 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// -ar in the qualifiers is load-bearing: the app resolves its strings through the locale
+// The language-region qualifier goes FIRST: Android orders qualifiers, and Robolectric
+// rejects them out of order (Qualifiers.java:35).: the app resolves its strings through the locale
 // MainActivity builds from AppSettings, and without it every title renders in English.
-@Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav-ar-rEG")
+@Config(qualifiers = "ar-rEG-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class RemindersDesignShotTest {
 
     @get:Rule val rule = createComposeRule()
