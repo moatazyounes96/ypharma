@@ -293,7 +293,7 @@ fun DoseEventCard(
     val statusColor = when (event.status) {
         DoseStatus.TAKEN -> tokens.brandInk
         DoseStatus.PENDING -> tokens.textPrimary
-        DoseStatus.SNOOZED -> YpColor.Gold
+        DoseStatus.SNOOZED -> tokens.accentRemind
         DoseStatus.SKIPPED -> tokens.textSecondary
         DoseStatus.MISSED -> if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
     }
