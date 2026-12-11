@@ -84,39 +84,84 @@ internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
  * 23:35). A repeat user usually wants the same medicine again, so the card offers it back instead.
  * Nothing clinical is stored: only the row number and the name that was already on screen.
  */
-private object DoseLastUsed {
-    data class Entry(val id: Long, val category: String, val name: String)
+internal object DoseLastUsed {
+    /**
+     * A chip carries the medicine's name in BOTH languages, because the chip outlives the language
+     * the screen was opened in: a name saved while the app was in Arabic used to stay Arabic after a
+     * switch to English, so an English screen showed an Arabic drug name in its own chip row.
+     */
+    data class Entry(
+        val id: Long,
+        val category: String,
+        val nameEn: String? = null,
+        val nameAr: String? = null,
+    ) {
+        /** The name in the language on screen, falling back to the other one rather than to blank. */
+        fun label(arabic: Boolean): String {
+            val first = (if (arabic) nameAr else nameEn)?.takeIf { it.isNotBlank() }
+            return first ?: nameEn?.takeIf { it.isNotBlank() } ?: nameAr.orEmpty()
+        }
+    }
+
     private const val PREFS = "yp_dose"
+
+    /** A stored name from before both names were kept: Arabic script means it is the Arabic one. */
+    private fun legacyAs(entry: Entry, name: String): Entry {
+        val arabicScript = name.any { it in '\u0600'..'\u06FF' }
+        return if (arabicScript) entry.copy(nameAr = name) else entry.copy(nameEn = name)
+    }
+
     fun read(ctx: android.content.Context): Entry? {
         val p = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         val id = p.getLong("last_id", -1L)
         val cat = p.getString("last_category", "drugs")?.ifBlank { "drugs" } ?: "drugs"
-        val name = p.getString("last_name", null)?.takeIf { it.isNotBlank() }
-        return if (id > 0 && name != null) Entry(id, cat, name) else null
+        val en = p.getString("last_name_en", null)?.takeIf { it.isNotBlank() }
+        val ar = p.getString("last_name_ar", null)?.takeIf { it.isNotBlank() }
+        val legacy = p.getString("last_name", null)?.takeIf { it.isNotBlank() }
+        if (id <= 0L) return null
+        if (en == null && ar == null && legacy == null) return null
+        val e = Entry(id, cat, en, ar)
+        return if (en == null && ar == null) legacyAs(e, legacy!!) else e
     }
-    fun save(ctx: android.content.Context, id: Long, category: String, name: String) {
+
+    fun save(ctx: android.content.Context, id: Long, category: String, nameEn: String?, nameAr: String?) {
         if (id <= 0L) return
+        val en = nameEn?.takeIf { it.isNotBlank() }
+        val ar = nameAr?.takeIf { it.isNotBlank() }
+        if (en == null && ar == null) return
         val p = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         // The mockup offers the last medicines as chips, so the picks are kept as a short list,
         // newest first, deduplicated by row: same key the single last-used value already uses.
         val kept = recent(ctx).filterNot { it.id == id }
-        val next = (listOf(Entry(id, category.ifBlank { "drugs" }, name)) + kept).take(3)
+        val next = (listOf(Entry(id, category.ifBlank { "drugs" }, en, ar)) + kept).take(3)
         p.edit()
             .putLong("last_id", id)
             .putString("last_category", category.ifBlank { "drugs" })
-            .putString("last_name", name)
-            .putString("recent", next.joinToString("\u0001") { it.id.toString() + "\u0002" + it.category + "\u0002" + it.name })
+            .putString("last_name_en", en)
+            .putString("last_name_ar", ar)
+            .remove("last_name")
+            .putString(
+                "recent",
+                next.joinToString("\u0001") {
+                    it.id.toString() + "\u0002" + it.category + "\u0002" + it.nameEn.orEmpty() + "\u0002" + it.nameAr.orEmpty()
+                },
+            )
             .apply()
     }
+
     fun recent(ctx: android.content.Context): List<Entry> {
         val raw = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
             .getString("recent", null)?.takeIf { it.isNotBlank() } ?: return emptyList()
         return raw.split("\u0001").mapNotNull { line ->
             val f = line.split("\u0002")
             val id = f.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            val name = f.getOrNull(2)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            Entry(id, f.getOrNull(1)?.ifBlank { "drugs" } ?: "drugs", name)
-        }
+            val cat = f.getOrNull(1)?.ifBlank { "drugs" } ?: "drugs"
+            val en = f.getOrNull(2)?.takeIf { it.isNotBlank() }
+            val ar = f.getOrNull(3)?.takeIf { it.isNotBlank() }
+            val entry = Entry(id, cat, en, ar)
+            // Three fields is the old format: one name, in whichever language it was saved under.
+            if (en == null && ar == null) legacyAs(entry, f.getOrNull(2).orEmpty()) else entry
+        }.filter { it.nameEn != null || it.nameAr != null }
     }
 }
 
@@ -208,13 +253,16 @@ fun DoseScreen(
         val frame = DosePreviewOverride
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         if (id != null) {
-            selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                DoseLastUsed.save(ctx, id, cat, n)
-                lastUsed = DoseLastUsed.Entry(id, cat, n)
-            }
             lookup = ClinicalReference.doseRulesForProduct(id)
             val detail = CloudCatalogRepository.fetchPackageDetail(cat, id)
             leaflet = if (detail is Resource.Success) detail.data else null
+            selectedName?.takeIf { it.isNotBlank() }?.let { n ->
+                // Both names from the record when it carries them, so the chip follows the language
+                // rather than the language the dose screen happened to be opened in.
+                val pkg = (detail as? Resource.Success)?.data
+                DoseLastUsed.save(ctx, id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
+                lastUsed = DoseLastUsed.Entry(id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
+            }
         } else if (pid != null) {
             val detail = com.younes.ypharma.data.v3.YpCatalog.detail(
                 productId = pid,
@@ -228,8 +276,8 @@ fun DoseScreen(
                     leaflet = pkg
                     if (pkg.rowNo > 0L) {
                         selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                            DoseLastUsed.save(ctx, pkg.rowNo, cat, n)
-                            lastUsed = DoseLastUsed.Entry(pkg.rowNo, cat, n)
+                            DoseLastUsed.save(ctx, pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
+                            lastUsed = DoseLastUsed.Entry(pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
                         }
                         lookup = ClinicalReference.doseRulesForProduct(pkg.rowNo)
                     } else {
@@ -353,8 +401,9 @@ fun DoseScreen(
                 )
                 if (query.trim().isEmpty()) {
                     // The mockup puts the recently used medicines in a chip row, the current one filled.
-                    val chips = DosePreviewOverride?.recent?.map { DoseLastUsed.Entry(it.first, "drugs", it.second) }
-                        ?: DoseLastUsed.recent(ctx)
+                    val chips = DosePreviewOverride?.recent?.map {
+                        DoseLastUsed.Entry(it.first, "drugs", nameEn = it.second, nameAr = it.second)
+                    } ?: DoseLastUsed.recent(ctx)
                     if (chips.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Row(
@@ -362,7 +411,7 @@ fun DoseScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             chips.take(3).forEach { chip ->
-                                val active = chip.name == selectedName
+                                val active = chip.id == selectedId
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(50))
@@ -372,12 +421,12 @@ fun DoseScreen(
                                             selectedCategory = chip.category
                                             selectedProductId = null
                                             selectedId = chip.id
-                                            selectedName = chip.name
+                                            selectedName = chip.label(arabic)
                                         }
                                         .padding(horizontal = 13.dp, vertical = 7.dp),
                                 ) {
                                     Text(
-                                        chip.name,
+                                        chip.label(arabic),
                                         style = ddSt(
                                             11.5f,
                                             FontWeight.Bold,
