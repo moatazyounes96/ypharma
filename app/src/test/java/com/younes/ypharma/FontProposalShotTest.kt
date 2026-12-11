@@ -94,7 +94,7 @@ class FontProposalShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("fontproposals-${if (arabic) "ar" else "en"}.png")
     }
 

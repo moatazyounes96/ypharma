@@ -78,7 +78,7 @@ class ToolsHubShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("tools-$name.png")
     }
 

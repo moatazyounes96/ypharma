@@ -33,13 +33,13 @@ class CropVisualReviewTest {
 
     @Test fun cropEn() {
         rule.setContent { YpharmaTheme { SignupCropScreen(arabic = false, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-crop-en.png")
     }
 
     @Test fun cropAr() {
         rule.setContent { YpharmaTheme { SignupCropScreen(arabic = true, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-crop-ar.png")
     }
 }

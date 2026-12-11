@@ -115,7 +115,7 @@ fun AlternativesScreen(
             DdCurvedHeader(
                 tokens = tokens,
                 ar = arabic,
-                title = if (arabic) "المشابهات" else "Similar medicines",
+                title = if (arabic) "البدائل" else "Alternatives",
                 subtitle = if (arabic) "نفس المادة الفعالة، أي تركيز" else "Same active ingredient, any strength",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.

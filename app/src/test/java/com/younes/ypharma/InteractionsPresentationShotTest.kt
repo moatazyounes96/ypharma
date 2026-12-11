@@ -150,7 +150,7 @@ class InteractionsPresentationShotTest {
                 ) { screen() }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("interactions-$name.png")
     }
 

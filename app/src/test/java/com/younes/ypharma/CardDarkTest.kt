@@ -32,7 +32,7 @@ class CardDarkTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("card-$name.png")
     }
     @Test fun dark() = go("dark", true)

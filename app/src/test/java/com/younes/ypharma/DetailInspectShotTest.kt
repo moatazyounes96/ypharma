@@ -65,7 +65,7 @@ abstract class BaseDetailInspect(private val arabic: Boolean, private val dark: 
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = "drugs", rowNo = pkg.rowNo, arabic = arabic) } }
         if (openLabel != null) rule.onNodeWithText(openLabel).performClick()
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("di-$name.png")
     }
 }

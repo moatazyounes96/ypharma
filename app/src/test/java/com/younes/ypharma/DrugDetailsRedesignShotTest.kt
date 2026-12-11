@@ -125,7 +125,7 @@ class DrugDetailsRedesignShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("dd-$name.png")
     }
 
@@ -201,7 +201,7 @@ class DrugDetailsRedesignShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
         rule.onRoot().captureRoboImage("dd-logo-$name.png")
     }

@@ -62,6 +62,15 @@ internal var DetailPreviewOverride: PackageDetail? = null
  */
 internal class DetailReviewsPreview(val count: Int, val average: Double?, val comments: List<RatingComment>)
 internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
+/** Test hook for the availability tile: when set, the screen reads this instead of calling the price
+ *  script, so the four states (in stock / not found / checking / could not check) can be rendered.
+ *  Nothing in a normal run sets it. */
+internal var LivePricesPreviewOverride: CloudCatalogRepository.LivePrices? = null
+/** Test hook: hold the tile in its "checking" state without a network round trip. */
+internal var AvailabilityCheckingPreviewOverride: Boolean = false
+/** Test hook: make the check fail at once, so the "couldn't check now" state can be rendered without
+ *  waiting on a real network timeout. */
+internal var AvailabilityFailedPreviewOverride: Boolean = false
 
 /**
  * The family every text style on this screen uses. The screen has its own AR/EN toggle that is
@@ -628,18 +637,35 @@ fun DetailScreen(
                     var liveLoading by remember(stateKey) { mutableStateOf(false) }
                     var liveFailed by remember(stateKey) { mutableStateOf(false) }
                     var liveTick by remember(stateKey) { mutableStateOf(0) }
+                    var availChecking by remember(stateKey) { mutableStateOf(false) }
                     LaunchedEffect(stateKey, sheet == 2, liveTick) {
                         // Biocides are antiseptics and disinfectants, and the price worker answers for them
                         // too (Betadine 10 g/100 ml comes back with live Drug Eye offers), so the sheet opens
                         // here as it does for drugs. The Egypt-only rule and the 25-second throttle stay in
                         // the worker, not here.
-                        if (rowNo > 0L && sheet == 2 && (p.category.equals("drugs", true) || p.category.equals("drug", true) ||
-                                p.category.equals("biological", true) || p.category.equals("biocides", true))) {
-                            liveLoading = true; liveFailed = false
+                        val priceCat = p.category
+                        val canCheck = rowNo > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
+                                priceCat.equals("biological", true) || priceCat.equals("biocides", true))
+                        if (canCheck) {
+                            if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
+                            if (AvailabilityFailedPreviewOverride) { availChecking = false; liveFailed = true; return@LaunchedEffect }
+                            val previewLive = LivePricesPreviewOverride
+                            if (previewLive != null) { live = previewLive; availChecking = false; return@LaunchedEffect }
+                            // The availability tile needs the script's own answer as soon as the page opens,
+                            // not only when the price sheet is tapped: "Not checked yet" on a product the
+                            // script can answer is a state this screen never shows (Moa, 11 Dec 2026).
+                            // liveLoading stays the sheet's spinner, so the price tile is not held hostage by
+                            // a check it does not need; the tile has its own short "checking" state.
+                            val forSheet = sheet == 2
+                            if (forSheet) liveLoading = true else availChecking = true
+                            liveFailed = false
                             var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
-                            if (res != null && res.state == "busy") { kotlinx.coroutines.delay(((60) * 1000L)); res = CloudCatalogRepository.fetchLivePrices(rowNo, false) }
+                            if (res != null && res.state == "busy") {
+                                kotlinx.coroutines.delay(if (forSheet) 60_000L else 20_000L)
+                                res = CloudCatalogRepository.fetchLivePrices(rowNo, false)
+                            }
                             if (res == null || res.state == "busy" || res.state == "error") liveFailed = true else live = res
-                            liveLoading = false
+                            liveLoading = false; availChecking = false
                         }
                     }
                     LaunchedEffect(stateKey, p.category) {
@@ -659,14 +685,44 @@ fun DetailScreen(
                         (p.availOk ?: 0) > 0 -> 1
                         else -> 2
                     }
-                    // Never the word "Unknown": say what the daily check actually found. ok and checked
-                    // are counts of pharmacies that had it and pharmacies that were checked.
+                    // Never the word "Unknown", and never a state that never moves: the tile says what the
+                    // check actually found. The live read from the price script is the answer of record for
+                    // this product right now (five pharmacy shops plus the Drug Eye wholesale feed), so it
+                    // says in stock or not found for real. The stored price_final row is only the fallback,
+                    // for when the script cannot answer at all.
                     val availOkN = p.availOk ?: 0
-                    val availCheckedN = p.availChecked ?: 0
-                    val availLabel = when (availState) {
-                        1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
-                        2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at the pharmacies checked"
-                        else -> if (ar) "لم يُفحص بعد" else "Not checked yet"
+                    // Read the state into a local: `live` is a delegated property, so Kotlin will not
+                    // smart-cast it and the null check below would not compile against it directly.
+                    val liveNow = live
+                    val liveShopsInStock = liveNow?.shops?.count { it.inStock } ?: 0
+                    val liveWarehouses = liveNow?.warehouse?.size ?: 0
+                    val liveAnswered = liveNow != null &&
+                        (liveNow.shopsSearched.isNotEmpty() || liveNow.warehouseState == "ok" || liveNow.chefaaState == "ok")
+                    val availLabel = when {
+                        liveAnswered && liveShopsInStock + liveWarehouses > 0 -> when {
+                            // Singular when the count is one: "1 warehouses" was in the first frame of
+                            // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
+                            liveShopsInStock > 0 && liveWarehouses > 0 ->
+                                if (ar) ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                // Two short lines, not one long one: "2 pharmacies, 1 warehouse" measured
+                                // 136dp against 142dp of card content, 6dp of margin where main's rule is 8
+                                // (AvailabilityFitTest, 11 Dec 2026). Same words, split where they already
+                                // break, so the count stays exact and each line has room at 1.3x too.
+                                else "$liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") + ",\n" +
+                                     "$liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                            liveShopsInStock > 0 ->
+                                if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
+                                else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies")
+                            else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                    else "In stock at $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                        }
+                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not at these pharmacies"
+                        availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
+                        availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at checked pharmacies"
+                        availChecking -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
+                        liveFailed -> if (ar) "تعذر الفحص دلوقتي" else "Couldn't check now"
+                        rowNo <= 0L -> if (ar) "غير متاح للفحص" else "No lookup for this item"
+                        else -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
                     }
                     val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
@@ -697,7 +753,7 @@ fun DetailScreen(
                     }
                     val ddTools = buildList {
                         add(DdTool(
-                            title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "المشابهات" else "Similar medicines"),
+                            title = if (isCos) (if (ar) "من نفس الماركة" else "Same brand") else (if (ar) "البدائل" else "Alternatives"),
                             sub = alts?.let { a ->
                                 when {
                                     a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
@@ -1511,7 +1567,7 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
         when (n) {
             1 -> "مشابه واحد $tail"
             2 -> "مشابهان $tail"
-            else -> "$n من المشابهات $tail"
+            else -> "$n من البدائل $tail"
         }
     } else {
         val tail = if (sameStrength) "same strength" else "different strength"
@@ -1521,12 +1577,12 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
                               same: List<CloudCatalogRepository.AltRow> = emptyList()) {
-    SheetFrame(if (ar) "المشابهات" else "Similar medicines", ar, onClose) {
+    SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
         if (items.isEmpty() && same.isEmpty()) {
-            Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Similar medicines have not been looked up for this category yet, so this is not an answer of \"none\".")
+            Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
                 else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
         }

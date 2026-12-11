@@ -107,7 +107,7 @@ abstract class BaseVrShots(private val tag: String, private val arabic: Boolean,
                 composeRule.onAllNodesWithText(awaitSubstring, substring = true).fetchSemanticsNodes().isNotEmpty()
             }
         }
-        composeRule.waitForIdle()
+        composeRule.settleForShot()
         composeRule.onRoot().captureRoboImage("vr-$name-$tag.png")
     }
 

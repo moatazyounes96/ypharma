@@ -63,7 +63,7 @@ class ScreensScreenShotTest {
             rule.setContent {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() }
             }
-            rule.waitForIdle()
+            rule.settleForShot()
             rule.onRoot().captureRoboImage("vr-screen-$name.png")
         } catch (t: Throwable) {
             println("SCREENFAIL $name ${t::class.java.simpleName}: ${t.message}")

@@ -206,6 +206,50 @@ jobs:
             exit 1
           fi
 
+      # Robolectric fetches its android-all jars from Maven during the test run. That fetch is the
+      # flaky part, not the test: a frame run on 11 Dec 2026 failed both of its tests with
+      # MavenArtifactFetcher / IOException, and the same network stall is the likely cause of the
+      # 25-minute 1.0.255 build whose visual tests all timed out. Cache the jars, warm them with
+      # retries before the suite runs, and fail loudly if they cannot be fetched at all, so a
+      # network fault never reads as a test failure again.
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: |
+            robolectric-${{ runner.os }}-robo4.13-
+
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ROBO="$HOME/.m2/repository/org/robolectric"
+          have_jars() { find "$ROBO" -name 'android-all*.jar' 2>/dev/null | grep -q .; }
+          if have_jars; then
+            echo "Robolectric jars already cached:"
+            find "$ROBO" -name 'android-all*.jar' | sed "s|$HOME|~|"
+            exit 0
+          fi
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            echo "Robolectric warm-up attempt $attempt"
+            # The warm-up's own test result does not matter: the jars are the goal.
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+              -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
+              --stacktrace > warm.log 2>&1 || true
+            if have_jars; then
+              echo "Robolectric jars fetched on attempt $attempt:"
+              find "$ROBO" -name 'android-all*.jar' | sed "s|$HOME|~|"
+              exit 0
+            fi
+            grep -E "MavenArtifactFetcher|IOException|Could not (resolve|GET)|Connection" warm.log | head -5 || true
+            attempt=$((attempt+1))
+            sleep $((attempt * 10))
+          done
+          echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
+          tail -40 warm.log
+          exit 1
+
       - name: Unit tests
         run: |
           set -o pipefail
