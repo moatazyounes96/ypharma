@@ -143,11 +143,20 @@ jobs:
       - name: Render the test class
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || true
+          # Fail closed. This used to end in "|| true", so a Kotlin compile error or a failed
+          # assertion still reported the job green (run 48884081636: BUILD FAILED, job success,
+          # no frames in the artifact). The log is still grepped and printed on the way out, and
+          # the frames are still uploaded, because a red run is exactly when the picture matters.
+          status=0
+          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
           grep -E "^e: |error: " frames.log | head -20 || true
           grep -E "FAILED|AssertionError|No node|ComposeTimeout|expected:|Caused by" frames.log | head -25 || true
           echo '--- PNGs under app:'
           find app -name '*.png' | sort | head -60
+          if [ "$status" != "0" ]; then
+            echo "::error::the test run failed (gradle exit $status); this job is red on purpose"
+            exit "$status"
+          fi
 
       - name: Upload the frames
         if: always()
