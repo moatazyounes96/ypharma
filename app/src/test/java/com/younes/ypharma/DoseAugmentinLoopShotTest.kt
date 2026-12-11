@@ -3,7 +3,7 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -146,11 +146,10 @@ class DoseAugmentinLoopShotTest {
         }
         rule.waitForIdle()
 
-        // Type the weight into the form's own field. The first text field on the screen is the
-        // product search box, so the weight is the second one.
-        val fields = rule.onAllNodes(hasSetTextAction())
-        fields[1].performScrollTo()
-        fields[1].performTextInput("20")
+        // Target each field by what it is, not by where it sits: the screen has a product search
+        // box as well, and composition order is not a contract.
+        rule.onNodeWithTag("dose-field:" + "أو اكتب الوزن بالكجم").performScrollTo()
+        rule.onNodeWithTag("dose-field:" + "أو اكتب الوزن بالكجم").performTextInput("20")
         rule.waitForIdle()
 
         // The control that used to clear the weight when the age box was chosen.
@@ -158,10 +157,8 @@ class DoseAugmentinLoopShotTest {
         rule.waitForIdle()
 
         // Now the age, in the field that is left.
-        // The first field is the product search box; the age field is the one after it.
-        val afterSwitch = rule.onAllNodes(hasSetTextAction())
-        afterSwitch[1].performScrollTo()
-        afterSwitch[1].performTextInput("24")
+        rule.onNodeWithTag("dose-field:" + "أو اكتب العمر بالأشهر").performScrollTo()
+        rule.onNodeWithTag("dose-field:" + "أو اكتب العمر بالأشهر").performTextInput("24")
         rule.waitForIdle()
 
         // Pick the indication, which is what makes the screen compute a dose.

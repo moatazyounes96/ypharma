@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -1058,7 +1059,7 @@ private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () 
 @Composable
 private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier) {
     val tokens = ddTokens()
-    Column(modifier) {
+    Column(modifier.testTag("dose-field:" + label)) {
         Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
         Spacer(Modifier.height(4.dp))
         Box(
@@ -1208,6 +1209,26 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                                 )
                             }
                         }
+                    }
+                    // The line a pharmacist can check: the inputs, the divisor and the result, on one
+                    // line, from this rule alone. Nothing is merged from another rule here.
+                    val kg = weightKg
+                    val low = rule.mgPerKgLow
+                    val high = rule.mgPerKgHigh
+                    if (perDose != null && kg != null && low != null) {
+                        val perKg = if (high != null && Math.abs(high - low) > 0.001) fmt(low) + "-" + fmt(high) else fmt(low)
+                        val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
+                            ArNum.digits(perKg, arabic) + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
+                            ArNum.digits("$dosesPerDay", arabic) + " = " +
+                            ArNum.digits(fmt(perDose.first) + (if (Math.abs(perDose.second - perDose.first) > 0.001) "-" + fmt(perDose.second) else ""), arabic) +
+                            " " + unit
+                        Text(
+                            line,
+                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
                     if (freq.isNotBlank()) {
