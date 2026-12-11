@@ -312,7 +312,7 @@ fun AlternativesScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            (if (arabic) "نفس المجموعة العلاجية " else "Same therapeutic group ") + a.atcCode,
+                            (if (arabic) "نفس المجموعة العلاجية " else "Same therapeutic group ") + (a.prefix ?: a.atcCode),
                             style = ddSt(10f, FontWeight.Bold, tokens.emerald),
                         )
                     }
@@ -328,7 +328,8 @@ fun AlternativesScreen(
                     }
                 }
                 val refPrice = picked?.price?.toDoubleOrNull()
-                a.peers.forEach { peer -> AltPeerCard(peer, refPrice, tokens, arabic) }
+                // No saving badge here: a cheaper different molecule is not a discount on this one.
+                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic) }
             }
         }
     }
