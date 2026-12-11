@@ -5,7 +5,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -18,7 +17,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.screens2.DoseFrameOverride
-import com.younes.ypharma.ui.screens2.DoseLookup
+import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.ui.screens2.DosePreviewOverride
 import com.younes.ypharma.ui.screens2.DoseScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -118,11 +117,14 @@ class DoseAugmentinLoopShotTest {
             pending = false,
             releaseUnknown = false,
             lookup = DoseLookup.Rules(
-                listOf(
+                ingredientKey = "amoxicillin_clavulanate",
+                ingredientLabel = "Amoxicillin + Clavulanic acid",
+                rules = listOf(
                     augRule(193, 25.0, 45.0, 2, 3.0, null, null, "bacterial_infection_7to1"),
                     augRule(194, 20.0, 40.0, 3, 3.0, null, null, "bacterial_infection_4to1"),
                     augRule(383, 90.0, 90.0, 2, 3.0, 144.0, 40.0, "acute_otitis_media"),
-                )
+                ),
+                approval = null,
             ),
             form = "Oral suspension",
         )
