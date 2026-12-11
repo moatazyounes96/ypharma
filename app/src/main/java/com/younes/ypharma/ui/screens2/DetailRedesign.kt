@@ -572,9 +572,17 @@ internal fun DdToolsGrid(tools: List<DdTool>, tokens: DdTokens) {
     if (pair.isNotEmpty()) rows += pair.toList()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { rowTools ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The two cards in a row take the taller one's height (Moa, 11 Dec 2026): with the
+            // Availability line wrapping to two lines, its card used to stand shorter than the
+            // Similar medicines card beside it and the pair read as two different components.
+            // IntrinsicSize.Max measures the row once, so both cards match whatever the longest
+            // string in that row needs; the text inside stays top-aligned.
+            Row(
+                Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 rowTools.forEach { tool ->
-                    DdToolCard(tool, tokens, if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f))
+                    DdToolCard(tool, tokens, if (tool.fullWidth) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxHeight())
                 }
                 if (rowTools.size == 1 && !rowTools[0].fullWidth) Spacer(Modifier.weight(1f))
             }
@@ -602,7 +610,10 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
                 .offset(x = 8.dp, y = 8.dp)
                 .graphicsLayer { rotationZ = -12f },
         )
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.TopStart).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(tool.title, style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary), softWrap = true)
             Text(
                 tool.sub,
