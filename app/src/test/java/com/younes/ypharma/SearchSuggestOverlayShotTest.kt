@@ -82,3 +82,29 @@ class SearchSuggestOverlayArShotTest {
         rule.onRoot().captureRoboImage("suggest-overlay-ar.png")
     }
 }
+
+/**
+ * The same panel with the keyboard up. On a phone the suggestions are only ever on screen while the
+ * IME is open, which cuts the visible height from 844dp to roughly 500dp; Robolectric renders no IME,
+ * so the two frames above are the one state the user never actually sees. This class renders the
+ * viewport the user does see (Moa, 11 Dec 2026: "the third suggestion row sat on the Cosmetics chip").
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w390dp-h500dp-port-mdpi-keyshidden-nonav")
+class SearchSuggestOverlayKeyboardEnShotTest {
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() { SearchPreviewOverride = null; SuggestionPreviewOverride = null }
+
+    @Test fun panelOpenWithKeyboard() {
+        SearchPreviewOverride = suggestResults
+        SuggestionPreviewOverride = suggestRows
+        rule.setContent { YpharmaTheme { SearchScreen(arabic = false) } }
+        rule.waitForIdle()
+        rule.onNode(hasSetTextAction()).performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("gen")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("suggest-overlay-keyboard-en.png")
+    }
+}
