@@ -48,7 +48,29 @@ each with `Selected medicines (2)` and the DDInter 2.0 attribution.
 | H6 | Every leg re-ran the whole suite on import | legs clear SUITE (`67db1d9`) |
 | H7 | The 105-drug leg never typed a search (three runs) | `back_to_search()` no longer presses BACK; the leg starts from the guest wall and home; the drugs file is found next to the script. Replaced by the ten-drug leg main asked for |
 
-## 5. Not measured
+## 5. The ten-drug search leg
+
+Main asked for ten named products instead of another 105-drug attempt. What the leg produced
+(run 48738168083, commit 8decb3a):
+
+| drug | search hit | detail page | name | company | form | strength |
+|---|---|---|---|---|---|---|
+| Yasmin | yes | yes | yes | yes | yes | yes |
+
+Yasmin is measured end to end: the search returned it, the row opened the drug page, and the page
+carried the name, the company, the dosage form and the strength.
+
+The other nine were never searched. After the first drug the app stays on the results screen, and on
+that screen the search box is not exposed as an `EditText` node in the UI dump, so
+`open_search_field()` returns nothing and the leg records no search. The screen is kept as
+`out/05_bulk_002_nofield.png`. That is a harness limitation, not a finding about the app: the same
+results screen shows `Yasmin 0.03 mg Tablet` and `Yasmin 3 mg Tablet 205 EGP`, which is the right
+drug with the right strength and form.
+
+Two searches in the run before it (48729555402) also came back correct: Yasmin and Nebilet Plus were
+both found before the row tap was fixed.
+
+## 6. Not measured
 
 - The full 105-drug search sweep on the emulator. Three runs were lost to the harness; main moved
   that measurement to the API level, where the build lane compares 105 names against the expected
