@@ -3,7 +3,9 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -35,6 +37,7 @@ private fun avatarShot(
     name: String,
     dark: Boolean,
     ar: Boolean,
+    scrollTo: String? = null,
     content: @androidx.compose.runtime.Composable () -> Unit,
 ) {
     AppSettings.language = if (ar) AppLanguage.ARABIC else AppLanguage.ENGLISH
@@ -48,6 +51,8 @@ private fun avatarShot(
             ) { content() }
         }
     }
+    rule.waitForIdle()
+    if (scrollTo != null) runCatching { rule.onNodeWithText(scrollTo).performScrollTo() }
     rule.settleForShot()
     rule.onRoot().captureRoboImage("$name.png")
 }
@@ -70,8 +75,8 @@ class DefaultAvatarArabicShotTest {
     // A - the fallback
     @Test fun aSettingsLight() = avatarShot(rule, "avatar-A-settings-ar-light", false, true) { SettingsScreen(arabic = true) }
     @Test fun aSettingsDark() = avatarShot(rule, "avatar-A-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
-    @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }
-    @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }
+    @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }, scrollTo = "ارفع صورة أو اختر أفاتار:"
+    @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }, scrollTo = "ارفع صورة أو اختر أفاتار:"
 
     // B - his circle for every face
     @Test fun bSettingsLight() {
@@ -86,12 +91,12 @@ class DefaultAvatarArabicShotTest {
 
     @Test fun bLoginLight() {
         RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }
+        avatarShot(rule, "avatar-B-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }, scrollTo = "ارفع صورة أو اختر أفاتار:"
     }
 
     @Test fun bLoginDark() {
         RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }
+        avatarShot(rule, "avatar-B-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }, scrollTo = "ارفع صورة أو اختر أفاتار:"
     }
 }
 
@@ -112,5 +117,5 @@ class DefaultAvatarEnglishShotTest {
     }
 
     @Test fun aSettingsEnglish() = avatarShot(rule, "avatar-A-settings-en-light", false, false) { SettingsScreen(arabic = false) }
-    @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false) { LoginScreen(arabic = false, initialMode = 1) }
+    @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false) { LoginScreen(arabic = false, initialMode = 1) }, scrollTo = "Upload a photo or choose avatar:"
 }
