@@ -246,9 +246,13 @@ jobs:
             attempt=$((attempt+1))
             sleep $((attempt * 10))
           done
-          echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
+          # A cache warm-up must never decide whether a build happens. The unit-test step below
+          # fetches the jars itself when they are missing, so a failed warm-up costs time, not
+          # truth: it says so loudly and the tests still run. Two release builds in a row were
+          # lost to this line (11 Dec 2026) while the runner's network was flaky, and both were
+          # infrastructure, not the app.
+          echo "::warning::Robolectric warm-up could not fetch the SDK jars after 3 attempts; the unit-test step will fetch them itself."
           tail -40 warm.log
-          exit 1
 
       - name: Unit tests
         run: |
