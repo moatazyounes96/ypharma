@@ -63,6 +63,24 @@ internal var SearchPreviewOverride: List<SearchIdxRow>? = null
 // visibility rule is under test, never the ranking.
 internal var SuggestionPreviewOverride: List<NameIndex.Hit>? = null
 
+// Test hook: how many searches reached the fetch path, i.e. got past the "same key" guard. The
+// retention test asserts this number does not move when the screen is entered again with its old
+// answer, which is the whole point of the retention: no second call, not merely the same picture.
+internal var SearchFetchCount = 0
+
+/**
+ * The last answer the search screen painted, kept outside the screen so a trip into a drug page does
+ * not throw it away and re-run the query on the way back.
+ *
+ * It is held by the navigation host (one instance for the search destination), not by the screen:
+ * the screen leaves composition while a drug page is open, so a plain remember takes the rows with
+ * it. A test can hand one in directly, so rendering the screen needs no ViewModelStoreOwner.
+ */
+class SearchRetention {
+    internal var key: Triple<String, String?, String>? = null
+    internal var rows: List<SearchIdxRow> = emptyList()
+}
+
 @Composable
 fun SearchScreen(
     arabic: Boolean = false,
@@ -74,7 +92,8 @@ fun SearchScreen(
     recents: List<com.younes.ypharma.SearchHit>? = null,
     queries: List<String> = emptyList(),
     onOpenHit: (com.younes.ypharma.SearchHit) -> Unit = {},
-    onClearRecents: () -> Unit = {}
+    onClearRecents: () -> Unit = {},
+    retention: SearchRetention? = null
 ) {
     val scope = rememberCoroutineScope()
     val theme = LocalAppTheme.current
@@ -86,33 +105,50 @@ fun SearchScreen(
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
-    var searchState by remember { mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Success(emptyList())) }
+    // Coming back from a drug page used to re-run the query and repaint from a spinner, because the
+    // rows lived in a plain remember and went with the composition (main, S-04). The retained answer
+    // is used only when it answers the question the screen is showing right now, and its key is
+    // restored with it, so the LaunchedEffect below asks doSearch for exactly the query it already
+    // answered and the guard hands back what is on screen instead of calling the network.
+    val restore = retention?.takeIf { it.key == Triple(text.trim(), selectedCategory, selectedFilter) }
+    var searchState by remember {
+        mutableStateOf<Resource<List<SearchIdxRow>>>(restore?.let { Resource.Success(it.rows) } ?: Resource.Success(emptyList()))
+    }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
 
-    var lastKey by remember { mutableStateOf<Triple<String, String?, String>?>(null) }
+    var lastKey by remember { mutableStateOf(restore?.key) }
     var searchGen by remember { mutableStateOf(0) }
+
+    // One place paints the result state, so the retained copy cannot drift from what is on screen.
+    fun paint(state: Resource<List<SearchIdxRow>>) {
+        searchState = state
+        if (state is Resource.Success) retention?.rows = state.data
+    }
+
     fun doSearch() {
         val key = Triple(text.trim(), selectedCategory, selectedFilter)
         if (key == lastKey && searchState !is Resource.Error) return
         lastKey = key
+        retention?.key = key
+        SearchFetchCount++
         val gen = ++searchGen
         searchJob?.cancel()
         searchJob = scope.launch {
-            SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
+            SearchPreviewOverride?.let { paint(Resource.Success(it)); return@launch }
             val q = text.trim()
             // Owner decision 2026-12-11: under three characters nothing goes to the server at all,
             // with or without a department chip; up to two characters the on-device name list answers.
             // Measured through the app's own API: one character costs 8.07 s on drugs and 4.00 s on
             // cosmetics, two characters 0.63-1.25 s per department.
             if (q.length < 3) {
-                searchState = Resource.Success(emptyList())
+                paint(Resource.Success(emptyList()))
                 return@launch
             }
 
             // 1061 (owner decision): a search only counts when the user opens a drug
             // details page (see DetailScreen). Typing and running searches are free.
-            searchState = Resource.Loading
+            paint(Resource.Loading)
             // The catalogue is the new api schema now: api.search answers by product_id, and its own
             // ranking covers exact names, prefixes, a trigram fuzzy tier and same-brand variants, so
             // the phone's old name index is no longer consulted here.
@@ -120,9 +156,9 @@ fun SearchScreen(
             // decision 2026-12-11). The generation check keeps a stale fan-out from painting over a
             // newer query, and the Main dispatch is what makes the state write a UI-thread write.
             val res = loadCatalogResults(q, selectedCategory) { partial ->
-                withContext(Dispatchers.Main) { if (gen == searchGen) searchState = Resource.Success(partial) }
+                withContext(Dispatchers.Main) { if (gen == searchGen) paint(Resource.Success(partial)) }
             }
-            if (gen == searchGen) searchState = res
+            if (gen == searchGen) paint(res)
         }
     }
 
@@ -133,7 +169,7 @@ fun SearchScreen(
         } else {
             searchJob?.cancel()
             searchGen++
-            searchState = Resource.Success(emptyList())
+            paint(Resource.Success(emptyList()))
         }
     }
 

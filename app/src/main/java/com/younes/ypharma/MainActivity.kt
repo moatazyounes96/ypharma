@@ -229,6 +229,10 @@ fun AppNav(lang: AppLanguage) {
 @Composable
 private fun AppNavHost(lang: AppLanguage) {
     val nav: NavHostController = rememberNavController()
+    // One holder for the search destination, owned here because the screen itself leaves composition
+    // while a drug page is open. Without it, coming back from a detail re-ran the query and repainted
+    // from a spinner instead of showing the list the user was reading (main, S-04).
+    val searchRetention = remember { com.younes.ypharma.ui.screens2.SearchRetention() }
     DisposableEffect(nav) {
         val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
             ErrorReporter.currentScreen = destination.route?.substringBefore("/")?.substringBefore("?") ?: "app"
@@ -721,6 +725,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         initialQuery = q,
                         initialCategory = cat,
+                        retention = searchRetention,
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -748,6 +753,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         initialQuery = q,
                         initialCategory = null,
+                        retention = searchRetention,
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
