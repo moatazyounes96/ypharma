@@ -678,10 +678,13 @@ fun DetailScreen(
                     // says in stock or not found for real. The stored price_final row is only the fallback,
                     // for when the script cannot answer at all.
                     val availOkN = p.availOk ?: 0
-                    val liveShopsInStock = live?.shops?.count { it.inStock } ?: 0
-                    val liveWarehouses = live?.warehouse?.size ?: 0
-                    val liveAnswered = live != null &&
-                        (live.shopsSearched.isNotEmpty() || live.warehouseState == "ok" || live.chefaaState == "ok")
+                    // Read the state into a local: `live` is a delegated property, so Kotlin will not
+                    // smart-cast it and the null check below would not compile against it directly.
+                    val liveNow = live
+                    val liveShopsInStock = liveNow?.shops?.count { it.inStock } ?: 0
+                    val liveWarehouses = liveNow?.warehouse?.size ?: 0
+                    val liveAnswered = liveNow != null &&
+                        (liveNow.shopsSearched.isNotEmpty() || liveNow.warehouseState == "ok" || liveNow.chefaaState == "ok")
                     val availLabel = when {
                         liveAnswered && liveShopsInStock + liveWarehouses > 0 -> when {
                             liveShopsInStock > 0 && liveWarehouses > 0 ->
