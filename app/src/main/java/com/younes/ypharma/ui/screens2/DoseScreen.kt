@@ -631,6 +631,17 @@ fun DoseScreen(
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
+                            // An age above the slider's top cannot be dragged to, and pinning the
+                            // thumb at 18 years while the header says 20 would be the slider lying
+                            // about the value. Above 216 months the slider is not drawn at all and
+                            // the typed field is the only control, which is the honest shape.
+                            if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
+                                Text(
+                                    if (arabic) "العمر فوق ١٨ سنة، والشريط يغطي حتى ١٨ سنة: اكتبه في الحقل"
+                                    else "Above 18 years, past the end of the slider: type it in the field",
+                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                                )
+                            } else {
                             CompositionLocalProvider(
                                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                             ) {
@@ -659,6 +670,7 @@ fun DoseScreen(
                                         DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                     }
                                 }
+                            }
                             }
                         }
                     }
