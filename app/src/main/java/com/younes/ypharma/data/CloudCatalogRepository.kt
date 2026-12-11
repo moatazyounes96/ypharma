@@ -817,6 +817,21 @@ object CloudCatalogRepository {
         var ing = item.activeIngredientEn?.trim().orEmpty()
         if (ing.equals("null", true)) ing = ""
         try {
+            var myMfg: String? = null
+            run {
+                // The picked row's own manufacturer, so a peer from the same company can be left out
+                // (his definition of Similar is "a different company"). Read it even when the
+                // ingredient is already known: a search row carries no manufacturer at all.
+                try {
+                    val lk = newRequestBuilder(db1, "packages?select=form_manufacturer_en&category=eq.${q(item.category)}&row_no=eq.${item.rowNo}&limit=1").get().build()
+                    httpClient.newCall(lk).execute().use { lr ->
+                        if (lr.isSuccessful) {
+                            val arr = JSONArray(lr.body?.string().orEmpty())
+                            myMfg = manufacturerOf(arr.optJSONObject(0)?.optString("form_manufacturer_en").orEmpty())
+                        }
+                    }
+                } catch (_: Exception) { myMfg = null }
+            }
             if (ing.isEmpty()) {
                 // A search row carries the name and strength but not always the ingredient, so read it
                 // from the row itself before giving up: otherwise the list would look empty for a drug
@@ -849,6 +864,10 @@ object CloudCatalogRepository {
                 (0 until a.length()).mapNotNull { i ->
                     val o = a.optJSONObject(i) ?: return@mapNotNull null
                     if (IngredientKey.of(o.optString("active_ingredient_en")) != key) return@mapNotNull null
+                    // Same company is not a competitor. An empty or slash-less manufacturer is
+                    // unknown, so the row is kept: a wrong exclusion hides a real alternative.
+                    val peerMfg = manufacturerOf(o.optString("form_manufacturer_en"))
+                    if (myMfg != null && peerMfg != null && peerMfg == myMfg) return@mapNotNull null
                     val nameEn = o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") }
                     val nameAr = o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") }
                     if (nameEn == null && nameAr == null) return@mapNotNull null
@@ -866,6 +885,60 @@ object CloudCatalogRepository {
             }
         } catch (e: Exception) { emptyList() }
     }
+
+    /** The manufacturer part of "Form / Manufacturer". Null when the field cannot say. */
+    private fun manufacturerOf(raw: String): String? {
+        val t = raw.trim()
+        if (t.isEmpty() || t.equals("null", true)) return null
+        val cut = t.lastIndexOf('/')
+        val name = (if (cut >= 0) t.substring(cut + 1) else t).trim().lowercase()
+        if (name.isEmpty()) return null
+        return name.replace(Regex("\\s+"), " ")
+    }
+
+    /** What the alternatives list came back as: the product's own code, the group it sits in, its peers. */
+    data class AtcAlternatives(val atcCode: String?, val prefix: String?, val peers: List<AltRow>)
+
+    /**
+     * Same ATC group as this package (level 3, four characters), which is his Alternative: a
+     * different molecule with the same therapeutic effect, not the same ingredient. One request to
+     * public.atc_alternatives_for. Null means the call failed, which the screen shows as
+     * unavailable rather than empty; a body with a null atc_code means the product has no
+     * classification code, which the screen explains in words.
+     */
+    suspend fun fetchAtcAlternatives(item: PackageDetail, prefixLen: Int = 4, limit: Int = 24): AtcAlternatives? =
+        withContext(Dispatchers.IO) {
+            try {
+                val body = JSONObject()
+                    .put("p_category", item.category)
+                    .put("p_row_no", item.rowNo)
+                    .put("p_prefix_len", prefixLen)
+                    .put("p_limit", limit)
+                val req = newRequestBuilder(db1, "rpc/atc_alternatives_for").post(body).build()
+                httpClient.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) return@withContext null
+                    val o = JSONObject(r.body?.string().orEmpty())
+                    val code = o.optString("atc_code").takeIf { it.isNotBlank() && it != "null" }
+                    val prefix = o.optString("prefix").takeIf { it.isNotBlank() && it != "null" }
+                    val arr = o.optJSONArray("peers") ?: JSONArray()
+                    val rows = (0 until arr.length()).mapNotNull { i ->
+                        val x = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val nameEn = x.optString("trade_name_en").takeIf { it.isNotBlank() && it != "null" }
+                        val nameAr = x.optString("trade_name_ar").takeIf { it.isNotBlank() && it != "null" }
+                        if (nameEn == null && nameAr == null) return@mapNotNull null
+                        val form = x.optString("dosage_form_short_en").takeIf { it.isNotBlank() && it != "null" }
+                        val formAr = x.optString("dosage_form_short_ar").takeIf { it.isNotBlank() && it != "null" }
+                        AltRow(x.optLong("row_no"), nameEn, nameAr, form, formAr,
+                            if (x.isNull("price_egp")) null else x.optDouble("price_egp"),
+                            null,
+                            form != null && item.dosageFormShortEn != null && form.equals(item.dosageFormShortEn, ignoreCase = true),
+                            x.optString("name_strength_en").takeIf { it.isNotBlank() && it != "null" },
+                            x.optString("name_strength_ar").takeIf { it.isNotBlank() && it != "null" })
+                    }
+                    AtcAlternatives(code, prefix, rows)
+                }
+            } catch (e: Exception) { null }
+        }
 
     /** Live/cached warehouse offers (DrugEye guest search) and Chefaa prices via our price server. Cached 24h server-side. Null on failure. */
     suspend fun fetchLivePrices(seq: Long, refresh: Boolean): LivePrices? = withContext(Dispatchers.IO) {
