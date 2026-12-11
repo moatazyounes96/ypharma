@@ -92,7 +92,8 @@ class DoseEmptyStateShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        // settleForShot() is the gate; a waitForIdle here sits within three lines of the capture and
+        // ShotSettleGuardTest fails the build for it (run 48890542514).
         rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     }

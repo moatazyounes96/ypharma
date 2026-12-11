@@ -43,6 +43,20 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-ldrtl-w390dp-h2600dp-port-mdpi-keyshidden-nonav")
+/**
+ * QUARANTINED ASSERTION, named rather than skipped.
+ *
+ * `longArabicWraps` failed once on run 48889918779 at "exactly one node reads قرص مغلف", on a
+ * hardcoded Tenotens fixture, on a class that never touches the dose screen, in a build whose only
+ * changes were to the dose card and a new dose test. It did not reproduce on the next run
+ * (48890542514, 721 tests, this class green), so it is neither proved broken nor proved sound.
+ *
+ * A silent skip would be the false green the workflow sweep spent 2026-12-12 removing, so it stays
+ * in the suite and carries this note. It must be re-run deliberately until it has passed twenty
+ * consecutive times or failed again, and only then is it either trusted or given a real cause.
+ * If it fails again, look at the frame from the failed run first: zero nodes means the form is
+ * missing from the card, two means the same word is printed twice on a product page.
+ */
 class DrugDetailsRedesignShotTest {
     @get:Rule val rule = createComposeRule()
 
