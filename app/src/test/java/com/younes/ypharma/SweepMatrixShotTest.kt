@@ -619,13 +619,27 @@ class SweepMatrixShotTest {
         setTheme(ThemeStyle.STANDARD, theme == "dark")
         try {
             rule.setContent {
-                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
-                    CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                        // The app root wraps every screen in YpharmaTheme; without it a screen that reads
-                        // LocalAppTheme gets the static light default and its dark cell is the light cell
-                        // again (18 of 144 cells on the first render, run 48774973209).
-                        com.younes.ypharma.ui.theme.YpharmaTheme { content() }
+                // The app root does three things the cell has to do too, or the frame is not the app:
+                // it provides the palette (YpharmaTheme), it provides the in-app language as the
+                // resources locale, and it provides the layout direction. Without the locale a
+                // stringResource() resolves against the system locale, so an Arabic cell drew English
+                // chrome that the real Arabic build never draws (run 48776362094, today's doses).
+                val baseCtx = androidx.compose.ui.platform.LocalContext.current
+                val localeCtx = androidx.compose.runtime.remember(arabic, baseCtx) {
+                    val cfg = android.content.res.Configuration(baseCtx.resources.configuration)
+                    cfg.setLocale(if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
+                    object : android.content.ContextWrapper(baseCtx) {
+                        private val res = baseCtx.createConfigurationContext(cfg).resources
+                        override fun getResources(): android.content.res.Resources = res
                     }
+                }
+                CompositionLocalProvider(
+                    YpTestStatusBarInset provides 0.dp,
+                    androidx.compose.ui.platform.LocalContext provides localeCtx,
+                    androidx.compose.ui.platform.LocalConfiguration provides localeCtx.resources.configuration,
+                    LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    com.younes.ypharma.ui.theme.YpharmaTheme { content() }
                 }
             }
             rule.settleForShot()
