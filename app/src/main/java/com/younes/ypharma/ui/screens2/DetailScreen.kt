@@ -716,7 +716,7 @@ fun DetailScreen(
                             else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن"
                                     else "In stock at $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                         }
-                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not found in checked pharmacies"
+                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not at these pharmacies"
                         availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
                         availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at checked pharmacies"
                         availChecking -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"

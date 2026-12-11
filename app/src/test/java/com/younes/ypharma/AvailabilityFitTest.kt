@@ -43,7 +43,7 @@ class AvailabilityFitTest {
         "en-in-stock-both" to "2 pharmacies,\n1 warehouse",
         "en-in-stock-shops" to "In stock at 2 pharmacies",
         "en-in-stock-warehouses" to "In stock at 1 warehouse",
-        "en-not-found" to "Not found in checked pharmacies",
+        "en-not-found" to "Not at these pharmacies",
         "en-not-in-stock" to "Not in stock at checked pharmacies",
         "en-checking" to "Checking pharmacies…",
         "en-failed" to "Couldn't check now",
