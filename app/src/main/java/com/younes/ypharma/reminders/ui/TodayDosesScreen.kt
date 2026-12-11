@@ -132,9 +132,9 @@ fun TodayDosesScreen(
                 title = stringResource(R.string.title_today_doses),
                 subtitle = dayLabel,
                 trailing = {
-                    ActionDot(tokens, com.younes.ypharma.ui.components.YpIcons.Chart, if (arabic) "الالتزام" else "Adherence", onOpenAdherence)
-                    ActionDot(tokens, com.younes.ypharma.ui.components.YpIcons.Clipboard, if (arabic) "الخطط" else "Plans", onOpenPlansList)
-                    ActionDot(tokens, com.younes.ypharma.ui.components.YpIcons.Gear, if (arabic) "الإعدادات" else "Settings", onOpenSettings)
+                    ActionDot(com.younes.ypharma.ui.screens2.ddTokens(), com.younes.ypharma.ui.components.YpIcons.Chart, if (arabic) "الالتزام" else "Adherence", onOpenAdherence)
+                    ActionDot(com.younes.ypharma.ui.screens2.ddTokens(), com.younes.ypharma.ui.components.YpIcons.Clipboard, if (arabic) "الخطط" else "Plans", onOpenPlansList)
+                    ActionDot(com.younes.ypharma.ui.screens2.ddTokens(), com.younes.ypharma.ui.components.YpIcons.Gear, if (arabic) "الإعدادات" else "Settings", onOpenSettings)
                 },
             )
 
@@ -183,7 +183,7 @@ fun TodayDosesScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(com.younes.ypharma.ui.screens2.ddTokens().brandInk.copy(alpha = 0.12f))
+                    .background(com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f))
                     .clickable { onAddPlan() }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -211,7 +211,7 @@ fun TodayDosesScreen(
                         )
                     }
                 }
-                com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, com.younes.ypharma.ui.screens2.ddTokens().brandInk)
+                com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, com.younes.ypharma.ui.screens2.ddTokens().brand)
             }
 
             // DOSES TIMELINE CONTENT
@@ -230,7 +230,7 @@ fun TodayDosesScreen(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(com.younes.ypharma.ui.screens2.ddTokens().brandInk.copy(alpha = 0.12f)),
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Pill, 32.dp, androidx.compose.ui.graphics.Color.Unspecified)
@@ -289,7 +289,7 @@ fun DoseEventCard(
     val timeStr = com.younes.ypharma.AppSettings.time(event.effectiveAt(), arabic)
 
     val statusColor = when (event.status) {
-        DoseStatus.TAKEN -> com.younes.ypharma.ui.screens2.ddTokens().brandInk
+        DoseStatus.TAKEN -> com.younes.ypharma.ui.screens2.ddTokens().brand
         DoseStatus.PENDING -> com.younes.ypharma.ui.screens2.ddTokens().textPrimary
         DoseStatus.SNOOZED -> com.younes.ypharma.ui.screens2.ddTokens().accentRemind
         DoseStatus.SKIPPED -> com.younes.ypharma.ui.screens2.ddTokens().textSecondary
@@ -309,12 +309,13 @@ fun DoseEventCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .background(com.younes.ypharma.ui.screens2.ddTokens().card, cardShape)
             .then(
                 if (theme.isGlass || theme.isDark) Modifier.border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().cardBorder, cardShape)
                 else Modifier
             ),
         shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().card),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = if (theme.isGlass) 0.dp else 2.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -399,7 +400,7 @@ fun DoseEventCard(
                     text = com.younes.ypharma.ltrAmount(plan.doseAmount.toString(), plan.doseUnit),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
-                    color = com.younes.ypharma.ui.screens2.ddTokens().brandInk
+                    color = com.younes.ypharma.ui.screens2.ddTokens().brand
                 )
                 Text("•", color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary.copy(alpha = 0.4f))
                 Text(
@@ -429,7 +430,7 @@ fun DoseEventCard(
                         onClick = onTake,
                         modifier = Modifier.weight(1.5f),
                         shape = com.younes.ypharma.ui.theme.YpShape.button,
-                        colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brandInk)
+                        colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
                     ) {
                         Text(stringResource(R.string.action_take), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
