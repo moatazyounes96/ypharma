@@ -988,6 +988,34 @@ fun DoseScreen(
     }
 }
 
+
+/**
+ * Tablets for an administered amount: whole, half or quarter only when the division is exact at
+ * that fraction. Anything else is the nearest half with a tilde, so the card never implies a tablet
+ * splits where it does not. The exact milligrams sit beside it either way.
+ */
+private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
+    fun one(v: Double): String {
+        val whole = Math.floor(v)
+        val frac = v - whole
+        val wholeTxt = ArNum.digits(if (whole == 0.0) "" else "${whole.toInt()} ", arabic)
+        val exact = when {
+            Math.abs(frac) < 0.02 -> ArNum.digits("${whole.toInt()}", arabic) + (if (arabic) " قرص" else " tablet")
+            Math.abs(frac - 0.25) < 0.02 -> wholeTxt + (if (arabic) "وربع قرص" else "and a quarter tablets")
+            Math.abs(frac - 0.5) < 0.02 -> wholeTxt + (if (arabic) "ونصف قرص" else "and a half tablets")
+            Math.abs(frac - 0.75) < 0.02 -> wholeTxt + (if (arabic) "وثلاثة أرباع قرص" else "and three quarters of a tablet")
+            else -> {
+                val nearest = Math.round(v * 2.0) / 2.0
+                (if (arabic) "نحو " else "about ") +
+                    ArNum.digits(if (nearest == Math.floor(nearest)) "${nearest.toInt()}" else fmt(nearest), arabic) +
+                    (if (arabic) " قرص" else " tablets")
+            }
+        }
+        return exact
+    }
+    return if (Math.abs(high - low) < 0.001) one(low) else one(low) + " - " + one(high)
+}
+
 private fun fmt(v: Double?): String = if (v == null) "-" else {
     val r = Math.round(v * 10.0) / 10.0
     if (r == Math.floor(r)) r.toInt().toString() else String.format(Locale.US, "%.1f", r)
@@ -1170,6 +1198,18 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
                 val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
+                // The administered amount, from this product's own strength: millilitres for a
+                // liquid, tablets for a solid. Nothing is assumed about the strength; when the
+                // catalogue states none, the card stays in milligrams and says why.
+                val isSolid = rule.formFilter.contains("solid", true)
+                val perTablet = rule.unitStrengthMg?.takeIf { it > 0 }
+                val tablets = if (isSolid && perTablet != null && volume == null)
+                    (perDose.first / perTablet) to (perDose.second / perTablet) else null
+                val administered = when {
+                    volume != null -> rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic)
+                    tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
+                    else -> null
+                }
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
                     style = ddSt(11f, FontWeight.Bold, emerald),
@@ -1183,22 +1223,38 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
-                                if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
+                                administered ?: mgText,
                                 style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
                             )
                         }
-                        if (volume != null) {
-                            Spacer(Modifier.width(4.dp))
+                        if (administered != null) {
+                            Spacer(Modifier.width(6.dp))
                             DdLtr {
                                 Text(
-                                    "(" + mgText + ")",
-                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
+                                    mgText,
+                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                             }
                         }
                     }
+                    // How often, from the rule itself. A rule that gives only a daily total says so
+                    // instead of inventing an interval.
+                    val perDay = dosesPerDay
+                    val every = when (perDay) {
+                        1 -> if (arabic) "كل ٢٤ ساعة" else "every 24 hours"
+                        2 -> if (arabic) "كل ١٢ ساعة" else "every 12 hours"
+                        3 -> if (arabic) "كل ٨ ساعات" else "every 8 hours"
+                        4 -> if (arabic) "كل ٦ ساعات" else "every 6 hours"
+                        else -> null
+                    }
+                    Text(
+                        every ?: (if (arabic) "المجموع اليومي مقسوم على " + ArNum.digits("$perDay", arabic) + " جرعات؛ التكرار غير مذكور في القاعدة"
+                                  else "the daily total divided into $perDay doses; the rule states no interval"),
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        maxLines = 2,
+                    )
                     // The line a pharmacist can check: the inputs, the divisor and the result, on one
                     // line, from this rule alone. Nothing is merged from another rule here.
                     val kg = weightKg
