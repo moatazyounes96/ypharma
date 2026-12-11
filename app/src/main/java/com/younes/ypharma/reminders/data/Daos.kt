@@ -73,7 +73,7 @@ interface DoseEventDao {
     suspend fun getEventsBetweenDirect(startEpoch: Long, endEpoch: Long): List<DoseEventWithPlan>
 
     @Transaction
-    @Query("SELECT * FROM dose_event WHERE COALESCE(rescheduledAt, scheduledAt) >= :fromEpoch AND status = 'PENDING' ORDER BY COALESCE(rescheduledAt, scheduledAt) ASC LIMIT 1")
+    @Query("SELECT * FROM dose_event WHERE COALESCE(rescheduledAt, scheduledAt) >= :fromEpoch AND status IN ('PENDING', 'SNOOZED') ORDER BY COALESCE(rescheduledAt, scheduledAt) ASC LIMIT 1")
     fun getNextUpcomingEvent(fromEpoch: Long): Flow<DoseEventWithPlan?>
 
     @Query("UPDATE dose_event SET status = :status, actedAt = :actedAt WHERE id = :eventId")
@@ -89,7 +89,7 @@ interface DoseEventDao {
     suspend fun countTotalScheduledBetween(startEpoch: Long, endEpoch: Long): Int
 
     @Transaction
-    @Query("SELECT * FROM dose_event WHERE status = 'PENDING' AND COALESCE(rescheduledAt, scheduledAt) <= :thresholdEpoch")
+    @Query("SELECT * FROM dose_event WHERE status IN ('PENDING', 'SNOOZED') AND COALESCE(rescheduledAt, scheduledAt) <= :thresholdEpoch")
     suspend fun getOverduePendingDoses(thresholdEpoch: Long): List<DoseEventWithPlan>
 
     @Query("SELECT * FROM dose_event WHERE planId = :planId AND scheduledAt BETWEEN :startEpoch AND :endEpoch")
@@ -98,7 +98,7 @@ interface DoseEventDao {
     @Query("SELECT * FROM dose_event WHERE planId = :planId AND status IN ('PENDING', 'SNOOZED')")
     suspend fun getOpenEventsForPlan(planId: Long): List<DoseEvent>
 
-    @Query("DELETE FROM dose_event WHERE planId = :planId AND scheduledAt >= :fromEpoch AND status = 'PENDING'")
+    @Query("DELETE FROM dose_event WHERE planId = :planId AND COALESCE(rescheduledAt, scheduledAt) >= :fromEpoch AND status IN ('PENDING', 'SNOOZED')")
     suspend fun deleteFuturePendingEvents(planId: Long, fromEpoch: Long)
 }
 
