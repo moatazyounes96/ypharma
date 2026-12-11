@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -160,7 +161,7 @@ android {
         // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
         // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
         // logged as it STARTS, so the last "started" line names the test that hung.
-        timeout.set(java.time.Duration.ofMinutes(12))
+        timeout.set(Duration.ofMinutes(12))
         testLogging { events("started") }
     }
     compileOptions {
