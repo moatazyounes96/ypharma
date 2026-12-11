@@ -254,6 +254,41 @@ class DoseSliderDragTest {
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(0)
     }
 
+    /**
+     * Both ends of the age track, by dragging past the edge the way a finger does, with a frame at
+     * each end. In the Arabic card the minimum sits at the right-hand end and the maximum at the
+     * left, so "far left" is 18 years and "far right" is the newborn. Main wants the newborn frame
+     * to approve before this ships (2026-12-12).
+     */
+    @Test
+    fun dragToBothEndsClampsToTheTrueMinimumAndMaximum() {
+        seed(weight = "20", ageMonths = "24")
+
+        // To the newborn end: the right-hand edge of an RTL track, dragging past it.
+        rule.onNodeWithTag("age-slider").performTouchInput {
+            swipe(center, Offset(width + 80f, centerY), durationMillis = 250)
+        }
+        rule.waitForIdle()
+        assertEquals("a drag to the right-hand end must clamp to 0 months", 0.0,
+            numberOf(textOf("dose-field:age-months")))
+        assertEquals("0.0", numberOf(textOf("dose-field:age-years")).toString())
+        assertEquals("the header must read the newborn value", "٠ شهر", textOf("age-value"))
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dose-slider-end-newborn-ar-light.png")
+
+        // To the 18-year end: the left-hand edge, dragging past it.
+        rule.onNodeWithTag("age-slider").performTouchInput {
+            swipe(center, Offset(-80f, centerY), durationMillis = 250)
+        }
+        rule.waitForIdle()
+        assertEquals("a drag to the left-hand end must clamp to 216 months", 216.0,
+            numberOf(textOf("dose-field:age-months")))
+        assertEquals("18.0", numberOf(textOf("dose-field:age-years")).toString())
+        assertEquals("the header must read 18 years", "١٨ سنة", textOf("age-value"))
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dose-slider-end-18y-ar-light.png")
+    }
+
     @Test
     fun midDragFrameShowsThumbAndHeaderTogether() {
         seed(weight = "20", ageMonths = "24")
