@@ -19,7 +19,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import qa  # noqa: E402
 
-PAIR = ('Imigran', 'Warfarin')    # two products with recorded ingredients, different substances
+# Two products with recorded ingredients. INT_PAIR lets the same leg check a pair the dataset is
+# known to hold: "Warfarin|Amiodarone" must render a pair, "Imigran|Warfarin" is expected to render
+# none. The default keeps the leg that answered whether a second add works.
+PAIR = tuple((os.environ.get('INT_PAIR') or 'Imigran|Warfarin').split('|'))[:2]
 
 
 def read_screen(tag):
