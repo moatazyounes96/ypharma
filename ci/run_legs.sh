@@ -29,11 +29,13 @@ run_leg() {
   fi
 }
 
-run_leg diag    python3 ci/qa_diag_rowtap.py
-run_leg suite   python3 ci/qa.py
-run_leg bulk    python3 ci/qa_bulk.py
-run_leg account python3 ci/qa_account.py
-run_leg arabic  python3 ci/qa_arabic_digits.py
+# A leg that hangs must not eat the job: every leg carries its own timeout. The diag leg is short by
+# design, so it gets the tightest one.
+run_leg diag    timeout 900  python3 ci/qa_diag_rowtap.py
+run_leg suite   timeout 4200 python3 ci/qa.py
+run_leg bulk    timeout 3600 python3 ci/qa_bulk.py
+run_leg account timeout 900  python3 ci/qa_account.py
+run_leg arabic  timeout 900  python3 ci/qa_arabic_digits.py
 
 echo "leg status=$status" | tee -a out/legs.txt
 exit 0
