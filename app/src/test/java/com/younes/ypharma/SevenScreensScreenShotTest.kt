@@ -384,6 +384,18 @@ class SevenScreensScreenShotTest {
         shot("updates-light-ar", ThemeStyle.STANDARD, false) { UpdatesScreen(arabic = true, onBack = {}) }
     @Test fun updatesDarkAr() =
         shot("updates-dark-ar", ThemeStyle.STANDARD, true) { UpdatesScreen(arabic = true, onBack = {}) }
+    // The up-to-date state: the new line the tree adds is only drawn here, and the fixture above
+    // renders the update-available state instead (Moa, 11 Dec 2026).
+    @Test fun updatesUpToDateLightAr() {
+        com.younes.ypharma.ui.screens2.UpdatesUpToDateOverride = true
+        try { shot("updates-uptodate-light-ar", ThemeStyle.STANDARD, false) { UpdatesScreen(arabic = true, onBack = {}) } }
+        finally { com.younes.ypharma.ui.screens2.UpdatesUpToDateOverride = null }
+    }
+    @Test fun updatesUpToDateDarkAr() {
+        com.younes.ypharma.ui.screens2.UpdatesUpToDateOverride = true
+        try { shot("updates-uptodate-dark-ar", ThemeStyle.STANDARD, true) { UpdatesScreen(arabic = true, onBack = {}) } }
+        finally { com.younes.ypharma.ui.screens2.UpdatesUpToDateOverride = null }
+    }
 
     // ---- saved medicines, two themes ---------------------------------------------------------
     private fun savedPacks() = mapOf(

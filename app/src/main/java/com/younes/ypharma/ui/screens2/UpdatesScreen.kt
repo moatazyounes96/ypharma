@@ -91,12 +91,18 @@ private fun splitNotes(text: String?): List<String> =
  * The check, the download, the hash and signature checks and the install path are unchanged.
  */
 @Composable
+/**
+ * Render hook: the up-to-date state only appears after a real HTTP check, which a screenshot test
+ * cannot make. Set before composition to draw that state; null in every real run.
+ */
+internal var UpdatesUpToDateOverride: Boolean? = null
+
 fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val current = remember { AppUpdater.installedVersionName(ctx) }
     var checking by remember { mutableStateOf(false) }
-    var upToDate by remember { mutableStateOf(false) }
+    var upToDate by remember { mutableStateOf(UpdatesUpToDateOverride ?: false) }
     var failed by remember { mutableStateOf(false) }
     var update by remember { mutableStateOf<AppUpdate?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
