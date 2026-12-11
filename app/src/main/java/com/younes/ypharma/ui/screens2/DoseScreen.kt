@@ -643,7 +643,11 @@ fun DoseScreen(
                                         weightConfirmed = false
                                     },
                                     valueRange = 0f..AGE_MAX_MONTHS,
-                                    steps = (AGE_MAX_MONTHS.toInt() - 1),
+                                    // No step count: 215 Material ticks drew a solid pink run along
+                                    // the wrong side of the track (frames 23:43). The value is snapped
+                                    // to a whole month in onValueChange instead, which is the same
+                                    // one-month step without the tick layer.
+                                    steps = 0,
                                     colors = androidx.compose.material3.SliderDefaults.colors(
                                         thumbColor = brand,
                                         activeTrackColor = brand,
