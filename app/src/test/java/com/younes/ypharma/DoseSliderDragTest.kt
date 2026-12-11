@@ -240,9 +240,10 @@ class DoseSliderDragTest {
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
         // The minimum of an RTL track is its right-hand end: press there, which is where a parent
         // dragging all the way to the newborn end would land.
+        // A press at the very edge missed the control (landed on 24, run 48886292972), so drag the
+        // thumb to the end the way a parent would: one gesture, ending at the right-hand edge.
         rule.onNodeWithTag("age-slider").performTouchInput {
-            down(Offset(width - 2f, centerY))
-            up()
+            swipe(center, Offset(width - 1f, centerY), durationMillis = 250)
         }
         rule.waitForIdle()
         val months = numberOf(textOf("dose-field:age-months"))
