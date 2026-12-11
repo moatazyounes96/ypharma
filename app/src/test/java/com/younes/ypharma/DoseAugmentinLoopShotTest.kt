@@ -154,6 +154,10 @@ class DoseAugmentinLoopShotTest {
         afterSwitch[afterSwitch.fetchSemanticsNodes().size - 1].performTextInput("24")
         rule.waitForIdle()
 
+        // Pick the indication, which is what makes the screen compute a dose.
+        rule.onAllNodesWithText("عدوى بكتيرية")[0].performClick()
+        rule.waitForIdle()
+
         // The loop is gone: neither prompt is on screen any more.
         rule.onAllNodesWithText("أدخل الوزن").assertCountEquals(0)
         rule.onAllNodesWithText("أدخل العمر").assertCountEquals(0)
