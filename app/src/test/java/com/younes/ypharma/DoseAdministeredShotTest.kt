@@ -113,7 +113,8 @@ class DoseAdministeredShotTest {
             }
         }
         rule.waitForIdle()
-        rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
+        // The arithmetic line only exists for a per-kg rule; a fixed dose has no mg/kg working.
+        if (r.mgPerKgLow != null) rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
         rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     }
