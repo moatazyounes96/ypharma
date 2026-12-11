@@ -200,6 +200,10 @@ fun DoseScreen(
     var selectedName by remember { mutableStateOf(productName) }
     var weightText by remember { mutableStateOf(DosePreviewOverride?.weightText ?: "") }
     var ageMonthsText by remember { mutableStateOf(DosePreviewOverride?.ageMonthsText ?: "") }
+    // The same age written in years; kept in step with the months field, never a second truth.
+    var ageYearsText by remember {
+        mutableStateOf(DosePreviewOverride?.ageMonthsText?.toDoubleOrNull()?.let { fmt(it / 12.0) } ?: "")
+    }
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
     // Whether the release switch could not be read at all (no connection, server down). The gate fails
@@ -351,14 +355,6 @@ fun DoseScreen(
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
-    var ageMode by remember { mutableStateOf(false) }
-    val showModeSwitch = showWeight && showAge
-    val modeIndex = when {
-        !showWeight -> 1
-        !showAge -> 0
-        ageMode -> 1
-        else -> 0
-    }
 
     DdScreenFrame(
         tokens = tokens,
@@ -537,25 +533,10 @@ fun DoseScreen(
             }
 
             DdCard(tokens = tokens, radius = 24.dp) {
-                if (showModeSwitch) {
-                    DdSegmented(
-                        labels = listOf(
-                            if (arabic) "حسب الوزن (كجم)" else "By weight (kg)",
-                            if (arabic) "حسب السن" else "By age",
-                        ),
-                        selected = modeIndex,
-                        tokens = tokens,
-                        accent = brand,
-                        // The switch chooses which box is on screen; it must not destroy the other
-                        // value. Clearing it made the required state unreachable for a rule that
-                        // needs both: typing the weight and then the age wiped the weight, so the
-                        // screen asked for the weight again and never calculated (his loop).
-                        onPick = { ageMode = (it == 1) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                val useWeight = showWeight && !(showAge && ageMode)
-                if (useWeight) {
+                // No either-or switch (his words, 20:18): weight in kg and age are on screen at the
+                // same time, one under the other, both editable. The switch was the bug: choosing a
+                // side wiped the other value, so a rule that needs both could never be satisfied.
+                if (showWeight) {
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -642,10 +623,29 @@ fun DoseScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                    // Years and months are two ways of writing the same number and both are always
+                    // usable. Whichever was typed last wins and rewrites the other, so the two fields
+                    // can never disagree on screen.
+                    NumberField(
+                        label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
+                        value = ageYearsText,
+                        onValue = { t ->
+                            ageYearsText = t
+                            ageMonthsText = t.toDoubleOrNull()?.let { fmt(it * 12.0) } ?: ""
+                            weightConfirmed = false
+                        },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     NumberField(
                         label = if (arabic) "أو اكتب العمر بالشهور" else "Or type the age in months",
                         value = ageMonthsText,
-                        onValue = { ageMonthsText = it; weightConfirmed = false },
+                        onValue = { t ->
+                            ageMonthsText = t
+                            ageYearsText = t.toDoubleOrNull()?.let { fmt(it / 12.0) } ?: ""
+                            weightConfirmed = false
+                        },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
                     )
