@@ -107,8 +107,9 @@ fun SearchScreen(
             // two characters cost 0.63-1.25 s per department. Up to two characters the on-device name
             // list answers (the suggestion panel); the fan-out is asked from three. A department or
             // filter chip keeps its old minimum: that path is one request, measured 0.63 s.
-            val fanOut = selectedCategory == null && selectedFilter == "All"
-            if (q.length < (if (fanOut) 3 else 1)) {
+            // Owner decision 2026-12-11: under three characters nothing goes to the server at all,
+            // with or without a chip. Up to two characters the on-device name list answers.
+            if (q.length < 3) {
                 searchState = Resource.Success(emptyList())
                 return@launch
             }
