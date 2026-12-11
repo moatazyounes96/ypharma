@@ -74,8 +74,11 @@ private val cosmeticPeers = listOf(
     peer(69367, "Well Femme Care", "ويل فيم العناية", null, null, "Cream", "كريم", 120.00),
 )
 
-private fun shoot(name: String, dark: Boolean, picked: SearchIdxRow, peers: List<CloudCatalogRepository.AltRow>,
-                  atc: CloudCatalogRepository.AtcAlternatives?) {
+private fun shoot(
+    rule: androidx.compose.ui.test.junit4.ComposeContentTestRule,
+    name: String, dark: Boolean, picked: SearchIdxRow, peers: List<CloudCatalogRepository.AltRow>,
+                  atc: CloudCatalogRepository.AtcAlternatives?,
+) {
     AppSettings.language = AppLanguage.ARABIC
     AppThemeState.style = ThemeStyle.STANDARD
     AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -118,22 +121,22 @@ class AlternativesShotTest {
     }
 
     @Test fun bothListsLight() = shoot(
-        "alternatives-both-lists-ar-light", false, anselacox, similarPeers,
+        rule, "alternatives-both-lists-ar-light", false, anselacox, similarPeers,
         CloudCatalogRepository.AtcAlternatives("M01AH05", "M01A", atcPeers),
     )
 
     @Test fun bothListsDark() = shoot(
-        "alternatives-both-lists-ar-dark", true, anselacox, similarPeers,
+        rule, "alternatives-both-lists-ar-dark", true, anselacox, similarPeers,
         CloudCatalogRepository.AtcAlternatives("M01AH05", "M01A", atcPeers),
     )
 
     @Test fun noCodeLight() = shoot(
-        "alternatives-no-code-ar-light", false, wellFemme, cosmeticPeers,
+        rule, "alternatives-no-code-ar-light", false, wellFemme, cosmeticPeers,
         CloudCatalogRepository.AtcAlternatives(null, null, emptyList()),
     )
 
     @Test fun noCodeDark() = shoot(
-        "alternatives-no-code-ar-dark", true, wellFemme, cosmeticPeers,
+        rule, "alternatives-no-code-ar-dark", true, wellFemme, cosmeticPeers,
         CloudCatalogRepository.AtcAlternatives(null, null, emptyList()),
     )
 }
