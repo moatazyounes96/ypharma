@@ -696,13 +696,17 @@ fun DetailScreen(
                         (liveNow.shopsSearched.isNotEmpty() || liveNow.warehouseState == "ok" || liveNow.chefaaState == "ok")
                     val availLabel = when {
                         liveAnswered && liveShopsInStock + liveWarehouses > 0 -> when {
+                            // Singular when the count is one: "1 warehouses" was in the first frame of
+                            // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
                             liveShopsInStock > 0 && liveWarehouses > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
-                                else "In stock at $liveShopsInStock pharmacies and $liveWarehouses warehouses"
+                                else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
+                                     " and $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                             liveShopsInStock > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
-                                else "In stock at $liveShopsInStock pharmacies"
-                            else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن" else "In stock at $liveWarehouses warehouses"
+                                else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies")
+                            else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                    else "In stock at $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                         }
                         liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not found in the pharmacies checked"
                         availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
