@@ -123,12 +123,21 @@ class DoseSliderDragTest {
     /** The digits of a field, so an Arabic-Indic value compares as a number. */
     private fun digitsOf(s: String): String = s.filter { it.isDigit() }
 
+    /**
+     * Press and drag, four times, each step starting where the last one ended. The first version
+     * pressed at the centre every time, so the thumb jumped back to the centre before each drag and
+     * the header only ever took two values; the assertions caught it (run 48884646704, two red).
+     */
     private fun dragSteps(tag: String, steps: Int, dxPerStep: Float): List<Pair<String, String>> {
         val seen = mutableListOf<Pair<String, String>>()
+        var travelled = 0f
         repeat(steps) {
+            val from = travelled
+            travelled += dxPerStep
+            val to = travelled
             rule.onNodeWithTag(tag).performTouchInput {
-                down(center)
-                moveTo(center + Offset(dxPerStep, 0f))
+                down(center + Offset(from, 0f))
+                moveTo(center + Offset(to, 0f))
                 up()
             }
             rule.waitForIdle()
@@ -147,7 +156,7 @@ class DoseSliderDragTest {
         assertEquals("the seeded frame must start at 24 months", "24", monthsBefore)
 
         // Leftwards on the track is towards older in an RTL screen: four presses, four steps.
-        val seen = dragSteps("age-slider", steps = 4, dxPerStep = -40f)
+        val seen = dragSteps("age-slider", steps = 4, dxPerStep = -30f)
 
         val headers = seen.map { it.first }
         assertTrue("the header must change at every drag step, saw $headers", headers.distinct().size >= 3)
@@ -179,7 +188,7 @@ class DoseSliderDragTest {
         val doseBefore = textOf("dose-amount")
         assertEquals("20", weightBefore)
 
-        val seen = dragSteps("weight-slider", steps = 4, dxPerStep = 40f)
+        val seen = dragSteps("weight-slider", steps = 4, dxPerStep = 30f)
 
         val headers = seen.map { it.first }
         assertTrue("the weight header must change at every drag step, saw $headers", headers.distinct().size >= 3)
