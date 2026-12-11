@@ -164,10 +164,13 @@ private val StandardDark = DdTokens(
 private val GlassDark = DdTokens(
     visual = AppVisualTheme.GLASS_DARK,
     canvas = Brush.verticalGradient(listOf(Color(0xFF0D0D10), Color(0xFF050507))),
+    // Glass only reads as glass when there is light behind it: the card is white at 3-9%, so over a
+    // near-black canvas it came out flat grey. The glows carry the light the frost needs; the card
+    // border (white 15%) is what still draws the edge, so the glow can rise without blurring it.
     glows = listOf(
-        DdGlow(Color(0xFFC81E42).copy(alpha = 0.22f), 0.12f, 0.08f, 0.55f),
-        DdGlow(Color(0xFF10B981).copy(alpha = 0.16f), 0.88f, 0.22f, 0.50f),
-        DdGlow(Color.White.copy(alpha = 0.06f), 0.20f, 0.78f, 0.58f),
+        DdGlow(Color(0xFFC81E42).copy(alpha = 0.42f), 0.12f, 0.08f, 0.60f),
+        DdGlow(Color(0xFF10B981).copy(alpha = 0.32f), 0.88f, 0.22f, 0.56f),
+        DdGlow(Color.White.copy(alpha = 0.16f), 0.20f, 0.78f, 0.62f),
     ),
     header = Brush.verticalGradient(listOf(Color(0xFF18181C).copy(alpha = 0.58f), Color(0xFF18181C).copy(alpha = 0.58f))),
     headerHairline = Color.White.copy(alpha = 0.10f),
