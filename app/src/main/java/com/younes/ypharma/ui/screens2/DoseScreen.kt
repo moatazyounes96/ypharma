@@ -232,7 +232,12 @@ fun DoseScreen(
         val q = query.trim()
         if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(300)
-        results = when (val r = CloudCatalogRepository.search(q, limit = 8)) {
+        // The same search the catalogue screens use. CloudCatalogRepository.search selects
+        // s_en, s_ar, subtitle and price from packages, and the catalogue view no longer has those
+        // columns: the request came back 400, the repository turned it into Resource.Error, and the
+        // screen drew "no results" for every query, Augmentin included (reported 11 Dec 2026 from
+        // the shipped 1.0.256). YpCatalog.search is the path the search screen and home already use.
+        results = when (val r = loadCatalogResults(q, null)) {
             is Resource.Success -> r.data
             else -> emptyList()
         }
