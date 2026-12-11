@@ -1,0 +1,50 @@
+row_no,before,after,rule_applied
+16,ciprofloxacin HCl + Dexamethasone,Ciprofloxacin hydrochloride + Dexamethasone,HCl/HBr spelled out; first letter capitalised
+93,cephradine L-arginine,Cephradine L-arginine,first letter capitalised
+98,cephradine L-arginine,Cephradine L-arginine,first letter capitalised
+225,Benzoate sodium + Ipecacuanha tincture + ephedrine HCl + diphenhydramine HCl + Tolu,Sodium benzoate + Ipecacuanha tincture + Ephedrine hydrochloride + Diphenhydramine hydrochloride + Tolu,HCl/HBr spelled out
+256,Paracetamol + Chlorpheniramine maleate + pseudoephedrine HCl,Paracetamol + Chlorpheniramine maleate + Pseudoephedrine hydrochloride,HCl/HBr spelled out
+299,ciprofloxacin HCl monohydrate,Ciprofloxacin hydrochloride monohydrate,HCl/HBr spelled out; first letter capitalised
+362,bromhexine HCl,Bromhexine hydrochloride,HCl/HBr spelled out; first letter capitalised
+391,amphotericin B,Amphotericin B,first letter capitalised
+405,hyoscine-N-butyl bromide,Hyoscine-N-butyl bromide,first letter capitalised
+530,Hydrochlorothiazide + amiloride HCl dihydrate,Hydrochlorothiazide + Amiloride hydrochloride dihydrate,HCl/HBr spelled out
+538,cinchocaine HCl + Hydrocortisone,Cinchocaine hydrochloride + Hydrocortisone,HCl/HBr spelled out; first letter capitalised
+542,Neomycin sulphate + polymyxin B sulphate + Gramicidin,Neomycin sulphate + Polymyxin B sulphate + Gramicidin,whitespace
+592,Chlorpheniramine maleate + phenylephrine HCl + Dextromethorphan,Chlorpheniramine maleate + Phenylephrine hydrochloride + Dextromethorphan,HCl/HBr spelled out
+621,Paracetamol + Chlorpheniramine maleate + pseudoephedrine HCl,Paracetamol + Chlorpheniramine maleate + Pseudoephedrine hydrochloride,HCl/HBr spelled out
+664,diphenhydramine HCl + Ammonium chloride,Diphenhydramine hydrochloride + Ammonium chloride,HCl/HBr spelled out; first letter capitalised
+666,Paracetamol + metoclopramide HCl monohydrate,Paracetamol + Metoclopramide hydrochloride monohydrate,HCl/HBr spelled out
+680,hyoscine-N-butyl bromide,Hyoscine-N-butyl bromide,first letter capitalised
+698,Paracetamol microfined + Chlorpheniramine maleate + pseudoephedrine HCl,Paracetamol + Chlorpheniramine maleate + Pseudoephedrine hydrochloride,HCl/HBr spelled out; grade suffix removed
+713,pseudoephedrine HCl + Chlorpheniramine maleate + Caffeine + Paracetamol,Pseudoephedrine hydrochloride + Chlorpheniramine maleate + Caffeine + Paracetamol,HCl/HBr spelled out; first letter capitalised
+730,vitamin C,Vitamin C,first letter capitalised
+732,Streptomycin sulphate + Diiodohydroxy quinoline + Sulphaguanidine + Nicotinamide + Kaolin + Pectin,Streptomycin sulphate + Diiodohydroxyquinoline + Sulphaguanidine + Nicotinamide + Kaolin + Pectin,missing space fixed
+733,oxytetracycline HCl,Oxytetracycline hydrochloride,HCl/HBr spelled out; first letter capitalised
+735,vitamin C,Vitamin C,first letter capitalised
+742,Hydroxyzine HCL,Hydroxyzine hydrochloride,HCl/HBr spelled out
+760,Paracetamol microfined,Paracetamol,grade suffix removed
+790,gluconate Calcium,Gluconate Calcium,first letter capitalised
+797,cyproheptadine sesquihydrate HCl,Cyproheptadine sesquihydrate hydrochloride,HCl/HBr spelled out; first letter capitalised
+813,tetracycline HCl,Tetracycline hydrochloride,HCl/HBr spelled out; first letter capitalised
+833,Thiamine HCl + Pyridoxine HCl + Nicotinamide + Riboflavin sodium phosphate + pantothenate Calcium,Thiamine hydrochloride + Pyridoxine hydrochloride + Nicotinamide + Riboflavin sodium phosphate + Pantothenate Calcium,HCl/HBr spelled out
+999,Streptomycin sulfate + Phthalylsulphathiazole + Diiodohydroxy quinoline + Homatropine methyl bromide,Streptomycin sulfate + Phthalylsulphathiazole + Diiodohydroxyquinoline + Homatropine methyl bromide,missing space fixed
+1019,isoflurane NLT,Isoflurane,grade suffix removed; first letter capitalised
+1035,cephradine L-arginine + Salt amount,Cephradine L-arginine + Salt amount,first letter capitalised
+1036,cephradine L-arginine + Salt amount,Cephradine L-arginine + Salt amount,first letter capitalised
+1175,meclizine HCl,Meclizine hydrochloride,HCl/HBr spelled out; first letter capitalised
+1199,Ferrous fumarate + vitamin C + Folic acid + Copper sulfate anhydrous + Manganese sulphate monohydrate,Ferrous fumarate + Vitamin C + Folic acid + Copper sulfate anhydrous + Manganese sulphate monohydrate,whitespace
+1209,Carbocisteine + Guaifenesin + oxomemazine HCl,Carbocisteine + Guaifenesin + Oxomemazine hydrochloride,HCl/HBr spelled out
+1212,venlafaxine HCl,Venlafaxine hydrochloride,HCl/HBr spelled out; first letter capitalised
+1345,Iron dextran + iron III,Iron dextran + Iron III,whitespace
+1361,Framycetin + Gramicidin + Dexamethasone + cinchocaine HCl,Framycetin + Gramicidin + Dexamethasone + Cinchocaine hydrochloride,HCl/HBr spelled out
+1371,ambroxol HCl + Theophylline anhydrous + Guaifenesin,Ambroxol hydrochloride + Theophylline anhydrous + Guaifenesin,HCl/HBr spelled out; first letter capitalised
+1389,B-escin + Hydrocortisone + cinchocaine HCl + Framycetin sulphate,B-escin + Hydrocortisone + Cinchocaine hydrochloride + Framycetin sulphate,HCl/HBr spelled out
+1391,hyoscine-N-butyl bromide,Hyoscine-N-butyl bromide,first letter capitalised
+1402,cephradine L-arginine,Cephradine L-arginine,first letter capitalised
+1435,Ammonium chloride + diphenhydramine HCl,Ammonium chloride + Diphenhydramine hydrochloride,HCl/HBr spelled out
+1441,Amoxicillin compacted trihydrate + Amoxicillin + likely OCR-cropped,Amoxicillin compacted trihydrate + Amoxicillin + Likely OCR-cropped,whitespace
+1480,metoclopramide HCl + Paracetamol,Metoclopramide hydrochloride + Paracetamol,HCl/HBr spelled out; first letter capitalised
+1486,hyoscine-N-butylbromide + Paracetamol,Hyoscine-N-butylbromide + Paracetamol,first letter capitalised
+1490,chlorpromazine HCl,Chlorpromazine hydrochloride,HCl/HBr spelled out; first letter capitalised
+1548,Dexamethasone + Neomycin sulfate + polymyxin B sulfate,Dexamethasone + Neomycin sulfate + Polymyxin B sulfate,whitespace
