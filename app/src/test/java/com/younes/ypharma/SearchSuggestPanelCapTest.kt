@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -71,6 +72,13 @@ class SearchSuggestPanelCapTest {
         rule.onNode(hasSetTextAction()).performClick()
         rule.onNode(hasSetTextAction()).performTextInput("gen")
         rule.waitForIdle()
+        // The search itself runs 280 ms after the keystroke (the typing debounce), and waitForIdle does
+        // not advance that timer. Wait for the row it produces, or every assertion below is looking at
+        // a screen that has not searched yet: that is what made the chip-and-result case fail at
+        // h500dp on run 48773765033, not the cap.
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Ecalta", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun thePanelNeverGrowsPastItsCap() {
