@@ -143,8 +143,9 @@ jobs:
       - name: Render the test class
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -60
+          ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40
           grep -E "^e: |error: " frames.log | head -20 || true
+          grep -E "FAILED|AssertionError|No node|ComposeTimeout|expected:|Caused by" frames.log | head -25 || true
           echo '--- PNGs under app:'
           find app -name '*.png' | sort | head -60
 
