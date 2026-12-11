@@ -131,7 +131,7 @@ class DoseAugmentinLoopShotTest {
         rule.setContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DoseScreen(arabic = true, productName = "Augmentin")
+                    DoseScreen(arabic = true, productId = 3431L, productName = "Augmentin")
                 }
             }
         }
