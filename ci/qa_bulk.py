@@ -64,14 +64,25 @@ def on_search(ns):
 
 
 def back_to_search():
-    """Come back to the search screen from wherever the last leg stopped. Returns True when the
-    dump shows the search screen again, so a leg never starts from an unknown place."""
-    for _ in range(5):
-        if on_search(qa.dump()):
+    """Stand on the search screen before the next drug, from wherever the last one stopped.
+
+    Run 48715020400 lost all 105 drugs here: this used to press the BACK key up to five times, and
+    from the app's home screen that exits the app, so the loop then read the launcher and every drug
+    was recorded as "could not get back to the search screen" without a single search being typed.
+    Now it reads the dump first (dump() also brings the app back when another window is in front),
+    and when the app's own Back control is on screen it taps that. The BACK key is never pressed.
+    """
+    for _ in range(4):
+        ns = qa.dump()
+        if on_search(ns):
             return True
-        qa.key(4)
-        time.sleep(1.2)
-    return False
+        back = [x for x in ns if (x['text'] or '').strip().lower() in ('back', 'رجوع')
+                or (x['desc'] or '').strip().lower() in ('back', 'رجوع')]
+        if not back:
+            break
+        qa.tapxy(back[0]['cx'], back[0]['cy'], wait=2)
+    # Not on the search screen and no Back control to tap: the home screen's own field is the way in.
+    return bool(qa.open_search_field())
 
 
 def shown(hay, needle):
@@ -104,8 +115,8 @@ def one(d, i, rows):
     if not ok or not re.search(qa.DETAIL_OPEN, t, re.I):
         # One retry, from the search screen, before calling it a defect: the row tap can land in
         # the suggestion panel that opens under the field.
-        qa.key(4)
-        time.sleep(1.5)
+        back_to_search()
+        time.sleep(1.0)
         qa._b140_open_row(q, tag + '_retry', qa.DETAIL_OPEN, res)
         time.sleep(2.5)
         ns = qa.step(tag + '_detail_retry')
