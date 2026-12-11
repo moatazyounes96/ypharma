@@ -350,7 +350,7 @@ class SweepMatrixShotTest {
                         MedicationPlan(
                             customName = "Augmentin 457 mg/5 ml",
                             strengthText = "457 mg / 5 ml",
-                            form = DosageForm.SUSPENSION,
+                            form = DosageForm.SYRUP,
                             doseAmount = 5.0,
                             doseUnit = "ml",
                             startDate = now - day,
