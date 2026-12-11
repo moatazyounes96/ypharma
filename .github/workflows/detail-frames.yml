@@ -136,7 +136,16 @@ jobs:
             attempt=$((attempt+1))
             sleep $((attempt * 10))
           done
+          # A Kotlin compile error is not a network fault. Until 11 Dec 2026 this step blamed the
+          # runner's network for every failure and printed only stack frames, so a broken test
+          # source read as infrastructure. Name the compile error and its lines instead.
+          if grep -qE "^e: " warm.log; then
+            echo "::error::The test sources do not compile - not a network fault. Failing lines below."
+            grep -E "^e: " warm.log | head -25
+            exit 1
+          fi
           echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
+          grep -E "Could not resolve|429|Unresolved reference|MavenArtifactFetcher" warm.log | head -10 || true
           tail -40 warm.log
           exit 1
 
