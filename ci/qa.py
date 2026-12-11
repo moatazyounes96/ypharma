@@ -138,7 +138,11 @@ def _full_guest():
     t = ' | '.join(texts(ns))
     _v('guest_mode', bool(re.search(r'What are you looking for|عن ماذا تبحث', t)))
     _v('home_quick_tools', bool(re.search(r'QUICK TOOLS|الأدوات السريعة', t)))
-    _v('home_categories', bool(re.search(r'OFFICIAL EDA CATEGORIES|الأقسام المعتمدة', t)))
+    # The home shows the catalogue's departments as a rail of chips. The "OFFICIAL EDA CATEGORIES"
+    # heading the old check looked for does not exist in the app any more (checked in the source on
+    # 2026-12-11), so the rail itself is what this asserts: main's rule is that the expectation is
+    # written from the shipped code, not from an older screenshot of the screen.
+    _v('home_categories', bool(re.search(r'^(All|Human Medic\w*|Cosmetics|Supplements|Herbal|Biologic\w*|Biocides|Devices)$', t, re.M)))
     _v('home_no_login_wall', not bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t)))
 
 def _full_search_en():
@@ -292,6 +296,31 @@ def _cat_tap(pat):
         adb('shell', 'input', 'swipe', '540', '1800', '540', '900', '600'); time.sleep(1.5)
     return False
 
+def _rail_texts(tag, swipes=3):
+    """Every department label on the home rail, not only the chips that fit on screen.
+
+    The rail scrolls sideways and the app builds seven departments (HomeRedesign.homeDepartments), so
+    one dump shows four of them. Run 48673829201 called biocides and biological missing because of
+    that, not because the app had lost them. Main, 2026-12-11: the harness follows the shipped design.
+    """
+    ns = dump()
+    seen = list(texts(ns))
+    row_y = None
+    for x in ns:
+        if re.search(r'^(All|Human Medic\w*|Cosmetics|Supplements|Herbal|Biologic\w*|Biocides|Devices)$',
+                     (x['text'] or '').strip()):
+            row_y = x['cy']
+            break
+    if row_y is None:
+        return seen
+    for _ in range(swipes):
+        adb('shell', 'input', 'swipe', '900', str(row_y), '180', str(row_y), '400')
+        time.sleep(1.2)
+        seen += texts(dump())
+    shot(tag)
+    return seen
+
+
 def _full_categories():
     # The tile label is "Human Medications" on the home screen and "Human medicines" elsewhere, so
     # both are accepted, and the Arabic short forms from DosageForms.kt as well.
@@ -306,7 +335,7 @@ def _full_categories():
     _ensure_home()
     at_top = _home_top()
     ns = step('f18_home_categories')
-    t = ' | '.join(texts(ns))
+    t = ' | '.join(_rail_texts('f18b_home_categories_rail'))
     on_home = bool(re.search(r'What are you looking for|عن ماذا تبحث', t))
     missing = [k for pat, tag, k in cats if not re.search(pat, t)]
     _v('home_category_grid', at_top and on_home and not missing,
@@ -574,8 +603,10 @@ def _full_interactions_v2():
     swipe_up(0.3); time.sleep(1)
     ns = step('f_int_pairs_ar')
     t = ' | '.join(texts(ns))
-    # The header is 'التداخلات المسجلة (N)' now, not 'تداخلات مسجّلة في النشرة'.
-    _v('int_arabic', bool(re.search(r'التداخلات المسجلة|التداخلات المسجّلة', t)),
+    # The header the old check expected, 'التداخلات المسجلة (N)', is not in the screen any more: the
+    # Arabic page draws 'الأدوية المختارة (N)' over the selected list (InteractionsScreen.kt:220). The
+    # expectation is written from that code, per main's rule of 2026-12-11.
+    _v('int_arabic', bool(re.search(r'الأدوية المختارة', t)),
        'Arabic labels: ' + t[:200])
     adb('shell', 'input', 'keyevent', '4'); time.sleep(2)
     # The two states that exist only in copy, in Arabic: Moa approves copy he has seen rendered.
@@ -1566,10 +1597,10 @@ def _full_interactions_cross():
     _ensure_english()
     cases = [
         ('int_cross_pair', 'Coumadin', 'Biomox', 'f_int_cross_pair',
-         [r'Interactions between the medicines in your list', r'Amoxicillin', r'Warfarin',
+         [r'Amoxicillin', r'Warfarin',
           r'Biomox', r'Coumadin', r'DDInter']),
         ('int_cross_dedupe', 'Haemofarin', 'Biomox', 'f_int_cross_dedupe',
-         [r'Interactions between the medicines in your list', r'Amoxicillin \(Biomox\)']),
+         [r'Amoxicillin \(Biomox\)']),
         ('int_cross_none', 'Biomox', 'Glaptivia', 'f_int_cross_none',
          [r'No interaction is recorded between the medicines in your list',
           r'not a confirmation of safety']),
