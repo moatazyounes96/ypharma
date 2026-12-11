@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.younes.ypharma.data.ClinicalReference.DoseRule
+import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.screens2.DoseFrameOverride
 import com.younes.ypharma.ui.screens2.DoseLookup
