@@ -137,7 +137,8 @@ jobs:
             sleep $((attempt * 10))
           done
           echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
-          tail -40 warm.log
+          grep -E "^e: |error: " warm.log | head -20 || true
+tail -200 warm.log
           exit 1
 
       - name: Render the test class
