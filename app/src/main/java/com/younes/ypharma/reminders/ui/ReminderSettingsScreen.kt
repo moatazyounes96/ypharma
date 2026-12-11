@@ -109,39 +109,19 @@ fun ReminderSettingsScreen(
 
     // Backup
 
+    // The shared token table, so this screen draws the same card and ink as the seven
+    // redesigned screens rather than its own copy of the palette.
+    val tokens = com.younes.ypharma.ui.screens2.ddTokens()
+
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(R.string.title_reminder_settings),
-                        style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = YpColor.Navy
-                    )
-                }
-            }
-        }
+            com.younes.ypharma.ui.screens2.DdCurvedHeader(
+                tokens = tokens,
+                ar = arabic,
+                title = stringResource(R.string.title_reminder_settings),
+                onBack = onBack,
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -164,7 +144,7 @@ fun ReminderSettingsScreen(
                         text = stringResource(R.string.setting_snooze_duration),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = tokens.textPrimary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -177,7 +157,7 @@ fun ReminderSettingsScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (active) YpColor.Mint else YpColor.Surface)
+                                    .background(if (active) tokens.brand else tokens.recessed)
                                     .clickable {
                                         defaultSnoozeMinutes = mins
                                         reminderPrefs.edit().putInt("default_snooze_min", mins).apply()
@@ -187,7 +167,7 @@ fun ReminderSettingsScreen(
                             ) {
                                 Text(
                                     text = if (arabic) "$mins د" else "$mins m",
-                                    color = if (active) Color.White else YpColor.Navy,
+                                    color = if (active) Color.White else tokens.textPrimary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp
                                 )
@@ -209,14 +189,14 @@ fun ReminderSettingsScreen(
                         text = stringResource(R.string.setting_meal_times),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = tokens.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (arabic) "تُستخدم لتحديد المواعيد بدقة عند اختيار تعليمات (بعد الفطور أو العشاء)."
                         else "Used to map relative meal times into concrete clock reminder times.",
                         fontSize = 11.sp,
-                        color = YpColor.TextMuted
+                        color = tokens.textSecondary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -233,14 +213,14 @@ fun ReminderSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(mealName, fontSize = 13.sp, color = YpColor.Navy)
+                            Text(mealName, fontSize = 13.sp, color = tokens.textPrimary)
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(YpColor.MintTint)
+                                    .background(tokens.emeraldSurface)
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
-                                Text(time, color = YpColor.MintDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(time, color = tokens.brand, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -264,10 +244,10 @@ fun ReminderSettingsScreen(
                             text = if (arabic) "الملفات الشخصية (أفراد الأسرة)" else "Family Profiles",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = YpColor.Navy
+                            color = tokens.textPrimary
                         )
                         TextButton(onClick = { showAddProfileDialog = true }) {
-                            Text(stringResource(R.string.action_add_profile), fontSize = 12.sp, color = YpColor.MintDark)
+                            Text(stringResource(R.string.action_add_profile), fontSize = 12.sp, color = tokens.brand)
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -279,10 +259,10 @@ fun ReminderSettingsScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (p.isDefault) YpColor.MintTint else YpColor.Surface)
+                                    .background(if (p.isDefault) tokens.emeraldSurface else tokens.recessed)
                                     .border(
                                         if (p.isDefault) 1.5.dp else 0.dp,
-                                        if (p.isDefault) YpColor.Mint else Color.Transparent,
+                                        if (p.isDefault) tokens.brand else Color.Transparent,
                                         RoundedCornerShape(10.dp)
                                     )
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -291,7 +271,7 @@ fun ReminderSettingsScreen(
                                     text = p.name,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (p.isDefault) YpColor.MintDark else YpColor.Navy
+                                    color = if (p.isDefault) tokens.brand else tokens.textPrimary
                                 )
                             }
                         }
@@ -320,16 +300,16 @@ fun ReminderSettingsScreen(
                             text = stringResource(R.string.setting_battery_exempt),
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = YpColor.Navy
+                            color = tokens.textPrimary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.setting_battery_desc),
                             fontSize = 11.sp,
-                            color = YpColor.TextMuted
+                            color = tokens.textSecondary
                         )
                     }
-                    com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, YpColor.MintDark)
+                    com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowLeft else com.younes.ypharma.ui.components.YpIcons.ArrowRight, 18.dp, tokens.brand)
                 }
             }
 
@@ -345,13 +325,13 @@ fun ReminderSettingsScreen(
                         text = stringResource(R.string.setting_backup_restore),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = tokens.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.setting_backup_desc),
                         fontSize = 11.sp,
-                        color = YpColor.TextMuted
+                        color = tokens.textSecondary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -382,7 +362,7 @@ fun ReminderSettingsScreen(
                             text = backupStatusMessage!!,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = YpColor.MintDark
+                            color = tokens.brand
                         )
                     }
 
@@ -403,8 +383,8 @@ fun ReminderSettingsScreen(
                                     OutlinedTextField(value = exportPass2, onValueChange = { exportPass2 = it },
                                         label = { Text(if (arabic) "\u062a\u0623\u0643\u064a\u062f \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631" else "Confirm passphrase") },
                                         singleLine = true, visualTransformation = PasswordVisualTransformation())
-                                    if (tooShort) Text(if (arabic) "\u0668 \u0623\u062d\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644." else "At least 8 characters.", fontSize = 11.sp, color = YpColor.MintDark)
-                                    if (mismatch) Text(if (arabic) "\u0627\u0644\u0643\u0644\u0645\u062a\u0627\u0646 \u063a\u064a\u0631 \u0645\u062a\u0637\u0627\u0628\u0642\u062a\u064a\u0646." else "The two do not match.", fontSize = 11.sp, color = YpColor.MintDark)
+                                    if (tooShort) Text(if (arabic) "\u0668 \u0623\u062d\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644." else "At least 8 characters.", fontSize = 11.sp, color = tokens.brand)
+                                    if (mismatch) Text(if (arabic) "\u0627\u0644\u0643\u0644\u0645\u062a\u0627\u0646 \u063a\u064a\u0631 \u0645\u062a\u0637\u0627\u0628\u0642\u062a\u064a\u0646." else "The two do not match.", fontSize = 11.sp, color = tokens.brand)
                                 }
                             },
                             confirmButton = {
@@ -471,7 +451,7 @@ fun ReminderSettingsScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                    colors = ButtonDefaults.buttonColors(containerColor = tokens.brand)
                 ) {
                     Text(if (arabic) "إضافة" else "Add")
                 }
