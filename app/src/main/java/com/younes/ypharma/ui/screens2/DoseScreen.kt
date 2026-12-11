@@ -570,7 +570,9 @@ fun DoseScreen(
                             ) {
                             androidx.compose.material3.Slider(
                                 modifier = Modifier.testTag("weight-slider"),
-                                value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
+                                // PROPOSAL ONLY, not shipped: with no weight entered the thumb rests at the track's
+                                // minimum instead of at 10 kg, so the position never reads as a value.
+                                value = (weight ?: 5.0).toFloat().coerceIn(5f, 45f),
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
                                     else String.format(Locale.US, "%.1f", v)
