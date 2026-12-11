@@ -357,6 +357,43 @@ object YpIcons {
 
     /** Active Ingredient / Chemical Laboratory Flask (المادة الفعالة ودورق كيميائي) */
     val Molecule = yp("M10.6,8.1 L15.19,10.75 L15.19,16.05 L10.6,18.7 L6.01,16.05 L6.01,10.75 Z M10.6,8.1 L10.6,6 M12.2,4.4 A1.6,1.6 0 1 0 9,4.4 A1.6,1.6 0 1 0 12.2,4.4 Z M15.19,16.05 L18.4,17.9 M21.5,18.5 A1.6,1.6 0 1 0 18.3,18.5 A1.6,1.6 0 1 0 21.5,18.5 Z")
+
+
+    // ---------------------------------------------------------------------------------------------
+    // Glyphs for the 11 Dec tools hub and edit-account screens. Same weight and grid as the rest of
+    // the set: 24 grid, 1.8 stroke, round caps. None of them is a cross, by rule.
+    // ---------------------------------------------------------------------------------------------
+
+    /** Shield with an exclamation: drug interactions. */
+    val ShieldAlert = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M12,8.2 V12.4 M12,15.5 h0.01")
+
+    /** Shield with a tick: the verified badge on the identity card. */
+    val ShieldCheck = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M8.5,11.6 L11.1,14.2 L15.6,9.4")
+
+    /** Plain shield: the account-security watermark. */
+    val Shield = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z")
+
+    /** Sealed tick: the verified watermark on the identity card. */
+    val Verified = yp("M12,12 m-8.6,0 a8.6,8.6 0 1 0 17.2,0 a8.6,8.6 0 1 0 -17.2,0 M8.4,12.2 L10.9,14.7 L15.7,9.3")
+
+    /** Clock face: reminders. */
+    val Schedule = yp("M12,12 m-8.4,0 a8.4,8.4 0 1 0 16.8,0 a8.4,8.4 0 1 0 -16.8,0 M12,7.4 V12 L15.3,14.1")
+
+    /** Bell with sound waves: notifications. */
+    val NotificationsActive = yp("M6,16.4 V11 a6,6 0 0 1 12,0 v5.4 L20,18.2 H4 Z M10,21 h4 M3.6,6.4 a9,9 0 0 0 -0.9,3.6 M20.4,6.4 a9,9 0 0 1 0.9,3.6")
+
+    /** Arrow out of a tray: upload a photo from files. */
+    val Upload = yp("M12,16.4 V4.6 M7.6,9 L12,4.6 L16.4,9 M4.4,19.6 H19.6")
+
+    /** Back arrow that mirrors itself in an RTL layout, so Arabic and English both point backwards. */
+    val ArrowBack: ImageVector = ImageVector.Builder(
+        name = "yp-arrow-back", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f, autoMirror = true
+    ).addPath(
+        pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString("M19,12 H5 M11,6 L5,12 L11,18").toNodes(),
+        fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
+    ).build()
 }
 
 @Composable
