@@ -46,7 +46,7 @@
     <string name="label_medicine_name">اسم الدواء</string>
     <string name="hint_search_medicine">ابحث في الكتالوج أو اكتب اسماً يدوياً...</string>
     <string name="label_strength">التركيز (اختياري)</string>
-    <string name="hint_strength">مثال: 500 mg، 10 mg/ml</string>
+    <string name="hint_strength">مثال: &#x2066;500 mg، 10 mg/ml&#x2069;</string>
     <string name="label_dosage_form">الشكل الصيدلي</string>
     <string name="label_dose_amount">مقدار الجرعة</string>
     <string name="label_dose_unit">الوحدة</string>
