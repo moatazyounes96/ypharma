@@ -259,6 +259,26 @@ jobs:
           set -o pipefail
           ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
 
+      # A green test step can mean the task was UP-TO-DATE or restored from the Gradle cache, in
+      # which case not one test executed and the tick proves nothing (11 Dec 2026: the record step
+      # that this file replaces had exactly that bug). Read the results the run actually produced.
+      - name: Refuse a test run that executed nothing
+        if: always()
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(app/build/test-results/testDebugUnitTest/*.xml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::no test result XML was produced - the unit-test task did not run"
+            exit 1
+          fi
+          n=$(grep -ho '<testcase ' "${files[@]}" | wc -l)
+          echo "testcases executed: $n in ${#files[@]} classes"
+          if [ "$n" -lt 100 ]; then
+            echo "::error::only $n testcases ran - the task was probably up to date or cached, so this run proves nothing"
+            exit 1
+          fi
+
       # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
       # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
       # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle
