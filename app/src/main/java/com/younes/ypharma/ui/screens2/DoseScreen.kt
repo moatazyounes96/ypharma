@@ -1205,8 +1205,12 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 val perTablet = rule.unitStrengthMg?.takeIf { it > 0 }
                 val tablets = if (isSolid && perTablet != null && volume == null)
                     (perDose.first / perTablet) to (perDose.second / perTablet) else null
+                fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
                 val administered = when {
-                    volume != null -> rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic)
+                    volume != null -> ArNum.digits(
+                        if (Math.abs(volume.second - volume.first) < 0.05) tenth(volume.first) + " " + ArNum.unit("mL", arabic)
+                        else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
+                        arabic)
                     tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
                     else -> null
                 }
@@ -1253,6 +1257,18 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                         every ?: (if (arabic) "المجموع اليومي مقسوم على " + ArNum.digits("$perDay", arabic) + " جرعات؛ التكرار غير مذكور في القاعدة"
                                   else "the daily total divided into $perDay doses; the rule states no interval"),
                         style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        maxLines = 2,
+                    )
+                    // Rounding is said out loud, and a missing strength is explained rather than
+                    // turned into a made-up volume or a made-up tablet count.
+                    val strengthNote = when {
+                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب ٠٫١ مل" else "the volume is rounded to 0.1 ml"
+                        tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
+                        else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
+                    }
+                    Text(
+                        strengthNote,
+                        style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary),
                         maxLines = 2,
                     )
                     // The line a pharmacist can check: the inputs, the divisor and the result, on one
