@@ -570,7 +570,10 @@ class SweepMatrixShotTest {
             rule.setContent {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                        content()
+                        // The app root wraps every screen in YpharmaTheme; without it a screen that reads
+                        // LocalAppTheme gets the static light default and its dark cell is the light cell
+                        // again (18 of 144 cells on the first render, run 48774973209).
+                        com.younes.ypharma.ui.theme.YpharmaTheme { content() }
                     }
                 }
             }
