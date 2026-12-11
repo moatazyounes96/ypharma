@@ -1301,7 +1301,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                             )
                         }
                     }
-                    val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+                    // In Arabic the pill is dropped: the card already says كل ١٢ ساعة and the clinical
+                    // rows carry no Arabic frequency text, so the pill would be an English sentence
+                    // inside an Arabic card. English keeps it.
+                    val freq = if (arabic) "" else (rule.freqEn ?: rule.freqAr ?: "")
                     if (freq.isNotBlank()) {
                         DdPill(
                             text = freq + dosesWord(dosesPerDay, arabic),
