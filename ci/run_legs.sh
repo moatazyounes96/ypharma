@@ -40,6 +40,7 @@ run_leg arabic  timeout 900  python3 ci/qa_arabic_digits.py
 run_leg int_two timeout 600  python3 ci/qa_int_two.py
 # Same flow on a pair the dataset is known to hold: the cross result must render it.
 run_leg int_pair timeout 600 env INT_PAIR='Warfarin|Amiodarone' python3 ci/qa_int_two.py
+run_leg int_pair2 timeout 600 env INT_PAIR='Ketolac|Coumadin' python3 ci/qa_int_two.py
 
 echo "leg status=$status" | tee -a out/legs.txt
 exit 0
