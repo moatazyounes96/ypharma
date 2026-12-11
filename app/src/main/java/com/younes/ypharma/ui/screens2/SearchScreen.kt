@@ -86,7 +86,14 @@ fun SearchScreen(
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(initialCategory) }
 
-    var searchState by remember { mutableStateOf<Resource<List<SearchIdxRow>>>(Resource.Success(emptyList())) }
+    // The shot tests feed a result row through SearchPreviewOverride; the list below reads this
+    // state, so without this the frame showed "No results found" under a suggestion panel that was
+    // supposedly sitting on a result card. Preview data seeds the state; a real run has it null.
+    var searchState by remember {
+        mutableStateOf<Resource<List<SearchIdxRow>>>(
+            SearchPreviewOverride?.let { Resource.Success(it) } ?: Resource.Success(emptyList())
+        )
+    }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
 

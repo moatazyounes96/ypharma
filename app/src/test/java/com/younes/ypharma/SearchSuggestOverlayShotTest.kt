@@ -38,7 +38,9 @@ private val suggestRows = listOf(
     NameIndex.Hit(NameIndex.Entry("GeneLeukim", null, "drugs", 11L, "primary"), 1),
     NameIndex.Hit(NameIndex.Entry("Genesa", null, "drugs", 12L, "primary"), 1),
     NameIndex.Hit(NameIndex.Entry("Genexol", null, "drugs", 13L, "primary"), 1),
-    NameIndex.Hit(NameIndex.Entry("Genital Care", null, "cosmetics", 14L, "primary"), 1)
+    NameIndex.Hit(NameIndex.Entry("Genital Care", null, "cosmetics", 14L, "primary"), 1),
+    NameIndex.Hit(NameIndex.Entry("Gentamicin", null, "drugs", 15L, "primary"), 1),
+    NameIndex.Hit(NameIndex.Entry("Genta Eye Drops", null, "drugs", 16L, "primary"), 1)
 )
 
 @RunWith(AndroidJUnit4::class)
