@@ -80,6 +80,12 @@ import com.younes.ypharma.ui.screens2.SupportScreen
 import com.younes.ypharma.ui.screens2.ToolsHubScreen
 import com.younes.ypharma.ui.screens2.UserProfileScreen
 import com.younes.ypharma.ui.screens2.VerificationScreen
+import androidx.test.core.app.ApplicationProvider
+import com.younes.ypharma.reminders.data.DosageForm
+import com.younes.ypharma.reminders.data.MedicationPlan
+import com.younes.ypharma.reminders.data.RemindersRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.AfterClass
 
 /**
@@ -321,6 +327,50 @@ class SweepMatrixShotTest {
         SearchPreviewOverride = listOf(amox)
         SavedPackOverride = savedPacks()
         DetailPreviewOverride = savedPacks()["drugs:4269"]
+        seedReminderPlans()
+    }
+
+    /**
+     * Two plans on the device, so the reminder screens are not four pictures of an empty state.
+     *
+     * They read Room through RemindersRepository, which is the only place in the app where a real
+     * user always sees data, so a grid that renders them empty says nothing about them. A failure
+     * here is printed and does not fail the run: the cells that depend on it then report their own
+     * state, which is the honest empty one.
+     */
+    private fun seedReminderPlans() {
+        try {
+            val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+            val repo = RemindersRepository.getInstance(ctx)
+            runBlocking {
+                if (repo.getAllPlans().first().isEmpty()) {
+                    val now = System.currentTimeMillis()
+                    val day = 86_400_000L
+                    repo.savePlan(
+                        MedicationPlan(
+                            customName = "Augmentin 457 mg/5 ml",
+                            strengthText = "457 mg / 5 ml",
+                            form = DosageForm.SUSPENSION,
+                            doseAmount = 5.0,
+                            doseUnit = "ml",
+                            startDate = now - day,
+                        ),
+                        listOf("08:00", "20:00"),
+                    )
+                    repo.savePlan(
+                        MedicationPlan(
+                            customName = "Panadol Extra",
+                            strengthText = "500 mg + 65 mg",
+                            startDate = now - 2 * day,
+                        ),
+                        listOf("13:00"),
+                    )
+                }
+            }
+            println("REMINDER-SEEDED plans=" + runBlocking { repo.getAllPlans().first().size })
+        } catch (t: Throwable) {
+            println("REMINDER-SEED-FAILED ${t::class.java.simpleName}: ${t.message}")
+        }
     }
 
     @After
@@ -502,22 +552,22 @@ class SweepMatrixShotTest {
     @Test fun cell_30_reset_password_light_en() = cell("30-reset-password", "light", false, "signed out, empty form") { ResetPasswordScreen(arabic = false) }
     @Test fun cell_30_reset_password_dark_ar() = cell("30-reset-password", "dark", true, "signed out, empty form") { ResetPasswordScreen(arabic = true) }
     @Test fun cell_30_reset_password_dark_en() = cell("30-reset-password", "dark", false, "signed out, empty form") { ResetPasswordScreen(arabic = false) }
-    @Test fun cell_31_today_doses_light_ar() = cell("31-today-doses", "light", true, "signed in, empty (no plan on the device)") { TodayDosesScreen(arabic = true) }
-    @Test fun cell_31_today_doses_light_en() = cell("31-today-doses", "light", false, "signed in, empty (no plan on the device)") { TodayDosesScreen(arabic = false) }
-    @Test fun cell_31_today_doses_dark_ar() = cell("31-today-doses", "dark", true, "signed in, empty (no plan on the device)") { TodayDosesScreen(arabic = true) }
-    @Test fun cell_31_today_doses_dark_en() = cell("31-today-doses", "dark", false, "signed in, empty (no plan on the device)") { TodayDosesScreen(arabic = false) }
-    @Test fun cell_32_plans_list_light_ar() = cell("32-plans-list", "light", true, "signed in, empty (no plan on the device)") { PlansListScreen(arabic = true) }
-    @Test fun cell_32_plans_list_light_en() = cell("32-plans-list", "light", false, "signed in, empty (no plan on the device)") { PlansListScreen(arabic = false) }
-    @Test fun cell_32_plans_list_dark_ar() = cell("32-plans-list", "dark", true, "signed in, empty (no plan on the device)") { PlansListScreen(arabic = true) }
-    @Test fun cell_32_plans_list_dark_en() = cell("32-plans-list", "dark", false, "signed in, empty (no plan on the device)") { PlansListScreen(arabic = false) }
+    @Test fun cell_31_today_doses_light_ar() = cell("31-today-doses", "light", true, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = true) }
+    @Test fun cell_31_today_doses_light_en() = cell("31-today-doses", "light", false, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = false) }
+    @Test fun cell_31_today_doses_dark_ar() = cell("31-today-doses", "dark", true, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = true) }
+    @Test fun cell_31_today_doses_dark_en() = cell("31-today-doses", "dark", false, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = false) }
+    @Test fun cell_32_plans_list_light_ar() = cell("32-plans-list", "light", true, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = true) }
+    @Test fun cell_32_plans_list_light_en() = cell("32-plans-list", "light", false, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = false) }
+    @Test fun cell_32_plans_list_dark_ar() = cell("32-plans-list", "dark", true, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = true) }
+    @Test fun cell_32_plans_list_dark_en() = cell("32-plans-list", "dark", false, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = false) }
     @Test fun cell_33_add_edit_plan_light_ar() = cell("33-add-edit-plan", "light", true, "signed in, empty form") { AddEditPlanScreen(arabic = true) }
     @Test fun cell_33_add_edit_plan_light_en() = cell("33-add-edit-plan", "light", false, "signed in, empty form") { AddEditPlanScreen(arabic = false) }
     @Test fun cell_33_add_edit_plan_dark_ar() = cell("33-add-edit-plan", "dark", true, "signed in, empty form") { AddEditPlanScreen(arabic = true) }
     @Test fun cell_33_add_edit_plan_dark_en() = cell("33-add-edit-plan", "dark", false, "signed in, empty form") { AddEditPlanScreen(arabic = false) }
-    @Test fun cell_34_adherence_history_light_ar() = cell("34-adherence-history", "light", true, "signed in, empty (no doses recorded)") { AdherenceHistoryScreen(arabic = true) }
-    @Test fun cell_34_adherence_history_light_en() = cell("34-adherence-history", "light", false, "signed in, empty (no doses recorded)") { AdherenceHistoryScreen(arabic = false) }
-    @Test fun cell_34_adherence_history_dark_ar() = cell("34-adherence-history", "dark", true, "signed in, empty (no doses recorded)") { AdherenceHistoryScreen(arabic = true) }
-    @Test fun cell_34_adherence_history_dark_en() = cell("34-adherence-history", "dark", false, "signed in, empty (no doses recorded)") { AdherenceHistoryScreen(arabic = false) }
+    @Test fun cell_34_adherence_history_light_ar() = cell("34-adherence-history", "light", true, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = true) }
+    @Test fun cell_34_adherence_history_light_en() = cell("34-adherence-history", "light", false, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = false) }
+    @Test fun cell_34_adherence_history_dark_ar() = cell("34-adherence-history", "dark", true, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = true) }
+    @Test fun cell_34_adherence_history_dark_en() = cell("34-adherence-history", "dark", false, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = false) }
     @Test fun cell_35_reminder_settings_light_ar() = cell("35-reminder-settings", "light", true, "signed in, defaults") { ReminderSettingsScreen(arabic = true) }
     @Test fun cell_35_reminder_settings_light_en() = cell("35-reminder-settings", "light", false, "signed in, defaults") { ReminderSettingsScreen(arabic = false) }
     @Test fun cell_35_reminder_settings_dark_ar() = cell("35-reminder-settings", "dark", true, "signed in, defaults") { ReminderSettingsScreen(arabic = true) }

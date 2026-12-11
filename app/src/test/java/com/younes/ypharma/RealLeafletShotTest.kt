@@ -48,6 +48,26 @@ class RealLeafletShotTest {
 
     private data class Section(val key: String, val arLabel: String, val enLabel: String, val ar: String?, val en: String?)
 
+    /**
+     * The catalogue answer this class renders, read from a recording checked into the test resources.
+     *
+     * It used to fetch live, and on 11 Dec 2026 that turned the suite red twice (java.io.IOException
+     * at the read, run 48773765033) for no reason to do with the app: a suite that goes red because
+     * the internet was slow trains everyone to ignore red. The recording is the exact payload the
+     * live query returned on that day; the live fetch is the opt-in test at the bottom of this file.
+     */
+    private fun payload(path: String): String {
+        if (System.getenv("YP_LIVE_CATALOGUE") == "1") return get(path)
+        val file = when {
+            path.startsWith("packages?select=*") -> "leaflet-sample-packages.json"
+            path.startsWith("packages?select=indications_ar") -> "leaflet-sample-tags.json"
+            else -> error("no recording for $path - record it and add it to the map above")
+        }
+        return javaClass.classLoader.getResourceAsStream(file)?.bufferedReader()?.readText()
+            ?: error("recording $file is missing from the test resources")
+    }
+
+    /** The live read. Only the opt-in test below calls this. */
     private fun get(path: String): String {
         val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
         val c = URL("$base/rest/v1/$path").openConnection() as HttpURLConnection
@@ -68,7 +88,7 @@ class RealLeafletShotTest {
      * pipeline is where numbered lines used to be joined back into one paragraph.
      */
     private fun worst(arabic: Boolean): Triple<PackageDetail, DetailSectionItem, Int> {
-        val body = get("packages?select=*&category=eq.drugs&limit=150&order=row_no.desc")
+        val body = payload("packages?select=*&category=eq.drugs&limit=150&order=row_no.desc")
         var best: Triple<PackageDetail, DetailSectionItem, Int>? = null
         for (el in json.parseToJsonElement(body).jsonArray) {
             val pkg = runCatching {
@@ -104,7 +124,7 @@ class RealLeafletShotTest {
 
     /** What bracket tags the live leaflet text actually carries, so only real markup is stripped. */
     @Test fun bracketTagsInTheLiveCatalogue() {
-        val body = get("packages?select=indications_ar,indications_en,warnings_ar,warnings_en,dosage_ar,dosage_en&category=eq.drugs&limit=300")
+        val body = payload("packages?select=indications_ar,indications_en,warnings_ar,warnings_en,dosage_ar,dosage_en&category=eq.drugs&limit=300")
         val rows = json.parseToJsonElement(body).jsonArray
         val sq = sortedMapOf<String, Int>()
         val paren = sortedMapOf<String, Int>()
@@ -117,5 +137,22 @@ class RealLeafletShotTest {
         }
         println("BRACKET-TAGS " + sq.entries.sortedByDescending { it.value }.take(40).joinToString(" | ") { "${it.key}=${it.value}" })
         println("PAREN-ABBREV " + paren.entries.sortedByDescending { it.value }.take(20).joinToString(" | ") { "${it.key}=${it.value}" })
+    }
+
+    /**
+     * Opt-in: the live catalogue still answers the shape the recording was taken from.
+     *
+     * Off by default so the suite cannot go red because a network was slow. Run it deliberately:
+     *   YP_LIVE_CATALOGUE=1 ./gradlew :app:testDebugUnitTest --tests '*RealLeafletShotTest*'
+     */
+    @Test fun liveCatalogueStillAnswersTheRecordedShape() {
+        org.junit.Assume.assumeTrue(
+            "set YP_LIVE_CATALOGUE=1 to run the live catalogue check",
+            System.getenv("YP_LIVE_CATALOGUE") == "1",
+        )
+        val body = get("packages?select=*&category=eq.drugs&limit=150&order=row_no.desc")
+        val rows = json.parseToJsonElement(body).jsonArray.size
+        println("LIVE-CATALOGUE rows=$rows")
+        assertTrue("the live catalogue returned no rows", rows > 0)
     }
 }
