@@ -27,6 +27,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -316,7 +319,9 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             onRole = { if (!locked) { role = it; needsVerify = false } },
             onPractice = { if (!locked) practice = it },
             onSaveRole = {
-                if (!busy) {
+                // Verified accounts never reach the request: the button is not drawn, and the action
+                // refuses even if it is somehow invoked.
+                if (!busy && !locked) {
                     busy = true; msg = null
                     scope.launch {
                         val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
@@ -708,7 +713,12 @@ private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: Fou
                             tokens = tokens,
                             arabic = arabic,
                             ltr = true,
-                            enabled = false,
+                            enabled = !ui.locked,
+                            // A verified account does not get an editable field here: no keyboard, no
+                            // caret, no paste. It is drawn as a value that reads as locked, which is
+                            // also what a screen reader is told.
+                            readOnly = ui.locked,
+                            lockedLabel = if (arabic) "مقفول بعد التوثيق" else "Locked after verification",
                             height = 44.dp,
                             alpha = if (ui.locked) 0.8f else 1f,
                             trailing = {
@@ -792,7 +802,8 @@ private fun OptionCell(
             .clip(shape)
             .background(if (selected) tokens.selectedFill else tokens.recessed)
             .border(1.dp, if (selected) tokens.selectedBorder else tokens.recessedBorder, shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { if (!enabled) disabled() },
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -913,7 +924,9 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
                         style = fourStyle(arabic, 10f, FontWeight.Medium, counterColor,
                             lineHeight = 13f, direction = TextDirection.Ltr),
                     )
-                    Spacer(Modifier.width(4.dp))
+                    // 2dp, not 4: the mockup has one word space between the pair and the sentence, and
+                    // at 10sp a 4dp gap reads as two.
+                    Spacer(Modifier.width(2.dp))
                     Text(
                         if (arabic) "حرفاً. يمكن تغييره مرة كل 40 يوماً."
                         else "characters. It can be changed once every 40 days.",
@@ -1194,6 +1207,9 @@ fun FourField(
     height: Dp? = 44.dp,
     kb: KeyboardType = KeyboardType.Text,
     enabled: Boolean = true,
+    /** Draws the value as a locked, non-editable line: no field, no caret, and it says it is locked. */
+    readOnly: Boolean = false,
+    lockedLabel: String = "",
     alpha: Float = 1f,
     singleLine: Boolean = true,
     minLines: Int = 1,
@@ -1226,6 +1242,17 @@ fun FourField(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (leading != null) leading()
+            if (readOnly) {
+                Text(
+                    value,
+                    style = fourStyle(
+                        arabic, 12f, FontWeight.Bold, tokens.textPrimary, lineHeight = 17f,
+                        direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                    ).copy(textAlign = TextAlign.Start),
+                    modifier = Modifier.weight(1f).semantics { stateDescription = lockedLabel },
+                    maxLines = 1,
+                )
+            } else {
             BasicTextField(
                 value = value,
                 onValueChange = { if (it.length <= maxLength) onChange(it) },
@@ -1255,6 +1282,7 @@ fun FourField(
                     }
                 },
             )
+            }
             if (trailing != null) trailing()
         }
         }

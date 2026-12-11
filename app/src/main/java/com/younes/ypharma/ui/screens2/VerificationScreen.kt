@@ -31,7 +31,17 @@ private data class PickedDoc(val uri: Uri, val name: String, val mime: String, v
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VerificationScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
+fun VerificationScreen(
+    arabic: Boolean = false,
+    onBack: () -> Unit = {},
+    /**
+     * Test-only: the status a frame should draw, so a screenshot can show a state the server answers
+     * with. Null everywhere in the app, which reads the real status from the API; nothing else about
+     * the screen changes.
+     */
+    statusOverride: String? = null,
+    reasonOverride: String? = null,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
@@ -45,6 +55,12 @@ fun VerificationScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
 
     LaunchedEffect(reload) {
         loading = true
+        if (statusOverride != null) {
+            status = statusOverride
+            reason = reasonOverride.orEmpty()
+            loading = false
+            return@LaunchedEffect
+        }
         val r = CommunityApi.myVerification()
         val d = r.data
         status = d?.optString("status")?.takeIf { it.isNotBlank() && it != "null" } ?: "none"
