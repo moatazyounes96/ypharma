@@ -52,7 +52,10 @@ class VerificationScreenShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        // The wait that gates the capture: settleForShot, not waitForIdle. This class came in with
+        // the four-theme patch and was the only one still using the unbounded wait, which is the
+        // 60-second AppNotIdleException family (11 Dec 2026).
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("frames-verification-$name.png")
     }
 
