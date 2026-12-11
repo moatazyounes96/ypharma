@@ -319,7 +319,7 @@ fun DoseScreen(
     val hasLiverRiskVariant = rulePool.any { it.indicationKey.endsWith("_liver_risk") }
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
-        if (!showAge) ageMonthsText = ""
+        if (!showAge) { ageMonthsText = ""; ageYearsText = "" }
     }
 
     // The leaflet-directions block (Moa, 2026-12-08): it appears only under the "no reviewed rule
@@ -656,7 +656,14 @@ fun DoseScreen(
                                     selected = chosen,
                                     tokens = tokens,
                                     accent = brand,
-                                    onClick = { ageMonthsText = band.first.toString(); weightConfirmed = false },
+                                    onClick = {
+                                        // The band writes months, and the years field is the same
+                                        // number in another unit: write it too, or it goes stale.
+                                        val m = band.first
+                                        ageMonthsText = m.toString()
+                                        ageYearsText = fmt(m / 12.0)
+                                        weightConfirmed = false
+                                    },
                                 )
                             }
                         }
