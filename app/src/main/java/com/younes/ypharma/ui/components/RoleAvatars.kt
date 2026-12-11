@@ -56,69 +56,34 @@ object RoleAvatars {
         else -> patient
     }
 
-    /**
-     * Stable choice inside the set: same seed, same face. A seed ending in "|vN" carries an
-     * explicit choice (the face the person picked at signup), so it wins over the hash.
-     */
+    /** The avatar for a person: his drawable, or the face a legacy profile already chose. */
     fun drawableFor(role: String, seed: String): Int {
-        if (replaceAllFaces) return DEFAULT
-        val set = setFor(role)
-        val s = seed.trim()
-        // No face chosen: an empty seed, or the guest the profile card passes before sign-in.
-        if (s.isEmpty() || s.equals("guest", ignoreCase = true)) return DEFAULT
-        val m = Regex("\\|v(\\d{1,2})$").find(s)
-        if (m != null) return set[m.groupValues[1].toInt() % set.size]
-        var h = 7
-        for (c in s) h = h * 31 + c.code
-        return set[(h and 0x7fffffff) % set.size]
+        // One avatar for everyone: his own drawable. A seed that carries an explicit "|vN" is a face
+        // somebody picked before the picker was removed, and it stays on that profile - deleting a
+        // choice a person made is not ours to do. Nobody new can make that choice.
+        val m = Regex("\\|v(\\d{1,2})$").find(seed.trim())
+        if (m != null) {
+            val set = setFor(role)
+            return set[m.groupValues[1].toInt() % set.size]
+        }
+        return DEFAULT
     }
-
-    fun variantCount(role: String): Int = setFor(role).size
 
     /**
      * The single default, the owner's own vector (120dp, navy-to-emerald, leaf and silhouette).
-     * It stands in when nobody picked a face: an empty seed, or the "guest" the profile card passes
-     * before sign-in. The 24 faces stay for the people who chose one, and no asset is removed.
+     * It is the avatar for everybody: the picker is gone, so no new face can be chosen. The 24
+     * rasters stay because a profile that chose one before still reads its own face.
      */
     val DEFAULT: Int = R.drawable.avatar_default_yp
 
-    /** Test-only: makes every person show DEFAULT, so a frame can show the app with the sets retired. */
-    internal var replaceAllFaces: Boolean = false
-
-    /** Indices of the male-presenting faces in a role's set; the rest are female-presenting (checked by eye, 3 men / 5 women in every set). */
-    fun maleIndices(role: String): List<Int> = when (role.trim().lowercase()) {
-        "pharmacist", "doctor", "dentist" -> listOf(0, 3, 6)
-        else -> listOf(0, 3, 5)
-    }
 }
 
-/** Round avatar for a person: their role picks the set, their id picks the face. */
+/** Round avatar for a person: his drawable, or a face a legacy profile already chose. */
 @Composable
 fun RoleAvatar(role: String, seed: String, size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).clip(CircleShape)) {
         Image(
             painter = painterResource(id = RoleAvatars.drawableFor(role, seed)),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size)
-        )
-    }
-}
-
-/** The face at a specific index inside the role's set (the picker on the signup screen). */
-fun drawableAt(role: String, index: Int): Int {
-    // The picker draws by index, not by seed, so it needs the same seam drawableFor has.
-    if (RoleAvatars.replaceAllFaces) return RoleAvatars.DEFAULT
-    val set = RoleAvatars.setFor(role)
-    return set[Math.floorMod(index, set.size)]
-}
-
-/** Round avatar for a person at a chosen index rather than a seed-derived face. */
-@Composable
-fun RoleAvatarAt(role: String, index: Int, size: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(size).clip(CircleShape)) {
-        Image(
-            painter = painterResource(id = drawableAt(role, index)),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(size)

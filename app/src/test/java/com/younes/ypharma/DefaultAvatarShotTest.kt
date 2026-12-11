@@ -3,13 +3,10 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.younes.ypharma.ui.components.RoleAvatars
 import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.screens2.LoginScreen
 import com.younes.ypharma.ui.screens2.SettingsScreen
@@ -25,19 +22,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The owner's vector as the default avatar, in the two places an avatar is drawn.
+ * One avatar everywhere: the owner's own drawable, and no face picker at sign-up.
  *
- * A: the fallback in place - nobody picked a face, so the profile card and the sign-in screen show
- *    his circle. The 24 cartoon faces are untouched for the people who chose one.
- * B: the same two screens with his circle standing in for all 24, so he can see what retiring the
- *    cartoon set would look like without anything being deleted.
+ * The frames prove two things he asked for: the sign-up form no longer offers 24 faces (only the
+ * upload-a-photo control is left), and the profile card shows his drawable as the avatar.
  */
 private fun avatarShot(
     rule: androidx.compose.ui.test.junit4.ComposeContentTestRule,
     name: String,
     dark: Boolean,
     ar: Boolean,
-    scrollTo: String? = null,
     content: @androidx.compose.runtime.Composable () -> Unit,
 ) {
     AppSettings.language = if (ar) AppLanguage.ARABIC else AppLanguage.ENGLISH
@@ -52,7 +46,6 @@ private fun avatarShot(
         }
     }
     rule.waitForIdle()
-    if (scrollTo != null) runCatching { rule.onNodeWithText(scrollTo).performScrollTo() }
     rule.settleForShot()
     rule.onRoot().captureRoboImage("$name.png")
 }
@@ -65,62 +58,51 @@ class DefaultAvatarArabicShotTest {
     @get:Rule val rule = createComposeRule()
 
     @After fun reset() {
-        RoleAvatars.replaceAllFaces = false
         AppSettings.language = AppLanguage.ENGLISH
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
         AppThemeState.setBg(0)
     }
 
-    // A - the fallback
-    @Test fun aSettingsLight() = avatarShot(rule, "avatar-A-settings-ar-light", false, true) { SettingsScreen(arabic = true) }
-    @Test fun aSettingsDark() = avatarShot(rule, "avatar-A-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
+    // Sign-up: the whole form at a tall viewport, because the avatar area is at the bottom.
     @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true, scrollTo = "إنشاء وتفعيل الحساب") { LoginScreen(arabic = true, initialMode = 1) }
-    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true, scrollTo = "إنشاء وتفعيل الحساب") { LoginScreen(arabic = true, initialMode = 1) }
-
-    // B - his circle for every face
-    @Test fun bSettingsLight() {
-        RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-settings-ar-light", false, true) { SettingsScreen(arabic = true) }
-    }
-
-    @Test fun bSettingsDark() {
-        RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
+    @Test fun signupLight() = avatarShot(rule, "one-avatar-signup-ar-light", false, true) {
+        LoginScreen(arabic = true, initialMode = 1)
     }
 
     @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun bLoginLight() {
-        RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-light", false, true, scrollTo = "إنشاء وتفعيل الحساب") { LoginScreen(arabic = true, initialMode = 1) }
+    @Test fun signupDark() = avatarShot(rule, "one-avatar-signup-ar-dark", true, true) {
+        LoginScreen(arabic = true, initialMode = 1)
     }
 
-    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun bLoginDark() {
-        RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-dark", true, true, scrollTo = "إنشاء وتفعيل الحساب") { LoginScreen(arabic = true, initialMode = 1) }
+    @Test fun profileLight() = avatarShot(rule, "one-avatar-profile-ar-light", false, true) {
+        SettingsScreen(arabic = true)
+    }
+
+    @Test fun profileDark() = avatarShot(rule, "one-avatar-profile-ar-dark", true, true) {
+        SettingsScreen(arabic = true)
     }
 }
 
-/** One English frame each, so he can see the default carries no Arabic text. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "en-rUS-w390dp-h844dp-port-mdpi-keyshidden-nonav")
+@Config(qualifiers = "en-rUS-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class DefaultAvatarEnglishShotTest {
 
     @get:Rule val rule = createComposeRule()
 
     @After fun reset() {
-        RoleAvatars.replaceAllFaces = false
         AppSettings.language = AppLanguage.ENGLISH
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
         AppThemeState.setBg(0)
     }
 
-    @Test fun aSettingsEnglish() = avatarShot(rule, "avatar-A-settings-en-light", false, false) { SettingsScreen(arabic = false) }
-    @Config(qualifiers = "en-rUS-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
-    @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false, scrollTo = "Create Account") { LoginScreen(arabic = false, initialMode = 1) }
+    @Test fun signupEnglish() = avatarShot(rule, "one-avatar-signup-en-light", false, false) {
+        LoginScreen(arabic = false, initialMode = 1)
+    }
+
+    @Test fun profileEnglish() = avatarShot(rule, "one-avatar-profile-en-light", false, false) {
+        SettingsScreen(arabic = false)
+    }
 }
