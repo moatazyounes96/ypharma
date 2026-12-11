@@ -245,7 +245,6 @@ private val GlassLight = DdTokens(
     accentAlerts = Color(0xFFEC4899),
 )
 
-@Composable
 /**
  * Test-only: replaces the resolved token table, so a sample can draw a card treatment that is not
  * the shipped one side by side with the one that is. Null everywhere in the app.
