@@ -704,8 +704,8 @@ fun DetailScreen(
                             // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
                             liveShopsInStock > 0 && liveWarehouses > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
-                                else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
-                                     " and $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                                else "In stock: $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
+                                     ", $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                             liveShopsInStock > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
                                 else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies")

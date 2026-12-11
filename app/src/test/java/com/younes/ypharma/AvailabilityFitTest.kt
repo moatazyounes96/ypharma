@@ -46,7 +46,7 @@ class AvailabilityFitTest {
         "en-not-found" to "Not found in the pharmacies checked",
         "en-checking" to "Checking pharmacies…",
         "en-failed" to "Couldn't check now",
-        "ar-in-stock-both" to "متوفر في ٢ صيدلية و١ مخزن",
+        "ar-in-stock-both" to "متوفر: ٢ صيدلية و١ مخزن",
         "ar-in-stock-shops" to "متوفر في ٢ صيدلية",
         "ar-in-stock-warehouses" to "متوفر في ١ مخزن",
         "ar-not-found" to "ملقاهوش في الصيدليات المفحوصة",
@@ -74,7 +74,12 @@ class AvailabilityFitTest {
                     maxLines = 2,
                     density = density,
                 )
-                val widestPx = layout.multiParagraph.maxIntrinsicWidth
+                // The widest line actually laid out. maxIntrinsicWidth is the unwrapped width, so it
+                // reads as a negative margin on any string that wraps, which says nothing.
+                var widestPx = 0f
+                for (i in 0 until layout.lineCount) {
+                    widestPx = maxOf(widestPx, layout.multiParagraph.getLineWidth(i))
+                }
                 val marginDp = (maxWidthPx - widestPx) / density.density
                 println(
                     "FIT state=$name scale=$scale lines=${layout.lineCount} " +
