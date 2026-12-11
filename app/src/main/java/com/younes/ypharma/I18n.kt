@@ -31,7 +31,7 @@ private val Context.dataStore by preferencesDataStore(name = "yp_settings")
 
 object AppSettings {
     var language by mutableStateOf(AppLanguage.ENGLISH)
-    var showUnverified by mutableStateOf(true)
+    var showUnverified by mutableStateOf(false)
     /** Presence: the Settings switch. On by default, so nobody's behaviour changes until they choose. */
     var onlineStatus by mutableStateOf(true)
     /** "Remember me": when false the session is cleared at the next cold start. Default true. */
