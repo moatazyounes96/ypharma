@@ -602,16 +602,63 @@ fun DoseScreen(
                 // Both blocks, always: the age block used to be the else of the weight block, so it
                 // disappeared the moment the weight was shown.
                 if (showAge) {
-                    // The summary line ("٢ سنة") is gone: with the years and months fields both on
-                    // screen it said the same thing a third time.
-                    Text(
-                        if (arabic) "العمر" else "Age",
-                        style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    // Years and months are two ways of writing the same number and both are always
-                    // usable. Whichever was typed last wins and rewrites the other, so the two fields
-                    // can never disagree on screen.
+                    // One slider for the whole age (Moa, 2026-12-11: "شريط واحد للسنين والشهور"),
+                    // moved in months, with the value above it written as years and months the way
+                    // the weight block writes كجم above its own slider. The two typed fields stay
+                    // underneath as the optional exact entry, and every path writes both of them,
+                    // so the three controls can never disagree.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+                            .padding(12.dp),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (arabic) "العمر" else "Age",
+                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                DdLatin(
+                                    ageHuman(ageMonths, arabic),
+                                    tokens,
+                                    size = 18f,
+                                    weight = FontWeight.ExtraBold,
+                                    color = tokens.textPrimary,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
+                                androidx.compose.material3.Slider(
+                                    value = (ageMonths ?: 0.0).toFloat().coerceIn(0f, AGE_MAX_MONTHS),
+                                    onValueChange = { v ->
+                                        val m = Math.round(v).toInt()
+                                        ageMonthsText = m.toString()
+                                        ageYearsText = fmt(m / 12.0)
+                                        weightConfirmed = false
+                                    },
+                                    valueRange = 0f..AGE_MAX_MONTHS,
+                                    steps = (AGE_MAX_MONTHS.toInt() - 1),
+                                    colors = androidx.compose.material3.SliderDefaults.colors(
+                                        thumbColor = brand,
+                                        activeTrackColor = brand,
+                                        inactiveTrackColor = tokens.recessedBorder,
+                                    ),
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf("0", "108", "216").map { ageHuman(it.toDouble(), arabic) }.forEach { t ->
+                                        DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     NumberField(
                         label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
                         value = ageYearsText,
@@ -1021,6 +1068,27 @@ private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
         return exact
     }
     return if (Math.abs(high - low) < 0.001) one(low) else one(low) + " - " + one(high)
+}
+
+/**
+ * The top of the age slider, in months: the widest age band any approved rule states is 216 months
+ * (18 years), and 198 approved rules carry no upper band at all, so a slider that stopped at 24
+ * months would be a dead end the parent could not drag past. One month per step.
+ */
+private const val AGE_MAX_MONTHS = 216f
+
+/** An age in months written the way the card writes it above the slider: ٢ سنة و٤ شهور. */
+private fun ageHuman(months: Double?, arabic: Boolean): String {
+    if (months == null) return "—"
+    val total = Math.round(months).toInt()
+    val y = total / 12
+    val m = total % 12
+    return when {
+        y == 0 -> ArNum.digits(m.toString(), arabic) + (if (arabic) " شهر" else " mo")
+        m == 0 -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة" else " yr")
+        else -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة و" else " yr ") +
+            ArNum.digits(m.toString(), arabic) + (if (arabic) " شهور" else " mo")
+    }
 }
 
 private fun fmt(v: Double?): String = if (v == null) "-" else {
