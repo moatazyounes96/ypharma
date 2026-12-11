@@ -107,4 +107,25 @@ class AvailabilityCardShotTest {
         AvailabilityFailedPreviewOverride = true
         render("could-not-check-en", false)
     }
+
+    // Arabic, with the longest line the tile can carry (a pharmacy count and a warehouse count),
+    // so the equal-height row is proven at its worst case and in RTL.
+    @Test fun inStockArabic() {
+        LivePricesPreviewOverride = live(
+            listOf(
+                CloudCatalogRepository.ShopOffer("19199", 2960.0, true, null),
+                CloudCatalogRepository.ShopOffer("19354", 2980.0, true, null)
+            ),
+            listOf(CloudCatalogRepository.WarehouseOffer("Drug Eye", "Cairo", "Main", 2900.0, "", "2026-12-11"))
+        )
+        render("in-stock-ar", true)
+    }
+
+    @Test fun notFoundArabic() {
+        LivePricesPreviewOverride = live(
+            listOf(CloudCatalogRepository.ShopOffer("19199", 0.0, false, null)),
+            emptyList()
+        )
+        render("not-found-ar", true)
+    }
 }
