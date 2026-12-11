@@ -593,6 +593,7 @@ fun DoseScreen(
                         onValue = { weightText = it; weightConfirmed = false },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
+                        tag = "weight",
                     )
 
                 } else {
@@ -636,6 +637,7 @@ fun DoseScreen(
                         },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
+                        tag = "age-years",
                     )
                     Spacer(Modifier.height(8.dp))
                     NumberField(
@@ -648,6 +650,7 @@ fun DoseScreen(
                         },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
+                        tag = "age-months",
                     )
                     val bands = rulePool.mapNotNull { r ->
                         val lo = r.ageMinMonths ?: return@mapNotNull null
@@ -1057,9 +1060,9 @@ private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () 
 
 /** The exact-entry field beside the slider: a weight the slider's 1kg steps cannot land on is still typeable. */
 @Composable
-private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier) {
+private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier, tag: String) {
     val tokens = ddTokens()
-    Column(modifier.testTag("dose-field:" + label)) {
+    Column(modifier.testTag("dose-field:" + tag)) {
         Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
         Spacer(Modifier.height(4.dp))
         Box(
@@ -1222,13 +1225,18 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                             ArNum.digits("$dosesPerDay", arabic) + " = " +
                             ArNum.digits(fmt(perDose.first) + (if (Math.abs(perDose.second - perDose.first) > 0.001) "-" + fmt(perDose.second) else ""), arabic) +
                             " " + unit
-                        Text(
-                            line,
-                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
+                        // so if it does not fit on one line it is not shown.
+                        var arithFits by remember(line) { mutableStateOf(true) }
+                        if (arithFits) {
+                            Text(
+                                line,
+                                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                                maxLines = 1,
+                                softWrap = false,
+                                onTextLayout = { if (it.hasVisualOverflow) arithFits = false },
+                            )
+                        }
                     }
                     val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
                     if (freq.isNotBlank()) {

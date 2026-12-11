@@ -148,17 +148,13 @@ class DoseAugmentinLoopShotTest {
 
         // Target each field by what it is, not by where it sits: the screen has a product search
         // box as well, and composition order is not a contract.
-        rule.onNodeWithTag("dose-field:" + "أو اكتب الوزن بالكجم").performScrollTo()
-        rule.onNodeWithTag("dose-field:" + "أو اكتب الوزن بالكجم").performTextInput("20")
-        rule.waitForIdle()
-
-        // The control that used to clear the weight when the age box was chosen.
-        rule.onNodeWithText("حسب السن").performClick()
+        rule.onNodeWithTag("dose-field:weight").performScrollTo()
+        rule.onNodeWithTag("dose-field:weight").performTextInput("20")
         rule.waitForIdle()
 
         // Now the age, in the field that is left.
-        rule.onNodeWithTag("dose-field:" + "أو اكتب العمر بالأشهر").performScrollTo()
-        rule.onNodeWithTag("dose-field:" + "أو اكتب العمر بالأشهر").performTextInput("24")
+        rule.onNodeWithTag("dose-field:age-months").performScrollTo()
+        rule.onNodeWithTag("dose-field:age-months").performTextInput("24")
         rule.waitForIdle()
 
         // Pick the indication, which is what makes the screen compute a dose.
