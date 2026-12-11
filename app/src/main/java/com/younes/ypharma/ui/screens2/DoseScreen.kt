@@ -1224,6 +1224,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
@@ -1271,6 +1272,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                         style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary),
                         maxLines = 2,
                     )
+                    }
                     // The line a pharmacist can check: the inputs, the divisor and the result, on one
                     // line, from this rule alone. Nothing is merged from another rule here.
                     val kg = weightKg
