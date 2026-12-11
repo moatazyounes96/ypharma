@@ -19,7 +19,11 @@ import re
 import sys
 import time
 
-os.environ.setdefault('SUITE', '')
+# Importing qa must not run its suite. qa.py dispatches the suite at module level when SUITE names one,
+# and the workflow sets SUITE=full159 for the suite leg, so a leg that imported qa with setdefault()
+# silently re-ran the whole suite first: that is why the 105-drug leg never reached its first drug and
+# why the diag leg hit its timeout (run 48712522550, legs.txt: diag exit=124).
+os.environ['SUITE'] = ''
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import qa  # noqa: E402  (its module-level dispatch is a no-op unless SUITE names a suite)
