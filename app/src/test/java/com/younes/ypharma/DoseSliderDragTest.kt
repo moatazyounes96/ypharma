@@ -242,8 +242,11 @@ class DoseSliderDragTest {
         // dragging all the way to the newborn end would land.
         // A press at the very edge missed the control (landed on 24, run 48886292972), so drag the
         // thumb to the end the way a parent would: one gesture, ending at the right-hand edge.
+        // Ending inside the node leaves the thumb a few months short of the end (landed on 4, run
+        // 48886853896), because the track is inset from the node's edge. A finger that drags past
+        // the end is the real gesture, and the slider must clamp to its minimum.
         rule.onNodeWithTag("age-slider").performTouchInput {
-            swipe(center, Offset(width - 1f, centerY), durationMillis = 250)
+            swipe(center, Offset(width + 60f, centerY), durationMillis = 250)
         }
         rule.waitForIdle()
         val months = numberOf(textOf("dose-field:age-months"))
