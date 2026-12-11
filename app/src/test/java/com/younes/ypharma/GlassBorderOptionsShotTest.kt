@@ -18,9 +18,9 @@ import com.younes.ypharma.ui.screens2.DdTokensOverride
 import com.younes.ypharma.ui.screens2.DdToolsGrid
 import com.younes.ypharma.ui.screens2.ddTokens
 import com.younes.ypharma.ui.screens2.homeQuickTools
-import com.younes.ypharma.ui.theme.AppThemeMode
+import com.younes.ypharma.ui.screens2.BgStyle
 import com.younes.ypharma.ui.theme.AppThemeState
-import com.younes.ypharma.ui.theme.BgStyle
+import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
 import com.younes.ypharma.ui.theme.ThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
 import com.younes.ypharma.ui.theme.YpharmaTheme
