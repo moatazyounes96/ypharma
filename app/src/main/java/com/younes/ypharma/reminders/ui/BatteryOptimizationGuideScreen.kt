@@ -120,13 +120,13 @@ fun BatteryOptimizationGuideScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isIgnoringBattery) YpColor.MintTint else Color(0xFFFEE2E2))
+                                .background(if (isIgnoringBattery) YpColor.MintTint else YpColor.DangerTint)
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = if (isIgnoringBattery) (if (arabic) "مستثنى (آمن)" else "Exempted (Safe)")
                                 else (if (arabic) "مقيد (قد يتأخر التنبيه)" else "Restricted"),
-                                color = if (isIgnoringBattery) YpColor.MintDark else Color(0xFFDC2626),
+                                color = if (isIgnoringBattery) YpColor.MintText else (if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -153,8 +153,15 @@ fun BatteryOptimizationGuideScreen(
                                     }
                                     context.startActivity(intent)
                                 } catch (_: Exception) {
-                                    val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                    context.startActivity(intent)
+                                    try {
+                                        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                    } catch (_: Exception) {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                                data = Uri.parse("package:${context.packageName}")
+                                            })
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

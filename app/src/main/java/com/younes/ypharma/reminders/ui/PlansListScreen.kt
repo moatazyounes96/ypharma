@@ -156,7 +156,7 @@ fun PlansListScreen(
                         scope.launch { repository.deletePlan(id) }
                     }
                 ) {
-                    Text(stringResource(R.string.btn_delete), color = Color(0xFFDC2626))
+                    Text(stringResource(R.string.btn_delete), color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626))
                 }
             },
             dismissButton = {
@@ -279,7 +279,7 @@ fun PlanCardItem(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 TextButton(onClick = onDelete) {
-                    Text(stringResource(R.string.btn_delete), fontSize = 12.sp, color = Color(0xFFDC2626))
+                    Text(stringResource(R.string.btn_delete), fontSize = 12.sp, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626))
                 }
             }
         }

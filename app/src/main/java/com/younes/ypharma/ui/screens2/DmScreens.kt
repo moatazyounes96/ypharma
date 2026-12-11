@@ -140,7 +140,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
             val a = r.data?.optJSONArray("items")
             items = if (a != null) (0 until a.length()).map { a.getJSONObject(it) } else emptyList()
             err = null
-        } else err = r.error
+        } else if (msgs.isEmpty()) err = r.error
         loading = false
         refreshing = false
     }
@@ -190,7 +190,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                                 .border(1.dp, if (on) theme.accent else theme.borderCard, RoundedCornerShape(20.dp))
                                 .clickable { filter = k }.padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
-                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (on) Color(0xFF06281F) else theme.textMuted)
+                            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (on) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMuted)
                         }
                     }
                 }
@@ -270,7 +270,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
                                     if (unread > 0) Box(
                                         Modifier.defaultMinSize(minWidth = 18.dp, minHeight = 18.dp).clip(CircleShape).background(theme.accent).padding(horizontal = 5.dp),
                                         contentAlignment = Alignment.Center
-                                    ) { Text(if (unread > 99) "99+" else "$unread", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF06281F)) }
+                                    ) { Text(if (unread > 99) "99+" else "$unread", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White)) }
                                 }
                             }
                         }
@@ -312,7 +312,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
             val a = r.data?.optJSONArray("items")
             msgs = if (a != null) (0 until a.length()).map { a.getJSONObject(it) } else emptyList()
             err = null
-        } else err = r.error
+        } else if (msgs.isEmpty()) err = r.error
         // Loading must clear before any scroll: scrollToItem suspends until the LazyColumn is
         // composed, and while it is composed only when loading is already false, so scrolling
         // first left the thread on a spinner for ever. That was the "chat never opens" hang.
@@ -320,7 +320,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     }
     // Scroll to the newest message from its own effect, once the list exists.
     LaunchedEffect(msgs.size) {
-        if (msgs.isNotEmpty()) listState.scrollToItem(msgs.size - 1)
+        if (msgs.isNotEmpty()) listState.scrollToItem(msgs.size)
     }
     val role = other?.optString("role").orEmpty()
     val name = otherName.ifBlank { dmName(arabic, other?.let { com.younes.ypharma.data.NameTitle.pick(arabic, it) }.orEmpty(), role) }
@@ -395,15 +395,15 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(m.optString("body"), fontSize = 13.5.sp, lineHeight = 19.sp, color = if (mine) Color(0xFF06281F) else theme.textMain)
+                            Text(m.optString("body"), fontSize = 13.5.sp, lineHeight = 19.sp, color = if (mine) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                Text(dmClock(m.optLong("created_epoch")), fontSize = 9.5.sp, color = if (mine) Color(0x9906281F) else theme.textMuted)
+                                Text(dmClock(m.optLong("created_epoch")), fontSize = 9.5.sp, color = if (mine) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White).copy(alpha = 0.72f) else theme.textMuted)
                                 if (mine) {
                                     Spacer(Modifier.width(4.dp))
                                     DmTicks(
                                         delivered = (m.optLong("delivered_epoch") > 0L),
                                         read = (m.optLong("read_epoch") > 0L),
-                                        tint = Color(0x9906281F)
+                                        tint = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White).copy(alpha = 0.72f)
                                     )
                                 }
                             }
@@ -464,7 +464,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    YpGlyph(if (arabic) YpIcons.ArrowLeft else YpIcons.ArrowRight, 19.dp, Color(0xFF06281F))
+                    YpGlyph(if (arabic) YpIcons.ArrowLeft else YpIcons.ArrowRight, 19.dp, (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White))
                 }
             }
         }

@@ -86,10 +86,10 @@ object YpCatalog {
     }
 
     fun rememberRow(row: SearchIdxRow) {
-        row.productId?.let { rowsByProduct[it] = row }
+        row.productId?.let { synchronized(rowsByProduct) { rowsByProduct[it] = row } }
     }
 
-    fun rememberedRow(productId: String): SearchIdxRow? = rowsByProduct[productId]
+    fun rememberedRow(productId: String): SearchIdxRow? = synchronized(rowsByProduct) { rowsByProduct[productId] }
 
     // ---- search ---------------------------------------------------------------------------------
 
@@ -138,6 +138,8 @@ object YpCatalog {
                     else "The medicine catalog is temporarily unavailable. Please retry.",
                     isOffline = false
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Resource.Error(
                     "The medicine catalog is temporarily unavailable. Please retry.",
@@ -304,8 +306,16 @@ object YpCatalog {
             val sections = if (suppressed) Leaflets(null, null) else leafletFor(page, productId, lang)
             val company = companyOf(prod)
             Resource.Success(mapDetail(page, prod, sections, lang, category, rowNo, company, state))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Resource.Error(
+            val cached = com.younes.ypharma.data.DeviceCache.getDetailByProduct(productId)?.let {
+                runCatching { org.json.JSONObject(it) }.getOrNull()
+            }
+            val cachedProd = cached?.optJSONObject("product")
+            if (cached != null && cachedProd != null) {
+                Resource.Success(mapDetail(cached, cachedProd, Leaflets(null, null), lang, category, rowNo, companyOf(cachedProd), null))
+            } else Resource.Error(
                 "This product could not be loaded. Please retry.",
                 isOffline = e.message?.contains("failed to connect", true) == true ||
                     e.message?.contains("timeout", true) == true
@@ -542,7 +552,7 @@ object YpCatalog {
                 // suggestion row a blank department and the wrong label. An error here is an error: the
                 // caller keeps a previously loaded cache and retries later.
                 val arr = try { YpApi.get(path) } catch (e: Exception) {
-                    if (out.isEmpty()) throw e else break   // keep what arrived; the next refresh retries
+                    throw e
                 }
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue

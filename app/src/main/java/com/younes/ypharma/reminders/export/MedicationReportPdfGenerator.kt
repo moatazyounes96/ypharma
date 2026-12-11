@@ -122,10 +122,10 @@ object MedicationReportPdfGenerator {
         // Write to cache file
         return try {
             val file = File(context.cacheDir, "ypharma_adherence_report.pdf")
-            val outputStream = FileOutputStream(file)
-            document.writeTo(outputStream)
-            outputStream.flush()
-            outputStream.close()
+            FileOutputStream(file).use { outputStream ->
+                document.writeTo(outputStream)
+                outputStream.flush()
+            }
             document.close()
             file
         } catch (e: Exception) {

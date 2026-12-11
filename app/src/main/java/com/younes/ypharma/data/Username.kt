@@ -57,6 +57,7 @@ object Username {
         if (s.length > MAX) return if (arabic) "اسم المستخدم ٣٠ حرفًا كحد أقصى." else "A username can be at most 30 characters."
         if (s[0] !in 'a'..'z') return if (arabic) "يبدأ بحرف إنجليزي." else "Start it with a letter."
         if (s.last() == '.' || s.last() == '_') return if (arabic) "لا ينتهي بنقطة أو شرطة سفلية." else "It cannot end with a dot or underscore."
+        if (s.contains("..") || s.contains("__")) return if (arabic) "لا يمكن تكرار النقطة أو الشرطة السفلية متتاليتين." else "Cannot contain consecutive dots or underscores."
         for (ch in s) {
             if (!(ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_')) {
                 return if (arabic) "حروف إنجليزية صغيرة وأرقام ونقطة أو شرطة سفلية فقط."

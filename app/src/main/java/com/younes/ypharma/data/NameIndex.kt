@@ -293,7 +293,7 @@ object NameIndex {
     /** The published index: check the version, download the compressed file once, keep it as the cache. */
     private fun fetchStatic(ctx: Context, cache: File): StaticResult {
         val remote = remoteVersion() ?: return StaticResult.Failed
-        if (remote <= cachedVersion(ctx)) {
+        if (cache.exists() && entries.isNotEmpty() && remote <= cachedVersion(ctx)) {
             // Nothing new. Mark the cache fresh so the version check waits a week instead of retrying.
             cache.setLastModified(System.currentTimeMillis())
             return StaticResult.UpToDate
@@ -383,8 +383,9 @@ object NameIndex {
         for (e in entries) {
             val a = e.enSquash
             val b = e.arSquash
-            val head = (a.isNotEmpty() && a[0] == first) || (b != null && b.isNotEmpty() && b[0] == first)
-            if (!head || Math.abs(a.length - qsn.length) > 3) continue
+            val matchEn = a.isNotEmpty() && a[0] == first && Math.abs(a.length - qsn.length) <= 3
+            val matchAr = b != null && b.isNotEmpty() && b[0] == first && Math.abs(b.length - qsn.length) <= 3
+            if (!matchEn && !matchAr) continue
             if (++scanned > NEAR_CANDIDATES) break
             var d = editDistance(qsn, a, 2)
             if (b != null && b.isNotEmpty()) d = minOf(d, editDistance(qsn, b, 2))

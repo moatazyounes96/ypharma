@@ -89,9 +89,7 @@ object CompanyLogoStore {
      * exactly "dark" or "light" counts as unknown and leaves the logo untiled: no guessing from pixels.
      */
     fun inkIsDark(ctx: Context, name: String?): Boolean {
-        val key = name?.lowercase()?.trim().orEmpty()
-        if (key.isEmpty()) return false
-        val url = ensureMap(ctx)[key] ?: return false
+        val url = hostedUrlFor(ctx, name) ?: return false
         return ensureInkMap(ctx)[url]?.trim()?.lowercase() == "dark"
     }
 
@@ -141,7 +139,7 @@ object CompanyLogoStore {
         var bmp: Bitmap? = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
         if (bmp == null) runCatching {
             client.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                if (r.isSuccessful) { val b = r.body?.bytes(); if (b != null) { file.writeBytes(b); bmp = BitmapFactory.decodeByteArray(b, 0, b.size); DeviceCache.trimImages() } }
+                if (r.isSuccessful) { val b = r.body?.bytes(); if (b != null) { val tmp = File(file.parentFile, file.name + ".tmp." + Thread.currentThread().id); tmp.writeBytes(b); if (!tmp.renameTo(file)) { file.writeBytes(b); tmp.delete() }; bmp = BitmapFactory.decodeByteArray(b, 0, b.size); DeviceCache.trimImages() } }
             }
         }
         if (bmp != null) synchronized(bitmaps) { bitmaps[url] = bmp }

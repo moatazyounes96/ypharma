@@ -55,7 +55,7 @@ object AntiScrapingGuard {
         }
 
         // 2. Minimum interval cooldown between successive requests
-        if (now - lastRequestTime < MIN_REQUEST_INTERVAL_MS) {
+        if (lastRequestTime > 0L && now - lastRequestTime < MIN_REQUEST_INTERVAL_MS) {
             return Result.failure(SecurityException("Requests sent too rapidly. Automated dumping throttle engaged."))
         }
 
@@ -88,7 +88,7 @@ object AntiScrapingGuard {
             return Result.failure(SecurityException("Bulk request limit exceeded maximum bulk page size ($MAX_BULK_PAGE_SIZE)."))
         }
 
-        if (now - lastBulkRequestTime < BULK_MIN_REQUEST_INTERVAL_MS) {
+        if (lastBulkRequestTime > 0L && now - lastBulkRequestTime < BULK_MIN_REQUEST_INTERVAL_MS) {
             return Result.failure(SecurityException("Bulk requests sent too rapidly. Throttle engaged."))
         }
 

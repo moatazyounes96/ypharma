@@ -54,7 +54,8 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                 items.isEmpty() -> Text(if (arabic) "لا يوجد مستخدمون محظورون." else "You have not blocked anyone.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(items) { (id, name) ->
-                        Row(Modifier.fillMaxWidth().background(YpColor.Surface, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        val bt = com.younes.ypharma.ui.theme.LocalAppTheme.current
+                        Row(Modifier.fillMaxWidth().background(bt.bgCard, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(name, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             TextButton(onClick = { scope.launch { CommunityApi.unblock(id); load() } }) { Text(if (arabic) "إلغاء الحظر" else "Unblock") }
                         }

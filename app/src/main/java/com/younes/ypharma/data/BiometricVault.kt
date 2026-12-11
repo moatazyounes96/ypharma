@@ -84,7 +84,7 @@ object BiometricVault {
                 }
                 val parts = String(c.doFinal(Base64.decode(blob, Base64.NO_WRAP))).split("\n", limit = 2)
                 if (parts.size == 2) parts[0] to parts[1] else null
-            } catch (e: Exception) { null })
+            } catch (_: android.security.keystore.KeyPermanentlyInvalidatedException) { disable(act); null } catch (e: Exception) { null })
         }, { done(null) })
     }
 

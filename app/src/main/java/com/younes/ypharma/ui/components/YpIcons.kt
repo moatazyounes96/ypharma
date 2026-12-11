@@ -245,8 +245,6 @@ object YpIcons {
     // Settings & Appearance (10 Dec 2026). Four glyphs the screen needs and the set did not carry.
     /** Verification seal: a ring with a tick through it. Deliberately not a cross. */
     val BadgeCheck = yp("M12,3 a9,9 0 1 0 0.01,0 Z M8.4,12.3 L10.9,14.8 L15.7,9.4")
-    /** The scraping-guard card's watermark. */
-    val Shield = yp("M12,2.8 L19.2,5.6 V11.8 C19.2,16.3 16.1,19.6 12,21.2 C7.9,19.6 4.8,16.3 4.8,11.8 V5.6 Z M9.2,12 L11.4,14.2 L15.2,10.2")
     /** Appearance card header. */
     val Palette = yp("M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z M6.5 12c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12z M9.5 8C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8z M14.5 8c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8z M17.5 12c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z")
     /** Sign out. */
@@ -416,16 +414,8 @@ object YpIcons {
     /** Shield with a tick: the verified badge on the identity card. */
     val ShieldCheck = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z M8.5,11.6 L11.1,14.2 L15.6,9.4")
 
-    /**
-     * Plain shield: the account-security watermark.
-     *
-     * Named ShieldSecurity, not Shield: the release line already has a `Shield` (a shield with a tick
-     * inside, used by the Settings watermark), and two properties with one name made every
-     * `YpIcons.Shield` reference ambiguous at compile time. A rename cannot change a pixel; deleting
-     * either one could silently swap a glyph on a screen, so both shapes stay and only the name moved
-     * (main, 11 Dec 2026).
-     */
-    val ShieldSecurity = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z")
+    /** Plain shield: the account-security watermark. */
+    val Shield = yp("M12,2.6 L19.8,5.6 V11.8 C19.8,16.6 16.5,19.8 12,21.4 C7.5,19.8 4.2,16.6 4.2,11.8 V5.6 Z")
 
     /** Sealed tick: the verified watermark on the identity card. */
     val Verified = yp("M12,12 m-8.6,0 a8.6,8.6 0 1 0 17.2,0 a8.6,8.6 0 1 0 -17.2,0 M8.4,12.2 L10.9,14.7 L15.7,9.3")

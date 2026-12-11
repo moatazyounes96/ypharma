@@ -116,21 +116,25 @@ object AuthStore {
         fallbackRole: String? = null,
         extra: Map<String, String> = emptyMap()
     ) {
+        fun JSONObject?.cleanStr(k: String): String? =
+            if (this == null || isNull(k)) null else optString(k).takeIf { it.isNotBlank() && it != "null" }
         val um = body.optJSONObject("user")?.optJSONObject("user_metadata")
-        val role = um?.optString("requested_role")?.takeIf { it.isNotEmpty() } ?: fallbackRole
+        val role = um.cleanStr("requested_role") ?: fallbackRole
         saveSession(email, body, role)
-        val nameAr = um?.optString("name_ar")?.takeIf { it.isNotBlank() } ?: extra["name_ar"]
-        val nameEn = um?.optString("name_en")?.takeIf { it.isNotBlank() } ?: extra["name_en"]
+        val nameAr = um.cleanStr("name_ar") ?: extra["name_ar"]
+        val nameEn = um.cleanStr("name_en") ?: extra["name_en"]
         if (nameAr != null || nameEn != null || extra.containsKey("name_ar") || extra.containsKey("name_en")) {
             saveNames(nameAr, nameEn)
         }
-        savePhone(um?.optString("phone")?.takeIf { it.isNotBlank() } ?: extra["phone"])
+        savePhone(um.cleanStr("phone") ?: extra["phone"])
     }
 
     private fun saveSession(email: String, body: JSONObject, role: String?) {
         if (!ready()) return
-        tokens.putString("access", body.optString("access_token"))
-        tokens.putString("refresh", body.optString("refresh_token"))
+        val acc = if (body.isNull("access_token")) "" else body.optString("access_token").takeIf { it != "null" }.orEmpty()
+        val ref = if (body.isNull("refresh_token")) "" else body.optString("refresh_token").takeIf { it != "null" }.orEmpty()
+        tokens.putString("access", acc)
+        tokens.putString("refresh", ref)
         prefs.edit().putString("email", email).apply()
         if (role != null) prefs.edit().putString("role", role).apply()
         // F8: the verification state comes from the server's app_metadata, never from the client.
@@ -180,7 +184,7 @@ object AuthStore {
                     // Existing confirmed address: Supabase answers 200 with an empty identities list.
                     val ids = body.optJSONArray("identities") ?: body.optJSONObject("user")?.optJSONArray("identities")
                     if (ids != null && ids.length() == 0) return@withContext Result.EXISTS
-                    if (body.optString("access_token").isNotEmpty()) { persistUserSession(email, body, role, extra); Result.OK }
+                    if ((!body.isNull("access_token") && body.optString("access_token").let { it.isNotBlank() && it != "null" })) { persistUserSession(email, body, role, extra); Result.OK }
                     else Result.CONFIRM_EMAIL
                 } else mapError(code, body)
             }
@@ -194,7 +198,7 @@ object AuthStore {
         return try {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=password", JSONObject().put("email", email).put("password", password))
-                if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
+                if (code in 200..299 && (!body.isNull("access_token") && body.optString("access_token").let { it.isNotBlank() && it != "null" })) {
                     persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
@@ -208,7 +212,7 @@ object AuthStore {
         return try {
             withContext(Dispatchers.IO) {
                 val (code, body) = backend.post("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh))
-                if (code in 200..299 && body.optString("access_token").isNotEmpty()) {
+                if (code in 200..299 && (!body.isNull("access_token") && body.optString("access_token").let { it.isNotBlank() && it != "null" })) {
                     persistUserSession(email, body); Result.OK
                 } else mapError(code, body)
             }
@@ -241,7 +245,7 @@ object AuthStore {
         return try {
             withContext(Dispatchers.IO) {
                 val (status, body) = backend.post("/auth/v1/verify", JSONObject().put("type", type).put("email", email).put("token", token))
-                if (status in 200..299 && body.optString("access_token").isNotEmpty()) {
+                if (status in 200..299 && (!body.isNull("access_token") && body.optString("access_token").let { it.isNotBlank() && it != "null" })) {
                     if (type == "recovery") {
                         startRecovery(body.optString("access_token"), body.optString("refresh_token"))
                     } else {

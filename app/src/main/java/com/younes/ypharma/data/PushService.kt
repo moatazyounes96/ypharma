@@ -45,8 +45,9 @@ class PushService : FirebaseMessagingService() {
                 lockscreenVisibility = androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC
             }
         )
+        val notifId = (System.currentTimeMillis() % 100000).toInt()
         val open = PendingIntent.getActivity(
-            this, 0,
+            this, notifId,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).apply { if (openTarget != null) putExtra("open", openTarget) },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -62,7 +63,7 @@ class PushService : FirebaseMessagingService() {
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(open)
             .build()
-        nm.notify((System.currentTimeMillis() % 100000).toInt(), n)
+        nm.notify(notifId, n)
     }
 
     companion object {

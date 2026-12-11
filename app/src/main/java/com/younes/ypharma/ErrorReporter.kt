@@ -92,7 +92,7 @@ object ErrorReporter {
         val appCtx = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try { enqueue(appCtx, currentScreen, "", "", "auto-crash") } catch (_: Exception) { }
+            try { enqueue(appCtx, currentScreen, "", "", "auto-crash") } catch (_: Throwable) { }
             if (previous != null) previous.uncaughtException(thread, throwable)
             else {
                 android.os.Process.killProcess(android.os.Process.myPid())
@@ -203,7 +203,7 @@ fun ReportErrorDialog(
                 value = comment,
                 onValueChange = { if (it.length <= 2000) comment = it },
                 textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, color = YpColor.Navy),
-                cursorBrush = SolidColor(YpColor.NavyFill),
+                cursorBrush = SolidColor(YpColor.Navy),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(100.dp)

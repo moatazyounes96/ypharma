@@ -175,7 +175,7 @@ fun OtpCodeScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = mint, disabledContainerColor = Color(0x334FD39C))
                 ) {
-                    Text(if (arabic) "تأكيد" else "Verify", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White, fontFamily = ff)
+                    Text(if (arabic) "تأكيد" else "Verify", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF06281F), fontFamily = ff)
                 }
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = { resend() }, enabled = !busy && cooldown == 0) {

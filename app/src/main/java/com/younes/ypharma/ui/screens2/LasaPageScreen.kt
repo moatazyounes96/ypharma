@@ -167,7 +167,7 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
             }
         }
 
-        if (query.trim().length >= 3 && !loading && !failed && results.isEmpty()) {
+        if (baseName(query).length >= 3 && !loading && !failed && results.isEmpty()) {
             DdCard(tokens = tokens, radius = 24.dp) {
                 Text(
                     if (arabic) "لا توجد أسماء مشابهة بمواد فعالة مختلفة"
