@@ -68,6 +68,9 @@ internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
 internal var LivePricesPreviewOverride: CloudCatalogRepository.LivePrices? = null
 /** Test hook: hold the tile in its "checking" state without a network round trip. */
 internal var AvailabilityCheckingPreviewOverride: Boolean = false
+/** Test hook: make the check fail at once, so the "couldn't check now" state can be rendered without
+ *  waiting on a real network timeout. */
+internal var AvailabilityFailedPreviewOverride: Boolean = false
 
 /**
  * The family every text style on this screen uses. The screen has its own AR/EN toggle that is
@@ -645,6 +648,7 @@ fun DetailScreen(
                                 priceCat.equals("biological", true) || priceCat.equals("biocides", true))
                         if (canCheck) {
                             if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
+                            if (AvailabilityFailedPreviewOverride) { availChecking = false; liveFailed = true; return@LaunchedEffect }
                             val previewLive = LivePricesPreviewOverride
                             if (previewLive != null) { live = previewLive; availChecking = false; return@LaunchedEffect }
                             // The availability tile needs the script's own answer as soon as the page opens,

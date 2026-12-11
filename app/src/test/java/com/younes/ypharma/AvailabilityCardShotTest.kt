@@ -7,6 +7,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.ui.screens2.AvailabilityCheckingPreviewOverride
+import com.younes.ypharma.ui.screens2.AvailabilityFailedPreviewOverride
 import com.younes.ypharma.ui.screens2.DetailPreviewOverride
 import com.younes.ypharma.ui.screens2.DetailScreen
 import com.younes.ypharma.ui.screens2.LivePricesPreviewOverride
@@ -34,6 +35,7 @@ class AvailabilityCardShotTest {
         DetailPreviewOverride = null
         LivePricesPreviewOverride = null
         AvailabilityCheckingPreviewOverride = false
+        AvailabilityFailedPreviewOverride = false
     }
 
     private val pkg = PackageDetail(
@@ -102,6 +104,7 @@ class AvailabilityCardShotTest {
     }
 
     @Test fun couldNotCheck() {
+        AvailabilityFailedPreviewOverride = true
         render("could-not-check-en", false)
     }
 }
