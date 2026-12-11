@@ -93,8 +93,6 @@ fun AlternativesScreen(
     }
     LaunchedEffect(picked) {
         val p = picked ?: return@LaunchedEffect
-        val pov = AlternativesPeersOverride
-        if (pov != null) { peers = pov; peersLoading = false; peersLoaded = true; return@LaunchedEffect }
         val detail = PackageDetail(
             category = p.category,
             rowNo = p.rowNo,
@@ -105,10 +103,16 @@ fun AlternativesScreen(
             dosageFormShortEn = p.shortFormEn,
             dosageFormShortAr = p.shortFormAr
         )
-        peersLoading = true; peersLoaded = false
         atcLoading = true; atcLoaded = false; atcFailed = false
-        peers = CloudCatalogRepository.fetchSameIngredient(detail)
-        peersLoading = false; peersLoaded = true
+        val pov = AlternativesPeersOverride
+        if (pov != null) {
+            // A test frame supplies both lists; the live path asks the catalogue for each.
+            peers = pov; peersLoading = false; peersLoaded = true
+        } else {
+            peersLoading = true; peersLoaded = false
+            peers = CloudCatalogRepository.fetchSameIngredient(detail)
+            peersLoading = false; peersLoaded = true
+        }
         val aov = AlternativesAtcOverride
         if (aov != null) {
             atc = aov
