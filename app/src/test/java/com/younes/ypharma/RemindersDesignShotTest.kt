@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // -ar in the qualifiers is load-bearing: the app resolves its strings through the locale
 // MainActivity builds from AppSettings, and without it every title renders in English.
-@Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav-ar")
+@Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav-ar-rEG")
 class RemindersDesignShotTest {
 
     @get:Rule val rule = createComposeRule()
