@@ -561,9 +561,12 @@ fun DoseScreen(
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
-                            // The mockup runs the scale 5 kg on the left to 45 kg on the right inside an
-                            // Arabic screen, so the slider and its labels are laid out left to right.
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            // In an Arabic screen the track runs from the right, so the minimum sits
+                            // at the right end and the fill grows leftwards with the rest of the
+                            // layout. The labels follow the same direction.
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
                             androidx.compose.material3.Slider(
                                 value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
                                 onValueChange = { v ->
@@ -599,33 +602,13 @@ fun DoseScreen(
                 // Both blocks, always: the age block used to be the else of the weight block, so it
                 // disappeared the moment the weight was shown.
                 if (showAge) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                            .padding(12.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (arabic) "العمر" else "Age",
-                                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                            )
-                            Spacer(Modifier.weight(1f))
-                            DdLatin(
-                                ageMonths?.let { m ->
-                                    if (m >= 24) ArNum.digits(fmt(m / 12.0), arabic) + (if (arabic) " سنة" else " yr")
-                                    else ArNum.digits(fmt(m), arabic) + (if (arabic) " شهر" else " mo")
-                                } ?: "—",
-                                tokens,
-                                size = 18f,
-                                weight = FontWeight.ExtraBold,
-                                color = brand,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
+                    // The summary line ("٢ سنة") is gone: with the years and months fields both on
+                    // screen it said the same thing a third time.
+                    Text(
+                        if (arabic) "العمر" else "Age",
+                        style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    Spacer(Modifier.height(6.dp))
                     // Years and months are two ways of writing the same number and both are always
                     // usable. Whichever was typed last wins and rewrites the other, so the two fields
                     // can never disagree on screen.
@@ -1222,12 +1205,17 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     val low = rule.mgPerKgLow
                     val high = rule.mgPerKgHigh
                     if (perDose != null && kg != null && low != null) {
-                        val perKg = if (high != null && Math.abs(high - low) > 0.001) fmt(low) + "-" + fmt(high) else fmt(low)
+                        // No mixed scripts: every number in Arabic-Indic digits and every unit in
+                        // Arabic, so there is no Latin run for the bidi algorithm to reorder.
+                        val perKg = if (high != null && Math.abs(high - low) > 0.001) {
+                            ArNum.digits(fmt(low), arabic) + "-" + ArNum.digits(fmt(high), arabic)
+                        } else ArNum.digits(fmt(low), arabic)
+                        val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
+                            ArNum.digits(fmt(perDose.first), arabic) + "-" + ArNum.digits(fmt(perDose.second), arabic)
+                        } else ArNum.digits(fmt(perDose.first), arabic)
                         val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
-                            ArNum.digits(perKg, arabic) + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
-                            ArNum.digits("$dosesPerDay", arabic) + " = " +
-                            ArNum.digits(fmt(perDose.first) + (if (Math.abs(perDose.second - perDose.first) > 0.001) "-" + fmt(perDose.second) else ""), arabic) +
-                            " " + unit
+                            perKg + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
+                            ArNum.digits("$dosesPerDay", arabic) + " = " + result + " " + unit
                         // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
                         // so if it does not fit on one line it is not shown.
                         var arithFits by remember(line) { mutableStateOf(true) }
@@ -1255,20 +1243,28 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 Spacer(Modifier.height(10.dp))
                 DdDivider(tokens)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (if (arabic) "الحد الأقصى: " else "Maximum: ") +
-                            (rule.maxSingleMg?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/جرعة" else " mg/dose") }
-                                ?: (if (arabic) "غير مذكور" else "not stated")),
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        leafletSourceLabel(rule.sourcePublisher, arabic),
-                        style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
-                    )
-                }
+                // Label above the value, full card width: side by side squeezed the Arabic label
+                // into a vertical strip at 390dp.
+                Text(
+                    if (arabic) "الحد الأقصى" else "Maximum",
+                    style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Text(
+                    rule.maxSingleMg?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/جرعة" else " mg/dose") }
+                        ?: (if (arabic) "لا يوجد حد أقصى منشور لهذه القاعدة" else "this rule states no maximum"),
+                    style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary),
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (arabic) "المصدر" else "Source",
+                    style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Text(
+                    leafletSourceLabel(rule.sourcePublisher, arabic),
+                    style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
+                    maxLines = 2,
+                )
             }
         if (rule.ageFloorAssumed) {
             Spacer(Modifier.height(4.dp))
