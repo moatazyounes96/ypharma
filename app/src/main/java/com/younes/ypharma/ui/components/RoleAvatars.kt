@@ -61,9 +61,11 @@ object RoleAvatars {
      * explicit choice (the face the person picked at signup), so it wins over the hash.
      */
     fun drawableFor(role: String, seed: String): Int {
+        if (replaceAllFaces) return DEFAULT
         val set = setFor(role)
         val s = seed.trim()
-        if (s.isEmpty()) return set[0]
+        // No face chosen: an empty seed, or the guest the profile card passes before sign-in.
+        if (s.isEmpty() || s.equals("guest", ignoreCase = true)) return DEFAULT
         val m = Regex("\\|v(\\d{1,2})$").find(s)
         if (m != null) return set[m.groupValues[1].toInt() % set.size]
         var h = 7
@@ -72,6 +74,16 @@ object RoleAvatars {
     }
 
     fun variantCount(role: String): Int = setFor(role).size
+
+    /**
+     * The single default, the owner's own vector (120dp, navy-to-emerald, leaf and silhouette).
+     * It stands in when nobody picked a face: an empty seed, or the "guest" the profile card passes
+     * before sign-in. The 24 faces stay for the people who chose one, and no asset is removed.
+     */
+    val DEFAULT: Int = R.drawable.avatar_default_yp
+
+    /** Test-only: makes every person show DEFAULT, so a frame can show the app with the sets retired. */
+    internal var replaceAllFaces: Boolean = false
 
     /** Indices of the male-presenting faces in a role's set; the rest are female-presenting (checked by eye, 3 men / 5 women in every set). */
     fun maleIndices(role: String): List<Int> = when (role.trim().lowercase()) {

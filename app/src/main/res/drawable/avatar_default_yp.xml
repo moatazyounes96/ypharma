@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+
+    <group>
+        <clip-path android:pathData="M60,0 A60,60 0 1,1 59.99,0 Z" />
+
+        <!-- Deep Navy to Emerald Mint Backdrop -->
+        <path android:pathData="M0,0 h120 v120 h-120 z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="8"
+                    android:startY="4"
+                    android:endX="104"
+                    android:endY="118">
+                    <item android:offset="0.0" android:color="#FF071332" />
+                    <item android:offset="0.52" android:color="#FF0E4A47" />
+                    <item android:offset="1.0" android:color="#FF0A7A4F" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Subtle Translucent Botanical Leaf Curves -->
+        <path
+            android:pathData="M10,80 C25,45 55,24 96,20 C84,55 58,76 10,80 Z"
+            android:fillColor="#2E4FD39C" />
+        <path
+            android:pathData="M110,92 C92,64 68,50 38,48 C50,74 74,90 110,92 Z"
+            android:fillColor="#1FDDF3E9" />
+
+        <!-- Clean Minimalist Neutral User Silhouette -->
+        <path
+            android:pathData="M60,27 A17,17 0 1,1 59.99,27 Z"
+            android:fillColor="#FFFFFFFF" />
+        <path
+            android:pathData="M27,104 C29,80 43,69 60,69 C77,69 91,80 93,104 Z"
+            android:fillColor="#FFDDF3E9" />
+    </group>
+</vector>
