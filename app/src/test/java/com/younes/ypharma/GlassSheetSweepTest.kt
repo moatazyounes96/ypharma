@@ -80,7 +80,7 @@ class GlassSheetSweepTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     }
 
@@ -99,7 +99,7 @@ class GlassSheetSweepTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     }
 

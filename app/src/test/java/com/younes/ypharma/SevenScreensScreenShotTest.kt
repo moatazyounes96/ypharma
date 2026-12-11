@@ -321,7 +321,7 @@ class SevenScreensScreenShotTest {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("seven-$name.png")
     }
 

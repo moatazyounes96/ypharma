@@ -59,7 +59,7 @@ class NumberedLeafletShotTest {
             }
         }
         rule.onNodeWithText(if (arabic) "دواعي الاستعمال" else "Indications").performClick()
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("num-$name.png")
     }
 

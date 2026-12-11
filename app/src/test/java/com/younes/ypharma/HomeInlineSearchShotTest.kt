@@ -69,7 +69,7 @@ class HomeInlineSearchShotTest {
         val input = rule.onNodeWithTag("home-search-input")
         input.assertIsFocused().performTextInput(match)
         val dropdown = rule.onNodeWithTag("home-search-dropdown")
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("medicines-$suffix-suggestions.png")
         try {
             rule.waitUntil(5_000) { dropdown.isDisplayed() }

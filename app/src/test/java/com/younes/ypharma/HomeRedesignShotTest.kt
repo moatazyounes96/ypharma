@@ -98,7 +98,7 @@ class HomeRedesignShotTest {
         rule.waitForIdle()
         if (scrollRailToEnd) {
             rule.onNodeWithTag("dept-rail-list").performScrollToIndex(7)
-            rule.waitForIdle()
+            rule.settleForShot()
         }
         rule.onRoot().captureRoboImage("vr-home-$name.png")
     }

@@ -35,7 +35,7 @@ class CommCardTest {
                 }
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("comm-$name.png")
     }
     @Test fun darkAr() = go("dark-ar", true, true)

@@ -23,7 +23,7 @@ class SplashLoginShotEnTest {
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
         rule.setContent { YpharmaTheme { c() } }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("sl-$name.png")
     }
     @Test fun splashChamomile() = shot("en-splash-chamomile", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f) }
@@ -47,7 +47,7 @@ class SplashLoginShotArTest {
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
         rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { c() } } }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("sl-$name.png")
     }
     @Test fun splashChamomile() = shot("ar-splash-chamomile", 0) { SplashScreen(arabic = true, plantIndex = 0, progressOverride = 0.72f) }
