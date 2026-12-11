@@ -558,6 +558,7 @@ fun DoseScreen(
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
                                     color = tokens.textPrimary,
+                                    modifier = Modifier.testTag("weight-value"),
                                 )
                             }
                             Spacer(Modifier.height(GapLabel))
@@ -568,6 +569,7 @@ fun DoseScreen(
                                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                             ) {
                             androidx.compose.material3.Slider(
+                                modifier = Modifier.testTag("weight-slider"),
                                 value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
@@ -630,6 +632,7 @@ fun DoseScreen(
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
                                     color = tokens.textPrimary,
+                                    modifier = Modifier.testTag("age-value"),
                                 )
                             }
                             Spacer(Modifier.height(GapLabel))
@@ -648,6 +651,7 @@ fun DoseScreen(
                                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                             ) {
                                 androidx.compose.material3.Slider(
+                                    modifier = Modifier.testTag("age-slider"),
                                     value = (ageMonths ?: 0.0).toFloat().coerceIn(0f, AGE_MAX_MONTHS),
                                     onValueChange = { v ->
                                         val m = Math.round(v).toInt()
@@ -1333,6 +1337,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                             Text(
                                 administered ?: mgText,
                                 style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                modifier = Modifier.testTag("dose-amount"),
                             )
                         }
                         if (administered != null) {

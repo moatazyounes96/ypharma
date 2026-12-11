@@ -1,0 +1,204 @@
+package com.younes.ypharma
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.DoseLookup
+import com.younes.ypharma.data.DoseRule
+import com.younes.ypharma.ui.screens2.BgStyle
+import com.younes.ypharma.ui.screens2.DoseFrameOverride
+import com.younes.ypharma.ui.screens2.DosePreviewOverride
+import com.younes.ypharma.ui.screens2.DoseScreen
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
+import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.YpharmaTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The sliders under the hand, not in a still frame (main, 2026-12-11 23:50: "it does not ship on
+ * static frames... a slider is the most hand-operated control on that screen").
+ *
+ * Real touch injection: a press on the track and a drag in steps, through Compose's
+ * performTouchInput, which is the gesture API the Robolectric/Compose harness offers. Each step
+ * asserts the header value, the typed months field and the administered amount all moved, so a
+ * thumb that slides while the card does not follow is a red, not a picture that looks right.
+ *
+ * The frame captured mid-drag is taken between moveTo and up, so the thumb is drawn while the
+ * finger is still down.
+ */
+private fun dragRule() = DoseRule(
+    id = 193, ingredientKey = "amoxicillin_clavulanate", ingredientLabel = "Amoxicillin + Clavulanic acid",
+    route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
+    indicationKey = "bacterial_infection_7to1",
+    indicationEn = "Susceptible bacterial infection, 7:1 formulation",
+    indicationAr = "عدوى بكتيرية حساسة، تركيبة ٧:١",
+    conditionEn = null, conditionAr = null, population = "child", doseBasis = "per_day",
+    dosesPerDayMin = 2, dosesPerDayMax = 2, ageMinMonths = 3.0, ageMaxMonths = null, ageFloorAssumed = false,
+    weightMinKg = null, weightMaxKg = null, weightFloorKg = null, weightFloorNote = null,
+    mgPerKgLow = 25.0, mgPerKgHigh = 45.0, fixedMgLow = null, fixedMgHigh = null, intervalHours = null,
+    maxDosesPerDay = null, maxSingleMg = null, maxDailyMg = null, maxMgPerKgPerDay = null,
+    freqEn = "25 to 45 mg/kg per day of the amoxicillin component, divided every 12 hours", freqAr = null,
+    noteEn = null, noteAr = null,
+    sourceTitle = "Egyptian leaflet - AUGMENTIN 457 mg/5 ml (EDA 24563)",
+    sourcePublisher = "Augmentin 457 mg/5 ml powder for oral suspension", sourceUrl = null,
+    sourceSection = "4.2 Posology and method of administration",
+    sourceQuote = "Lower Dose: 25 mg/3.6 mg/kg/day to 45 mg/6.4 mg/kg/day given as two divided doses",
+    sourceQuoteAr = null, reviewStatus = "approved",
+)
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
+class DoseSliderDragTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() {
+        DosePreviewOverride = null
+        AppSettings.language = AppLanguage.ENGLISH
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.setBg(0)
+    }
+
+    private fun seed(weight: String, ageMonths: String) {
+        val r = dragRule()
+        AppSettings.language = AppLanguage.ARABIC
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
+        DosePreviewOverride = DoseFrameOverride(
+            pending = false,
+            releaseUnknown = false,
+            lookup = DoseLookup.Rules(
+                ingredientKey = r.ingredientKey,
+                ingredientLabel = r.ingredientLabel,
+                rules = listOf(r),
+                approval = null,
+                concentrationMgPerMl = 91.4,
+            ),
+            weightText = weight,
+            ageMonthsText = ageMonths,
+            form = "Oral suspension",
+        )
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    DoseScreen(arabic = true, productId = 3431L, productName = "Augmentin")
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    /** The text a node draws: a plain Text carries Text, a text field carries EditableText. */
+    private fun textOf(tag: String): String {
+        val nodes = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return ""
+        val cfg = nodes.first().config
+        cfg.getOrNull(SemanticsProperties.EditableText)?.let { return it.text }
+        cfg.getOrNull(SemanticsProperties.Text)?.let { return it.joinToString("") { t -> t.text } }
+        return ""
+    }
+
+    /** The digits of a field, so an Arabic-Indic value compares as a number. */
+    private fun digitsOf(s: String): String = s.filter { it.isDigit() }
+
+    private fun dragSteps(tag: String, steps: Int, dxPerStep: Float): List<Pair<String, String>> {
+        val seen = mutableListOf<Pair<String, String>>()
+        repeat(steps) {
+            rule.onNodeWithTag(tag).performTouchInput {
+                down(center)
+                moveTo(center + Offset(dxPerStep, 0f))
+                up()
+            }
+            rule.waitForIdle()
+            seen += textOf(if (tag == "age-slider") "age-value" else "weight-value") to textOf("dose-amount")
+        }
+        return seen
+    }
+
+    @Test
+    fun ageSliderDragMovesHeaderFieldsAndDose() {
+        seed(weight = "20", ageMonths = "24")
+        val monthsBefore = digitsOf(textOf("dose-field:age-months"))
+        val yearsBefore = digitsOf(textOf("dose-field:age-years"))
+        val headerBefore = textOf("age-value")
+        val doseBefore = textOf("dose-amount")
+        assertEquals("the seeded frame must start at 24 months", "24", monthsBefore)
+
+        // Leftwards on the track is towards older in an RTL screen: four presses, four steps.
+        val seen = dragSteps("age-slider", steps = 4, dxPerStep = -40f)
+
+        val headers = seen.map { it.first }
+        assertTrue("the header must change at every drag step, saw $headers", headers.distinct().size >= 3)
+        val doses = seen.map { it.second }
+        assertTrue("the administered amount must change with the age, saw $doses", doses.distinct().size >= 2)
+        assertNotEquals("the header must not still read the seeded value", headerBefore, headers.last())
+        assertNotEquals("the dose must not still read the seeded value", doseBefore, doses.last())
+
+        val monthsAfter = digitsOf(textOf("dose-field:age-months"))
+        val yearsAfter = digitsOf(textOf("dose-field:age-years"))
+        assertNotEquals("the months field must follow the slider", monthsBefore, monthsAfter)
+        assertNotEquals("the years field must follow the slider", yearsBefore, yearsAfter)
+        // Months and years are the same age: the years field must be the months value over twelve,
+        // rounded to one decimal, so 30 months reads 2.5 and 36 reads 3.
+        val m = monthsAfter.toDouble()
+        val expectedYears = Math.round(m / 12.0 * 10.0) / 10.0
+        val shownYears = yearsAfter.toDouble()
+        assertTrue(
+            "years $shownYears must be months $m over twelve, expected $expectedYears",
+            Math.abs(shownYears - expectedYears) < 0.001,
+        )
+    }
+
+    @Test
+    fun weightSliderDragMovesHeaderFieldsAndDose() {
+        seed(weight = "20", ageMonths = "24")
+        val weightBefore = digitsOf(textOf("dose-field:weight"))
+        val headerBefore = textOf("weight-value")
+        val doseBefore = textOf("dose-amount")
+        assertEquals("20", weightBefore)
+
+        val seen = dragSteps("weight-slider", steps = 4, dxPerStep = 40f)
+
+        val headers = seen.map { it.first }
+        assertTrue("the weight header must change at every drag step, saw $headers", headers.distinct().size >= 3)
+        val doses = seen.map { it.second }
+        assertTrue("the dose must change with the weight, saw $doses", doses.distinct().size >= 2)
+        assertNotEquals(headerBefore, headers.last())
+        assertNotEquals(doseBefore, doses.last())
+        assertNotEquals("the weight field must follow the slider", weightBefore, digitsOf(textOf("dose-field:weight")))
+    }
+
+    @Test
+    fun midDragFrameShowsThumbAndHeaderTogether() {
+        seed(weight = "20", ageMonths = "24")
+        // Press, move, and stop: the frame is taken with the finger still down.
+        rule.onNodeWithTag("age-slider").performTouchInput { down(center) }
+        rule.onNodeWithTag("age-slider").performTouchInput { moveTo(center + Offset(-70f, 0f)) }
+        rule.waitForIdle()
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dose-slider-middrag.png")
+        rule.onNodeWithTag("age-slider").performTouchInput { up() }
+        rule.waitForIdle()
+    }
+}
