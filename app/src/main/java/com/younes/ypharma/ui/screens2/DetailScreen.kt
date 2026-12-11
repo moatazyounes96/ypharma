@@ -62,6 +62,12 @@ internal var DetailPreviewOverride: PackageDetail? = null
  */
 internal class DetailReviewsPreview(val count: Int, val average: Double?, val comments: List<RatingComment>)
 internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
+/** Test hook for the availability tile: when set, the screen reads this instead of calling the price
+ *  script, so the four states (in stock / not found / checking / could not check) can be rendered.
+ *  Nothing in a normal run sets it. */
+internal var LivePricesPreviewOverride: CloudCatalogRepository.LivePrices? = null
+/** Test hook: hold the tile in its "checking" state without a network round trip. */
+internal var AvailabilityCheckingPreviewOverride: Boolean = false
 
 /**
  * The family every text style on this screen uses. The screen has its own AR/EN toggle that is
@@ -638,6 +644,9 @@ fun DetailScreen(
                         val canCheck = rowNo > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
                                 priceCat.equals("biological", true) || priceCat.equals("biocides", true))
                         if (canCheck) {
+                            if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
+                            val previewLive = LivePricesPreviewOverride
+                            if (previewLive != null) { live = previewLive; availChecking = false; return@LaunchedEffect }
                             // The availability tile needs the script's own answer as soon as the page opens,
                             // not only when the price sheet is tapped: "Not checked yet" on a product the
                             // script can answer is a state this screen never shows (Moa, 11 Dec 2026).
