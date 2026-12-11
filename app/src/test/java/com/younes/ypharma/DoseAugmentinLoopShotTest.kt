@@ -158,9 +158,10 @@ class DoseAugmentinLoopShotTest {
         rule.waitForIdle()
 
         // Now the age, in the field that is left.
+        // The first field is the product search box; the age field is the one after it.
         val afterSwitch = rule.onAllNodes(hasSetTextAction())
-        afterSwitch[afterSwitch.fetchSemanticsNodes().size - 1].performScrollTo()
-        afterSwitch[afterSwitch.fetchSemanticsNodes().size - 1].performTextInput("24")
+        afterSwitch[1].performScrollTo()
+        afterSwitch[1].performTextInput("24")
         rule.waitForIdle()
 
         // Pick the indication, which is what makes the screen compute a dose.
