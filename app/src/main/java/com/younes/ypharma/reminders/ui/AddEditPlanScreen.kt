@@ -136,7 +136,7 @@ fun AddEditPlanScreen(
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
             com.younes.ypharma.ui.screens2.DdCurvedHeader(
-                tokens = tokens,
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 ar = arabic,
                 title = stringResource(if (isEditing) R.string.title_edit_plan else R.string.title_add_plan),
                 onBack = onBack,

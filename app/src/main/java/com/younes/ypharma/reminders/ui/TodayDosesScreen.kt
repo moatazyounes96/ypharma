@@ -127,7 +127,7 @@ fun TodayDosesScreen(
         ) {
             // THE SHARED CURVED HEADER, with the three actions this screen owns in its trailing slot.
             com.younes.ypharma.ui.screens2.DdCurvedHeader(
-                tokens = tokens,
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 ar = arabic,
                 title = stringResource(R.string.title_today_doses),
                 subtitle = dayLabel,

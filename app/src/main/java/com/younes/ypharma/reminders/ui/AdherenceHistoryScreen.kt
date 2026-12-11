@@ -63,7 +63,7 @@ fun AdherenceHistoryScreen(
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
             com.younes.ypharma.ui.screens2.DdCurvedHeader(
-                tokens = tokens,
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 ar = arabic,
                 title = (if (arabic) "سجل الالتزام" else stringResource(R.string.title_adherence_history)),
                 onBack = onBack,

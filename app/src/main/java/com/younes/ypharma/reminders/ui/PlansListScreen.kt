@@ -41,7 +41,7 @@ fun PlansListScreen(
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
             com.younes.ypharma.ui.screens2.DdCurvedHeader(
-                tokens = tokens,
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 ar = arabic,
                 title = stringResource(R.string.title_medication_plans),
                 onBack = onBack,
