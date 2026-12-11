@@ -381,7 +381,8 @@ class SweepMatrixShotTest {
         productName = "أوجمنتين ٤٥٧ مجم/٥ مل معلق",
     )
 
-    // ---- the dose calculator, three themes ---------------------------------------------------    @Test fun cell_01_splash_light_ar() = cell("01-splash", "light", true, "signed out, empty") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
+    // ---- the grid ----------------------------------------------------------------------------
+    @Test fun cell_01_splash_light_ar() = cell("01-splash", "light", true, "signed out, empty") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
     @Test fun cell_01_splash_light_en() = cell("01-splash", "light", false, "signed out, empty") { SplashScreen(arabic = false, durationMs = 0, progressOverride = 0.5f) }
     @Test fun cell_01_splash_dark_ar() = cell("01-splash", "dark", true, "signed out, empty") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
     @Test fun cell_01_splash_dark_en() = cell("01-splash", "dark", false, "signed out, empty") { SplashScreen(arabic = false, durationMs = 0, progressOverride = 0.5f) }
