@@ -158,7 +158,12 @@ def one(d, i, rows):
     rec = {'tag': tag, 'query': q, 'row_no': d['row_no'], 'search_hit': '',
            'detail_opened': '', 'name': '', 'company': '', 'form': '', 'strength': '',
            'note': ''}
-    if not back_to_search():
+    # Run 48736190299 measured Yasmin completely (hit, detail, name, company, form, strength all yes)
+    # and then typed every later search into a screen with no field: it was still on the drug page.
+    # back_to_search() is replaced by the route every other leg uses to get home, which handles the
+    # guest wall, the launcher and a screen it does not recognise, and never presses BACK from home.
+    qa._ensure_home()
+    if not on_search(qa.dump()):
         rec['note'] = 'could not get back to the search screen'
         return rec
     res = {}
