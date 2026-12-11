@@ -47,7 +47,7 @@ private fun longNamePost(arabic: Boolean) = CommunityPost(
 class TalkRowArShotTest : BaseVrShots("ar", arabic = true, dark = false) {
     @After fun clearFeed() { FeedCache.clear() }
     @Test fun talkRowLongName() {
-        FeedCache["all"] = listOf(longNamePost(true)) to null
+        FeedCache["guest|ar|foryou"] = listOf(longNamePost(true)) to null
         shot("talk-row-long-name") { CommunityScreen(arabic = true) }
     }
 }
@@ -58,7 +58,7 @@ class TalkRowArShotTest : BaseVrShots("ar", arabic = true, dark = false) {
 class TalkRowEnShotTest : BaseVrShots("en", arabic = false, dark = false) {
     @After fun clearFeed() { FeedCache.clear() }
     @Test fun talkRowLongName() {
-        FeedCache["all"] = listOf(longNamePost(false)) to null
+        FeedCache["guest|en|foryou"] = listOf(longNamePost(false)) to null
         shot("talk-row-long-name") { CommunityScreen(arabic = false) }
     }
 }
