@@ -1,45 +1,124 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.unit.dp
 import android.provider.OpenableColumns
 import org.json.JSONObject
 import com.younes.ypharma.data.AuthStore
 import com.younes.ypharma.data.CommunityApi
-import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
+import com.younes.ypharma.ui.components.YpTestStatusBarInset
+import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.launch
 
 /**
- * Edit account, laid out like the profile page: one card per subject, a section label above each.
- * Everything here is saved on its own, and the two sensitive changes (email, password) go through
- * their own flows instead of an inline field.
+ * Edit account, rebuilt to the mockup Moa sent on 11 Dec 2026.
+ *
+ * Only the drawing changed. Every flow behind the screen is the one that was there: the same
+ * AuthStore writes, the same CommunityApi profile calls, the same photo picker and crop, the same
+ * verification lock that stops a verified account from editing its role or syndicate number, and the
+ * same change-email and change-password screens.
+ *
+ * The screen is split in two so a frame can render it: [EditAccountScreen] owns the state and the
+ * calls, [EditAccountContent] draws what it is handed and reports taps back.
  */
+
+/** Everything the screen shows, with no state or coroutine behind it. */
+data class EditAccountUi(
+    val arabic: Boolean = false,
+    val nameAr: String = "",
+    val nameEn: String = "",
+    val phone: String = "",
+    val displayName: String = "",
+    val handle: String = "",
+    val initial: String = "Y",
+    val avatar: android.graphics.Bitmap? = null,
+    val verified: Boolean = false,
+    val roleKey: String = "patient",
+    val roleLabel: String = "",
+    val locked: Boolean = false,
+    val syndicate: String = "",
+    val practice: String = "practicing",
+    val email: String = "",
+    val emailOpen: Boolean = false,
+    val newEmail: String = "",
+    val handleMsg: String? = null,
+    val handleOk: Boolean? = null,
+    val location: String = "",
+    val bio: String = "",
+    val specialties: List<String> = emptyList(),
+    val specInput: String = "",
+    val busy: Boolean = false,
+    val needsVerify: Boolean = false,
+    val msg: String? = null,
+    val ok: Boolean = true,
+    val pMsg: String? = null,
+    val pOk: Boolean = true,
+    val canSaveDetails: Boolean = false,
+)
+
+/** Every tap the screen can raise. Nothing here is decided in the UI. */
+class EditAccountActions(
+    val onBack: () -> Unit = {},
+    val onPickPhoto: () -> Unit = {},
+    val onNameAr: (String) -> Unit = {},
+    val onNameEn: (String) -> Unit = {},
+    val onPhone: (String) -> Unit = {},
+    val onSaveDetails: () -> Unit = {},
+    val onRole: (String) -> Unit = {},
+    val onPractice: (String) -> Unit = {},
+    val onSaveRole: () -> Unit = {},
+    val onOpenVerification: () -> Unit = {},
+    val onHandle: (String) -> Unit = {},
+    val onLocation: (String) -> Unit = {},
+    val onBio: (String) -> Unit = {},
+    val onSpecInput: (String) -> Unit = {},
+    val onAddSpec: () -> Unit = {},
+    val onRemoveSpec: (String) -> Unit = {},
+    val onSavePublic: () -> Unit = {},
+    val onToggleEmail: () -> Unit = {},
+    val onNewEmail: (String) -> Unit = {},
+    val onSendEmailLink: () -> Unit = {},
+    val onOpenPassword: () -> Unit = {},
+)
+
 @Composable
 fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVerification: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
@@ -204,278 +283,1013 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         )
     }
 
-    Column(Modifier.fillMaxSize()) {
-        // Top bar
-        Row(
-            Modifier.fillMaxWidth().background(androidx.compose.material3.MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(YpColor.SurfaceSubtle).clickable { onBack() }, contentAlignment = Alignment.Center) {
-                com.younes.ypharma.ui.components.YpGlyph(
-                    if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
+    val summaryName = nameAr.ifBlank { nameEn }.ifBlank { pHandle }.ifBlank { t("حسابي", "My account") }
+    val initial = (nameEn.ifBlank { nameAr }).ifBlank { pHandle }
+        .ifBlank { AuthStore.signedInId.orEmpty() }.take(1).uppercase().ifBlank { "Y" }
+    val roleLabel = when (role) {
+        "doctor" -> t("طبيب", "Doctor")
+        "pharmacist" -> t("صيدلي", "Pharmacist")
+        "dentist" -> t("طبيب أسنان", "Dentist")
+        else -> t("مستخدم", "User")
+    }
+
+    EditAccountContent(
+        ui = EditAccountUi(
+            arabic = arabic,
+            nameAr = nameAr, nameEn = nameEn, phone = phone,
+            displayName = summaryName, handle = pHandle, initial = initial, avatar = avatar,
+            verified = locked, roleKey = role, roleLabel = roleLabel,
+            locked = locked, syndicate = syndicate, practice = practice,
+            email = AuthStore.signedInId.orEmpty(), emailOpen = emailOpen, newEmail = newEmail,
+            handleMsg = pHandleMsg, handleOk = pHandleOk,
+            location = pLocation, bio = pBio, specialties = pSpec, specInput = pSpecInput,
+            busy = busy, needsVerify = needsVerify,
+            msg = msg, ok = ok, pMsg = pMsg, pOk = pOk,
+            canSaveDetails = nameAr.isNotBlank() || nameEn.isNotBlank(),
+        ),
+        actions = EditAccountActions(
+            onBack = onBack,
+            onPickPhoto = { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+            onNameAr = { nameAr = it },
+            onNameEn = { nameEn = it },
+            onPhone = { phone = it },
+            onSaveDetails = {
+                run(t("تم حفظ البيانات.", "Details saved.")) { AuthStore.updateAccount(nameAr, nameEn, phone) }
+            },
+            onRole = { if (!locked) { role = it; needsVerify = false } },
+            onPractice = { if (!locked) practice = it },
+            onSaveRole = {
+                // Verified accounts never reach the request: the button is not drawn, and the action
+                // refuses even if it is somehow invoked.
+                if (!busy && !locked) {
+                    busy = true; msg = null
+                    scope.launch {
+                        val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
+                        busy = false
+                        if (r.ok) {
+                            AuthStore.saveRole(role); ok = true; needsVerify = role != "patient"
+                            msg = if (needsVerify) t("تم الحفظ. قدّم طلب توثيق جديد لتفعيل الدور.", "Saved. Submit a new verification request to confirm the role.") else t("تم الحفظ.", "Saved.")
+                        } else {
+                            ok = false
+                            msg = when {
+                                r.error?.contains("LOCKED_VERIFIED") == true -> t("الحساب موثّق، لا يمكن التعديل.", "The account is verified and cannot be edited.")
+                                r.error?.contains("INVALID_INPUT") == true -> t("راجع البيانات. رقم القيد مطلوب للأدوار المهنية.", "Check the details. A syndicate number is required for professional roles.")
+                                else -> t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
+                            }
+                        }
+                    }
+                }
+            },
+            onOpenVerification = onOpenVerification,
+            onHandle = { pHandle = com.younes.ypharma.data.Username.typing(it) },
+            onLocation = { if (it.length <= 80) pLocation = it },
+            onBio = { if (it.length <= 400) pBio = it },
+            onSpecInput = { if (it.length <= 40) pSpecInput = it },
+            onAddSpec = {
+                val s = pSpecInput.trim()
+                if (s.isNotEmpty() && pSpec.size < 6 && pSpec.none { it.equals(s, true) }) { pSpec = pSpec + s; pSpecInput = "" }
+            },
+            onRemoveSpec = { pSpec = pSpec - it },
+            onSavePublic = {
+                if (!busy) {
+                    val nameErr = com.younes.ypharma.data.Username.error(pHandle, arabic)
+                    if (nameErr != null) { pOk = false; pMsg = nameErr }
+                    else {
+                        busy = true; pMsg = null
+                        scope.launch {
+                            val r = CommunityApi.setMyProfile(pHandle.trim().lowercase(), pLocation.trim(), pBio.trim(), pSpec)
+                            busy = false
+                            val err = r.error ?: ""
+                            pOk = r.ok
+                            pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
+                            else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
+                            else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That username is reserved.")
+                            else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
+                            else if (err.contains("HANDLE_COOLDOWN")) {
+                                val d = com.younes.ypharma.data.Username.cooldownDays(err) ?: com.younes.ypharma.data.Username.COOLDOWN_DAYS
+                                t("تقدر تغيّر اسم المستخدم بعد $d يوم.", "You can change your username in $d days.")
+                            }
+                            else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من ٤٠٠ حرف.", "Bio is over 400 characters.")
+                            else if (err.contains("LOCATION_TOO_LONG")) t("المكان أطول من ٨٠ حرف.", "Location is over 80 characters.")
+                            else if (err.contains("TOO_MANY_SPECIALTIES")) t("٦ تخصصات كحد أقصى.", "Six specialties at most.")
+                            else t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
+                        }
+                    }
+                }
+            },
+            onToggleEmail = { emailOpen = !emailOpen },
+            onNewEmail = { newEmail = it },
+            onSendEmailLink = {
+                run(t("أرسلنا رابط التأكيد. البريد بيتغير بعد ما تأكده.", "Confirmation link sent. The email changes once you confirm it.")) { AuthStore.changeEmail(newEmail) }
+            },
+            onOpenPassword = { showPwScreen = true },
+        ),
+    )
+}
+
+/** The screen as it is drawn: header, five cards, no bottom bar. */
+@Composable
+fun EditAccountContent(
+    ui: EditAccountUi,
+    actions: EditAccountActions,
+    tokens: FourTokens = rememberFourThemeTokens(),
+    modifier: Modifier = Modifier,
+) {
+    val arabic = ui.arabic
+    FourCanvas(tokens, modifier) {
+        Column(Modifier.fillMaxSize()) {
+            EditHeader(tokens, arabic, actions.onBack)
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                val stateMsg = ui.msg
+                if (stateMsg != null) {
+                    item { StatusBanner(stateMsg, ui.ok, tokens, arabic) }
+                }
+                item { IdentityCard(ui, actions, tokens) }
+                item {
+                    Section(if (arabic) "الدور والنقابة" else "ROLE AND SYNDICATE", tokens, arabic) {
+                        RoleCard(ui, actions, tokens)
+                    }
+                }
+                item {
+                    Section(if (arabic) "البيانات الشخصية" else "PERSONAL DETAILS", tokens, arabic) {
+                        PersonalCard(ui, actions, tokens)
+                    }
+                }
+                item {
+                    Section(if (arabic) "الملف العام" else "PUBLIC PROFILE", tokens, arabic) {
+                        PublicProfileCard(ui, actions, tokens)
+                    }
+                }
+                item {
+                    Section(if (arabic) "أمان الحساب" else "ACCOUNT SECURITY", tokens, arabic) {
+                        SecurityCard(ui, actions, tokens)
+                    }
+                }
             }
-            Text(t("تعديل الحساب", "Edit account"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = YpColor.Navy)
+        }
+    }
+}
+
+@Composable
+private fun EditHeader(tokens: FourTokens, arabic: Boolean, onBack: () -> Unit) {
+    FourHeader(tokens) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(YpTestStatusBarInset.current?.let { Modifier.padding(top = it) } ?: Modifier.statusBarsPadding())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val shape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(shape)
+                    .background(Color(0x1AFFFFFF))
+                    .border(1.dp, Color(0x1AFFFFFF), shape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                YpIcon(YpIcons.ArrowBack, contentDescription = null, tint = Color.White, size = 18.dp)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Text(
+                    if (arabic) "تعديل الحساب" else "Edit account",
+                    style = fourStyle(arabic, 16f, FontWeight.ExtraBold, Color.White, lineHeight = 20f),
+                )
+            }
             Spacer(Modifier.size(36.dp))
         }
-        // The result of the last save stays in view at the top; at the bottom of a long form it was easy to miss
-        // (Moa: the page never told him whether the change was saved, or what the error was).
-        val stateMsg = msg
-        if (stateMsg != null) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(if (ok) YpColor.MintTint else Color(0xFFFFEDED))
-                    .padding(horizontal = YpDs.Inset, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+    }
+}
+
+@Composable
+private fun Section(
+    label: String,
+    tokens: FourTokens,
+    arabic: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Column {
+        FourSectionLabel(label, tokens, arabic)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+@Composable
+private fun StatusBanner(text: String, ok: Boolean, tokens: FourTokens, arabic: Boolean) {
+    val tint = if (ok) Color(0xFF10B981) else Color(0xFFE11D48)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tint.copy(alpha = if (tokens.isDark) 0.16f else 0.10f))
+            .border(1.dp, tint.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text,
+            style = fourStyle(arabic, 12f, FontWeight.SemiBold, if (tokens.isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)),
+        )
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 1. Photo and identity
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun IdentityCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
+    val arabic = ui.arabic
+    SurfaceGlass(tokens) {
+        Box(Modifier.fillMaxWidth()) {
+            Watermark(
+                icon = YpIcons.Verified,
+                tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.11f else 0.09f),
+                size = 80.dp,
+                alignment = Alignment.TopEnd,
+                offsetX = 8.dp,
+                offsetY = (-8).dp,
+            )
+            Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(Modifier.size(80.dp)) {
+                    // 4dp ring around the photo: white at 80% on the light themes, 10% on the dark ones.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .background(if (tokens.isDark) Color(0x1AFFFFFF) else Color(0xCCFFFFFF))
+                            .padding(4.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFFC81E42), Color(0xFFBE123C)))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val bmp = ui.avatar
+                            if (bmp != null) {
+                                Image(bmp.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            } else {
+                                Text(
+                                    ui.initial,
+                                    style = fourStyle(arabic, 24f, FontWeight.ExtraBold, Color.White, lineHeight = 26f),
+                                )
+                            }
+                        }
+                    }
+                    // Camera button: the only way to the picker, and it opens the same picker as before.
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(if (tokens.isDark) Color.White else Color(0xFF141926))
+                            .border(2.dp, if (tokens.isDark) Color(0xFF18181B) else Color.White, CircleShape)
+                            .clickable(onClick = actions.onPickPhoto),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        YpIcon(
+                            YpIcons.Camera, contentDescription = null,
+                            tint = if (tokens.isDark) Color(0xFF141926) else Color.White, size = 14.dp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    stateMsg,
-                    color = if (ok) YpColor.MintDark else YpColor.Danger,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold
+                    ui.displayName,
+                    style = fourStyle(arabic, 18f, FontWeight.ExtraBold, tokens.textPrimary, lineHeight = 23f),
+                )
+                if (ui.handle.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "@${ui.handle}",
+                        style = fourStyle(arabic, 12f, FontWeight.SemiBold, tokens.textSecondary,
+                            lineHeight = 16f, direction = TextDirection.Ltr),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (ui.verified) VerifiedChip(tokens, arabic)
+                    RoleChip(ui.roleLabel, tokens, arabic)
+                }
+                Spacer(Modifier.height(14.dp))
+                UploadButton(ui.busy, tokens, arabic, actions.onPickPhoto)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (arabic) "JPG أو PNG أو WebP، بحد أقصى 5 ميجابايت."
+                    else "JPG, PNG or WebP, up to 5 MB.",
+                    style = fourStyle(arabic, 10f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.85f), lineHeight = 13f),
                 )
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = YpDs.Inset)) {
-            Spacer(Modifier.height(YpDs.Inset))
+    }
+}
 
-            // Photo
-            YpSectionCard {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(96.dp).clip(CircleShape).background(YpColor.MintTint), contentAlignment = Alignment.Center) {
-                        val bmp = avatar
-                        if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        else {
-                            // A blank name used to leave the circle empty, which reads as a missing photo.
-                            val initial = (nameEn.ifBlank { nameAr }).ifBlank { pHandle }
-                                .ifBlank { AuthStore.signedInId.orEmpty() }.take(1).uppercase().ifBlank { "Y" }
-                            Text(initial, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = YpColor.MintDark)
-                        }
-                    }
-                    // Summary block: name, handle and the two status chips, as in the mockup
-                    // (Moa's answer via Main, 6 Dec 2026). The photo controls stay underneath.
-                    val summaryName = nameAr.ifBlank { nameEn }.ifBlank { pHandle }.ifBlank { t("حسابي", "My account") }
-                    Spacer(Modifier.height(10.dp))
-                    Text(summaryName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = YpColor.Navy)
-                    if (pHandle.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text("@" + pHandle, fontSize = 13.sp, color = YpColor.TextMuted)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (locked) {
-                            Box(Modifier.clip(RoundedCornerShape(50)).background(YpColor.MintTint).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                Text(t("حساب موثّق", "Verified"), color = YpColor.MintDark, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+@Composable
+private fun VerifiedChip(tokens: FourTokens, arabic: Boolean) {
+    val green = Color(0xFF10B981)
+    val text = if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669)
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(green.copy(alpha = 0.12f))
+            .border(1.dp, green.copy(alpha = 0.25f), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        YpIcon(YpIcons.ShieldCheck, contentDescription = null, tint = text, size = 12.dp)
+        Text(
+            if (arabic) "موثّق" else "Verified",
+            style = fourStyle(arabic, 11f, FontWeight.ExtraBold, text, lineHeight = 14f),
+        )
+    }
+}
+
+@Composable
+private fun RoleChip(label: String, tokens: FourTokens, arabic: Boolean) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+    ) {
+        Text(label, style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textSecondary, lineHeight = 14f))
+    }
+}
+
+@Composable
+private fun UploadButton(enabled: Boolean, tokens: FourTokens, arabic: Boolean, onClick: () -> Unit) {
+    val accent = tokens.accent(Color(0xFFC81E42), Color(0xFFFB7185))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            YpIcon(YpIcons.Upload, contentDescription = null, tint = accent, size = 14.dp)
+            Text(
+                if (arabic) "رفع صورة من الملفات" else "Upload a photo from files",
+                style = fourStyle(arabic, 12f, FontWeight.ExtraBold, accent, lineHeight = 16f),
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 2. Role and syndicate
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun RoleCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
+    val arabic = ui.arabic
+    SurfaceGlass(tokens) {
+        Box(Modifier.fillMaxWidth()) {
+            Watermark(
+                icon = YpIcons.Padlock,
+                tint = Color(0xFF10B981).copy(alpha = if (tokens.isDark) 0.09f else 0.08f),
+                size = 80.dp,
+                alignment = Alignment.BottomEnd,
+                offsetX = 8.dp,
+                offsetY = 12.dp,
+            )
+            Column(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (ui.locked) LockedBanner(tokens, arabic)
+
+                val roles = listOf(
+                    "patient" to (if (arabic) "مستخدم" else "User"),
+                    "pharmacist" to (if (arabic) "صيدلي" else "Pharmacist"),
+                    "doctor" to (if (arabic) "طبيب" else "Doctor"),
+                    "dentist" to (if (arabic) "طبيب أسنان" else "Dentist"),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    roles.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (key, label) ->
+                                OptionCell(
+                                    label = label,
+                                    selected = ui.roleKey == key,
+                                    enabled = !ui.locked,
+                                    height = 40.dp,
+                                    tokens = tokens,
+                                    arabic = arabic,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { actions.onRole(key) },
+                                )
                             }
                         }
-                        val roleLabel = when (role) {
-                            "doctor" -> t("طبيب", "Doctor")
-                            "pharmacist" -> t("صيدلي", "Pharmacist")
-                            "dentist" -> t("طبيب أسنان", "Dentist")
-                            else -> t("مستخدم", "User")
-                        }
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(YpColor.SurfaceSubtle).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                            Text(roleLabel, color = YpColor.Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    YpSecondaryButton(t("ارفع صورة من الملفات", "Upload a photo from files"), enabled = !busy) { avatarPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) }
-                    Spacer(Modifier.height(6.dp))
-                    Text(t("JPG أو PNG أو WebP، حتى 5 ميجابايت.", "JPG, PNG or WebP, up to 5 MB."), color = YpColor.TextMuted, fontSize = 11.sp)
                 }
-            }
 
-            YpSectionLabel(t("الدور والنقابة", "Role and syndicate"))
-            YpSectionCard {
-                if (locked) {
-                    Text(t("حسابك موثّق، فالدور ورقم النقابة مقفولين. للتغيير تواصل مع الإدارة.",
-                        "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them."),
-                        color = YpColor.TextMuted, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                }
-                val roles = listOf("patient" to t("مستخدم", "User"), "pharmacist" to t("صيدلي", "Pharmacist"), "doctor" to t("طبيب", "Doctor"), "dentist" to t("طبيب أسنان", "Dentist"))
-                // Four chips never fit one row at 390 dp in English ("Dentist" was cut mid-word), so they
-                // sit two per row with half the card width each (Moa's pass, 6 Dec 2026).
-                roles.chunked(2).forEachIndexed { i, pair ->
-                    if (i > 0) Spacer(Modifier.height(8.dp))
+                if (ui.roleKey != "patient") {
+                    Column {
+                        Text(
+                            if (arabic) "رقم القيد بالنقابة" else "Syndicate registration number",
+                            style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textPrimary.copy(alpha = 0.8f), lineHeight = 14f),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        FourField(
+                            value = ui.syndicate,
+                            onChange = {},
+                            tokens = tokens,
+                            arabic = arabic,
+                            ltr = true,
+                            enabled = !ui.locked,
+                            // A verified account does not get an editable field here: no keyboard, no
+                            // caret, no paste. It is drawn as a value that reads as locked, which is
+                            // also what a screen reader is told.
+                            readOnly = ui.locked,
+                            lockedLabel = if (arabic) "مقفول بعد التوثيق" else "Locked after verification",
+                            height = 44.dp,
+                            alpha = if (ui.locked) 0.8f else 1f,
+                            trailing = {
+                                if (ui.locked) {
+                                    YpIcon(YpIcons.Padlock, contentDescription = null, tint = tokens.textSecondary, size = 14.dp)
+                                }
+                            },
+                        )
+                    }
+                    val practices = listOf(
+                        "practicing" to (if (arabic) "ممارس" else "Practicing"),
+                        "student" to (if (arabic) "طالب" else "Student"),
+                        "retired" to (if (arabic) "متقاعد" else "Retired"),
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (k, label) ->
-                            FilterChip(
-                                selected = role == k,
-                                onClick = { if (!locked) { role = k; needsVerify = false } },
-                                enabled = !locked,
+                        practices.forEach { (key, label) ->
+                            OptionCell(
+                                label = label,
+                                selected = ui.practice == key,
+                                enabled = !ui.locked,
+                                height = 36.dp,
+                                tokens = tokens,
+                                arabic = arabic,
                                 modifier = Modifier.weight(1f),
-                                label = { Text(label) }
+                                onClick = { actions.onPractice(key) },
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                if (role != "patient") {
-                    YpField(t("رقم القيد بالنقابة", "Syndicate registration number"), syndicate, { if (!locked) syndicate = it })
-                    Spacer(Modifier.height(10.dp))
-                    val prs = listOf("practicing" to t("ممارس", "Practicing"), "student" to t("طالب", "Student"), "retired" to t("متقاعد", "Retired"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        prs.forEach { (k, label) -> FilterChip(selected = practice == k, onClick = { if (!locked) practice = k }, enabled = !locked, label = { Text(label) }) }
-                    }
-                    Spacer(Modifier.height(10.dp))
+
+                if (!ui.locked) {
+                    PrimaryButton(if (arabic) "حفظ الدور والنقابة" else "Save role and syndicate", !ui.busy, tokens, arabic, actions.onSaveRole)
                 }
-                if (!locked) {
-                    YpPrimaryButton(text = t("حفظ الدور والنقابة", "Save role and syndicate"), enabled = !busy) {
-                        if (busy) return@YpPrimaryButton
-                        busy = true; msg = null
-                        scope.launch {
-                            val r = CommunityApi.updateMyProfessional(role, syndicate, practice)
-                            busy = false
-                            if (r.ok) {
-                                AuthStore.saveRole(role); ok = true; needsVerify = role != "patient"
-                                msg = if (needsVerify) t("تم الحفظ. قدّم طلب توثيق جديد لتفعيل الدور.", "Saved. Submit a new verification request to confirm the role.") else t("تم الحفظ.", "Saved.")
-                            } else {
-                                ok = false
-                                msg = when {
-                                    r.error?.contains("LOCKED_VERIFIED") == true -> t("الحساب موثّق، لا يمكن التعديل.", "The account is verified and cannot be edited.")
-                                    r.error?.contains("INVALID_INPUT") == true -> t("راجع البيانات. رقم القيد مطلوب للأدوار المهنية.", "Check the details. A syndicate number is required for professional roles.")
-                                    else -> t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
-                                }
-                            }
+                if (ui.needsVerify) {
+                    SecondaryButton(if (arabic) "تقديم طلب توثيق جديد" else "Submit a new verification request", tokens, arabic, actions.onOpenVerification)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockedBanner(tokens: FourTokens, arabic: Boolean) {
+    val green = Color(0xFF10B981)
+    val text = if (tokens.isDark) Color(0xFFA7F3D0) else Color(0xFF065F46)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(green.copy(alpha = 0.10f))
+            .border(1.dp, green.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        YpIcon(YpIcons.Padlock, contentDescription = null, tint = if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669), size = 16.dp)
+        Text(
+            if (arabic) "حسابك موثّق، لذلك تم قفل الدور ورقم القيد بالنقابة. تواصل مع فريق الإدارة لتعديلهما."
+            else "Your account is verified, so role and syndicate number are locked. Contact the admin team to change them.",
+            style = fourStyle(arabic, 11f, FontWeight.Medium, text, lineHeight = 17f),
+        )
+    }
+}
+
+/** One cell of the role or practice grid: picked carries the check and the fill, the rest fade back. */
+@Composable
+private fun OptionCell(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    height: Dp,
+    tokens: FourTokens,
+    arabic: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val alpha = if (enabled) 1f else if (selected) 1f else 0.55f
+    Box(
+        modifier
+            .height(height)
+            .clip(shape)
+            .background(if (selected) tokens.selectedFill else tokens.recessed)
+            .border(1.dp, if (selected) tokens.selectedBorder else tokens.recessedBorder, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { if (!enabled) disabled() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) {
+            if (selected) {
+                YpIcon(
+                    YpIcons.Check, contentDescription = null,
+                    tint = if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669), size = 14.dp
+                )
+            }
+            Text(
+                label,
+                style = fourStyle(
+                    arabic, 12f,
+                    if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                    if (selected) tokens.selectedText else tokens.textSecondary.copy(alpha = alpha),
+                    lineHeight = 16f,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 3. Personal details
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun PersonalCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
+    val arabic = ui.arabic
+    SurfaceGlass(tokens) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            FourField(
+                value = ui.nameAr, onChange = actions.onNameAr, tokens = tokens, arabic = arabic,
+                label = if (arabic) "الاسم (بالعربية)" else "Name (Arabic)",
+            )
+            FourField(
+                value = ui.nameEn, onChange = actions.onNameEn, tokens = tokens, arabic = arabic,
+                label = if (arabic) "الاسم (بالإنجليزية)" else "Name (English)", ltr = true,
+            )
+            FourField(
+                value = ui.phone, onChange = actions.onPhone, tokens = tokens, arabic = arabic,
+                label = if (arabic) "رقم الهاتف" else "Phone", ltr = true, kb = KeyboardType.Phone,
+            )
+            PrimaryButton(
+                if (arabic) "حفظ البيانات" else "Save details",
+                !ui.busy && ui.canSaveDetails, tokens, arabic, actions.onSaveDetails,
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 4. Public profile
+// ------------------------------------------------------------------------------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
+    val arabic = ui.arabic
+    SurfaceGlass(tokens) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                if (arabic) "هذه البيانات تظهر للأعضاء الآخرين في talk." else "This is what other members see in Talk.",
+                style = fourStyle(arabic, 11f, FontWeight.Medium, tokens.textSecondary, lineHeight = 16f),
+            )
+
+            // Username: fixed @, the value itself is Latin and reads left to right, availability on the end.
+            Column {
+                FourField(
+                    value = ui.handle,
+                    onChange = actions.onHandle,
+                    tokens = tokens,
+                    arabic = arabic,
+                    ltr = true,
+                    label = if (arabic) "اسم المستخدم" else "Username",
+                    maxLength = 30,
+                    leading = {
+                        Text("@", style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textSecondary, lineHeight = 16f, direction = TextDirection.Ltr))
+                    },
+                    trailing = {
+                        if (ui.handleOk == true) {
+                            Text(
+                                if (arabic) "متاح" else "Available",
+                                style = fourStyle(arabic, 10f, FontWeight.ExtraBold, if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669), lineHeight = 13f),
+                            )
                         }
-                    }
-                    if (needsVerify) {
-                        Spacer(Modifier.height(8.dp))
-                        YpSecondaryButton(t("تقديم طلب توثيق جديد", "Submit a new verification request")) { onOpenVerification() }
-                    }
-                }
-            }
-
-            YpSectionLabel(t("البيانات الشخصية", "Personal details"))
-            YpSectionCard {
-                YpField(t("الاسم بالعربي", "Name (Arabic)"), nameAr, { nameAr = it })
-                Spacer(Modifier.height(12.dp))
-                YpField(t("الاسم بالإنجليزي", "Name (English)"), nameEn, { nameEn = it })
-                Spacer(Modifier.height(12.dp))
-                YpField(t("رقم الهاتف", "Phone"), phone, { phone = it }, KeyboardType.Phone)
-                Spacer(Modifier.height(YpDs.ButtonGap))
-                YpPrimaryButton(
-                    text = t("حفظ البيانات", "Save details"),
-                    enabled = !busy && (nameAr.isNotBlank() || nameEn.isNotBlank())
-                ) { run(t("تم حفظ البيانات.", "Details saved.")) { AuthStore.updateAccount(nameAr, nameEn, phone) } }
-            }
-
-            YpSectionLabel(t("الملف العام", "Public profile"))
-            YpSectionCard {
-                Text(t("ده اللي بيظهر لباقي الأعضاء في التوك.", "This is what other members see in Talk."), color = YpColor.TextMuted, fontSize = 11.sp)
-                Spacer(Modifier.height(12.dp))
-                YpField(t("اسم المستخدم", "Username"), pHandle, { pHandle = com.younes.ypharma.data.Username.typing(it) })
-                when {
-                    pHandleMsg != null -> { Spacer(Modifier.height(6.dp)); Text(pHandleMsg!!, color = YpColor.Danger, fontSize = 12.sp) }
-                    pHandleOk == true -> { Spacer(Modifier.height(6.dp)); Text(t("الاسم متاح.", "Available."), color = YpColor.MintDark, fontSize = 12.sp) }
+                    },
+                )
+                val handleMsg = ui.handleMsg
+                if (handleMsg != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        handleMsg,
+                        style = fourStyle(arabic, 11f, FontWeight.Medium, Color(0xFFE11D48), lineHeight = 15f),
+                    )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(t("${pHandle.length} / 30 حرف، ويتغير مرة كل ٤٠ يوم.", "${pHandle.length} / 30 characters. It can be changed once every 40 days."), color = if (pHandle.length > 30) YpColor.Danger else YpColor.TextMuted, fontSize = 11.sp)
-                if (false) Text("", color = YpColor.TextMuted, fontSize = 11.sp)
-                Spacer(Modifier.height(12.dp))
-                YpField(t("المدينة أو المكان", "Location"), pLocation, { if (it.length <= 80) pLocation = it })
-                Spacer(Modifier.height(12.dp))
-                YpTextArea(t("نبذة قصيرة", "Short bio"), pBio, { if (it.length <= 400) pBio = it }, counter = pBio.length.toString() + " / 400")
-                Spacer(Modifier.height(YpDs.FieldGap))
-                YpLabel(t("التخصصات", "Specialties"))
-                YpFieldWithButton(
-                    value = pSpecInput, onChange = { if (it.length <= 40) pSpecInput = it },
-                    placeholder = t("مثال: أدوية قلب", "e.g. Cardiology"), buttonText = t("إضافة", "Add"),
-                    buttonEnabled = pSpecInput.isNotBlank() && pSpec.size < 6
-                ) {
-                    val s = pSpecInput.trim()
-                    if (s.isNotEmpty() && pSpec.size < 6 && pSpec.none { it.equals(s, true) }) { pSpec = pSpec + s; pSpecInput = "" }
-                }
-                if (pSpec.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pSpec.forEach { s ->
-                            InputChip(selected = false, onClick = { pSpec = pSpec - s }, label = { Text(s) }, trailingIcon = { Text("x") })
-                        }
-                    }
-                }
-                Spacer(Modifier.height(YpDs.ButtonGap))
-                YpPrimaryButton(text = t("حفظ الملف العام", "Save public profile"), enabled = !busy) {
-                    if (busy) return@YpPrimaryButton
-                    val nameErr = com.younes.ypharma.data.Username.error(pHandle, arabic)
-                    if (nameErr != null) { pOk = false; pMsg = nameErr; return@YpPrimaryButton }
-                    busy = true; pMsg = null
-                    scope.launch {
-                        val r = CommunityApi.setMyProfile(pHandle.trim().lowercase(), pLocation.trim(), pBio.trim(), pSpec)
-                        busy = false
-                        val err = r.error ?: ""
-                        pOk = r.ok
-                        pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
-                        else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
-                        else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That username is reserved.")
-                        else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
-                        else if (err.contains("HANDLE_COOLDOWN")) {
-                            val d = com.younes.ypharma.data.Username.cooldownDays(err) ?: com.younes.ypharma.data.Username.COOLDOWN_DAYS
-                            t("تقدر تغيّر اسم المستخدم بعد $d يوم.", "You can change your username in $d days.")
-                        }
-                        else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من ٤٠٠ حرف.", "Bio is over 400 characters.")
-                        else if (err.contains("LOCATION_TOO_LONG")) t("المكان أطول من ٨٠ حرف.", "Location is over 80 characters.")
-                        else if (err.contains("TOO_MANY_SPECIALTIES")) t("٦ تخصصات كحد أقصى.", "Six specialties at most.")
-                        else t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
-                    }
-                }
-                if (pMsg != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(pMsg!!, color = if (pOk) YpColor.MintDark else YpColor.Danger, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            YpSectionLabel(t("أمان الحساب", "Account security"))
-            YpSectionCard {
-                // Email: the change only lands after the new address is confirmed.
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t("البريد الإلكتروني", "Email"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(2.dp))
-                        Text(AuthStore.signedInId.orEmpty(), color = YpColor.Text, fontSize = 14.sp)
-                    }
-                    TextButton(onClick = { emailOpen = !emailOpen }) {
-                        Text(if (emailOpen) t("إلغاء", "Cancel") else t("تغيير", "Change"), color = YpColor.MintDark, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                if (emailOpen) {
-                    Spacer(Modifier.height(10.dp))
-                    YpField(t("البريد الجديد", "New email"), newEmail, { newEmail = it }, KeyboardType.Email)
-                    Spacer(Modifier.height(6.dp))
+                // Two runs, not one string. "6 / 30" inside an Arabic sentence is a number, a slash and
+                // another number; bidi gives the slash the paragraph's direction, so the pair came out
+                // as "30 / 6". The counter is its own LTR run, the sentence keeps the page's direction,
+                // and the row places them in the page's order: counter first in both languages.
+                val counterColor =
+                    if (ui.handle.length > 30) Color(0xFFE11D48) else tokens.textSecondary.copy(alpha = 0.85f)
+                Row {
                     Text(
-                        t("هنبعت رابط تأكيد للبريد الجديد. البريد الحالي هو اللي بتدخل بيه لحد ما تأكد الجديد.",
-                          "We send a confirmation link to the new address. Your current email stays your login until you confirm the new one."),
-                        color = YpColor.TextMuted, fontSize = 11.sp
+                        "${ui.handle.length} / 30",
+                        style = fourStyle(arabic, 10f, FontWeight.Medium, counterColor,
+                            lineHeight = 13f, direction = TextDirection.Ltr),
                     )
-                    Spacer(Modifier.height(10.dp))
-                    YpPrimaryButton(
-                        text = t("ابعت رابط التأكيد", "Send the confirmation link"),
-                        enabled = !busy && newEmail.isNotBlank() && AuthStore.normalize(newEmail) != AuthStore.signedInId
+                    // 2dp, not 4: the mockup has one word space between the pair and the sentence, and
+                    // at 10sp a 4dp gap reads as two.
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        if (arabic) "حرفاً. يمكن تغييره مرة كل 40 يوماً."
+                        else "characters. It can be changed once every 40 days.",
+                        style = fourStyle(arabic, 10f, FontWeight.Medium, counterColor, lineHeight = 13f),
+                    )
+                }
+            }
+
+            FourField(
+                value = ui.location, onChange = actions.onLocation, tokens = tokens, arabic = arabic,
+                label = if (arabic) "المكان" else "Location",
+                placeholder = if (arabic) "مثال: البحيرة، مصر" else "e.g. Beheira, Egypt",
+            )
+
+            // Short bio, with its counter in the label row.
+            Column {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (arabic) "نبذة قصيرة" else "Short bio",
+                        style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textPrimary.copy(alpha = 0.8f), lineHeight = 14f),
+                        modifier = Modifier.weight(1f),
+                    )
+                    // The same rule as the username counter: the pair is one LTR run so the two numbers
+                    // cannot swap places in an Arabic row.
+                    Text(
+                        "${ui.bio.length} / 400",
+                        style = fourStyle(arabic, 10f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f),
+                            lineHeight = 13f, direction = TextDirection.Ltr),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                FourField(
+                    value = ui.bio, onChange = actions.onBio, tokens = tokens, arabic = arabic,
+                    singleLine = false, minLines = 3, height = null, maxLength = 400,
+                )
+            }
+
+            // Specialties: type one, add it, and it becomes a chip with its own remove control.
+            Column {
+                Text(
+                    if (arabic) "التخصصات" else "Specialties",
+                    style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textPrimary.copy(alpha = 0.8f), lineHeight = 14f),
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FourField(
+                        value = ui.specInput, onChange = actions.onSpecInput, tokens = tokens, arabic = arabic,
+                        placeholder = if (arabic) "مثال: صيدلة إكلينيكية" else "e.g. Cardiology",
+                        height = 40.dp, maxLength = 40,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AddButton(
+                        enabled = ui.specInput.isNotBlank() && ui.specialties.size < 6,
+                        tokens = tokens, arabic = arabic, onClick = actions.onAddSpec,
+                    )
+                }
+                if (ui.specialties.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        run(t("أرسلنا رابط التأكيد. البريد بيتغير بعد ما تأكده.", "Confirmation link sent. The email changes once you confirm it.")) { AuthStore.changeEmail(newEmail) }
+                        ui.specialties.forEach { spec ->
+                            SpecialtyChip(spec, tokens, arabic) { actions.onRemoveSpec(spec) }
+                        }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = YpColor.Divider)
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            }
+
+            PrimaryButton(
+                if (arabic) "حفظ الملف العام" else "Save public profile",
+                !ui.busy, tokens, arabic, actions.onSavePublic,
+            )
+            val publicMsg = ui.pMsg
+            if (publicMsg != null) {
+                Text(
+                    publicMsg,
+                    style = fourStyle(
+                        arabic, 12f, FontWeight.SemiBold,
+                        if (ui.pOk) (if (tokens.isDark) Color(0xFF6EE7B7) else Color(0xFF059669)) else Color(0xFFE11D48),
+                        lineHeight = 16f,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddButton(enabled: Boolean, tokens: FourTokens, arabic: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(
+                if (tokens.isDark) Color(0x1FFFFFFF) else Color(0xFF141926).copy(alpha = if (enabled) 1f else 0.4f)
+            )
+            .border(1.dp, if (tokens.isDark) Color(0x1AFFFFFF) else Color.Transparent, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (arabic) "إضافة" else "Add",
+            style = fourStyle(arabic, 12f, FontWeight.ExtraBold, if (enabled) Color.White else Color.White.copy(alpha = 0.6f), lineHeight = 16f),
+        )
+    }
+}
+
+@Composable
+private fun SpecialtyChip(text: String, tokens: FourTokens, arabic: Boolean, onRemove: () -> Unit) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, CircleShape)
+            .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text, style = fourStyle(arabic, 11f, FontWeight.SemiBold, tokens.textPrimary, lineHeight = 15f))
+        Box(
+            Modifier.size(16.dp).clip(CircleShape).clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(YpIcons.Close, contentDescription = null, tint = tokens.textSecondary, size = 11.dp)
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 5. Account security
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens: FourTokens) {
+    val arabic = ui.arabic
+    SurfaceGlass(tokens) {
+        Box(Modifier.fillMaxWidth()) {
+            Watermark(
+                icon = YpIcons.Shield,
+                tint = Color(0xFFC81E42).copy(alpha = if (tokens.isDark) 0.10f else 0.08f),
+                size = 80.dp,
+                alignment = Alignment.BottomEnd,
+                offsetX = 8.dp,
+                offsetY = 12.dp,
+            )
+            Column(Modifier.fillMaxWidth()) {
+                // Email: the change only lands after the new address is confirmed.
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (arabic) "البريد الإلكتروني" else "Email",
+                                style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textSecondary, lineHeight = 14f),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    ui.email,
+                                    style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textPrimary,
+                                        lineHeight = 16f, direction = TextDirection.Ltr),
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        ChangeButton(if (ui.emailOpen) (if (arabic) "إلغاء" else "Cancel") else (if (arabic) "تغيير" else "Change"), tokens, arabic, actions.onToggleEmail)
+                    }
+                    if (ui.emailOpen) {
+                        Spacer(Modifier.height(12.dp))
+                        FourField(
+                            value = ui.newEmail, onChange = actions.onNewEmail, tokens = tokens, arabic = arabic,
+                            label = if (arabic) "البريد الجديد" else "New email", ltr = true, kb = KeyboardType.Email,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (arabic) "هنبعت رابط تأكيد للبريد الجديد. البريد الحالي هو اللي بتدخل بيه لحد ما تأكد الجديد."
+                            else "We send a confirmation link to the new address. Your current email stays your login until you confirm the new one.",
+                            style = fourStyle(arabic, 11f, FontWeight.Normal, tokens.textSecondary, lineHeight = 16f),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        PrimaryButton(
+                            if (arabic) "ابعت رابط التأكيد" else "Send the confirmation link",
+                            !ui.busy && ui.newEmail.isNotBlank(), tokens, arabic, actions.onSendEmailLink,
+                        )
+                    }
+                }
+                HorizontalDivider(color = tokens.cardBorder)
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(t("كلمة المرور", "Password"), color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (arabic) "كلمة المرور" else "Password",
+                            style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textSecondary, lineHeight = 14f),
+                        )
                         Spacer(Modifier.height(2.dp))
-                        Text(t("غيّرها بعد التأكد من هويتك.", "Change it after confirming it is you."), color = YpColor.Text, fontSize = 13.sp)
+                        Text(
+                            if (arabic) "يمكنك تغييرها بعد تأكيد هويتك." else "Change it after confirming it is you.",
+                            style = fourStyle(arabic, 12f, FontWeight.Medium, tokens.textPrimary, lineHeight = 16f),
+                        )
                     }
-                    TextButton(onClick = { showPwScreen = true }) {
-                        Text(t("تغيير", "Change"), color = YpColor.MintDark, fontWeight = FontWeight.SemiBold)
-                    }
+                    Spacer(Modifier.width(12.dp))
+                    ChangeButton(if (arabic) "تغيير" else "Change", tokens, arabic, actions.onOpenPassword)
                 }
             }
+        }
+    }
+}
 
+@Composable
+private fun ChangeButton(label: String, tokens: FourTokens, arabic: Boolean, onClick: () -> Unit) {
+    val accent = tokens.accent(Color(0xFFC81E42), Color(0xFFFB7185))
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFC81E42).copy(alpha = 0.12f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(label, style = fourStyle(arabic, 12f, FontWeight.ExtraBold, accent, lineHeight = 16f))
+    }
+}
 
-            if (msg != null) {
-                Spacer(Modifier.height(14.dp))
-                Text(msg!!, color = if (ok) YpColor.MintDark else YpColor.Danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+// ------------------------------------------------------------------------------------------------
+// Shared controls
+// ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun PrimaryButton(text: String, enabled: Boolean, tokens: FourTokens, arabic: Boolean, onClick: () -> Unit) {
+    val crimson = Color(0xFFC81E42)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (enabled) crimson else crimson.copy(alpha = 0.40f))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = fourStyle(arabic, 12f, FontWeight.ExtraBold, Color.White, lineHeight = 16f))
+    }
+}
+
+@Composable
+private fun SecondaryButton(text: String, tokens: FourTokens, arabic: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.recessed)
+            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textPrimary, lineHeight = 16f))
+    }
+}
+
+/**
+ * The screen's one field: label above, recessed surface holding the value, optional leading and
+ * trailing slots inside it. Latin values are drawn left to right and start-aligned even on the Arabic
+ * screen, which is what keeps a phone number and an email address reading the way they are written.
+ */
+@Composable
+fun FourField(
+    value: String,
+    onChange: (String) -> Unit,
+    tokens: FourTokens,
+    arabic: Boolean,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    ltr: Boolean = false,
+    height: Dp? = 44.dp,
+    kb: KeyboardType = KeyboardType.Text,
+    enabled: Boolean = true,
+    /** Draws the value as a locked, non-editable line: no field, no caret, and it says it is locked. */
+    readOnly: Boolean = false,
+    lockedLabel: String = "",
+    alpha: Float = 1f,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLength: Int = Int.MAX_VALUE,
+    leading: (@Composable RowScope.() -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+    Column(modifier) {
+        if (label != null) {
+            Text(
+                label,
+                style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textPrimary.copy(alpha = 0.8f), lineHeight = 14f),
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        val shape = RoundedCornerShape(16.dp)
+        // A Latin value is wrapped in an LTR layout: that is what keeps a phone number, an email and
+        // a handle starting from the left and reading in their own direction on the Arabic screen.
+        // TextAlign.Start alone does not do it, because Start follows the layout, not the text.
+        val field: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (height != null) Modifier.height(height) else Modifier.heightIn(min = 84.dp))
+                .clip(shape)
+                .background(tokens.recessed.copy(alpha = tokens.recessed.alpha * alpha))
+                .border(1.dp, tokens.recessedBorder.copy(alpha = tokens.recessedBorder.alpha * alpha), shape)
+                .padding(horizontal = 14.dp, vertical = if (singleLine) 0.dp else 10.dp),
+            verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (leading != null) leading()
+            if (readOnly) {
+                Text(
+                    value,
+                    style = fourStyle(
+                        arabic, 12f, FontWeight.Bold, tokens.textPrimary, lineHeight = 17f,
+                        direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                    ).copy(textAlign = TextAlign.Start),
+                    modifier = Modifier.weight(1f).semantics { stateDescription = lockedLabel },
+                    maxLines = 1,
+                )
+            } else {
+            BasicTextField(
+                value = value,
+                onValueChange = { if (it.length <= maxLength) onChange(it) },
+                enabled = enabled,
+                singleLine = singleLine,
+                minLines = minLines,
+                textStyle = fourStyle(
+                    arabic, 12f, FontWeight.Bold, tokens.textPrimary, lineHeight = 17f,
+                    direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                ).copy(textAlign = TextAlign.Start),
+                cursorBrush = SolidColor(Color(0xFFC81E42)),
+                keyboardOptions = KeyboardOptions(keyboardType = kb),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(
+                                placeholder,
+                                style = fourStyle(
+                                    arabic, 12f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.75f),
+                                    lineHeight = 17f,
+                                    direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                                ),
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
             }
-            Spacer(Modifier.height(30.dp))
+            if (trailing != null) trailing()
+        }
+        }
+        if (ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { field() }
+        } else {
+            field()
         }
     }
 }
@@ -499,4 +1313,3 @@ fun YpSectionLabel(text: String) {
     Text(text, color = YpColor.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(8.dp))
 }
-
