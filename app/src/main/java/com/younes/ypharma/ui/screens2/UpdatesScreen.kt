@@ -90,13 +90,13 @@ private fun splitNotes(text: String?): List<String> =
  * with a 6dp dot so the second line of a wrapped bullet lines up under the first in both languages.
  * The check, the download, the hash and signature checks and the install path are unchanged.
  */
-@Composable
 /**
  * Render hook: the up-to-date state only appears after a real HTTP check, which a screenshot test
  * cannot make. Set before composition to draw that state; null in every real run.
  */
 internal var UpdatesUpToDateOverride: Boolean? = null
 
+@Composable
 fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
