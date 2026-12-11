@@ -244,7 +244,9 @@ fun DoseScreen(
 
     // B-02: an Arabic keyboard types Arabic-Indic digits, and "\u0667\u0660".toDoubleOrNull() is null
     // with no error, so the dose silently never calculated. Normalise the digits, keep the comma rule.
-    val weight = normalizeDigits(weightText).replace(',', '.').toDoubleOrNull()
+    // Typed weight goes through the same 5..45 gate the slider has by construction; the slider's own
+    // value is used when nothing is typed, so the two inputs can never mean different things.
+    val weight = if (weightText.isBlank()) null else parseWeightKg(weightText)
     val ageMonths = normalizeDigits(ageMonthsText).replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
     // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
@@ -489,7 +491,7 @@ fun DoseScreen(
                         selected = modeIndex,
                         tokens = tokens,
                         accent = brand,
-                        onPick = { ageMode = it == 1 },
+                        onPick = { val next = it == 1; if (next != ageMode) { ageMode = next; if (next) weightText = "" else ageMonthsText = "" } },
                     )
                     Spacer(Modifier.height(10.dp))
                 }
@@ -544,6 +546,14 @@ fun DoseScreen(
                             }
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    NumberField(
+                        label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
+                        value = weightText,
+                        onValue = { weightText = it; weightConfirmed = false },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                 } else {
                     Box(
@@ -810,12 +820,13 @@ fun DoseScreen(
                                 state.rules.filter { !it.indicationKey.endsWith("_liver_risk") }
                             val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }
                             val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
+                            val minDoses = pool.mapNotNull { it.dosesPerDayMin ?: it.dosesPerDayMax }.minOrNull()?.coerceIn(1, maxDoses) ?: 1
                             // The count comes from the rule, never from a constant. A hardcoded 2 divided
                             // every once-daily amount by two, and with the selector hidden (maxDoses 1)
                             // there was no control on screen to undo it: Aziwok at 20 kg printed 100 mg
                             // and 2.5 mL where the label's 10 mg/kg once daily is 200 mg and 5 mL.
                             LaunchedEffect(chosen, maxDoses) { dosesPerDay = maxDoses }
-                            if (maxDoses > 1 && pool.any { (it.dosesPerDayMin ?: it.dosesPerDayMax ?: 1) != maxDoses }) {
+                            if (maxDoses > minDoses) {
                                 Card {
                                     Text(
                                         if (arabic) "عدد الجرعات في اليوم" else "Doses per day",
@@ -831,7 +842,7 @@ fun DoseScreen(
                                     )
                                     Spacer(Modifier.height(YpSpace.S8))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        (1..maxDoses).forEach { n ->
+                                        (minDoses..maxDoses).forEach { n ->
                                             Chip(label = "$n", selected = dosesPerDay == n, arabic = arabic) { dosesPerDay = n }
                                         }
                                     }
@@ -1277,7 +1288,7 @@ private fun wordsNameProduct(hay: List<String>, needle: List<String>): Boolean {
 
 /** Arabic-Indic and Persian digits as ASCII, so a number typed on an Arabic keyboard parses
  *  the same as one typed on a Latin keyboard. */
-private fun normalizeDigits(s: String): String {
+internal fun normalizeDigits(s: String): String {
     if (s.none { it in '\u0660'..'\u0669' || it in '\u06F0'..'\u06F9' }) return s
     val out = StringBuilder(s.length)
     for (ch in s) out.append(
@@ -1288,4 +1299,25 @@ private fun normalizeDigits(s: String): String {
         }
     )
     return out.toString()
+}
+
+
+/**
+ * The weight a typed value means, or null when it means nothing usable.
+ *
+ * The slider is bounded at 5..45 kg by construction. A text field is not, and before this the typed
+ * value went straight into the per-kg dose rules: 700 kg produced roughly fifteen times the largest
+ * dose the same screen allows with the slider (main, 11 Dec 2026). So the range is enforced here, at
+ * the one place a typed weight becomes a number, and an out-of-range value is REJECTED rather than
+ * clamped: silently turning 700 into 45 would answer a question the parent did not ask.
+ *
+ * Accepted: ASCII or Arabic-Indic digits, a '.' or ',' decimal separator, surrounding spaces.
+ * Rejected: blank, unparseable text, and anything outside 5.0..45.0 inclusive.
+ */
+internal fun parseWeightKg(raw: String): Double? {
+    val cleaned = normalizeDigits(raw.trim()).replace(',', '.')
+    if (cleaned.isEmpty()) return null
+    val v = cleaned.toDoubleOrNull() ?: return null
+    if (v.isNaN() || v.isInfinite()) return null
+    return if (v in 5.0..45.0) v else null
 }
