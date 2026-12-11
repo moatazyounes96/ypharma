@@ -73,7 +73,7 @@ class HomeSlidesCasesShotTest {
                 else screen()
             }
         }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("slides-$name.png")
     }
 

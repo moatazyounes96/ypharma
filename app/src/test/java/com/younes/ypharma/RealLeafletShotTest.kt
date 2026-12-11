@@ -95,7 +95,7 @@ class RealLeafletShotTest {
             }
         }
         rule.onNodeWithText(if (arabic) section.labelAr else section.labelEn).performClick()
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("real-$name.png")
     }
 

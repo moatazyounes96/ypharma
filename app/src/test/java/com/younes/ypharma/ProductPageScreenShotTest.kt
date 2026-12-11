@@ -69,7 +69,7 @@ abstract class BaseProductPageShot(private val arabic: Boolean) {
         AppThemeState.mode = ThemeMode.LIGHT
         rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = pkg.category, rowNo = pkg.rowNo, arabic = arabic) } }
         if (openLabel != null) rule.onNodeWithText(openLabel).performClick()
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("pp-$name.png")
     }
 }

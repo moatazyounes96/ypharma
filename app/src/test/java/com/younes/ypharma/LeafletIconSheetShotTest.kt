@@ -137,7 +137,7 @@ class LeafletIconSheetShotTest {
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent { YpharmaTheme { IconSheet(dark = dark) } }
-        rule.waitForIdle()
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("li-$name.png")
     }
 
