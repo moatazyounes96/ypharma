@@ -341,12 +341,12 @@ fun InteractionsScreen(
             if (sel is SelectionLookup.Loaded && selected.size == 1) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     DdCardTitle(
-                        if (arabic) "أضف دوا تاني للمقارنة" else "Add a second medicine to compare",
+                        if (arabic) "أضف دواءً آخر للمقارنة" else "Add a second medicine to compare",
                         tokens,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (arabic) "التداخلات بتتفحص بين الأدوية اللي في القائمة. بدوا واحد مفيش حاجة تتقارن هنا، والكارت اللي تحت بيغطي المنتج ده لوحده."
+                        if (arabic) "تُفحص التداخلات بين الأدوية في قائمتك. بدواء واحد لا يوجد ما يُقارن هنا، والبطاقة أدناه تغطي هذا المنتج وحده."
                         else "Interactions are checked between the medicines in your list. With one medicine there is nothing to compare here, and the card below covers this product on its own.",
                         style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().accentLookalike)
                         else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().accentLookalike),
@@ -524,7 +524,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             management ?: if (p.isExternal) {
                 // DDInter 2.0 ships a level and nothing else: no advice, no mechanism. Saying so is the
                 // honest line. A blank space under a severity reads as "nothing to do".
-                if (arabic) "قاعدة البيانات مفيش فيها نص إرشاد للتداخل ده، فمفيش نص يتعرض."
+                if (arabic) "قاعدة البيانات لا تحتوي على نص إرشاد لهذا التداخل، فلا يوجد نص يُعرض."
                 else "The dataset records no advice text for this interaction, so none can be shown."
             } else {
                 if (arabic) "لا يوجد إجراء مذكور في النشرة لهذا التداخل."
