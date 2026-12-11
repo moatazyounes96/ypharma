@@ -70,8 +70,8 @@ class DefaultAvatarArabicShotTest {
     // A - the fallback
     @Test fun aSettingsLight() = avatarShot(rule, "avatar-A-settings-ar-light", false, true) { SettingsScreen(arabic = true) }
     @Test fun aSettingsDark() = avatarShot(rule, "avatar-A-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
-    @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true) { LoginScreen(arabic = true) }
-    @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true) { LoginScreen(arabic = true) }
+    @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }
+    @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }
 
     // B - his circle for every face
     @Test fun bSettingsLight() {
@@ -86,12 +86,12 @@ class DefaultAvatarArabicShotTest {
 
     @Test fun bLoginLight() {
         RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-light", false, true) { LoginScreen(arabic = true) }
+        avatarShot(rule, "avatar-B-login-ar-light", false, true) { LoginScreen(arabic = true, initialMode = 1) }
     }
 
     @Test fun bLoginDark() {
         RoleAvatars.replaceAllFaces = true
-        avatarShot(rule, "avatar-B-login-ar-dark", true, true) { LoginScreen(arabic = true) }
+        avatarShot(rule, "avatar-B-login-ar-dark", true, true) { LoginScreen(arabic = true, initialMode = 1) }
     }
 }
 
@@ -112,5 +112,5 @@ class DefaultAvatarEnglishShotTest {
     }
 
     @Test fun aSettingsEnglish() = avatarShot(rule, "avatar-A-settings-en-light", false, false) { SettingsScreen(arabic = false) }
-    @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false) { LoginScreen(arabic = false) }
+    @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false) { LoginScreen(arabic = false, initialMode = 1) }
 }
