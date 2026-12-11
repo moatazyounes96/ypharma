@@ -34,6 +34,9 @@ run_leg() {
 run_leg diag    timeout 900  python3 ci/qa_diag_rowtap.py
 run_leg suite   timeout 4200 python3 ci/qa.py
 run_leg bulk    timeout 3600 python3 ci/qa_bulk.py
+# Ten drugs the suite already exercises: does the search return the right drug with its company,
+# form and strength. Main asked for this instead of another 105-drug attempt (2026-12-11 08:10).
+run_leg bulk10  timeout 1200 env BULK_DRUGS_FILE=ci/qa_drugs10.tsv python3 ci/qa_bulk.py
 run_leg account timeout 900  python3 ci/qa_account.py
 run_leg arabic  timeout 900  python3 ci/qa_arabic_digits.py
 # Needs no emulator: it asks the interaction function the same question the app asks.

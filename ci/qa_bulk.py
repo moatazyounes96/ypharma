@@ -41,7 +41,12 @@ def norm(s):
 
 def read_drugs():
     rows = []
-    with open(os.path.join(HERE, 'qa_drugs.tsv'), encoding='utf-8') as f:
+    # BULK_DRUGS_FILE lets a short leg run the same flow over a named list: main, 2026-12-11, asked
+    # for ten drugs the suite already exercises instead of another 105-drug attempt.
+    path = os.environ.get('BULK_DRUGS_FILE') or 'qa_drugs.tsv'
+    if not os.path.isabs(path):
+        path = os.path.join(HERE, path)
+    with open(path, encoding='utf-8') as f:
         for line in f:
             line = line.rstrip('\n')
             if not line or line.startswith('#'):
