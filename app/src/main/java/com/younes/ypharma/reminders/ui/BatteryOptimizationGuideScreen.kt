@@ -57,37 +57,13 @@ fun BatteryOptimizationGuideScreen(
 
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(R.string.title_battery_guide),
-                        style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = YpColor.Navy
-                    )
-                }
-            }
-        }
+            com.younes.ypharma.ui.screens2.DdCurvedHeader(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
+                ar = arabic,
+                title = stringResource(R.string.title_battery_guide),
+                onBack = onBack,
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -115,18 +91,18 @@ fun BatteryOptimizationGuideScreen(
                             text = if (arabic) "حالة تحسين البطارية" else "Battery Optimization Status",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = YpColor.Navy
+                            color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                         )
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isIgnoringBattery) YpColor.MintTint else YpColor.DangerTint)
+                                .background(if (isIgnoringBattery) com.younes.ypharma.ui.screens2.ddTokens().emeraldSurface else com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = if (isIgnoringBattery) (if (arabic) "مستثنى (آمن)" else "Exempted (Safe)")
                                 else (if (arabic) "مقيد (قد يتأخر التنبيه)" else "Restricted"),
-                                color = if (isIgnoringBattery) YpColor.MintText else (if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
+                                color = if (isIgnoringBattery) com.younes.ypharma.ui.screens2.ddTokens().emerald else (if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp
                             )
@@ -138,7 +114,7 @@ fun BatteryOptimizationGuideScreen(
                         text = if (arabic) "تقوم بعض أنظمة أندرويد بقتل التطبيقات في الخلفية لتوفير الطاقة، مما قد يؤخر تنبيهات مواعيد الجرعات. استثناء التطبيق يضمن انطلاق المنبه في الموعد بدقة."
                         else "Some Android skins kill background processes to save power, delaying life-critical dose alarms. Exempting the app ensures exact timely alarms.",
                         fontSize = 12.sp,
-                        color = YpColor.TextMuted,
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary,
                         lineHeight = 18.sp
                     )
 
@@ -166,7 +142,7 @@ fun BatteryOptimizationGuideScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                            colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
                         ) {
                             Text(
                                 text = if (arabic) "طلب استثناء البطارية الآن" else "Request Exemption Now",
@@ -183,7 +159,7 @@ fun BatteryOptimizationGuideScreen(
                 text = if (arabic) "إرشادات الشركات المصنعة" else "Manufacturer Instructions",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
-                color = YpColor.Navy
+                color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
             )
 
             listOf(
@@ -202,9 +178,9 @@ fun BatteryOptimizationGuideScreen(
                     colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(brand, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = YpColor.Navy)
+                        Text(brand, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(instruction, fontSize = 11.sp, color = YpColor.TextMuted, lineHeight = 16.sp)
+                        Text(instruction, fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary, lineHeight = 16.sp)
                     }
                 }
             }

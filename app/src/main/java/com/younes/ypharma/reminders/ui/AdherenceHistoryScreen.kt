@@ -62,37 +62,13 @@ fun AdherenceHistoryScreen(
 
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = (if (arabic) "سجل الالتزام" else stringResource(R.string.title_adherence_history)),
-                        style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = YpColor.Navy
-                    )
-                }
-            }
-        }
+            com.younes.ypharma.ui.screens2.DdCurvedHeader(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
+                ar = arabic,
+                title = (if (arabic) "سجل الالتزام" else stringResource(R.string.title_adherence_history)),
+                onBack = onBack,
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -114,7 +90,7 @@ fun AdherenceHistoryScreen(
                         text = (if (arabic) "نسبة الالتزام الكلية" else stringResource(R.string.label_overall_adherence)),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.TextMuted
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -127,17 +103,17 @@ fun AdherenceHistoryScreen(
                             text = if (totalDoses == 0) "—" else "${adherencePercent.toInt()}%",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 38.sp,
-                            color = if (totalDoses == 0) YpColor.TextMuted else if (adherencePercent >= 80) YpColor.Mint else YpColor.Gold
+                            color = if (totalDoses == 0) com.younes.ypharma.ui.screens2.ddTokens().textSecondary else if (adherencePercent >= 80) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                         )
                         Text(
                             text = if (arabic) "خلال آخر ٣٠ يوماً" else "Last 30 days",
                             fontSize = 12.sp,
-                            color = YpColor.TextMuted
+                            color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                         )
                     }
 
                     if (totalDoses == 0) {
-                        Text(if (arabic) "لا توجد بيانات بعد. سجّل جرعاتك لتظهر نسبة الالتزام." else "No data yet. Log your doses to see adherence.", fontSize = 12.sp, color = YpColor.TextMuted)
+                        Text(if (arabic) "لا توجد بيانات بعد. سجّل جرعاتك لتظهر نسبة الالتزام." else "No data yet. Log your doses to see adherence.", fontSize = 12.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -149,8 +125,8 @@ fun AdherenceHistoryScreen(
                             .fillMaxWidth()
                             .height(8.dp)
                             .clip(RoundedCornerShape(4.dp)),
-                        color = if (adherencePercent >= 80) YpColor.Mint else YpColor.Gold,
-                        trackColor = YpColor.Surface
+                        color = if (adherencePercent >= 80) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().accentRemind,
+                        trackColor = com.younes.ypharma.ui.screens2.ddTokens().recessed
                     )
                     }
 
@@ -165,13 +141,13 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(YpColor.MintTint)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().emeraldSurface)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.MintText)
-                                Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = YpColor.MintText)
+                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
+                                Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
                             }
                         }
 
@@ -179,7 +155,7 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(YpColor.DangerTint)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f))
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -199,8 +175,8 @@ fun AdherenceHistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$skippedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = YpColor.TextMuted)
-                                Text((if (arabic) "تم تخطيها" else stringResource(R.string.label_doses_skipped)), fontSize = 11.sp, color = YpColor.TextMuted)
+                                Text("$skippedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
+                                Text((if (arabic) "تم تخطيها" else stringResource(R.string.label_doses_skipped)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                             }
                         }
                     }
@@ -214,7 +190,7 @@ fun AdherenceHistoryScreen(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = com.younes.ypharma.ui.theme.YpShape.button,
-                colors = ButtonDefaults.buttonColors(containerColor = YpColor.NavyFill)
+                colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().recessed)
             ) {
                 com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.PdfDoc, 19.dp, androidx.compose.ui.graphics.Color.Unspecified)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -231,7 +207,7 @@ fun AdherenceHistoryScreen(
                 text = if (arabic) "الالتزام لكل دواء" else "Adherence by Medication",
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
-                color = YpColor.Navy
+                color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
             )
 
             LazyColumn(
@@ -257,18 +233,18 @@ fun AdherenceHistoryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(item.plan.customName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
+                                Text(item.plan.customName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
                                 Text(
                                     text = if (arabic) "أُخذت $planTaken من $planTotal" else "$planTaken / $planTotal doses taken",
                                     fontSize = 11.sp,
-                                    color = YpColor.TextMuted
+                                    color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                                 )
                             }
                             Text(
                                 text = if (planTotal == 0) "—" else "${planAdherence.toInt()}%",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
-                                color = if (planAdherence >= 80) YpColor.Mint else YpColor.Gold
+                                color = if (planAdherence >= 80) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                             )
                         }
                     }
@@ -310,14 +286,14 @@ fun AdherenceHistoryScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                    colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
                 ) {
                     Text((if (arabic) "تصدير" else stringResource(R.string.btn_export)), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExportConfirmDialog = false }) {
-                    Text((if (arabic) "إلغاء" else stringResource(R.string.btn_cancel)), color = YpColor.TextMuted)
+                    Text((if (arabic) "إلغاء" else stringResource(R.string.btn_cancel)), color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                 }
             }
         )

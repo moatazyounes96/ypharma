@@ -135,37 +135,13 @@ fun AddEditPlanScreen(
 
     Scaffold(containerColor = Color.Transparent, 
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
-                            .clickable { onBack() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(if (isEditing) R.string.title_edit_plan else R.string.title_add_plan),
-                        style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = YpColor.Navy
-                    )
-                }
-            }
-        }
+            com.younes.ypharma.ui.screens2.DdCurvedHeader(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
+                ar = arabic,
+                title = stringResource(if (isEditing) R.string.title_edit_plan else R.string.title_add_plan),
+                onBack = onBack,
+            )
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -181,8 +157,8 @@ fun AddEditPlanScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(YpColor.GoldTint)
-                    .border(1.dp, YpColor.Gold, RoundedCornerShape(12.dp))
+                    .background(com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f))
+                    .border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().accentRemind, RoundedCornerShape(12.dp))
                     .padding(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -195,7 +171,7 @@ fun AddEditPlanScreen(
 
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
-                            color = YpColor.GoldText
+                            color = com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -203,7 +179,7 @@ fun AddEditPlanScreen(
                             style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
 
                             fontSize = 11.sp,
-                            color = YpColor.GoldText,
+                            color = com.younes.ypharma.ui.screens2.ddTokens().accentRemind,
                             lineHeight = 16.sp
                         )
                     }
@@ -222,7 +198,7 @@ fun AddEditPlanScreen(
                         text = stringResource(R.string.label_medicine_name),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -316,12 +292,12 @@ fun AddEditPlanScreen(
                                         Text(
                                             (if (arabic) (hit.tradeNameAr ?: hit.tradeNameEn) else hit.tradeNameEn) +
                                                 if (hit.nearMatch) (if (arabic) "  (قريب إملائياً)" else "  (near match)") else "",
-                                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = YpColor.Navy
+                                            fontWeight = FontWeight.Bold, fontSize = 12.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                                         )
                                         Text(
                                             if (arabic) hit.sAr?.lineSequence()?.map { it.trim() }?.firstOrNull { l -> l.any { it in '\u0600'..'\u06FF' } } ?: ""
                                             else hit.subtitle ?: hit.sEn ?: "",
-                                            fontSize = 10.sp, color = YpColor.TextMuted
+                                            fontSize = 10.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                                         )
                                     }
                                 }
@@ -334,7 +310,7 @@ fun AddEditPlanScreen(
                         text = stringResource(R.string.label_strength),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
-                        color = YpColor.Navy
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(
@@ -354,7 +330,7 @@ fun AddEditPlanScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.DangerTint),
+                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f)),
                     border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444)))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
@@ -394,7 +370,7 @@ fun AddEditPlanScreen(
                                             text = "${interaction.ingredientA} ↔ ${interaction.ingredientB}",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.sp,
-                                            color = YpColor.Navy
+                                            color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                                         )
                                         Text(
                                             text = if (interaction.severity.equals("Unknown", true))
@@ -410,7 +386,7 @@ fun AddEditPlanScreen(
                                         Text(
                                             text = interaction.notice,
                                             fontSize = 11.sp,
-                                            color = YpColor.TextMuted,
+                                            color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary,
                                             lineHeight = 15.sp
                                         )
                                     }
@@ -427,8 +403,8 @@ fun AddEditPlanScreen(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = YpColor.GoldTint),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(YpColor.Gold))
+                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f)),
+                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(com.younes.ypharma.ui.screens2.ddTokens().accentRemind))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -438,7 +414,7 @@ fun AddEditPlanScreen(
                                 text = if (arabic) "تعذر فحص التداخلات الدوائية" else "Interaction check unavailable",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = YpColor.GoldText
+                                color = com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
@@ -446,7 +422,7 @@ fun AddEditPlanScreen(
                             text = if (arabic) "لم يتم التحقق من تداخلات هذا الدواء مع أدويتك الحالية. راجع الصيدلي قبل الاستخدام."
                             else "This medicine was not checked against your current medicines. Ask your pharmacist before use.",
                             fontSize = 11.sp,
-                            color = YpColor.GoldText,
+                            color = com.younes.ypharma.ui.screens2.ddTokens().accentRemind,
                             lineHeight = 15.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -459,7 +435,7 @@ fun AddEditPlanScreen(
                             text = if (arabic) "تعذّر تشغيل الفحص الآن. النشرة الداخلية للدواء هي المرجع."
                             else "The check could not run just now. The medicine's leaflet is the reference.",
                             fontSize = 11.sp,
-                            color = YpColor.TextMuted,
+                            color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary,
                             lineHeight = 15.sp
                         )
                     }
@@ -478,7 +454,7 @@ fun AddEditPlanScreen(
                         text = stringResource(R.string.label_dosage_form),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -490,13 +466,13 @@ fun AddEditPlanScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) YpColor.Mint else YpColor.Surface)
+                                    .background(if (isSelected) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                     .clickable { selectedForm = form }
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
                                     text = form.label(arabic),
-                                    color = if (isSelected) Color.White else YpColor.Navy,
+                                    color = if (isSelected) Color.White else com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
                                     fontSize = 11.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
@@ -540,7 +516,7 @@ fun AddEditPlanScreen(
                         text = stringResource(R.string.label_instructions),
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
-                        color = YpColor.Navy
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -555,8 +531,8 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (active) YpColor.NavyFill else YpColor.Surface)
-                                    .border(1.dp, YpColor.BorderStrong, RoundedCornerShape(10.dp))
+                                    .background(if (active) com.younes.ypharma.ui.screens2.ddTokens().recessed else com.younes.ypharma.ui.screens2.ddTokens().recessed)
+                                    .border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().cardBorder, RoundedCornerShape(10.dp))
                                     .clickable { mealInstruction = inst }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
@@ -565,7 +541,7 @@ fun AddEditPlanScreen(
                                     text = label,
                                     fontSize = 13.sp,
                                     maxLines = 1,
-                                    color = if (active) Color.White else YpColor.Navy,
+                                    color = if (active) Color.White else com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
@@ -586,7 +562,7 @@ fun AddEditPlanScreen(
                         text = stringResource(R.string.label_schedule_type),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = YpColor.Navy
+                        color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -605,7 +581,7 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (active) YpColor.Mint else YpColor.Surface)
+                                    .background(if (active) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                     .clickable { scheduleType = st }
                                     .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center
@@ -613,7 +589,7 @@ fun AddEditPlanScreen(
                                 Text(
                                     text = label,
                                     fontSize = 10.sp,
-                                    color = if (active) Color.White else YpColor.Navy,
+                                    color = if (active) Color.White else com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
@@ -661,10 +637,10 @@ fun AddEditPlanScreen(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(if (selected) YpColor.Mint else YpColor.Surface)
+                                            .background(if (selected) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                             .border(
                                                 1.dp,
-                                                if (selected) YpColor.MintDark else YpColor.BorderStrong,
+                                                if (selected) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().cardBorder,
                                                 RoundedCornerShape(10.dp)
                                             )
                                             .clickable {
@@ -676,7 +652,7 @@ fun AddEditPlanScreen(
                                     ) {
                                         Text(
                                             text = label,
-                                            color = if (selected) Color.White else YpColor.Navy,
+                                            color = if (selected) Color.White else com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             fontSize = 12.sp
                                         )
@@ -695,7 +671,7 @@ fun AddEditPlanScreen(
                                 text = if (arabic) "تُسجل الجرعة يدوياً فور أخذها ولا تُجدول مواعيد تنبيه مسبقة."
                                 else "Doses are logged manually when taken with no pre-scheduled alarms.",
                                 fontSize = 11.sp,
-                                color = YpColor.TextMuted
+                                color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                             )
                         }
                     }
@@ -716,13 +692,13 @@ fun AddEditPlanScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(stringResource(R.string.label_stock_tracking), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = YpColor.Navy)
-                            Text(stringResource(R.string.channel_refill_desc), fontSize = 11.sp, color = YpColor.TextMuted)
+                            Text(stringResource(R.string.label_stock_tracking), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)
+                            Text(stringResource(R.string.channel_refill_desc), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                         }
                         Switch(
                             checked = enableStock,
                             onCheckedChange = { enableStock = it },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = YpColor.Mint)
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
                         )
                     }
 
@@ -794,7 +770,7 @@ fun AddEditPlanScreen(
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = YpColor.Mint)
+                colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
             ) {
                 Text(
                     text = stringResource(R.string.btn_save),
@@ -829,7 +805,7 @@ private fun PlanDoseTimesEditor(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(YpColor.MintTint)
+                    .background(com.younes.ypharma.ui.screens2.ddTokens().emeraldSurface)
                     .clickable {
                         showTimePicker(context, initH, initM) { picked ->
                             onTimesChanged(
@@ -844,11 +820,11 @@ private fun PlanDoseTimesEditor(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(timeStr, color = YpColor.MintDark, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(timeStr, color = com.younes.ypharma.ui.screens2.ddTokens().brand, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 if (scheduledTimes.size > 1) {
                     Text(
                         text = "×",
-                        color = YpColor.MintDark,
+                        color = com.younes.ypharma.ui.screens2.ddTokens().brand,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         modifier = Modifier
@@ -866,7 +842,7 @@ private fun PlanDoseTimesEditor(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, YpColor.MintDark, RoundedCornerShape(8.dp))
+                        .border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().brand, RoundedCornerShape(8.dp))
                         .clickable {
                             showTimePicker(context, 12, 0) { picked ->
                                 if (picked !in scheduledTimes) {
@@ -879,7 +855,7 @@ private fun PlanDoseTimesEditor(
                 ) {
                     Text(
                         text = if (arabic) "+ وقت" else "+ Add",
-                        color = YpColor.MintDark,
+                        color = com.younes.ypharma.ui.screens2.ddTokens().brand,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
