@@ -3397,6 +3397,17 @@ import subprocess, base64, re, time, os, shlex, json, urllib.request
 OUT = 'out'
 os.makedirs(OUT, exist_ok=True)
 PKG = 'com.ypharma.app'
+
+# Windows that are legitimately in front while the app is under test: a system permission dialog, the
+# keyboard, the installer. Any other package means the app left the foreground and the dump is another
+# app's screen, so dump() brings the app back instead of letting a leg measure the launcher.
+FOREGROUND_OK = {
+    PKG, 'android', 'com.android.systemui', 'com.android.permissioncontroller',
+    'com.google.android.permissioncontroller', 'com.android.packageinstaller',
+    'com.google.android.packageinstaller', 'com.android.settings',
+    'com.google.android.inputmethod.latin', 'com.android.inputmethod.latin',
+}
+_FG = {'n': 0}
 n = 0
 SUITE = os.environ.get('SUITE', 'all')
 QA_EMAIL = os.environ.get('QA_EMAIL', '')
@@ -3441,6 +3452,17 @@ def dump():
         x = adb('exec-out', 'cat', '/sdcard/u.xml')
         try:
             root = ET.fromstring(x[x.index('<'):])
+            pkg = (root.get('package') or '').strip()
+            if pkg and pkg not in FOREGROUND_OK and _FG['n'] < 40:
+                # The app is not the window in front, so anything read here is another app's screen.
+                # A back press on the home screen exits the app, and run 48673829201 then measured
+                # the category chips, the offline legs and the Arabic search against the launcher
+                # and the app drawer. Bring the app back and read again.
+                _FG['n'] += 1
+                log('!! foreground is %r, not %r: bringing the app back (%d)' % (pkg, PKG, _FG['n']))
+                adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+                time.sleep(6)
+                continue
             out = []
             for e in root.iter('node'):
                 b = list(map(int, re.findall(r'\d+', e.get('bounds'))))
