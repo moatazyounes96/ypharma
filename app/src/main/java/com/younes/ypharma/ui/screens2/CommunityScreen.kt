@@ -731,7 +731,11 @@ fun CommunityPostCard(
                     } else null
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
+                            // One line, always: a name that wrapped pushed its second line onto the role
+                            // line underneath it (Moa, 11 Dec 2026). Ellipsis, never a wrap.
                             namePart, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                                 .then(if (post.authorId.isNotBlank()) Modifier.clickable { onOpenAuthor(post.authorId) } else Modifier)
                         )
@@ -817,12 +821,13 @@ fun CommunityPostCard(
             var savedLocal by remember(saved) { mutableStateOf(saved) }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(if (myVote == 1) theme.accent else Color.Transparent).clickable { onVote(if (myVote == 1) 0 else 1) }, contentAlignment = Alignment.Center) {
-                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 16.dp, if (myVote == 1) Color(0xFF06281F) else theme.textMuted)
+                    // The active vote colours the thumb itself; there is no circle behind it (Moa, 11 Dec 2026).
+                    Box(Modifier.size(30.dp).clickable { onVote(if (myVote == 1) 0 else 1) }, contentAlignment = Alignment.Center) {
+                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Thumb, 16.dp, if (myVote == 1) theme.accent else theme.textMuted)
                     }
                     Text("${post.likesCount}", fontSize = 12.sp, color = if (myVote != 0) theme.accent else theme.textMuted, maxLines = 1, softWrap = false)
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(if (myVote == -1) theme.textMuted else Color.Transparent).clickable { onVote(if (myVote == -1) 0 else -1) }, contentAlignment = Alignment.Center) {
-                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ThumbDown, 16.dp, if (myVote == -1) Color.White else theme.textMuted)
+                    Box(Modifier.size(30.dp).clickable { onVote(if (myVote == -1) 0 else -1) }, contentAlignment = Alignment.Center) {
+                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.ThumbDown, 16.dp, if (myVote == -1) theme.accent else theme.textMuted)
                     }
                 }
                 Row(Modifier.clickable { expanded = !expanded; if (expanded) cardScope.launch { loadThread() } }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
