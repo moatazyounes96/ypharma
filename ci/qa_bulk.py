@@ -213,13 +213,11 @@ def one(d, i, rows):
 def main():
     rows = read_drugs()
     qa.log('== bulk sweep: %d drugs' % len(rows))
-    # Start from a known screen, exactly as the diag leg does: the guest wall, then home. Without
-    # this the leg began on whatever screen the install left behind and never found the search box.
-    qa._clean_launch()
-    qa.tap(r'Continue as Guest|\u0645\u062a\u0627\u0628\u0639\u0629 \u0643\u0632\u0627\u0626\u0631', wait=8)
-    time.sleep(3)
-    qa.dismiss()
-    qa._ensure_home()
+    # Run 48732958753 lost all ten drugs at this exact line: the clean launch plus the guest tap left
+    # the app on a screen with neither the search field nor a Back control, and every drug was
+    # recorded as "could not get back to the search screen" before a search was typed. The leg starts
+    # the way run 48729555402 did, which searched Yasmin and Nebilet Plus correctly: read the screen,
+    # and let back_to_search() do the work.
     out = []
     done = 0
     for i, d in enumerate(rows, 1):
