@@ -26,11 +26,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import android.provider.OpenableColumns
@@ -906,7 +908,6 @@ private fun PublicProfileCard(ui: EditAccountUi, actions: EditAccountActions, to
                         arabic, 10f, FontWeight.Medium,
                         if (ui.handle.length > 30) Color(0xFFE11D48) else tokens.textSecondary.copy(alpha = 0.85f),
                         lineHeight = 13f,
-                        direction = TextDirection.Ltr,
                     ),
                     textAlign = TextAlign.Start,
                 )
@@ -1060,13 +1061,16 @@ private fun SecurityCard(ui: EditAccountUi, actions: EditAccountActions, tokens:
                                 style = fourStyle(arabic, 11f, FontWeight.Bold, tokens.textSecondary, lineHeight = 14f),
                             )
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                ui.email,
-                                style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textPrimary,
-                                    lineHeight = 16f, direction = TextDirection.Ltr),
-                                textAlign = TextAlign.Start,
-                                maxLines = 1,
-                            )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    ui.email,
+                                    style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textPrimary,
+                                        lineHeight = 16f, direction = TextDirection.Ltr),
+                                    textAlign = TextAlign.Start,
+                                    maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         ChangeButton(if (ui.emailOpen) (if (arabic) "إلغاء" else "Cancel") else (if (arabic) "تغيير" else "Change"), tokens, arabic, actions.onToggleEmail)
@@ -1195,6 +1199,10 @@ fun FourField(
             Spacer(Modifier.height(6.dp))
         }
         val shape = RoundedCornerShape(16.dp)
+        // A Latin value is wrapped in an LTR layout: that is what keeps a phone number, an email and
+        // a handle starting from the left and reading in their own direction on the Arabic screen.
+        // TextAlign.Start alone does not do it, because Start follows the layout, not the text.
+        val field: @Composable () -> Unit = {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -1237,6 +1245,12 @@ fun FourField(
                 },
             )
             if (trailing != null) trailing()
+        }
+        }
+        if (ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { field() }
+        } else {
+            field()
         }
     }
 }

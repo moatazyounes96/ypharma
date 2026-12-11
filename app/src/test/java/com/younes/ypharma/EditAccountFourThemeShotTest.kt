@@ -35,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w390dp-h1900dp-port-mdpi-keyshidden-nonav")
+@Config(qualifiers = "w390dp-h2120dp-port-mdpi-keyshidden-nonav")
 class EditAccountFourThemeShotTest {
 
     @get:Rule val rule = createComposeRule()
