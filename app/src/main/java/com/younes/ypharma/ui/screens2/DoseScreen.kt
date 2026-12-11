@@ -1315,7 +1315,13 @@ internal fun normalizeDigits(s: String): String {
  * Rejected: blank, unparseable text, and anything outside 5.0..45.0 inclusive.
  */
 internal fun parseWeightKg(raw: String): Double? {
-    val cleaned = normalizeDigits(raw.trim()).replace(',', '.')
+    // U+066B is the Arabic decimal separator and U+060C the Arabic comma: a parent typing on an
+    // Arabic keyboard produces those, not '.' or ','. Normalising the digits alone left the number
+    // unparseable, which is the same silent failure the digit normaliser was added to fix.
+    val cleaned = normalizeDigits(raw.trim())
+        .replace('٫', '.')
+        .replace('،', ',')
+        .replace(',', '.')
     if (cleaned.isEmpty()) return null
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
