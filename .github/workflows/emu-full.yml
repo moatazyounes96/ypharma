@@ -25,7 +25,7 @@ on:
         description: 'Published APK to install and test (default: the 1.0.254 release)'
         default: 'https://ypharma.kineticegypt.com/releases/ypharma-1254.apk'
       legs:
-        description: 'Which legs to run: all, suite, bulk, account or arabic'
+        description: 'Which legs to run: all, diag, suite, bulk, account or arabic'
         default: all
       bulk_budget_min:
         description: 'Minutes the 105-drug bulk leg may take'
@@ -210,6 +210,7 @@ jobs:
               if "$@"; then echo "$name exit=0" | tee -a out/legs.txt
               else rc=$?; echo "$name exit=$rc" | tee -a out/legs.txt; status=1; fi
             }
+            run_leg diag python3 ci/qa_diag_rowtap.py
             run_leg suite python3 ci/qa.py
             run_leg bulk python3 ci/qa_bulk.py
             run_leg account python3 ci/qa_account.py
