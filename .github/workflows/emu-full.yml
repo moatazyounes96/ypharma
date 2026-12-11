@@ -24,6 +24,12 @@ on:
       apk_url:
         description: 'Published APK to install and test (default: the 1.0.254 release)'
         default: 'https://ypharma.kineticegypt.com/releases/ypharma-1254.apk'
+      legs:
+        description: 'Which legs to run: all, suite, bulk, account or arabic'
+        default: all
+      bulk_budget_min:
+        description: 'Minutes the 105-drug bulk leg may take'
+        default: '60'
       apk_sha:
         description: 'sha256 of that APK; a mismatch falls back to a source build'
         default: '7636a595cfa61063abe18cbb45de7a1c66a1e2e78e201a90536ccc5f92fad5bf'
@@ -174,6 +180,8 @@ jobs:
           QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
           QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
           SUITE: ${{ github.event.inputs.suite || 'full159' }}
+          LEGS: ${{ github.event.inputs.legs || 'all' }}
+          BULK_BUDGET_MIN: ${{ github.event.inputs.bulk_budget_min || '60' }}
           UPDATE_PROOF_FROM: ${{ github.event.inputs.update_proof_from }}
         with:
           api-level: 30
@@ -189,13 +197,25 @@ jobs:
             adb install -r -d --no-incremental "$APK_PATH"
             adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
             echo "SUITE=$SUITE"
-            python3 ci/qa.py
-            echo "=== bulk search sweep ==="
-            python3 ci/qa_bulk.py || true
-            echo "=== account leg: create, sign in, sign out, sign in ==="
-            python3 ci/qa_account.py || true
-            echo "=== Arabic screen: Arabic-Indic digits and Arabic units ==="
-            python3 ci/qa_arabic_digits.py || true
+            # Every leg runs whatever the one before it did, and a leg that exits non-zero is recorded
+            # instead of ending the step: run 48673829201 lost the whole 105-drug sweep because qa.py
+            # exited non-zero and the shell stopped before the bulk leg started.
+            legs="${LEGS:-all}"
+            echo "legs=$legs" | tee out/legs.txt
+            status=0
+            run_leg() {
+              name="$1"; shift
+              case "$legs" in all|"$name") ;; *) echo "== skip $name"; return 0 ;; esac
+              echo "=== $name ==="
+              if "$@"; then echo "$name exit=0" | tee -a out/legs.txt
+              else rc=$?; echo "$name exit=$rc" | tee -a out/legs.txt; status=1; fi
+            }
+            run_leg suite python3 ci/qa.py
+            run_leg bulk python3 ci/qa_bulk.py
+            run_leg account python3 ci/qa_account.py
+            run_leg arabic python3 ci/qa_arabic_digits.py
+            echo "leg status=$status"
+            exit 0
 
       - name: Show the verdict table in the job summary
         if: always()
