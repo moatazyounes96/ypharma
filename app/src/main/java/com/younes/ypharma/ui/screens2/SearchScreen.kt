@@ -286,7 +286,7 @@ fun SearchScreen(
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val panelCap = (maxHeight * 0.42f).coerceIn(96.dp, 240.dp)
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = panelCap).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(YpRadius.Input)).testTag("search-suggest-panel").background(if (theme.isDark) theme.bgCard else Color.White)
+                    Modifier.fillMaxWidth().heightIn(max = panelCap).clip(RoundedCornerShape(YpRadius.Input)).testTag("search-suggest-panel").background(if (theme.isDark) theme.bgCard else Color.White).verticalScroll(rememberScrollState())
                 ) {
                     suggestions.forEach { sg ->
                         val base = if (isArabicView) (sg.entry.ar ?: sg.entry.en) else sg.entry.en

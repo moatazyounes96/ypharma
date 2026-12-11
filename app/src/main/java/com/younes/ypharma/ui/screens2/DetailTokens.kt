@@ -174,7 +174,8 @@ private val GlassDark = DdTokens(
     headerInk = Color.White,
     card = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.03f))),
     cardBorder = Color.White.copy(alpha = 0.15f),
-    cardTopHighlight = Color.White.copy(alpha = 0.16f),
+    // Same rule as glass light: the hairline is the only edge.
+    cardTopHighlight = null,
     cardShadow = 0.dp,
     recessed = Color.Black.copy(alpha = 0.34f),
     recessedBorder = Color.White.copy(alpha = 0.12f),
@@ -215,9 +216,12 @@ private val GlassLight = DdTokens(
     headerHairline = null,
     headerInk = Color.White,
     card = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.48f))),
+    // One 1dp hairline, nothing else: the 6dp shadow drew a grey ring outside the clip and the
+    // 0.55 top highlight drew a second line just inside the stroke, which is what read as a
+    // doubled, wrong-coloured border on the glass cards. The solid themes keep their shadow.
     cardBorder = Color.White.copy(alpha = 0.85f),
-    cardTopHighlight = Color.White.copy(alpha = 0.55f),
-    cardShadow = 6.dp,
+    cardTopHighlight = null,
+    cardShadow = 0.dp,
     recessed = Color.White.copy(alpha = 0.55f),
     recessedBorder = Color.White.copy(alpha = 0.82f),
     textPrimary = Color(0xFF141926),
