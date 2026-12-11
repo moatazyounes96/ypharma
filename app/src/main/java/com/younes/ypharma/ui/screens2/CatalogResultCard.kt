@@ -20,9 +20,13 @@ import com.younes.ypharma.data.v3.YpCatalog
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 
-internal suspend fun loadCatalogResults(query: String, category: String?): Resource<List<SearchIdxRow>> =
+internal suspend fun loadCatalogResults(
+    query: String,
+    category: String?,
+    onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
+): Resource<List<SearchIdxRow>> =
     SearchPreviewOverride?.let { Resource.Success(it) }
-        ?: YpCatalog.search(query, YpCatalog.deptForAppCategory(category))
+        ?: YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
 
 internal fun openCatalogResult(
     row: SearchIdxRow, query: String,

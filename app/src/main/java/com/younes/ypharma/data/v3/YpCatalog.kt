@@ -3,9 +3,13 @@ package com.younes.ypharma.data.v3
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -92,10 +96,21 @@ object YpCatalog {
     /**
      * api.search(q, dept, lim). [dept] null searches every department the app can render, one call
      * each, merged by the server's own rank tier (0 exact, 1 prefix, 2 fuzzy, 3 same brand), then
-     * common strengths first, then by name. A failed department fails the whole search: a partial
-     * list would look like a genuine "nothing else matched".
+     * common strengths first, then by name.
+     *
+     * Progressive paint (owner decision 2026-12-11): [onPartial] receives the merged list every
+     * time a department answers, so the screen paints the departments that came back instead of
+     * waiting for the slowest one. No department is dropped, and the final list is the same merged
+     * list the wait-for-all path produced. A department that fails while others have already
+     * painted does not blank the screen; if nothing came back at all, the failure is thrown and
+     * becomes the usual error state.
      */
-    suspend fun search(query: String, dept: String? = null, limit: Int = 25): Resource<List<SearchIdxRow>> =
+    suspend fun search(
+        query: String,
+        dept: String? = null,
+        limit: Int = 25,
+        onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
+    ): Resource<List<SearchIdxRow>> =
         withContext(Dispatchers.IO) {
             val q = query.trim()
             // A blank query is not a browse. api.search with no text scans the whole department, and the
@@ -105,26 +120,14 @@ object YpCatalog {
             // already shows the category's own recents for a blank search, so nothing is lost by not asking.
             if (q.isEmpty()) return@withContext Resource.Success(emptyList<SearchIdxRow>())
             try {
-                val raw = if (dept != null) {
-                    callSearch(q, dept, limit)
-                } else {
-                    coroutineScope {
+                val raw = when {
+                    dept != null -> callSearch(q, dept, limit)
+                    onPartial == null -> coroutineScope {
                         APP_DEPTS.map { d -> async { callSearch(q, d, limit) } }.flatMap { it.await() }
                     }
+                    else -> fanOutProgressive(q, limit, onPartial)
                 }
-                val ranked = raw.sortedWith(
-                    compareBy<JSONObject>({ it.optInt("rank_tier", 3) }, { if (it.optBoolean("is_common_strength")) 0 else 1 },
-                        { it.optString("trade_name_en").lowercase() })
-                )
-                val seen = HashSet<String>()
-                val out = ArrayList<SearchIdxRow>(limit)
-                for (r in ranked) {
-                    val pid = r.optString("product_id").trim()
-                    if (pid.isEmpty() || !seen.add(pid)) continue
-                    out.add(searchRow(r))
-                    if (out.size >= limit) break
-                }
-                Resource.Success(out)
+                Resource.Success(merge(raw, limit))
             } catch (e: com.younes.ypharma.data.v3.YpApiException) {
                 // 400 + SQLSTATE 22023 means the app asked for a department the catalogue does not have,
                 // and the body names it. That is a bug on this side, never an empty result: an empty
@@ -144,6 +147,71 @@ object YpCatalog {
                 )
             }
         }
+
+    /**
+     * The merged list the screen renders: best rank_tier first, then common strengths, then by name,
+     * one row per product_id. Identical for a full wait and for a partial paint, so a department
+     * landing late can only reorder the list, never duplicate a product.
+     */
+    private fun merge(raw: List<JSONObject>, limit: Int): List<SearchIdxRow> {
+        val ranked = raw.sortedWith(
+            compareBy<JSONObject>({ it.optInt("rank_tier", 3) }, { if (it.optBoolean("is_common_strength")) 0 else 1 },
+                { it.optString("trade_name_en").lowercase() })
+        )
+        val seen = HashSet<String>()
+        val out = ArrayList<SearchIdxRow>(limit)
+        for (r in ranked) {
+            val pid = r.optString("product_id").trim()
+            if (pid.isEmpty() || !seen.add(pid)) continue
+            out.add(searchRow(r))
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /**
+     * The seven-department fan-out, painted as it arrives (owner decision 2026-12-11).
+     *
+     * Each department is its own request and the screen used to wait for all seven, so the cost was
+     * the slowest department, not the average. Here every answer is merged and handed to [onPartial]
+     * immediately, then the rest join as they land; later paints are throttled to one per 120 ms so
+     * a burst of fast answers does not repaint the list seven times.
+     */
+    private suspend fun fanOutProgressive(
+        q: String, limit: Int, onPartial: suspend (List<SearchIdxRow>) -> Unit,
+    ): List<JSONObject> = coroutineScope {
+        val ch = Channel<List<JSONObject>>(Channel.UNLIMITED)
+        val failures = java.util.Collections.synchronizedList(ArrayList<Throwable>())
+        val jobs = APP_DEPTS.map { d ->
+            launch {
+                try {
+                    ch.send(callSearch(q, d, limit))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    failures.add(e)
+                }
+            }
+        }
+        launch { jobs.joinAll(); ch.close() }
+        val acc = ArrayList<JSONObject>()
+        var painted = false
+        var lastPaintAt = 0L
+        for (batch in ch) {
+            acc += batch
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (!painted || now - lastPaintAt >= 120) {
+                painted = true
+                lastPaintAt = now
+                onPartial(merge(acc, limit))
+            }
+        }
+        if (acc.isEmpty() && failures.isNotEmpty()) throw failures[0]
+        if (failures.isNotEmpty()) {
+            android.util.Log.w("YpSearch", "search: ${failures.size} of ${APP_DEPTS.size} departments failed; the rest are shown")
+        }
+        acc
+    }
 
     private suspend fun callSearch(q: String, dept: String, limit: Int): List<JSONObject> {
         val arr = YpApi.rpcArray("search", JSONObject().put("q", q).put("dept", dept).put("lim", limit))

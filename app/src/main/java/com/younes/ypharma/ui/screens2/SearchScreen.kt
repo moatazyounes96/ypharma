@@ -41,9 +41,11 @@ import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.data.UserTierManager
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Medicine Catalog Search Screen matching design reference (Pages 1 & 3):
@@ -99,7 +101,11 @@ fun SearchScreen(
         searchJob = scope.launch {
             SearchPreviewOverride?.let { searchState = Resource.Success(it); return@launch }
             val q = text.trim()
-            if (q.length < 2 && selectedCategory == null && selectedFilter == "All") {
+            // Owner decision 2026-12-11: under three characters nothing goes to the server at all,
+            // with or without a department chip; up to two characters the on-device name list answers.
+            // Measured through the app's own API: one character costs 8.07 s on drugs and 4.00 s on
+            // cosmetics, two characters 0.63-1.25 s per department.
+            if (q.length < 3) {
                 searchState = Resource.Success(emptyList())
                 return@launch
             }
@@ -110,7 +116,12 @@ fun SearchScreen(
             // The catalogue is the new api schema now: api.search answers by product_id, and its own
             // ranking covers exact names, prefixes, a trigram fuzzy tier and same-brand variants, so
             // the phone's old name index is no longer consulted here.
-            val res = loadCatalogResults(q, selectedCategory)
+            // Paint each department as it answers instead of waiting for the slowest one (owner
+            // decision 2026-12-11). The generation check keeps a stale fan-out from painting over a
+            // newer query, and the Main dispatch is what makes the state write a UI-thread write.
+            val res = loadCatalogResults(q, selectedCategory) { partial ->
+                withContext(Dispatchers.Main) { if (gen == searchGen) searchState = Resource.Success(partial) }
+            }
             if (gen == searchGen) searchState = res
         }
     }
@@ -209,11 +220,24 @@ fun SearchScreen(
             // Instant suggestions from the encrypted on-device name list
             // Ask for more names than we show, then keep one row per name: the index holds a row per strength
             // and pack, so "Augmentin" used to appear six times with nothing to tell the rows apart.
-            val suggestions = remember(text, isArabicView) {
-                if (text.isBlank() || text == picked) emptyList()
-                else (SuggestionPreviewOverride ?: NameIndex.ranked(text, 24))
-                    .distinctBy { if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase() else it.entry.en.trim().lowercase() }
-                    .take(6)
+            //
+            // The scan is off the main thread (2026-12-11). ranked() walks all 83,323 entries, and it used to
+            // run inside remember, which means during composition on the UI thread on every keystroke:
+            // measured 19-47 ms per scan on a desktop JIT, so a phone pays a multiple of that while typing.
+            // The previous answer stays on screen until the new one lands, so the panel does not flicker.
+            var suggestions by remember { mutableStateOf<List<NameIndex.Hit>>(emptyList()) }
+            LaunchedEffect(text, isArabicView, picked, editing) {
+                if (!editing || text.isBlank() || text == picked) { suggestions = emptyList(); return@LaunchedEffect }
+                val onePerName: (List<NameIndex.Hit>) -> List<NameIndex.Hit> = { hits ->
+                    hits.distinctBy {
+                        if (isArabicView) (it.entry.ar ?: it.entry.en).trim().lowercase()
+                        else it.entry.en.trim().lowercase()
+                    }.take(6)
+                }
+                val preview = SuggestionPreviewOverride
+                if (preview != null) { suggestions = onePerName(preview); return@LaunchedEffect }
+                delay(60)   // coalesce a fast typist's keystrokes into one scan
+                suggestions = onePerName(withContext(Dispatchers.Default) { NameIndex.ranked(text, 24) })
             }
             // The panel shows while the query is being edited and is gone the moment editing ends
             // (S-04): a department chip tap, a result tap or leaving the screen all close it.
