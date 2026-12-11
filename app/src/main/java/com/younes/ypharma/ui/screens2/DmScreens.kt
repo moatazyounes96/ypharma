@@ -140,7 +140,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
             val a = r.data?.optJSONArray("items")
             items = if (a != null) (0 until a.length()).map { a.getJSONObject(it) } else emptyList()
             err = null
-        } else if (msgs.isEmpty()) err = r.error
+        } else if (items.isEmpty()) err = r.error
         loading = false
         refreshing = false
     }

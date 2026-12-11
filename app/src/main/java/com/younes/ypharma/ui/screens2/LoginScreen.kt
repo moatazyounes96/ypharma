@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
+import com.younes.ypharma.AppSettings
 import com.younes.ypharma.data.AuthStore
 import com.younes.ypharma.data.Countries
 import com.younes.ypharma.data.NameTitle
