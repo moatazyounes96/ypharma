@@ -704,17 +704,21 @@ fun DetailScreen(
                             // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
                             liveShopsInStock > 0 && liveWarehouses > 0 ->
                                 if (ar) ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
-                                else "$liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") +
-                                     ", $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                                // Two short lines, not one long one: "2 pharmacies, 1 warehouse" measured
+                                // 136dp against 142dp of card content, 6dp of margin where main's rule is 8
+                                // (AvailabilityFitTest, 11 Dec 2026). Same words, split where they already
+                                // break, so the count stays exact and each line has room at 1.3x too.
+                                else "$liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") + ",\n" +
+                                     "$liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                             liveShopsInStock > 0 ->
                                 if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
                                 else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies")
                             else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن"
                                     else "In stock at $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
                         }
-                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not found in the pharmacies checked"
+                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not found in checked pharmacies"
                         availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
-                        availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at the pharmacies checked"
+                        availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at checked pharmacies"
                         availChecking -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
                         liveFailed -> if (ar) "تعذر الفحص دلوقتي" else "Couldn't check now"
                         rowNo <= 0L -> if (ar) "غير متاح للفحص" else "No lookup for this item"
