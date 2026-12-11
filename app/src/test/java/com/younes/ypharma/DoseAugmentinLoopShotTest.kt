@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -100,6 +102,15 @@ private fun augRule(
     reviewStatus = "approved",
 )
 
+
+/** Find a field by its own tag, scroll it into view, focus it, and type. One place, every dose test. */
+private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.typeInto(tag: String, text: String) {
+    onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
+    onNodeWithTag(tag).performClick()
+    onNodeWithTag(tag).performTextInput(text)
+    waitForIdle()
+}
+
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
@@ -152,17 +163,17 @@ class DoseAugmentinLoopShotTest {
 
         // Target each field by what it is, not by where it sits: the screen has a product search
         // box as well, and composition order is not a contract.
-        // The card list is lazy, so a field below the fold is not composed until it is scrolled to.
-        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-field:weight"))
-        rule.onNodeWithTag("dose-field:weight").performTextInput("20")
-        rule.waitForIdle()
-
-        // Now the age, in the field that is left.
-        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-field:age-months"))
-        rule.onNodeWithTag("dose-field:age-months").performTextInput("24")
-        rule.waitForIdle()
+        rule.typeInto("dose-field:weight", "20")
+        // Read what the tree actually holds before touching the age field again.
+        println("SEMANTICS-BEFORE-AGE " + rule.onRoot().printToString(maxDepth = 40))
+        rule.typeInto("dose-field:age-months", "24")
 
         // One rule means one indication, and the screen selects it itself; there is no chip to tap.
+
+        // The arithmetic line must be on the card, whole. If a font or layout change ever stops it
+        // fitting, the line removes itself and this assertion goes red rather than going quiet.
+        rule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("dose-arith"))
+        rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
 
         // The loop is gone: neither prompt is on screen any more.
         rule.onAllNodesWithText("أدخل الوزن").assertCountEquals(0)

@@ -1235,6 +1235,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                                 style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
                                 maxLines = 1,
                                 softWrap = false,
+                                modifier = Modifier.testTag("dose-arith"),
                                 onTextLayout = { if (it.hasVisualOverflow) arithFits = false },
                             )
                         }
