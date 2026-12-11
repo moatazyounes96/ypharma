@@ -75,7 +75,9 @@ class DefaultAvatarArabicShotTest {
     // A - the fallback
     @Test fun aSettingsLight() = avatarShot(rule, "avatar-A-settings-ar-light", false, true) { SettingsScreen(arabic = true) }
     @Test fun aSettingsDark() = avatarShot(rule, "avatar-A-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
+    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
     @Test fun aLoginLight() = avatarShot(rule, "avatar-A-login-ar-light", false, true, scrollTo = "ارفع صورة أو اختر أفاتار:") { LoginScreen(arabic = true, initialMode = 1) }
+    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
     @Test fun aLoginDark() = avatarShot(rule, "avatar-A-login-ar-dark", true, true, scrollTo = "ارفع صورة أو اختر أفاتار:") { LoginScreen(arabic = true, initialMode = 1) }
 
     // B - his circle for every face
@@ -89,11 +91,13 @@ class DefaultAvatarArabicShotTest {
         avatarShot(rule, "avatar-B-settings-ar-dark", true, true) { SettingsScreen(arabic = true) }
     }
 
+    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
     @Test fun bLoginLight() {
         RoleAvatars.replaceAllFaces = true
         avatarShot(rule, "avatar-B-login-ar-light", false, true, scrollTo = "ارفع صورة أو اختر أفاتار:") { LoginScreen(arabic = true, initialMode = 1) }
     }
 
+    @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
     @Test fun bLoginDark() {
         RoleAvatars.replaceAllFaces = true
         avatarShot(rule, "avatar-B-login-ar-dark", true, true, scrollTo = "ارفع صورة أو اختر أفاتار:") { LoginScreen(arabic = true, initialMode = 1) }
@@ -117,5 +121,6 @@ class DefaultAvatarEnglishShotTest {
     }
 
     @Test fun aSettingsEnglish() = avatarShot(rule, "avatar-A-settings-en-light", false, false) { SettingsScreen(arabic = false) }
+    @Config(qualifiers = "en-rUS-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
     @Test fun aLoginEnglish() = avatarShot(rule, "avatar-A-login-en-light", false, false, scrollTo = "Upload a photo or choose avatar:") { LoginScreen(arabic = false, initialMode = 1) }
 }
