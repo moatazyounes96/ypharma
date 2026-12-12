@@ -139,11 +139,14 @@ fun HomeScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        // The tag goes first in the chain on purpose: a semantics modifier placed after
+                        // the padding reports the padded content's bounds, not the painted band's, and
+                        // the whole point of this node is to say where the grey area actually ends.
+                        .testTag("home-header")
                         .clip(HomeHeaderShape)
                         .background(tokens.header)
                         .statusBarsPadding()
-                        .padding(HomeHeaderPadding)
-                        .testTag("home-header"),
+                        .padding(HomeHeaderPadding),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
