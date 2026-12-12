@@ -258,45 +258,55 @@ object MedicationReportPdfGenerator {
         val medLeft = if (arabic) statusRight else timeRight
         val medRight = if (arabic) timeLeft else statusLeft
 
-        // ---- Header, on every page ------------------------------------------------------------
-        // The app's own mark. ypharma_logo is the full-colour lockup and the only one that reads on
-        // white paper: ypharma_logo_brand is drawn for the dark app bar and its wordmark is white, so
-        // only the cross and the tagline survived, and ypharma_logo_light ships without its leading
-        // y - the glyph is white in that file, so on a white sheet the word reads "pharma". Both of
-        // those were seen in frames before this one, not guessed.
-        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo)
+        // ---- Header band, on every page ------------------------------------------------------
+        // Moataz's artwork: the navy sampled from the image he sent (#13294E), the app's own white
+        // lockup drawn on it, and his tagline. On paper the band is what makes the page read as a
+        // document rather than a table, and it replaces the hairline rule the header used to have.
+        // ypharma_logo_brand is the dark-bar lockup: white on transparent, the only one of the three
+        // that reads on navy. ypharma_logo is full colour and would disappear into it.
+        val bandPaint = Paint().apply { isAntiAlias = true; color = BAND_NAVY }
+        canvas.drawRect(0f, 0f, PAGE_W.toFloat(), BAND_H, bandPaint)
+
+        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo_brand)
         if (logo != null) {
             val aspect = if (logo.intrinsicWidth > 0 && logo.intrinsicHeight > 0) {
                 logo.intrinsicWidth.toFloat() / logo.intrinsicHeight.toFloat()
             } else 4.2f
-            val logoH = LOGO_H
+            val logoH = BAND_LOGO_H
             val logoW = logoH * aspect
             val logoLeft = if (arabic) LEFT else RIGHT - logoW
             logo.setBounds(
-                logoLeft.toInt(), TOP_BOUNDS.toInt(),
-                (logoLeft + logoW).toInt(), (TOP_BOUNDS + logoH).toInt(),
+                logoLeft.toInt(), BAND_LOGO_TOP.toInt(),
+                (logoLeft + logoW).toInt(), (BAND_LOGO_TOP + logoH).toInt(),
             )
             logo.draw(canvas)
         }
-        style(13f, tokens.emerald.toArgb(), isBold = true)
+
+        style(13f, android.graphics.Color.WHITE, isBold = true)
         draw(
             if (page.first) t("Medication & Adherence Report", "تقرير الأدوية والالتزام")
             else t("Medication & Adherence Report (continued)", "تقرير الأدوية والالتزام (تابع)"),
-            y = TOP_BOUNDS + 18f,
+            y = 44f,
         )
+
         if (page.first) {
-            style(10f, tokens.textSecondary.toArgb())
+            style(9f, BAND_TEXT_SOFT)
             val dateStr = AppSettings.time(System.currentTimeMillis(), arabic, "yyyy-MM-dd HH:mm")
             draw(
                 t("Patient: $profileName  ·  Export Date: $dateStr", "المريض: $profileName  ·  تاريخ التصدير: $dateStr"),
-                y = TOP_BOUNDS + 40f,
+                y = 64f,
             )
-            rule(HEADER_RULE_Y)
-            yPos = PAGE1_CONTENT_START
-        } else {
-            rule(HEADER_RULE_Y - 2f)
-            yPos = CONTENT_START
+            // The tagline is his line, kept in his words in both languages because it belongs to the
+            // mark rather than to the report. Page one only: repeated on every page it is decoration.
+            paint.textSize = 8f
+            paint.color = BAND_TEXT_SOFT
+            paint.isFakeBoldText = false
+            paint.textAlign = if (arabic) Paint.Align.LEFT else Paint.Align.RIGHT
+            canvas.drawText(TAGLINE, if (arabic) LEFT else RIGHT, BAND_LOGO_TOP + BAND_LOGO_H + 12f, paint)
+            paint.textAlign = Paint.Align.LEFT
         }
+
+        yPos = if (page.first) PAGE1_CONTENT_START else CONTENT_START
 
         if (page.first) {
             // ---- Disclaimer band ---------------------------------------------------------------
@@ -420,6 +430,14 @@ object MedicationReportPdfGenerator {
     }
 
     private const val TOP_BOUNDS = 34f
+
+    /** The band across the top of every page: the navy sampled from Moataz's own logo artwork. */
+    private const val BAND_NAVY = 0xFF13294E.toInt()
+    private const val BAND_H = 84f
+    private const val BAND_LOGO_H = 24f
+    private const val BAND_LOGO_TOP = 20f
+    private const val BAND_TEXT_SOFT = 0xCCFFFFFF.toInt()
+    private const val TAGLINE = "Know the Medicine. Join the Conversation"
 
     internal data class DoseCells(val day: String, val time: String, val medicine: String, val status: String)
 
