@@ -337,7 +337,13 @@ private fun strengthParts(p: PackageDetail): List<String> =
         .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
         .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
 
-/** English strength text shown in Arabic digits and unit words. Numbers are never changed. */
+/**
+ * English strength text shown with Arabic unit words and Western digits.
+ *
+ * The digits used to be converted here as well, which made this the second converter beside
+ * `ArNum.digits`. Numerals are Western in both languages (Moa, 10 Dec), so only the units are
+ * worded for the screen now.
+ */
 internal fun localizeDose(d: String): String {
     var r = d
     val units = listOf(
@@ -347,8 +353,7 @@ internal fun localizeDose(d: String): String {
     for ((en, arU) in units) {
         r = Regex("(?<=[0-9.,\\s/])" + Regex.escape(en) + "(?![A-Za-z])", RegexOption.IGNORE_CASE).replace(r, arU)
     }
-    r = r.replace("%", "٪")
-    return r.map { if (it in '0'..'9') ('\u0660' + (it - '0')) else it }.joinToString("")
+    return r
 }
 
 /**

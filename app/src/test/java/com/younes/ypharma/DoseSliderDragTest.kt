@@ -272,7 +272,7 @@ class DoseSliderDragTest {
         assertEquals("a drag to the right-hand end must clamp to 0 months", 0.0,
             numberOf(textOf("dose-field:age-months")))
         assertEquals("0.0", numberOf(textOf("dose-field:age-years")).toString())
-        assertEquals("the header must read the newborn value", "٠ شهر", textOf("age-value"))
+        assertEquals("the header must read the newborn value", "0 شهر", textOf("age-value"))
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-slider-end-newborn-ar-light.png")
 
@@ -284,7 +284,7 @@ class DoseSliderDragTest {
         assertEquals("a drag to the left-hand end must clamp to 216 months", 216.0,
             numberOf(textOf("dose-field:age-months")))
         assertEquals("18.0", numberOf(textOf("dose-field:age-years")).toString())
-        assertEquals("the header must read 18 years", "١٨ سنة", textOf("age-value"))
+        assertEquals("the header must read 18 years", "18 سنة", textOf("age-value"))
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-slider-end-18y-ar-light.png")
     }

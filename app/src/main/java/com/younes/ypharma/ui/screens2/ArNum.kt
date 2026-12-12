@@ -10,19 +10,13 @@ package com.younes.ypharma.ui.screens2
 internal object ArNum {
     private const val AR = "٠١٢٣٤٥٦٧٨٩"
 
-    /** ASCII digits and the percent sign -> Arabic-Indic, only when [arabic]. */
-    fun digits(text: String, arabic: Boolean): String {
-        if (!arabic) return text
-        val sb = StringBuilder(text.length)
-        for (c in text) sb.append(
-            when {
-                c in '0'..'9' -> AR[c - '0']
-                c == '%' -> '٪'
-                else -> c
-            }
-        )
-        return sb.toString()
-    }
+    /**
+     * Numerals are Western in both languages: Moa, 10 Dec 2026, "خلي كله 1235", confirmed app-wide on
+     * 12 Dec. This used to convert ASCII digits to Arabic-Indic at every call site, which is why the
+     * calculator printed ٤٥٧ مجم. It is kept as the one place a screen may pass a number through, so
+     * no screen can introduce a second convention, and it now returns the text unchanged.
+     */
+    fun digits(text: String, arabic: Boolean): String = text
 
     /** The same, for a value that may be absent: null stays null, so a card draws no number at all. */
     fun digitsOrNull(text: String?, arabic: Boolean): String? = text?.let { digits(it, arabic) }
