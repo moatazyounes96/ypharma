@@ -12,7 +12,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onRoot
 
 private val boundedEnabled get() = System.getProperty("boundedCapture") == "true"
-private typealias ShotRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
+internal typealias ShotRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
 // Test setup is bounded, but semantic actions and assertions still use the normal Compose APIs.
 internal fun ShotRule.setShotContent(content: @Composable () -> Unit) {

@@ -76,7 +76,7 @@ private val cosmeticPeers = listOf(
 )
 
 private fun shoot(
-    rule: androidx.compose.ui.test.junit4.ComposeContentTestRule,
+    rule: ShotRule,
     name: String, dark: Boolean, picked: SearchIdxRow, peers: List<CloudCatalogRepository.AltRow>,
                   atc: CloudCatalogRepository.AtcAlternatives?,
 ) {

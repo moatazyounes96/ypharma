@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
  *    cartoon set would look like without anything being deleted.
  */
 private fun avatarShot(
-    rule: androidx.compose.ui.test.junit4.ComposeContentTestRule,
+    rule: ShotRule,
     name: String,
     dark: Boolean,
     ar: Boolean,
