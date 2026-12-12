@@ -86,7 +86,10 @@ jobs:
           echo "@Test methods declared on the tree: $declared"
           rm -rf app/build/test-results/testDebugUnitTest
           start=$(date +%s)
-          ./gradlew testDebugUnitTest --no-build-cache --stacktrace > /tmp/fork.log 2>&1
+          # Only the shot classes, so the run fits inside the task's own twelve-minute bound and the
+          # JUnit XML is actually written. The XML carries a time attribute per test, which is the
+          # measurement this run exists for.
+          ./gradlew testDebugUnitTest --no-build-cache --stacktrace --tests '*ShotTest' > /tmp/fork.log 2>&1
           status=$?
           end=$(date +%s)
           cases=$(grep -ho '<testcase ' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
@@ -98,6 +101,25 @@ jobs:
           echo "exit=$status wall=$((end-start))s cases=$cases classes=$classes failures=$fails errors=$errs skipped=$skipped appNotIdle=$idle"
           grep -E 'tests completed|BUILD (SUCCESSFUL|FAILED)' /tmp/fork.log | tail -2
           echo "reconcile: declared $declared vs executed $cases"
+          echo "=== slowest classes by time attribute"
+          python3 - <<'PY'
+import glob,re
+rows=[]
+for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+    head=open(f,errors='replace').read(4000)
+    m=re.search(r'name="([^"]+)"[^>]*tests="(\d+)"[^>]*time="([\d.]+)"',head) or re.search(r'time="([\d.]+)"[^>]*tests="(\d+)"[^>]*name="([^"]+)"',head)
+    if m:
+        g=m.groups()
+        if g[0].replace('.','',1).isdigit():
+            rows.append((float(g[0]),g[1],g[2]))
+        else:
+            rows.append((float(g[2]),g[1],g[0]))
+rows.sort(reverse=True)
+total=sum(r[0] for r in rows)
+print(f"shot classes: {len(rows)}, total time in XML: {total:.1f}s")
+for t,n,c in rows[:12]:
+    print(f"  {t:7.1f}s  {c}  ({n} tests)")
+PY
           {
             echo "## Full suite on 50fb8309 (helper early-return, forkEvery reverted)"
             echo "- exit: $status"
