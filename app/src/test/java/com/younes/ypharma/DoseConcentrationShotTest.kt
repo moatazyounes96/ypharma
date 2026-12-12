@@ -187,6 +187,50 @@ class DoseConcentrationShotTest {
         shot("gains-ar", arabic = true) { DoseScreen(arabic = true, productId = 6674L, productName = "ديبابالين محلول فموي") }
     }
 
+    private fun amoxClavRule() = amoxRule().copy(
+        id = 193L,
+        ingredientKey = "amoxicillin_clavulanate",
+        ingredientLabel = "Amoxicillin + clavulanic acid",
+        doseBasis = "per_day",
+        mgPerKgLow = 25.0,
+        mgPerKgHigh = 45.0,
+        dosesPerDayMin = 2,
+        dosesPerDayMax = 2,
+        freqEn = "25 to 45 mg/kg/day every 12 hours",
+        freqAr = "٢٥ إلى ٤٥ مجم/كجم/يوم كل ١٢ ساعة",
+        sourceTitle = "Augmentin SmPC",
+        sourcePublisher = "Egyptian leaflet - Augmentin 457 mg/5 ml",
+    )
+
+    /**
+     * The combination case: the rule doses amoxicillin per kg, and the concentration on the card is
+     * the amoxicillin component (80 mg/ml for a 457/5 pack), not the 91.4 total. A 25 to 45 mg/kg/day
+     * regimen at 18 kg in two doses is 225 to 405 mg a dose, which is 2.81 to 5.06 ml at 80 mg/ml.
+     */
+    @Test
+    fun combinationEnglish() {
+        setLookup(
+            DoseLookup.Rules("amoxicillin_clavulanate", "Amoxicillin + clavulanic acid",
+                listOf(amoxClavRule()), null, 80.0, true),
+            form = "Powder for oral suspension",
+            weight = "18",
+            age = "36",
+        )
+        shot("combo-en", arabic = false) { DoseScreen(arabic = false, productId = 4012L, productName = "Augmentin 457 mg/5 ml") }
+    }
+
+    @Test
+    fun combinationArabic() {
+        setLookup(
+            DoseLookup.Rules("amoxicillin_clavulanate", "Amoxicillin + clavulanic acid",
+                listOf(amoxClavRule()), null, 80.0, true),
+            form = "مسحوق لمعلق فموي",
+            weight = "18",
+            age = "36",
+        )
+        shot("combo-ar", arabic = true) { DoseScreen(arabic = true, productId = 4012L, productName = "أوجمنتين ٤٥٧ مجم/٥ مل") }
+    }
+
     /** Loses a card: the combination/scoped refusal the resolver gives, so no dose is drawn. */
     @Test
     fun losesArabic() {
