@@ -51,6 +51,10 @@ import java.time.ZoneId
  * earlier version did, and the render deadlocked: the screen waited on a database the test never
  * released, so the frame never came out. The rows go in as values through the override, and the
  * database path is covered where it belongs, by the DAO and adherence tests.
+ *
+ * The row is rendered in all four themes, standard and glass, light and dark, in Arabic: the tile's
+ * tint, the pill and the unread wash all come from the theme tokens, so a row that only looks right
+ * in the theme it was built in is a real failure and not a matter of taste.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -122,10 +126,11 @@ class NotifReminderShotTest {
         name: String,
         dark: Boolean,
         ar: Boolean = true,
+        style: ThemeStyle = ThemeStyle.STANDARD,
         expectDoseRow: Boolean = true,
         tap: (() -> Unit)? = null,
     ) {
-        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.style = style
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.systemDark = dark
         rule.setContent {
@@ -167,6 +172,41 @@ class NotifReminderShotTest {
         localRows(minutesAgo = 10, dismissed = true)
         NotificationsFrameOverride = serverItems(ar = true)
         shot("dark-ar-reminder-dismissed", dark = true, expectDoseRow = false)
+    }
+
+    /**
+     * The reminder row in the themes the first set did not cover. The row is new, so it was built in
+     * one theme and the question is whether it is only right there: the tile's tint, the pill and the
+     * unread wash all come from the theme tokens, and a light surface is where a 12-16% tint is most
+     * likely to disappear. Arabic in all four, because the row's own line carries the medicine.
+     */
+    @Test
+    fun reminderDueLight() {
+        localRows(minutesAgo = 10)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("light-ar-reminder-due", dark = false)
+    }
+
+    @Test
+    fun reminderDueGlassDark() {
+        localRows(minutesAgo = 10)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("glass-dark-ar-reminder-due", dark = true, style = ThemeStyle.GLASS)
+    }
+
+    @Test
+    fun reminderDueGlassLight() {
+        localRows(minutesAgo = 10)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("glass-light-ar-reminder-due", dark = false, style = ThemeStyle.GLASS)
+    }
+
+    /** Missed in the light theme: the muted state's tint is the one that has to hold on a pale card. */
+    @Test
+    fun reminderMissedLight() {
+        localRows(minutesAgo = 4 * 60)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("light-ar-reminder-missed", dark = false)
     }
 
     @Test
