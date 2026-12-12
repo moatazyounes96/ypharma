@@ -22,6 +22,9 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every scenario checks out its own commit, so the clone has to carry the whole history.
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -82,7 +85,7 @@ jobs:
 
       - name: Run the three scenarios
         run: |
-          set -uo pipefail
+          set +e
           SUMMARY=/tmp/probe-summary.txt
           : > "$SUMMARY"
 
