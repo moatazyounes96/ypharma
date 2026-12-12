@@ -57,6 +57,60 @@ select distinct on ((l.value::bigint))
  where l.value ~ '^[0-9]+$'
  order by (l.value::bigint), (api.product_dose(m.product_id)->>'applies') desc nulls last;
 
+-- The view now calls clinical.strength_facts_v1 and api.product_dose, so anon needs execute on both.
+-- strength_facts_v1 reads catalog.product directly and was a plain SQL function: as anon it failed
+-- with a permission error inside the view, which would have broken the whole dose map read. It is
+-- SECURITY DEFINER with a fixed search_path for that reason, exactly like api.product_dose.
+create or replace function clinical.strength_facts_v1(p_product_id uuid)
+returns table(kind text, concentration_mg_per_ml numeric, mass_mg numeric, source text)
+language sql stable security definer
+set search_path to 'pg_catalog', 'public', 'pg_temp'
+as $function$
+  with cp as (
+    select pr.*, clinical.strength_kind_v1(pr.strength_unit, pr.strength_display, pr.composition_text_en) as k
+    from catalog.product pr where pr.product_id = p_product_id
+  ), prof as (
+    select * from clinical.product_dose_profile where product_id = p_product_id
+  ), d as (
+    select (regexp_match((select strength_display from cp),
+            '([0-9]+(?:\.[0-9]+)?)\s*(mg|g|mcg)\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*(ml|l)', 'i')) as ratio,
+           (regexp_match((select strength_display from cp),
+            '([0-9]+(?:\.[0-9]+)?)\s*(mg|g|mcg)\s*/\s*(?:[0-9]+(?:\.[0-9]+)?\s*)?(ml|l)', 'i')) as perml
+  ), prof_conc as (
+    select nullif((select concentration_mg_per_ml from prof), 0) as c
+  ), calc as (
+    select
+      coalesce(
+        (select c from prof_conc),
+        case when lower(coalesce((select strength_unit from cp),'')) = 'mg/ml'
+             then (select strength_value from cp) end,
+        case when (select ratio from d) is not null
+             then clinical.mass_to_mg_v1(((select ratio from d))[1]::numeric, ((select ratio from d))[2])
+                  / nullif(((select ratio from d))[3]::numeric
+                            * case lower(((select ratio from d))[4]) when 'l' then 1000 else 1 end, 0)
+        end,
+        case when (select perml from d) is not null
+             then clinical.mass_to_mg_v1(((select perml from d))[1]::numeric, ((select perml from d))[2])
+                  / case lower(((select perml from d))[4]) when 'l' then 1000 else 1 end
+        end
+      ) as conc,
+      coalesce(
+        clinical.mass_to_mg_v1((select strength_value from cp), (select strength_unit from cp)),
+        case when (select ratio from d) is not null
+             then clinical.mass_to_mg_v1(((select ratio from d))[1]::numeric, ((select ratio from d))[2]) end
+      ) as mass
+  )
+  select (select k from cp) as kind,
+         round((select conc from calc), 4) as concentration_mg_per_ml,
+         round((select mass from calc), 3) as mass_mg,
+         case when (select c from prof_conc) is not null then 'profile'
+              when lower(coalesce((select strength_unit from cp),'')) = 'mg/ml' then 'unit_mg_per_ml'
+              when (select ratio from d) is not null then 'display_ratio'
+              when (select perml from d) is not null then 'display_mg_per_ml'
+              else null end as source;
+$function$;
+
+grant execute on function clinical.strength_facts_v1(uuid) to anon, authenticated;
 grant select on api.dose_product_public to anon, authenticated;
 
 drop function if exists api.product_dose_before(uuid);
