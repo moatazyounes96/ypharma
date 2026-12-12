@@ -191,8 +191,16 @@ fun HomeScreen(
                     }
                 }
 
+                // The 14dp is the gap under the header's own lower edge. It belongs to the header, so
+                // the page's first line of content starts exactly where it always did.
                 Spacer(Modifier.height(14.dp))
-                YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                if (showResults) {
+                    // In search results the chips are the filter for the list under them, and taking a
+                    // control away while it is in use is a different change from the one asked for.
+                    // Moa's instruction (12 Dec 2026) is about the home page itself: only the grey
+                    // header stays pinned there. This branch is flagged in the report.
+                    YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                }
                 if (panelOpen && suggestions.isNotEmpty()) {
                     HomeSearchDropdown(
                         tokens = tokens, ar = ar, names = suggestions,
@@ -264,6 +272,9 @@ fun HomeScreen(
                             .verticalScroll(rememberScrollState())
                             .testTag("home-scroll"),
                     ) {
+                        // The department chips are page content, not header: they scroll up and away
+                        // with everything below the grey header (Moa, 12 Dec 2026).
+                        YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
                         HomeSlideSection(arabic = ar, onOpenTarget = { target ->
                             when {
                                 target == "feature:drug_search" -> activateInlineSearch()

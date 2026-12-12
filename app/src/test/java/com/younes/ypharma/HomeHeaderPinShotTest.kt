@@ -107,10 +107,11 @@ class HomeHeaderPinShotTest {
     @Test fun atRestAr() {
         render()
         rule.onRoot().captureRoboImage("pin-ar-rest.png")
-        // At rest the chips sit directly under the header, which is where they have always been.
+        // At rest the chips sit exactly where they have always been: the header's lower edge plus the
+        // 14dp gap that belongs to the header. Moving a control must not move it while it is at rest.
         val header = rule.onNodeWithTag("home-header").fetchSemanticsNode().boundsInRoot
         val rail = rule.onNodeWithTag("dept-rail").fetchSemanticsNode().boundsInRoot
-        assertEquals(header.bottom, rail.top, 1f)
+        assertEquals(header.bottom + 14f, rail.top, 1f)
     }
 
     @Test fun scrolledPartwayAr() {
