@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -123,11 +124,51 @@ internal data class InboxItem(
     val target: String
 )
 
+/**
+ * A local dose row as the inbox row it becomes. The medicine is the row's title so it reads first,
+ * and the body says what the row is asking: due now, or the window closed.
+ */
+private fun com.younes.ypharma.reminders.data.DoseInboxRow.toInboxItem(arabic: Boolean): InboxItem {
+    val when_ = java.time.Instant.ofEpochMilli(atMillis)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toOffsetDateTime()
+        .toString()
+    val body = when (kind) {
+        com.younes.ypharma.reminders.data.DoseInboxKind.DUE ->
+            if (arabic) "الجرعة ميعادها الآن · $amount" else "Dose is due now · $amount"
+        com.younes.ypharma.reminders.data.DoseInboxKind.MISSED ->
+            if (arabic) "فات ميعاد الجرعة · $amount" else "Dose was missed · $amount"
+    }
+    return InboxItem(
+        id = DOSE_ROW_PREFIX + eventId,
+        title = medicine,
+        body = body,
+        createdAt = when_,
+        unread = unread,
+        kind = "reminder",
+        target = DOSE_TARGET_PREFIX + eventId,
+    )
+}
+
+/** Newest first, comparing instants: ISO strings with different offsets do not sort as text. */
+private fun newestFirst(items: List<InboxItem>): List<InboxItem> = items.sortedByDescending {
+    runCatching { java.time.OffsetDateTime.parse(it.createdAt).toInstant().toEpochMilli() }
+        .recoverCatching { java.time.LocalDate.parse(it.createdAt.take(10)).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        .getOrDefault(0L)
+}
+
 /** Test-only: the frames render a filled inbox without the network. Null in the app. */
 internal var NotificationsFrameOverride: List<InboxItem>? = null
 
 /** Test-only: the frames render the error state without the network. Null in the app. */
 internal var NotificationsErrorOverride: String? = null
+
+/** Test-only: the frames render the local half of the inbox from this database. Null in the app. */
+internal var NotificationsLocalDbOverride: com.younes.ypharma.reminders.data.RemindersDatabase? = null
+
+/** The id and target prefixes a local dose row carries, so a row can be routed without a lookup. */
+private const val DOSE_ROW_PREFIX = "dose-"
+private const val DOSE_TARGET_PREFIX = "dose:"
 
 @Composable
 fun NotificationsScreen(
@@ -149,12 +190,24 @@ fun NotificationsScreen(
     var freshUnreadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showAllEarlier by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // The reminder rows live in the reminders database on this device: the server never writes one.
+    val localDb = remember {
+        NotificationsLocalDbOverride
+            ?: com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
+    }
     LaunchedEffect(reload) {
         loading = true
+        // The local half of the inbox: dose reminders, read from this device. A failure here must not
+        // take the screen down, so it degrades to no local rows rather than to an error state.
+        val localRows = runCatching {
+            com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
+        }.getOrDefault(emptyList()).map { it.toInboxItem(arabic) }
         val ov = NotificationsFrameOverride
         if (ov != null) {
-            items = ov
-            freshUnreadIds = ov.filter { it.unread }.map { it.id }.toSet()
+            val merged = newestFirst(ov + localRows)
+            items = merged
+            freshUnreadIds = merged.filter { it.unread }.map { it.id }.toSet()
             error = null
             loading = false
             refreshing = false
@@ -172,9 +225,11 @@ fun NotificationsScreen(
         val r = CommunityApi.myNotifications()
         error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
-        if (a != null) {
-            val parsed = (0 until a.length()).map {
-                a.getJSONObject(it).let { o ->
+        // A successful load with no items is still a successful load: the local reminder rows belong
+        // on screen either way, so the merge runs on an empty server list instead of being skipped.
+        if (r.ok) {
+            val parsed = (0 until (a?.length() ?: 0)).map {
+                a!!.getJSONObject(it).let { o ->
                     InboxItem(
                         id = o.optString("id"),
                         title = o.optString("title"),
@@ -189,7 +244,19 @@ fun NotificationsScreen(
             // Opening the inbox reads it. openInbox takes the unread snapshot first and only then
             // marks the rows read, so the rows this visit arrived with stay highlighted while the
             // reader is here instead of going grey on the frame that drew them.
-            val opened = openInbox({ parsed }, { CommunityApi.markNotificationRead(it) })
+            val opened = openInbox(
+                { newestFirst(parsed + localRows) },
+                { id ->
+                    // A local row has no server to mark read, so it records its own seen state.
+                    if (id.startsWith(DOSE_ROW_PREFIX)) {
+                        id.removePrefix(DOSE_ROW_PREFIX).toLongOrNull()?.let {
+                            com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, listOf(it))
+                        }
+                    } else {
+                        CommunityApi.markNotificationRead(id)
+                    }
+                },
+            )
             items = opened.items
             freshUnreadIds = opened.freshUnreadIds
             // Opening the inbox clears the bottom-bar badge.
@@ -241,7 +308,11 @@ fun NotificationsScreen(
                                 .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
                                 .clickable {
                                     scope.launch {
-                                        items.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
+                                        val localIds = items.filter { it.unread && it.id.startsWith(DOSE_ROW_PREFIX) }
+                                            .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
+                                        com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, localIds)
+                                        items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) }
+                                            .forEach { CommunityApi.markNotificationRead(it.id) }
                                         items = items.map { it.copy(unread = false) }
                                         freshUnreadIds = emptySet()
                                         NotifBadge.count = 0
@@ -439,15 +510,29 @@ fun NotificationsScreen(
     }
 
     confirmOne?.let { n ->
+        val isDose = n.id.startsWith(DOSE_ROW_PREFIX)
         DdConfirmDialog(
             title = if (arabic) "حذف الإشعار؟" else "Delete notification?",
-            body = if (arabic) "هيتشال من عندك بس." else "It will be removed from your inbox only.",
+            // A reminder row is not a dose action. The copy says so, because a dialog that only says
+            // "removed from your inbox" leaves him guessing whether the medicine was recorded.
+            body = when {
+                isDose && arabic -> "هيتشال من الإشعارات بس، والجرعة زي ما هي."
+                isDose -> "It leaves the inbox only. The dose itself is unchanged."
+                arabic -> "هيتشال من عندك بس."
+                else -> "It will be removed from your inbox only."
+            },
             confirm = if (arabic) "حذف" else "Delete",
             cancel = if (arabic) "إلغاء" else "Cancel",
             onConfirm = {
                 confirmOne = null
                 items = items.filter { it.id != n.id }
-                scope.launch { CommunityApi.notifDelete(n.id) }
+                if (isDose) {
+                    n.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull()?.let { eventId ->
+                        scope.launch { com.younes.ypharma.reminders.data.dismissDoseRow(localDb, eventId) }
+                    }
+                } else {
+                    scope.launch { CommunityApi.notifDelete(n.id) }
+                }
             },
             onDismiss = { confirmOne = null },
         )
@@ -461,9 +546,16 @@ fun NotificationsScreen(
             cancel = if (arabic) "إلغاء" else "Cancel",
             onConfirm = {
                 confirmAll = false
+                // Deleting all takes the reminder rows out of the inbox too, and again records nothing
+                // about the medication: dismissal is an inbox action, never a dose action.
+                val doseIds = items.filter { it.id.startsWith(DOSE_ROW_PREFIX) }
+                    .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
                 items = emptyList()
                 NotifBadge.count = 0
-                scope.launch { CommunityApi.notifDeleteAll() }
+                scope.launch {
+                    doseIds.forEach { com.younes.ypharma.reminders.data.dismissDoseRow(localDb, it) }
+                    CommunityApi.notifDeleteAll()
+                }
             },
             onDismiss = { confirmAll = false },
         )
