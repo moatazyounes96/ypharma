@@ -105,8 +105,13 @@ class MedicationPdfArabicShotTest {
         pages.forEach { page ->
             val bitmap = Bitmap.createBitmap(1190, 1684, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
+            // The page is 595x842 points and the bitmap is twice that, so the canvas is scaled by
+            // two: drawing at 1x put the whole report in the top-left quarter of the frame and made
+            // an A4 page look almost empty.
+            val canvas = Canvas(bitmap)
+            canvas.scale(2f, 2f)
             MedicationReportPdfGenerator.drawPage(
-                canvas = Canvas(bitmap),
+                canvas = canvas,
                 context = context,
                 profileName = "مواتز",
                 adherenceRate = 82.5,
