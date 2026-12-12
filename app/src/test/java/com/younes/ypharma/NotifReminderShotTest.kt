@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -44,6 +45,11 @@ import java.time.ZoneId
  * its own merge, classification, counts and day grouping. The two overrides are the ones the screen
  * already had for frames - the server half (a unit test has no network) and the local half (a test
  * has no device database) - so what these frames show is what the screen draws for real data.
+ *
+ * Do not "fix" this by letting the screen read the reminders database inside the frame render. The
+ * earlier version did, and the render deadlocked: the screen waited on a database the test never
+ * released, so the frame never came out. The rows go in as values through the override, and the
+ * database path is covered where it belongs, by the DAO and adherence tests.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -167,6 +173,24 @@ class NotifReminderShotTest {
         NotificationsFrameOverride = serverItems(ar = true)
         shot("dark-ar-reminder-tab", dark = true, tap = {
             rule.onNodeWithText("التذكيرات").performClick()
+        })
+    }
+
+    /**
+     * The same dismissal, but driven the way he drives it: press the row's X, confirm, and capture
+     * what is left. The static cell above proves the mapper drops a dismissed row; this one proves
+     * the header pill recounts. Two rows are unread when the frame opens, the dose row is dismissed
+     * on screen, and the pill has to fall to one at the same moment the list does - it counts unread
+     * rows that are still present, not a number frozen when the visit started.
+     */
+    @Test
+    fun reminderDismissedByTapRecountsPill() {
+        localRows(minutesAgo = 10)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("dark-ar-reminder-dismissed-live", dark = true, expectDoseRow = true, tap = {
+            rule.onAllNodesWithContentDescription("حذف الإشعار")[0].performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText("حذف").performClick()
         })
     }
 }

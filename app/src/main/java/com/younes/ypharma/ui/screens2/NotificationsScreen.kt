@@ -284,10 +284,13 @@ fun NotificationsScreen(
             onBack = null,
             trailing = {
                 // His spec item 1: the count of newly arrived unread items as a compact mint pill
-                // next to the title, hidden at zero, and two glass action pills. The count reads the
-                // snapshot taken when the visit opened, so it counts what arrived rather than what is
-                // still unread on the server a moment later.
-                val unreadCount = freshUnreadIds.size
+                // next to the title, hidden at zero, and two glass action pills. The pill counts the
+                // rows this visit arrived with that are still on screen, so it is derived from the
+                // list rather than frozen at the visit's start: dismissing a row (or deleting all)
+                // takes it out of the count at the moment it leaves the list. freshUnreadIds still
+                // drives the row highlight, because opening the inbox reads the rows and a highlight
+                // must not go grey under the reader's eyes.
+                val unreadCount = items.count { it.id in freshUnreadIds }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
