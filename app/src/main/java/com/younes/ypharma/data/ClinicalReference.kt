@@ -234,7 +234,14 @@ sealed class DoseLookup {
          * pack states mg per ml). Only then is a volume derived from it printed with the mg and the
          * concentration beside it, so a reader can check the conversion against the leaflet.
          */
-        val strengthIsConcentration: Boolean = false
+        val strengthIsConcentration: Boolean = false,
+        /**
+         * The component the concentration belongs to, when the product combines ingredients and the
+         * rule doses one of them. A pack labelled 457 mg/5 ml divides by amoxicillin's 80 mg/ml, and
+         * the card has to say so: "80 mg/mL" beside a 457 mg box reads as a wrong concentration.
+         */
+        val concentrationComponentEn: String? = null,
+        val concentrationComponentAr: String? = null
     ) : DoseLookup()
 
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
@@ -710,6 +717,8 @@ object ClinicalReference {
                 else -> null
             }
             val strengthIsConcentration = mapRow.optBoolean("dose_strength_is_concentration", false)
+            val concComponentEn = if (mapRow.isNull("dose_concentration_component_en")) null else mapRow.optString("dose_concentration_component_en")
+            val concComponentAr = if (mapRow.isNull("dose_concentration_component_ar")) null else mapRow.optString("dose_concentration_component_ar")
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
             // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
             // until now nothing read review_status on the way to a dose. A rule that is not approved
@@ -744,7 +753,10 @@ object ClinicalReference {
                 )
             }
             val approval = approvalFor(key)
-            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval, concentration, strengthIsConcentration)
+            DoseLookup.Rules(
+                key, rules.first().ingredientLabel, rules, approval, concentration, strengthIsConcentration,
+                concComponentEn, concComponentAr
+            )
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")
         }

@@ -510,12 +510,24 @@ fun DoseScreen(
                         } ?: DosePreviewOverride?.form
                         val concMgPerMl = (lookup as? DoseLookup.Rules)?.concentrationMgPerMl
                             ?.takeIf { it > 0 }
+                        // The concentration a combination row shows is the component the rule doses,
+                        // not the pack's total (457 mg/5 ml is 91.4 total, 80 amoxicillin). It is named
+                        // so the number cannot be read as the pack's own concentration.
+                        val concComponent = (lookup as? DoseLookup.Rules)?.let {
+                            if (arabic) it.concentrationComponentAr ?: it.concentrationComponentEn
+                            else it.concentrationComponentEn ?: it.concentrationComponentAr
+                        }
                         if (!doseForm.isNullOrBlank() || concMgPerMl != null) {
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 listOfNotNull(
                                     doseForm?.takeIf { it.isNotBlank() },
-                                    concMgPerMl?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/مل" else " mg/mL") },
+                                    concMgPerMl?.let {
+                                        listOfNotNull(
+                                            concComponent?.takeIf { c -> c.isNotBlank() },
+                                            ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/مل" else " mg/mL"),
+                                        ).joinToString(" ")
+                                    },
                                 ).joinToString(" · "),
                                 style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
                                 maxLines = 1,
@@ -982,7 +994,7 @@ fun DoseScreen(
                                     }
 
                                     else -> applicable.forEach { rule ->
-                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1, strengthIsConcentration = state.strengthIsConcentration)
+                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1, strengthIsConcentration = state.strengthIsConcentration, concentrationComponent = if (arabic) state.concentrationComponentAr ?: state.concentrationComponentEn else state.concentrationComponentEn ?: state.concentrationComponentAr)
                                     }
                                 }
                             }
@@ -1133,7 +1145,7 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false, strengthIsConcentration: Boolean = false) {
+private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false, strengthIsConcentration: Boolean = false, concentrationComponent: String? = null) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
@@ -1183,8 +1195,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     val mgT = if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)
                     val mlT = if (single) fmt(volume.first) else fmt(volume.first) + " – " + fmt(volume.second)
                     val cT = fmt(concentrationMgPerMl)
-                    if (arabic) ArNum.digits("$mgT مجم = $mlT مل من $cT مجم/مل", true)
-                    else "$mgT mg = $mlT ml of $cT mg/ml"
+                    val cName = concentrationComponent?.takeIf { it.isNotBlank() }
+                    if (arabic) ArNum.digits(
+                        "$mgT مجم = $mlT مل من " + (cName?.let { "$it " } ?: "") + "$cT مجم/مل", true
+                    ) else "$mgT mg = $mlT ml of " + (cName?.let { "$it " } ?: "") + "$cT mg/ml"
                 } else null
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",

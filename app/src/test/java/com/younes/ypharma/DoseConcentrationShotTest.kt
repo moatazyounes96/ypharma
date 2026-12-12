@@ -211,7 +211,7 @@ class DoseConcentrationShotTest {
     fun combinationEnglish() {
         setLookup(
             DoseLookup.Rules("amoxicillin_clavulanate", "Amoxicillin + clavulanic acid",
-                listOf(amoxClavRule()), null, 80.0, true),
+                listOf(amoxClavRule()), null, 80.0, true, "amoxicillin", "أموكسيسيلين"),
             form = "Powder for oral suspension",
             weight = "18",
             age = "36",
@@ -223,7 +223,7 @@ class DoseConcentrationShotTest {
     fun combinationArabic() {
         setLookup(
             DoseLookup.Rules("amoxicillin_clavulanate", "Amoxicillin + clavulanic acid",
-                listOf(amoxClavRule()), null, 80.0, true),
+                listOf(amoxClavRule()), null, 80.0, true, "amoxicillin", "أموكسيسيلين"),
             form = "مسحوق لمعلق فموي",
             weight = "18",
             age = "36",
