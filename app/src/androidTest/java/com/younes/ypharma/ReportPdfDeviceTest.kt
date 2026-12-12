@@ -132,4 +132,70 @@ class ReportPdfDeviceTest {
             }
         }
     }
+
+    /**
+     * The pages must partition the log: every dose drawn once, in order, nothing repeated at the join.
+     *
+     * This exists because a reader of the frames believed the boundary row was drawn on both pages.
+     * It was the same clock time with a different marker - 08:00 ص on page one, 08:00 م on page two -
+     * and nothing in the run could have told either of us which was true. The rows are taken through
+     * doseCells, which is what the page actually draws, so the assertion and the artefact are the
+     * same thing rather than two opinions about it.
+     */
+    @Test
+    fun thePagesPartitionTheLog() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val plan = MedicationPlan(
+            id = 1L,
+            customName = "أموكسيسيلين",
+            strengthText = "500 mg",
+            form = com.younes.ypharma.reminders.data.DosageForm.TABLET,
+            doseAmount = 1.0,
+            doseUnit = "قرص",
+            instructions = MealInstruction.AFTER_MEAL,
+            startDate = dayStart(20),
+            scheduleType = ScheduleType.FIXED_TIMES,
+        )
+        val details = listOf(
+            MedicationPlanWithDetails(
+                plan,
+                listOf(PlanTime(id = 1L, planId = 1L, timeOfDay = "08:00"), PlanTime(id = 2L, planId = 2L, timeOfDay = "20:00")),
+                null,
+            )
+        )
+        val doses = (14 downTo 0).flatMap { daysAgo ->
+            listOf(8, 20).mapIndexed { i, hour ->
+                DoseEventWithPlan(
+                    event = DoseEvent(
+                        id = (daysAgo * 2 + i + 1).toLong(),
+                        planId = 1L,
+                        scheduledAt = at(daysAgo, hour),
+                        status = if (i == 0) DoseStatus.TAKEN else DoseStatus.SKIPPED,
+                    ),
+                    plan = plan,
+                )
+            }
+        }
+
+        val pages = MedicationReportPdfGenerator.layoutPages(details, doses)
+        val drawn = pages.flatMap { page ->
+            page.doses.map { dose -> dose.event.id to MedicationReportPdfGenerator.doseCells(context, dose, arabic = true) }
+        }
+
+        assertEquals("the pages must draw every dose exactly once", doses.size, drawn.size)
+        assertEquals("a dose appears on more than one page", doses.size, drawn.map { it.first }.distinct().size)
+        assertEquals(
+            "the log's order changed across the page join",
+            doses.sortedBy { it.event.effectiveAt() }.map { it.event.id },
+            drawn.map { it.first },
+        )
+        val firstPage = pages.first().doses
+        val secondPage = pages.getOrNull(1)?.doses.orEmpty()
+        assertTrue("the first page drew no rows", firstPage.isNotEmpty())
+        assertTrue("the second page drew no rows", secondPage.isNotEmpty())
+        assertTrue(
+            "the boundary row is drawn on both pages",
+            firstPage.last().event.id != secondPage.first().event.id,
+        )
+    }
 }
