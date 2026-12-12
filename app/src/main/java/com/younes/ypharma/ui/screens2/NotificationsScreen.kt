@@ -230,9 +230,10 @@ fun NotificationsScreen(
                     }
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(items) { n ->
-                            val isUpdate = n.kind == "updates" || n.kind == "update"
-                            val isReminder = n.kind == "reminder" || n.kind == "dose"
-                            val isTalk = n.kind == "talk" || n.kind == "community" || n.kind == "reply"
+                            val category = classifyNotification(n.kind, n.title)
+                            val isUpdate = category == NotifCategory.UPDATE
+                            val isReminder = category == NotifCategory.REMINDER
+                            val isTalk = category == NotifCategory.TALK
                             val tint = when {
                                 isUpdate -> tokens.brandInk
                                 isReminder -> tokens.emerald
