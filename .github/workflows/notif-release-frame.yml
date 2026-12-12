@@ -1,0 +1,211 @@
+name: Notifications frame from the release build
+
+# Main, 15:28: the notifications work never reached the release line, so he was looking at the old
+# screen. This job proves the rebuilt screen on a running Android runtime rather than in a render:
+# it builds the release variant of a given ref, signs it with the same keystore android.yml uses,
+# installs it on an API 34 emulator, and walks guest mode to the notifications screen with adb,
+# capturing a screenshot and the UI tree at every step.
+#
+# -PuniversalApk is required and is the one difference from the shipped artifact: the shipped APK
+# carries arm64-v8a and armeabi-v7a only and cannot install on an x86_64 image. Same commit, same
+# release build type, same signing; the ABI set is the only thing that changes.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Ref to build and prove
+        required: true
+        default: release/1.0.263
+      version_code:
+        description: versionCode for the built APK
+        required: true
+        default: '1263'
+      version_name:
+        description: versionName for the built APK
+        required: true
+        default: 1.0.263
+
+permissions:
+  contents: read
+
+jobs:
+  frame:
+    name: Build, sign, install, walk to notifications
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "system-images;android-34;google_apis;x86_64"
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Build and sign the release APK
+        env:
+          VC: ${{ inputs.version_code }}
+          VN: ${{ inputs.version_name }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew assembleRelease -PuniversalApk \
+            -PypharmaVersionCode="$VC" -PypharmaVersionName="$VN" \
+            --stacktrace 2>&1 | tee gradle-build.log | tail -20
+          unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+          [ -f "$unsigned" ] || { echo "::error::$unsigned missing"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > release.jks
+          build_tools="$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          "$build_tools/zipalign" -f -p 4 "$unsigned" /tmp/app-release-aligned.apk
+          "$build_tools/apksigner" sign --ks release.jks \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out /tmp/app-release.apk /tmp/app-release-aligned.apk
+          rm -f release.jks
+          "$build_tools/apksigner" verify --print-certs /tmp/app-release.apk
+          ls -l /tmp/app-release.apk
+          python3 tools/apk_guard.py --apk /tmp/app-release.apk --expect-version-code "$VC"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The emulator action runs each script line in its own shell, so the walk is a file.
+      - name: Write the walk
+        run: |
+          cat > /tmp/tap.py <<'PY'
+          import re,sys,subprocess,xml.etree.ElementTree as ET
+          args=sys.argv[1:]
+          nth=1
+          if len(args)>=2 and args[0]=='--nth':
+              nth=int(args[1]); args=args[2:]
+          pat=re.compile(args[0])
+          try:
+              tree=ET.parse('/tmp/ui.xml')
+          except Exception as e:
+              print('PARSE_FAIL',e); sys.exit(4)
+          hits=[]
+          for n in tree.iter('node'):
+              hay=' '.join([n.get('text') or '',n.get('content-desc') or '',n.get('resource-id') or ''])
+              if pat.search(hay):
+                  m=re.findall(r'-?\d+',n.get('bounds') or '')
+                  if len(m)>=4: hits.append((int(m[0]),int(m[1]),int(m[2]),int(m[3])))
+          if len(hits)<nth:
+              print('MISS',pat.pattern,'hits',len(hits)); sys.exit(3)
+          x1,y1,x2,y2=hits[nth-1]
+          x,y=(x1+x2)//2,(y1+y2)//2
+          subprocess.run(['adb','shell','input','tap',str(x),str(y)],check=False)
+          print('TAP',pat.pattern,nth,x,y)
+          PY
+          cat > /tmp/walk.sh <<'SH'
+          #!/bin/sh
+          OUT=/tmp/notif-out
+          mkdir -p "$OUT"
+          adb install -r /tmp/app-release.apk 2>&1 | tee "$OUT/install.txt"
+          adb shell wm size 1080x1920
+          adb shell wm density 320
+          sleep 2
+          echo "wm size: $(adb shell wm size | tr -d '\r')" | tee "$OUT/wm.txt"
+          adb shell dumpsys package com.ypharma.app | grep -E 'versionName|versionCode' | head -2 | tee -a "$OUT/wm.txt"
+          adb logcat -c
+          adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
+          n=0
+          while [ "$n" -lt 60 ]; do
+            F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -1)
+            case "$F" in *ypharma*) break;; esac
+            n=$((n+1)); sleep 2
+          done
+          echo "focus: $F" | tee "$OUT/focus.txt"
+          sleep 10
+          dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+          dump_ui; cp /tmp/ui.xml "$OUT/01-entry.xml"; adb exec-out screencap -p > "$OUT/01-entry.png"
+
+          echo '--- guest:' | tee "$OUT/steps.txt"
+          python3 /tmp/tap.py 'Guest|Offline Browse|ضيف' 2>&1 | tee -a "$OUT/steps.txt"
+          sleep 12
+          dump_ui; cp /tmp/ui.xml "$OUT/02-home.xml"; adb exec-out screencap -p > "$OUT/02-home.png"
+          grep -o 'text="[^"]*"' /tmp/ui.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -60 > "$OUT/02-home-texts.txt" || true
+
+          # The sixth quick tool on home is labelled التنبيهات (ar) / Alerts (en) and opens the
+          # notifications screen through the same callback the bottom bar uses.
+          echo '--- notifications:' | tee -a "$OUT/steps.txt"
+          python3 /tmp/tap.py 'التنبيهات|Alerts' 2>&1 | tee -a "$OUT/steps.txt"
+          sleep 14
+          dump_ui; cp /tmp/ui.xml "$OUT/03-notifications.xml"; adb exec-out screencap -p > "$OUT/03-notifications.png"
+          grep -o 'text="[^"]*"' /tmp/ui.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -80 > "$OUT/03-notifications-texts.txt" || true
+          adb exec-out screencap -p > "$OUT/04-notifications-again.png"
+          sleep 6
+          adb exec-out screencap -p > "$OUT/05-notifications-later.png"
+
+          adb logcat -d -v brief | grep -iE 'ypharma|AndroidRuntime|FATAL|Exception' | tail -200 > "$OUT/logcat.txt" || true
+          echo '--- what the notifications screen showed:' | tee -a "$OUT/steps.txt"
+          head -40 "$OUT/03-notifications-texts.txt" | tee -a "$OUT/steps.txt"
+          SH
+          chmod +x /tmp/walk.sh
+
+      - name: Install the release build and walk to notifications
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh /tmp/walk.sh
+
+      - name: Upload the frames and the UI trees
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notif-release-frame
+          if-no-files-found: warn
+          path: |
+            /tmp/notif-out/
+            gradle-build.log
