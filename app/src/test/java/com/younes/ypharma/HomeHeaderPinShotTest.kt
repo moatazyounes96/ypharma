@@ -147,12 +147,19 @@ class HomeHeaderPinShotTest {
      */
     @Test fun firstCardMeetsTheBand() {
         render()
-        val railHeight = rule.onNodeWithTag("dept-rail").fetchSemanticsNode().boundsInRoot.height
-        rule.onNodeWithTag("home-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, railHeight) }
+        val header = rule.onNodeWithTag("home-header").fetchSemanticsNode().boundsInRoot
+        val cardAtRest = rule.onNodeWithTag("home-admin-carousel").fetchSemanticsNode().boundsInRoot
+        // Exactly the distance the card has to travel to reach the band: the chip row plus whatever
+        // padding the slider section carries. Not a fixed number that happens to land nearby.
+        val distance = cardAtRest.top - header.bottom
+        rule.onNodeWithTag("home-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
         rule.settleForShot()
         rule.onRoot().captureRoboImage("pin-ar-card-flush.png")
-        val header = rule.onNodeWithTag("home-header").fetchSemanticsNode().boundsInRoot
         val card = rule.onNodeWithTag("home-admin-carousel").fetchSemanticsNode().boundsInRoot
+        val scroll = rule.onNodeWithTag("home-scroll").fetchSemanticsNode().boundsInRoot
+        // The second line is the one that fails on the commit that kept a strip: there the scroll
+        // region itself starts below the band, so nothing inside it can ever reach the band.
+        assertEquals("the scroll region must start on the grey band's last pixel", header.bottom, scroll.top, 1f)
         assertEquals("the first card must sit hard against the grey band", header.bottom, card.top, 1f)
     }
 
