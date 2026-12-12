@@ -142,7 +142,8 @@ fun HomeScreen(
                         .clip(HomeHeaderShape)
                         .background(tokens.header)
                         .statusBarsPadding()
-                        .padding(HomeHeaderPadding),
+                        .padding(HomeHeaderPadding)
+                        .testTag("home-header"),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
@@ -257,7 +258,12 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .testTag("home-scroll"),
+                    ) {
                         HomeSlideSection(arabic = ar, onOpenTarget = { target ->
                             when {
                                 target == "feature:drug_search" -> activateInlineSearch()
