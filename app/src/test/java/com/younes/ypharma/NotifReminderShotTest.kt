@@ -1,6 +1,5 @@
 package com.younes.ypharma
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -11,24 +10,24 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.reminders.data.DoseEvent
+import com.younes.ypharma.reminders.data.DoseEventWithPlan
+import com.younes.ypharma.reminders.data.DoseInboxState
+import com.younes.ypharma.reminders.data.DoseStatus
+import com.younes.ypharma.reminders.data.doseInboxRows
 import com.younes.ypharma.reminders.data.MedicationPlan
-import com.younes.ypharma.reminders.data.RemindersDatabase
-import com.younes.ypharma.reminders.data.dismissDoseRow
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.InboxItem
 import com.younes.ypharma.ui.screens2.NotificationsFrameOverride
-import com.younes.ypharma.ui.screens2.NotificationsLocalDbOverride
+import com.younes.ypharma.ui.screens2.NotificationsLocalRowsOverride
 import com.younes.ypharma.ui.screens2.NotificationsScreen
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
-import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,12 +37,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * The reminder half of the inbox, rendered from a real database.
+ * The reminder half of the inbox, rendered from real dose entities.
  *
- * The rows are not seeded into the screen: they are written into an in-memory reminders database
- * through the same DAOs the app uses, and the screen reads them through the real merge, the real
- * classifier and the real counts. Only the server half is replaced, by the test-only frame override
- * the screen already had, because a unit test has no network.
+ * Nothing is hand-written as a row: each cell builds a real MedicationPlan, a real DoseEvent and a
+ * real DoseInboxState, runs them through the same pure mapper the app uses, and lets the screen do
+ * its own merge, classification, counts and day grouping. The two overrides are the ones the screen
+ * already had for frames - the server half (a unit test has no network) and the local half (a test
+ * has no device database) - so what these frames show is what the screen draws for real data.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -53,7 +53,7 @@ class NotifReminderShotTest {
     @get:Rule val rule = createComposeRule()
 
     private val zone: ZoneId = ZoneId.systemDefault()
-    private var db: RemindersDatabase? = null
+    private val hour = 60 * 60 * 1000L
 
     private fun at(daysAgo: Long, hour: Int): String =
         LocalDate.now(zone).minusDays(daysAgo).atTime(hour, 0).atZone(zone).toOffsetDateTime().toString()
@@ -71,50 +71,52 @@ class NotifReminderShotTest {
         ),
     )
 
-    /** A dose that came due [minutesAgo] minutes ago, in a real in-memory reminders database. */
-    private fun seedDose(minutesAgo: Long): RemindersDatabase {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val database = Room.inMemoryDatabaseBuilder(context, RemindersDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        db = database
-        runBlocking {
-            val now = System.currentTimeMillis()
-            val planId = database.medicationPlanDao().insertPlan(
-                MedicationPlan(
-                    customName = "أوجمنتين",
-                    strengthText = "1 g",
-                    doseAmount = 1.0,
-                    doseUnit = "قرص",
-                    startDate = now - 3L * 24 * 60 * 60 * 1000,
-                )
-            )
-            database.doseEventDao().insertEvents(
-                listOf(
-                    DoseEvent(
-                        planId = planId,
-                        scheduledAt = now - minutesAgo * 60 * 1000,
-                    )
-                )
-            )
-        }
-        NotificationsLocalDbOverride = database
-        return database
+    /**
+     * A real dose, one plan and one dose event, run through the same pure mapper the app uses. The
+     * only thing the test supplies is the clock and the inbox state; nothing is hand-written into a
+     * row that the app would not produce itself.
+     */
+    private fun localRows(minutesAgo: Long, dismissed: Boolean = false, seen: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val scheduledAt = now - minutesAgo * 60 * 1000
+        val plan = MedicationPlan(
+            id = 7,
+            customName = "أوجمنتين",
+            strengthText = "1 g",
+            doseAmount = 1.0,
+            doseUnit = "قرص",
+            startDate = now - 3L * 24 * hour,
+        )
+        val event = DoseEvent(id = 11, planId = 7, scheduledAt = scheduledAt, status = DoseStatus.PENDING)
+        val state = DoseInboxState(
+            eventId = 11,
+            seenAt = if (seen) now - 60_000 else null,
+            dismissedAt = if (dismissed) now - 30_000 else null,
+        )
+        NotificationsLocalRowsOverride = doseInboxRows(
+            listOf(DoseEventWithPlan(event, plan)),
+            mapOf(11L to state),
+            now,
+        )
     }
 
     @After
     fun tearDown() {
         NotificationsFrameOverride = null
-        NotificationsLocalDbOverride = null
+        NotificationsLocalRowsOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false
-        db?.close()
-        db = null
     }
 
-    /** Renders the real screen, waits for the local rows to arrive, then captures the frame. */
-    private fun shot(name: String, dark: Boolean, ar: Boolean = true, tap: (() -> Unit)? = null) {
+    /** Renders the real screen with the local rows already in hand, then captures the frame. */
+    private fun shot(
+        name: String,
+        dark: Boolean,
+        ar: Boolean = true,
+        expectDoseRow: Boolean = true,
+        tap: (() -> Unit)? = null,
+    ) {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.systemDark = dark
@@ -127,11 +129,14 @@ class NotifReminderShotTest {
                 }
             }
         }
-        // The local half arrives from Room on a background thread, so wait for a row to exist rather
-        // than capturing an empty list.
-        rule.waitUntil(5_000) {
-            rule.onAllNodesWithText(if (ar) "أوجمنتين" else "Augmentin").fetchSemanticsNodes().isNotEmpty() ||
-                name.endsWith("dismissed")
+        rule.waitForIdle()
+        if (expectDoseRow) {
+            assertEquals(
+                1,
+                rule.onAllNodesWithText("أوجمنتين").fetchSemanticsNodes().size,
+            )
+        } else {
+            assertEquals(0, rule.onAllNodesWithText("أوجمنتين").fetchSemanticsNodes().size)
         }
         tap?.invoke()
         rule.settleForShot()
@@ -140,33 +145,29 @@ class NotifReminderShotTest {
 
     @Test
     fun reminderDue() {
-        seedDose(minutesAgo = 10)
+        localRows(minutesAgo = 10)
         NotificationsFrameOverride = serverItems(ar = true)
         shot("dark-ar-reminder-due", dark = true)
     }
 
     @Test
     fun reminderMissed() {
-        seedDose(minutesAgo = 4 * 60)
+        localRows(minutesAgo = 4 * 60)
         NotificationsFrameOverride = serverItems(ar = true)
         shot("dark-ar-reminder-missed", dark = true)
     }
 
     @Test
     fun reminderDismissed() {
-        val database = seedDose(minutesAgo = 10)
+        // The row is gone because the inbox state says he pressed the X; the mapper is the real one.
+        localRows(minutesAgo = 10, dismissed = true)
         NotificationsFrameOverride = serverItems(ar = true)
-        // The same write the confirm dialog performs when he presses the X on the row.
-        runBlocking {
-            val eventId = database.doseEventDao().getEventsBetweenDirect(0, Long.MAX_VALUE).first().event.id
-            dismissDoseRow(database, eventId)
-        }
-        shot("dark-ar-reminder-dismissed", dark = true, tap = null)
+        shot("dark-ar-reminder-dismissed", dark = true, expectDoseRow = false)
     }
 
     @Test
     fun reminderTabSelected() {
-        seedDose(minutesAgo = 10)
+        localRows(minutesAgo = 10)
         NotificationsFrameOverride = serverItems(ar = true)
         shot("dark-ar-reminder-tab", dark = true, tap = {
             rule.onNodeWithText("التذكيرات").performClick()
