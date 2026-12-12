@@ -1,7 +1,7 @@
 name: Bounded root capture and isolated methods
 on:
   push:
-    branches: [probe/bounded-capture]
+    branches: [probe/bounded-decor]
 permissions:
   contents: read
 jobs:
@@ -14,17 +14,6 @@ jobs:
       matrix:
         include:
           - { id: bounded, bounded: 'true', selector: targets }
-          - { id: whole-class, bounded: 'false', selector: ScreenShotRtl360Test }
-          - { id: method-home, bounded: 'false', selector: ScreenShotRtl360Test.home }
-          - { id: method-search, bounded: 'false', selector: ScreenShotRtl360Test.search }
-          - { id: method-detail, bounded: 'false', selector: ScreenShotRtl360Test.detail }
-          - { id: method-alternatives, bounded: 'false', selector: ScreenShotRtl360Test.alternatives }
-          - { id: method-dose, bounded: 'false', selector: ScreenShotRtl360Test.dose }
-          - { id: method-interactions, bounded: 'false', selector: ScreenShotRtl360Test.interactions }
-          - { id: method-settings, bounded: 'false', selector: ScreenShotRtl360Test.settings }
-          - { id: method-splash, bounded: 'false', selector: ScreenShotRtl360Test.splash }
-          - { id: community, bounded: 'false', selector: ScreensScreenShotTest.communityEn }
-          - { id: policy, bounded: 'false', selector: ScreensScreenShotTest.policyAr }
     steps:
       - uses: actions/checkout@v4
 

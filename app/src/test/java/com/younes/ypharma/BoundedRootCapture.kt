@@ -35,7 +35,13 @@ internal fun AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, Com
                 android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY))
             root.layout(0, 0, width, height)
             check(view.childCount > 0 && view.width > 0 && view.height > 0) { "Compose host did not compose/layout" }
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            val location = IntArray(2)
+            view.getLocationInWindow(location)
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                val canvas = Canvas(it)
+                canvas.translate(-location[0].toFloat(), -location[1].toFloat())
+                root.draw(canvas)
+            }
         }
         try { bitmap.captureRoboImage(path) } finally { bitmap.recycle() }
     } finally {
