@@ -275,8 +275,13 @@ fun HomeScreen(
                             .verticalScroll(rememberScrollState())
                             .testTag("home-scroll"),
                     ) {
+                        // The space under the band belongs to the page, not to the header: the grey
+                        // band still ends on its last pixel, and the content starts 14dp below it.
+                        // Putting this on the header would grow the band, which is the one thing he
+                        // asked not to change (Moa, 12 Dec 2026, correcting the earlier read).
+                        Spacer(Modifier.height(14.dp))
                         // The department chips are page content, not header: they scroll up and away
-                        // with everything below the grey header (Moa, 12 Dec 2026).
+                        // with everything below the grey header.
                         YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
                         HomeSlideSection(arabic = ar, onOpenTarget = { target ->
                             when {
