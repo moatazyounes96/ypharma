@@ -170,10 +170,18 @@ class DrugDetailsRedesignShotTest {
         assertTrue(if (ar) primary.right == strengths.right else primary.left == strengths.left)
         if (long) assertTrue(strengths.height > 38f)
         rule.onAllNodesWithText(if (ar) "قرص مغلف" else "Film-coated tablet").assertCountEquals(1)
-        val tag = bounds("detail-maker-origin")
+        // A loaded logo changes the text lane's width and can reflow the maker name.
+        // Measure both edges after the logo is displayed, not across two layouts.
+        val originBeforeLogo = bounds("detail-maker-origin")
         rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
+        rule.waitForIdle()
+        val tag = bounds("detail-maker-origin")
         val logo = bounds("detail-maker-logo")
-        if (!noArabicMaker) assertTrue(bounds("detail-maker-name").bottom < tag.top)
+        if (!noArabicMaker) {
+            val name = bounds("detail-maker-name")
+            println("MAKER_BOUNDS ar=$ar long=$long name=$name originBefore=$originBeforeLogo originAfter=$tag")
+            assertTrue("Manufacturer name $name overlaps origin badge $tag", name.bottom < tag.top)
+        }
         assertTrue(if (ar) logo.right <= tag.left else tag.right <= logo.left)
         val lang = if (ar) "ar" else "en"
         val theme = if (dark) "dark" else "light"
