@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '.github/workflows/small-oracle.yml'
+      - '.github/workflows/class-oracle.yml'
 
 permissions:
   contents: read
