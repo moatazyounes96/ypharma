@@ -228,7 +228,13 @@ sealed class DoseLookup {
         val rules: List<DoseRule>,
         val approval: IngredientApproval?,
         /** mg of the active ingredient per mL, when the catalog states it for this product. */
-        val concentrationMgPerMl: Double? = null
+        val concentrationMgPerMl: Double? = null,
+        /**
+         * True when the product's own strength is a concentration (a liquid or an injection whose
+         * pack states mg per ml). Only then is a volume derived from it printed with the mg and the
+         * concentration beside it, so a reader can check the conversion against the leaflet.
+         */
+        val strengthIsConcentration: Boolean = false
     ) : DoseLookup()
 
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
@@ -669,7 +675,7 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
+            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,dose_concentration_mg_per_ml,dose_strength_is_concentration,form_note"),
                 clinicalKey)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
@@ -695,7 +701,15 @@ object ClinicalReference {
             val formClass = mapRow.optString("form_class")
             val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
             val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
-            val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
+            // The map's own concentration is the curated one; the derived column reads it from the
+            // product's display when the profile has none ("800 mg / 8 ml"), so a pack that states
+            // its concentration plainly is no longer treated as having none.
+            val concentration = when {
+                !mapRow.isNull("dose_concentration_mg_per_ml") -> mapRow.optDouble("dose_concentration_mg_per_ml")
+                !mapRow.isNull("concentration_mg_per_ml") -> mapRow.optDouble("concentration_mg_per_ml")
+                else -> null
+            }
+            val strengthIsConcentration = mapRow.optBoolean("dose_strength_is_concentration", false)
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
             // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
             // until now nothing read review_status on the way to a dose. A rule that is not approved
@@ -730,7 +744,7 @@ object ClinicalReference {
                 )
             }
             val approval = approvalFor(key)
-            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval, concentration)
+            DoseLookup.Rules(key, rules.first().ingredientLabel, rules, approval, concentration, strengthIsConcentration)
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")
         }

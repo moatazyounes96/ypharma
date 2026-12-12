@@ -982,7 +982,7 @@ fun DoseScreen(
                                     }
 
                                     else -> applicable.forEach { rule ->
-                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1)
+                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1, strengthIsConcentration = state.strengthIsConcentration)
                                     }
                                 }
                             }
@@ -1133,7 +1133,7 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false) {
+private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false, strengthIsConcentration: Boolean = false) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
@@ -1176,6 +1176,16 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
                 val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
+                // A product whose own strength is a concentration prints the whole conversion: the mg
+                // the rule doses, the ml it works out to, and the concentration it was divided by, so
+                // a reader can check it against the leaflet. Never the volume on its own.
+                val conversion = if (strengthIsConcentration && volume != null && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+                    val mgT = if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)
+                    val mlT = if (single) fmt(volume.first) else fmt(volume.first) + " – " + fmt(volume.second)
+                    val cT = fmt(concentrationMgPerMl)
+                    if (arabic) ArNum.digits("$mgT مجم = $mlT مل من $cT مجم/مل", true)
+                    else "$mgT mg = $mlT ml of $cT mg/ml"
+                } else null
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
                     style = ddSt(11f, FontWeight.Bold, emerald),
@@ -1186,7 +1196,13 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    if (conversion != null) {
+                        if (arabic) {
+                            Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary))
+                        } else {
+                            DdLtr { Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary)) }
+                        }
+                    } else Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
                                 if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
