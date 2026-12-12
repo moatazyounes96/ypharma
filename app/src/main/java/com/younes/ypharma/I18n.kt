@@ -113,7 +113,17 @@ object AppSettings {
     fun localized(context: android.content.Context): android.content.Context {
         val stored = context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
             .getString("yp_language", null)
-        return localizedFor(context, AppLanguage.from(stored) == AppLanguage.ARABIC)
+        val wantArabic = AppLanguage.from(stored) == AppLanguage.ARABIC
+        val speaks = context.resources.configuration.locales[0].language
+        // Nothing to wrap when the context already speaks the app's language. This is not a
+        // micro-optimisation: createConfigurationContext reloads the context's resources, and
+        // attachBaseContext was paying it on every Activity creation. Under Robolectric that is why
+        // the suite stopped finishing (828 testcases in 67 seconds before the helper, 334 in twelve
+        // minutes with it); on a phone it is the same work on every screen open.
+        if (wantArabic == (speaks == "ar")) return context
+        val cfg = android.content.res.Configuration(context.resources.configuration)
+        cfg.setLocale(if (wantArabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
+        return context.createConfigurationContext(cfg)
     }
 
     /**
