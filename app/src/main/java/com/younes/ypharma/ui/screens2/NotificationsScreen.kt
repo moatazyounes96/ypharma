@@ -175,6 +175,12 @@ internal var NotificationsErrorOverride: String? = null
  */
 internal var NotificationsLocalRowsOverride: List<com.younes.ypharma.reminders.data.DoseInboxRow>? = null
 
+/**
+ * Test-only: the frames redirect the dismissal write, because a frame render has no device database
+ * to write to. Null in the app, where dismissing a dose row records it in the local inbox state.
+ */
+internal var NotificationsDismissOverride: ((Long) -> Unit)? = null
+
 /** The id and target prefixes a local dose row carries, so a row can be routed without a lookup. */
 private const val DOSE_ROW_PREFIX = "dose-"
 private const val DOSE_TARGET_PREFIX = "dose:"
@@ -539,7 +545,11 @@ fun NotificationsScreen(
                 items = items.filter { it.id != n.id }
                 if (isDose) {
                     n.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull()?.let { eventId ->
-                        scope.launch { com.younes.ypharma.reminders.data.dismissDoseRow(localDb, eventId) }
+                        val hook = NotificationsDismissOverride
+                        scope.launch {
+                            if (hook != null) hook(eventId)
+                            else com.younes.ypharma.reminders.data.dismissDoseRow(localDb, eventId)
+                        }
                     }
                 } else {
                     scope.launch { CommunityApi.notifDelete(n.id) }
@@ -563,8 +573,12 @@ fun NotificationsScreen(
                     .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
                 items = emptyList()
                 NotifBadge.count = 0
+                val hook = NotificationsDismissOverride
                 scope.launch {
-                    doseIds.forEach { com.younes.ypharma.reminders.data.dismissDoseRow(localDb, it) }
+                    doseIds.forEach {
+                        if (hook != null) hook(it)
+                        else com.younes.ypharma.reminders.data.dismissDoseRow(localDb, it)
+                    }
                     CommunityApi.notifDeleteAll()
                 }
             },
