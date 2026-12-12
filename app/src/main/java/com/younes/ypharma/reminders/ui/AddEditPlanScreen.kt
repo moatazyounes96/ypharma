@@ -328,11 +328,13 @@ fun AddEditPlanScreen(
             // 3. DDInter DRUG-DRUG INTERACTION WARNING (IF FOUND)
             val foundInteractions = (interactionCheck as? InteractionCheck.Ok)?.rows.orEmpty()
             if (foundInteractions.isNotEmpty()) {
-                Card(
+                DdCard(
+                    tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444)))
+                    radius = 16.dp,
+                    padding = 0.dp,
+                    tint = com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f),
+                    borderColor = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444),
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -401,11 +403,13 @@ fun AddEditPlanScreen(
             // 3b. F1: the check itself failed - say so instead of showing nothing.
             val failedCheck = interactionCheck as? InteractionCheck.Failed
             if (failedCheck != null) {
-                Card(
+                DdCard(
+                    tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(com.younes.ypharma.ui.screens2.ddTokens().accentRemind))
+                    radius = 16.dp,
+                    padding = 0.dp,
+                    tint = com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f),
+                    borderColor = com.younes.ypharma.ui.screens2.ddTokens().accentRemind,
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
