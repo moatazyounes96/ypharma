@@ -137,7 +137,13 @@ jobs:
             sleep $((attempt * 10))
           done
           echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
-          tail -40 warm.log
+          # The compiler's own message sits well above the Gradle stack trace, so 40 lines of tail
+          # showed the exception and not the error. Print the Kotlin errors first, then a wider tail,
+          # and keep the whole file for the artifact step.
+          echo '--- Kotlin errors from warm.log:' >&2
+          grep -E '^e: |error: ' warm.log | head -30 >&2 || true
+          echo '--- last 200 lines of warm.log:' >&2
+          tail -200 warm.log >&2
           exit 1
 
       - name: Render the test class
@@ -157,6 +163,7 @@ jobs:
             app/**/*.png
             app/build/**/*.png
             frames.log
+            warm.log
             app/build/reports/tests/
             app/build/test-results/
 
