@@ -257,6 +257,7 @@ jobs:
       - name: Main unit suite
         run: |
           set -o pipefail
+          rm -rf app/build/test-results/testDebugUnitTest
           start=$SECONDS
           ./gradlew testDebugUnitTest --no-build-cache --stacktrace 2>&1 | tee gradle-build.log
           echo "Main suite wall: $((SECONDS-start))s"
@@ -280,6 +281,7 @@ jobs:
       - name: Required notifications tests in separate JVMs
         run: |
           set -o pipefail
+          rm -rf app/build/test-results/testDebugUnitTest
           start=$SECONDS
           ./gradlew :app:testDebugUnitTest -PisolatedNotificationTests=true \
             --tests 'com.younes.ypharma.NotifMatrixShotTest' \
