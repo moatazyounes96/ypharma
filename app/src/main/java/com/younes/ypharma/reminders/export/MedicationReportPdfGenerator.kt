@@ -303,15 +303,7 @@ object MedicationReportPdfGenerator {
             style(9f, Color.rgb(51, 65, 85))
             for (dose in page.doses) {
                 yPos += 16f
-                val time = AppSettings.time(dose.event.effectiveAt(), arabic)
-                val status = dose.event.status.label(context)
-                draw(
-                    t(
-                        "$time  |  ${dose.plan.customName}  |  Status: $status",
-                        "$time  |  ${dose.plan.customName}  |  الحالة: $status",
-                    ),
-                    x = BODY,
-                )
+                draw(doseLine(context, dose, arabic), x = BODY)
             }
         }
 
@@ -322,6 +314,31 @@ object MedicationReportPdfGenerator {
             "أُنشئ محلياً بواسطة ypharma 2026  ·  يعمل دون إنترنت  ·  صفحة ${AppSettings.num(page.number)} من ${AppSettings.num(pageCount)}",
         )
         draw(footer, y = FOOTER_Y)
+    }
+
+
+    /**
+     * One dose log row: the day, then the time, then what was taken and what happened.
+     *
+     * The day is not optional. A log that carries only a clock time reads "08:00" on every row of a
+     * three-day report, and a doctor cannot tell one day from another. The date uses the same
+     * Locale.US digit policy [AppSettings.time] uses, because the app has exactly one decision about
+     * numerals and this file must not invent a second one.
+     */
+    internal fun doseLine(
+        context: Context,
+        dose: DoseEventWithPlan,
+        arabic: Boolean,
+    ): String {
+        val at = dose.event.effectiveAt()
+        val day = java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).format(Date(at))
+        val time = AppSettings.time(at, arabic)
+        val status = dose.event.status.label(context)
+        return if (arabic) {
+            "$day · $time  |  ${dose.plan.customName}  |  الحالة: $status"
+        } else {
+            "$day · $time  |  ${dose.plan.customName}  |  Status: $status"
+        }
     }
 
     fun sharePdf(context: Context, file: File) {
