@@ -86,6 +86,8 @@ jobs:
             echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
 
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
 
@@ -98,10 +100,21 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          ./gradlew assembleRelease -PuniversalApk \
-            -PypharmaVersionCode="$VC" -PypharmaVersionName="$VN" \
-            --stacktrace 2>&1 | tee gradle-build.log | tail -20
+          set -uo pipefail
+          # A runner that cannot reach the plugin repositories fails before a single task runs
+          # (UnknownPluginException at build.gradle.kts:1). That is the network, not the app, so it
+          # is retried before it is allowed to fail this job.
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            ./gradlew assembleRelease -PuniversalApk \
+              -PypharmaVersionCode="$VC" -PypharmaVersionName="$VN" \
+              --stacktrace > gradle-build.log 2>&1 && break
+            echo "assembleRelease attempt $attempt failed:"
+            grep -E 'What went wrong|UnknownPluginException|Could not resolve|e: ' -A2 gradle-build.log | head -20
+            attempt=$((attempt+1)); sleep $((attempt * 15))
+          done
+          tail -20 gradle-build.log
+          grep -qE '^BUILD SUCCESSFUL' gradle-build.log || { echo '::error::assembleRelease did not succeed in 3 attempts'; exit 1; }
           unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
           [ -f "$unsigned" ] || { echo "::error::$unsigned missing"; exit 1; }
           printf '%s' "$KEYSTORE_B64" | base64 -d > release.jks
