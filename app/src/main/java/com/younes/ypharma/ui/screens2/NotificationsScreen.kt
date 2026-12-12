@@ -6,6 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +33,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.ypharma.data.CommunityApi
@@ -60,6 +75,16 @@ import kotlinx.coroutines.launch
  * app's current language. The stored value is a full ISO timestamp; older rows that only
  * carry a date still format, they just never read as "today".
  */
+/** The version a notification talks about, when its title or body names one: v1.0.258, 1.0.258. */
+internal fun notifVersion(vararg texts: String): String? {
+    val re = Regex("""v?(\d+\.\d+\.\d+)""")
+    for (t in texts) {
+        val m = re.find(runCatching { t }.getOrDefault("")) ?: continue
+        return "v" + m.groupValues[1]
+    }
+    return null
+}
+
 internal fun notifWhen(iso: String, arabic: Boolean): String {
     val raw = iso.trim()
     if (raw.isEmpty()) return ""
@@ -96,11 +121,76 @@ internal data class InboxItem(
     val createdAt: String,
     val unread: Boolean,
     val kind: String,
-    val target: String
+    val target: String,
+    /**
+     * A row whose moment has passed and whose only content is that it passed. It recedes: the tile
+     * drops to the neutral surface and the unread bar to the muted line, so the row that still wants
+     * an action is the one carrying weight. False for every row the server writes.
+     */
+    val muted: Boolean = false
 )
+
+/**
+ * A local dose row as the inbox row it becomes. The medicine is the row's title so it reads first,
+ * and the body says what the row is asking: due now, or the window closed.
+ */
+private fun com.younes.ypharma.reminders.data.DoseInboxRow.toInboxItem(arabic: Boolean): InboxItem {
+    val when_ = java.time.Instant.ofEpochMilli(atMillis)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toOffsetDateTime()
+        .toString()
+    val body = when (kind) {
+        com.younes.ypharma.reminders.data.DoseInboxKind.DUE ->
+            if (arabic) "الجرعة ميعادها الآن · $amount" else "Dose is due now · $amount"
+        com.younes.ypharma.reminders.data.DoseInboxKind.MISSED ->
+            if (arabic) "فات ميعاد الجرعة · $amount" else "Dose was missed · $amount"
+    }
+    return InboxItem(
+        id = DOSE_ROW_PREFIX + eventId,
+        title = medicine,
+        body = body,
+        createdAt = when_,
+        unread = unread,
+        kind = "reminder",
+        target = DOSE_TARGET_PREFIX + eventId,
+        muted = kind == com.younes.ypharma.reminders.data.DoseInboxKind.MISSED,
+    )
+}
+
+/** Newest first, comparing instants: ISO strings with different offsets do not sort as text. */
+private fun newestFirst(items: List<InboxItem>): List<InboxItem> = items.sortedByDescending { row ->
+    runCatching { java.time.OffsetDateTime.parse(row.createdAt).toInstant().toEpochMilli() }
+        .getOrElse {
+            runCatching {
+                java.time.LocalDate.parse(row.createdAt.take(10))
+                    .atStartOfDay(java.time.ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            }.getOrDefault(0L)
+        }
+}
 
 /** Test-only: the frames render a filled inbox without the network. Null in the app. */
 internal var NotificationsFrameOverride: List<InboxItem>? = null
+
+/** Test-only: the frames render the error state without the network. Null in the app. */
+internal var NotificationsErrorOverride: String? = null
+
+/**
+ * Test-only: the frames supply the local half of the inbox, already built from real dose entities by
+ * the same pure mapper the app uses. Null in the app, where the rows are read from the device.
+ */
+internal var NotificationsLocalRowsOverride: List<com.younes.ypharma.reminders.data.DoseInboxRow>? = null
+
+/**
+ * Test-only: the frames redirect the dismissal write, because a frame render has no device database
+ * to write to. Null in the app, where dismissing a dose row records it in the local inbox state.
+ */
+internal var NotificationsDismissOverride: ((Long) -> Unit)? = null
+
+/** The id and target prefixes a local dose row carries, so a row can be routed without a lookup. */
+private const val DOSE_ROW_PREFIX = "dose-"
+private const val DOSE_TARGET_PREFIX = "dose:"
 
 @Composable
 fun NotificationsScreen(
@@ -116,13 +206,39 @@ fun NotificationsScreen(
     var reload by remember { mutableStateOf(0) }
     var confirmOne by remember { mutableStateOf<InboxItem?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("all") }
+    // The ids that were unread when this visit opened the inbox. Captured before the inbox is marked
+    // read, so a row that arrived on this visit keeps its highlight until the screen is left.
+    var freshUnreadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showAllEarlier by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    // The reminder rows live in the reminders database on this device: the server never writes one.
+    val localDb = remember {
+        com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
+    }
     LaunchedEffect(reload) {
         loading = true
+        // The local half of the inbox: dose reminders, read from this device. A failure here must not
+        // take the screen down, so it degrades to no local rows rather than to an error state.
+        val localRows = (NotificationsLocalRowsOverride ?: runCatching {
+            com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
+        }.getOrDefault(emptyList())).map { it.toInboxItem(arabic) }
         val ov = NotificationsFrameOverride
         if (ov != null) {
-            items = ov
+            val merged = newestFirst(ov + localRows)
+            items = merged
+            freshUnreadIds = merged.filter { it.unread }.map { it.id }.toSet()
             error = null
+            loading = false
+            refreshing = false
+            return@LaunchedEffect
+        }
+        val forcedError = NotificationsErrorOverride
+        if (forcedError != null) {
+            items = emptyList()
+            freshUnreadIds = emptySet()
+            error = forcedError
             loading = false
             refreshing = false
             return@LaunchedEffect
@@ -130,9 +246,11 @@ fun NotificationsScreen(
         val r = CommunityApi.myNotifications()
         error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
-        if (a != null) {
-            val parsed = (0 until a.length()).map {
-                a.getJSONObject(it).let { o ->
+        // A successful load with no items is still a successful load: the local reminder rows belong
+        // on screen either way, so the merge runs on an empty server list instead of being skipped.
+        if (r.ok) {
+            val parsed = (0 until (a?.length() ?: 0)).map {
+                a!!.getJSONObject(it).let { o ->
                     InboxItem(
                         id = o.optString("id"),
                         title = o.optString("title"),
@@ -144,10 +262,24 @@ fun NotificationsScreen(
                     )
                 }
             }
-            items = parsed
-            // Opening the inbox reads it: mark every unread item read, then refresh the flags locally.
-            parsed.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
-            items = items.map { it.copy(unread = false) }
+            // Opening the inbox reads it. openInbox takes the unread snapshot first and only then
+            // marks the rows read, so the rows this visit arrived with stay highlighted while the
+            // reader is here instead of going grey on the frame that drew them.
+            val opened = openInbox(
+                { newestFirst(parsed + localRows) },
+                { id ->
+                    // A local row has no server to mark read, so it records its own seen state.
+                    if (id.startsWith(DOSE_ROW_PREFIX)) {
+                        id.removePrefix(DOSE_ROW_PREFIX).toLongOrNull()?.let {
+                            com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, listOf(it))
+                        }
+                    } else {
+                        CommunityApi.markNotificationRead(id)
+                    }
+                },
+            )
+            items = opened.items
+            freshUnreadIds = opened.freshUnreadIds
             // Opening the inbox clears the bottom-bar badge.
             NotifBadge.count = 0
         }
@@ -164,156 +296,231 @@ fun NotificationsScreen(
             title = if (arabic) "الإشعارات" else "Notifications",
             onBack = null,
             trailing = {
-                if (items.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
-                            .clickable { confirmAll = true }
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (arabic) "حذف الكل" else "Delete all",
-                            style = ddSt(11f, FontWeight.ExtraBold, tokens.headerInk),
-                            maxLines = 1,
-                        )
+                // His spec item 1: the count of newly arrived unread items as a compact mint pill
+                // next to the title, hidden at zero, and two glass action pills. The pill counts the
+                // rows this visit arrived with that are still on screen, so it is derived from the
+                // list rather than frozen at the visit's start: dismissing a row (or deleting all)
+                // takes it out of the count at the moment it leaves the list. freshUnreadIds still
+                // drives the row highlight, because opening the inbox reads the rows and a highlight
+                // must not go grey under the reader's eyes.
+                val unreadCount = items.count { it.id in freshUnreadIds }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (unreadCount > 0) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF4FD39C))
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "$unreadCount جديد" else "$unreadCount new",
+                                style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF06281F)),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (items.isNotEmpty()) {
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
+                                .clickable {
+                                    scope.launch {
+                                        val localIds = items.filter { it.unread && it.id.startsWith(DOSE_ROW_PREFIX) }
+                                            .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
+                                        com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, localIds)
+                                        items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) }
+                                            .forEach { CommunityApi.markNotificationRead(it.id) }
+                                        items = items.map { it.copy(unread = false) }
+                                        freshUnreadIds = emptySet()
+                                        NotifBadge.count = 0
+                                    }
+                                }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "قراءة الكل" else "Mark all read",
+                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
+                                .clickable { confirmAll = true }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "حذف الكل" else "Delete all",
+                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             },
         )
+
+        // Segmented filter bar, his spec item 2: one recessed container, three tabs, a count on each.
+        // The counts are computed from the same classifier the rows use, so a tab and its rows can
+        // never disagree about what is a Talk item.
+        if (items.isNotEmpty()) {
+            val talkCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
+            val updateCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+            val reminderCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.REMINDER }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tokens.recessed)
+                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                // His spec item 2: the reminders tab only when the inbox actually holds one. No server
+                // writer emits a reminder row today, so this tab stays hidden on real data.
+                buildList {
+                    add(Triple("all", if (arabic) "الكل" else "All", items.size))
+                    add(Triple("talk", if (arabic) "توك" else "Talk", talkCount))
+                    add(Triple("updates", if (arabic) "التحديثات" else "Updates", updateCount))
+                    if (reminderCount > 0) {
+                        add(Triple("reminders", if (arabic) "التذكيرات" else "Reminders", reminderCount))
+                    }
+                }.forEach { (key, label, count) ->
+                    val active = filter == key
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(if (active) Modifier.background(tokens.card) else Modifier)
+                            .clickable { filter = key }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            label,
+                            style = ddSt(
+                                11.5f,
+                                if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                if (active) tokens.textPrimary else tokens.textSecondary,
+                            ),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(count.toString(), style = ddSt(10f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                    }
+                }
+            }
+        }
 
         YpPullRefresh(
             refreshing = refreshing,
             onRefresh = { refreshing = true; reload++ },
             modifier = Modifier.weight(1f).fillMaxSize(),
         ) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+            Box(Modifier.fillMaxSize()) {
                 when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = tokens.brandInk, strokeWidth = 2.5.dp)
-                    error != null -> Text(
-                        // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
-                        if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الإشعارات." else "Sign in to see notifications.")
-                        else (if (arabic) "تعذر التحميل." else "Could not load."),
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.align(Alignment.Center),
+                    loading -> CircularProgressIndicator(
+                        Modifier.align(Alignment.Center),
+                        color = tokens.brandInk,
+                        strokeWidth = 2.5.dp,
                     )
-                    items.isEmpty() -> DdCard(
-                        tokens = tokens,
-                        radius = 24.dp,
-                        padding = 20.dp,
-                        watermark = { DdWatermark(YpIcons.Bell, tokens.brand.copy(alpha = 0.12f)) },
-                    ) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DdIconTile(YpIcons.Bell, tokens.textSecondary, tokens, size = 48.dp, radius = 16.dp)
+                    error != null -> NotifStateSlot {
+                        // A guest is told to sign in; anything else is a load that can be retried.
+                        if (error == "AUTH_REQUIRED") {
+                            NotifGuestCard(tokens = tokens, arabic = arabic)
+                        } else {
+                            NotifErrorCard(tokens = tokens, arabic = arabic, onRetry = { reload++ })
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now",
-                            style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center,
-                        )
                     }
-                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(items) { n ->
-                            val isUpdate = n.kind == "updates" || n.kind == "update"
-                            val isReminder = n.kind == "reminder" || n.kind == "dose"
-                            val isTalk = n.kind == "talk" || n.kind == "community" || n.kind == "reply"
-                            val tint = when {
-                                isUpdate -> tokens.brandInk
-                                isReminder -> tokens.emerald
-                                isTalk -> tokens.accentAvailability
-                                else -> tokens.textSecondary
-                            }
-                            val icon = when {
-                                isUpdate -> YpIcons.Refresh
-                                isReminder -> YpIcons.DoseClock
-                                isTalk -> YpIcons.TalkBubbles
-                                else -> YpIcons.Bell
-                            }
-                            DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank()) { onOpenTarget(n.kind, n.target) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    DdIconTile(
-                                        icon = icon,
-                                        tint = if (n.unread) tint else tokens.textSecondary,
+                    items.isEmpty() -> NotifStateSlot {
+                        NotifEmptyCard(tokens = tokens, arabic = arabic, forTab = false)
+                    }
+                    else -> {
+                        val visible = when (filter) {
+                            "talk" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
+                            "updates" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+                            "reminders" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.REMINDER }
+                            else -> items
+                        }
+                        // His spec item 4: the newest update in the filtered list is a hero card, so an
+                        // app update is not one more row inside a list of them.
+                        val hero = visible.firstOrNull()
+                            ?.takeIf { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+                        val rest = if (hero != null) visible.drop(1) else visible
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (hero != null) {
+                                item {
+                                    NotifHeroCard(
                                         tokens = tokens,
-                                        size = 36.dp,
-                                        radius = 12.dp,
-                                        background = if (n.unread) tint.copy(alpha = 0.12f) else tokens.recessed,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        // Update rows render in the app's language only; the stored
-                                        // bilingual row text stays as fallback for older rows.
-                                        val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
-                                        val ver = if (isUpdate) Regex("[0-9]+\\.[0-9.]+").find(n.body)?.value else null
-                                        val dispBody = if (isUpdate) {
-                                            if (ver != null) {
-                                                if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
-                                            } else if (arabic) "تحديث جديد متاح الآن." else "A new update is available."
-                                        } else n.body
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            if (n.unread) {
-                                                Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.brandInk))
-                                                Spacer(Modifier.width(6.dp))
-                                            }
-                                            Text(
-                                                dispTitle,
-                                                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                        }
-                                        if (dispBody.isNotBlank()) {
-                                            Spacer(Modifier.height(4.dp))
-                                            if (isUpdate && ver != null && !arabic) {
-                                                DdLtr {
-                                                    Text(
-                                                        dispBody,
-                                                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
-                                                    )
-                                                }
-                                            } else {
-                                                Text(
-                                                    dispBody,
-                                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
-                                                    maxLines = 3,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        val whenText = notifWhen(n.createdAt, arabic)
-                                        if (whenText.isNotBlank()) {
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(
-                                                whenText,
-                                                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    // Delete this one. Low stakes but not undoable, so it asks first.
-                                    Box(
-                                        Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(tokens.recessed)
-                                            .border(1.dp, tokens.recessedBorder, CircleShape)
-                                            .clickable { confirmOne = n },
-                                        contentAlignment = Alignment.Center,
+                                        arabic = arabic,
+                                        hero = hero,
+                                        fresh = hero.id in freshUnreadIds,
                                     ) {
-                                        YpIcon(YpIcons.Close, if (arabic) "حذف الإشعار" else "Delete notification", tokens.textPrimary, size = 14.dp)
+                                        onOpenTarget(hero.kind, hero.target)
+                                    }
+                                }
+                            }
+                            if (visible.isEmpty()) {
+                                item { NotifEmptyCard(tokens = tokens, arabic = arabic, forTab = true) }
+                            }
+                            // His spec item 5: one card per day group, rows inside it separated by a
+                            // hairline, so the list reads as three surfaces rather than N cards.
+                            notifGroups(rest).forEach { group ->
+                                item {
+                                    NotifGroupHeader(
+                                        day = group.day,
+                                        count = group.items.size,
+                                        tokens = tokens,
+                                        arabic = arabic,
+                                    )
+                                }
+                                item {
+                                    DdCard(tokens = tokens, radius = 22.dp, padding = 0.dp) {
+                                        val shown = if (group.day == NotifDay.EARLIER && !showAllEarlier) {
+                                            group.items.take(EARLIER_PAGE)
+                                        } else {
+                                            group.items
+                                        }
+                                        shown.forEachIndexed { index, n ->
+                                            if (index > 0) DdDivider(tokens)
+                                            NotifRow(
+                                                n = n,
+                                                tokens = tokens,
+                                                arabic = arabic,
+                                                fresh = n.id in freshUnreadIds,
+                                                onOpen = { onOpenTarget(n.kind, n.target) },
+                                                onDismiss = { confirmOne = n },
+                                            )
+                                        }
+                                        if (group.day == NotifDay.EARLIER && group.items.size > EARLIER_PAGE) {
+                                            DdDivider(tokens)
+                                            NotifShowMore(
+                                                tokens = tokens,
+                                                arabic = arabic,
+                                                hidden = group.items.size - EARLIER_PAGE,
+                                                expanded = showAllEarlier,
+                                                onToggle = { showAllEarlier = !showAllEarlier },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -327,15 +534,33 @@ fun NotificationsScreen(
     }
 
     confirmOne?.let { n ->
+        val isDose = n.id.startsWith(DOSE_ROW_PREFIX)
         DdConfirmDialog(
             title = if (arabic) "حذف الإشعار؟" else "Delete notification?",
-            body = if (arabic) "هيتشال من عندك بس." else "It will be removed from your inbox only.",
+            // A reminder row is not a dose action. The copy says so, because a dialog that only says
+            // "removed from your inbox" leaves him guessing whether the medicine was recorded.
+            body = when {
+                isDose && arabic -> "هيتشال من الإشعارات بس، والجرعة زي ما هي."
+                isDose -> "It leaves the inbox only. The dose itself is unchanged."
+                arabic -> "هيتشال من عندك بس."
+                else -> "It will be removed from your inbox only."
+            },
             confirm = if (arabic) "حذف" else "Delete",
             cancel = if (arabic) "إلغاء" else "Cancel",
             onConfirm = {
                 confirmOne = null
                 items = items.filter { it.id != n.id }
-                scope.launch { CommunityApi.notifDelete(n.id) }
+                if (isDose) {
+                    n.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull()?.let { eventId ->
+                        val hook = NotificationsDismissOverride
+                        scope.launch {
+                            if (hook != null) hook(eventId)
+                            else com.younes.ypharma.reminders.data.dismissDoseRow(localDb, eventId)
+                        }
+                    }
+                } else {
+                    scope.launch { CommunityApi.notifDelete(n.id) }
+                }
             },
             onDismiss = { confirmOne = null },
         )
@@ -349,9 +574,20 @@ fun NotificationsScreen(
             cancel = if (arabic) "إلغاء" else "Cancel",
             onConfirm = {
                 confirmAll = false
+                // Deleting all takes the reminder rows out of the inbox too, and again records nothing
+                // about the medication: dismissal is an inbox action, never a dose action.
+                val doseIds = items.filter { it.id.startsWith(DOSE_ROW_PREFIX) }
+                    .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
                 items = emptyList()
                 NotifBadge.count = 0
-                scope.launch { CommunityApi.notifDeleteAll() }
+                val hook = NotificationsDismissOverride
+                scope.launch {
+                    doseIds.forEach {
+                        if (hook != null) hook(it)
+                        else com.younes.ypharma.reminders.data.dismissDoseRow(localDb, it)
+                    }
+                    CommunityApi.notifDeleteAll()
+                }
             },
             onDismiss = { confirmAll = false },
         )
@@ -368,4 +604,556 @@ private fun agoArabic(n: Int, one: String, two: String, many: String): String = 
     n == 2 -> "قبل " + two
     n in 3..10 -> "قبل $n " + many
     else -> "قبل $n " + one
+}
+
+// ---------------------------------------------------------------------------------------------
+// The inbox itself: day groups, one row per notification, and the three non-list states.
+// ---------------------------------------------------------------------------------------------
+
+/** How many of the older rows the list shows before the show-more row appears. */
+private const val EARLIER_PAGE = 3
+
+/** The empty, error and guest states all sit in the same padded slot above the bottom bar. */
+@Composable
+private fun NotifStateSlot(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 16.dp),
+        content = content,
+    )
+}
+
+/** اليوم / أمس / سابقاً, with the row count on the far end so a group's size is legible at a glance. */
+@Composable
+private fun NotifGroupHeader(day: NotifDay, count: Int, tokens: DdTokens, arabic: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = when (day) {
+                NotifDay.TODAY -> if (arabic) "اليوم" else "Today"
+                NotifDay.YESTERDAY -> if (arabic) "أمس" else "Yesterday"
+                NotifDay.EARLIER -> if (arabic) "سابقاً" else "Earlier"
+            },
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        Text(
+            text = count.toString(),
+            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * One notification. Talk rows lead with the actor's initials on the brand gradient and carry the
+ * app's own Talk mark; every other category leads with its own tinted icon tile. The unread state is
+ * a tinted wash plus the accent bar on the start edge, so it reads in all four themes without relying
+ * on a dot that the dark themes swallow.
+ */
+@Composable
+private fun NotifRow(
+    n: InboxItem,
+    tokens: DdTokens,
+    arabic: Boolean,
+    fresh: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val category = classifyNotification(n.kind, n.title)
+    val tint = when (category) {
+        NotifCategory.UPDATE -> tokens.brandInk
+        NotifCategory.REMINDER -> tokens.emerald
+        NotifCategory.TALK -> tokens.accentAvailability
+        NotifCategory.SYSTEM -> tokens.textSecondary
+    }
+    // A line that mixes an actor with an action mixes scripts too ("moataz" + an Arabic action), and
+    // TextDirection.Content then takes its direction from the first strong character: a Latin name in
+    // an Arabic page laid the line out left-to-right and pushed the actor to the end of it. The
+    // paragraph follows the page instead, so the actor always leads.
+    // A missed dose is not an error, so it gets no colour of its own: it recedes instead. The tile
+    // goes to the neutral surface tone, which leaves the row that is due now as the only row on the
+    // list carrying the emerald weight that asks for an action. The wash and the category pill stay
+    // as they are, because they say what the row is rather than how much it wants.
+    //
+    // "Unread" and "wants an action" are two different facts, and a row can carry both. Muting the
+    // tile says this dose's window has closed and it no longer competes for attention; it must not
+    // also claim he has seen it. A missed dose he has not looked at is the one where silence is
+    // worst, because nothing else on the screen will tell him later. So the unread bar goes to the
+    // muted ink rather than to the muted line: measured against the row behind it, the muted line
+    // gave 1.94 in the dark theme and 1.23 in the light one, which is not a quiet signal but an
+    // absent one, and the muted ink gives 6.91 and 4.72.
+    val tileBackground = if (n.muted) tokens.recessed else tint.copy(alpha = 0.14f)
+    val tileInk = if (n.muted) tokens.textSecondary else tint
+    val barInk = if (n.muted) tokens.textSecondary else tint
+    val dir = if (arabic) TextDirection.Rtl else TextDirection.Ltr
+    val split = if (category == NotifCategory.TALK) splitTalkActor(n.body) else null
+    val head = split?.first ?: n.title
+    val tail = split?.second ?: n.body
+    val line = buildAnnotatedString {
+        if (head.isNotBlank()) {
+            withStyle(SpanStyle(color = tokens.textPrimary, fontWeight = FontWeight.ExtraBold)) { append(head) }
+            if (tail.isNotBlank()) append(" ")
+        }
+        if (tail.isNotBlank()) {
+            withStyle(SpanStyle(color = tokens.textSecondary, fontWeight = FontWeight.Medium)) { append(tail) }
+        }
+    }
+    val tag = when (category) {
+        NotifCategory.UPDATE -> notifVersion(n.title, n.body) ?: (if (arabic) "تحديث" else "Update")
+        NotifCategory.TALK -> if (arabic) "توك" else "Talk"
+        NotifCategory.REMINDER -> if (arabic) "تذكير" else "Reminder"
+        NotifCategory.SYSTEM -> if (arabic) "النظام" else "System"
+    }
+    val icon = when (category) {
+        NotifCategory.UPDATE -> YpIcons.Refresh
+        NotifCategory.REMINDER -> YpIcons.DoseClock
+        NotifCategory.TALK -> YpIcons.TalkBubbles
+        NotifCategory.SYSTEM -> YpIcons.Bell
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(if (fresh) tint.copy(alpha = 0.06f) else Color.Transparent),
+    ) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            if (fresh) {
+                Box(Modifier.width(3.5.dp).fillMaxHeight().background(barInk))
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 15.dp)
+                    .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank(), onClick = onOpen),
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (category == NotifCategory.TALK) {
+                    TalkAvatar(actor = head, tokens = tokens)
+                } else {
+                    DdIconTile(
+                        icon = icon,
+                        tint = tileInk,
+                        tokens = tokens,
+                        size = 46.dp,
+                        radius = 15.dp,
+                        background = tileBackground,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                // The 34dp end inset is the dismiss button's lane, so a long body never runs under it.
+                Column(Modifier.weight(1f).padding(end = 34.dp)) {
+                    Text(
+                        text = line,
+                        style = ddSt(12.5f, FontWeight.Medium, tokens.textPrimary, lh = 18f).copy(textDirection = dir),
+                        textAlign = TextAlign.Start,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DdPill(text = tag, background = tint.copy(alpha = 0.14f), foreground = tint)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = notifWhen(n.createdAt, arabic),
+                            style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 8.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, CircleShape)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(
+                YpIcons.Close,
+                if (arabic) "حذف الإشعار" else "Delete notification",
+                tokens.textSecondary,
+                size = 14.dp,
+            )
+        }
+    }
+}
+
+/**
+ * The actor's initials on the navy-to-emerald brand gradient, with the app's own Talk mark in a
+ * 20dp micro-badge at the bottom-end corner. The badge's ring is painted in the row's own colour
+ * rather than drawn as a border, so it reads as a cut-out in all four themes.
+ */
+@Composable
+private fun TalkAvatar(actor: String, tokens: DdTokens) {
+    Box(Modifier.size(46.dp)) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = notifInitials(actor),
+                style = ddSt(14f, FontWeight.ExtraBold, Color.White),
+                // Lifted a little: an Arabic letter's tail runs along the baseline and the badge sits
+                // on that corner, so a centred letter lost its tail behind the ring.
+                modifier = Modifier.padding(bottom = 8.dp),
+                maxLines = 1,
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(20.dp)
+                .background(notifCutout(tokens), CircleShape)
+                .padding(2.dp)
+                .clip(CircleShape)
+                .background(tokens.accentAvailability),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
+            // generic chat glyph, which is the thing his spec rules out.
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 15.dp)
+        }
+    }
+}
+
+/** The colour a badge's ring has to match to read as cut out of the row behind it. */
+@Composable
+private fun notifCutout(tokens: DdTokens): Color = when {
+    tokens.isGlass && tokens.isDark -> Color(0xFF26262B)
+    tokens.isGlass -> Color(0xFFFBFCFE)
+    tokens.isDark -> Color(0xFF18181B)
+    else -> Color(0xFFFDFDFE)
+}
+
+/** The show-more row under the older group, from the mockup's toggle. */
+@Composable
+private fun NotifShowMore(
+    tokens: DdTokens,
+    arabic: Boolean,
+    hidden: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (expanded) {
+                if (arabic) "عرض أقل" else "Show less"
+            } else {
+                if (arabic) "عرض $hidden إشعارات أقدم" else "Show $hidden older notifications"
+            },
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun NotifEmptyCard(tokens: DdTokens, arabic: Boolean, forTab: Boolean) {
+    DdCard(
+        tokens = tokens,
+        radius = 22.dp,
+        padding = 20.dp,
+        watermark = { DdWatermark(YpIcons.Bell, tokens.brand.copy(alpha = 0.10f)) },
+    ) {
+        NotifStateMark(YpIcons.Bell, tokens.accentAvailability)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (forTab) {
+                if (arabic) "مفيش إشعارات في القسم ده" else "Nothing in this tab"
+            } else {
+                if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now"
+            },
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (forTab) {
+                if (arabic) "جرّب تبويب تاني." else "Try another tab."
+            } else {
+                if (arabic) "تحديثات التطبيق وردود توك هتظهر هنا." else "App updates and Talk replies will show up here."
+            },
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun NotifErrorCard(tokens: DdTokens, arabic: Boolean, onRetry: () -> Unit) {
+    DdCard(tokens = tokens, radius = 22.dp, padding = 20.dp) {
+        NotifStateMark(YpIcons.TriangleAlert, tokens.brand)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (arabic) "تعذر تحميل الإشعارات" else "Could not load notifications",
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (arabic) "اتأكد من الاتصال وحاول تاني." else "Check your connection and try again.",
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.brand)
+                    .clickable(onClick = onRetry)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = if (arabic) "إعادة المحاولة" else "Try again",
+                    style = ddSt(11.5f, FontWeight.ExtraBold, Color.White),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotifGuestCard(tokens: DdTokens, arabic: Boolean) {
+    DdCard(tokens = tokens, radius = 22.dp, padding = 20.dp) {
+        NotifStateMark(YpIcons.User, tokens.accentAvailability)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (arabic) "سجّل الدخول لعرض الإشعارات" else "Sign in to see notifications",
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (arabic) "إشعاراتك بتظهر بعد تسجيل الدخول." else "Your notifications appear after you sign in.",
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The 64dp tinted tile the empty, error and guest cards all lead with. */
+@Composable
+private fun NotifStateMark(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(tint.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(icon, null, tint, size = 28.dp)
+        }
+    }
+}
+
+/** The newest app update, drawn as the spotlight card rather than as a list row. */
+@Composable
+private fun NotifHeroCard(
+    tokens: DdTokens,
+    arabic: Boolean,
+    hero: InboxItem,
+    fresh: Boolean,
+    onOpen: () -> Unit,
+) {
+    val kicker = buildString {
+        append(if (arabic) "أحدث إصدار" else "Latest version")
+        notifVersion(hero.title, hero.body)?.let { append(" · ").append(it) }
+        val when_ = notifWhen(hero.createdAt, arabic)
+        if (when_.isNotBlank()) append(" · ").append(when_)
+    }
+    val shape = RoundedCornerShape(22.dp)
+    val mint = Color(0xFF4FD39C)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F))))
+            .drawWithContent {
+                drawContent()
+                // The card's hairline. On an unread hero the row's own signal goes on the start edge
+                // as well: the 3.5dp bar, drawn over the hairline rather than beside it, because a
+                // hairline next to a bar reads as a border that got brighter instead of a bar.
+                drawRoundRect(
+                    color = mint.copy(alpha = 0.30f),
+                    cornerRadius = CornerRadius(22.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                if (fresh) {
+                    // White rather than the mint of the pill: against the card's own emerald end the
+                    // mint measured 2.92:1, just under the 3:1 a state mark needs, and white measures
+                    // 5.51:1. The shape, the width and the start edge are what make it the row's mark;
+                    // the colour adapts to the surface it sits on.
+                    val barWidth = 3.5.dp.toPx()
+                    drawRect(
+                        color = Color.White,
+                        topLeft = Offset(if (arabic) size.width - barWidth else 0f, 0f),
+                        size = Size(barWidth, size.height),
+                    )
+                }
+            },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    YpIcon(YpIcons.Refresh, null, Color(0xFF4FD39C), size = 22.dp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = kicker,
+                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C))
+                        .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = hero.title,
+                style = ddSt(15f, FontWeight.ExtraBold, Color.White)
+                    .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+            )
+            if (hero.body.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = hero.body,
+                    style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
+                        .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
+                    textAlign = TextAlign.Start,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF4FD39C))
+                    .clickable(onClick = onOpen)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = if (arabic) "تحديث الآن" else "Update",
+                    style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pure pieces: the day buckets, the Talk body split, the initials, and the read-order rule.
+// ---------------------------------------------------------------------------------------------
+
+internal enum class NotifDay { TODAY, YESTERDAY, EARLIER }
+
+internal data class NotifGroup(val day: NotifDay, val items: List<InboxItem>)
+
+/** Which bucket a stored ISO timestamp falls in, in the device's own day boundaries. */
+internal fun notifDayOf(iso: String, today: java.time.LocalDate = java.time.LocalDate.now()): NotifDay {
+    val raw = iso.trim()
+    if (raw.isEmpty()) return NotifDay.EARLIER
+    val zone = java.time.ZoneId.systemDefault()
+    val day = runCatching { java.time.OffsetDateTime.parse(raw).atZoneSameInstant(zone).toLocalDate() }
+        .recoverCatching { java.time.LocalDate.parse(raw.take(10)) }
+        .getOrNull() ?: return NotifDay.EARLIER
+    return when (day) {
+        today -> NotifDay.TODAY
+        today.minusDays(1) -> NotifDay.YESTERDAY
+        else -> NotifDay.EARLIER
+    }
+}
+
+/** The list split into its day groups, newest bucket first, each keeping the server's order. */
+internal fun notifGroups(items: List<InboxItem>): List<NotifGroup> =
+    listOf(NotifDay.TODAY, NotifDay.YESTERDAY, NotifDay.EARLIER).mapNotNull { day ->
+        val ofDay = items.filter { notifDayOf(it.createdAt) == day }
+        if (ofDay.isEmpty()) null else NotifGroup(day, ofDay)
+    }
+
+/**
+ * A Talk notification's body is "<actor> liked your post" / "<actor> commented: ..." (see the
+ * server's talk_notify_activity). The actor is what the row bolds and what the avatar takes its
+ * initials from, so the split has to come from the writer's own phrases rather than a guess at
+ * where the first space is.
+ */
+internal fun splitTalkActor(body: String): Pair<String, String> {
+    val text = body.trim()
+    if (text.isEmpty()) return "" to ""
+    val markers = listOf(
+        " علّق على البوست بتاعك",
+        " عمل لايك على البوست بتاعك",
+        " commented",
+        " liked your post",
+        " replied",
+        " liked",
+    )
+    var at = -1
+    for (marker in markers) {
+        val i = text.indexOf(marker)
+        if (i > 0 && (at < 0 || i < at)) at = i
+    }
+    return if (at > 0) text.substring(0, at).trim() to text.substring(at).trim() else "" to text
+}
+
+/** Up to two letters for the avatar: the first letter of the actor's first two words. */
+internal fun notifInitials(actor: String): String {
+    val words = actor.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val letters = words.take(2).mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
+    return letters.joinToString("").uppercase()
+}
+
+internal data class InboxOpenState(val items: List<InboxItem>, val freshUnreadIds: Set<String>)
+
+/**
+ * Opening the inbox reads it, but the highlight has to survive that read. The unread ids are taken
+ * from the fetched rows BEFORE any row is marked read, so the visit keeps the rows it arrived with
+ * highlighted instead of greying them on the frame that drew them. Taking the snapshot after the
+ * marking would always be empty, which is the defect this shape exists to prevent.
+ */
+internal suspend fun openInbox(fetch: () -> List<InboxItem>, markRead: suspend (String) -> Unit): InboxOpenState {
+    val parsed = fetch()
+    val fresh = parsed.filter { it.unread }.map { it.id }.toSet()
+    parsed.filter { it.unread }.forEach { markRead(it.id) }
+    return InboxOpenState(parsed, fresh)
 }

@@ -134,3 +134,16 @@ interface StockDao {
     @Query("DELETE FROM stock WHERE planId = :planId")
     suspend fun deleteStockForPlan(planId: Long)
 }
+
+@Dao
+interface DoseInboxDao {
+    /**
+     * The whole table, filtered in Kotlin. It holds one row per dose the inbox has shown, and the
+     * table is small by construction; a `WHERE eventId IN (:ids)` would break on an empty list.
+     */
+    @Query("SELECT * FROM dose_inbox_state")
+    suspend fun all(): List<DoseInboxState>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(state: DoseInboxState)
+}
