@@ -151,10 +151,16 @@ private fun com.younes.ypharma.reminders.data.DoseInboxRow.toInboxItem(arabic: B
 }
 
 /** Newest first, comparing instants: ISO strings with different offsets do not sort as text. */
-private fun newestFirst(items: List<InboxItem>): List<InboxItem> = items.sortedByDescending {
-    runCatching { java.time.OffsetDateTime.parse(it.createdAt).toInstant().toEpochMilli() }
-        .recoverCatching { java.time.LocalDate.parse(it.createdAt.take(10)).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
-        .getOrDefault(0L)
+private fun newestFirst(items: List<InboxItem>): List<InboxItem> = items.sortedByDescending { row ->
+    runCatching { java.time.OffsetDateTime.parse(row.createdAt).toInstant().toEpochMilli() }
+        .getOrElse {
+            runCatching {
+                java.time.LocalDate.parse(row.createdAt.take(10))
+                    .atStartOfDay(java.time.ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+            }.getOrDefault(0L)
+        }
 }
 
 /** Test-only: the frames render a filled inbox without the network. Null in the app. */
