@@ -1198,10 +1198,18 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     val mgT = if (single) fmt(perDose.first) else fmt(perDose.first) + " – " + fmt(perDose.second)
                     val mlT = if (single) fmt(volume.first) else fmt(volume.first) + " – " + fmt(volume.second)
                     val cT = fmt(concentrationMgPerMl)
+                    if (arabic) ArNum.digits("$mgT مجم = $mlT مل", true)
+                    else "$mgT mg = $mlT ml"
+                } else null
+                // The basis sits on its own smaller line under the calculation. A single line broke
+                // between the number and its unit at this width, which severs "80" from "mg/ml"; a
+                // deliberate break cannot wrap badly at any width, and the basis stays on the card
+                // where a reader checking the arithmetic can see it.
+                val conversionBasis = if (strengthIsConcentration && concentrationMgPerMl != null && concentrationMgPerMl > 0) {
+                    val cT = fmt(concentrationMgPerMl)
                     val cName = concentrationComponent?.takeIf { it.isNotBlank() }
-                    if (arabic) ArNum.digits(
-                        "$mgT مجم = $mlT مل من " + (cName?.let { "$it " } ?: "") + "$cT مجم${SLASH_WJ}مل", true
-                    ) else "$mgT mg = $mlT ml of " + (cName?.let { "$it " } ?: "") + "$cT mg${SLASH_WJ}ml"
+                    if (arabic) ArNum.digits((cName?.let { "$it " } ?: "") + "$cT مجم${SLASH_WJ}مل", true)
+                    else (cName?.let { "$it " } ?: "") + "$cT mg${SLASH_WJ}ml"
                 } else null
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
@@ -1222,6 +1230,15 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                                 Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary))
                             } else {
                                 DdLtr { Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary)) }
+                            }
+                            if (conversionBasis != null) {
+                                Spacer(Modifier.height(2.dp))
+                                DdLtr {
+                                    Text(
+                                        conversionBasis,
+                                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                                    )
+                                }
                             }
                             val freqC = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
                             if (freqC.isNotBlank()) {
