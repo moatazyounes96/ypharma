@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -56,17 +57,21 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class ScreensScreenShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun shot(name: String, content: @Composable () -> Unit) {
+        val bounded = System.getProperty("boundedCapture") == "true"
         try {
-            rule.setContent {
-                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() }
+            val body: @Composable () -> Unit = { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() } }
+            if (bounded) rule.captureBoundedRoot("bounded-vr-screen-$name.png", content = body)
+            else {
+                rule.setContent(body)
+                rule.settleForShot()
+                rule.onRoot().captureRoboImage("vr-screen-$name.png")
             }
-            rule.settleForShot()
-            rule.onRoot().captureRoboImage("vr-screen-$name.png")
         } catch (t: Throwable) {
             println("SCREENFAIL $name ${t::class.java.simpleName}: ${t.message}")
+            if (bounded) throw t
         }
     }
 

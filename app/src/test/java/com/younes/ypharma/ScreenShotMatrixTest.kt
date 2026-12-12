@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,15 +19,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 abstract class BaseShots(private val tag: String, private val rtl: Boolean) {
-    @get:Rule val composeRule = createComposeRule()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
     protected fun shot(name: String, content: @Composable () -> Unit) {
-        composeRule.setContent {
+        val body: @Composable () -> Unit = {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 if (rtl) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
                 else content()
             }
         }
-        composeRule.onRoot().captureRoboImage("$name-$tag.png")
+        if (System.getProperty("boundedCapture") == "true") composeRule.captureBoundedRoot("bounded-$name-$tag.png", content = body)
+        else {
+            composeRule.setContent(body)
+            composeRule.onRoot().captureRoboImage("$name-$tag.png")
+        }
     }
 }
 

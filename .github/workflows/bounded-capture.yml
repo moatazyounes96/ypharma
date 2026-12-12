@@ -1,0 +1,102 @@
+name: Bounded root capture and isolated methods
+on:
+  push:
+    branches: [probe/bounded-capture]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: bounded, bounded: 'true', selector: targets }
+          - { id: whole-class, bounded: 'false', selector: ScreenShotRtl360Test }
+          - { id: method-home, bounded: 'false', selector: ScreenShotRtl360Test.home }
+          - { id: method-search, bounded: 'false', selector: ScreenShotRtl360Test.search }
+          - { id: method-detail, bounded: 'false', selector: ScreenShotRtl360Test.detail }
+          - { id: method-alternatives, bounded: 'false', selector: ScreenShotRtl360Test.alternatives }
+          - { id: method-dose, bounded: 'false', selector: ScreenShotRtl360Test.dose }
+          - { id: method-interactions, bounded: 'false', selector: ScreenShotRtl360Test.interactions }
+          - { id: method-settings, bounded: 'false', selector: ScreenShotRtl360Test.settings }
+          - { id: method-splash, bounded: 'false', selector: ScreenShotRtl360Test.splash }
+          - { id: community, bounded: 'false', selector: ScreensScreenShotTest.communityEn }
+          - { id: policy, bounded: 'false', selector: ScreensScreenShotTest.policyAr }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Capture or run isolated method
+        env:
+          BOUNDED_CAPTURE: ${{ matrix.bounded }}
+          SELECTOR: ${{ matrix.selector }}
+        run: |
+          set -eo pipefail
+          filters=()
+          if [ "$SELECTOR" = targets ]; then
+            for cell in ScreenShotRtl360Test.alternatives ScreenShotRtl360Test.interactions ScreenShotRtl360Test.settings ScreensScreenShotTest.communityEn ScreensScreenShotTest.policyAr; do
+              filters+=(--tests "com.younes.ypharma.$cell")
+            done
+          else
+            filters+=(--tests "com.younes.ypharma.$SELECTOR")
+          fi
+          ./gradlew :app:testDebugUnitTest "${filters[@]}" --no-build-cache --console=plain --info -Proborazzi.test.record=true 2>&1 | tee capture.log
+          if grep -q 'SCREENFAIL ' capture.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-${{ matrix.id }}
+          path: |
+            capture.log
+            app/*.png
+            app/build/test-results/testDebugUnitTest/*.xml
