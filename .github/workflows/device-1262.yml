@@ -95,9 +95,9 @@ jobs:
           script: |
             set -o pipefail
             status=0
-            ./gradlew :app:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest \
-              --stacktrace 2>&1 | tee device.log | tail -60 || status=$?
+            # One line on purpose: this script is written to a file and run by a shell that takes a
+            # trailing backslash literally, which made gradle look for a task named "\".
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
             echo '--- which tests ran and how they ended:'
             grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
             echo '--- the frames the tests wrote:'
