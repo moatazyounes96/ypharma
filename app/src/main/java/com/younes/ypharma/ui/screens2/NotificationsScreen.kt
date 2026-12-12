@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,16 @@ import kotlinx.coroutines.launch
  * app's current language. The stored value is a full ISO timestamp; older rows that only
  * carry a date still format, they just never read as "today".
  */
+/** The version a notification talks about, when its title or body names one: v1.0.258, 1.0.258. */
+internal fun notifVersion(vararg texts: String): String? {
+    val re = Regex("""v?(\d+\.\d+\.\d+)""")
+    for (t in texts) {
+        val m = re.find(runCatching { t }.getOrDefault("")) ?: continue
+        return "v" + m.groupValues[1]
+    }
+    return null
+}
+
 internal fun notifWhen(iso: String, arabic: Boolean): String {
     val raw = iso.trim()
     if (raw.isEmpty()) return ""
@@ -340,7 +351,83 @@ fun NotificationsScreen(
                                 )
                             }
                         }
-                        items(visible) { n ->
+                        // His spec item 4: the newest update in the filtered list becomes a hero
+                        // card, so an app update is not one more row in a list of them.
+                        val hero = visible.firstOrNull()
+                            ?.takeIf { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+                        if (hero != null) {
+                            item {
+                                val kicker = buildString {
+                                    append(if (arabic) "أحدث إصدار" else "Latest version")
+                                    notifVersion(hero.title, hero.body)?.let { append(" · ").append(it) }
+                                    val when_ = notifWhen(hero.createdAt, arabic)
+                                    if (when_.isNotBlank()) append(" · ").append(when_)
+                                }
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F)),
+                                            ),
+                                        )
+                                        .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp))
+                                        .clickable { onOpenTarget(hero.kind, hero.target) }
+                                        .padding(16.dp),
+                                ) {
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                Modifier
+                                                    .size(44.dp)
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Color.White.copy(alpha = 0.12f)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                YpIcon(YpIcons.Refresh, null, Color(0xFF4FD39C), size = 22.dp)
+                                            }
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                kicker,
+                                                style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C)),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            hero.title,
+                                            style = ddSt(15f, FontWeight.ExtraBold, Color.White),
+                                            maxLines = 2,
+                                        )
+                                        if (hero.body.isNotBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                hero.body,
+                                                style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f)),
+                                                maxLines = 3,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Spacer(Modifier.height(12.dp))
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF4FD39C))
+                                                .clickable { onOpenTarget(hero.kind, hero.target) }
+                                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                        ) {
+                                            Text(
+                                                if (arabic) "تحديث الآن" else "Update",
+                                                style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        items(if (hero != null) visible.drop(1) else visible) { n ->
                             val category = classifyNotification(n.kind, n.title)
                             val isUpdate = category == NotifCategory.UPDATE
                             val isReminder = category == NotifCategory.REMINDER
