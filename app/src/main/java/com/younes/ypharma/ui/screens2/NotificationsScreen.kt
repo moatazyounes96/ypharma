@@ -119,6 +119,7 @@ fun NotificationsScreen(
     var reload by remember { mutableStateOf(0) }
     var confirmOne by remember { mutableStateOf<InboxItem?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf("all") }
     val scope = rememberCoroutineScope()
     LaunchedEffect(reload) {
         loading = true
@@ -196,6 +197,55 @@ fun NotificationsScreen(
             },
         )
 
+        // Segmented filter bar, his spec item 2: one recessed container, three tabs, a count on each.
+        // The counts are computed from the same classifier the rows use, so a tab and its rows can
+        // never disagree about what is a Talk item.
+        if (items.isNotEmpty()) {
+            val talkCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
+            val updateCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tokens.recessed)
+                    .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    Triple("all", if (arabic) "الكل" else "All", items.size),
+                    Triple("talk", if (arabic) "توك" else "Talk", talkCount),
+                    Triple("updates", if (arabic) "التحديثات" else "Updates", updateCount),
+                ).forEach { (key, label, count) ->
+                    val active = filter == key
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .then(if (active) Modifier.background(tokens.card) else Modifier)
+                            .clickable { filter = key }
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            label,
+                            style = ddSt(
+                                11.5f,
+                                if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                if (active) tokens.textPrimary else tokens.textSecondary,
+                            ),
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(count.toString(), style = ddSt(10f, FontWeight.ExtraBold, tokens.emerald), maxLines = 1)
+                    }
+                }
+            }
+        }
+
         YpPullRefresh(
             refreshing = refreshing,
             onRefresh = { refreshing = true; reload++ },
@@ -229,7 +279,22 @@ fun NotificationsScreen(
                         )
                     }
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(items) { n ->
+                        val visible = when (filter) {
+                            "talk" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
+                            "updates" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+                            else -> items
+                        }
+                        if (visible.isEmpty()) {
+                            item {
+                                Text(
+                                    if (arabic) "مفيش إشعارات في القسم ده." else "Nothing in this tab.",
+                                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        items(visible) { n ->
                             val category = classifyNotification(n.kind, n.title)
                             val isUpdate = category == NotifCategory.UPDATE
                             val isReminder = category == NotifCategory.REMINDER
