@@ -101,6 +101,26 @@ jobs:
           set -euo pipefail
           ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PuniversalApk --stacktrace 2>&1 | tail -25
 
+      # The emulator action runs each line of its script in its own `sh -c`, and `sh` here is dash,
+      # which has no `pipefail`: a multi-line script fails on its first line. The commands live in a
+      # file and the script is one line, which is how the smoke workflow does it too.
+      - name: Write the report run
+        run: |
+          cat > /tmp/report.sh <<'SH'
+          #!/bin/sh
+          set -e
+          OUT=/tmp/report-out
+          mkdir -p "$OUT"
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e class com.younes.ypharma.ReportPdfDeviceTest com.ypharma.app.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
+          cat "$OUT/instrument.txt"
+          grep -q "OK (1 test)" "$OUT/instrument.txt"
+          adb pull /sdcard/Android/data/com.ypharma.app/files/report "$OUT" || true
+          ls -l "$OUT/report" || true
+          SH
+          chmod +x /tmp/report.sh
+
       - name: Run the report test on an emulator and pull the file
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -108,18 +128,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: |
-            set -euo pipefail
-            OUT=/tmp/report-out
-            mkdir -p "$OUT"
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w \
-              -e class com.younes.ypharma.ReportPdfDeviceTest \
-              com.ypharma.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/instrument.txt"
-            grep -q "OK (1 test)" "$OUT/instrument.txt"
-            adb pull /sdcard/Android/data/com.ypharma.app/files/report "$OUT" || true
-            ls -l "$OUT/report" || true
+          script: sh /tmp/report.sh
 
       - name: Report the file's size and pages
         if: always()
