@@ -19,7 +19,10 @@ values
   (457,    5, 400, 57,    80, '07030017-245f-492c-b700-b75740c5aa6b', 'Amoxicillin 400 mg + clavulanic acid 57 mg per 5 ml (Megamox composition line)'),
   (312.5,  5, 250, 62.5,  50, '009a1163-9f8b-4b1c-99ce-6e177dcb12a9', 'Amoxicillin 250 mg and clavulanic acid 62.5 mg per 5 ml (Magnabiotic composition line)'),
   (228.5,  5, 200, 28.5,  40, '198ac83f-3720-4711-8293-3b8d7b4d6aff', 'Amoxicillin 200 mg and clavulanic acid 28.5 mg per 5 ml (Amoclawin composition line)'),
-  (156.25, 5, 125, 31.25, 25, '01082039-66d7-4b23-9c70-a59a9688cbf0', 'Amoxicillin 125 mg and clavulanic acid 31.25 mg per 5 ml (Augmentin composition line)')
+  (156.25, 5, 125, 31.25, 25, '01082039-66d7-4b23-9c70-a59a9688cbf0', 'Amoxicillin 125 mg and clavulanic acid 31.25 mg per 5 ml (Augmentin composition line)'),
+  -- 642.9 mg/5 ml is 600 + 42.9, so 120 mg/ml amoxicillin. Evidence is the Megamox ES leaflet, which
+  -- states both masses for the 5 ml, not the arithmetic.
+  (642.9, 5, 600, 42.9, 120, '3b5ebacc-0556-4b1a-b88e-a9bf0a2818ea', 'Powder for Oral Suspension (600 mg/42.9 mg per 5 mL): each 5 mL of reconstituted suspension contains 600 mg amoxicillin and 42.9 mg of clavulanic acid as the potassium salt (Megamox ES leaflet, description)')
 on conflict do nothing;
 
 CREATE OR REPLACE FUNCTION clinical.component_concentration_v1(p_product_id uuid)
@@ -29,24 +32,37 @@ CREATE OR REPLACE FUNCTION clinical.component_concentration_v1(p_product_id uuid
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
   -- The concentration of the component the rule doses, for a combination product whose component
-  -- masses are verified against a leaflet. Today that is amoxicillin in amox/clav suspensions,
-  -- matched by the label's own total and volume to clinical.amox_clav_presentation. Null when the
-  -- product matches no verified row: the caller then withholds the volume rather than guess.
+  -- masses are verified against a leaflet. Today that is amoxicillin in amox/clav suspensions.
+  -- Two label shapes count as evidence: a total and a volume ("457 mg/5 ml"), or the two component
+  -- masses and a volume ("400 mg + 57 mg / 5 ml"), which states the amoxicillin mass directly and is
+  -- therefore better evidence than a total. A string with a third mass is not read at all: a third
+  -- number means something else is going on and the pair cannot be guessed.
   with p as (
     select m.rule_key, m.form_class, cp.strength_display
     from clinical.product_dose_profile m
     join catalog.product cp using (product_id)
     where m.product_id = p_product_id
+  ), parsed as (
+    select rule_key, form_class,
+           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[1]::numeric as total_mg,
+           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[2]::numeric as total_vol,
+           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[1]::numeric as pair_amox,
+           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[2]::numeric as pair_clav,
+           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[3]::numeric as pair_vol
+    from p
   )
   select t.amox_mg_per_ml
-  from p
+  from parsed
   join clinical.amox_clav_presentation t
-    on p.rule_key = 'amoxicillin_clavulanate'
-   and p.form_class = 'liquid'
-   and abs(t.total_mg - (regexp_match(p.strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg'))[1]::numeric) <= 0.6
-   and t.volume_ml = (regexp_match(p.strength_display, '/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[1]::numeric
+    on parsed.rule_key = 'amoxicillin_clavulanate'
+   and parsed.form_class = 'liquid'
+   and (
+        (abs(t.total_mg - parsed.total_mg) <= 0.6 and t.volume_ml = parsed.total_vol)
+     or (abs(t.amox_mg - parsed.pair_amox) <= 0.6 and abs(t.clav_mg - parsed.pair_clav) <= 0.6 and t.volume_ml = parsed.pair_vol)
+   )
   limit 1;
 $function$
+
 
 
 grant execute on function clinical.component_concentration_v1(uuid) to anon, authenticated;
