@@ -252,9 +252,16 @@ val YpNavItems = listOf(
     YpNavItem(YpIcons.Gear, "Settings", "الإعدادات", "more")
 )
 
-/** Unread notification count shared by the bottom bar on every tab; filled from my_notifications. */
+/**
+ * Unread notification count shared by the bottom bar on every tab; filled from my_notifications.
+ *
+ * Three states, not two: a number, 0 for a read that answered with nothing unread, and null for a
+ * read that never answered. Null draws nothing, exactly as 0 does, but the two are not the same
+ * claim: writing 0 on a failed read would say "nothing unread" about a call we never got an answer
+ * from, and the next reader could not tell it apart from a real empty inbox.
+ */
 object NotifBadge {
-    var count by androidx.compose.runtime.mutableIntStateOf(0)
+    var count by androidx.compose.runtime.mutableStateOf<Int?>(null)
 }
 
 /** The Talk wordmark used in the community header. Colour comes from the theme so it works in light and dark. */
@@ -317,7 +324,9 @@ fun VerifiedBadge(size: Dp = 14.dp) {
 }
 
 @Composable
-fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int = NotifBadge.count) {
+fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, modifier: Modifier = Modifier, notifBadge: Int? = NotifBadge.count) {
+    // Null means the unread read never answered; it draws nothing, the same as a real zero.
+    val unread = notifBadge ?: 0
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
@@ -345,13 +354,13 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                             YpIcon(item.icon, contentDescription = null,
                                 tint = if (active) theme.accent else theme.textMuted, size = 22.dp)
                         }
-                        if (item.id == "notifications" && notifBadge > 0) {
+                        if (item.id == "notifications" && unread > 0) {
                             Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-4).dp)
                                 .defaultMinSize(minWidth = 16.dp).height(16.dp)
                                 .clip(RoundedCornerShape(8.dp)).background(Color(0xFFD81B60))
                                 .padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center) {
-                                Text(if (notifBadge > 99) "99+" else notifBadge.toString(),
+                                Text(if (unread > 99) "99+" else unread.toString(),
                                     style = YpType.NavLabel.copy(color = Color.White))
                             }
                         }

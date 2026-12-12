@@ -770,7 +770,14 @@ object CloudCatalogRepository {
                       val price: Double?, val availability: String?, val sameForm: Boolean,
                       /** Only set by [fetchSameIngredient]: the peer's own strength, shown so a different
                        *  strength is visible instead of being read as an interchangeable substitute. */
-                      val strengthEn: String? = null, val strengthAr: String? = null)
+                      val strengthEn: String? = null, val strengthAr: String? = null,
+                      /**
+                       * Whether the price badge may be drawn on this row. Main's rule, 2026-12-11:
+                       * only when the peer matches the reference on strength, form and route as well
+                       * as ingredient, and the manufacturer differs. A cheaper product with a
+                       * different strength is not a discount on this one, and the badge said it was.
+                       */
+                      val badge: Boolean = false)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
@@ -817,6 +824,26 @@ object CloudCatalogRepository {
         var ing = item.activeIngredientEn?.trim().orEmpty()
         if (ing.equals("null", true)) ing = ""
         try {
+            var myMfg: String? = null
+            var myRoute: String? = null
+            var myStrength: String? = null
+            run {
+                // The picked row's own manufacturer, so a peer from the same company can be left out
+                // (his definition of Similar is "a different company"). Read it even when the
+                // ingredient is already known: a search row carries no manufacturer at all.
+                try {
+                    val lk = newRequestBuilder(db1, "packages?select=form_manufacturer_en,route_std,name_strength_en&category=eq.${q(item.category)}&row_no=eq.${item.rowNo}&limit=1").get().build()
+                    httpClient.newCall(lk).execute().use { lr ->
+                        if (lr.isSuccessful) {
+                            val arr = JSONArray(lr.body?.string().orEmpty())
+                            val o = arr.optJSONObject(0)
+                            myMfg = manufacturerOf(o?.optString("form_manufacturer_en").orEmpty())
+                            myRoute = o?.optString("route_std")?.takeIf { it.isNotBlank() && !o.isNull("route_std") }
+                            myStrength = o?.optString("name_strength_en")?.takeIf { it.isNotBlank() && !o.isNull("name_strength_en") }
+                        }
+                    }
+                } catch (_: Exception) { myMfg = null }
+            }
             if (ing.isEmpty()) {
                 // A search row carries the name and strength but not always the ingredient, so read it
                 // from the row itself before giving up: otherwise the list would look empty for a drug
@@ -839,7 +866,7 @@ object CloudCatalogRepository {
             val term = IngredientKey.lookupTerm(ing)
             if (key.isEmpty() || term.isEmpty()) return@withContext emptyList()
             val path = "packages?select=row_no,trade_name_en,trade_name_ar,form_manufacturer_en,form_manufacturer_ar," +
-                "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar,active_ingredient_en" +
+                "name_strength_en,name_strength_ar,price_egp,dosage_form_short_en,dosage_form_short_ar,active_ingredient_en,route_std" +
                 "&category=eq.${q(item.category)}&active_ingredient_en=ilike.${q("*$term*")}&row_no=neq.${item.rowNo}" +
                 "&order=price_egp.asc.nullsfirst&limit=${limit * 3}"
             val req = newRequestBuilder(db1, path).get().build()
@@ -849,6 +876,10 @@ object CloudCatalogRepository {
                 (0 until a.length()).mapNotNull { i ->
                     val o = a.optJSONObject(i) ?: return@mapNotNull null
                     if (IngredientKey.of(o.optString("active_ingredient_en")) != key) return@mapNotNull null
+                    // Same company is not a competitor. An empty or slash-less manufacturer is
+                    // unknown, so the row is kept: a wrong exclusion hides a real alternative.
+                    val peerMfg = manufacturerOf(o.optString("form_manufacturer_en"))
+                    if (myMfg != null && peerMfg != null && peerMfg == myMfg) return@mapNotNull null
                     val nameEn = o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") }
                     val nameAr = o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") }
                     if (nameEn == null && nameAr == null) return@mapNotNull null
@@ -856,16 +887,84 @@ object CloudCatalogRepository {
                         ?: o.optString("form_manufacturer_en").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_en") }
                     val formAr = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() }
                         ?: o.optString("form_manufacturer_ar").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_ar") }
+                    val peerStrength = o.optString("name_strength_en").takeIf { it.isNotBlank() && !o.isNull("name_strength_en") }
+                    val sameForm = form != null && item.dosageFormShortEn != null &&
+                        form.equals(item.dosageFormShortEn, ignoreCase = true)
+                    // The badge needs all four to agree and the maker to differ. Anything unknown
+                    // counts as "cannot say", and cannot say is no badge: the pill is a price claim.
+                    val peerRoute = o.optString("route_std").takeIf { it.isNotBlank() && !o.isNull("route_std") }
+                    val sameRoute = myRoute != null && peerRoute != null && norm(myRoute) == norm(peerRoute)
+                    val sameStrength = myStrength != null && peerStrength != null && norm(myStrength) == norm(peerStrength)
+                    val makerDiffers = myMfg != null && peerMfg != null && myMfg != peerMfg
                     AltRow(o.optLong("row_no"), nameEn, nameAr, form, formAr,
                         if (o.isNull("price_egp")) null else o.optDouble("price_egp"),
                         null,
-                        form != null && item.dosageFormShortEn != null && form.equals(item.dosageFormShortEn, ignoreCase = true),
-                        o.optString("name_strength_en").takeIf { it.isNotBlank() && !o.isNull("name_strength_en") },
-                        o.optString("name_strength_ar").takeIf { it.isNotBlank() && !o.isNull("name_strength_ar") })
+                        sameForm,
+                        peerStrength,
+                        o.optString("name_strength_ar").takeIf { it.isNotBlank() && !o.isNull("name_strength_ar") },
+                        badge = sameStrength && sameForm && sameRoute && makerDiffers)
                 }.take(limit)
             }
         } catch (e: Exception) { emptyList() }
     }
+
+    /** One shape for comparing strength and route strings: lowercase, single spaces, no padding. */
+    private fun norm(v: String): String = v.trim().lowercase().replace(Regex("\\s+"), " ")
+
+    /** The manufacturer part of "Form / Manufacturer". Null when the field cannot say. */
+    private fun manufacturerOf(raw: String): String? {
+        val t = raw.trim()
+        if (t.isEmpty() || t.equals("null", true)) return null
+        val cut = t.lastIndexOf('/')
+        val name = (if (cut >= 0) t.substring(cut + 1) else t).trim().lowercase()
+        if (name.isEmpty()) return null
+        return name.replace(Regex("\\s+"), " ")
+    }
+
+    /** What the alternatives list came back as: the product's own code, the group it sits in, its peers. */
+    data class AtcAlternatives(val atcCode: String?, val prefix: String?, val peers: List<AltRow>)
+
+    /**
+     * Same ATC group as this package (level 3, four characters), which is his Alternative: a
+     * different molecule with the same therapeutic effect, not the same ingredient. One request to
+     * public.atc_alternatives_for. Null means the call failed, which the screen shows as
+     * unavailable rather than empty; a body with a null atc_code means the product has no
+     * classification code, which the screen explains in words.
+     */
+    suspend fun fetchAtcAlternatives(item: PackageDetail, prefixLen: Int = 4, limit: Int = 24): AtcAlternatives? =
+        withContext(Dispatchers.IO) {
+            try {
+                val json = JSONObject()
+                    .put("p_category", item.category)
+                    .put("p_row_no", item.rowNo)
+                    .put("p_prefix_len", prefixLen)
+                    .put("p_limit", limit)
+                val body = json.toString().toRequestBody("application/json".toMediaType())
+                val req = newRequestBuilder(db1, "rpc/atc_alternatives_for").post(body).build()
+                httpClient.newCall(req).execute().use { r ->
+                    if (!r.isSuccessful) return@withContext null
+                    val o = JSONObject(r.body?.string().orEmpty())
+                    val code = o.optString("atc_code").takeIf { it.isNotBlank() && it != "null" }
+                    val prefix = o.optString("prefix").takeIf { it.isNotBlank() && it != "null" }
+                    val arr = o.optJSONArray("peers") ?: JSONArray()
+                    val rows = (0 until arr.length()).mapNotNull { i ->
+                        val x = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val nameEn = x.optString("trade_name_en").takeIf { it.isNotBlank() && it != "null" }
+                        val nameAr = x.optString("trade_name_ar").takeIf { it.isNotBlank() && it != "null" }
+                        if (nameEn == null && nameAr == null) return@mapNotNull null
+                        val form = x.optString("dosage_form_short_en").takeIf { it.isNotBlank() && it != "null" }
+                        val formAr = x.optString("dosage_form_short_ar").takeIf { it.isNotBlank() && it != "null" }
+                        AltRow(x.optLong("row_no"), nameEn, nameAr, form, formAr,
+                            if (x.isNull("price_egp")) null else x.optDouble("price_egp"),
+                            null,
+                            form != null && item.dosageFormShortEn != null && form.equals(item.dosageFormShortEn, ignoreCase = true),
+                            x.optString("name_strength_en").takeIf { it.isNotBlank() && it != "null" },
+                            x.optString("name_strength_ar").takeIf { it.isNotBlank() && it != "null" })
+                    }
+                    AtcAlternatives(code, prefix, rows)
+                }
+            } catch (e: Exception) { null }
+        }
 
     /** Live/cached warehouse offers (DrugEye guest search) and Chefaa prices via our price server. Cached 24h server-side. Null on failure. */
     suspend fun fetchLivePrices(seq: Long, refresh: Boolean): LivePrices? = withContext(Dispatchers.IO) {

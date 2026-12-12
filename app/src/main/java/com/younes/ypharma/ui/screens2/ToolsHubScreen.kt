@@ -54,14 +54,18 @@ private data class ToolCard(
     /** The same accent lifted for the two dark themes, where the base tone is unreadable on the card. */
     val accentDark: Color,
     val badgeAlpha: Float = 0.12f,
-    /** The live count beside the badge, with the short unit that makes the number mean something. */
-    val count: Int = 0,
+    /**
+     * The live count beside the badge, with the short unit that makes the number mean something.
+     * Null means the store never answered: no chip, exactly as for a real zero, but a zero is a
+     * claim this card is not entitled to make when the read failed.
+     */
+    val count: Int? = null,
     val countUnitAr: String = "",
     val countUnitEn: String = "",
     val countDot: Boolean = false,
 )
 
-private fun toolCards(arabic: Boolean, dosesToday: Int, savedCount: Int, newAlerts: Int) = listOf(
+private fun toolCards(arabic: Boolean, dosesToday: Int?, savedCount: Int?, newAlerts: Int?) = listOf(
     ToolCard(
         "interactions", YpIcons.ShieldAlert,
         "التداخلات الدوائية", "Drug interactions",
@@ -119,7 +123,8 @@ fun ToolsHubScreen(
     // The counts are the app's own stores, never numbers made up here: the saved list the saved
     // screen draws, today's doses from the reminders database, and the unread count the tab badge
     // already uses. A store that answers nothing leaves its number off.
-    val savedCount = Recents.saved.size
+    // A saved list that failed to load is not "nothing saved": it is unknown, and the card draws no number.
+    val savedCount = if (Recents.savedKnown) Recents.saved.size else null
     val dosesToday = rememberDosesToday()
     ToolsHubContent(
         tokens = tokens,
@@ -137,9 +142,12 @@ fun ToolsHubScreen(
 fun ToolsHubContent(
     tokens: FourTokens,
     arabic: Boolean,
-    dosesToday: Int,
-    savedCount: Int,
-    newAlerts: Int,
+    /** Today's scheduled doses, or null when the reminders database could not be read. */
+    dosesToday: Int?,
+    /** The saved list's size, or null when the stored list could not be read. */
+    savedCount: Int?,
+    /** Unread alerts, or null when the unread read never answered. */
+    newAlerts: Int?,
     modifier: Modifier = Modifier,
     onSelectTab: (String) -> Unit = {},
     onOpen: (String) -> Unit = {},
@@ -243,7 +251,9 @@ private fun ToolTile(
         tokens,
         modifier = modifier
             .clickable(onClick = onClick)
-            .heightIn(min = if (card.key == "saved" || card.key == "notifications") 112.dp else 116.dp),
+            // One height for all six: Moa asked for equal cards on 11 Dec 10:13, after the
+            // spec gave the second grid 112dp. The later instruction wins.
+            .heightIn(min = 116.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
             // The card's own glyph, faint and tilted behind the text. The card clips, so the part
@@ -277,7 +287,8 @@ private fun ToolTile(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (card.count > 0) CountChip(card, accent, tokens, arabic)
+                    val count = card.count
+                    if (count != null && count > 0) CountChip(card, count, accent, tokens, arabic)
                 }
                 Column {
                     Text(
@@ -305,7 +316,7 @@ private fun ToolTile(
  * red dot the spec asks for.
  */
 @Composable
-private fun CountChip(card: ToolCard, accent: Color, tokens: FourTokens, arabic: Boolean) {
+private fun CountChip(card: ToolCard, count: Int, accent: Color, tokens: FourTokens, arabic: Boolean) {
     Row(
         Modifier
             .clip(CircleShape)
@@ -318,7 +329,7 @@ private fun CountChip(card: ToolCard, accent: Color, tokens: FourTokens, arabic:
             Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFE11D48)))
         }
         Text(
-            "${card.count} ${if (arabic) card.countUnitAr else card.countUnitEn}",
+            "$count ${if (arabic) card.countUnitAr else card.countUnitEn}",
             style = fourStyle(arabic, 10f, FontWeight.ExtraBold, accent, lineHeight = 13f),
             maxLines = 1,
         )
@@ -336,8 +347,10 @@ private fun FourBottomNav(
     arabic: Boolean,
     activeId: String,
     onSelect: (String) -> Unit,
-    unread: Int,
+    unread: Int?,
 ) {
+    // Null means the unread read never answered; it draws nothing, the same as a real zero.
+    val badgeCount = unread ?: 0
     val active = Color(0xFFC81E42)
     val liftedActive = if (tokens.isDark) Color(0xFFFB7185) else active
     Column(
@@ -377,7 +390,7 @@ private fun FourBottomNav(
                                 tint = if (on) liftedActive else tokens.textSecondary, size = 22.dp
                             )
                         }
-                        if (item.id == "notifications" && unread > 0) {
+                        if (item.id == "notifications" && badgeCount > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
@@ -390,7 +403,7 @@ private fun FourBottomNav(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    if (unread > 99) "99+" else unread.toString(),
+                                    if (badgeCount > 99) "99+" else badgeCount.toString(),
                                     style = fourStyle(arabic, 9f, FontWeight.Bold, Color.White, lineHeight = 11f),
                                 )
                             }
@@ -407,11 +420,11 @@ private fun FourBottomNav(
     }
 }
 
-/** Today's scheduled doses, from the same reminders database the reminders screen reads. 0 when unknown. */
+/** Today's scheduled doses from the same reminders database the reminders screen reads; null when it cannot be read. */
 @Composable
-private fun rememberDosesToday(): Int {
+private fun rememberDosesToday(): Int? {
     val context = LocalContext.current
-    val count by produceState(0) {
+    val count by produceState<Int?>(null) {
         val n = runCatching {
             val repo = com.younes.ypharma.reminders.data.RemindersRepository.getInstance(context)
             val cal = java.util.Calendar.getInstance().apply {
@@ -421,7 +434,7 @@ private fun rememberDosesToday(): Int {
             val start = cal.timeInMillis
             val end = start + 24L * 60L * 60L * 1000L
             repo.getEventsBetween(start, end).first().size
-        }.getOrDefault(0)
+        }.getOrNull()
         value = n
     }
     return count

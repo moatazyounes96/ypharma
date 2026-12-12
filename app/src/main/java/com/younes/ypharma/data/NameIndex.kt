@@ -143,6 +143,12 @@ object NameIndex {
         return bos.toByteArray()
     }
 
+    /**
+     * Test-only: load a real index file through the same parser the download uses, so a proof runs
+     * the shipped ranking over the shipped corpus instead of a hand-built list.
+     */
+    internal fun seedFromBytesForTest(gz: ByteArray) { entries = parse(gz) }
+
     private fun parse(bytes: ByteArray): List<Entry> {
         val out = ArrayList<Entry>(90000)
         GZIPInputStream(bytes.inputStream()).bufferedReader(Charsets.UTF_8).useLines { lines ->

@@ -13,6 +13,13 @@ object Recents {
         private set
     var saved by mutableStateOf<List<SearchHit>>(emptyList())
         private set
+    /**
+     * Whether the saved list actually loaded. False means the stored JSON could not be parsed, so
+     * "nothing saved" is not something this store can claim: an empty list from a failed load and an
+     * empty list from a real one look identical, and the tools hub must draw neither as a zero.
+     */
+    var savedKnown by mutableStateOf(true)
+        private set
     /** 1051: the words he typed in search (device-local, newest first, max 10). */
     var queries by mutableStateOf<List<String>>(emptyList())
         private set
@@ -22,7 +29,10 @@ object Recents {
         val d = context.getSharedPreferences("yp_recents", Context.MODE_PRIVATE)
         store = d
         recents = decode(d.getString("yp_recents", null))
-        saved = decode(d.getString("yp_saved", null))
+        val rawSaved = d.getString("yp_saved", null)
+        val loadedSaved = decodeOrNull(rawSaved)
+        savedKnown = loadedSaved != null
+        saved = loadedSaved ?: emptyList()
         queries = try { val a = JSONArray(d.getString("yp_queries", "[]")); (0 until a.length()).map { a.getString(it) } } catch (_: Throwable) { emptyList() }
     }
 
@@ -78,7 +88,10 @@ object Recents {
         return a.toString()
     }
 
-    private fun decode(json: String?): List<SearchHit> {
+    private fun decode(json: String?): List<SearchHit> = decodeOrNull(json) ?: emptyList()
+
+    /** The same parse, but null instead of an empty list when the stored JSON cannot be read at all. */
+    private fun decodeOrNull(json: String?): List<SearchHit>? {
         if (json.isNullOrEmpty()) return emptyList()
         return try {
             val a = JSONArray(json)
@@ -91,6 +104,6 @@ object Recents {
                     SearchHit(t, o.getLong("i"), o.getString("n"), if (o.isNull("s")) "" else o.optString("s"), if (o.isNull("v")) "" else o.optString("v"), na, p)
                 } catch (_: Throwable) { null }
             }
-        } catch (_: Throwable) { emptyList() }
+        } catch (_: Throwable) { null }
     }
 }

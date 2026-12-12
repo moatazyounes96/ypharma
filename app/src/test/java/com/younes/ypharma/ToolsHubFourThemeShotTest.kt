@@ -44,7 +44,14 @@ class ToolsHubFourThemeShotTest {
         AppThemeState.mode = ThemeMode.LIGHT
     }
 
-    private fun shot(name: String, theme: FourTheme, arabic: Boolean) {
+    private fun shot(
+        name: String,
+        theme: FourTheme,
+        arabic: Boolean,
+        dosesToday: Int = 2,
+        savedCount: Int = 4,
+        newAlerts: Int = 2,
+    ) {
         AppThemeState.style = if (theme == FourTheme.GLASS_DARK || theme == FourTheme.GLASS_LIGHT) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (theme == FourTheme.DARK || theme == FourTheme.GLASS_DARK) ThemeMode.DARK else ThemeMode.LIGHT
         rule.setContent {
@@ -55,9 +62,9 @@ class ToolsHubFourThemeShotTest {
                 ToolsHubContent(
                     tokens = fourThemeTokens(theme),
                     arabic = arabic,
-                    dosesToday = 2,
-                    savedCount = 4,
-                    newAlerts = 2,
+                    dosesToday = dosesToday,
+                    savedCount = savedCount,
+                    newAlerts = newAlerts,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -68,6 +75,17 @@ class ToolsHubFourThemeShotTest {
         rule.settleForShot()
         rule.onRoot().captureRoboImage("frames-tools-$name.png")
     }
+
+    /**
+     * A signed-in user with no reminder plans, nothing saved and nothing unread: all three counts are
+     * absent, so each card carries only its two-word badge. This is the state most new installs show.
+     */
+    @Test fun zeroCountsLightArabic() = shot(
+        "light-ar-zero", FourTheme.LIGHT, arabic = true, dosesToday = 0, savedCount = 0, newAlerts = 0,
+    )
+    @Test fun zeroCountsDarkEnglish() = shot(
+        "dark-en-zero", FourTheme.DARK, arabic = false, dosesToday = 0, savedCount = 0, newAlerts = 0,
+    )
 
     @Test fun lightArabic() = shot("light-ar", FourTheme.LIGHT, arabic = true)
     @Test fun darkArabic() = shot("dark-ar", FourTheme.DARK, arabic = true)

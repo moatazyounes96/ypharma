@@ -111,6 +111,15 @@ class EditAccountFourThemeShotTest {
         ),
     )
 
+    /**
+     * The Add button in its live state: the field carries text, so Add is the mockup's navy rather
+     * than the dimmed state it shows while the field is empty. Everything else is the same screen.
+     */
+    @Test fun specTypedArabic() = shot(
+        "light-ar-typed", FourTheme.LIGHT, arabic = true,
+        ui = state(true).copy(specInput = "صيدلة إكلينيكية"),
+    )
+
     @Test fun lightEnglish() = shot("light-en", FourTheme.LIGHT, arabic = false)
     @Test fun darkEnglish() = shot("dark-en", FourTheme.DARK, arabic = false)
     @Test fun glassDarkEnglish() = shot("glass-dark-en", FourTheme.GLASS_DARK, arabic = false)

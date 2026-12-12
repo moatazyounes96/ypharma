@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -199,6 +200,10 @@ fun DoseScreen(
     var selectedName by remember { mutableStateOf(productName) }
     var weightText by remember { mutableStateOf(DosePreviewOverride?.weightText ?: "") }
     var ageMonthsText by remember { mutableStateOf(DosePreviewOverride?.ageMonthsText ?: "") }
+    // The same age written in years; kept in step with the months field, never a second truth.
+    var ageYearsText by remember {
+        mutableStateOf(DosePreviewOverride?.ageMonthsText?.toDoubleOrNull()?.let { fmt(it / 12.0) } ?: "")
+    }
     var lookup by remember { mutableStateOf<DoseLookup?>(null) }
     var reviewPending by remember { mutableStateOf(true) }
     // Whether the release switch could not be read at all (no connection, server down). The gate fails
@@ -314,7 +319,7 @@ fun DoseScreen(
     val hasLiverRiskVariant = rulePool.any { it.indicationKey.endsWith("_liver_risk") }
     LaunchedEffect(showWeight, showAge) {
         if (!showWeight) { weightText = ""; weightConfirmed = false }
-        if (!showAge) ageMonthsText = ""
+        if (!showAge) { ageMonthsText = ""; ageYearsText = "" }
     }
 
     // The leaflet-directions block (Moa, 2026-12-08): it appears only under the "no reviewed rule
@@ -350,14 +355,6 @@ fun DoseScreen(
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
-    var ageMode by remember { mutableStateOf(false) }
-    val showModeSwitch = showWeight && showAge
-    val modeIndex = when {
-        !showWeight -> 1
-        !showAge -> 0
-        ageMode -> 1
-        else -> 0
-    }
 
     DdScreenFrame(
         tokens = tokens,
@@ -536,21 +533,10 @@ fun DoseScreen(
             }
 
             DdCard(tokens = tokens, radius = 24.dp) {
-                if (showModeSwitch) {
-                    DdSegmented(
-                        labels = listOf(
-                            if (arabic) "حسب الوزن (كجم)" else "By weight (kg)",
-                            if (arabic) "حسب السن" else "By age",
-                        ),
-                        selected = modeIndex,
-                        tokens = tokens,
-                        accent = brand,
-                        onPick = { val next = it == 1; if (next != ageMode) { ageMode = next; if (next) weightText = "" else ageMonthsText = "" } },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                val useWeight = showWeight && !(showAge && ageMode)
-                if (useWeight) {
+                // No either-or switch (his words, 20:18): weight in kg and age are on screen at the
+                // same time, one under the other, both editable. The switch was the bug: choosing a
+                // side wiped the other value, so a rule that needs both could never be satisfied.
+                if (showWeight) {
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -572,13 +558,18 @@ fun DoseScreen(
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
                                     color = tokens.textPrimary,
+                                    modifier = Modifier.testTag("weight-value"),
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
-                            // The mockup runs the scale 5 kg on the left to 45 kg on the right inside an
-                            // Arabic screen, so the slider and its labels are laid out left to right.
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Spacer(Modifier.height(GapLabel))
+                            // In an Arabic screen the track runs from the right, so the minimum sits
+                            // at the right end and the fill grows leftwards with the rest of the
+                            // layout. The labels follow the same direction.
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
                             androidx.compose.material3.Slider(
+                                modifier = Modifier.testTag("weight-slider"),
                                 value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
@@ -600,16 +591,26 @@ fun DoseScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(GapInGroup))
                     NumberField(
                         label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
                         value = weightText,
                         onValue = { weightText = it; weightConfirmed = false },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
+                        tag = "weight",
                     )
-
-                } else {
+                    // Two groups: the weight group ends here and the age group starts at group spacing.
+                    Spacer(Modifier.height(GapGroup))
+                }
+                // Both blocks, always: the age block used to be the else of the weight block, so it
+                // disappeared the moment the weight was shown.
+                if (showAge) {
+                    // One slider for the whole age (Moa, 2026-12-11: "شريط واحد للسنين والشهور"),
+                    // moved in months, with the value above it written as years and months the way
+                    // the weight block writes كجم above its own slider. The two typed fields stay
+                    // underneath as the optional exact entry, and every path writes both of them,
+                    // so the three controls can never disagree.
                     Box(
                         Modifier
                             .fillMaxWidth()
@@ -618,38 +619,101 @@ fun DoseScreen(
                             .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
                             .padding(12.dp),
                     ) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (arabic) "العمر" else "Age",
-                                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                            )
-                            Spacer(Modifier.weight(1f))
-                            DdLatin(
-                                ageMonths?.let { m ->
-                                    if (m >= 24) ArNum.digits(fmt(m / 12.0), arabic) + (if (arabic) " سنة" else " yr")
-                                    else ArNum.digits(fmt(m), arabic) + (if (arabic) " شهر" else " mo")
-                                } ?: "—",
-                                tokens,
-                                size = 18f,
-                                weight = FontWeight.ExtraBold,
-                                color = brand,
-                            )
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (arabic) "العمر" else "Age",
+                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                                )
+                                Spacer(Modifier.weight(1f))
+                                DdLatin(
+                                    ageHuman(ageMonths, arabic),
+                                    tokens,
+                                    size = 18f,
+                                    weight = FontWeight.ExtraBold,
+                                    color = tokens.textPrimary,
+                                    modifier = Modifier.testTag("age-value"),
+                                )
+                            }
+                            Spacer(Modifier.height(GapLabel))
+                            // An age above the slider's top cannot be dragged to, and pinning the
+                            // thumb at 18 years while the header says 20 would be the slider lying
+                            // about the value. Above 216 months the slider is not drawn at all and
+                            // the typed field is the only control, which is the honest shape.
+                            if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
+                                Text(
+                                    if (arabic) "العمر فوق ١٨ سنة، والشريط يغطي حتى ١٨ سنة: اكتبه في الحقل"
+                                    else "Above 18 years, past the end of the slider: type it in the field",
+                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                                )
+                            } else {
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
+                                androidx.compose.material3.Slider(
+                                    modifier = Modifier.testTag("age-slider"),
+                                    value = (ageMonths ?: 0.0).toFloat().coerceIn(0f, AGE_MAX_MONTHS),
+                                    onValueChange = { v ->
+                                        val m = Math.round(v).toInt()
+                                        ageMonthsText = m.toString()
+                                        ageYearsText = fmt(m / 12.0)
+                                        weightConfirmed = false
+                                    },
+                                    valueRange = 0f..AGE_MAX_MONTHS,
+                                    // No step count: 215 Material ticks drew a solid pink run along
+                                    // the wrong side of the track (frames 23:43). The value is snapped
+                                    // to a whole month in onValueChange instead, which is the same
+                                    // one-month step without the tick layer.
+                                    steps = 0,
+                                    colors = androidx.compose.material3.SliderDefaults.colors(
+                                        thumbColor = brand,
+                                        activeTrackColor = brand,
+                                        inactiveTrackColor = tokens.recessedBorder,
+                                    ),
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf("0", "108", "216").map { ageHuman(it.toDouble(), arabic) }.forEach { t ->
+                                        DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                                    }
+                                }
+                            }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(GapInGroup))
+                    NumberField(
+                        label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
+                        value = ageYearsText,
+                        onValue = { t ->
+                            ageYearsText = t
+                            ageMonthsText = t.toDoubleOrNull()?.let { fmt(it * 12.0) } ?: ""
+                            weightConfirmed = false
+                        },
+                        arabic = arabic,
+                        modifier = Modifier.fillMaxWidth(),
+                        tag = "age-years",
+                    )
+                    Spacer(Modifier.height(GapField))
                     NumberField(
                         label = if (arabic) "أو اكتب العمر بالشهور" else "Or type the age in months",
                         value = ageMonthsText,
-                        onValue = { ageMonthsText = it; weightConfirmed = false },
+                        onValue = { t ->
+                            ageMonthsText = t
+                            ageYearsText = t.toDoubleOrNull()?.let { fmt(it / 12.0) } ?: ""
+                            weightConfirmed = false
+                        },
                         arabic = arabic,
                         modifier = Modifier.fillMaxWidth(),
+                        tag = "age-months",
                     )
                     val bands = rulePool.mapNotNull { r ->
                         val lo = r.ageMinMonths ?: return@mapNotNull null
                         Triple(lo, r.ageMaxMonths, ageBandLabel(lo, r.ageMaxMonths, arabic))
                     }.distinctBy { it.first to it.second }
                     if (bands.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
+                        // The chip row belongs to the age group, so it is spaced like another field
+                        // in that group, not like a new group and not like a footer.
+                        Spacer(Modifier.height(GapField))
                         androidx.compose.foundation.layout.FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -663,7 +727,14 @@ fun DoseScreen(
                                     selected = chosen,
                                     tokens = tokens,
                                     accent = brand,
-                                    onClick = { ageMonthsText = band.first.toString(); weightConfirmed = false },
+                                    onClick = {
+                                        // The band writes months, and the years field is the same
+                                        // number in another unit: write it too, or it goes stale.
+                                        val m = band.first
+                                        ageMonthsText = m.toString()
+                                        ageYearsText = fmt(m / 12.0)
+                                        weightConfirmed = false
+                                    },
                                 )
                             }
                         }
@@ -995,6 +1066,66 @@ fun DoseScreen(
     }
 }
 
+
+/**
+ * Tablets for an administered amount: whole, half or quarter only when the division is exact at
+ * that fraction. Anything else is the nearest half with a tilde, so the card never implies a tablet
+ * splits where it does not. The exact milligrams sit beside it either way.
+ */
+private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
+    fun one(v: Double): String {
+        val whole = Math.floor(v)
+        val frac = v - whole
+        val wholeTxt = ArNum.digits(if (whole == 0.0) "" else "${whole.toInt()} ", arabic)
+        val exact = when {
+            Math.abs(frac) < 0.02 -> ArNum.digits("${whole.toInt()}", arabic) + (if (arabic) " قرص" else " tablet")
+            Math.abs(frac - 0.25) < 0.02 -> wholeTxt + (if (arabic) "وربع قرص" else "and a quarter tablets")
+            Math.abs(frac - 0.5) < 0.02 -> wholeTxt + (if (arabic) "ونصف قرص" else "and a half tablets")
+            Math.abs(frac - 0.75) < 0.02 -> wholeTxt + (if (arabic) "وثلاثة أرباع قرص" else "and three quarters of a tablet")
+            else -> {
+                val nearest = Math.round(v * 2.0) / 2.0
+                (if (arabic) "نحو " else "about ") +
+                    ArNum.digits(if (nearest == Math.floor(nearest)) "${nearest.toInt()}" else fmt(nearest), arabic) +
+                    (if (arabic) " قرص" else " tablets")
+            }
+        }
+        return exact
+    }
+    return if (Math.abs(high - low) < 0.001) one(low) else one(low) + " - " + one(high)
+}
+
+/**
+ * The top of the age slider, in months: the widest age band any approved rule states is 216 months
+ * (18 years), and 198 approved rules carry no upper band at all, so a slider that stopped at 24
+ * months would be a dead end the parent could not drag past. One month per step.
+ */
+/**
+ * One vertical rhythm for the dose card (Moa, 2026-12-11: "اظبط بس المسافات بين العناصر").
+ * A control and its own label or typed field are one group and sit tighter than two groups do:
+ * inside a group a control and its label use [GapLabel], two fields of the same group use
+ * [GapField], and two groups use [GapGroup]. Nothing in the card invents its own number.
+ */
+private val GapLabel = 4.dp
+private val GapInGroup = 6.dp
+private val GapField = 8.dp
+private val GapGroup = 16.dp
+
+private const val AGE_MAX_MONTHS = 216f
+
+/** An age in months written the way the card writes it above the slider: ٢ سنة و٤ شهور. */
+private fun ageHuman(months: Double?, arabic: Boolean): String {
+    if (months == null) return "—"
+    val total = Math.round(months).toInt()
+    val y = total / 12
+    val m = total % 12
+    return when {
+        y == 0 -> ArNum.digits(m.toString(), arabic) + (if (arabic) " شهر" else " mo")
+        m == 0 -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة" else " yr")
+        else -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة و" else " yr ") +
+            ArNum.digits(m.toString(), arabic) + (if (arabic) " شهور" else " mo")
+    }
+}
+
 private fun fmt(v: Double?): String = if (v == null) "-" else {
     val r = Math.round(v * 10.0) / 10.0
     if (r == Math.floor(r)) r.toInt().toString() else String.format(Locale.US, "%.1f", r)
@@ -1052,7 +1183,7 @@ private fun Chip(label: String, selected: Boolean, arabic: Boolean, onClick: () 
 
 /** The exact-entry field beside the slider: a weight the slider's 1kg steps cannot land on is still typeable. */
 @Composable
-private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier) {
+private fun NumberField(label: String, value: String, onValue: (String) -> Unit, arabic: Boolean, modifier: Modifier = Modifier, tag: String) {
     val tokens = ddTokens()
     Column(modifier) {
         Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
@@ -1074,7 +1205,8 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
                 textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                 cursorBrush = SolidColor(tokens.brand),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                // The tag belongs on the field itself, not its container: a test types into it.
+                modifier = Modifier.fillMaxWidth().testTag("dose-field:" + tag),
             )
         }
     }
@@ -1176,36 +1308,114 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
                 val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
+                // The administered amount, from this product's own strength: millilitres for a
+                // liquid, tablets for a solid. Nothing is assumed about the strength; when the
+                // catalogue states none, the card stays in milligrams and says why.
+                val isSolid = rule.formFilter.contains("solid", true)
+                val perTablet = rule.unitStrengthMg?.takeIf { it > 0 }
+                val tablets = if (isSolid && perTablet != null && volume == null)
+                    (perDose.first / perTablet) to (perDose.second / perTablet) else null
+                fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
+                val administered = when {
+                    volume != null -> ArNum.digits(
+                        if (Math.abs(volume.second - volume.first) < 0.05) tenth(volume.first) + " " + ArNum.unit("mL", arabic)
+                        else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
+                        arabic)
+                    tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
+                    else -> null
+                }
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
                     style = ddSt(11f, FontWeight.Bold, emerald),
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+                // Headline block first, arithmetic line on its own row beneath: side by side, the
+                // arithmetic line's no-wrap width squeezed the headline into one character per line.
+                Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         DdLtr {
                             Text(
-                                if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
+                                administered ?: mgText,
                                 style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                modifier = Modifier.testTag("dose-amount"),
                             )
                         }
-                        if (volume != null) {
-                            Spacer(Modifier.width(4.dp))
+                        if (administered != null) {
+                            Spacer(Modifier.width(6.dp))
                             DdLtr {
                                 Text(
-                                    "(" + mgText + ")",
-                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
+                                    mgText,
+                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                             }
                         }
                     }
-                    val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+                    // How often, from the rule itself. A rule that gives only a daily total says so
+                    // instead of inventing an interval.
+                    val perDay = dosesPerDay
+                    val every = when (perDay) {
+                        1 -> if (arabic) "كل ٢٤ ساعة" else "every 24 hours"
+                        2 -> if (arabic) "كل ١٢ ساعة" else "every 12 hours"
+                        3 -> if (arabic) "كل ٨ ساعات" else "every 8 hours"
+                        4 -> if (arabic) "كل ٦ ساعات" else "every 6 hours"
+                        else -> null
+                    }
+                    Text(
+                        every ?: (if (arabic) "المجموع اليومي مقسوم على " + ArNum.digits("$perDay", arabic) + " جرعات؛ التكرار غير مذكور في القاعدة"
+                                  else "the daily total divided into $perDay doses; the rule states no interval"),
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                        maxLines = 2,
+                    )
+                    // Rounding is said out loud, and a missing strength is explained rather than
+                    // turned into a made-up volume or a made-up tablet count.
+                    val strengthNote = when {
+                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب ٠٫١ مل" else "the volume is rounded to 0.1 ml"
+                        tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
+                        else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
+                    }
+                    Text(
+                        strengthNote,
+                        style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary),
+                        maxLines = 2,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    // The line a pharmacist can check: the inputs, the divisor and the result, on one
+                    // line, from this rule alone. Nothing is merged from another rule here.
+                    val kg = weightKg
+                    val low = rule.mgPerKgLow
+                    val high = rule.mgPerKgHigh
+                    if (perDose != null && kg != null && low != null) {
+                        // No mixed scripts: every number in Arabic-Indic digits and every unit in
+                        // Arabic, so there is no Latin run for the bidi algorithm to reorder.
+                        val perKg = if (high != null && Math.abs(high - low) > 0.001) {
+                            ArNum.digits(fmt(low), arabic) + "-" + ArNum.digits(fmt(high), arabic)
+                        } else ArNum.digits(fmt(low), arabic)
+                        val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
+                            ArNum.digits(fmt(perDose.first), arabic) + "-" + ArNum.digits(fmt(perDose.second), arabic)
+                        } else ArNum.digits(fmt(perDose.first), arabic)
+                        val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
+                            perKg + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
+                            ArNum.digits("$dosesPerDay", arabic) + " = " + result + " " + unit
+                        // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
+                        // so if it does not fit on one line it is not shown.
+                        var arithFits by remember(line) { mutableStateOf(true) }
+                        if (arithFits) {
+                            Text(
+                                line,
+                                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.testTag("dose-arith"),
+                                onTextLayout = { if (it.hasVisualOverflow) arithFits = false },
+                            )
+                        }
+                    }
+                    // In Arabic the pill is dropped: the card already says كل ١٢ ساعة and the clinical
+                    // rows carry no Arabic frequency text, so the pill would be an English sentence
+                    // inside an Arabic card. English keeps it.
+                    val freq = if (arabic) "" else (rule.freqEn ?: rule.freqAr ?: "")
                     if (freq.isNotBlank()) {
                         DdPill(
                             text = freq + dosesWord(dosesPerDay, arabic),
@@ -1218,20 +1428,28 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 Spacer(Modifier.height(10.dp))
                 DdDivider(tokens)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        (if (arabic) "الحد الأقصى: " else "Maximum: ") +
-                            (rule.maxSingleMg?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/جرعة" else " mg/dose") }
-                                ?: (if (arabic) "غير مذكور" else "not stated")),
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        leafletSourceLabel(rule.sourcePublisher, arabic),
-                        style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
-                    )
-                }
+                // Label above the value, full card width: side by side squeezed the Arabic label
+                // into a vertical strip at 390dp.
+                Text(
+                    if (arabic) "الحد الأقصى" else "Maximum",
+                    style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Text(
+                    rule.maxSingleMg?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/جرعة" else " mg/dose") }
+                        ?: (if (arabic) "لا يوجد حد أقصى منشور لهذه القاعدة" else "this rule states no maximum"),
+                    style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary),
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (arabic) "المصدر" else "Source",
+                    style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary),
+                )
+                Text(
+                    leafletSourceLabel(rule.sourcePublisher, arabic),
+                    style = ddSt(10.5f, FontWeight.ExtraBold, emerald),
+                    maxLines = 2,
+                )
             }
         if (rule.ageFloorAssumed) {
             Spacer(Modifier.height(4.dp))

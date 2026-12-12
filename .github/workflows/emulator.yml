@@ -222,7 +222,18 @@ jobs:
             cp /tmp/ui.xml "$OUT/ui-guest-missing.xml"
             adb logcat -d > "$OUT/logcat.txt"
             grep -q Success "$OUT/install.txt" || exit 1
-            exit 0
+            # This used to exit 0: a green tick for a tap that never happened (main, 2026-12-12,
+            # found by the same sweep that caught the frames job's "|| true"). A guest control
+            # that is not there means the guest path was not exercised, which is a failed proof,
+            # not a pass. The controls that were on screen are printed so the reason is visible.
+            echo "::error::no Guest / Offline Browse / ضيف control on the login screen, so the guest path was never exercised"
+            echo '--- controls on the screen:'
+            grep -o 'text="[^"]*"' /tmp/ui.xml 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -40 || true
+            {
+              echo "### Guest path: NOT PROVEN"
+              echo "The tap script found no guest control, so nothing was exercised. This job fails rather than reporting the tap as done."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
           sleep 12
           dump_ui
