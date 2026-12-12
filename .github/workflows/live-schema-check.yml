@@ -8,6 +8,11 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 2 * * *'
+  # GitHub only offers workflow_dispatch for workflows that exist on the default branch, so a push
+  # to this file is how it can be started from the branch that introduces it.
+  push:
+    paths:
+      - '.github/workflows/live-schema-check.yml'
 
 permissions:
   contents: read
