@@ -168,7 +168,10 @@ class SweepMatrixShotTest {
         weightFloorKg = null,
         weightFloorNote = null,
         mgPerKgLow = 25.0,
-        mgPerKgHigh = 25.0,
+        // The live rule is 25-45 mg/kg/day (api.dose_rule_public id 193), so the card draws a range.
+        // With the high end equal to the low one the frame drew a single figure and read as if the rule
+        // had one, which is how a single 2.5 was quoted for a rule that states a band.
+        mgPerKgHigh = 45.0,
         fixedMgLow = null,
         fixedMgHigh = null,
         intervalHours = 12.0,
