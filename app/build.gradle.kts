@@ -160,13 +160,6 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "768m"; maxParallelForks = 1
-        // A fresh JVM every 10 test classes. Measured, not assumed: probe run 49000670347 started 11
-        // test JVMs (Gradle Test Executor 2 through 12) for 107 classes, and in that run
-        // NotifReminderShotTest finished 15 tests in 8.1s with no failures. In the shared JVM of the
-        // default suite (build 49006279567) the same class hangs 11 of its 15 tests on
-        // AppNotIdleException at 60s each. Same code, same tree: the difference is whether it shares a
-        // JVM with the classes that ran before it. NotifMatrixShotTest hangs either way and stays
-        // quarantined below.
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
         // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
         // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
@@ -181,14 +174,15 @@ android {
         if (project.findProperty("includeLiveTests") != "true") {
             filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
         }
-        // Quarantined, not deleted. NotifMatrixShotTest is 32 tests that each sit for 60s on
-        // AppNotIdleException and take 93% of the suite's wall: 1920.8s of 2063s in the XML, run
-        // 49000670347 (probe/fork2, 843 testcases, 33 failures). A gate that hangs for half an hour on
-        // one class is not a gate. It stays runnable on its own:
-        //   ./gradlew :app:testDebugUnitTest -PincludeQuarantinedTests=true \
-        //       --tests 'com.younes.ypharma.NotifMatrixShotTest'
-        if (project.findProperty("includeQuarantinedTests") != "true") {
-            filter { excludeTestsMatching("com.younes.ypharma.NotifMatrixShotTest") }
+        // These two classes hang after other suite classes (49000670347, 49006279567)
+        // but pass in fresh workers (49008450530). Android CI requires both in a second invocation.
+        if (project.findProperty("isolatedNotificationTests") == "true") {
+            forkEvery = 1
+        } else {
+            filter {
+                excludeTestsMatching("com.younes.ypharma.NotifMatrixShotTest")
+                excludeTestsMatching("com.younes.ypharma.NotifReminderShotTest")
+            }
         }
     }
     compileOptions {

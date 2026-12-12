@@ -254,30 +254,64 @@ jobs:
           echo "::warning::Robolectric warm-up could not fetch the SDK jars after 3 attempts; the unit-test step will fetch them itself."
           tail -40 warm.log
 
-      - name: Unit tests
+      - name: Main unit suite
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
+          start=$SECONDS
+          ./gradlew testDebugUnitTest --no-build-cache --stacktrace 2>&1 | tee gradle-build.log
+          echo "Main suite wall: $((SECONDS-start))s"
 
-      # A green test step can mean the task was UP-TO-DATE or restored from the Gradle cache, in
-      # which case not one test executed and the tick proves nothing (11 Dec 2026: the record step
-      # that this file replaces had exactly that bug). Read the results the run actually produced.
-      - name: Refuse a test run that executed nothing
+      - name: Save and verify main unit results
         if: always()
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          files=(app/build/test-results/testDebugUnitTest/*.xml)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "::error::no test result XML was produced - the unit-test task did not run"
-            exit 1
-          fi
-          n=$(grep -ho '<testcase ' "${files[@]}" | wc -l)
-          echo "testcases executed: $n in ${#files[@]} classes"
-          if [ "$n" -lt 100 ]; then
-            echo "::error::only $n testcases ran - the task was probably up to date or cached, so this run proves nothing"
-            exit 1
-          fi
+          mkdir -p test-proof/main
+          cp app/build/test-results/testDebugUnitTest/TEST-*.xml test-proof/main/
+          python3 - <<'PYREPORT'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in Path('test-proof/main').glob('TEST-*.xml')]
+          n = sum(len(s.findall('testcase')) for s in suites)
+          print(f'Main suite: {n} testcases in {len(suites)} XML files')
+          assert n >= 100, 'Main test run did not produce full-size results'
+          assert not any(s.get('name', '').endswith(('NotifMatrixShotTest', 'NotifReminderShotTest')) for s in suites)
+          PYREPORT
+
+      - name: Required notifications tests in separate JVMs
+        run: |
+          set -o pipefail
+          start=$SECONDS
+          ./gradlew :app:testDebugUnitTest -PisolatedNotificationTests=true \
+            --tests 'com.younes.ypharma.NotifMatrixShotTest' \
+            --tests 'com.younes.ypharma.NotifReminderShotTest' \
+            --no-build-cache --stacktrace --info 2>&1 | tee notification-tests.log
+          echo "Notifications tests wall: $((SECONDS-start))s"
+
+      - name: Verify isolated notifications results
+        run: |
+          set -euo pipefail
+          mkdir -p test-proof/notifications
+          cp app/build/test-results/testDebugUnitTest/TEST-*.xml test-proof/notifications/
+          python3 - <<'PYREPORT'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          suites = [ET.parse(p).getroot() for p in Path('test-proof/notifications').glob('TEST-*.xml')]
+          counts = {s.get('name', '').rsplit('.', 1)[-1]: len(s.findall('testcase')) for s in suites}
+          print(f'Notifications tests: {counts}')
+          assert counts == {'NotifMatrixShotTest': 32, 'NotifReminderShotTest': 15}, counts
+          assert all(int(s.get(key, 0)) == 0 for s in suites for key in ('failures', 'errors', 'skipped'))
+          PYREPORT
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-evidence
+          path: |
+            test-proof/
+            gradle-build.log
+            notification-tests.log
+          if-no-files-found: warn
 
       # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
       # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
