@@ -129,7 +129,16 @@ class SweepMatrixShotTest {
         ingredientAr = "أموكسيسيلين + حمض الكلافولانيك",
     )
 
-    private val amoxRule = DoseRule(
+    /**
+     * The fixture below is the one that mislabelled its own basis, so the check runs here where the
+     * Robolectric context the fixture is built with is available.
+     */
+    @org.junit.Test
+    fun theFixturesAgreeWithTheirOwnCitations() {
+        DoseFixtureCheck.check(amoxRule, "SweepMatrixShotTest.amoxRule")
+    }
+
+    internal val amoxRule = DoseRule(
         id = 350L,
         ingredientKey = "amoxicillin",
         ingredientLabel = "Amoxicillin",
@@ -144,7 +153,11 @@ class SweepMatrixShotTest {
         conditionEn = "Community-acquired infection",
         conditionAr = "عدوى مكتسبة من المجتمع",
         population = "child",
-        doseBasis = "per_dose",
+        // The basis has to agree with the citation in this same object: "25 mg/kg/day in two divided
+        // doses" is a per-day rule. It read per_dose, so the frame drew the daily total as a single
+        // dose and both a reader and I took it for a doubled dose in the app. See
+        // DoseFixtureConsistencyTest, which now asserts this for every fixture.
+        doseBasis = "per_day",
         dosesPerDayMin = 2,
         dosesPerDayMax = 2,
         ageMinMonths = 3.0,

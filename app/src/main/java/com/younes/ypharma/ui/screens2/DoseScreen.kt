@@ -1395,9 +1395,14 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                         val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
                             ArNum.digits(fmt(perDose.first), arabic) + "-" + ArNum.digits(fmt(perDose.second), arabic)
                         } else ArNum.digits(fmt(perDose.first), arabic)
+                        // The line states the operation that was performed, not the one the rule's
+                        // wording suggests. A per-dose rule is never divided, so printing "÷ 2" beside
+                        // an undivided result told a reader the arithmetic did not add up - and that is
+                        // how a fixture with the wrong basis came to look like a doubled dose.
+                        val perKgUnit = if (rule.isPerDay) "mg/kg/day" else "mg/kg"
+                        val divisor = if (rule.isPerDay) " ÷ " + ArNum.digits("$dosesPerDay", arabic) else ""
                         val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
-                            perKg + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
-                            ArNum.digits("$dosesPerDay", arabic) + " = " + result + " " + unit
+                            perKg + " " + ArNum.unit(perKgUnit, arabic) + divisor + " = " + result + " " + unit
                         // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
                         // so if it does not fit on one line it is not shown.
                         var arithFits by remember(line) { mutableStateOf(true) }
