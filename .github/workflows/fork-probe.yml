@@ -1,0 +1,119 @@
+name: Fork probe
+
+# Main, 18:16: forkEvery = 10 on the release line, and the guard that matters is that a forked green
+# is only a green if the same tests ran. This run reports the JUnit testcase count next to the
+# number of @Test methods on the tree, so a run that drops classes cannot read as a pass.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/fork-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fork:
+    name: Full suite with forkEvery = 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+            -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 > warm.log 2>&1 || true
+          find "$HOME/.m2/repository/org/robolectric" -name 'android-all*.jar' | head -3 || true
+
+      - name: Full suite
+        run: |
+          set +e
+          git checkout -q --force e77bac0b
+          git log -1 --format='checked out %h %s'
+          declared=$(grep -rho '@Test' app/src/test --include=*.kt | wc -l)
+          echo "@Test methods declared on the tree: $declared"
+          rm -rf app/build/test-results/testDebugUnitTest
+          start=$(date +%s)
+          ./gradlew testDebugUnitTest --no-build-cache --stacktrace > /tmp/fork.log 2>&1
+          status=$?
+          end=$(date +%s)
+          cases=$(grep -ho '<testcase ' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+          classes=$(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+          fails=$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed 's/[^0-9]//g' | paste -sd+ | bc 2>/dev/null || echo "?")
+          errs=$(grep -ho 'errors="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed 's/[^0-9]//g' | paste -sd+ | bc 2>/dev/null || echo "?")
+          skipped=$(grep -ho 'skipped="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed 's/[^0-9]//g' | paste -sd+ | bc 2>/dev/null || echo "?")
+          idle=$(grep -c AppNotIdleException /tmp/fork.log)
+          echo "exit=$status wall=$((end-start))s cases=$cases classes=$classes failures=$fails errors=$errs skipped=$skipped appNotIdle=$idle"
+          grep -E 'tests completed|BUILD (SUCCESSFUL|FAILED)' /tmp/fork.log | tail -2
+          echo "reconcile: declared $declared vs executed $cases"
+          {
+            echo "## forkEvery = 10, full suite on e77bac0b"
+            echo "- exit: $status"
+            echo "- wall: $((end-start))s"
+            echo "- @Test declared: $declared"
+            echo "- testcases in the JUnit XML: $cases in $classes classes"
+            echo "- failures: $fails, errors: $errs, skipped: $skipped"
+            echo "- AppNotIdleException lines: $idle"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the log and the XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-probe
+          if-no-files-found: warn
+          path: |
+            /tmp/fork.log
+            app/build/test-results/testDebugUnitTest/*.xml
