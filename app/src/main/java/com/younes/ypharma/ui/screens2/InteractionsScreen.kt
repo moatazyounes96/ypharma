@@ -531,8 +531,10 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
         // names that source, so a bare "moderate" is never read as a judgement this app made.
         Spacer(Modifier.height(YpSpace.S6))
         Text(
-            if (arabic) (if (unrated) "التسجيل من " else "الشدة من ") + severitySource(p, arabic)
-            else (if (unrated) "Recorded by " else "Severity from ") + severitySource(p, arabic),
+            // An ungraded row credits the recording, not a severity it does not have, and names the source
+            // by the name a pharmacist recognises rather than by the CSV download string.
+            if (arabic) (if (unrated) "التسجيل من " + unratedSource(p) else "الشدة من " + severitySource(p, arabic))
+            else (if (unrated) "Recorded by " + unratedSource(p) else "Severity from " + severitySource(p, arabic)),
             style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
             else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary),
         )
@@ -540,8 +542,9 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             // The half that matters: no grade is not the same as a mild grade.
             Spacer(Modifier.height(YpSpace.S4))
             Text(
-                if (arabic) "المصدر سجّل هذا التداخل بدون شدة. هذا لا يعني أنه خفيف."
-                else "The source recorded this interaction without a severity. That does not mean it is mild.",
+                if (arabic) "المصدر سجّل التفاعل ولم يحدد شدته. هذا لا يعني أنه خفيف، وليس تأكيدًا للسلامة."
+                else "The source recorded this interaction and did not grade it. That does not mean it is mild, " +
+                    "and it is not a claim of safety.",
                 style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = UnratedInk)
                 else YpType.Body.copy(fontSize = 11.sp, color = UnratedInk),
             )
@@ -742,6 +745,12 @@ private fun severityColor(severity: String): Color {
         severity.lowercase() == "moderate" -> tokens.accentLookalike
         else -> tokens.textSecondary
     }
+}
+
+/** The source's own name, for the line that credits a recording instead of a severity. */
+private fun unratedSource(p: InteractionPair): String {
+    if (!p.isExternal) return "the label"
+    return p.sourceName.ifBlank { "external dataset" }
 }
 
 /** A dashed edge, so an ungraded row reads as an outline rather than as a tinted card. */
