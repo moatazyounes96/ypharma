@@ -113,7 +113,9 @@ class HomeHeaderPinShotTest {
         val rail = rule.onNodeWithTag("dept-rail").fetchSemanticsNode().boundsInRoot
         val scroll = rule.onNodeWithTag("home-scroll").fetchSemanticsNode().boundsInRoot
         assertEquals("the page's scroll container must start on the grey band's last pixel", header.bottom, scroll.top, 1f)
-        assertEquals("the chips must sit flush against the band, with no white strip", header.bottom, rail.top, 1f)
+        // The band still ends on its last pixel; the space between it and the chips belongs to the
+        // page, so it is 14dp of content padding rather than header (Moa, 12 Dec 2026).
+        assertEquals("the chips sit 14dp below the band, on the page's own padding", header.bottom + 14f, rail.top, 1f)
     }
 
     @Test fun scrolledPartwayAr() {
