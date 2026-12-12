@@ -96,13 +96,14 @@ class MedicationPdfArabicShotTest {
 
         // The rows themselves, checked before anything is drawn: a log where every row reads the
         // same is a log that proves nothing, and that is exactly what the first frames showed.
-        val lines = doses.map { MedicationReportPdfGenerator.doseLine(context, it, arabic = true) }
-        val days = lines.map { it.substringBefore(" ·") }.distinct()
-        val clocks = lines.map { it.substringAfter(" · ").substringBefore("  |") }.distinct()
+        val cells = doses.map { MedicationReportPdfGenerator.doseCells(context, it, arabic = true) }
+        val days = cells.map { it.day }.distinct()
+        val clocks = cells.map { it.time }.distinct()
+        val lines = cells.map { "${it.day} ${it.time} ${it.medicine} ${it.status}" }
         assertTrue("the fixture must span several days, not one", days.size >= 3)
         assertTrue("the fixture must span several times of day, not one", clocks.size >= 3)
         assertEquals("every row must be distinct", 45, lines.distinct().size)
-        assertTrue("every row must carry its day", lines.all { it.substringBefore(" ·").contains("/") })
+        assertTrue("every row must carry its day", cells.all { it.day.contains("/") })
 
         val pages = MedicationReportPdfGenerator.layoutPages(details, doses)
 

@@ -3,62 +3,72 @@ package com.younes.ypharma.reminders.export
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.younes.ypharma.AppLanguage
 import com.younes.ypharma.AppSettings
 import com.younes.ypharma.R
 import com.younes.ypharma.reminders.data.DoseEventWithPlan
 import com.younes.ypharma.reminders.data.MedicationPlanWithDetails
+import com.younes.ypharma.ui.screens2.StandardLight
+import com.younes.ypharma.ui.screens2.DdTokens
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * The shareable adherence report.
  *
- * Arabic is a first-class language here, not a translated header. Four things make that true, and
- * each of them is a way the report could otherwise be wrong while still containing Arabic letters:
+ * It is a document a patient hands to a doctor, so it is held to three standards at once:
  *
- * - The typeface is Cairo, the same family the screens use. Without it the canvas falls back to a
- *   Latin font and every Arabic glyph arrives as a box, which a screenshot of the strings would not
- *   reveal.
- * - Every numeral goes through [AppSettings.num] and every clock time through [AppSettings.time],
- *   so the PDF cannot disagree with the screens about a digit or a marker.
- * - Each Arabic line is drawn inside a right-to-left isolate and right-aligned. A line such as
- *   "20:00 · الجرعة" drawn plainly is reordered by the canvas, because its first strong character
- *   is a digit; the isolate is what makes the paragraph direction Arabic rather than a guess.
- * - It paginates. The report used to be one page that stopped at eight doses and said nothing, so a
- *   patient with twelve doses was handed a clinical record that was silently four doses short. The
- *   layout is now computed before anything is drawn, every row lands on a page, and every page
- *   carries its number and the total.
+ * - Arabic is first class. Cairo carries the glyphs, every numeral comes from [AppSettings.num] and
+ *   every clock time from [AppSettings.time], and each Arabic line is drawn inside a right-to-left
+ *   isolate so a line beginning with a digit is not reordered by the canvas.
+ * - Nothing is dropped. The layout is computed before a pixel is drawn, so every plan and every dose
+ *   lands on a page, continuation pages repeat both the title and the table's header row, and every
+ *   page carries its own number and the total.
+ * - It is a table, not a list of lines with separators. The dose log has four aligned columns, a
+ *   header row with weight and a rule under it, so the eye can run down a column and a doctor can
+ *   read a day's doses as a row rather than parsing a sentence.
+ *
+ * The colours come from the design tokens, and deliberately from the light set: a PDF is paper, and
+ * dark-theme tokens would print white text on a white sheet.
  */
 object MedicationReportPdfGenerator {
 
     private const val PAGE_W = 595
     private const val PAGE_H = 842
-    private const val TOP = 40f
     private const val LEFT = 40f
     private const val RIGHT = 555f
-    private const val BODY = 45f
     private const val FOOTER_Y = 815f
+    private const val BOTTOM = 780f
+
+    private const val LOGO_W = 118f
+    private const val LOGO_H = 28f
+    private const val HEADER_RULE_Y = 78f
 
     /** Where the first page's flowing content starts: below the header, disclaimer and score. */
-    private const val PAGE1_CONTENT_START = 195f
+    private const val PAGE1_CONTENT_START = 208f
     /** Where a continuation page's content starts: below its one-line header. */
-    private const val CONTENT_START = 60f
-    /** Nothing is drawn below this; the footer sits under it. */
-    private const val BOTTOM = 780f
+    private const val CONTENT_START = 62f
 
     private const val PLAN_H = 30f
     private const val DOSE_H = 16f
     private const val HEADING_H = 30f
     private const val RULE_H = 15f
+    private const val TABLE_HEAD_H = 16f
 
-    /** One page's worth of rows, decided before a single pixel is drawn. */
+    // Table columns, measured from the page margins. In Arabic the rightmost column is the day and
+    // the leftmost is the status; in English the same order reads left to right.
+    private const val COL_STATUS_W = 118f
+    private const val COL_DAY_W = 62f
+    private const val COL_TIME_W = 70f
+
     internal data class ReportPage(
         val number: Int,
         val first: Boolean,
@@ -69,9 +79,8 @@ object MedicationReportPdfGenerator {
     /**
      * Splits the report into pages.
      *
-     * Pure arithmetic on fixed row heights, so the same input always produces the same pages and a
+     * Pure arithmetic on fixed row heights, so the same input always produces the same pages and any
      * page can be drawn on its own - which is what lets a test render page two without a device.
-     * Every plan and every dose is placed exactly once; nothing is dropped.
      */
     internal fun layoutPages(
         activePlans: List<MedicationPlanWithDetails>,
@@ -81,7 +90,6 @@ object MedicationReportPdfGenerator {
         var planIdx = 0
         var doseIdx = 0
 
-        // Page 1: the header block is fixed, then plans, then as many doses as fit.
         run {
             var y = PAGE1_CONTENT_START
             val plans = mutableListOf<MedicationPlanWithDetails>()
@@ -90,8 +98,8 @@ object MedicationReportPdfGenerator {
                 y += PLAN_H
             }
             val doses = mutableListOf<DoseEventWithPlan>()
-            if (doseIdx < recentDoses.size) {
-                if (y + HEADING_H + RULE_H + DOSE_H <= BOTTOM) y += HEADING_H + RULE_H
+            if (doseIdx < recentDoses.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
+                y += HEADING_H + RULE_H + TABLE_HEAD_H
                 while (doseIdx < recentDoses.size && y + DOSE_H <= BOTTOM) {
                     doses += recentDoses[doseIdx++]
                     y += DOSE_H
@@ -100,7 +108,6 @@ object MedicationReportPdfGenerator {
             pages += ReportPage(number = 1, first = true, plans = plans, doses = doses)
         }
 
-        // Continuation pages: a one-line header, then whatever still needs a place.
         while (planIdx < activePlans.size || doseIdx < recentDoses.size) {
             var y = CONTENT_START
             val plans = mutableListOf<MedicationPlanWithDetails>()
@@ -109,17 +116,14 @@ object MedicationReportPdfGenerator {
                 y += PLAN_H
             }
             val doses = mutableListOf<DoseEventWithPlan>()
-            if (doseIdx < recentDoses.size) {
-                if (plans.isNotEmpty() || pages.size == 1) {
-                    if (y + HEADING_H + RULE_H + DOSE_H <= BOTTOM) y += HEADING_H + RULE_H
-                }
+            if (doseIdx < recentDoses.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
+                y += HEADING_H + RULE_H + TABLE_HEAD_H
                 while (doseIdx < recentDoses.size && y + DOSE_H <= BOTTOM) {
                     doses += recentDoses[doseIdx++]
                     y += DOSE_H
                 }
             }
             pages += ReportPage(number = pages.size + 1, first = false, plans = plans, doses = doses)
-            // A guard against a page that can hold nothing: without it this loop would spin.
             if (plans.isEmpty() && doses.isEmpty()) break
         }
         return pages
@@ -179,14 +183,12 @@ object MedicationReportPdfGenerator {
         pageCount: Int,
         arabic: Boolean = AppSettings.language == AppLanguage.ARABIC,
     ) {
+        val tokens: DdTokens = StandardLight
         val regular = ResourcesCompat.getFont(context, R.font.cairo_medium)
         val bold = ResourcesCompat.getFont(context, R.font.cairo_bold)
-        // The light token set, not the current theme's: a PDF is paper, and dark-theme tokens would
-        // print white text on a white sheet. Same colours the screens use, on the surface they end up on.
-        val tokens = com.younes.ypharma.ui.screens2.StandardLight
 
         val paint = Paint().apply { isAntiAlias = true }
-        var yPos = if (page.first) TOP else CONTENT_START
+        var yPos = if (page.first) LEFT else CONTENT_START
 
         fun style(size: Float, color: Int, isBold: Boolean = false) {
             paint.textSize = size
@@ -195,6 +197,9 @@ object MedicationReportPdfGenerator {
             paint.isFakeBoldText = isBold && !arabic
         }
 
+        fun t(english: String, arabicText: String) = if (arabic) arabicText else english
+
+        /** One line of text at the page's leading edge, isolated when the page is Arabic. */
         fun draw(text: String, x: Float = LEFT, y: Float = yPos) {
             if (arabic) {
                 paint.textAlign = Paint.Align.RIGHT
@@ -205,71 +210,113 @@ object MedicationReportPdfGenerator {
             }
         }
 
-        fun t(english: String, arabicText: String) = if (arabic) arabicText else english
+        /** One table cell, aligned inside its own column. */
+        fun cell(text: String, colLeft: Float, colRight: Float, y: Float) {
+            if (arabic) {
+                paint.textAlign = Paint.Align.RIGHT
+                canvas.drawText(text, colRight, y, paint)
+                paint.textAlign = Paint.Align.LEFT
+            } else {
+                canvas.drawText(text, colLeft, y, paint)
+            }
+        }
 
-        fun rule() {
-            style(1f, tokens.divider)
-            canvas.drawLine(LEFT, yPos, RIGHT, yPos, paint)
+        fun rule(y: Float) {
+            style(1f, tokens.divider.toArgb())
+            canvas.drawLine(LEFT, y, RIGHT, y, paint)
+        }
+
+        fun ellipsize(text: String, maxWidth: Float): String {
+            if (paint.measureText(text) <= maxWidth) return text
+            var cut = text
+            while (cut.isNotEmpty() && paint.measureText("$cut…") > maxWidth) cut = cut.dropLast(1)
+            return "$cut…"
+        }
+
+        // Column edges, laid out from the trailing edge in Arabic and the leading edge in English.
+        val dayLeft = if (arabic) RIGHT - COL_DAY_W else LEFT
+        val dayRight = if (arabic) RIGHT else LEFT + COL_DAY_W
+        val timeLeft = if (arabic) dayLeft - COL_TIME_W else dayRight
+        val timeRight = timeLeft + COL_TIME_W
+        val statusLeft = if (arabic) LEFT else RIGHT - COL_STATUS_W
+        val statusRight = statusLeft + COL_STATUS_W
+        val medLeft = if (arabic) statusRight else timeRight
+        val medRight = if (arabic) timeLeft else statusLeft
+
+        // ---- Header, on every page ------------------------------------------------------------
+        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo_brand)
+        if (logo != null) {
+            // The app's own mark, drawn as the vector it is rather than flattened to one resolution.
+            val logoLeft = if (arabic) LEFT else RIGHT - LOGO_W
+            logo.setBounds(
+                logoLeft.toInt(), TOP_BOUNDS.toInt(),
+                (logoLeft + LOGO_W).toInt(), (TOP_BOUNDS + LOGO_H).toInt(),
+            )
+            logo.draw(canvas)
+        }
+        style(13f, tokens.emerald.toArgb(), isBold = true)
+        draw(
+            if (page.first) t("Medication & Adherence Report", "تقرير الأدوية والالتزام")
+            else t("Medication & Adherence Report (continued)", "تقرير الأدوية والالتزام (تابع)"),
+            y = TOP_BOUNDS + 18f,
+        )
+        if (page.first) {
+            style(10f, tokens.textSecondary.toArgb())
+            val dateStr = AppSettings.time(System.currentTimeMillis(), arabic, "yyyy-MM-dd HH:mm")
+            draw(
+                t("Patient: $profileName  ·  Export Date: $dateStr", "المريض: $profileName  ·  تاريخ التصدير: $dateStr"),
+                y = TOP_BOUNDS + 40f,
+            )
+            rule(HEADER_RULE_Y)
+            yPos = PAGE1_CONTENT_START
+        } else {
+            rule(HEADER_RULE_Y - 2f)
+            yPos = CONTENT_START
         }
 
         if (page.first) {
-            // 1. Header
-            style(20f, tokens.emerald, isBold = true)
-            draw(t("ypharma - Medication & Adherence Report", "ypharma - تقرير الأدوية والالتزام"))
-
-            yPos += 20f
-            style(10f, tokens.textSecondary)
-            val dateStr = AppSettings.time(System.currentTimeMillis(), arabic, "yyyy-MM-dd HH:mm")
-            draw(t("Patient: $profileName  ·  Export Date: $dateStr", "المريض: $profileName  ·  تاريخ التصدير: $dateStr"))
-
-            // 2. Medical Disclaimer Box
-            yPos += 25f
-            style(9f, tokens.accentRemind.copy(alpha = 0.12f))
-            canvas.drawRect(LEFT, yPos, RIGHT, yPos + 35f, paint)
-            style(9f, tokens.accentRemind, isBold = true)
-            draw(t("Medical Disclaimer:", "إخلاء مسؤولية طبي:"), x = BODY, y = yPos + 14f)
-            style(9f, tokens.accentRemind)
+            // ---- Disclaimer band ---------------------------------------------------------------
+            yPos = 96f
+            style(9f, tokens.accentRemind.copy(alpha = 0.12f).toArgb())
+            canvas.drawRect(LEFT, yPos, RIGHT, yPos + 34f, paint)
+            style(9f, tokens.accentRemind.toArgb(), isBold = true)
+            draw(t("Medical Disclaimer:", "إخلاء مسؤولية طبي:"), x = LEFT + 10f, y = yPos + 14f)
+            style(9f, tokens.accentRemind.toArgb())
             draw(
                 t(
                     "This report is for informational reminder records only and is not a substitute for clinical advice.",
                     "هذا التقرير سجل تذكير للعلم فقط، وليس بديلاً عن الاستشارة الطبية.",
                 ),
-                x = BODY,
+                x = LEFT + 10f,
                 y = yPos + 26f,
             )
 
-            // 3. Overall Adherence Score
-            yPos += 55f
-            style(14f, tokens.textPrimary, isBold = true)
+            // ---- Adherence score ---------------------------------------------------------------
+            yPos = 156f
+            style(14f, tokens.textPrimary.toArgb(), isBold = true)
             draw(
                 t(
                     "Overall Adherence Rate: ${AppSettings.num(adherenceRate)}%",
-                    // The number and its sign are one left-to-right run inside an isolate. Without
-                    // it the Arabic percent sign attaches to the left of the digits and the line
-                    // reads "%82.5", which is a rate nobody can quote back.
                     "نسبة الالتزام: \u2066${AppSettings.num(adherenceRate)}%\u2069",
                 ),
+                y = yPos,
             )
-        } else {
-            // A continuation page repeats the title so a loose sheet is still identifiable.
-            style(12f, tokens.emerald, isBold = true)
-            draw(t("ypharma - Medication & Adherence Report (continued)", "ypharma - تقرير الأدوية والالتزام (تابع)"))
+            yPos = PAGE1_CONTENT_START
         }
 
-        // 4. Active Medication Plans Section
+        // ---- Plans ---------------------------------------------------------------------------
         if (page.plans.isNotEmpty()) {
-            yPos += HEADING_H
-            style(12f, tokens.emerald, isBold = true)
+            style(12f, tokens.emerald.toArgb(), isBold = true)
             draw(
                 t(
                     "Active Medication Plans (${page.plans.size})",
                     "الخطط الدوائية النشطة (${AppSettings.num(page.plans.size)})",
                 ),
+                y = yPos,
             )
             yPos += RULE_H
-            rule()
-
-            style(10f, tokens.textPrimary)
+            rule(yPos)
+            style(10f, tokens.textPrimary.toArgb())
             for (item in page.plans) {
                 yPos += 18f
                 val plan = item.plan
@@ -280,68 +327,86 @@ object MedicationReportPdfGenerator {
                         "• ${plan.customName} $strength (${plan.doseAmount} ${plan.doseUnit})",
                         "• ${plan.customName} $strength (${AppSettings.num(plan.doseAmount)} ${plan.doseUnit})",
                     ),
-                    x = BODY,
+                    x = LEFT + 5f,
+                    y = yPos,
                 )
                 yPos += 12f
-                style(10f, tokens.textSecondary)
+                style(10f, tokens.textSecondary.toArgb())
                 draw(
                     t(
-                        "   Schedule: $times  ·  Instructions: ${plan.instructions.label(context)}",
-                        "   المواعيد: $times  ·  التعليمات: ${plan.instructions.label(context)}",
+                        "Schedule: $times  ·  Instructions: ${plan.instructions.label(context)}",
+                        "المواعيد: $times  ·  التعليمات: ${plan.instructions.label(context)}",
                     ),
-                    x = BODY,
+                    x = LEFT + 5f,
+                    y = yPos,
                 )
-                style(10f, tokens.textPrimary)
+                style(10f, tokens.textPrimary.toArgb())
             }
+            yPos += 6f
         }
 
-        // 5. Recent Dose Log
+        // ---- Dose table ----------------------------------------------------------------------
         if (page.doses.isNotEmpty()) {
             yPos += HEADING_H
-            style(12f, tokens.emerald, isBold = true)
-            draw(t("Recent Doses Log", "سجل الجرعات الأخيرة"))
+            style(12f, tokens.emerald.toArgb(), isBold = true)
+            draw(t("Dose Log", "سجل الجرعات"), y = yPos)
             yPos += RULE_H
-            rule()
+            rule(yPos)
 
-            style(9f, tokens.textSecondary)
+            // The header row repeats on every page: a table whose second page has no header is a
+            // list again.
+            yPos += TABLE_HEAD_H - 3f
+            style(9f, tokens.textPrimary.toArgb(), isBold = true)
+            cell(t("Day", "اليوم"), dayLeft, dayRight, yPos)
+            cell(t("Time", "الوقت"), timeLeft, timeRight, yPos)
+            cell(t("Medicine", "الدواء"), medLeft, medRight, yPos)
+            cell(t("Status", "الحالة"), statusLeft, statusRight, yPos)
+            yPos += 3f
+            rule(yPos)
+
+            style(9f, tokens.textSecondary.toArgb())
             for (dose in page.doses) {
-                yPos += 16f
-                draw(doseLine(context, dose, arabic), x = BODY)
+                yPos += DOSE_H
+                val cells = doseCells(context, dose, arabic)
+                cell(cells.day, dayLeft, dayRight, yPos)
+                cell(cells.time, timeLeft, timeRight, yPos)
+                cell(ellipsize(cells.medicine, medRight - medLeft), medLeft, medRight, yPos)
+                cell(cells.status, statusLeft, statusRight, yPos)
             }
         }
 
-        // Footer, on every page, with the page's own number and the total.
-        style(8f, tokens.textSecondary)
-        val footer = t(
-            "Generated locally by ypharma 2026  ·  100% Offline & Private  ·  Page ${page.number} of $pageCount",
-            "أُنشئ محلياً بواسطة ypharma 2026  ·  يعمل دون إنترنت  ·  صفحة ${AppSettings.num(page.number)} من ${AppSettings.num(pageCount)}",
+        // ---- Footer, at the foot of every page -----------------------------------------------
+        rule(FOOTER_Y - 12f)
+        style(8f, tokens.textSecondary.toArgb())
+        draw(
+            t(
+                "Generated locally by ypharma  ·  100% Offline & Private  ·  Page ${page.number} of $pageCount",
+                "أُنشئ محلياً بواسطة ypharma  ·  يعمل دون إنترنت  ·  صفحة ${AppSettings.num(page.number)} من ${AppSettings.num(pageCount)}",
+            ),
+            y = FOOTER_Y,
         )
-        draw(footer, y = FOOTER_Y)
     }
 
+    private const val TOP_BOUNDS = 34f
+
+    internal data class DoseCells(val day: String, val time: String, val medicine: String, val status: String)
 
     /**
-     * One dose log row: the day, then the time, then what was taken and what happened.
+     * The four cells of one dose row.
      *
-     * The day is not optional. A log that carries only a clock time reads "08:00" on every row of a
+     * The day is not optional. A log carrying only a clock time reads "08:00" on every row of a
      * three-day report, and a doctor cannot tell one day from another. The date uses the same
      * Locale.US digit policy [AppSettings.time] uses, because the app has exactly one decision about
      * numerals and this file must not invent a second one.
      */
-    internal fun doseLine(
-        context: Context,
-        dose: DoseEventWithPlan,
-        arabic: Boolean,
-    ): String {
+    internal fun doseCells(context: Context, dose: DoseEventWithPlan, arabic: Boolean): DoseCells {
         val at = dose.event.effectiveAt()
-        val day = java.text.SimpleDateFormat("dd/MM", java.util.Locale.US).format(Date(at))
-        val time = AppSettings.time(at, arabic)
-        val status = dose.event.status.label(context)
-        return if (arabic) {
-            "$day · $time  |  ${dose.plan.customName}  |  الحالة: $status"
-        } else {
-            "$day · $time  |  ${dose.plan.customName}  |  Status: $status"
-        }
+        return DoseCells(
+            day = SimpleDateFormat("dd/MM", Locale.US).format(Date(at)),
+            time = AppSettings.time(at, arabic),
+            medicine = dose.plan.customName,
+            status = dose.event.status.label(context),
+        )
     }
 
     fun sharePdf(context: Context, file: File) {
@@ -363,7 +428,7 @@ object MedicationReportPdfGenerator {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
         } catch (e: Throwable) {
-            android.widget.Toast.makeText(context, "تعذر تصدير التقرير", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, "تعذّر تصدير التقرير", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 }
