@@ -72,12 +72,18 @@ class RemindersWarningCardsShotTest {
                 }
             }
         }
+        // The check runs in a LaunchedEffect against a repository that throws by design, so the
+        // card appears a frame or two after composition: wait for it explicitly rather than
+        // assuming an idle moment already contains it.
+        rule.waitUntil(timeoutMillis = 10_000) {
+            rule.onAllNodesWithText(cardTitle, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.settleForShot()
         // The card is below the fold: scroll to it, then prove it is there before capturing, so a
         // frame can never be green because the card quietly failed to render.
-        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(cardTitle))
+        rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(cardTitle, substring = true))
         rule.settleForShot()
-        rule.onNodeWithText(cardTitle).assertExists()
+        rule.onNodeWithText(cardTitle, substring = true).assertExists()
         rule.onRoot().captureRoboImage("rem-warn-unavailable-ar-${if (dark) "dark" else "light"}.png")
     }
 
