@@ -126,9 +126,10 @@ jobs:
             echo "|---|---|---|---|---|---|---|"
           } > /tmp/probe-table.md
 
-          run_one class-merged fb57a1e4 --tests 'com.younes.ypharma.NotifMatrixShotTest'
-          run_one class-premarge 43b19223 --tests 'com.younes.ypharma.NotifMatrixShotTest'
-          run_one full-premarge 43b19223
+          # Round two, after the first three: the class passes alone on both heads and the pre-merge
+          # full suite is green, so the suspect is the merge. Its first parent is the release side and
+          # its second is this branch, so the branch alone is the next thing to run.
+          run_one full-branch 5316e9ea976171a574692c2ad2e0de22967ea1a8
 
           cat "$SUMMARY" >> /tmp/probe-table.md
           echo
@@ -139,7 +140,7 @@ jobs:
             cat /tmp/probe-table.md
             echo
             echo "### AppNotIdle counts"
-            for f in class-merged class-premarge full-premarge; do
+            for f in full-branch; do
               n=$(grep -c 'AppNotIdleException' "/tmp/$f.log" 2>/dev/null || echo 0)
               echo "- $f: $n AppNotIdleException lines"
             done
