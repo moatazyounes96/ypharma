@@ -102,6 +102,9 @@ internal data class InboxItem(
 /** Test-only: the frames render a filled inbox without the network. Null in the app. */
 internal var NotificationsFrameOverride: List<InboxItem>? = null
 
+/** Test-only: the frames render the error state without the network. Null in the app. */
+internal var NotificationsErrorOverride: String? = null
+
 @Composable
 fun NotificationsScreen(
     arabic: Boolean = false,
@@ -123,6 +126,14 @@ fun NotificationsScreen(
         if (ov != null) {
             items = ov
             error = null
+            loading = false
+            refreshing = false
+            return@LaunchedEffect
+        }
+        val forcedError = NotificationsErrorOverride
+        if (forcedError != null) {
+            items = emptyList()
+            error = forcedError
             loading = false
             refreshing = false
             return@LaunchedEffect
