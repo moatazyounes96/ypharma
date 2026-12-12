@@ -282,6 +282,13 @@ data class InteractionIngredient(
 data class InteractionPair(
     val a: String,
     val b: String,
+    /**
+     * "cross_product" when the two sides come from two different selected products,
+     * "within_product" when both are ingredients of one combination product, "both" when the same
+     * pair is reached both ways. The row prints it, because "do not take this with something else"
+     * and "these two ingredients inside this tablet interact" are not the same warning.
+     */
+    val scope: String = "cross_product",
     val severity: String,
     val mechanism: String?,
     val management: String?,
@@ -303,21 +310,18 @@ data class InteractionPair(
     /** True when the label is not the source of this pair. */
     val isExternal: Boolean get() = sourceKind == "external_dataset"
 
-    /** The dataset that supplied an external pair, with its licence, in one line. */
-    fun externalSourceLine(): String {
-        val name = sourceName.trim()
-        val version = sourceVersion.trim()
-        // A version that already names the dataset ("DDInter 2.0 CSV download 2026-12-07") says it
-        // once, so the line does not print the same name at both ends.
-        val head = when {
-            version.isBlank() -> name
-            name.isBlank() -> version
-            version.startsWith(name) -> version
-            else -> "$name $version"
-        }
-        return listOfNotNull(head.ifBlank { null }, sourceLicence?.ifBlank { null })
+    /**
+     * The dataset that supplied an external pair, with its licence, in one line.
+     *
+     * The name and the licence, and not the version: the version reads "DDInter 2.0 CSV download
+     * 2026-12-07", which is our provenance rather than the pharmacist's business, and a clinical
+     * screen should not show a file name. The licence requires attribution, and the attribution is
+     * the dataset's name, so dropping the download label keeps the obligation met. The version stays
+     * in the payload and in the docs.
+     */
+    fun externalSourceLine(): String =
+        listOfNotNull(sourceName.trim().ifBlank { null }, sourceLicence?.ifBlank { null })
             .joinToString(" · ")
-    }
 }
 
 /**
@@ -350,7 +354,7 @@ data class SelectionPair(
 ) {
     /** The same row in the shape the pair block already renders. */
     fun asPair(): InteractionPair = InteractionPair(
-        a = a, b = b, severity = severity, mechanism = mechanism, management = management,
+        a = a, b = b, scope = scope, severity = severity, mechanism = mechanism, management = management,
         citation = citation, sourceName = sourceName, sourceVersion = sourceVersion.orEmpty(),
         sourceSetId = sourceSetId, evidenceLevel = evidenceLevel,
         sourceKind = sourceKind, sourceLicence = sourceLicence, sourceAttribution = sourceAttribution

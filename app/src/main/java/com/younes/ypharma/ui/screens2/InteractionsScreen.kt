@@ -549,6 +549,17 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 else YpType.Body.copy(fontSize = 11.sp, color = UnratedInk),
             )
         }
+        // A pair between two ingredients of one product is not the same warning as a pair between two
+        // medicines the user chose to combine, and the payload already says which one this is.
+        if (unrated && p.scope == "within_product") {
+            Spacer(Modifier.height(YpSpace.S4))
+            Text(
+                if (arabic) "بين مكوّنين في نفس المستحضر" else "Between two ingredients of the same product",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = UnratedInk)
+                else YpType.Body.copy(fontSize = 10.sp, color = UnratedInk),
+            )
+        }
+        val compactRow = unrated && PairBlockCompact
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
             Text(
@@ -561,6 +572,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary))
             Text(m, style = YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textPrimary))
         }
+        if (!compactRow) {
         Spacer(Modifier.height(YpSpace.S8))
         val management = p.management?.takeIf { it.isNotBlank() }
         Text(
@@ -578,7 +590,8 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             else YpType.Body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 color = if (management == null) ddTokens().textSecondary else ddTokens().textPrimary)
         )
-        p.citation?.let { c ->
+        }
+        if (!compactRow) p.citation?.let { c ->
             // Moa, 09:01:50: drop the repeated excerpt ("شيل المكرر"), but only when the excerpt says
             // nothing the quoted sentence does not already say. Compared after trimming and collapsing
             // whitespace, with the [Section: ...] marker set aside, because the marker stays either way.
@@ -593,7 +606,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             }
         }
         // Provenance line: an external pair says so here, in its own words, never as label text.
-        if (p.isExternal) {
+        if (p.isExternal && !compactRow) {
             Spacer(Modifier.height(YpSpace.S8))
             Text(
                 if (arabic) "المصدر ليس النشرة: " + p.externalSourceLine()
@@ -602,7 +615,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().accentLookalike)
             )
         }
-        if (!p.isExternal) {
+        if (!p.isExternal && !compactRow) {
             Spacer(Modifier.height(YpSpace.S8))
             val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
                 java.net.URLEncoder.encode(p.a, "UTF-8")
@@ -692,16 +705,10 @@ private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
 private fun severitySource(p: InteractionPair, arabic: Boolean): String {
     if (!p.isExternal) return if (arabic) "نص النشرة" else "the label"
     val name = p.sourceName.ifBlank { "external dataset" }
-    val version = p.sourceVersion.trim().takeIf { it.isNotBlank() }
-    // The live rows carry source_version = "DDInter 2.0 CSV download 2026-12-07", which already
-    // starts with the name; printing both would say DDInter 2.0 twice on one line.
-    val base = when {
-        version == null -> name
-        version.startsWith(name) -> version
-        name.contains(version) -> name
-        else -> "$name $version"
-    }
-    return if (arabic) "$base (قاعدة بيانات خارجية)" else "$base (external dataset)"
+    // The version string reads "DDInter 2.0 CSV download 2026-12-07": a file name, not a pharmacist's
+    // business, so the screen prints the dataset's name and the licence obligation is met by that
+    // attribution. The version stays in the payload and in the docs.
+    return if (arabic) "$name (قاعدة بيانات خارجية)" else "$name (external dataset)"
 }
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
@@ -748,10 +755,15 @@ private fun severityColor(severity: String): Color {
 }
 
 /** The source's own name, for the line that credits a recording instead of a severity. */
-private fun unratedSource(p: InteractionPair): String {
-    if (!p.isExternal) return "the label"
-    return p.sourceName.ifBlank { "external dataset" }
-}
+private fun unratedSource(p: InteractionPair): String = p.externalSourceLine()
+
+/**
+ * Frame-only switch: the compact ungraded row keeps the names, the pill, the ungraded line, the scope
+ * label and one provenance line, and drops the fallback advice sentence and the citation stack.
+ *
+ * Set by the screenshot test so one run renders both layouts of the same data. Always false in the app.
+ */
+internal var PairBlockCompact = false
 
 /** A dashed edge, so an ungraded row reads as an outline rather than as a tinted card. */
 private fun Modifier.dashedEdge(width: Dp, color: Color, shape: Shape): Modifier = this.drawBehind {

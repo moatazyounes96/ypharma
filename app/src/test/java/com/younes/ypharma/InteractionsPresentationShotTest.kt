@@ -16,6 +16,7 @@ import com.younes.ypharma.data.SelectionLookup
 import com.younes.ypharma.data.SelectionPair
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.InteractionsFrameOverride
+import com.younes.ypharma.ui.screens2.PairBlockCompact
 import com.younes.ypharma.ui.screens2.InteractionsFrameSelected
 import com.younes.ypharma.ui.screens2.InteractionsScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -92,20 +93,29 @@ class InteractionsPresentationShotTest {
     )
 
     /** A pair exactly as DDInter 2.0 answers it: a level, no mechanism, no advice text. */
-    private fun ddinterPair(a: String, b: String, severity: String, aProduct: String, bProduct: String) =
+    private fun ddinterPair(
+        a: String,
+        b: String,
+        severity: String,
+        aProduct: String,
+        bProduct: String,
+        scope: String = "cross_product",
+        withinProducts: List<String> = emptyList(),
+        sourceVersion: String = "DDInter 2.0 CSV download 2026-12-07",
+    ) =
         SelectionPair(
             a = a,
             b = b,
             aProducts = listOf(aProduct),
             bProducts = listOf(bProduct),
-            withinProducts = emptyList(),
-            scope = "cross_product",
+            withinProducts = withinProducts,
+            scope = scope,
             severity = severity,
             mechanism = null,
             management = null,
             citation = "DDInter 2.0 (Tian et al., Nucleic Acids Res 2025;53:D1356-D1362)",
             sourceName = "DDInter 2.0",
-            sourceVersion = "DDInter 2.0 CSV download 2026-12-07",
+            sourceVersion = sourceVersion,
             sourceSetId = null,
             evidenceLevel = "external-dataset",
             sourceKind = "external_dataset",
@@ -129,6 +139,7 @@ class InteractionsPresentationShotTest {
     @After
     fun clearFixtures() {
         InteractionsFrameOverride = null
+        PairBlockCompact = false
         InteractionsFrameSelected = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
@@ -186,5 +197,103 @@ class InteractionsPresentationShotTest {
             listOf(ddinterPair("Metronidazole", "Mebendazole", "moderate", "Metronidazol", "Mebendazol")),
         )
         shot("pair-moderate-light", false, false) { InteractionsScreen() }
+    }
+
+    /**
+     * The comparison frame: one card holding a contraindicated row, the ungraded row and a minor row,
+     * so the ungraded row is judged against both ends of the graded scale at once.
+     *
+     * The ungraded row is CoAprovel's real one, Hydrochlorothiazide + Irbesartan, quoted from the
+     * fixture the data agent supplied on 2026-12-12 (DDInter code_C/code_G rows, level Unknown,
+     * pair_scope within_product). The two graded levels are fixture values on real ingredient names:
+     * the data agent supplied ungraded rows only, so the graded ends of this frame are not live rows.
+     */
+    private fun comparisonFrame() = selection(
+        listOf(ketorolac(), warfarin(), metronidazole()),
+        listOf(
+            ddinterPair("Ketorolac Tromethamine", "Warfarin", "contraindicated", "Ketolac", "Coumadin"),
+            ddinterPair(
+                a = "Hydrochlorothiazide",
+                b = "Irbesartan",
+                severity = "unknown",
+                aProduct = "CoAprovel",
+                bProduct = "CoAprovel",
+                scope = "within_product",
+                withinProducts = listOf("CoAprovel 300 mg + 12.5 mg"),
+                sourceVersion = "DDInter 2.0 CSV download 2026-12-12",
+            ),
+            ddinterPair("Metronidazole", "Mebendazole", "minor", "Metronidazol", "Mebendazol"),
+        )
+    )
+
+    private fun comparisonSelection() {
+        InteractionsFrameSelected = listOf(
+            157L to "Ketolac 30 mg Tablets",
+            74559L to "Coumadin 5 mg Tablets",
+            762L to "Metronidazol 500 mg Tablets",
+        )
+    }
+
+    /** CoAprovel alone: one ungraded row and nothing else, the case the load will make common. */
+    private fun coAprovelOnly() {
+        InteractionsFrameSelected = listOf(90001L to "CoAprovel 300 mg + 12.5 mg Tablets")
+        InteractionsFrameOverride = selection(
+            listOf(metronidazole()),
+            listOf(
+                ddinterPair(
+                    a = "Hydrochlorothiazide",
+                    b = "Irbesartan",
+                    severity = "unknown",
+                    aProduct = "CoAprovel",
+                    bProduct = "CoAprovel",
+                    scope = "within_product",
+                    withinProducts = listOf("CoAprovel 300 mg + 12.5 mg"),
+                    sourceVersion = "DDInter 2.0 CSV download 2026-12-12",
+                )
+            )
+        )
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicLight() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        shot("unknown-between-graded-ar-light", false, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicLightCompact() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        PairBlockCompact = true
+        shot("unknown-between-graded-ar-light-compact", false, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicDark() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        shot("unknown-between-graded-ar-dark", true, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicDarkCompact() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        PairBlockCompact = true
+        shot("unknown-between-graded-ar-dark-compact", true, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun coAprovelOnlyArabicLight() {
+        coAprovelOnly()
+        shot("coaprovle-only-ar-light", false, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun coAprovelOnlyArabicLightCompact() {
+        coAprovelOnly()
+        PairBlockCompact = true
+        shot("coaprovle-only-ar-light-compact", false, true) { InteractionsScreen(arabic = true) }
     }
 }
