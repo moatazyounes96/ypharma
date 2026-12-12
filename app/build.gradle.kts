@@ -239,6 +239,9 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // The BOM is applied per configuration: without it here the androidTest variant resolves
+    // ui-test-junit4 with no version and the build fails at the manifest step (12 Dec 2026).
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.03"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     // No ui-test-manifest: the app already declares androidx.activity.ComponentActivity in
     // src/debug/AndroidManifest.xml with exported=false, and that library declares it with
