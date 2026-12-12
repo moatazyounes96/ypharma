@@ -372,42 +372,72 @@ AS $function$
 $function$
 
 
+create or replace function clinical.component_label_v1(p_product_id uuid, p_lang text)
+returns text language sql stable security definer
+set search_path to 'pg_catalog','public','pg_temp' as $f$
+  -- The component the rule doses, named, so a card that divides by a component concentration can
+  -- say which component it means. Today the verified set is amoxicillin in amox/clav suspensions.
+  select case when clinical.component_concentration_v1(p_product_id) is null then null
+              when p_lang = 'ar' then 'أموكسيسيلين'
+              else 'amoxicillin' end;
+$f$;
+grant execute on function clinical.component_label_v1(uuid, text) to anon, authenticated;
+
+
 create or replace view api.dose_product_public as
- SELECT DISTINCT ON ((l.value)::bigint) (l.value)::bigint AS product_id,
-    m.rule_key,
-    m.ingredient_count,
-    m.is_combo,
-    ((api.product_dose(m.product_id) ->> 'applies'::text))::boolean AS rule_applies,
-    m.route_class,
-    m.form_class,
-    m.strength_ratio,
-    m.strength_mg_per_unit,
-        CASE
-            WHEN (m.ingredient_count > 1) THEN clinical.component_concentration_v1(m.product_id)
-            ELSE m.concentration_mg_per_ml
-        END AS concentration_mg_per_ml,
-    m.form_note,
-        CASE
-            WHEN (m.ingredient_count > 1) THEN clinical.component_concentration_v1(m.product_id)
-            ELSE f.concentration_mg_per_ml
-        END AS dose_concentration_mg_per_ml,
-        CASE
-            WHEN (m.ingredient_count > 1) THEN NULL::numeric
-            ELSE f.mass_mg
-        END AS dose_strength_mass_mg,
-        CASE
-            WHEN (m.ingredient_count > 1) THEN (clinical.component_concentration_v1(m.product_id) IS NOT NULL)
-            ELSE (f.kind_eff = 'concentration_ratio'::text)
-        END AS dose_strength_is_concentration
-   FROM ((clinical.product_dose_profile m
-     JOIN catalog.product_identifier l ON (((l.product_id = m.product_id) AND (l.scheme = 'legacy_row_id'::text))))
-     CROSS JOIN LATERAL ( SELECT s.concentration_mg_per_ml,
-            s.mass_mg,
-            COALESCE(( SELECT pr.strength_kind
-                   FROM catalog.product pr
-                  WHERE (pr.product_id = m.product_id)), s.kind, 'per_unit_mass'::text) AS kind_eff
-           FROM clinical.strength_facts_v1(m.product_id) s(kind, concentration_mg_per_ml, mass_mg, source)) f)
-  WHERE (l.value ~ '^[0-9]+$'::text)
-  ORDER BY (l.value)::bigint, (api.product_dose(m.product_id) ->> 'applies'::text) DESC NULLS LAST;
+ SELECT product_id,
+    rule_key,
+    ingredient_count,
+    is_combo,
+    rule_applies,
+    route_class,
+    form_class,
+    strength_ratio,
+    strength_mg_per_unit,
+    concentration_mg_per_ml,
+    form_note,
+    dose_concentration_mg_per_ml,
+    dose_strength_mass_mg,
+    dose_strength_is_concentration,
+    pid,
+    clinical.component_label_v1(pid, 'en'::text) AS dose_concentration_component_en,
+    clinical.component_label_v1(pid, 'ar'::text) AS dose_concentration_component_ar
+   FROM ( SELECT DISTINCT ON ((l.value)::bigint) (l.value)::bigint AS product_id,
+            m.rule_key,
+            m.ingredient_count,
+            m.is_combo,
+            ((api.product_dose(m.product_id) ->> 'applies'::text))::boolean AS rule_applies,
+            m.route_class,
+            m.form_class,
+            m.strength_ratio,
+            m.strength_mg_per_unit,
+                CASE
+                    WHEN (m.ingredient_count > 1) THEN clinical.component_concentration_v1(m.product_id)
+                    ELSE m.concentration_mg_per_ml
+                END AS concentration_mg_per_ml,
+            m.form_note,
+                CASE
+                    WHEN (m.ingredient_count > 1) THEN clinical.component_concentration_v1(m.product_id)
+                    ELSE f.concentration_mg_per_ml
+                END AS dose_concentration_mg_per_ml,
+                CASE
+                    WHEN (m.ingredient_count > 1) THEN NULL::numeric
+                    ELSE f.mass_mg
+                END AS dose_strength_mass_mg,
+                CASE
+                    WHEN (m.ingredient_count > 1) THEN (clinical.component_concentration_v1(m.product_id) IS NOT NULL)
+                    ELSE (f.kind_eff = 'concentration_ratio'::text)
+                END AS dose_strength_is_concentration,
+            m.product_id AS pid
+           FROM ((clinical.product_dose_profile m
+             JOIN catalog.product_identifier l ON (((l.product_id = m.product_id) AND (l.scheme = 'legacy_row_id'::text))))
+             CROSS JOIN LATERAL ( SELECT s.concentration_mg_per_ml,
+                    s.mass_mg,
+                    COALESCE(( SELECT pr.strength_kind
+                           FROM catalog.product pr
+                          WHERE (pr.product_id = m.product_id)), s.kind, 'per_unit_mass'::text) AS kind_eff
+                   FROM clinical.strength_facts_v1(m.product_id) s(kind, concentration_mg_per_ml, mass_mg, source)) f)
+          WHERE (l.value ~ '^[0-9]+$'::text)
+          ORDER BY (l.value)::bigint, (api.product_dose(m.product_id) ->> 'applies'::text) DESC NULLS LAST) v;
 
 grant select on api.dose_product_public to anon, authenticated;
