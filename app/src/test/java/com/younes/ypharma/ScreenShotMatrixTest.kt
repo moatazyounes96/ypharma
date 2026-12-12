@@ -20,13 +20,26 @@ import org.robolectric.annotation.GraphicsMode
 abstract class BaseShots(private val tag: String, private val rtl: Boolean) {
     @get:Rule val composeRule = createComposeRule()
     protected fun shot(name: String, content: @Composable () -> Unit) {
-        composeRule.setContent {
-            CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
-                if (rtl) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
-                else content()
+        val mode = System.getProperty("rtlCaptureMode", "baseline")
+        val frozen = mode == "frozen"
+        fun trace(step: String) { if (mode != "baseline") println("RTL_PROBE $name $step") }
+        try {
+            if (frozen) composeRule.mainClock.autoAdvance = false
+            trace("before setContent")
+            composeRule.setContent {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    if (rtl) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
+                    else content()
+                }
             }
+            trace("after setContent")
+            if (frozen) composeRule.mainClock.advanceTimeBy(800)
+            trace("before capture")
+            composeRule.onRoot().captureRoboImage("$name-$tag.png")
+            trace("after capture")
+        } finally {
+            if (frozen) composeRule.mainClock.autoAdvance = true
         }
-        composeRule.onRoot().captureRoboImage("$name-$tag.png")
     }
 }
 

@@ -166,6 +166,7 @@ android {
         // logged as it STARTS, so the last "started" line names the test that hung.
         timeout.set(Duration.ofMinutes(12))
         testLogging { events("started") }
+        systemProperty("rtlCaptureMode", System.getenv("RTL_CAPTURE_MODE") ?: "baseline")
         // A test that makes a live HTTP call must never gate a release. DoseMapReplayTest reads the
         // real dose views over the network, so on 12 Dec 2026 a release build failed on an
         // IOException at its line 52 - infrastructure, not the app, and it would have failed again
