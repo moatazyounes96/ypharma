@@ -13,7 +13,7 @@ on:
         default: feat/reminders-arabic-numbers
   # Same trick as emulator.yml: this workflow does not exist on the default branch, so Actions shows
   # no Run button for it. A push that touches this file starts a run from the branch it lives on.
-  # Re-triggered for orphan control in the dose table's pagination.: the band is drawn on the PDF page, so the device frame is
+  # Re-triggered for the report's 24-hour clock.: the band is drawn on the PDF page, so the device frame is
   # the only place it can be checked.
   push:
     paths:

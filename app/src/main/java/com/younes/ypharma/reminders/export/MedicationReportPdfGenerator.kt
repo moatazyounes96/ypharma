@@ -481,6 +481,17 @@ object MedicationReportPdfGenerator {
     private const val BAND_TEXT_SOFT = 0xCCFFFFFF.toInt()
     private const val TAGLINE = "Know the Medicine. Join the Conversation"
 
+    /**
+     * A clock time in the report, in 24 hours and without a marker.
+     *
+     * A table of thirty rows that prints 08:00 twice a day, with only a small ص or م between the two,
+     * is a reading hazard: at frame size the rows look identical, which is exactly how a reader came
+     * to believe the page join had duplicated one. 08:00 and 20:00 never look alike. This is the
+     * report's convention only - the reminder cards show one dose at a time, where 12-hour with the
+     * Arabic marker is how he reads a time on his phone (main, 12 Dec).
+     */
+    internal fun clock24(epochMillis: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(epochMillis))
+
     internal data class DoseCells(val day: String, val time: String, val medicine: String, val status: String)
 
     /**
@@ -495,7 +506,7 @@ object MedicationReportPdfGenerator {
         val at = dose.event.effectiveAt()
         return DoseCells(
             day = SimpleDateFormat("dd/MM", Locale.US).format(Date(at)),
-            time = AppSettings.time(at, arabic),
+            time = clock24(at),
             medicine = dose.plan.customName,
             // Same reason as the plans block, and the flag rather than the stored setting: the
             // document's own language decides every word on it.
@@ -526,7 +537,8 @@ object MedicationReportPdfGenerator {
             set(java.util.Calendar.SECOND, 0)
             set(java.util.Calendar.MILLISECOND, 0)
         }
-        return AppSettings.time(cal.timeInMillis, arabic)
+        // The plans block and the log sit on the same page and must read as one clock.
+        return clock24(cal.timeInMillis)
     }
 
     fun sharePdf(context: Context, file: File) {
