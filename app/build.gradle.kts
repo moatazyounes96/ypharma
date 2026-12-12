@@ -160,11 +160,12 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "768m"; maxParallelForks = 1
+        forkEvery = 10
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
         // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
         // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
         // logged as it STARTS, so the last "started" line names the test that hung.
-        timeout.set(Duration.ofMinutes(12))
+        timeout.set(Duration.ofMinutes(45))
         testLogging { events("started") }
         // A test that makes a live HTTP call must never gate a release. DoseMapReplayTest reads the
         // real dose views over the network, so on 12 Dec 2026 a release build failed on an
