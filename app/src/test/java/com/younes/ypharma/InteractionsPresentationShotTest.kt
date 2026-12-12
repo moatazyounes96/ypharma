@@ -201,6 +201,14 @@ class InteractionsPresentationShotTest {
      * The comparison frame: one card holding a contraindicated row, the ungraded row and a minor row,
      * so the ungraded row is judged against both ends of the graded scale at once.
      *
+     * CAPTION THAT MUST TRAVEL WITH EVERY IMAGE FROM THIS CLASS: the three rows are a hand-built
+     * fixture, injected through InteractionsFrameOverride, not rows the app selected. Ketorolac +
+     * Warfarin is a pair this harness already rendered; Hydrochlorothiazide + Irbesartan and
+     * Metronidazol + Mebendazole are fixture rows, and the within_product tag on the first of them is
+     * asserted by this fixture rather than derived from the selection. The product cards below the
+     * pair card therefore name single substances while the card above them holds pairs involving a
+     * drug that is not selected. That inconsistency is the fixture's, not the app's.
+     *
      * The ungraded row is CoAprovel's real one, Hydrochlorothiazide + Irbesartan, quoted from the
      * fixture the data agent supplied on 2026-12-12 (DDInter code_C/code_G rows, level Unknown,
      * pair_scope within_product). The two graded levels are fixture values on real ingredient names:
