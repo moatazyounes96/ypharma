@@ -525,7 +525,7 @@ fun DoseScreen(
                                     concMgPerMl?.let {
                                         listOfNotNull(
                                             concComponent?.takeIf { c -> c.isNotBlank() },
-                                            ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/مل" else " mg/mL"),
+                                            ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم${SLASH_WJ}مل" else " mg${SLASH_WJ}mL"),
                                         ).joinToString(" ")
                                     },
                                 ).joinToString(" · "),
@@ -1145,6 +1145,9 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
+/** A slash that never breaks a line: "80 mg/ml" must not wrap into "80 mg/" and "ml". */
+private const val SLASH_WJ = "\u2060/\u2060"
+
 private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false, strengthIsConcentration: Boolean = false, concentrationComponent: String? = null) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
@@ -1197,8 +1200,8 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     val cT = fmt(concentrationMgPerMl)
                     val cName = concentrationComponent?.takeIf { it.isNotBlank() }
                     if (arabic) ArNum.digits(
-                        "$mgT مجم = $mlT مل من " + (cName?.let { "$it " } ?: "") + "$cT مجم/مل", true
-                    ) else "$mgT mg = $mlT ml of " + (cName?.let { "$it " } ?: "") + "$cT mg/ml"
+                        "$mgT مجم = $mlT مل من " + (cName?.let { "$it " } ?: "") + "$cT مجم${SLASH_WJ}مل", true
+                    ) else "$mgT mg = $mlT ml of " + (cName?.let { "$it " } ?: "") + "$cT mg${SLASH_WJ}ml"
                 } else null
                 Text(
                     if (arabic) "الجرعة لكل مرة" else "Dose per administration",
