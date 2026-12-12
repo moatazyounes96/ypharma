@@ -16,6 +16,11 @@ Effect on the screen: interaction pairs 45,694 to 77,044 (all distinct, no dupli
 Products that show nothing went 5,883 to 5,318. Silent ingredients 1,978 to 1,856.
 Measured through `clinical.effective_ingredient`, which is the path `api.interactions_check` uses.
 
+The three files above are not in this repository. `db/interaction/` holds the original DDInter load
+scripts and `db/migrations/` holds the dose series, so 01, 02 and 03 cannot be opened from here. Until
+they are committed, this document is the record of what they did, and the reverts it names cannot be run
+by anyone reading the repo.
+
 ## Rule 1: identity and moieties
 
 An ingredient name is split into base tokens and salt tokens. A salt token list of 70 words
@@ -51,7 +56,13 @@ the only place it is written down that we can read:
 - **minor**: `decrease_*` and `risk_*` labels only.
 - **moderate**: everything else.
 
-Reproduces on the 2,472 built pairs: contraindicated 29, major 1,145, moderate 1,184, minor 114.
+The 2026-12-07 build reported these counts on its 2,472 pairs: contraindicated 29, major 1,145,
+moderate 1,184, minor 114. The label-derived rows in `clinical.interaction_pair` today do not match that
+number: `source_version = 'v4'` holds 2,382 pairs, contraindicated 23, major 1,119, moderate 1,132,
+minor 108. The rule is the same in both; the pair set is not, and this document does not explain the
+difference, so quote the snapshot you measured rather than repeating one of these numbers as if it were
+current. The second query under "Reproducing the headline counts" returns the live set.
+
 The build also documents 16 pairs a naive "contains contraindicat" rule would have promoted, and why each
 was downgraded to major.
 
