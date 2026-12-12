@@ -146,7 +146,7 @@ fun AdherenceHistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$takenDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
                                 Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
                             }
                         }
@@ -161,7 +161,7 @@ fun AdherenceHistoryScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 val missedInk = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-                                Text("$missedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = missedInk)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$missedDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = missedInk)
                                 Text((if (arabic) "فائتة" else stringResource(R.string.label_doses_missed)), fontSize = 11.sp, color = missedInk)
                             }
                         }
@@ -175,7 +175,7 @@ fun AdherenceHistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$skippedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$skippedDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                                 Text((if (arabic) "تم تخطيها" else stringResource(R.string.label_doses_skipped)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                             }
                         }
