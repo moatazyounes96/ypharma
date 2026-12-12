@@ -244,13 +244,20 @@ object MedicationReportPdfGenerator {
         val medRight = if (arabic) timeLeft else statusLeft
 
         // ---- Header, on every page ------------------------------------------------------------
-        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo_brand)
+        // The app's own mark. ypharma_logo_light is the light-surface lockup: ypharma_logo_brand is
+        // drawn for a dark bar and its wordmark is white, so on paper only the cross and the tagline
+        // survived - which is exactly what the first table frame showed.
+        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo_light)
         if (logo != null) {
-            // The app's own mark, drawn as the vector it is rather than flattened to one resolution.
-            val logoLeft = if (arabic) LEFT else RIGHT - LOGO_W
+            val aspect = if (logo.intrinsicWidth > 0 && logo.intrinsicHeight > 0) {
+                logo.intrinsicWidth.toFloat() / logo.intrinsicHeight.toFloat()
+            } else 4.2f
+            val logoH = LOGO_H
+            val logoW = logoH * aspect
+            val logoLeft = if (arabic) LEFT else RIGHT - logoW
             logo.setBounds(
                 logoLeft.toInt(), TOP_BOUNDS.toInt(),
-                (logoLeft + LOGO_W).toInt(), (TOP_BOUNDS + LOGO_H).toInt(),
+                (logoLeft + logoW).toInt(), (TOP_BOUNDS + logoH).toInt(),
             )
             logo.draw(canvas)
         }
