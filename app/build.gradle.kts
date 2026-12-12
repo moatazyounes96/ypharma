@@ -240,6 +240,16 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.6.1")
 }
 
+// DoseMapReplayTest is a live HTTPS check against the deployed REST endpoint, not a unit test: it
+// fails when the runner's network does and passes when the endpoint is merely up. It stays out of the
+// unit suite and runs in .github/workflows/live-schema-check.yml (nightly and on demand) with
+// -PintegrationLive=true, where its failure means the schema moved rather than that the runner was busy.
+tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("integrationLive")) {
+        filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
+    }
+}
+
 // Unit tests declare no Room/KSP-annotated symbols; skip KSP on test sources (memory on small CI boxes).
 tasks.matching { it.name.startsWith("ksp") && it.name.contains("UnitTest") }.configureEach {
     enabled = false
