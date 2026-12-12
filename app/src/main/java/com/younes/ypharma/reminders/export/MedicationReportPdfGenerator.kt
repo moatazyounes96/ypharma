@@ -86,6 +86,10 @@ object MedicationReportPdfGenerator {
         activePlans: List<MedicationPlanWithDetails>,
         recentDoses: List<DoseEventWithPlan>,
     ): List<ReportPage> {
+        // A log is read in time order. Sorting here rather than trusting the caller means every
+        // caller gets an ordered log: the first frames showed 08:00, 17:00, 02:00, 23:00 on one day
+        // because the rows arrived in whatever order they were produced.
+        val ordered = recentDoses.sortedBy { it.event.effectiveAt() }
         val pages = mutableListOf<ReportPage>()
         var planIdx = 0
         var doseIdx = 0
@@ -98,17 +102,17 @@ object MedicationReportPdfGenerator {
                 y += PLAN_H
             }
             val doses = mutableListOf<DoseEventWithPlan>()
-            if (doseIdx < recentDoses.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
+            if (doseIdx < ordered.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
                 y += HEADING_H + RULE_H + TABLE_HEAD_H
-                while (doseIdx < recentDoses.size && y + DOSE_H <= BOTTOM) {
-                    doses += recentDoses[doseIdx++]
+                while (doseIdx < ordered.size && y + DOSE_H <= BOTTOM) {
+                    doses += ordered[doseIdx++]
                     y += DOSE_H
                 }
             }
             pages += ReportPage(number = 1, first = true, plans = plans, doses = doses)
         }
 
-        while (planIdx < activePlans.size || doseIdx < recentDoses.size) {
+        while (planIdx < activePlans.size || doseIdx < ordered.size) {
             var y = CONTENT_START
             val plans = mutableListOf<MedicationPlanWithDetails>()
             while (planIdx < activePlans.size && y + PLAN_H <= BOTTOM) {
@@ -116,10 +120,10 @@ object MedicationReportPdfGenerator {
                 y += PLAN_H
             }
             val doses = mutableListOf<DoseEventWithPlan>()
-            if (doseIdx < recentDoses.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
+            if (doseIdx < ordered.size && y + HEADING_H + RULE_H + TABLE_HEAD_H + DOSE_H <= BOTTOM) {
                 y += HEADING_H + RULE_H + TABLE_HEAD_H
-                while (doseIdx < recentDoses.size && y + DOSE_H <= BOTTOM) {
-                    doses += recentDoses[doseIdx++]
+                while (doseIdx < ordered.size && y + DOSE_H <= BOTTOM) {
+                    doses += ordered[doseIdx++]
                     y += DOSE_H
                 }
             }
@@ -286,11 +290,11 @@ object MedicationReportPdfGenerator {
         if (page.first) {
             // ---- Disclaimer band ---------------------------------------------------------------
             yPos = 96f
-            style(9f, tokens.accentRemind.copy(alpha = 0.12f).toArgb())
+            style(9f, tokens.brand.copy(alpha = 0.12f).toArgb())
             canvas.drawRect(LEFT, yPos, RIGHT, yPos + 34f, paint)
-            style(9f, tokens.accentRemind.toArgb(), isBold = true)
+            style(9f, tokens.brand.toArgb(), isBold = true)
             draw(t("Medical Disclaimer:", "إخلاء مسؤولية طبي:"), x = LEFT + 10f, y = yPos + 14f)
-            style(9f, tokens.accentRemind.toArgb())
+            style(9f, tokens.brand.toArgb())
             draw(
                 t(
                     "This report is for informational reminder records only and is not a substitute for clinical advice.",

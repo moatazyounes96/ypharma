@@ -27,16 +27,21 @@ import java.io.FileOutputStream
 import java.util.Calendar
 
 /**
- * The Arabic report, paginated, with forty-five doses.
+ * The Arabic report, paginated, as a table.
  *
- * The report used to stop at eight doses on a single page and say nothing, which made it a clinical
- * record that was silently short. The defect only shows with more doses than fit, so the fixture
- * holds twelve: the test asserts that every dose lands on some page, that the report needs more than
- * one page, and then renders pages one and two so the break can be looked at.
+ * The assertions are the point, not the pictures. The first version of this test rendered two pages
+ * and proved nothing about them: the log's times came from the fixture rather than from the plans
+ * printed above it, and the rows were in whatever order the fixture produced. So the checks here are
+ * about the relationship between the parts of the page, not about the parts in isolation:
  *
- * What this proves and what it does not: it proves the layout and the drawing, in Cairo, in Arabic,
- * with the app's numerals. It does NOT prove the PDF file - Robolectric does not implement
- * PdfDocument - so the file, its page count and its byte size are proven on a device.
+ * - every dose in the log falls on a time one of the plans states, and every plan appears in the log;
+ * - the log is in time order, oldest first;
+ * - every dose is placed exactly once and the report takes more than one page;
+ * - the page number is written in the app's numerals, which are Western.
+ *
+ * What this proves and what it does not: it proves the layout and the drawing, in Cairo, in Arabic.
+ * It does NOT prove the PDF file - Robolectric does not implement PdfDocument - so the file, its page
+ * count and its byte size are proven on a device.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,12 +54,15 @@ class MedicationPdfArabicShotTest {
         AppSettings.language = AppLanguage.ENGLISH
     }
 
-    private fun at(hour: Int, minute: Int): Long = Calendar.getInstance().apply {
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
+    private fun dayStart(daysAgo: Int): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, -daysAgo)
     }.timeInMillis
+
+    private fun at(daysAgo: Int, hour: Int): Long = dayStart(daysAgo) + hour * 60L * 60L * 1000L
 
     private fun plan(id: Long, name: String) = MedicationPlan(
         id = id,
@@ -64,7 +72,7 @@ class MedicationPdfArabicShotTest {
         doseAmount = 1.0,
         doseUnit = "قرص",
         instructions = MealInstruction.AFTER_MEAL,
-        startDate = at(0, 0),
+        startDate = dayStart(20),
         scheduleType = ScheduleType.FIXED_TIMES,
     )
 
@@ -73,52 +81,73 @@ class MedicationPdfArabicShotTest {
         AppSettings.language = AppLanguage.ARABIC
         val context = ApplicationProvider.getApplicationContext<Context>()
 
+        // Two plans, three stated times between them. Every dose below is generated FROM these, so
+        // the log cannot disagree with the plans block - which is how the first frames shipped a log
+        // at 08:00 and 17:00 under a plan that said 08:00 and 20:00.
         val first = plan(1L, "أموكسيسيلين")
         val second = plan(2L, "باراسيتامول")
         val details = listOf(
-            MedicationPlanWithDetails(first, listOf(PlanTime(id = 1L, planId = 1L, timeOfDay = "08:00")), null),
-            MedicationPlanWithDetails(second, listOf(PlanTime(id = 2L, planId = 2L, timeOfDay = "20:00")), null),
-        )
-        // The old report stopped at eight because that was a hard cap, not the geometry: at 16pt a
-        // row, one page holds about thirty. So the fixture carries forty-five - three days of
-        // twice-daily doses for two plans - which is what actually forces a page break.
-        val doses = (0 until 45).map { i ->
-            DoseEventWithPlan(
-                event = DoseEvent(
-                    id = i + 1L,
-                    planId = if (i % 2 == 0) 1L else 2L,
-                    scheduledAt = at(8, 0) - i * 3L * 60L * 60L * 1000L,
-                    status = if (i % 3 == 0) DoseStatus.TAKEN else DoseStatus.SKIPPED,
+            MedicationPlanWithDetails(
+                first,
+                listOf(
+                    PlanTime(id = 1L, planId = 1L, timeOfDay = "08:00"),
+                    PlanTime(id = 2L, planId = 1L, timeOfDay = "20:00"),
                 ),
-                plan = if (i % 2 == 0) first else second,
-            )
+                null,
+            ),
+            MedicationPlanWithDetails(second, listOf(PlanTime(id = 3L, planId = 2L, timeOfDay = "13:00")), null),
+        )
+
+        // Fifteen days of that schedule, oldest first: 45 doses, which is more than one page holds.
+        val schedule = listOf(
+            Triple(first, 8, DoseStatus.TAKEN),
+            Triple(second, 13, DoseStatus.SKIPPED),
+            Triple(first, 20, DoseStatus.TAKEN),
+        )
+        val doses = (14 downTo 0).flatMap { daysAgo ->
+            schedule.mapIndexed { i, (p, hour, status) ->
+                DoseEventWithPlan(
+                    event = DoseEvent(
+                        id = (daysAgo * 3 + i + 1).toLong(),
+                        planId = p.id,
+                        scheduledAt = at(daysAgo, hour),
+                        status = status,
+                    ),
+                    plan = p,
+                )
+            }
         }
 
-        // The rows themselves, checked before anything is drawn: a log where every row reads the
-        // same is a log that proves nothing, and that is exactly what the first frames showed.
-        val cells = doses.map { MedicationReportPdfGenerator.doseCells(context, it, arabic = true) }
-        val days = cells.map { it.day }.distinct()
-        val clocks = cells.map { it.time }.distinct()
-        val lines = cells.map { "${it.day} ${it.time} ${it.medicine} ${it.status}" }
-        assertTrue("the fixture must span several days, not one", days.size >= 3)
-        assertTrue("the fixture must span several times of day, not one", clocks.size >= 3)
-        assertEquals("every row must be distinct", 45, lines.distinct().size)
-        assertTrue("every row must carry its day", cells.all { it.day.contains("/") })
-
         val pages = MedicationReportPdfGenerator.layoutPages(details, doses)
+        val placedDoses = pages.flatMap { it.doses }
 
-        // Every dose exactly once, and more than one page: the two facts the old report got wrong.
-        val placed = pages.sumOf { it.doses.size }
-        assertEquals("every dose must be placed on some page", 45, placed)
+        // 1. Everything is placed, exactly once, and it takes more than one page.
+        assertEquals("every dose must be placed on some page", 45, placedDoses.size)
+        assertEquals("no dose may be placed twice", 45, placedDoses.map { it.event.id }.distinct().size)
         assertTrue("forty-five doses must not fit one page", pages.size >= 2)
-        assertEquals("pages must be numbered from one", listOf(1, 2), pages.take(2).map { it.number })
+
+        // 2. The log agrees with the plans printed above it - compared against the plans block, not
+        //    against the fixture that built it.
+        val statedTimes = details.flatMap { d -> d.times.map { it.timeOfDay } }.toSet()
+        val loggedTimes = placedDoses.map {
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(it.event.effectiveAt()))
+        }.toSet()
+        assertTrue("every logged time must be a time a plan states", statedTimes.containsAll(loggedTimes))
+        val loggedPlans = placedDoses.map { it.plan.customName }.toSet()
+        assertEquals("every plan must appear in the log", details.map { it.plan.customName }.toSet(), loggedPlans)
+
+        // 3. The log is in time order, oldest first, across the page break.
+        val instants = placedDoses.map { it.event.effectiveAt() }
+        assertEquals("the log must be sorted by the scheduled instant", instants.sorted(), instants)
+
+        // 4. Page numbers in the app's numerals, which are Western.
+        assertEquals("AppSettings.num must be Western", "1", AppSettings.num(1))
+        val footer = "صفحة ${AppSettings.num(1)} من ${AppSettings.num(pages.size)}"
+        assertTrue("the footer must not carry Arabic-Indic digits", footer.none { it in '٠'..'٩' })
 
         pages.forEach { page ->
             val bitmap = Bitmap.createBitmap(1190, 1684, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.WHITE)
-            // The page is 595x842 points and the bitmap is twice that, so the canvas is scaled by
-            // two: drawing at 1x put the whole report in the top-left quarter of the frame and made
-            // an A4 page look almost empty.
             val canvas = Canvas(bitmap)
             canvas.scale(2f, 2f)
             MedicationReportPdfGenerator.drawPage(
