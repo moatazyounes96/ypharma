@@ -176,7 +176,12 @@ class SweepMatrixShotTest {
         fixedMgHigh = null,
         intervalHours = 12.0,
         maxDosesPerDay = 2.0,
-        maxSingleMg = 1000.0,
+        // No ceiling: the live rule 193 (Amoxicillin + Clavulanic acid, per_day, 25-45 mg/kg/day,
+        // interval 12) carries max_single_mg NULL and max_daily_mg NULL, and its quote is
+        // "25 to 45 mg/kg/day every 12 hours" (FDA label; EDA-24563 section 4.2 in the rule note).
+        // This fixture used to say 1000.0, which the catalogue does not carry, and the card printed
+        // it as a clinical limit. A fixture states what the rule states, or it states nothing.
+        maxSingleMg = null,
         maxDailyMg = 2000.0,
         maxMgPerKgPerDay = null,
         freqEn = "Every 12 hours",
