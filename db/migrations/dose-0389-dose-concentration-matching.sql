@@ -333,7 +333,12 @@ AS $function$
         ) order by r.population, r.age_min_months nulls first)
         from rules r), '[]'::jsonb)
     ) || case
+          -- SAFETY STOP 2026-12-12: a combination product's stored concentration is the TOTAL of
+          -- its components, while the rule doses one of them (amoxicillin 25 mg/kg against a 457/5
+          -- pack whose amoxicillin is 80 mg/ml, not the 91.4 total). No combination product prints
+          -- a volume until its component concentration is read from its own composition line.
           when (select kind_eff from sf) = 'concentration_ratio'
+           and coalesce((select ingredient_count from prof), 1) = 1
            and (select concentration_mg_per_ml from sf) > 0
            and exists (select 1 from conc_matched)
           then jsonb_build_object(

@@ -37,13 +37,15 @@ select distinct on ((l.value::bigint))
        m.form_class,
        m.strength_ratio,
        m.strength_mg_per_unit,
-       m.concentration_mg_per_ml,
+       -- SAFETY STOP 2026-12-12: no concentration for a combination product, whose stored value is
+       -- the total of its components while the rule doses one of them.
+       case when m.ingredient_count > 1 then null else m.concentration_mg_per_ml end as concentration_mg_per_ml,
        m.form_note,
        -- the derived strength the card needs to print a volume (was dose-0390; folded in here so
        -- one view migration carries every column the card reads, and no later file can drop one)
-       f.concentration_mg_per_ml as dose_concentration_mg_per_ml,
-       f.mass_mg as dose_strength_mass_mg,
-       (f.kind_eff = 'concentration_ratio') as dose_strength_is_concentration
+       case when m.ingredient_count > 1 then null else f.concentration_mg_per_ml end as dose_concentration_mg_per_ml,
+       case when m.ingredient_count > 1 then null else f.mass_mg end as dose_strength_mass_mg,
+       case when m.ingredient_count > 1 then false else (f.kind_eff = 'concentration_ratio') end as dose_strength_is_concentration
   from clinical.product_dose_profile m
   join catalog.product_identifier l
     on l.product_id = m.product_id and l.scheme = 'legacy_row_id'
