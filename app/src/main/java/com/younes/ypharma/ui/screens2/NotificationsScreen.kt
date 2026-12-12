@@ -169,8 +169,11 @@ internal var NotificationsFrameOverride: List<InboxItem>? = null
 /** Test-only: the frames render the error state without the network. Null in the app. */
 internal var NotificationsErrorOverride: String? = null
 
-/** Test-only: the frames render the local half of the inbox from this database. Null in the app. */
-internal var NotificationsLocalDbOverride: com.younes.ypharma.reminders.data.RemindersDatabase? = null
+/**
+ * Test-only: the frames supply the local half of the inbox, already built from real dose entities by
+ * the same pure mapper the app uses. Null in the app, where the rows are read from the device.
+ */
+internal var NotificationsLocalRowsOverride: List<com.younes.ypharma.reminders.data.DoseInboxRow>? = null
 
 /** The id and target prefixes a local dose row carries, so a row can be routed without a lookup. */
 private const val DOSE_ROW_PREFIX = "dose-"
@@ -199,16 +202,15 @@ fun NotificationsScreen(
     val context = LocalContext.current
     // The reminder rows live in the reminders database on this device: the server never writes one.
     val localDb = remember {
-        NotificationsLocalDbOverride
-            ?: com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
+        com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
     }
     LaunchedEffect(reload) {
         loading = true
         // The local half of the inbox: dose reminders, read from this device. A failure here must not
         // take the screen down, so it degrades to no local rows rather than to an error state.
-        val localRows = runCatching {
+        val localRows = (NotificationsLocalRowsOverride ?: runCatching {
             com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
-        }.getOrDefault(emptyList()).map { it.toInboxItem(arabic) }
+        }.getOrDefault(emptyList())).map { it.toInboxItem(arabic) }
         val ov = NotificationsFrameOverride
         if (ov != null) {
             val merged = newestFirst(ov + localRows)
