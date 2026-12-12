@@ -204,7 +204,12 @@ fun NotificationsScreen(
     onOpenTarget: (String, String) -> Unit = { _, _ -> }
 ) {
     var items by remember { mutableStateOf<List<InboxItem>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    // A fixture-driven frame (shot tests set the two overrides) starts already loaded. Starting on
+    // the spinner meant the loading indicator, an endless animation, held the composition busy and
+    // every idle wait in the class burned its 60-second timeout before the first frame was captured.
+    var loading by remember {
+        mutableStateOf(NotificationsFrameOverride == null && NotificationsErrorOverride == null)
+    }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf(0) }

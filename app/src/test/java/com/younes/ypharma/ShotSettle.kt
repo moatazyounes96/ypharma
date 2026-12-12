@@ -25,7 +25,7 @@ internal fun ComposeContentTestRule.settleForShot(animationMillis: Long = 800) {
     mainClock.autoAdvance = false
     try {
         mainClock.advanceTimeBy(animationMillis)
-        if (System.getProperty("boundedCapture") != "true") waitForIdle()
+        if (System.getProperty("boundedCapture") != "true") waitForIdle() else drainShotLooper()
     } finally {
         mainClock.autoAdvance = old
     }

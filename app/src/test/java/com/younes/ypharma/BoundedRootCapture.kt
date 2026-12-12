@@ -12,6 +12,16 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onRoot
 
 private val boundedEnabled get() = System.getProperty("boundedCapture") == "true"
+
+/**
+ * Runs the work a paused clock would otherwise strand. LaunchedEffect bodies and repository loads
+ * are dispatched to the main looper; with autoAdvance off nothing drains it, so a screen stayed on
+ * its loading state, and the endless spinner that comes with it, for the whole test.
+ */
+internal fun drainShotLooper(times: Int = 4) {
+    val shadow = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+    repeat(times) { shadow.idle() }
+}
 internal typealias ShotRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
 // Test setup is bounded, but semantic actions and assertions still use the normal Compose APIs.
@@ -21,7 +31,9 @@ internal fun ShotRule.setShotContent(content: @Composable () -> Unit) {
     runOnUiThread {
         activity.setContentView(ComposeView(activity).apply { setContent(content) })
     }
+    drainShotLooper()
     repeat(5) { mainClock.advanceTimeByFrame() }
+    drainShotLooper()
     runOnUiThread { layoutShotHost() }
 }
 
@@ -42,6 +54,7 @@ internal fun ShotRule.captureShotFrame(path: String) {
     mainClock.autoAdvance = false
     try {
         repeat(5) { mainClock.advanceTimeByFrame() }
+        drainShotLooper()
         val bitmap = runOnUiThread {
             val root = layoutShotHost()
             val container = activity.findViewById<android.view.ViewGroup>(android.R.id.content)

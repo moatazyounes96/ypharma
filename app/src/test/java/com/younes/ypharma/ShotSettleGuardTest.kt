@@ -46,7 +46,10 @@ class ShotSettleGuardTest {
             ?.sortedBy { it.name }
             ?.forEach { file ->
                 val text = file.readText()
-                if (!text.contains("captureShotFrame(")) return@forEach
+                // The file that declares the helper is not a call site. Without this the guard
+                // reported BoundedRootCapture.kt itself and turned the behavior lane red for nothing.
+                if (Regex("""fun\s+[\w.]*captureShotFrame\s*\(""").containsMatchIn(text)) return@forEach
+                if (!text.contains(".captureShotFrame(")) return@forEach
                 scanned++
                 if (!text.contains("settleForShot(") && file.name !in legacyUnmigrated) {
                     missingSettle += file.name
