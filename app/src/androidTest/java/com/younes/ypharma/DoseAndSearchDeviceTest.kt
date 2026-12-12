@@ -150,4 +150,61 @@ class DoseAndSearchDeviceTest {
         ).fetchSemanticsNodes().isNotEmpty()
         assertTrue("after pressing back the query and the results must still be there", queryStillThere)
     }
+
+    /**
+     * Item 3: the interactions screen renders a recorded pair from the unified project at runtime.
+     *
+     * This is the one place a bundled snapshot could still be hiding: every interaction correction
+     * approved this week lives in the database, so if this screen draws from a bundle then none of
+     * it reaches a phone. The test opens the screen from the home quick tools, adds two drugs the
+     * dictionary records a pair for, and asserts both names are on screen - if the pair area comes
+     * up empty that is the finding, and the frame shows it.
+     */
+    @Test
+    fun theInteractionsScreenDrawsARecordedPair() {
+        rule.waitForIdle()
+        shot("interactions-01-home")
+
+        val entry = waitForText("التفاعلات") || waitForText("Interactions")
+        assertTrue("the interactions entry is not on the home screen", entry)
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("التفاعلات", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        Thread.sleep(1_000)
+        shot("interactions-02-screen")
+
+        val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        assertTrue("the interactions screen has no search field", fields.fetchSemanticsNodes().isNotEmpty())
+
+        fields.onFirst().performTextClearance()
+        fields.onFirst().performTextInput("Warfarin")
+        rule.waitForIdle()
+        assertTrue("no Warfarin result in the interactions search", waitForText("Warfarin"))
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Warfarin", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        shot("interactions-03-first")
+
+        val again = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        again.onFirst().performTextClearance()
+        again.onFirst().performTextInput("Aspirin")
+        rule.waitForIdle()
+        assertTrue("no Aspirin result in the interactions search", waitForText("Aspirin"))
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Aspirin", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        Thread.sleep(3_000)
+        shot("interactions-04-pair")
+
+        val names = rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Warfarin", substring = true), useUnmergedTree = true,
+        ).fetchSemanticsNodes().size
+        assertTrue(
+            "the pair must name both drugs on screen; Warfarin appears $names time(s) and the frame shows what the screen drew",
+            names >= 1 && waitForText("Aspirin", 5_000),
+        )
+    }
 }
