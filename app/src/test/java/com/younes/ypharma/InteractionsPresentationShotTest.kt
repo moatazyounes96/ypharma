@@ -16,7 +16,6 @@ import com.younes.ypharma.data.SelectionLookup
 import com.younes.ypharma.data.SelectionPair
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.InteractionsFrameOverride
-import com.younes.ypharma.ui.screens2.PairBlockCompact
 import com.younes.ypharma.ui.screens2.InteractionsFrameSelected
 import com.younes.ypharma.ui.screens2.InteractionsScreen
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -139,7 +138,6 @@ class InteractionsPresentationShotTest {
     @After
     fun clearFixtures() {
         InteractionsFrameOverride = null
-        PairBlockCompact = false
         InteractionsFrameSelected = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
@@ -277,13 +275,6 @@ class InteractionsPresentationShotTest {
         shot("unknown-between-graded-ar-light", false, true) { InteractionsScreen(arabic = true) }
     }
 
-    @Test
-    fun unknownBetweenGradedArabicLightCompact() {
-        comparisonSelection()
-        InteractionsFrameOverride = comparisonFrame()
-        PairBlockCompact = true
-        shot("unknown-between-graded-ar-light-compact", false, true) { InteractionsScreen(arabic = true) }
-    }
 
     @Test
     fun unknownBetweenGradedArabicDark() {
@@ -292,13 +283,6 @@ class InteractionsPresentationShotTest {
         shot("unknown-between-graded-ar-dark", true, true) { InteractionsScreen(arabic = true) }
     }
 
-    @Test
-    fun unknownBetweenGradedArabicDarkCompact() {
-        comparisonSelection()
-        InteractionsFrameOverride = comparisonFrame()
-        PairBlockCompact = true
-        shot("unknown-between-graded-ar-dark-compact", true, true) { InteractionsScreen(arabic = true) }
-    }
 
     @Test
     fun coAprovelOnlyArabicLight() {
@@ -306,10 +290,4 @@ class InteractionsPresentationShotTest {
         shot("coaprovle-only-ar-light", false, true) { InteractionsScreen(arabic = true) }
     }
 
-    @Test
-    fun coAprovelOnlyArabicLightCompact() {
-        coAprovelOnly()
-        PairBlockCompact = true
-        shot("coaprovle-only-ar-light-compact", false, true) { InteractionsScreen(arabic = true) }
-    }
 }

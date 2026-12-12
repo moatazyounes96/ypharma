@@ -559,7 +559,11 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 else YpType.Body.copy(fontSize = 10.sp, color = UnratedInk),
             )
         }
-        val compactRow = unrated && PairBlockCompact
+        // An ungraded row is always the compact layout. It keeps the names, the pill, the ungraded line,
+        // the scope label and one provenance line, and drops the fallback advice sentence and the
+        // citation stack: the row that knows least must not be the longest thing on the card, and the
+        // full layout printed the same provenance three times.
+        val compactRow = unrated
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
             Text(
@@ -712,7 +716,10 @@ private fun severitySource(p: InteractionPair, arabic: Boolean): String {
 }
 
 private fun severityLabel(severity: String, arabic: Boolean): String = when (severity.lowercase()) {
-    "contraindicated" -> if (arabic) "مُضاد استطباب: لا يُجمعان" else "Contraindicated: do not combine"
+    // The severity's name alone. "مُضاد استطباب: لا يُجمعان" truncated inside the pill, and a cut-off
+    // label on the most severe row in the app is worse than a shorter one. All four pills are now a
+    // name, not a name plus a sentence.
+    "contraindicated" -> if (arabic) "مُضاد استطباب" else "Contraindicated"
     "major" -> if (arabic) "خطورة عالية" else "Major"
     "moderate" -> if (arabic) "متوسط" else "Moderate"
     "minor" -> if (arabic) "خفيف" else "Minor"
@@ -756,14 +763,6 @@ private fun severityColor(severity: String): Color {
 
 /** The source's own name, for the line that credits a recording instead of a severity. */
 private fun unratedSource(p: InteractionPair): String = p.externalSourceLine()
-
-/**
- * Frame-only switch: the compact ungraded row keeps the names, the pill, the ungraded line, the scope
- * label and one provenance line, and drops the fallback advice sentence and the citation stack.
- *
- * Set by the screenshot test so one run renders both layouts of the same data. Always false in the app.
- */
-internal var PairBlockCompact = false
 
 /** A dashed edge, so an ungraded row reads as an outline rather than as a tinted card. */
 private fun Modifier.dashedEdge(width: Dp, color: Color, shape: Shape): Modifier = this.drawBehind {
