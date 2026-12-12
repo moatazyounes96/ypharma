@@ -155,6 +155,10 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    defaultConfig {
+        // The device proofs (calculator, search retention) drive the real activity on an emulator.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "768m"; maxParallelForks = 1
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
@@ -235,6 +239,11 @@ dependencies {
     testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.20.0")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.test:core:1.6.1")
     // F18: in-memory Room database for the RemindersRepository tests (same version as the runtime).

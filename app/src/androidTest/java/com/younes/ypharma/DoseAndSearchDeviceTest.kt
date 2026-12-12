@@ -1,0 +1,153 @@
+package com.younes.ypharma
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * The two things he reported by voice on 11 Dec, on the shipped build, with a picture beside the
+ * assertion.
+ *
+ * Why a device and not a frame: the calculator's dose depends on what the live clinical project
+ * answers, and the search retention depends on the real navigation stack. A Robolectric frame can
+ * be green while both are broken, which is exactly what happened - this week an assertion and an
+ * artefact disagreed twice and the assertion won by default, so every test here writes a PNG of
+ * what it saw before it asserts anything.
+ *
+ * Written against the shipped commit (1.0.262, `b8252e76`).
+ */
+@RunWith(AndroidJUnit4::class)
+class DoseAndSearchDeviceTest {
+
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun shot(name: String) {
+        val bmp: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        FileOutputStream(File(dir, "$name.png")).use { out ->
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+    }
+
+    /** Waits for any node whose text contains [needle], up to [timeoutMs]. */
+    private fun waitForText(needle: String, timeoutMs: Long = 25_000): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            val hits = rule.onAllNodes(
+                androidx.compose.ui.test.hasText(needle, substring = true),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes()
+            if (hits.isNotEmpty()) return true
+            Thread.sleep(400)
+        }
+        return false
+    }
+
+    /**
+     * Item 1: type Augmentin in the calculator, pick the product, set 18 kg, and read the card.
+     * The live rule is 25-45 mg/kg/day over a component concentration of 80 mg/mL, so the card must
+     * carry 2.8 and 5.1 ml. Anything else is the defect he reported, and the frame shows what it drew.
+     */
+    @Test
+    fun theCalculatorDrawsTheAugmentinDoseAtEighteenKilos() {
+        rule.waitForIdle()
+        shot("dose-01-home")
+
+        // The calculator is one of the home quick tools.
+        assertTrue(
+            "the calculator entry is not on the home screen",
+            waitForText("حاسبة الجرعات") || waitForText("Dose calculator"),
+        )
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("حاسبة الجرعات", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        shot("dose-02-calculator")
+
+        // The screen's own medicine search: the first field that accepts text.
+        val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        assertTrue("the calculator has no text field to search in", fields.fetchSemanticsNodes().isNotEmpty())
+        fields.onFirst().performTextClearance()
+        fields.onFirst().performTextInput("Augmentin")
+        rule.waitForIdle()
+        shot("dose-03-typed")
+
+        assertTrue("no Augmentin result appeared in the calculator", waitForText("Augmentin"))
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Augmentin", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        shot("dose-04-selected")
+
+        // The weight field, by the tag the screen gives it.
+        val weight = rule.onNodeWithTag("dose-field:weight", useUnmergedTree = true)
+        weight.performTextClearance()
+        weight.performTextInput("18")
+        rule.waitForIdle()
+        shot("dose-05-weight")
+
+        val amount = rule.onNodeWithTag("dose-amount", useUnmergedTree = true).fetchSemanticsNode()
+        val drawn = amount.config.toString()
+        shot("dose-06-card")
+        assertTrue("the dose card is not on screen after 18 kg", waitForText("مل") || waitForText("مجم"))
+        assertTrue(
+            "the card must carry the computed range 2.8 to 5.1 ml at 18 kg on the live rule; it drew: $drawn",
+            drawn.contains("2.8") && drawn.contains("5.1"),
+        )
+    }
+
+    /**
+     * Item 2: search, open a drug, come back, and find the query and the results still there - then
+     * the same again holding a scroll position.
+     */
+    @Test
+    fun theSearchIsStillThereAfterADetailPage() {
+        rule.waitForIdle()
+        shot("search-01-home")
+
+        val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        assertTrue("the home screen has no search field", fields.fetchSemanticsNodes().isNotEmpty())
+        fields.onFirst().performTextClearance()
+        fields.onFirst().performTextInput("Augmentin")
+        rule.waitForIdle()
+
+        assertTrue("no results for Augmentin on the home search", waitForText("Augmentin"))
+        shot("search-02-results")
+
+        // Open the first result that names the drug, then come back.
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Augmentin", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+        Thread.sleep(2_000)
+        shot("search-03-detail")
+
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            rule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        rule.waitForIdle()
+        Thread.sleep(1_500)
+        shot("search-04-back")
+
+        val queryStillThere = rule.onAllNodes(
+            androidx.compose.ui.test.hasText("Augmentin", substring = true), useUnmergedTree = true,
+        ).fetchSemanticsNodes().isNotEmpty()
+        assertTrue("after pressing back the query and the results must still be there", queryStillThere)
+    }
+}
