@@ -16,6 +16,7 @@ on:
   push:
     paths:
       - '.github/workflows/report-pdf-device.yml'
+      - 'app/src/androidTest/java/com/younes/ypharma/LocaleSurfacesDeviceTest.kt'
 
 jobs:
   report-pdf:

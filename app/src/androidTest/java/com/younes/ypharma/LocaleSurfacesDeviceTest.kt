@@ -2,9 +2,11 @@ package com.younes.ypharma
 
 import android.app.NotificationManager
 import android.content.Context
-import android.os.Looper
+import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import com.younes.ypharma.reminders.data.DoseEvent
 import com.younes.ypharma.reminders.data.DoseEventWithPlan
 import com.younes.ypharma.reminders.data.DoseStatus
@@ -16,7 +18,9 @@ import com.younes.ypharma.reminders.notification.NotificationHelper
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import java.util.Calendar
 
@@ -34,11 +38,34 @@ class LocaleSurfacesDeviceTest {
     private val context: Context
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /**
+     * API 34 drops a notification posted without POST_NOTIFICATIONS, and `notify()` fails silently:
+     * the first run of this class failed here with "no notification was posted", which was the
+     * harness, not the app. Granting it is the state a user is in after allowing notifications.
+     */
+    @get:Rule
+    val notificationPermission: TestRule =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            GrantPermissionRule.grant(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            TestRule { base, _ -> base }
+        }
+
     @Before
     fun appIsArabic() {
-        // Both the in-memory setting and the stored one: the helper reads the preference, because it
-        // has to be right before AppSettings.init() has run.
+        // AppSettings.init() is called from MainActivity.onCreate, so in this process it has not run
+        // and the in-memory store is null: updateLanguage alone then sets the state field and writes
+        // nothing, and localized() - which reads the preference - still saw English. The first run
+        // failed exactly that way. init() here is what the app does on a cold start.
+        AppSettings.init(context)
         AppSettings.updateLanguage(AppLanguage.ARABIC)
+        // A harness that silently tests English proves nothing, so the setting is read back.
+        val stored = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
+            .getString("yp_language", null)
+        assertTrue(
+            "the stored language is $stored, not arabic: the rest of this class would be testing English",
+            AppLanguage.from(stored) == AppLanguage.ARABIC,
+        )
     }
 
     private fun plan() = MedicationPlan(
@@ -71,6 +98,11 @@ class LocaleSurfacesDeviceTest {
             event = DoseEvent(id = 99L, planId = 1L, scheduledAt = System.currentTimeMillis(), status = DoseStatus.PENDING),
             plan = plan,
         )
+        val manager0 = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        assertTrue(
+            "notifications are disabled for this app, so nothing can post (harness, not the app)",
+            NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        )
         NotificationHelper.createNotificationChannels(context)
         NotificationHelper.showDoseNotification(context, dose)
 
@@ -84,7 +116,11 @@ class LocaleSurfacesDeviceTest {
             title = posted?.notification?.extras?.getCharSequence("android.title")?.toString()
             if (!title.isNullOrBlank()) break
         }
-        assertTrue("no notification was posted", !title.isNullOrBlank())
+        assertTrue(
+            "no notification was posted although notifications are enabled (active ids: " +
+                manager.activeNotifications.map { it.id } + ")",
+            !title.isNullOrBlank(),
+        )
         assertFalse("the notification title came out in Latin letters: $title", hasLatinLetters(title!!))
 
         manager.cancel(NotificationHelper.doseNotificationId(99L))
