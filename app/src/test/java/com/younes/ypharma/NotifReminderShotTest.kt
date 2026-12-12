@@ -21,6 +21,7 @@ import com.younes.ypharma.reminders.data.doseInboxRows
 import com.younes.ypharma.reminders.data.MedicationPlan
 import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.screens2.InboxItem
+import com.younes.ypharma.ui.screens2.NotificationsDismissOverride
 import com.younes.ypharma.ui.screens2.NotificationsFrameOverride
 import com.younes.ypharma.ui.screens2.NotificationsLocalRowsOverride
 import com.younes.ypharma.ui.screens2.NotificationsScreen
@@ -110,6 +111,7 @@ class NotifReminderShotTest {
     fun tearDown() {
         NotificationsFrameOverride = null
         NotificationsLocalRowsOverride = null
+        NotificationsDismissOverride = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false
@@ -187,10 +189,22 @@ class NotifReminderShotTest {
     fun reminderDismissedByTapRecountsPill() {
         localRows(minutesAgo = 10)
         NotificationsFrameOverride = serverItems(ar = true)
+        // A frame render has no device database, so the dismissal write is redirected and counted.
+        // That the write records nothing about the dose is the adherence test's job, not the frame's.
+        val dismissed = mutableListOf<Long>()
+        NotificationsDismissOverride = { dismissed += it }
         shot("dark-ar-reminder-dismissed-live", dark = true, expectDoseRow = true, tap = {
             rule.onAllNodesWithContentDescription("حذف الإشعار")[0].performClick()
             rule.waitForIdle()
             rule.onNodeWithText("حذف").performClick()
+            rule.waitForIdle()
+            // The row leaves the list and the pill drops with it, in the same frame.
+            assertEquals(
+                0,
+                rule.onAllNodesWithText("أوجمنتين", substring = true).fetchSemanticsNodes().size,
+            )
+            assertEquals(1, rule.onAllNodesWithText("1 جديد").fetchSemanticsNodes().size)
+            assertEquals(listOf(11L), dismissed)
         })
     }
 }
