@@ -38,10 +38,22 @@ select distinct on ((l.value::bigint))
        m.strength_ratio,
        m.strength_mg_per_unit,
        m.concentration_mg_per_ml,
-       m.form_note
+       m.form_note,
+       -- the derived strength the card needs to print a volume (was dose-0390; folded in here so
+       -- one view migration carries every column the card reads, and no later file can drop one)
+       f.concentration_mg_per_ml as dose_concentration_mg_per_ml,
+       f.mass_mg as dose_strength_mass_mg,
+       (f.kind_eff = 'concentration_ratio') as dose_strength_is_concentration
   from clinical.product_dose_profile m
   join catalog.product_identifier l
     on l.product_id = m.product_id and l.scheme = 'legacy_row_id'
+  cross join lateral (
+    select s.concentration_mg_per_ml,
+           s.mass_mg,
+           coalesce((select pr.strength_kind from catalog.product pr where pr.product_id = m.product_id),
+                    s.kind, 'per_unit_mass') as kind_eff
+      from clinical.strength_facts_v1(m.product_id) s
+  ) f
  where l.value ~ '^[0-9]+$'
  order by (l.value::bigint), (api.product_dose(m.product_id)->>'applies') desc nulls last;
 
