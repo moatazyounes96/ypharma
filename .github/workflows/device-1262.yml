@@ -101,8 +101,8 @@ jobs:
             echo '--- which tests ran and how they ended:'
             grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
             echo '--- the frames the tests wrote:'
-            adb shell ls /sdcard/Android/data/com.younes.ypharma/files 2>/dev/null || true
-            adb pull /sdcard/Android/data/com.younes.ypharma/files ./device-frames || true
+            adb shell ls /sdcard/Android/data/com.ypharma.app/files 2>/dev/null || true
+            adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames || true
             ls -l ./device-frames || true
             exit "$status"
 

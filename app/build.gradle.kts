@@ -240,7 +240,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // No ui-test-manifest: the app already declares androidx.activity.ComponentActivity in
+    // src/debug/AndroidManifest.xml with exported=false, and that library declares it with
+    // exported=true, which fails the manifest merge (12 Dec 2026).
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:rules:1.6.1")
