@@ -222,12 +222,15 @@ fun NotificationsScreen(
         com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
     }
     LaunchedEffect(reload) {
+        println("NOTIF_DIAG effect enter")
         loading = true
         // The local half of the inbox: dose reminders, read from this device. A failure here must not
         // take the screen down, so it degrades to no local rows rather than to an error state.
+        println("NOTIF_DIAG local begin override=${NotificationsLocalRowsOverride != null}")
         val localRows = (NotificationsLocalRowsOverride ?: runCatching {
             com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
         }.getOrDefault(emptyList())).map { it.toInboxItem(arabic) }
+        println("NOTIF_DIAG local end")
         val ov = NotificationsFrameOverride
         if (ov != null) {
             val merged = newestFirst(ov + localRows)
@@ -236,6 +239,7 @@ fun NotificationsScreen(
             error = null
             loading = false
             refreshing = false
+            println("NOTIF_DIAG fixture exit loading=$loading")
             return@LaunchedEffect
         }
         val forcedError = NotificationsErrorOverride
@@ -245,9 +249,12 @@ fun NotificationsScreen(
             error = forcedError
             loading = false
             refreshing = false
+            println("NOTIF_DIAG fixture exit loading=$loading")
             return@LaunchedEffect
         }
+        println("NOTIF_DIAG network begin")
         val r = CommunityApi.myNotifications()
+        println("NOTIF_DIAG network end ok=${r.ok}")
         error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
         // A successful load with no items is still a successful load: the local reminder rows belong
@@ -289,6 +296,7 @@ fun NotificationsScreen(
         }
         loading = false
         refreshing = false
+        println("NOTIF_DIAG effect exit loading=$loading")
     }
 
     val tokens = ddTokens()
