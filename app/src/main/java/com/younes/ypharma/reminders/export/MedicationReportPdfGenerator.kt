@@ -57,7 +57,7 @@ object MedicationReportPdfGenerator {
     /** Where a continuation page's content starts: below its one-line header. */
     private const val CONTENT_START = 62f
 
-    private const val PLAN_H = 30f
+    private const val PLAN_H = 41f
     private const val DOSE_H = 16f
     private const val HEADING_H = 30f
     private const val RULE_H = 15f
@@ -345,12 +345,18 @@ object MedicationReportPdfGenerator {
                     x = LEFT + 5f,
                     y = yPos,
                 )
+                // Two lines, not one: the times and the instruction were a single long mixed run,
+                // and the second time in it landed on the far side of the instruction where a reader
+                // scanning the block would not see it. The block now states every time on its own
+                // line, so "one time above a log that prints two" cannot happen visually either.
                 yPos += 12f
                 style(10f, tokens.textSecondary.toArgb())
+                draw(t("Schedule: $times", "المواعيد: $times"), x = LEFT + 5f, y = yPos)
+                yPos += 11f
                 draw(
                     t(
-                        "Schedule: $times  ·  Instructions: ${plan.instructions.label(context)}",
-                        "المواعيد: $times  ·  التعليمات: ${plan.instructions.label(context)}",
+                        "Instructions: ${plan.instructions.label(context)}",
+                        "التعليمات: ${plan.instructions.label(context)}",
                     ),
                     x = LEFT + 5f,
                     y = yPos,
