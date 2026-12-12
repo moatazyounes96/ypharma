@@ -1,0 +1,75 @@
+name: Live schema check
+
+# DoseMapReplayTest reads the real dose views over the network and replays them through the shipped
+# selectRules. That makes it a check of the live schema, not a unit test, so it lives here on a
+# nightly run instead of in the unit suite that gates a release (12 Dec 2026: it failed a release
+# build on an IOException at its line 52, which is infrastructure and not the app).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  live-schema:
+    name: Dose map against the live schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Run the live dose-map replay
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest -PincludeLiveTests=true \
+            --tests com.younes.ypharma.DoseMapReplayTest --stacktrace 2>&1 | tail -40
