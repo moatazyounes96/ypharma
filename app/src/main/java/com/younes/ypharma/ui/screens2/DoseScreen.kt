@@ -1306,7 +1306,12 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             if (perDose != null) {
                 val single = Math.abs(perDose.first - perDose.second) < 0.001
                 val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
-                val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
+                // A solid never draws a volume, whatever concentration the row hands it. The card
+                // computed its own millilitres from that concentration alone, so a tablet product with a
+                // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
+                // because the arithmetic happens here. DoseVolumeTest catches it.
+                val volume = if (rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
+                    concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 // The administered amount, from this product's own strength: millilitres for a
                 // liquid, tablets for a solid. Nothing is assumed about the strength; when the
