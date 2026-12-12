@@ -11,7 +11,6 @@ jobs:
     timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
-        with:
 
       - uses: actions/setup-java@v5
         with:
