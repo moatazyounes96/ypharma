@@ -1197,38 +1197,55 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     if (conversion != null) {
-                        if (arabic) {
-                            Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary))
-                        } else {
-                            DdLtr { Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary)) }
-                        }
-                    } else Row(verticalAlignment = Alignment.Bottom) {
-                        DdLtr {
-                            Text(
-                                if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
-                                style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
-                            )
-                        }
-                        if (volume != null) {
-                            Spacer(Modifier.width(4.dp))
-                            DdLtr {
-                                Text(
-                                    "(" + mgText + ")",
-                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
-                                    maxLines = 1,
-                                    softWrap = false,
+                        // The conversion is the whole dose - the mg, the ml and the concentration it was
+                        // divided by - so it gets its own line and the frequency pill goes under it.
+                        // Beside it, the pill overlaid the concentration in both languages.
+                        Column(Modifier.weight(1f)) {
+                            if (arabic) {
+                                Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary))
+                            } else {
+                                DdLtr { Text(conversion, style = ddSt(15.5f, FontWeight.ExtraBold, tokens.textPrimary)) }
+                            }
+                            val freqC = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+                            if (freqC.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                DdPill(
+                                    text = freqC + dosesWord(dosesPerDay, arabic),
+                                    background = tokens.emeraldSurface,
+                                    foreground = tokens.emerald,
+                                    border = tokens.emeraldBorder,
                                 )
                             }
                         }
-                    }
-                    val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
-                    if (freq.isNotBlank()) {
-                        DdPill(
-                            text = freq + dosesWord(dosesPerDay, arabic),
-                            background = tokens.emeraldSurface,
-                            foreground = tokens.emerald,
-                            border = tokens.emeraldBorder,
-                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            DdLtr {
+                                Text(
+                                    if (volume != null) rangeText(volume.first, volume.second, ArNum.unit("mL", arabic), arabic) else mgText,
+                                    style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                )
+                            }
+                            if (volume != null) {
+                                Spacer(Modifier.width(4.dp))
+                                DdLtr {
+                                    Text(
+                                        "(" + mgText + ")",
+                                        style = ddSt(11.5f, FontWeight.Medium, tokens.textPrimary),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                        val freq = (if (arabic) (rule.freqAr ?: rule.freqEn ?: "") else (rule.freqEn ?: rule.freqAr ?: ""))
+                        if (freq.isNotBlank()) {
+                            DdPill(
+                                text = freq + dosesWord(dosesPerDay, arabic),
+                                background = tokens.emeraldSurface,
+                                foreground = tokens.emerald,
+                                border = tokens.emeraldBorder,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))

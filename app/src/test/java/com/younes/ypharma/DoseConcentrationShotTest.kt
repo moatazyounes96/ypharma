@@ -118,9 +118,13 @@ class DoseConcentrationShotTest {
         intervalHours = 12.0,
         maxDosesPerDay = 2.0,
         maxDailyMg = null,
-        freqEn = "25 mg/kg/day in two divided doses.",
-        freqAr = "٢٥ مجم/كجم/يوم مقسمة على جرعتين.",
+        // The rule is dosed per administration, so the frequency text says per dose. The first
+        // version said "per day in two divided doses" while the value was per dose, which made the
+        // control card look like it disagreed with itself: 450 mg a dose at 18 kg is 25 mg/kg a dose.
+        freqEn = "25 mg/kg per dose, twice daily.",
+        freqAr = "٢٥ مجم/كجم لكل جرعة، مرتين يومياً.",
         sourceTitle = "Augmentin SmPC",
+        sourcePublisher = "Egyptian leaflet - Augmentin 457 mg/5 ml powder for oral suspension",
     )
 
     @Before
