@@ -96,7 +96,8 @@ class DoseSliderDragTest {
                 ingredientLabel = r.ingredientLabel,
                 rules = listOf(r),
                 approval = null,
-                concentrationMgPerMl = 91.4,
+                // The live component concentration for this SKU, not the combined 457/5.
+                concentrationMgPerMl = 80.0,
             ),
             weightText = weight,
             ageMonthsText = ageMonths,

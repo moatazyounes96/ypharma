@@ -212,7 +212,11 @@ class SweepMatrixShotTest {
                 ingredientLabel = "Amoxicillin",
                 rules = listOf(amoxRule),
                 approval = null,
-                concentrationMgPerMl = 91.4,
+                // The live figure for this SKU: the view hands a combination product its COMPONENT
+                // concentration (clinical.component_concentration_v1 = 80, the amoxicillin 400 mg/5 ml),
+                // not the combined 457/5 = 91.4. Hand-setting 91.4 made the frame draw 2.5 ml where a
+                // real user sees 2.8.
+                concentrationMgPerMl = 80.0,
             ),
             weightText = "18",
             // The rule set is dosed per weight and per age band, so a frame with only a weight stops at
