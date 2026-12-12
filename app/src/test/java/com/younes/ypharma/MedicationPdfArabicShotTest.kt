@@ -140,7 +140,10 @@ class MedicationPdfArabicShotTest {
             val printed = MedicationReportPdfGenerator.planTimesLabel(detail, arabic = true)
             val logged = placedDoses
                 .filter { it.plan.id == detail.plan.id }
-                .map { AppSettings.time(it.event.effectiveAt(), arabic = true) }
+                // The page draws the log through clock24, so the comparison uses the page's own
+                // clock rather than AppSettings.time: the card convention and the report convention
+                // are deliberately different (main, 12 Dec).
+                .map { MedicationReportPdfGenerator.clock24(it.event.effectiveAt()) }
                 .toSet()
             logged.forEach { label ->
                 assertTrue(

@@ -160,8 +160,14 @@ jobs:
           repeats="${{ inputs.repeats }}"
           case "$repeats" in ''|*[!0-9]*) repeats=1;; esac
           [ "$repeats" -lt 1 ] && repeats=1
+          # test_filter takes a comma-separated list: the digit sweep touches several classes at once,
+          # and one class per run was costing a job each time.
+          FILTER_ARGS=""
+          for f in $(echo "${{ inputs.test_filter }}" | tr ',' ' '); do
+            FILTER_ARGS="$FILTER_ARGS --tests $f"
+          done
           if [ "$repeats" = "1" ]; then
-            ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
+            ./gradlew :app:testDebugUnitTest $FILTER_ARGS -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
           else
             # A flake count, not a one-shot pass. Each repeat is a fresh gradle run of the same
             # class with the task rerun, so a cached result can never be counted as a pass.
