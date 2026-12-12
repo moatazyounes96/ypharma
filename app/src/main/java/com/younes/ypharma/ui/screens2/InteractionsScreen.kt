@@ -18,8 +18,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -27,6 +32,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -484,13 +490,20 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
     val context = androidx.compose.ui.platform.LocalContext.current
     val tokens = ddTokens()
     val tint = severityColor(p.severity)
+    val unrated = isUnratedSeverity(p.severity)
+    val shape = RoundedCornerShape(16.dp)
     Spacer(Modifier.height(10.dp))
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(tint.copy(alpha = 0.10f))
-            .border(1.dp, tint.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+            .clip(shape)
+            // An ungraded row gets no wash at all and a dashed edge: no tint it could share with a
+            // graded severity, and a shape that says "different kind of object".
+            .then(if (unrated) Modifier else Modifier.background(tint.copy(alpha = 0.10f)))
+            .then(
+                if (unrated) Modifier.dashedEdge(1.dp, tint.copy(alpha = 0.55f), shape)
+                else Modifier.border(1.dp, tint.copy(alpha = 0.30f), shape)
+            )
             .padding(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -506,18 +519,33 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             Spacer(Modifier.weight(1f))
             DdPill(
                 text = severityLabel(p.severity, arabic),
-                background = if (isFilledSeverity(p.severity)) tint else tint.copy(alpha = 0.18f),
-                foreground = if (isFilledSeverity(p.severity)) Color.White else tint,
+                background = when {
+                    unrated -> tint.copy(alpha = 0.10f)
+                    isFilledSeverity(p.severity) -> tint
+                    else -> tint.copy(alpha = 0.18f)
+                },
+                foreground = if (isFilledSeverity(p.severity) && !unrated) Color.White else tint,
             )
         }
         // Severity is a value one source records, not the app's own verdict. The line that carries it
         // names that source, so a bare "moderate" is never read as a judgement this app made.
         Spacer(Modifier.height(YpSpace.S6))
         Text(
-            if (arabic) "الشدة من " + severitySource(p, arabic) else "Severity from " + severitySource(p, arabic),
+            if (arabic) (if (unrated) "التسجيل من " else "الشدة من ") + severitySource(p, arabic)
+            else (if (unrated) "Recorded by " else "Severity from ") + severitySource(p, arabic),
             style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
             else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary),
         )
+        if (unrated) {
+            // The half that matters: no grade is not the same as a mild grade.
+            Spacer(Modifier.height(YpSpace.S4))
+            Text(
+                if (arabic) "المصدر سجّل هذا التداخل بدون شدة. هذا لا يعني أنه خفيف."
+                else "The source recorded this interaction without a severity. That does not mean it is mild.",
+                style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = UnratedInk)
+                else YpType.Body.copy(fontSize = 11.sp, color = UnratedInk),
+            )
+        }
         p.mechanism?.let { m ->
             Spacer(Modifier.height(YpSpace.S8))
             Text(
@@ -680,7 +708,9 @@ private fun severityLabel(severity: String, arabic: Boolean): String = when (sev
     "minor" -> if (arabic) "خفيف" else "Minor"
     // 14,190 of the 35,265 recorded pairs carry the level "Unknown". Without this it printed the raw
     // English code inside an Arabic card.
-    "unknown" -> if (arabic) "غير محددة" else "Unknown"
+    // Not a grade name: "غير محددة" sat in the severity slot and read as a fifth grade. This says what
+    // it is instead, so it cannot be scanned as one.
+    "unknown" -> if (arabic) "بدون تصنيف شدة" else "No severity recorded"
     else -> severity
 }
 
@@ -688,14 +718,39 @@ private fun severityLabel(severity: String, arabic: Boolean): String = when (sev
 private fun isFilledSeverity(severity: String): Boolean =
     severity.lowercase() == "contraindicated" || severity.lowercase() == "major"
 
+/**
+ * The colour of a row that carries no grade at all.
+ *
+ * It is deliberately not one of the three severity colours: an ungraded row must not borrow the tint
+ * of a graded one, or a pharmacist scanning colour reads it as the severity it does not have. 39,200
+ * DDInter pairs are in this state, so the row has to look like a different kind of object rather than
+ * a quieter version of the same one.
+ */
+private val UnratedInk = Color(0xFF6B7280)
+
+private fun isUnratedSeverity(severity: String): Boolean {
+    val s = severity.trim().lowercase()
+    return s.isEmpty() || s == "unknown" || s == "غير محددة"
+}
+
 @Composable
 private fun severityColor(severity: String): Color {
     val tokens = ddTokens()
-    return when (severity.lowercase()) {
-        "contraindicated", "major" -> tokens.brand
-        "moderate" -> tokens.accentLookalike
+    return when {
+        isUnratedSeverity(severity) -> UnratedInk
+        severity.lowercase() == "contraindicated" || severity.lowercase() == "major" -> tokens.brand
+        severity.lowercase() == "moderate" -> tokens.accentLookalike
         else -> tokens.textSecondary
     }
+}
+
+/** A dashed edge, so an ungraded row reads as an outline rather than as a tinted card. */
+private fun Modifier.dashedEdge(width: Dp, color: Color, shape: Shape): Modifier = this.drawBehind {
+    val stroke = Stroke(
+        width = width.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f),
+    )
+    drawOutline(shape.createOutline(size, layoutDirection, this), color = color, style = stroke)
 }
 
 @Composable
