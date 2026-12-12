@@ -1,0 +1,98 @@
+# Compile-only check: does the Kotlin in this tree compile at all?
+# No tests, no APK, no emulator. One short run, because a commit on the release line that has never
+# compiled is the one state nobody wants to leave overnight.
+name: Compile check
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [ probe/compile ]
+
+concurrency:
+  group: compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile debug Kotlin
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Compile
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileDebugKotlin --no-daemon --console=plain 2>&1 | tee /tmp/compile.log
+          echo "--- tail ---"
+          tail -40 /tmp/compile.log
