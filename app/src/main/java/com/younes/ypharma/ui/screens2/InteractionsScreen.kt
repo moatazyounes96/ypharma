@@ -501,7 +501,7 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
             // graded severity, and a shape that says "different kind of object".
             .then(if (unrated) Modifier else Modifier.background(tint.copy(alpha = 0.10f)))
             .then(
-                if (unrated) Modifier.dashedEdge(1.dp, tint.copy(alpha = 0.55f), shape)
+                if (unrated) Modifier.dashedEdge(1.dp, tint, shape)
                 else Modifier.border(1.dp, tint.copy(alpha = 0.30f), shape)
             )
             .padding(12.dp),
