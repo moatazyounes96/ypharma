@@ -97,24 +97,33 @@ jobs:
             git log -1 --format='checked out %h %s'
             rm -rf app/build/test-results/testDebugUnitTest
             start=$(date +%s)
-            ./gradlew testDebugUnitTest "$@" --stacktrace > "/tmp/$label.log" 2>&1
+            # The build cache can restore this task's outputs, XML included, in seconds: a run that
+            # restores them proves nothing. Refuse the cache and then read the task line to see
+            # whether the tests actually executed.
+            ./gradlew testDebugUnitTest "$@" --no-build-cache --stacktrace > "/tmp/$label.log" 2>&1
             status=$?
             end=$(date +%s)
             echo "exit=$status wall=$((end-start))s"
             grep -E 'tests completed|BUILD (SUCCESSFUL|FAILED)' "/tmp/$label.log" | tail -3
             grep -E 'FAILED$' "/tmp/$label.log" | grep -v 'Task :app' | head -20 || true
+            taskline=$(grep -E '^> Task :app:testDebugUnitTest' "/tmp/$label.log" | tail -1)
+            echo "task line: ${taskline:-<none>}"
+            case "$taskline" in
+              *FROM-CACHE*|*UP-TO-DATE*|"") echo "::error::$label did not execute its tests: $taskline"; verdict="NOT EXECUTED";;
+              *) verdict="executed";;
+            esac
             files=$(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
             cases=$(grep -ho '<testcase ' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
             failed=$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed 's/[^0-9]//g' | paste -sd+ | bc 2>/dev/null || echo "?")
             {
-              echo "| $label | $sha | exit $status | $((end-start))s | $cases testcases in $files classes | failures $failed |"
+              echo "| $label | $sha | $verdict | exit $status | $((end-start))s | $cases testcases in $files classes | failures $failed |"
             } >> "$SUMMARY"
             cp "/tmp/$label.log" "/tmp/probe-$label.log" 2>/dev/null || true
           }
 
           {
-            echo "| scenario | commit | exit | wall | executed | result |"
-            echo "|---|---|---|---|---|---|"
+            echo "| scenario | commit | executed? | exit | wall | testcases | failures |"
+            echo "|---|---|---|---|---|---|---|"
           } > /tmp/probe-table.md
 
           run_one class-merged fb57a1e4 --tests 'com.younes.ypharma.NotifMatrixShotTest'
