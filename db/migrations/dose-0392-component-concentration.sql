@@ -31,12 +31,15 @@ CREATE OR REPLACE FUNCTION clinical.component_concentration_v1(p_product_id uuid
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'pg_temp'
 AS $function$
-  -- The concentration of the component the rule doses, for a combination product whose component
-  -- masses are verified against a leaflet. Today that is amoxicillin in amox/clav suspensions.
-  -- Two label shapes count as evidence: a total and a volume ("457 mg/5 ml"), or the two component
-  -- masses and a volume ("400 mg + 57 mg / 5 ml"), which states the amoxicillin mass directly and is
-  -- therefore better evidence than a total. A string with a third mass is not read at all: a third
-  -- number means something else is going on and the pair cannot be guessed.
+  -- The concentration of the component the rule doses, for a combination product whose amoxicillin
+  -- mass is stated on the label. Three label shapes count as evidence:
+  --   1. a total and a volume ("457 mg/5 ml"), matched to a verified presentation;
+  --   2. two component masses and a volume with a slash ("400 mg + 57 mg / 5 ml");
+  --   3. two component masses then the volume ("400 mg + 57 mg + 5 ml"), which is the same statement
+  --      with the volume after a plus. Shape 3 is accepted only when the pair is an amoxicillin/
+  --      clavulanate ratio (4:1 or 7:1 within rounding) AND the larger mass is a standard amoxicillin
+  --      strength. Anything else, including a string with a third mass, is not read at all: which two
+  --      numbers are the pair is never inferred from position alone.
   with p as (
     select m.rule_key, m.form_class, cp.strength_display
     from clinical.product_dose_profile m
@@ -44,11 +47,14 @@ AS $function$
     where m.product_id = p_product_id
   ), parsed as (
     select rule_key, form_class,
-           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[1]::numeric as total_mg,
-           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[2]::numeric as total_vol,
-           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[1]::numeric as pair_amox,
-           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[2]::numeric as pair_clav,
-           (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[3]::numeric as pair_vol
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[1]::numeric total_mg,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml'))[2]::numeric total_vol,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[1]::numeric pair_amox,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[2]::numeric pair_clav,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[3]::numeric pair_vol,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[1]::numeric plus_amox,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[2]::numeric plus_clav,
+      (regexp_match(strength_display, '^\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*mg\s*\+\s*([0-9]+(?:\.[0-9]+)?)\s*ml\s*$'))[3]::numeric plus_vol
     from p
   )
   select t.amox_mg_per_ml
@@ -59,6 +65,7 @@ AS $function$
    and (
         (abs(t.total_mg - parsed.total_mg) <= 0.6 and t.volume_ml = parsed.total_vol)
      or (abs(t.amox_mg - parsed.pair_amox) <= 0.6 and abs(t.clav_mg - parsed.pair_clav) <= 0.6 and t.volume_ml = parsed.pair_vol)
+     or (abs(t.amox_mg - parsed.plus_amox) <= 0.6 and abs(t.clav_mg - parsed.plus_clav) <= 0.6 and t.volume_ml = parsed.plus_vol)
    )
   limit 1;
 $function$
