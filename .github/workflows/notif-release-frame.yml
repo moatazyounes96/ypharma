@@ -24,6 +24,11 @@ on:
         description: versionName for the built APK
         required: true
         default: 1.0.263
+  # workflow_dispatch only resolves workflow files that exist on the default branch, and this one
+  # lives on the release branch. A push that touches the file is the way to start it from here.
+  push:
+    paths:
+      - '.github/workflows/notif-release-frame.yml'
 
 permissions:
   contents: read
