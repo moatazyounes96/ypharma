@@ -34,8 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -844,25 +849,39 @@ private fun NotifHeroCard(
         val when_ = notifWhen(hero.createdAt, arabic)
         if (when_.isNotBlank()) append(" · ").append(when_)
     }
+    val shape = RoundedCornerShape(22.dp)
+    val mint = Color(0xFF4FD39C)
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F))))
-            .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp)),
+            .drawWithContent {
+                drawContent()
+                // The card's hairline. On an unread hero the row's own signal goes on the start edge
+                // as well: the 3.5dp bar, drawn over the hairline rather than beside it, because a
+                // hairline next to a bar reads as a border that got brighter instead of a bar.
+                drawRoundRect(
+                    color = mint.copy(alpha = 0.30f),
+                    cornerRadius = CornerRadius(22.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                if (fresh) {
+                    val barWidth = 3.5.dp.toPx()
+                    drawRect(
+                        color = mint,
+                        topLeft = Offset(if (arabic) size.width - barWidth else 0f, 0f),
+                        size = Size(barWidth, size.height),
+                    )
+                }
+            },
     ) {
-        // An unread hero says so the same way an unread row does: the 3.5dp bar on the start edge.
-        // Without it the most prominent item on the screen is the one item that looks read.
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            if (fresh) {
-                Box(Modifier.width(3.5.dp).fillMaxHeight().background(Color(0xFF4FD39C)))
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clickable(onClick = onOpen)
-                    .padding(16.dp),
-            ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(16.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -914,7 +933,6 @@ private fun NotifHeroCard(
                     style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
                     maxLines = 1,
                 )
-                }
             }
         }
     }
