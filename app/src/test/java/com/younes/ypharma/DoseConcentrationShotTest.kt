@@ -88,9 +88,11 @@ class DoseConcentrationShotTest {
         noteEn = null,
         noteAr = null,
         sourceTitle = "Lyrica oral solution SmPC",
+        sourcePublisher = "Egyptian leaflet - Lyrica 20 mg/ml oral solution",
         sourceUrl = null,
         sourceSection = "4.2 Posology",
         sourceQuote = "150 mg a day given as two or three divided doses.",
+        sourceQuoteAr = null,
         reviewStatus = "approved",
     )
 
