@@ -33,9 +33,10 @@
 
 create or replace function clinical.fmt_num_v1(n numeric)
 returns text language sql immutable as $$
+  -- to_char's '#' in the decimal part rounds the value to an integer, so the decimals are fixed at
+  -- two and the trailing zeros stripped instead: 7.5 -> "7.5", 8 -> "8", 7.25 -> "7.25".
   select case when n is null then null
-              when n = round(n) then to_char(round(n), 'FM999999999999990')
-              else rtrim(rtrim(to_char(n, 'FM999999999999990.######'), '0'), '.') end;
+              else rtrim(rtrim(to_char(n, 'FM999999999999990.00'), '0'), '.') end;
 $$;
 
 create or replace function clinical.dose_display_v1(p_low numeric, p_high numeric, p_conc numeric, p_lang text)
