@@ -157,11 +157,19 @@ jobs:
           # no frames in the artifact). The log is still grepped and printed on the way out, and
           # the frames are still uploaded, because a red run is exactly when the picture matters.
           status=0
+          # One --tests per class. Passing the whole comma list as a single --tests argument sends
+          # Gradle one pattern like "A,B", which matches no class at all and reports "No tests found"
+          # - that is what every multi-class frame run on this workflow has been doing.
+          FILTER_ARGS=""
+          for f in $(echo "${{ inputs.test_filter }}" | tr ',' ' '); do
+            FILTER_ARGS="$FILTER_ARGS --tests $f"
+          done
+          echo "filter arguments:$FILTER_ARGS"
           repeats="${{ inputs.repeats }}"
           case "$repeats" in ''|*[!0-9]*) repeats=1;; esac
           [ "$repeats" -lt 1 ] && repeats=1
           if [ "$repeats" = "1" ]; then
-            ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
+            ./gradlew :app:testDebugUnitTest $FILTER_ARGS -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
           else
             # A flake count, not a one-shot pass. Each repeat is a fresh gradle run of the same
             # class with the task rerun, so a cached result can never be counted as a pass.
@@ -171,7 +179,7 @@ jobs:
             fails=0
             while [ "$i" -le "$repeats" ]; do
               echo "=== repeat $i of $repeats ===" | tee -a frames.log
-              if ./gradlew :app:testDebugUnitTest --tests "${{ inputs.test_filter }}" \
+              if ./gradlew :app:testDebugUnitTest $FILTER_ARGS \
                    -Proborazzi.test.record=true --rerun-tasks --stacktrace >> frames.log 2>&1; then
                 passes=$((passes+1))
                 echo "repeat $i: PASS"
