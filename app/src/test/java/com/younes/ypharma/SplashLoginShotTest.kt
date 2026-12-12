@@ -22,9 +22,26 @@ class SplashLoginShotEnTest {
     @get:Rule val rule = createComposeRule()
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
-        rule.setContent { YpharmaTheme { c() } }
-        rule.settleForShot()
-        rule.onRoot().captureRoboImage("sl-$name.png")
+        val mode = System.getProperty("rtlCaptureMode", "baseline")
+        val frozen = mode == "frozen"
+        fun trace(step: String) { if (mode != "baseline") println("CLOCK_PROBE $name $step") }
+        try {
+            if (frozen) rule.mainClock.autoAdvance = false
+            trace("before setContent")
+            rule.setContent { YpharmaTheme { c() } }
+            trace("after setContent")
+            if (frozen) {
+                rule.mainClock.advanceTimeBy(800)
+                rule.waitForIdle()
+            } else {
+                rule.settleForShot()
+            }
+            trace("before capture")
+            rule.onRoot().captureRoboImage("sl-$name.png")
+            trace("after capture")
+        } finally {
+            if (frozen) rule.mainClock.autoAdvance = true
+        }
     }
     @Test fun splashChamomile() = shot("en-splash-chamomile", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f) }
     @Test fun splashLavender() = shot("en-splash-lavender", 2) { SplashScreen(arabic = false, plantIndex = 2, progressOverride = 0.72f) }
@@ -46,9 +63,26 @@ class SplashLoginShotArTest {
     @get:Rule val rule = createComposeRule()
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
-        rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { c() } } }
-        rule.settleForShot()
-        rule.onRoot().captureRoboImage("sl-$name.png")
+        val mode = System.getProperty("rtlCaptureMode", "baseline")
+        val frozen = mode == "frozen"
+        fun trace(step: String) { if (mode != "baseline") println("CLOCK_PROBE $name $step") }
+        try {
+            if (frozen) rule.mainClock.autoAdvance = false
+            trace("before setContent")
+            rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { c() } } }
+            trace("after setContent")
+            if (frozen) {
+                rule.mainClock.advanceTimeBy(800)
+                rule.waitForIdle()
+            } else {
+                rule.settleForShot()
+            }
+            trace("before capture")
+            rule.onRoot().captureRoboImage("sl-$name.png")
+            trace("after capture")
+        } finally {
+            if (frozen) rule.mainClock.autoAdvance = true
+        }
     }
     @Test fun splashChamomile() = shot("ar-splash-chamomile", 0) { SplashScreen(arabic = true, plantIndex = 0, progressOverride = 0.72f) }
     @Test fun splashCalendula() = shot("ar-splash-calendula", 9) { SplashScreen(arabic = true, plantIndex = 9, progressOverride = 0.72f) }
