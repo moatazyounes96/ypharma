@@ -165,6 +165,9 @@ class DoseConcentrationShotTest {
         setLookup(
             DoseLookup.Rules("pregabalin", "Pregabalin", listOf(pregabalinRule()), null, 20.0, true),
             form = "Oral Solution",
+            // The rule's own floor is 216 months; without an age the screen stops at "Enter the age"
+            // and the card is never drawn, which is what the first attempt rendered.
+            age = "240",
         )
         shot("gains-en", arabic = false) { DoseScreen(arabic = false, productId = 6674L, productName = "DEPAPALIN oral solution") }
     }
@@ -175,6 +178,7 @@ class DoseConcentrationShotTest {
         setLookup(
             DoseLookup.Rules("pregabalin", "Pregabalin", listOf(pregabalinRule()), null, 20.0, true),
             form = "محلول فموي",
+            age = "240",
         )
         shot("gains-ar", arabic = true) { DoseScreen(arabic = true, productId = 6674L, productName = "ديبابالين محلول فموي") }
     }
