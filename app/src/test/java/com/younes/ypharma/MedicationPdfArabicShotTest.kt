@@ -16,6 +16,7 @@ import com.younes.ypharma.reminders.data.PlanTime
 import com.younes.ypharma.reminders.data.ScheduleType
 import com.younes.ypharma.reminders.export.MedicationReportPdfGenerator
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,18 +27,16 @@ import java.io.FileOutputStream
 import java.util.Calendar
 
 /**
- * The Arabic report's page, drawn and looked at.
+ * The Arabic report, paginated, with forty-five doses.
  *
- * What this proves and what it does not, stated here because the difference matters:
+ * The report used to stop at eight doses on a single page and say nothing, which made it a clinical
+ * record that was silently short. The defect only shows with more doses than fit, so the fixture
+ * holds twelve: the test asserts that every dose lands on some page, that the report needs more than
+ * one page, and then renders pages one and two so the break can be looked at.
  *
- * - It proves the layout draws, in Cairo, with Arabic text and the app's numerals, on a canvas at
- *   the PDF's own page size. That is what a person would see.
- * - It does NOT prove the PDF file. Robolectric does not implement PdfDocument (the writer throws
- *   "document is closed" at startPage), so a PDF cannot be produced in this harness at all, let
- *   alone rendered. The file is proven on a device or an emulator, where the report is generated,
- *   pulled and its page imaged; that is a separate job and this test is not a substitute for it.
- *
- * The frame is written next to the test so the frames workflow uploads it with the rest.
+ * What this proves and what it does not: it proves the layout and the drawing, in Cairo, in Arabic,
+ * with the app's numerals. It does NOT prove the PDF file - Robolectric does not implement
+ * PdfDocument - so the file, its page count and its byte size are proven on a device.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,61 +56,80 @@ class MedicationPdfArabicShotTest {
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
+    private fun plan(id: Long, name: String) = MedicationPlan(
+        id = id,
+        customName = name,
+        strengthText = "500 mg",
+        form = com.younes.ypharma.reminders.data.DosageForm.TABLET,
+        doseAmount = 1.0,
+        doseUnit = "قرص",
+        instructions = MealInstruction.AFTER_MEAL,
+        startDate = at(0, 0),
+        scheduleType = ScheduleType.FIXED_TIMES,
+    )
+
     @Test
-    fun arabicPageDraws() {
+    fun twelveDosesPaginate() {
         AppSettings.language = AppLanguage.ARABIC
         val context = ApplicationProvider.getApplicationContext<Context>()
 
-        val plan = MedicationPlan(
-            id = 1L,
-            customName = "أموكسيسيلين",
-            strengthText = "500 mg",
-            form = com.younes.ypharma.reminders.data.DosageForm.TABLET,
-            doseAmount = 1.0,
-            doseUnit = "قرص",
-            instructions = MealInstruction.AFTER_MEAL,
-            startDate = at(0, 0),
-            scheduleType = ScheduleType.FIXED_TIMES,
+        val first = plan(1L, "أموكسيسيلين")
+        val second = plan(2L, "باراسيتامول")
+        val details = listOf(
+            MedicationPlanWithDetails(first, listOf(PlanTime(id = 1L, planId = 1L, timeOfDay = "08:00")), null),
+            MedicationPlanWithDetails(second, listOf(PlanTime(id = 2L, planId = 2L, timeOfDay = "20:00")), null),
         )
-        val details = MedicationPlanWithDetails(
-            plan = plan,
-            times = listOf(PlanTime(id = 1L, planId = 1L, timeOfDay = "08:00")),
-            stock = null,
-        )
-        val dose = DoseEventWithPlan(
-            event = DoseEvent(id = 1L, planId = 1L, scheduledAt = at(8, 0), status = DoseStatus.TAKEN),
-            plan = plan,
-        )
-
-        // The PDF's own page size (595 x 842 pt), doubled so the frame is legible.
-        val bitmap = Bitmap.createBitmap(1190, 1684, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.WHITE)
-        MedicationReportPdfGenerator.drawReport(
-            canvas = Canvas(bitmap),
-            context = context,
-            profileName = "مواتز",
-            adherenceRate = 82.5,
-            activePlans = listOf(details),
-            recentDoses = listOf(dose),
-            arabic = true,
-        )
-
-        // Not blank: at least one pixel differs from the white we erased it to. A page of invisible
-        // text - what a missing Arabic typeface produces - fails here.
-        var ink = 0
-        var y = 0
-        while (y < bitmap.height) {
-            var x = 0
-            while (x < bitmap.width) {
-                if (bitmap.getPixel(x, y) != Color.WHITE) ink++
-                x += 4
-            }
-            y += 4
+        // The old report stopped at eight because that was a hard cap, not the geometry: at 16pt a
+        // row, one page holds about thirty. So the fixture carries forty-five - three days of
+        // twice-daily doses for two plans - which is what actually forces a page break.
+        val doses = (0 until 45).map { i ->
+            DoseEventWithPlan(
+                event = DoseEvent(
+                    id = i + 1L,
+                    planId = if (i % 2 == 0) 1L else 2L,
+                    scheduledAt = at(8, 0) - i * 12L * 60L * 60L * 1000L,
+                    status = if (i % 3 == 0) DoseStatus.TAKEN else DoseStatus.SKIPPED,
+                ),
+                plan = if (i % 2 == 0) first else second,
+            )
         }
-        assertTrue("the drawn page is blank", ink > 100)
 
-        FileOutputStream(File("rem-pdf-ar-page1.png")).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        val pages = MedicationReportPdfGenerator.layoutPages(details, doses)
+
+        // Every dose exactly once, and more than one page: the two facts the old report got wrong.
+        val placed = pages.sumOf { it.doses.size }
+        assertEquals("every dose must be placed on some page", 45, placed)
+        assertTrue("forty-five doses must not fit one page", pages.size >= 2)
+        assertEquals("pages must be numbered from one", listOf(1, 2), pages.take(2).map { it.number })
+
+        pages.forEach { page ->
+            val bitmap = Bitmap.createBitmap(1190, 1684, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.WHITE)
+            MedicationReportPdfGenerator.drawPage(
+                canvas = Canvas(bitmap),
+                context = context,
+                profileName = "مواتز",
+                adherenceRate = 82.5,
+                page = page,
+                pageCount = pages.size,
+                arabic = true,
+            )
+
+            var ink = 0
+            var y = 0
+            while (y < bitmap.height) {
+                var x = 0
+                while (x < bitmap.width) {
+                    if (bitmap.getPixel(x, y) != Color.WHITE) ink++
+                    x += 4
+                }
+                y += 4
+            }
+            assertTrue("page ${page.number} is blank", ink > 100)
+
+            FileOutputStream(File("rem-pdf-ar-page${page.number}.png")).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
         }
     }
 }
