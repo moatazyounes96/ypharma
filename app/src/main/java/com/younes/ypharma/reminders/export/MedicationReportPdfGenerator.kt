@@ -333,7 +333,9 @@ object MedicationReportPdfGenerator {
             for (item in page.plans) {
                 yPos += 18f
                 val plan = item.plan
-                val times = item.times.joinToString(", ") { it.timeOfDay }
+                // The plans block and the log must show the same clock the same way: "13:00" above
+                // and "01:00 م" below is the same time written twice, which reads as a contradiction.
+                val times = item.times.joinToString(", ") { planTimeLabel(it.timeOfDay, arabic) }
                 val strength = plan.strengthText ?: ""
                 draw(
                     t(
@@ -420,6 +422,22 @@ object MedicationReportPdfGenerator {
             medicine = dose.plan.customName,
             status = dose.event.status.label(context),
         )
+    }
+
+
+    /** A stored "HH:mm" written the way the report writes every other clock time. */
+    internal fun planTimeLabel(hhmm: String, arabic: Boolean): String {
+        val parts = hhmm.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull()
+        val minute = parts.getOrNull(1)?.toIntOrNull()
+        if (hour == null || minute == null) return hhmm
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, hour)
+            set(java.util.Calendar.MINUTE, minute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return AppSettings.time(cal.timeInMillis, arabic)
     }
 
     fun sharePdf(context: Context, file: File) {
