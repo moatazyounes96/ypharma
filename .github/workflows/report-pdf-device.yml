@@ -11,6 +11,11 @@ on:
         description: Branch to build and test
         required: true
         default: feat/reminders-arabic-numbers
+  # Same trick as emulator.yml: this workflow does not exist on the default branch, so Actions shows
+  # no Run button for it. A push that touches this file starts a run from the branch it lives on.
+  push:
+    paths:
+      - '.github/workflows/report-pdf-device.yml'
 
 jobs:
   report-pdf:
@@ -21,7 +26,7 @@ jobs:
       - name: Check out the branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
