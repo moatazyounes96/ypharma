@@ -40,6 +40,9 @@ import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
 
+/** A slash that never breaks a line: "80 mg/ml" must not wrap into "80 mg/" and "ml". */
+private const val SLASH_WJ = "\u2060/\u2060"
+
 /**
  * Dose calculator.
  *
@@ -1145,9 +1148,6 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
-/** A slash that never breaks a line: "80 mg/ml" must not wrap into "80 mg/" and "ml". */
-private const val SLASH_WJ = "\u2060/\u2060"
-
 private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false, strengthIsConcentration: Boolean = false, concentrationComponent: String? = null) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
