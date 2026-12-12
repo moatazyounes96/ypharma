@@ -140,8 +140,14 @@ jobs:
             sleep $((attempt * 10))
           done
           echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
-          tail -40 warm.log
+          grep -E "^e: |error: " warm.log | head -20 || true
+          tail -200 warm.log
           exit 1
+
+      - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
+        run: |
+          curl -sSf -o /tmp/names.v3.tsv.gz https://ypharma.kineticegypt.com/names.v3.tsv.gz
+          ls -l /tmp/names.v3.tsv.gz
 
       - name: Render the test class
         run: |
