@@ -131,7 +131,48 @@ object MedicationReportPdfGenerator {
             pages += ReportPage(number = pages.size + 1, first = false, plans = plans, doses = doses)
             if (plans.isEmpty() && doses.isEmpty()) break
         }
-        return pages
+        return balanceTail(pages, ordered)
+    }
+
+    /** How many dose rows fit on a page that already carries [planCount] plans. */
+    private fun doseCapacity(first: Boolean, planCount: Int): Int {
+        val top = (if (first) PAGE1_CONTENT_START else CONTENT_START) + planCount * PLAN_H +
+            HEADING_H + RULE_H + TABLE_HEAD_H
+        var y = top
+        var rows = 0
+        while (y + DOSE_H <= BOTTOM) {
+            rows++
+            y += DOSE_H
+        }
+        return rows
+    }
+
+    /**
+     * Orphan control.
+     *
+     * The greedy fill above leaves whatever is over on the last page, and a continuation page holding
+     * one row under a repeated header reads as a rendering failure even when every number on it is
+     * right: the first two-page frame had 30 rows and then a page of white space. When the tail is
+     * one or two rows, the rows are spread evenly over the same pages instead, so a two-page log is
+     * about half and half. Only applied when the even split still fits every page's capacity; a log
+     * that genuinely needs the greedy fill is left alone.
+     */
+    private fun balanceTail(pages: List<ReportPage>, ordered: List<DoseEventWithPlan>): List<ReportPage> {
+        if (pages.size < 2) return pages
+        if (pages.last().doses.size !in 1..2) return pages
+        val total = pages.sumOf { it.doses.size }
+        val n = pages.size
+        val base = total / n
+        val extra = total % n
+        val wanted = pages.indices.map { base + if (it < extra) 1 else 0 }
+        if (pages.indices.any { wanted[it] > doseCapacity(pages[it].first, pages[it].plans.size) }) return pages
+        var idx = 0
+        return pages.mapIndexed { i, page ->
+            val take = wanted[i]
+            val slice = ordered.subList(idx, idx + take)
+            idx += take
+            page.copy(doses = slice)
+        }
     }
 
     fun generateAndSharePdf(
