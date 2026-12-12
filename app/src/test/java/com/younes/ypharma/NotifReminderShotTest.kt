@@ -130,14 +130,10 @@ class NotifReminderShotTest {
             }
         }
         rule.waitForIdle()
-        if (expectDoseRow) {
-            assertEquals(
-                1,
-                rule.onAllNodesWithText("أوجمنتين").fetchSemanticsNodes().size,
-            )
-        } else {
-            assertEquals(0, rule.onAllNodesWithText("أوجمنتين").fetchSemanticsNodes().size)
-        }
+        // The medicine is the row's own line, so the node's text is the medicine plus what the row is
+        // asking; substring because the whole line is one Text.
+        val doseRows = rule.onAllNodesWithText("أوجمنتين", substring = true).fetchSemanticsNodes().size
+        if (expectDoseRow) assertEquals(1, doseRows) else assertEquals(0, doseRows)
         tap?.invoke()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("notif-after-$name.png")
