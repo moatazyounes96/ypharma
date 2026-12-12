@@ -1,0 +1,144 @@
+name: Suite probe
+
+# Main, 16:59. Three runs, same machine, same command, in this order, to decide whether the
+# AppNotIdleException in NotifMatrixShotTest belongs to the merge or to the harness:
+#   1. NotifMatrixShotTest alone on the merged head fb57a1e4
+#   2. NotifMatrixShotTest alone on the pre-merge head 43b19223
+#   3. the full suite on 43b19223
+# Each scenario checks out its own commit, so this file living on a probe branch changes nothing.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/suite-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Three suite runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # Robolectric fetches its android-all jars from Maven; a cold runner can fail that fetch and
+      # the failure then reads as a test failure. Warm it once, the way android.yml does.
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+            -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 > warm.log 2>&1 || true
+          find "$HOME/.m2/repository/org/robolectric" -name 'android-all*.jar' | head -3 || true
+
+      - name: Run the three scenarios
+        run: |
+          set -uo pipefail
+          SUMMARY=/tmp/probe-summary.txt
+          : > "$SUMMARY"
+
+          run_one() {
+            label="$1"; sha="$2"; shift 2
+            echo "=============================================================="
+            echo "### $label  (commit $sha)"
+            git checkout -q --force "$sha"
+            git log -1 --format='checked out %h %s'
+            rm -rf app/build/test-results/testDebugUnitTest
+            start=$(date +%s)
+            ./gradlew testDebugUnitTest "$@" --stacktrace > "/tmp/$label.log" 2>&1
+            status=$?
+            end=$(date +%s)
+            echo "exit=$status wall=$((end-start))s"
+            grep -E 'tests completed|BUILD (SUCCESSFUL|FAILED)' "/tmp/$label.log" | tail -3
+            grep -E 'FAILED$' "/tmp/$label.log" | grep -v 'Task :app' | head -20 || true
+            files=$(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+            cases=$(grep -ho '<testcase ' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+            failed=$(grep -ho 'failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed 's/[^0-9]//g' | paste -sd+ | bc 2>/dev/null || echo "?")
+            {
+              echo "| $label | $sha | exit $status | $((end-start))s | $cases testcases in $files classes | failures $failed |"
+            } >> "$SUMMARY"
+            cp "/tmp/$label.log" "/tmp/probe-$label.log" 2>/dev/null || true
+          }
+
+          {
+            echo "| scenario | commit | exit | wall | executed | result |"
+            echo "|---|---|---|---|---|---|"
+          } > /tmp/probe-table.md
+
+          run_one class-merged fb57a1e4 --tests 'com.younes.ypharma.NotifMatrixShotTest'
+          run_one class-premarge 43b19223 --tests 'com.younes.ypharma.NotifMatrixShotTest'
+          run_one full-premarge 43b19223
+
+          cat "$SUMMARY" >> /tmp/probe-table.md
+          echo
+          echo "---- summary ----"
+          cat /tmp/probe-table.md
+          {
+            echo "## Suite probe"
+            cat /tmp/probe-table.md
+            echo
+            echo "### AppNotIdle counts"
+            for f in class-merged class-premarge full-premarge; do
+              n=$(grep -c 'AppNotIdleException' "/tmp/$f.log" 2>/dev/null || echo 0)
+              echo "- $f: $n AppNotIdleException lines"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the three logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-probe
+          if-no-files-found: warn
+          path: |
+            /tmp/probe-*.log
+            /tmp/probe-table.md
