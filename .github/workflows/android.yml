@@ -254,30 +254,39 @@ jobs:
           echo "::warning::Robolectric warm-up could not fetch the SDK jars after 3 attempts; the unit-test step will fetch them itself."
           tail -40 warm.log
 
-      - name: Unit tests
-        run: |
-          set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
-
-      # A green test step can mean the task was UP-TO-DATE or restored from the Gradle cache, in
-      # which case not one test executed and the tick proves nothing (11 Dec 2026: the record step
-      # that this file replaces had exactly that bug). Read the results the run actually produced.
-      - name: Refuse a test run that executed nothing
-        if: always()
+      - name: Behavior partition (screenshot diagnostic tracked separately)
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          files=(app/build/test-results/testDebugUnitTest/*.xml)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "::error::no test result XML was produced - the unit-test task did not run"
-            exit 1
-          fi
-          n=$(grep -ho '<testcase ' "${files[@]}" | wc -l)
-          echo "testcases executed: $n in ${#files[@]} classes"
-          if [ "$n" -lt 100 ]; then
-            echo "::error::only $n testcases ran - the task was probably up to date or cached, so this run proves nothing"
-            exit 1
-          fi
+          python3 tools/suite_partition.py > shot-classes.txt
+          rm -rf app/build/test-results/testDebugUnitTest
+          start=$SECONDS
+          ./gradlew :app:testDebugUnitTest -PbehaviorPartition=true --no-build-cache --stacktrace 2>&1 | tee gradle-build.log
+          echo "Behavior wall: $((SECONDS-start)) seconds"
+
+      - name: Verify behavior XML before assembly
+        run: |
+          set -euo pipefail
+          python3 - <<'PYREPORT'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          roots = [ET.parse(p).getroot() for p in Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          excluded = set(Path('shot-classes.txt').read_text().splitlines())
+          counts = {k: sum(int(r.get(k, 0)) for r in roots) for k in ('tests','failures','errors','skipped')}
+          print(len(roots),counts)
+          assert len(roots) == 45 and counts == {'tests':250,'failures':0,'errors':0,'skipped':1}, counts
+          assert not any(r.get('name') in excluded for r in roots)
+          skips = [(r.get('name'),t.get('name')) for r in roots for t in r.findall('testcase') if t.find('skipped') is not None]
+          assert skips == [('com.younes.ypharma.SearchChipRailReachabilityTest','aHorizontalSwipeBringsTheFarDepartmentsIn')], skips
+          PYREPORT
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: behavior-proof
+          path: |
+            shot-classes.txt
+            gradle-build.log
+            app/build/test-results/testDebugUnitTest/*.xml
 
       # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
       # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
