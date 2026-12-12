@@ -33,6 +33,7 @@ import java.util.Locale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.younes.ypharma.ui.screens2.DdCard
 
 @Composable
 fun TodayDosesScreen(
@@ -306,17 +307,11 @@ fun DoseEventCard(
 
     val cardShape = RoundedCornerShape(16.dp)
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(com.younes.ypharma.ui.screens2.ddTokens().card, cardShape)
-            .then(
-                if (theme.isGlass || theme.isDark) Modifier.border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().cardBorder, cardShape)
-                else Modifier
-            ),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (theme.isGlass) 0.dp else 2.dp)
+    DdCard(
+        tokens = com.younes.ypharma.ui.screens2.ddTokens(),
+        modifier = Modifier.fillMaxWidth(),
+        radius = 16.dp,
+        padding = 14.dp,
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             // TOP ROW: Time + Status Badge

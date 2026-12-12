@@ -30,6 +30,7 @@ import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.younes.ypharma.ui.screens2.DdCard
 
 @Composable
 fun AddEditPlanScreen(
@@ -187,11 +188,11 @@ fun AddEditPlanScreen(
             }
 
             // 2. MEDICINE NAME & SEARCH FROM CORE DB
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -246,7 +247,7 @@ fun AddEditPlanScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                 .padding(4.dp)
                         ) {
                             cloudHits.forEach { hit ->
@@ -358,7 +359,7 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                    .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                     .padding(10.dp)
                             ) {
                                 Column {
@@ -443,11 +444,11 @@ fun AddEditPlanScreen(
             }
 
             // 4. DOSAGE FORM & INSTRUCTIONS
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -551,11 +552,11 @@ fun AddEditPlanScreen(
             }
 
             // 5. SCHEDULE TYPE & TIMES
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -679,11 +680,11 @@ fun AddEditPlanScreen(
             }
 
             // 6. STOCK TRACKER TOGGLE
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
