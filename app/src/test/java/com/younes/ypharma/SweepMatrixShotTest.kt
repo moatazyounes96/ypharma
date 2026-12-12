@@ -432,149 +432,293 @@ class SweepMatrixShotTest {
     )
 
     // ---- the grid ----------------------------------------------------------------------------
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_01_splash_light_ar() = cell("01-splash", "light", true, "signed out, empty") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_01_splash_light_en() = cell("01-splash", "light", false, "signed out, empty") { SplashScreen(arabic = false, durationMs = 0, progressOverride = 0.5f) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_01_splash_dark_ar() = cell("01-splash", "dark", true, "signed out, empty") { SplashScreen(arabic = true, durationMs = 0, progressOverride = 0.5f) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_01_splash_dark_en() = cell("01-splash", "dark", false, "signed out, empty") { SplashScreen(arabic = false, durationMs = 0, progressOverride = 0.5f) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_02_login_light_ar() = cell("02-login", "light", true, "signed out, empty") { LoginScreen(arabic = true, initialMode = 0) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_02_login_light_en() = cell("02-login", "light", false, "signed out, empty") { LoginScreen(arabic = false, initialMode = 0) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_02_login_dark_ar() = cell("02-login", "dark", true, "signed out, empty") { LoginScreen(arabic = true, initialMode = 0) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_02_login_dark_en() = cell("02-login", "dark", false, "signed out, empty") { LoginScreen(arabic = false, initialMode = 0) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_03_home_light_ar() = cell("03-home", "light", true, "signed out, empty") { HomeScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_03_home_light_en() = cell("03-home", "light", false, "signed out, empty") { HomeScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_03_home_dark_ar() = cell("03-home", "dark", true, "signed out, empty") { HomeScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_03_home_dark_en() = cell("03-home", "dark", false, "signed out, empty") { HomeScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_04_search_light_ar() = cell("04-search", "light", true, "signed out, empty (no query typed)") { SearchScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_04_search_light_en() = cell("04-search", "light", false, "signed out, empty (no query typed)") { SearchScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_04_search_dark_ar() = cell("04-search", "dark", true, "signed out, empty (no query typed)") { SearchScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_04_search_dark_en() = cell("04-search", "dark", false, "signed out, empty (no query typed)") { SearchScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_05_detail_light_ar() = cell("05-detail", "light", true, "signed out, populated (Panadol Extra, fixture)") { DetailScreen(category = "drugs", rowNo = 4269, productId = null, arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_05_detail_light_en() = cell("05-detail", "light", false, "signed out, populated (Panadol Extra, fixture)") { DetailScreen(category = "drugs", rowNo = 4269, productId = null, arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_05_detail_dark_ar() = cell("05-detail", "dark", true, "signed out, populated (Panadol Extra, fixture)") { DetailScreen(category = "drugs", rowNo = 4269, productId = null, arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_05_detail_dark_en() = cell("05-detail", "dark", false, "signed out, populated (Panadol Extra, fixture)") { DetailScreen(category = "drugs", rowNo = 4269, productId = null, arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_06_alternatives_light_ar() = cell("06-alternatives", "light", true, "signed out, populated (one product, two alternatives)") { AlternativesScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_06_alternatives_light_en() = cell("06-alternatives", "light", false, "signed out, populated (one product, two alternatives)") { AlternativesScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_06_alternatives_dark_ar() = cell("06-alternatives", "dark", true, "signed out, populated (one product, two alternatives)") { AlternativesScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_06_alternatives_dark_en() = cell("06-alternatives", "dark", false, "signed out, populated (one product, two alternatives)") { AlternativesScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_07_interactions_light_ar() = cell("07-interactions", "light", true, "signed out, populated (warfarin + aspirin, major)") { InteractionsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_07_interactions_light_en() = cell("07-interactions", "light", false, "signed out, populated (warfarin + aspirin, major)") { InteractionsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_07_interactions_dark_ar() = cell("07-interactions", "dark", true, "signed out, populated (warfarin + aspirin, major)") { InteractionsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_07_interactions_dark_en() = cell("07-interactions", "dark", false, "signed out, populated (warfarin + aspirin, major)") { InteractionsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_08_dose_light_ar() = cell("08-dose", "light", true, "signed out, populated (18 kg, 36 months, one rule)") { DoseScreen(arabic = true, productId = 30259L, productName = if (true) "أوجمنتين ٤٥٧ مجم/٥ مل معلق" else "Augmentin 457 mg/5 ml suspension") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_08_dose_light_en() = cell("08-dose", "light", false, "signed out, populated (18 kg, 36 months, one rule)") { DoseScreen(arabic = false, productId = 30259L, productName = if (false) "أوجمنتين ٤٥٧ مجم/٥ مل معلق" else "Augmentin 457 mg/5 ml suspension") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_08_dose_dark_ar() = cell("08-dose", "dark", true, "signed out, populated (18 kg, 36 months, one rule)") { DoseScreen(arabic = true, productId = 30259L, productName = if (true) "أوجمنتين ٤٥٧ مجم/٥ مل معلق" else "Augmentin 457 mg/5 ml suspension") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_08_dose_dark_en() = cell("08-dose", "dark", false, "signed out, populated (18 kg, 36 months, one rule)") { DoseScreen(arabic = false, productId = 30259L, productName = if (false) "أوجمنتين ٤٥٧ مجم/٥ مل معلق" else "Augmentin 457 mg/5 ml suspension") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_09_lasa_light_ar() = cell("09-lasa", "light", true, "signed out, populated (Losec, two confusables)") { LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_09_lasa_light_en() = cell("09-lasa", "light", false, "signed out, populated (Losec, two confusables)") { LasaPageScreen(arabic = false, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_09_lasa_dark_ar() = cell("09-lasa", "dark", true, "signed out, populated (Losec, two confusables)") { LasaPageScreen(arabic = true, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_09_lasa_dark_en() = cell("09-lasa", "dark", false, "signed out, populated (Losec, two confusables)") { LasaPageScreen(arabic = false, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_10_notifications_light_ar() = cell("10-notifications", "light", true, "signed out, populated (three items, two unread)") { NotificationsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_10_notifications_light_en() = cell("10-notifications", "light", false, "signed out, populated (three items, two unread)") { NotificationsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_10_notifications_dark_ar() = cell("10-notifications", "dark", true, "signed out, populated (three items, two unread)") { NotificationsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_10_notifications_dark_en() = cell("10-notifications", "dark", false, "signed out, populated (three items, two unread)") { NotificationsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_11_saved_light_ar() = cell("11-saved", "light", true, "signed in, populated (two saved medicines)") { SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_11_saved_light_en() = cell("11-saved", "light", false, "signed in, populated (two saved medicines)") { SavedScreen(arabic = false, onBack = {}, onOpen = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_11_saved_dark_ar() = cell("11-saved", "dark", true, "signed in, populated (two saved medicines)") { SavedScreen(arabic = true, onBack = {}, onOpen = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_11_saved_dark_en() = cell("11-saved", "dark", false, "signed in, populated (two saved medicines)") { SavedScreen(arabic = false, onBack = {}, onOpen = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_12_updates_light_ar() = cell("12-updates", "light", true, "signed out, empty") { UpdatesScreen(arabic = true, onBack = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_12_updates_light_en() = cell("12-updates", "light", false, "signed out, empty") { UpdatesScreen(arabic = false, onBack = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_12_updates_dark_ar() = cell("12-updates", "dark", true, "signed out, empty") { UpdatesScreen(arabic = true, onBack = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_12_updates_dark_en() = cell("12-updates", "dark", false, "signed out, empty") { UpdatesScreen(arabic = false, onBack = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_13_support_light_ar() = cell("13-support", "light", true, "signed out, empty") { SupportScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_13_support_light_en() = cell("13-support", "light", false, "signed out, empty") { SupportScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_13_support_dark_ar() = cell("13-support", "dark", true, "signed out, empty") { SupportScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_13_support_dark_en() = cell("13-support", "dark", false, "signed out, empty") { SupportScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_14_policy_light_ar() = cell("14-policy", "light", true, "signed out, populated (terms text)") { PolicyScreen(which = "terms", arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_14_policy_light_en() = cell("14-policy", "light", false, "signed out, populated (terms text)") { PolicyScreen(which = "terms", arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_14_policy_dark_ar() = cell("14-policy", "dark", true, "signed out, populated (terms text)") { PolicyScreen(which = "terms", arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_14_policy_dark_en() = cell("14-policy", "dark", false, "signed out, populated (terms text)") { PolicyScreen(which = "terms", arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_15_verification_light_ar() = cell("15-verification", "light", true, "signed out, empty") { VerificationScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_15_verification_light_en() = cell("15-verification", "light", false, "signed out, empty") { VerificationScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_15_verification_dark_ar() = cell("15-verification", "dark", true, "signed out, empty") { VerificationScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_15_verification_dark_en() = cell("15-verification", "dark", false, "signed out, empty") { VerificationScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_16_blocked_users_light_ar() = cell("16-blocked-users", "light", true, "signed out, empty") { BlockedUsersScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_16_blocked_users_light_en() = cell("16-blocked-users", "light", false, "signed out, empty") { BlockedUsersScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_16_blocked_users_dark_ar() = cell("16-blocked-users", "dark", true, "signed out, empty") { BlockedUsersScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_16_blocked_users_dark_en() = cell("16-blocked-users", "dark", false, "signed out, empty") { BlockedUsersScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_17_tools_light_ar() = cell("17-tools", "light", true, "signed out, static hub") { ToolsHubScreen(arabic = true, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_17_tools_light_en() = cell("17-tools", "light", false, "signed out, static hub") { ToolsHubScreen(arabic = false, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_17_tools_dark_ar() = cell("17-tools", "dark", true, "signed out, static hub") { ToolsHubScreen(arabic = true, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_17_tools_dark_en() = cell("17-tools", "dark", false, "signed out, static hub") { ToolsHubScreen(arabic = false, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_18_community_light_ar() = cell("18-community", "light", true, "signed out, empty") { CommunityScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_18_community_light_en() = cell("18-community", "light", false, "signed out, empty") { CommunityScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_18_community_dark_ar() = cell("18-community", "dark", true, "signed out, empty") { CommunityScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_18_community_dark_en() = cell("18-community", "dark", false, "signed out, empty") { CommunityScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_19_post_create_light_ar() = cell("19-post-create", "light", true, "signed in, empty form") { PostCreateScreen(arabic = true, onClose = {}, onPublished = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_19_post_create_light_en() = cell("19-post-create", "light", false, "signed in, empty form") { PostCreateScreen(arabic = false, onClose = {}, onPublished = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_19_post_create_dark_ar() = cell("19-post-create", "dark", true, "signed in, empty form") { PostCreateScreen(arabic = true, onClose = {}, onPublished = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_19_post_create_dark_en() = cell("19-post-create", "dark", false, "signed in, empty form") { PostCreateScreen(arabic = false, onClose = {}, onPublished = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_20_profile_light_ar() = cell("20-profile", "light", true, "signed out, empty") { ProfileScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_20_profile_light_en() = cell("20-profile", "light", false, "signed out, empty") { ProfileScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_20_profile_dark_ar() = cell("20-profile", "dark", true, "signed out, empty") { ProfileScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_20_profile_dark_en() = cell("20-profile", "dark", false, "signed out, empty") { ProfileScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_21_user_profile_light_ar() = cell("21-user-profile", "light", true, "signed out, empty") { UserProfileScreen(arabic = true, authorId = "qa-peer") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_21_user_profile_light_en() = cell("21-user-profile", "light", false, "signed out, empty") { UserProfileScreen(arabic = false, authorId = "qa-peer") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_21_user_profile_dark_ar() = cell("21-user-profile", "dark", true, "signed out, empty") { UserProfileScreen(arabic = true, authorId = "qa-peer") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_21_user_profile_dark_en() = cell("21-user-profile", "dark", false, "signed out, empty") { UserProfileScreen(arabic = false, authorId = "qa-peer") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_22_dm_inbox_light_ar() = cell("22-dm-inbox", "light", true, "signed out, empty") { DmInboxScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_22_dm_inbox_light_en() = cell("22-dm-inbox", "light", false, "signed out, empty") { DmInboxScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_22_dm_inbox_dark_ar() = cell("22-dm-inbox", "dark", true, "signed out, empty") { DmInboxScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_22_dm_inbox_dark_en() = cell("22-dm-inbox", "dark", false, "signed out, empty") { DmInboxScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_23_dm_thread_light_ar() = cell("23-dm-thread", "light", true, "signed out, empty") { DmThreadScreen(arabic = true, otherId = "qa-peer", otherName = "QA peer") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_23_dm_thread_light_en() = cell("23-dm-thread", "light", false, "signed out, empty") { DmThreadScreen(arabic = false, otherId = "qa-peer", otherName = "QA peer") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_23_dm_thread_dark_ar() = cell("23-dm-thread", "dark", true, "signed out, empty") { DmThreadScreen(arabic = true, otherId = "qa-peer", otherName = "QA peer") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_23_dm_thread_dark_en() = cell("23-dm-thread", "dark", false, "signed out, empty") { DmThreadScreen(arabic = false, otherId = "qa-peer", otherName = "QA peer") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_24_edit_account_light_ar() = cell("24-edit-account", "light", true, "signed out, empty") { EditAccountScreen(arabic = true, onBack = {}, onOpenVerification = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_24_edit_account_light_en() = cell("24-edit-account", "light", false, "signed out, empty") { EditAccountScreen(arabic = false, onBack = {}, onOpenVerification = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_24_edit_account_dark_ar() = cell("24-edit-account", "dark", true, "signed out, empty") { EditAccountScreen(arabic = true, onBack = {}, onOpenVerification = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_24_edit_account_dark_en() = cell("24-edit-account", "dark", false, "signed out, empty") { EditAccountScreen(arabic = false, onBack = {}, onOpenVerification = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_25_settings_light_ar() = cell("25-settings", "light", true, "signed out, static") { SettingsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_25_settings_light_en() = cell("25-settings", "light", false, "signed out, static") { SettingsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_25_settings_dark_ar() = cell("25-settings", "dark", true, "signed out, static") { SettingsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_25_settings_dark_en() = cell("25-settings", "dark", false, "signed out, static") { SettingsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_26_storage_light_ar() = cell("26-storage", "light", true, "signed out, static") { StorageScreen(arabic = true, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_26_storage_light_en() = cell("26-storage", "light", false, "signed out, static") { StorageScreen(arabic = false, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_26_storage_dark_ar() = cell("26-storage", "dark", true, "signed out, static") { StorageScreen(arabic = true, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_26_storage_dark_en() = cell("26-storage", "dark", false, "signed out, static") { StorageScreen(arabic = false, onBack = {}, onSelectTab = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_27_forgot_email_light_ar() = cell("27-forgot-email", "light", true, "signed out, empty form") { ForgotEmailScreen(arabic = true, onSubmit = { null }) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_27_forgot_email_light_en() = cell("27-forgot-email", "light", false, "signed out, empty form") { ForgotEmailScreen(arabic = false, onSubmit = { null }) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_27_forgot_email_dark_ar() = cell("27-forgot-email", "dark", true, "signed out, empty form") { ForgotEmailScreen(arabic = true, onSubmit = { null }) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_27_forgot_email_dark_en() = cell("27-forgot-email", "dark", false, "signed out, empty form") { ForgotEmailScreen(arabic = false, onSubmit = { null }) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_28_otp_light_ar() = cell("28-otp", "light", true, "signed out, empty code boxes") { OtpCodeScreen(arabic = true, email = "qa@example.com", onVerified = {}, onBack = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_28_otp_light_en() = cell("28-otp", "light", false, "signed out, empty code boxes") { OtpCodeScreen(arabic = false, email = "qa@example.com", onVerified = {}, onBack = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_28_otp_dark_ar() = cell("28-otp", "dark", true, "signed out, empty code boxes") { OtpCodeScreen(arabic = true, email = "qa@example.com", onVerified = {}, onBack = {}) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_28_otp_dark_en() = cell("28-otp", "dark", false, "signed out, empty code boxes") { OtpCodeScreen(arabic = false, email = "qa@example.com", onVerified = {}, onBack = {}) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_29_password_change_light_ar() = cell("29-password-change", "light", true, "signed out, empty form") { PasswordChangeScreen(arabic = true, email = "qa@example.com") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_29_password_change_light_en() = cell("29-password-change", "light", false, "signed out, empty form") { PasswordChangeScreen(arabic = false, email = "qa@example.com") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_29_password_change_dark_ar() = cell("29-password-change", "dark", true, "signed out, empty form") { PasswordChangeScreen(arabic = true, email = "qa@example.com") }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_29_password_change_dark_en() = cell("29-password-change", "dark", false, "signed out, empty form") { PasswordChangeScreen(arabic = false, email = "qa@example.com") }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_30_reset_password_light_ar() = cell("30-reset-password", "light", true, "signed out, empty form") { ResetPasswordScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_30_reset_password_light_en() = cell("30-reset-password", "light", false, "signed out, empty form") { ResetPasswordScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_30_reset_password_dark_ar() = cell("30-reset-password", "dark", true, "signed out, empty form") { ResetPasswordScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_30_reset_password_dark_en() = cell("30-reset-password", "dark", false, "signed out, empty form") { ResetPasswordScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_31_today_doses_light_ar() = cell("31-today-doses", "light", true, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_31_today_doses_light_en() = cell("31-today-doses", "light", false, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_31_today_doses_dark_ar() = cell("31-today-doses", "dark", true, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_31_today_doses_dark_en() = cell("31-today-doses", "dark", false, "signed in, populated (two plans seeded, doses for today)") { TodayDosesScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_32_plans_list_light_ar() = cell("32-plans-list", "light", true, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_32_plans_list_light_en() = cell("32-plans-list", "light", false, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_32_plans_list_dark_ar() = cell("32-plans-list", "dark", true, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_32_plans_list_dark_en() = cell("32-plans-list", "dark", false, "signed in, populated (two plans seeded)") { PlansListScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_33_add_edit_plan_light_ar() = cell("33-add-edit-plan", "light", true, "signed in, empty form") { AddEditPlanScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_33_add_edit_plan_light_en() = cell("33-add-edit-plan", "light", false, "signed in, empty form") { AddEditPlanScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_33_add_edit_plan_dark_ar() = cell("33-add-edit-plan", "dark", true, "signed in, empty form") { AddEditPlanScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_33_add_edit_plan_dark_en() = cell("33-add-edit-plan", "dark", false, "signed in, empty form") { AddEditPlanScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_34_adherence_history_light_ar() = cell("34-adherence-history", "light", true, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_34_adherence_history_light_en() = cell("34-adherence-history", "light", false, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_34_adherence_history_dark_ar() = cell("34-adherence-history", "dark", true, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_34_adherence_history_dark_en() = cell("34-adherence-history", "dark", false, "signed in, populated (doses generated from the two plans)") { AdherenceHistoryScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_35_reminder_settings_light_ar() = cell("35-reminder-settings", "light", true, "signed in, defaults") { ReminderSettingsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_35_reminder_settings_light_en() = cell("35-reminder-settings", "light", false, "signed in, defaults") { ReminderSettingsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_35_reminder_settings_dark_ar() = cell("35-reminder-settings", "dark", true, "signed in, defaults") { ReminderSettingsScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_35_reminder_settings_dark_en() = cell("35-reminder-settings", "dark", false, "signed in, defaults") { ReminderSettingsScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_36_battery_guide_light_ar() = cell("36-battery-guide", "light", true, "signed in, static") { BatteryOptimizationGuideScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_36_battery_guide_light_en() = cell("36-battery-guide", "light", false, "signed in, static") { BatteryOptimizationGuideScreen(arabic = false) }
+    @Config(qualifiers = "ar-rEG-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_36_battery_guide_dark_ar() = cell("36-battery-guide", "dark", true, "signed in, static") { BatteryOptimizationGuideScreen(arabic = true) }
+    @Config(qualifiers = "en-rUS-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
     @Test fun cell_36_battery_guide_dark_en() = cell("36-battery-guide", "dark", false, "signed in, static") { BatteryOptimizationGuideScreen(arabic = false) }
 
     /**
