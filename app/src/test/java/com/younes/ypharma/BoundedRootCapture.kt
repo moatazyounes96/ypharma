@@ -9,31 +9,43 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.github.takahirom.roborazzi.captureRoboImage
 
-// Probe only. Rule.setContent and SemanticsNodeInteraction.captureRoboImage both wait for idle.
-internal fun AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>.captureBoundedRoot(
-    path: String,
-    extraFixtureMillis: Long = 0,
-    content: @Composable () -> Unit,
-) {
+import androidx.compose.ui.test.onRoot
+
+private val boundedEnabled get() = System.getProperty("boundedCapture") == "true"
+private typealias ShotRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
+
+// Test setup is bounded, but semantic actions and assertions still use the normal Compose APIs.
+internal fun ShotRule.setShotContent(content: @Composable () -> Unit) {
+    if (!boundedEnabled) { setContent(content); return }
+    mainClock.autoAdvance = false
+    runOnUiThread {
+        activity.setContentView(ComposeView(activity).apply { setContent(content) })
+    }
+    repeat(5) { mainClock.advanceTimeByFrame() }
+    runOnUiThread { layoutShotHost() }
+}
+
+private fun ShotRule.layoutShotHost(): android.view.View {
+    val root = activity.window.decorView
+    val width = root.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
+    val height = root.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
+    check(width > 0 && height > 0) { "No visible host to capture" }
+    val exact = android.view.View.MeasureSpec.EXACTLY
+    root.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, exact), android.view.View.MeasureSpec.makeMeasureSpec(height, exact))
+    root.layout(0, 0, width, height)
+    return root
+}
+
+internal fun ShotRule.captureShotFrame(path: String) {
+    if (!boundedEnabled) { onRoot().captureRoboImage(path); return }
     val original = mainClock.autoAdvance
     mainClock.autoAdvance = false
     try {
-        lateinit var view: ComposeView
-        runOnUiThread {
-            view = ComposeView(activity).apply { setContent(content) }
-            activity.setContentView(view)
-        }
         repeat(5) { mainClock.advanceTimeByFrame() }
-        if (extraFixtureMillis > 0) mainClock.advanceTimeBy(extraFixtureMillis)
         val bitmap = runOnUiThread {
-            val root = activity.window.decorView
-            val width = root.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
-            val height = root.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
-            check(width > 0 && height > 0) { "No visible host to capture" }
-            // Explicit traversal is needed in Robolectric; it does not draw a real window.
-            root.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
-                android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY))
-            root.layout(0, 0, width, height)
+            val root = layoutShotHost()
+            val container = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
+            val view = container.getChildAt(0) as? ComposeView ?: error("No Compose host to capture")
             check(view.childCount > 0 && view.width > 0 && view.height > 0) { "Compose host did not compose/layout" }
             val location = IntArray(2)
             view.getLocationInWindow(location)

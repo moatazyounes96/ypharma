@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,7 +89,7 @@ private fun shoot(
     AlternativesPeersOverride = peers
     AlternativesAtcOverride = atc
     try {
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     AlternativesScreen(arabic = true)
@@ -98,7 +99,7 @@ private fun shoot(
         // settleForShot() is the gate. A waitForIdle within three lines of the capture fails
         // ShotSettleGuardTest, and the frame is what matters, not an idle looper.
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     } finally {
         AlternativesHitsOverride = null
         AlternativesPickedOverride = null
@@ -112,7 +113,7 @@ private fun shoot(
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class AlternativesShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppSettings.language = AppLanguage.ENGLISH

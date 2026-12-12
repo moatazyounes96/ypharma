@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "ar-ldrtl-w390dp-h900dp-port-mdpi-keyshidden-nonav")
 class VerificationScreenShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppThemeState.style = ThemeStyle.STANDARD
@@ -41,7 +42,7 @@ class VerificationScreenShotTest {
     private fun shot(name: String, dark: Boolean, status: String, reason: String = "") {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     VerificationScreen(
@@ -56,7 +57,7 @@ class VerificationScreenShotTest {
         // the four-theme patch and was the only one still using the unbounded wait, which is the
         // 60-second AppNotIdleException family (11 Dec 2026).
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("frames-verification-$name.png")
+        rule.captureShotFrame("frames-verification-$name.png")
     }
 
     /** No request yet: the uploader is open and the button offers to send one. */

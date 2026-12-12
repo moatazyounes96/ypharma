@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -83,7 +84,7 @@ private val vrRecents = listOf(
 )
 
 abstract class BaseVrShots(private val tag: String, private val arabic: Boolean, private val dark: Boolean, private val glass: Boolean = false) {
-    @get:Rule val composeRule = createComposeRule()
+    @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     protected fun shot(name: String, content: @Composable () -> Unit) = shotInternal(name, null, content)
 
@@ -93,7 +94,7 @@ abstract class BaseVrShots(private val tag: String, private val arabic: Boolean,
     private fun shotInternal(name: String, awaitSubstring: String?, content: @Composable () -> Unit) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.style = if (glass) com.younes.ypharma.ui.theme.ThemeStyle.GLASS else com.younes.ypharma.ui.theme.ThemeStyle.STANDARD
-        composeRule.setContent {
+        composeRule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     CompositionLocalProvider(
@@ -108,7 +109,7 @@ abstract class BaseVrShots(private val tag: String, private val arabic: Boolean,
             }
         }
         composeRule.settleForShot()
-        composeRule.onRoot().captureRoboImage("vr-$name-$tag.png")
+        composeRule.captureShotFrame("vr-$name-$tag.png")
     }
 
     @After fun resetHooks() {

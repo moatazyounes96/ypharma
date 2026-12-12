@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -35,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-ldrtl-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class GlassAppearanceScreenShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun resetAppearance() {
         AppSettings.language = AppLanguage.ENGLISH
@@ -50,7 +51,7 @@ class GlassAppearanceScreenShotTest {
         AppThemeState.style = ThemeStyle.GLASS
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     SettingsScreen(arabic = true)
@@ -58,7 +59,7 @@ class GlassAppearanceScreenShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     /**
@@ -72,7 +73,7 @@ class GlassAppearanceScreenShotTest {
         AppThemeState.style = ThemeStyle.GLASS
         AppThemeState.mode = AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     SettingsScreen(arabic = true)

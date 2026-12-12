@@ -8,7 +8,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
@@ -56,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class HomeHeaderPinShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun clear() {
         HomeSlidesPreviewOverride = null
@@ -81,7 +82,7 @@ class HomeHeaderPinShotTest {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 val screen: @Composable () -> Unit = {
                     HomeScreen(
@@ -106,7 +107,7 @@ class HomeHeaderPinShotTest {
 
     @Test fun atRestAr() {
         render()
-        rule.onRoot().captureRoboImage("pin-ar-rest.png")
+        rule.captureShotFrame("pin-ar-rest.png")
         // The header ends on the last pixel of the grey band, and the page starts there: no strip and
         // no gap of our own between them (Moa, 12 Dec 2026).
         val header = rule.onNodeWithTag("home-header").fetchSemanticsNode().boundsInRoot
@@ -122,7 +123,7 @@ class HomeHeaderPinShotTest {
         render()
         scrollDown()
         // Capture first: a red assertion below must still leave the frame in the artifact.
-        rule.onRoot().captureRoboImage("pin-ar-scrolled.png")
+        rule.captureShotFrame("pin-ar-scrolled.png")
 
         // The search field is the one thing in the header worth pinning, so it must still be on
         // screen 320dp down the page.
@@ -156,7 +157,7 @@ class HomeHeaderPinShotTest {
         val distance = cardAtRest.top - header.bottom
         rule.onNodeWithTag("home-scroll").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("pin-ar-card-flush.png")
+        rule.captureShotFrame("pin-ar-card-flush.png")
         val card = rule.onNodeWithTag("home-admin-carousel").fetchSemanticsNode().boundsInRoot
         val scroll = rule.onNodeWithTag("home-scroll").fetchSemanticsNode().boundsInRoot
         // The second line is the one that fails on the commit that kept a strip: there the scroll

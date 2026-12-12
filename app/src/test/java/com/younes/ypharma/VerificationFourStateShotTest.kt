@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h1100dp-port-mdpi-keyshidden-nonav")
 class VerificationFourStateShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppThemeState.style = ThemeStyle.STANDARD
@@ -58,7 +59,7 @@ class VerificationFourStateShotTest {
     private fun shot(stateName: String, theme: FourTheme, arabic: Boolean) {
         AppThemeState.style = if (theme == FourTheme.GLASS_DARK || theme == FourTheme.GLASS_LIGHT) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (theme == FourTheme.DARK || theme == FourTheme.GLASS_DARK) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 YpTestStatusBarInset provides 12.dp,
@@ -74,7 +75,7 @@ class VerificationFourStateShotTest {
         // the four-theme patch and was the only one still using the unbounded wait, which is the
         // 60-second AppNotIdleException family (11 Dec 2026).
         rule.settleForShot()
-        rule.onRoot().captureRoboImage(
+        rule.captureShotFrame(
             "frames-verify-$stateName-${themeName(theme)}-${if (arabic) "ar" else "en"}.png"
         )
     }

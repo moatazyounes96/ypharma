@@ -7,7 +7,8 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ import org.robolectric.annotation.GraphicsMode
  * missing from the card, two means the same word is printed twice on a product page.
  */
 class DrugDetailsRedesignShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DetailPreviewOverride = null
@@ -129,7 +130,7 @@ class DrugDetailsRedesignShotTest {
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         DetailPreviewOverride = stress
         DetailReviewsPreviewOverride = if (signedIn) reviews else null
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(
                     YpTestStatusBarInset provides 0.dp,
@@ -140,7 +141,7 @@ class DrugDetailsRedesignShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("dd-$name.png")
+        rule.captureShotFrame("dd-$name.png")
     }
 
     private fun verifyHeaderAndMaker(ar: Boolean, dark: Boolean, long: Boolean = false, noArabicMaker: Boolean = false) {
@@ -152,7 +153,7 @@ class DrugDetailsRedesignShotTest {
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = ar)
@@ -186,7 +187,7 @@ class DrugDetailsRedesignShotTest {
         val lang = if (ar) "ar" else "en"
         val theme = if (dark) "dark" else "light"
         val sample = if (long) "long" else if (noArabicMaker) "no-ar-maker" else "tenotens"
-        rule.onRoot().captureRoboImage("dd-header-$sample-$lang-$theme.png")
+        rule.captureShotFrame("dd-header-$sample-$lang-$theme.png")
     }
 
     /**
@@ -216,7 +217,7 @@ class DrugDetailsRedesignShotTest {
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = ar)
@@ -225,7 +226,7 @@ class DrugDetailsRedesignShotTest {
         }
         rule.settleForShot()
         rule.waitUntil(5_000) { rule.onNodeWithTag("detail-maker-logo").isDisplayed() }
-        rule.onRoot().captureRoboImage("dd-logo-$name.png")
+        rule.captureShotFrame("dd-logo-$name.png")
     }
 
     /**
@@ -236,7 +237,7 @@ class DrugDetailsRedesignShotTest {
         DetailPreviewOverride = tenotens
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     DetailScreen(category = "drugs", rowNo = tenotens.rowNo, productId = tenotens.productId, arabic = ar)
@@ -274,7 +275,7 @@ class DrugDetailsRedesignShotTest {
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = false)

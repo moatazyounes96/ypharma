@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -50,7 +51,7 @@ import kotlin.math.roundToInt
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-ldrtl-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class GlassSheetSweepTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun resetAppearance() {
         AppSettings.language = AppLanguage.ENGLISH
@@ -73,7 +74,7 @@ class GlassSheetSweepTest {
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
         val p = palette(dark, percent)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme(paletteOverride = p) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     SettingsScreen(arabic = true)
@@ -81,7 +82,7 @@ class GlassSheetSweepTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     private fun probe(name: String, dark: Boolean, percent: Int) {
@@ -90,7 +91,7 @@ class GlassSheetSweepTest {
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
         val p = palette(dark, percent)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme(paletteOverride = p) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Box(Modifier.fillMaxSize()) {
@@ -100,7 +101,7 @@ class GlassSheetSweepTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     @Test fun screen_light_72() = screen("glass-sweep-light-72", false, 72)

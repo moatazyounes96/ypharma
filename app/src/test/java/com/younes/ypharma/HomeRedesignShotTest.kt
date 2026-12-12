@@ -6,7 +6,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
@@ -48,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2400dp-port-mdpi-keyshidden-nonav")
 class HomeRedesignShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     // A trade name long enough to run past the field in both languages.
     private val longArabicName =
@@ -88,7 +89,7 @@ class HomeRedesignShotTest {
     ) {
         setTheme(style, dark)
         HomeSuggestionOverride = suggestions
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 val screen: @Composable () -> Unit = { HomeScreen(arabic = ar, initialQuery = query) }
                 if (ar) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }
@@ -100,7 +101,7 @@ class HomeRedesignShotTest {
             rule.onNodeWithTag("dept-rail-list").performScrollToIndex(7)
             rule.settleForShot()
         }
-        rule.onRoot().captureRoboImage("vr-home-$name.png")
+        rule.captureShotFrame("vr-home-$name.png")
     }
 
     // ---- four themes, Arabic RTL -------------------------------------------------------------
@@ -132,7 +133,7 @@ class HomeRedesignShotTest {
 
     private fun railReachable(ar: Boolean) {
         setTheme(ThemeStyle.STANDARD, dark = false)
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 val screen: @Composable () -> Unit = { HomeScreen(arabic = ar) }
                 if (ar) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }

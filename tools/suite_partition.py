@@ -12,7 +12,7 @@ for path in root.rglob('*.kt'):
         body=source[m.start() : ms[i+1].start() if i+1<len(ms) else len(source)]
         abstract=m[1]=='abstract'
         inherits=re.search(r':\s*(\w+)\s*\(',m[3])
-        capture=bool(re.search(r'\.capture(?:RoboImage|ToImage)\s*\(|\b(?:RoborazziRule|Paparazzi)\s*\(|\.compress\(Bitmap\.CompressFormat\.PNG',body))
+        capture=bool(re.search(r'\.capture(?:RoboImage|ToImage|ShotFrame)\s*\(|\b(?:RoborazziRule|Paparazzi)\s*\(|\.compress\(Bitmap\.CompressFormat\.PNG',body))
         test=bool(re.search(r'@Test\b',body))
         classes[m[2]]=(pkg[1],abstract,inherits[1] if inherits else None,capture,test)
 

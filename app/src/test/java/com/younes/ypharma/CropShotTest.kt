@@ -1,6 +1,7 @@
 package com.younes.ypharma
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -16,7 +17,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-xxhdpi-keyshidden-nonav")
 class CropVisualReviewTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun testBitmap(): android.graphics.Bitmap {
         val w = 1200; val h = 800
@@ -32,14 +33,14 @@ class CropVisualReviewTest {
     }
 
     @Test fun cropEn() {
-        rule.setContent { YpharmaTheme { SignupCropScreen(arabic = false, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
+        rule.setShotContent { YpharmaTheme { SignupCropScreen(arabic = false, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("vr-crop-en.png")
+        rule.captureShotFrame("vr-crop-en.png")
     }
 
     @Test fun cropAr() {
-        rule.setContent { YpharmaTheme { SignupCropScreen(arabic = true, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
+        rule.setShotContent { YpharmaTheme { SignupCropScreen(arabic = true, src = testBitmap(), onCancel = {}, onDone = { _, _ -> }) } }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("vr-crop-ar.png")
+        rule.captureShotFrame("vr-crop-ar.png")
     }
 }

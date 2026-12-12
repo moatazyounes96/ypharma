@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -76,7 +77,7 @@ private fun rule419() = DoseRule(
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class DoseAdministeredShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DosePreviewOverride = null
@@ -105,7 +106,7 @@ class DoseAdministeredShotTest {
             ageMonthsText = ageMonths,
             form = if (r.formFilter.contains("solid")) "Tablet" else "Oral suspension",
         )
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     DoseScreen(arabic = true, productId = 3431L, productName = if (r.id == 193L) "Augmentin" else "Amoxicillin")
@@ -116,7 +117,7 @@ class DoseAdministeredShotTest {
         // The arithmetic line only exists for a per-kg rule; a fixed dose has no mg/kg working.
         if (r.mgPerKgLow != null) rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     // Augmentin 457 mg/5 ml = 91.4 mg/ml: 250-450 mg is 2.7-4.9 ml, every 12 hours.

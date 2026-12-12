@@ -21,17 +21,13 @@ import org.robolectric.annotation.GraphicsMode
 abstract class BaseShots(private val tag: String, private val rtl: Boolean) {
     @get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
     protected fun shot(name: String, content: @Composable () -> Unit) {
-        val body: @Composable () -> Unit = {
+        composeRule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 if (rtl) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
                 else content()
             }
         }
-        if (System.getProperty("boundedCapture") == "true") composeRule.captureBoundedRoot("bounded-$name-$tag.png", content = body)
-        else {
-            composeRule.setContent(body)
-            composeRule.onRoot().captureRoboImage("$name-$tag.png")
-        }
+        composeRule.captureShotFrame("$name-$tag.png")
     }
 }
 

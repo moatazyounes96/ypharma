@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2400dp-port-mdpi-keyshidden-nonav")
 class HomeSlidesCasesShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun clear() {
         HomeSlideImageOverride = null
@@ -66,7 +67,7 @@ class HomeSlidesCasesShotTest {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 val screen: @Composable () -> Unit = { HomeScreen(arabic = ar, initialQuery = "") }
                 if (ar) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }
@@ -74,7 +75,7 @@ class HomeSlidesCasesShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("slides-$name.png")
+        rule.captureShotFrame("slides-$name.png")
     }
 
     @Test fun seededAr() = frame("seeded-ar", seededSlides(), ar = true)

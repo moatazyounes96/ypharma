@@ -1,6 +1,7 @@
 package com.younes.ypharma
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -29,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class AvailabilityCardShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DetailPreviewOverride = null
@@ -71,9 +72,9 @@ class AvailabilityCardShotTest {
 
     private fun render(name: String, arabic: Boolean) {
         DetailPreviewOverride = pkg
-        rule.setContent { YpharmaTheme { DetailScreen(category = "drugs", rowNo = 6467L, productId = "PRD-6467", arabic = arabic) } }
+        rule.setShotContent { YpharmaTheme { DetailScreen(category = "drugs", rowNo = 6467L, productId = "PRD-6467", arabic = arabic) } }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("availability-$name.png")
+        rule.captureShotFrame("availability-$name.png")
     }
 
     @Test fun inStock() {

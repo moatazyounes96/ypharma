@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -112,7 +113,7 @@ import org.junit.AfterClass
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class SweepMatrixShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val amox = SearchIdxRow(
         category = "drugs",
@@ -435,13 +436,13 @@ class SweepMatrixShotTest {
     /** Renders one screen in one theme and writes exactly one PNG for it. */
     private fun shot(name: String, style: ThemeStyle, dark: Boolean, screen: @Composable () -> Unit) {
         setTheme(style, dark)
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("seven-$name.png")
+        rule.captureShotFrame("seven-$name.png")
     }
 
     /**
@@ -787,7 +788,7 @@ class SweepMatrixShotTest {
         val name = "mx-$id-$theme-$lang"
         setTheme(ThemeStyle.STANDARD, theme == "dark")
         try {
-            rule.setContent {
+            rule.setShotContent {
                 // The app root does three things the cell has to do too, or the frame is not the app:
                 // it provides the palette (YpharmaTheme), it provides the in-app language as the
                 // resources locale, and it provides the layout direction. Without the locale a
@@ -812,7 +813,7 @@ class SweepMatrixShotTest {
                 }
             }
             rule.settleForShot()
-            rule.onRoot().captureRoboImage("$name.png")
+            rule.captureShotFrame("$name.png")
             println("MXOK $name | ${if (theme == "dark") "dark" else "light"} | ${if (arabic) "Arabic (RTL)" else "English (LTR)"} | $state")
             rendered += 1
         } catch (t: Throwable) {

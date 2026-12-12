@@ -4,7 +4,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h2120dp-port-mdpi-keyshidden-nonav")
 class EditAccountFourThemeShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppThemeState.style = ThemeStyle.STANDARD
@@ -76,7 +77,7 @@ class EditAccountFourThemeShotTest {
     private fun shot(name: String, theme: FourTheme, arabic: Boolean, ui: EditAccountUi? = null) {
         AppThemeState.style = if (theme == FourTheme.GLASS_DARK || theme == FourTheme.GLASS_LIGHT) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (theme == FourTheme.DARK || theme == FourTheme.GLASS_DARK) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 YpTestStatusBarInset provides 12.dp,
@@ -93,7 +94,7 @@ class EditAccountFourThemeShotTest {
         // the four-theme patch and was the only one still using the unbounded wait, which is the
         // 60-second AppNotIdleException family (11 Dec 2026).
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("frames-account-$name.png")
+        rule.captureShotFrame("frames-account-$name.png")
     }
 
     @Test fun lightArabic() = shot("light-ar", FourTheme.LIGHT, arabic = true)

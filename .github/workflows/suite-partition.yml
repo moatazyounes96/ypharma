@@ -1,7 +1,7 @@
 name: Behavior and screenshot suite partition
 on:
   push:
-    branches: [probe/suite-partition]
+    branches: [probe/bounded-partition]
 permissions:
   contents: read
 jobs:
@@ -73,6 +73,7 @@ jobs:
       - name: Run partition
         env:
           PARTITION: ${{ matrix.lane }}
+          BOUNDED_CAPTURE: ${{ matrix.lane == 'screenshot' }}
         run: |
           set -o pipefail
           rm -rf app/build/test-results/testDebugUnitTest
@@ -80,15 +81,17 @@ jobs:
           start=$SECONDS
           set +e
           ./gradlew :app:testDebugUnitTest -PsuitePartition="$PARTITION" -PshotClassList=shot-classes.txt \
-            --no-build-cache --info --console=plain 2>&1 | tee partition.log
+            --no-build-cache --info --console=plain -Proborazzi.test.record=true 2>&1 | tee partition.log
           status=$?
           echo "Partition $PARTITION exited $status in $((SECONDS-start)) seconds"
+          if [ "$PARTITION" = screenshot ] && grep -q 'SCREENFAIL ' partition.log; then status=1; fi
           exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: partition-${{ matrix.lane }}
           path: |
+            app/*.png
             shot-classes.txt
             partition.log
             app/build/test-results/testDebugUnitTest/*.xml

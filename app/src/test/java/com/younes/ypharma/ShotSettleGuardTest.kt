@@ -46,7 +46,7 @@ class ShotSettleGuardTest {
             ?.sortedBy { it.name }
             ?.forEach { file ->
                 val text = file.readText()
-                if (!text.contains("captureRoboImage(")) return@forEach
+                if (!text.contains("captureShotFrame(")) return@forEach
                 scanned++
                 if (!text.contains("settleForShot(") && file.name !in legacyUnmigrated) {
                     missingSettle += file.name
@@ -54,7 +54,7 @@ class ShotSettleGuardTest {
                 if (file.name in legacyUnmigrated) return@forEach
                 val lines = text.lines()
                 lines.forEachIndexed { i, line ->
-                    if (!line.contains("captureRoboImage(")) return@forEachIndexed
+                    if (!line.contains("captureShotFrame(")) return@forEachIndexed
                     for (j in (i - 1) downTo maxOf(0, i - 3)) {
                         if (lines[j].contains("waitForIdle()") && !lines[j].trimStart().startsWith("//")) {
                             tightWait += "${file.name}:${j + 1} (capture at ${i + 1})"

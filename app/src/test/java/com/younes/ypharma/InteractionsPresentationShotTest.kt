@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2000dp-port-mdpi-keyshidden-nonav")
 class InteractionsPresentationShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun warfarin() = ProductInteractions(
         productId = 74559L,
@@ -152,7 +153,7 @@ class InteractionsPresentationShotTest {
 
     private fun shot(name: String, dark: Boolean, rtl: Boolean, screen: @Composable () -> Unit) {
         setTheme(ThemeStyle.STANDARD, dark)
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -160,7 +161,7 @@ class InteractionsPresentationShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("interactions-$name.png")
+        rule.captureShotFrame("interactions-$name.png")
     }
 
     @Test

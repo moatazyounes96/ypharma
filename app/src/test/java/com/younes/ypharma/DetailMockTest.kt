@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -21,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class ProductFieldsScreenShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     // Panadol Extra seq 4269, with synthetic claims only for the conditional card test.
     private val full = PackageDetail(
         category = "drugs", rowNo = 4269L, tradeNameEn = "Panadol Extra", tradeNameAr = "بانادول إكسترا",
@@ -43,22 +44,22 @@ class ProductFieldsScreenShotTest {
     @After fun reset() { DetailPreviewOverride = null }
     private fun render(p: PackageDetail) {
         DetailPreviewOverride = p
-        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+        rule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
             DetailScreen(category = "drugs", rowNo = p.rowNo, arabic = true)
         } }
         rule.waitForIdle()
     }
     @Test fun fullArabic() {
         render(full)
-        rule.onRoot().captureRoboImage("vr-product-full-rtl.png")
+        rule.captureShotFrame("vr-product-full-rtl.png")
     }
     @Test fun missingFields() {
         render(PackageDetail(category = "drugs", rowNo = 2L, tradeNameEn = "QA empty fields"))
-        rule.onRoot().captureRoboImage("vr-product-empty-rtl.png")
+        rule.captureShotFrame("vr-product-empty-rtl.png")
     }
     @Test fun englishClaimsMarked() {
         render(full.copy(claimsAr = null))
-        rule.onRoot().captureRoboImage("vr-product-en-claims-rtl.png")
+        rule.captureShotFrame("vr-product-en-claims-rtl.png")
     }
     @Test fun repeatedFormHidden() {
         render(full.copy(productDescriptionAr = "أقراص مغلفة", productDescriptionEn = null))
@@ -84,17 +85,17 @@ class ProductFieldsScreenShotTest {
     )
     private fun renderLang(p: PackageDetail, ar: Boolean) {
         DetailPreviewOverride = p
-        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+        rule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
             DetailScreen(category = "drugs", rowNo = p.rowNo, arabic = ar)
         } }
         rule.waitForIdle()
     }
     @Test fun butacidArabic() {
         renderLang(butacid, true)
-        rule.onRoot().captureRoboImage("vr-butacid-rtl.png")
+        rule.captureShotFrame("vr-butacid-rtl.png")
     }
     @Test fun butacidEnglish() {
         renderLang(butacid, false)
-        rule.onRoot().captureRoboImage("vr-butacid-ltr.png")
+        rule.captureShotFrame("vr-butacid-ltr.png")
     }
 }

@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.CloudCatalogRepository.HomeSlide
@@ -27,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h900dp-port-mdpi-keyshidden-nonav")
 class HomeInlineSearchShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         HomeSlidesPreviewOverride = null
@@ -53,7 +54,7 @@ class HomeInlineSearchShotTest {
             price = "11", ingredientEn = "Atenolol", ingredientAr = "أتينولول",
         ))
         var opened: String? = null
-        rule.setContent { YpharmaTheme { HomeScreen(arabic = ar, onOpenDetail = { _, _, _, pid -> opened = pid }) } }
+        rule.setShotContent { YpharmaTheme { HomeScreen(arabic = ar, onOpenDetail = { _, _, _, pid -> opened = pid }) } }
         val banner = rule.onNodeWithTag("home-admin-carousel")
         val field = rule.onNodeWithTag("home-search-query")
         val rail = rule.onNodeWithTag("dept-rail")
@@ -64,13 +65,13 @@ class HomeInlineSearchShotTest {
         assertEquals(374f, bounds.right, 0.1f)
         assertEquals(160f, bounds.height, 0.1f)
         rule.onNodeWithTag("home-hero").assertDoesNotExist()
-        rule.onRoot().captureRoboImage("medicines-$suffix-empty.png")
+        rule.captureShotFrame("medicines-$suffix-empty.png")
         field.performClick()
         val input = rule.onNodeWithTag("home-search-input")
         input.assertIsFocused().performTextInput(match)
         val dropdown = rule.onNodeWithTag("home-search-dropdown")
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("medicines-$suffix-suggestions.png")
+        rule.captureShotFrame("medicines-$suffix-suggestions.png")
         try {
             rule.waitUntil(5_000) { dropdown.isDisplayed() }
         } catch (e: Throwable) {
@@ -81,7 +82,7 @@ class HomeInlineSearchShotTest {
         rule.onNodeWithTag("home-search-dropdown").assertDoesNotExist()
         val result = rule.onNode(hasAnyAncestor(hasTestTag("home-catalog-results")) and hasText(match))
         rule.waitUntil(5_000) { result.isDisplayed() }
-        rule.onRoot().captureRoboImage("medicines-$suffix-results.png")
+        rule.captureShotFrame("medicines-$suffix-results.png")
         result.performClick()
         rule.runOnIdle { assertEquals("3712", opened) }
     }

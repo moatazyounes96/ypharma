@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "ar-rEG-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class RemindersDesignShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppSettings.language = AppLanguage.ENGLISH
@@ -53,7 +54,7 @@ class RemindersDesignShotTest {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     content()
@@ -62,7 +63,7 @@ class RemindersDesignShotTest {
         }
         rule.settleForShot()
         val theme = if (dark) "dark" else "light"
-        rule.onRoot().captureRoboImage("rem-$screen-ar-$theme.png")
+        rule.captureShotFrame("rem-$screen-ar-$theme.png")
     }
 
     @Test fun todayLight() = shot("today", false) { TodayDosesScreen(arabic = true) }

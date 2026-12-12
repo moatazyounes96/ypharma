@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -30,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "ar-ldrtl-w390dp-h2600dp-port-mdpi-keyshidden-nonav")
 class NumberedLeafletShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() { DetailPreviewOverride = null; AppThemeState.mode = ThemeMode.LIGHT }
 
@@ -53,14 +54,14 @@ class NumberedLeafletShotTest {
     private fun shot(name: String, arabic: Boolean) {
         DetailPreviewOverride = pkg
         AppThemeState.mode = ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 DetailScreen(category = "drugs", rowNo = pkg.rowNo, arabic = arabic)
             }
         }
         rule.onNodeWithText(if (arabic) "دواعي الاستعمال" else "Indications").performClick()
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("num-$name.png")
+        rule.captureShotFrame("num-$name.png")
     }
 
     @Test fun numberedAr() = shot("ar", arabic = true)

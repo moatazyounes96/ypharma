@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -61,7 +62,7 @@ import java.time.ZoneId
 @Config(qualifiers = "w390dp-h2400dp-port-mdpi-keyshidden-nonav")
 class NotifReminderShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val zone: ZoneId = ZoneId.systemDefault()
     private val hour = 60 * 60 * 1000L
@@ -133,7 +134,7 @@ class NotifReminderShotTest {
         AppThemeState.style = style
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
         AppThemeState.systemDark = dark
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -149,7 +150,7 @@ class NotifReminderShotTest {
         if (expectDoseRow) assertEquals(1, doseRows) else assertEquals(0, doseRows)
         tap?.invoke()
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("notif-after-$name.png")
+        rule.captureShotFrame("notif-after-$name.png")
     }
 
     @Test

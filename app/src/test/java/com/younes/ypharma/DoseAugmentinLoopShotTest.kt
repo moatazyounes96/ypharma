@@ -9,7 +9,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -116,7 +117,7 @@ private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.typeInto(tag:
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class DoseAugmentinLoopShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DosePreviewOverride = null
@@ -152,7 +153,7 @@ class DoseAugmentinLoopShotTest {
             ),
             form = "Oral suspension",
         )
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     DoseScreen(arabic = true, productId = 3431L, productName = "Augmentin")
@@ -183,7 +184,7 @@ class DoseAugmentinLoopShotTest {
         rule.onAllNodesWithText("أدخل العمر").assertCountEquals(0)
 
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     @Test fun augmentinLight() = shoot("dose-augmentin-ar-light", false)

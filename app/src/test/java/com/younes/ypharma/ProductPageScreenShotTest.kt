@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -62,15 +63,15 @@ private val biological = PackageDetail(
 )
 
 abstract class BaseProductPageShot(private val arabic: Boolean) {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     @After fun reset() { DetailPreviewOverride = null; AppThemeState.mode = ThemeMode.LIGHT }
     protected fun shot(name: String, pkg: PackageDetail, openLabel: String? = null) {
         DetailPreviewOverride = pkg
         AppThemeState.mode = ThemeMode.LIGHT
-        rule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = pkg.category, rowNo = pkg.rowNo, arabic = arabic) } }
+        rule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = pkg.category, rowNo = pkg.rowNo, arabic = arabic) } }
         if (openLabel != null) rule.onNodeWithText(openLabel).performClick()
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("pp-$name.png")
+        rule.captureShotFrame("pp-$name.png")
     }
 }
 

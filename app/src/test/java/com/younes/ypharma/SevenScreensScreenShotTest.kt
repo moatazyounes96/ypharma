@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -70,7 +71,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class SevenScreensScreenShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val amox = SearchIdxRow(
         category = "drugs",
@@ -318,13 +319,13 @@ class SevenScreensScreenShotTest {
     /** Renders one screen in one theme and writes exactly one PNG for it. */
     private fun shot(name: String, style: ThemeStyle, dark: Boolean, screen: @Composable () -> Unit) {
         setTheme(style, dark)
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { screen() }
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("seven-$name.png")
+        rule.captureShotFrame("seven-$name.png")
     }
 
     /**

@@ -21,7 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -130,15 +131,15 @@ private fun IconSheet(dark: Boolean) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-ldrtl-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class LeafletIconSheetShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() { AppThemeState.mode = ThemeMode.LIGHT }
 
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent { YpharmaTheme { IconSheet(dark = dark) } }
+        rule.setShotContent { YpharmaTheme { IconSheet(dark = dark) } }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("li-$name.png")
+        rule.captureShotFrame("li-$name.png")
     }
 
     @Test fun sheetLight() = shot("icons-light-ar", dark = false)

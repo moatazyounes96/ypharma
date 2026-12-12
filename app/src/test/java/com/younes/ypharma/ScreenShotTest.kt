@@ -1,6 +1,7 @@
 package com.younes.ypharma
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -28,46 +29,46 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class ScreenShotTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun home_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { HomeScreen(arabic = false) } }
-        composeRule.onRoot().captureRoboImage("home-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { HomeScreen(arabic = false) } }
+        composeRule.captureShotFrame("home-390x844-ltr.png")
     }
     @Test fun search_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SearchScreen() } }
-        composeRule.onRoot().captureRoboImage("search-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SearchScreen() } }
+        composeRule.captureShotFrame("search-390x844-ltr.png")
     }
     @Test fun detail_390x844_rtl() {
-        composeRule.setContent {
+        composeRule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { DetailScreen(category = "drugs", rowNo = 1L) }
             }
         }
-        composeRule.onRoot().captureRoboImage("detail-390x844-rtl.png")
+        composeRule.captureShotFrame("detail-390x844-rtl.png")
     }
     @Test fun alternatives_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { AlternativesScreen() } }
-        composeRule.onRoot().captureRoboImage("alternatives-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { AlternativesScreen() } }
+        composeRule.captureShotFrame("alternatives-390x844-ltr.png")
     }
     @Test fun dose_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DoseScreen() } }
-        composeRule.onRoot().captureRoboImage("dose-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DoseScreen() } }
+        composeRule.captureShotFrame("dose-390x844-ltr.png")
     }
     @Test fun interactions_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { InteractionsScreen() } }
-        composeRule.onRoot().captureRoboImage("interactions-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { InteractionsScreen() } }
+        composeRule.captureShotFrame("interactions-390x844-ltr.png")
     }
     @Test fun settings_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SettingsScreen() } }
-        composeRule.onRoot().captureRoboImage("settings-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SettingsScreen() } }
+        composeRule.captureShotFrame("settings-390x844-ltr.png")
     }
     @Test fun splash_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SplashScreen() } }
-        composeRule.onRoot().captureRoboImage("splash-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { SplashScreen() } }
+        composeRule.captureShotFrame("splash-390x844-ltr.png")
     }
     @Test fun detail_390x844_ltr() {
-        composeRule.setContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = "drugs", rowNo = 1L) } }
-        composeRule.onRoot().captureRoboImage("detail-390x844-ltr.png")
+        composeRule.setShotContent { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { DetailScreen(category = "drugs", rowNo = 1L) } }
+        composeRule.captureShotFrame("detail-390x844-ltr.png")
     }
 }

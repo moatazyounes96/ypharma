@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "ar-ldrtl-w390dp-h2300dp-port-mdpi-keyshidden-nonav")
 class ToolsHubShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() { AppThemeState.mode = ThemeMode.LIGHT }
 
@@ -71,7 +72,7 @@ class ToolsHubShotTest {
 
     private fun shot(name: String, dark: Boolean) {
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     ToolsHubScreen(arabic = true)
@@ -79,7 +80,7 @@ class ToolsHubShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("tools-$name.png")
+        rule.captureShotFrame("tools-$name.png")
     }
 
     @Test fun light() { seedSaved(4); seedDosesToday(); shot("light-ar", dark = false) }

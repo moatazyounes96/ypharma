@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
@@ -90,7 +91,7 @@ private fun aug193() = DoseRule(
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class DoseLayoutShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DosePreviewOverride = null
@@ -118,7 +119,7 @@ class DoseLayoutShotTest {
             ageMonthsText = "24",
             form = "Oral suspension",
         )
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     DoseScreen(arabic = true, productId = 3431L, productName = "Augmentin")
@@ -129,7 +130,7 @@ class DoseLayoutShotTest {
         // The arithmetic line must be on the card, whole, or the fit rule removed it.
         rule.onAllNodesWithTag("dose-arith").assertCountEquals(1)
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        rule.captureShotFrame("$name.png")
     }
 
     @Test fun layoutLight() = shoot("dose-layout-ar-light", false)

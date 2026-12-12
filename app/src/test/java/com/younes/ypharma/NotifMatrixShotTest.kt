@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,7 @@ import java.time.ZoneId
 @Config(qualifiers = "w390dp-h2400dp-port-mdpi-keyshidden-nonav")
 class NotifMatrixShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
@@ -114,7 +115,7 @@ class NotifMatrixShotTest {
 
     private fun cell(name: String, style: ThemeStyle, dark: Boolean, ar: Boolean, screen: @Composable () -> Unit) {
         setTheme(style, dark)
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -124,7 +125,7 @@ class NotifMatrixShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("notif-after-$name.png")
+        rule.captureShotFrame("notif-after-$name.png")
     }
 
     private fun populated(name: String, style: ThemeStyle, dark: Boolean, ar: Boolean) {

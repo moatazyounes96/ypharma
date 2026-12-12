@@ -6,7 +6,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -72,7 +73,7 @@ private fun dragRule() = DoseRule(
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class DoseSliderDragTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         DosePreviewOverride = null
@@ -103,7 +104,7 @@ class DoseSliderDragTest {
             ageMonthsText = ageMonths,
             form = "Oral suspension",
         )
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     DoseScreen(arabic = true, productId = 3431L, productName = "Augmentin")
@@ -275,7 +276,7 @@ class DoseSliderDragTest {
         assertEquals("0.0", numberOf(textOf("dose-field:age-years")).toString())
         assertEquals("the header must read the newborn value", "0 شهر", textOf("age-value"))
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("dose-slider-end-newborn-ar-light.png")
+        rule.captureShotFrame("dose-slider-end-newborn-ar-light.png")
 
         // To the 18-year end: the left-hand edge, dragging past it.
         rule.onNodeWithTag("age-slider").performTouchInput {
@@ -287,7 +288,7 @@ class DoseSliderDragTest {
         assertEquals("18.0", numberOf(textOf("dose-field:age-years")).toString())
         assertEquals("the header must read 18 years", "18 سنة", textOf("age-value"))
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("dose-slider-end-18y-ar-light.png")
+        rule.captureShotFrame("dose-slider-end-18y-ar-light.png")
     }
 
     @Test
@@ -299,7 +300,7 @@ class DoseSliderDragTest {
         // settleForShot() is the gate, not waitForIdle(): ShotSettleGuardTest forbids the latter
         // within three lines of a capture, because an unbounded wait hangs the capture for 60s.
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("dose-slider-middrag.png")
+        rule.captureShotFrame("dose-slider-middrag.png")
         rule.onNodeWithTag("age-slider").performTouchInput { up() }
         rule.waitForIdle()
     }

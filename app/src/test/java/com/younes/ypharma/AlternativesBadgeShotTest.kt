@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,7 +67,7 @@ private val otherStrength = alt(87385, "Lexidolor", "ليكسيدولور", "90 
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class AlternativesBadgeShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AlternativesHitsOverride = null
@@ -88,7 +89,7 @@ class AlternativesBadgeShotTest {
         AlternativesPickedOverride = etoricoxib
         AlternativesPeersOverride = peers
         AlternativesAtcOverride = CloudCatalogRepository.AtcAlternatives(null, null, emptyList())
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     AlternativesScreen(arabic = true)
@@ -102,14 +103,14 @@ class AlternativesBadgeShotTest {
     fun exactMatchDrawsTheBadge() {
         render(listOf(exactMatch))
         rule.onAllNodesWithTag("alt-badge").assertCountEquals(1)
-        rule.onRoot().captureRoboImage("alternatives-badge-match-ar-light.png")
+        rule.captureShotFrame("alternatives-badge-match-ar-light.png")
     }
 
     @Test
     fun differentStrengthDrawsNoBadge() {
         render(listOf(otherStrength))
         rule.onAllNodesWithTag("alt-badge").assertCountEquals(0)
-        rule.onRoot().captureRoboImage("alternatives-badge-diffstrength-ar-light.png")
+        rule.captureShotFrame("alternatives-badge-diffstrength-ar-light.png")
     }
 
     /** Both in one list: the rule is per row, not per screen. */
@@ -117,6 +118,6 @@ class AlternativesBadgeShotTest {
     fun oneBadgeInAListOfTwo() {
         render(listOf(exactMatch, otherStrength))
         rule.onAllNodesWithTag("alt-badge").assertCountEquals(1)
-        rule.onRoot().captureRoboImage("alternatives-badge-mixed-ar-light.png")
+        rule.captureShotFrame("alternatives-badge-mixed-ar-light.png")
     }
 }

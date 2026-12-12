@@ -60,18 +60,14 @@ class ScreensScreenShotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun shot(name: String, content: @Composable () -> Unit) {
-        val bounded = System.getProperty("boundedCapture") == "true"
         try {
-            val body: @Composable () -> Unit = { CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() } }
-            if (bounded) rule.captureBoundedRoot("bounded-vr-screen-$name.png", content = body)
-            else {
-                rule.setContent(body)
-                rule.settleForShot()
-                rule.onRoot().captureRoboImage("vr-screen-$name.png")
+            rule.setShotContent {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) { content() }
             }
+            rule.settleForShot()
+            rule.captureShotFrame("vr-screen-$name.png")
         } catch (t: Throwable) {
             println("SCREENFAIL $name ${t::class.java.simpleName}: ${t.message}")
-            if (bounded) throw t
         }
     }
 

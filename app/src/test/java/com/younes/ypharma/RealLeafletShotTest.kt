@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -42,7 +43,7 @@ import java.net.URL
 @Config(qualifiers = "ar-ldrtl-w390dp-h2600dp-port-mdpi-keyshidden-nonav")
 class RealLeafletShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() { DetailPreviewOverride = null; AppThemeState.mode = ThemeMode.LIGHT }
 
@@ -109,14 +110,14 @@ class RealLeafletShotTest {
         println("REAL-LEAFLET row_no=${pkg.rowNo} name=${pkg.tradeNameEn} section=${section.key} numbered=$n")
         DetailPreviewOverride = pkg
         AppThemeState.mode = ThemeMode.LIGHT
-        rule.setContent {
+        rule.setShotContent {
             CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                 DetailScreen(category = "drugs", rowNo = pkg.rowNo, arabic = arabic)
             }
         }
         rule.onNodeWithText(if (arabic) section.labelAr else section.labelEn).performClick()
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("real-$name.png")
+        rule.captureShotFrame("real-$name.png")
     }
 
     @Test fun worstSectionAr() = shot("leaflet-worst-ar", arabic = true)

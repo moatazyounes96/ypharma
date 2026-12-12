@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,12 +20,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-xxhdpi-keyshidden-nonav")
 class SplashLoginShotEnTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
-        rule.setContent { YpharmaTheme { c() } }
+        rule.setShotContent { YpharmaTheme { c() } }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("sl-$name.png")
+        rule.captureShotFrame("sl-$name.png")
     }
     @Test fun splashChamomile() = shot("en-splash-chamomile", 0) { SplashScreen(arabic = false, plantIndex = 0, progressOverride = 0.72f) }
     @Test fun splashLavender() = shot("en-splash-lavender", 2) { SplashScreen(arabic = false, plantIndex = 2, progressOverride = 0.72f) }
@@ -43,12 +44,12 @@ class SplashLoginShotEnTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-ldrtl-w390dp-h844dp-port-xxhdpi-keyshidden-nonav")
 class SplashLoginShotArTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private fun shot(name: String, plant: Int, c: @androidx.compose.runtime.Composable () -> Unit) {
         SplashPlants.current = plant
-        rule.setContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { c() } } }
+        rule.setShotContent { CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { YpharmaTheme { c() } } }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("sl-$name.png")
+        rule.captureShotFrame("sl-$name.png")
     }
     @Test fun splashChamomile() = shot("ar-splash-chamomile", 0) { SplashScreen(arabic = true, plantIndex = 0, progressOverride = 0.72f) }
     @Test fun splashCalendula() = shot("ar-splash-calendula", 9) { SplashScreen(arabic = true, plantIndex = 9, progressOverride = 0.72f) }

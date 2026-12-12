@@ -21,8 +21,12 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
  * of them.
  */
 internal fun ComposeContentTestRule.settleForShot(animationMillis: Long = 800) {
+    val old = mainClock.autoAdvance
     mainClock.autoAdvance = false
-    mainClock.advanceTimeBy(animationMillis)
-    waitForIdle()
-    mainClock.autoAdvance = true
+    try {
+        mainClock.advanceTimeBy(animationMillis)
+        if (System.getProperty("boundedCapture") != "true") waitForIdle()
+    } finally {
+        mainClock.autoAdvance = old
+    }
 }

@@ -8,7 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -54,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w390dp-h560dp-port-mdpi-keyshidden-nonav")
 class CardEdgeFourThemesShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AppSettings.language = AppLanguage.ENGLISH
@@ -78,7 +79,7 @@ class CardEdgeFourThemesShotTest {
     /** The Home quick-tool grid: the screen the doubled edge was photographed on. */
     private fun gridShot(glass: Boolean, dark: Boolean) {
         setTheme(glass, dark, ar = true)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(
                     YpTestStatusBarInset provides 0.dp,
@@ -92,7 +93,7 @@ class CardEdgeFourThemesShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("edge-grid-${name(glass, dark)}.png")
+        rule.captureShotFrame("edge-grid-${name(glass, dark)}.png")
     }
 
     @Test fun gridSolidLight() = gridShot(false, false)
@@ -103,7 +104,7 @@ class CardEdgeFourThemesShotTest {
     /** A DdCard screen, so the inner top highlight is checked on the surface that draws it. */
     private fun cardShot(glass: Boolean, dark: Boolean) {
         setTheme(glass, dark, ar = true)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     SettingsScreen(arabic = true)
@@ -111,7 +112,7 @@ class CardEdgeFourThemesShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("edge-card-${name(glass, dark)}.png")
+        rule.captureShotFrame("edge-card-${name(glass, dark)}.png")
     }
 
     @Test fun cardSolidLight() = cardShot(false, false)
@@ -133,7 +134,7 @@ class CardEdgeFourThemesShotTest {
         )
         SuggestionPreviewOverride = hits
         SearchPreviewOverride = listOf(result)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme { SearchScreen(arabic = ar) }
         }
         rule.waitForIdle()
@@ -141,7 +142,7 @@ class CardEdgeFourThemesShotTest {
         rule.onNode(hasSetTextAction()).performTextInput("gen")
         rule.settleForShot()
         val lang = if (ar) "ar" else "en"
-        rule.onRoot().captureRoboImage("panel-$count-$lang.png")
+        rule.captureShotFrame("panel-$count-$lang.png")
     }
 
     @Test fun panelThreeEnglish() = panelShot(3, false)

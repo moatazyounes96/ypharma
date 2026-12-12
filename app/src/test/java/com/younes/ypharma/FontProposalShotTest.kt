@@ -13,7 +13,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -75,10 +76,10 @@ private fun PriceCardProposal(numberFont: FontFamily, arabic: Boolean) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class FontProposalShotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private fun sheet(arabic: Boolean) {
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
                     CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -95,7 +96,7 @@ class FontProposalShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("fontproposals-${if (arabic) "ar" else "en"}.png")
+        rule.captureShotFrame("fontproposals-${if (arabic) "ar" else "en"}.png")
     }
 
     @Test fun ar() = sheet(true)

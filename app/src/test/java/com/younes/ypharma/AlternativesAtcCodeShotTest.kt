@@ -3,7 +3,8 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -55,7 +56,7 @@ private fun onePeer() = CloudCatalogRepository.AltRow(
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
 class AlternativesAtcCodeShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         AlternativesHitsOverride = null
@@ -77,7 +78,7 @@ class AlternativesAtcCodeShotTest {
         AlternativesPickedOverride = item
         AlternativesPeersOverride = listOf(onePeer())
         AlternativesAtcOverride = atc
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     AlternativesScreen(arabic = true)
@@ -92,7 +93,7 @@ class AlternativesAtcCodeShotTest {
         render(picked("Golinosab", "Cabergoline"), CloudCatalogRepository.AtcAlternatives("G02CB03", "G02C", listOf(onePeer())))
         rule.onAllNodesWithTag("alt-atc-code").assertCountEquals(1)
         rule.onAllNodesWithText("المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها.").assertCountEquals(0)
-        rule.onRoot().captureRoboImage("alternatives-atc-code-ar-light.png")
+        rule.captureShotFrame("alternatives-atc-code-ar-light.png")
     }
 
     @Test
@@ -100,6 +101,6 @@ class AlternativesAtcCodeShotTest {
         render(picked("Golinosab", "Cabergoline"), CloudCatalogRepository.AtcAlternatives(null, null, emptyList()))
         rule.onAllNodesWithTag("alt-atc-code").assertCountEquals(0)
         rule.onAllNodesWithText("المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها.").assertCountEquals(1)
-        rule.onRoot().captureRoboImage("alternatives-atc-none-ar-light.png")
+        rule.captureShotFrame("alternatives-atc-none-ar-light.png")
     }
 }

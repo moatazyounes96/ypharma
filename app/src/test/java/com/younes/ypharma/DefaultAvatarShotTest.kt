@@ -2,7 +2,8 @@ package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -44,7 +45,7 @@ private fun avatarShot(
     AppThemeState.style = ThemeStyle.STANDARD
     AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
     AppThemeState.setBg(BgStyle.MESH.ordinal)
-    rule.setContent {
+    rule.setShotContent {
         YpharmaTheme {
             CompositionLocalProvider(
                 LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -54,7 +55,7 @@ private fun avatarShot(
     if (scrollTo != null) runCatching { rule.onNodeWithText(scrollTo).performScrollTo() }
     // settleForShot() is the gate; an idle wait here would sit inside the guard's three lines.
     rule.settleForShot()
-    rule.onRoot().captureRoboImage("$name.png")
+    rule.captureShotFrame("$name.png")
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -62,7 +63,7 @@ private fun avatarShot(
 @Config(qualifiers = "ar-rEG-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class DefaultAvatarArabicShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         RoleAvatars.replaceAllFaces = false
@@ -110,7 +111,7 @@ class DefaultAvatarArabicShotTest {
 @Config(qualifiers = "en-rUS-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class DefaultAvatarEnglishShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @After fun reset() {
         RoleAvatars.replaceAllFaces = false

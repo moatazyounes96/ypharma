@@ -5,7 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -53,7 +54,7 @@ import java.util.Calendar
 @Config(qualifiers = "ar-rEG-w390dp-h844dp-port-mdpi-keyshidden-nonav")
 class RemindersWarningCardsShotTest {
 
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val cardTitle = "تعذر فحص التداخلات الدوائية"
 
@@ -93,7 +94,7 @@ class RemindersWarningCardsShotTest {
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
-        rule.setContent {
+        rule.setShotContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     AddEditPlanScreen(arabic = true, editingPlanId = planId)
@@ -111,7 +112,7 @@ class RemindersWarningCardsShotTest {
         rule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText(cardTitle, substring = true))
         rule.settleForShot()
         rule.onNodeWithText(cardTitle, substring = true).assertExists()
-        rule.onRoot().captureRoboImage("rem-warn-unavailable-ar-${if (dark) "dark" else "light"}.png")
+        rule.captureShotFrame("rem-warn-unavailable-ar-${if (dark) "dark" else "light"}.png")
     }
 
     @Test fun warningCardLight() = shot(false)
