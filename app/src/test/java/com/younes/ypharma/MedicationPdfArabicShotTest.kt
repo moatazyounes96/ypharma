@@ -87,7 +87,7 @@ class MedicationPdfArabicShotTest {
                 event = DoseEvent(
                     id = i + 1L,
                     planId = if (i % 2 == 0) 1L else 2L,
-                    scheduledAt = at(8, 0) - i * 12L * 60L * 60L * 1000L,
+                    scheduledAt = at(8, 0) - i * 3L * 60L * 60L * 1000L,
                     status = if (i % 3 == 0) DoseStatus.TAKEN else DoseStatus.SKIPPED,
                 ),
                 plan = if (i % 2 == 0) first else second,
@@ -99,8 +99,8 @@ class MedicationPdfArabicShotTest {
         val lines = doses.map { MedicationReportPdfGenerator.doseLine(context, it, arabic = true) }
         val days = lines.map { it.substringBefore(" ·") }.distinct()
         val clocks = lines.map { it.substringAfter(" · ").substringBefore("  |") }.distinct()
-        assertEquals("the fixture must span three days", 3, days.size)
-        assertEquals("the fixture must span two times of day", 2, clocks.size)
+        assertTrue("the fixture must span several days, not one", days.size >= 3)
+        assertTrue("the fixture must span several times of day, not one", clocks.size >= 3)
         assertEquals("every row must be distinct", 45, lines.distinct().size)
         assertTrue("every row must carry its day", lines.all { it.substringBefore(" ·").contains("/") })
 
