@@ -1371,7 +1371,9 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     // Rounding is said out loud, and a missing strength is explained rather than
                     // turned into a made-up volume or a made-up tablet count.
                     val strengthNote = when {
-                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب 0٫1 مل" else "the volume is rounded to 0.1 ml"
+                        // A point, not the Arabic decimal separator: the digits are Western now, and a Western
+                        // number beside an Arabic separator is the same half-and-half the sweep exists to remove.
+                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب 0.1 مل" else "the volume is rounded to 0.1 ml"
                         tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
                         else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
                     }
