@@ -453,8 +453,10 @@ internal fun HomeBottomNav(
     activeId: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    notifBadge: Int = NotifBadge.count,
+    notifBadge: Int? = NotifBadge.count,
 ) {
+    // Null means the unread read never answered; it draws nothing, the same as a real zero.
+    val unread = notifBadge ?: 0
     Column(modifier.fillMaxWidth().background(tokens.navBar)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.navBarBorder))
         Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
@@ -483,7 +485,7 @@ internal fun HomeBottomNav(
                             tint = if (active) tokens.navActive else tokens.textSecondary,
                             size = 22.dp,
                         )
-                        if (item.id == "notifications" && notifBadge > 0) {
+                        if (item.id == "notifications" && unread > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)
@@ -496,7 +498,7 @@ internal fun HomeBottomNav(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    if (notifBadge > 99) "99+" else notifBadge.toString(),
+                                    if (unread > 99) "99+" else unread.toString(),
                                     style = ddSt(9f, FontWeight.Bold, Color.White),
                                 )
                             }
