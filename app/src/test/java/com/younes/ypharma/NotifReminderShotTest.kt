@@ -201,6 +201,20 @@ class NotifReminderShotTest {
         shot("glass-light-ar-reminder-due", dark = false, style = ThemeStyle.GLASS)
     }
 
+    @Test
+    fun reminderMissedGlassDark() {
+        localRows(minutesAgo = 4 * 60)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("glass-dark-ar-reminder-missed", dark = true, style = ThemeStyle.GLASS)
+    }
+
+    @Test
+    fun reminderMissedGlassLight() {
+        localRows(minutesAgo = 4 * 60)
+        NotificationsFrameOverride = serverItems(ar = true)
+        shot("glass-light-ar-reminder-missed", dark = false, style = ThemeStyle.GLASS)
+    }
+
     /** Missed in the light theme: the muted state's tint is the one that has to hold on a pale card. */
     @Test
     fun reminderMissedLight() {
