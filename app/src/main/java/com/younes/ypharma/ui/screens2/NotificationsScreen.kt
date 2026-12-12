@@ -369,7 +369,12 @@ fun NotificationsScreen(
                         ) {
                             if (hero != null) {
                                 item {
-                                    NotifHeroCard(tokens = tokens, arabic = arabic, hero = hero) {
+                                    NotifHeroCard(
+                                        tokens = tokens,
+                                        arabic = arabic,
+                                        hero = hero,
+                                        fresh = hero.id in freshUnreadIds,
+                                    ) {
                                         onOpenTarget(hero.kind, hero.target)
                                     }
                                 }
@@ -826,7 +831,13 @@ private fun NotifStateMark(icon: androidx.compose.ui.graphics.vector.ImageVector
 
 /** The newest app update, drawn as the spotlight card rather than as a list row. */
 @Composable
-private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, onOpen: () -> Unit) {
+private fun NotifHeroCard(
+    tokens: DdTokens,
+    arabic: Boolean,
+    hero: InboxItem,
+    fresh: Boolean,
+    onOpen: () -> Unit,
+) {
     val kicker = buildString {
         append(if (arabic) "أحدث إصدار" else "Latest version")
         notifVersion(hero.title, hero.body)?.let { append(" · ").append(it) }
@@ -838,11 +849,20 @@ private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, on
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F))))
-            .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp))
-            .clickable(onClick = onOpen)
-            .padding(16.dp),
+            .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp)),
     ) {
-        Column {
+        // An unread hero says so the same way an unread row does: the 3.5dp bar on the start edge.
+        // Without it the most prominent item on the screen is the one item that looks read.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            if (fresh) {
+                Box(Modifier.width(3.5.dp).fillMaxHeight().background(Color(0xFF4FD39C)))
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpen)
+                    .padding(16.dp),
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -894,6 +914,7 @@ private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, on
                     style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
                     maxLines = 1,
                 )
+                }
             }
         }
     }
