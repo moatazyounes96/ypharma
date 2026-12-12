@@ -138,7 +138,13 @@ object MedicationReportPdfGenerator {
         profileName: String,
         adherenceRate: Double,
         activePlans: List<MedicationPlanWithDetails>,
-        recentDoses: List<DoseEventWithPlan>
+        recentDoses: List<DoseEventWithPlan>,
+        /**
+         * Where the file goes. The default is the app's private cache, which is where a share needs
+         * it; an instrumented test can point it at a directory the device lets it pull from, so the
+         * test proves the real file rather than a copy of one.
+         */
+        outFile: File = File(context.cacheDir, "ypharma_adherence_report.pdf"),
     ): File? {
         val arabic = AppSettings.language == AppLanguage.ARABIC
         val pages = layoutPages(activePlans, recentDoses)
@@ -158,7 +164,8 @@ object MedicationReportPdfGenerator {
                 )
                 document.finishPage(pdfPage)
             }
-            val file = File(context.cacheDir, "ypharma_adherence_report.pdf")
+            val file = outFile
+            outFile.parentFile?.mkdirs()
             FileOutputStream(file).use { outputStream ->
                 document.writeTo(outputStream)
                 outputStream.flush()
