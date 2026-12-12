@@ -174,14 +174,17 @@ android {
         if (project.findProperty("includeLiveTests") != "true") {
             filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
         }
-        // These two classes hang after other suite classes (49000670347, 49006279567)
-        // but pass in fresh workers (49008450530). Android CI requires both in a second invocation.
-        if (project.findProperty("isolatedNotificationTests") == "true") {
-            forkEvery = 1
-        } else {
-            filter {
-                excludeTestsMatching("com.younes.ypharma.NotifMatrixShotTest")
-                excludeTestsMatching("com.younes.ypharma.NotifReminderShotTest")
+        val shotClassList = project.findProperty("shotClassList")?.toString()
+        if (shotClassList != null) {
+            val shots = rootProject.file(shotClassList).readLines().filter { it.isNotBlank() }
+            check(shots.isNotEmpty())
+            when (project.findProperty("suitePartition")) {
+                "behavior" -> filter { shots.forEach { excludeTestsMatching(it) } }
+                "screenshot" -> {
+                    filter { shots.forEach { includeTestsMatching(it) } }
+                    timeout.set(Duration.ofMinutes(45))
+                }
+                else -> error("Invalid suitePartition")
             }
         }
     }
