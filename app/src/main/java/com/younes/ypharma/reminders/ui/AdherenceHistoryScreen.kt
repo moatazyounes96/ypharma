@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.R
 import com.younes.ypharma.reminders.data.DoseStatus
 import com.younes.ypharma.reminders.data.RemindersRepository
+import com.younes.ypharma.ui.screens2.DdCard
 import com.younes.ypharma.reminders.export.MedicationReportPdfGenerator
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -79,11 +80,11 @@ fun AdherenceHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. OVERALL ADHERENCE HERO CARD
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
@@ -170,7 +171,7 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -220,10 +221,11 @@ fun AdherenceHistoryScreen(
                     val planTaken = planDoses.count { it.event.status == DoseStatus.TAKEN }
                     val planAdherence = if (planTotal > 0) (planTaken.toDouble() / planTotal.toDouble()) * 100.0 else 0.0
 
-                    Card(
+                    DdCard(
+                        tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                        radius = 12.dp,
+                        padding = 16.dp,
                     ) {
                         Row(
                             modifier = Modifier
