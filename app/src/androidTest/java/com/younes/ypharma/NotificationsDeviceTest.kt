@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,8 +72,10 @@ class NotificationsDeviceTest {
                 .fetchSemanticsNodes()
             tried.append("'$label' -> ${hits.size} node(s)\n")
             if (hits.isNotEmpty()) {
-                runCatching { rule.onAllNodesWithText(label, substring = true, useUnmergedTree = true)[0].performClick() }
-                    .onFailure { tried.append("  click failed: ${it.message}\n") }
+                val click = runCatching {
+                    rule.onAllNodesWithText(label, substring = true, useUnmergedTree = true)[0].performClick()
+                }
+                click.exceptionOrNull()?.let { tried.append("  click failed: ${it.message}\n") }
                 Thread.sleep(3_000)
                 break
             }
