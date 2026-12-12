@@ -315,6 +315,7 @@ fun AlternativesScreen(
                         Text(
                             (if (arabic) "نفس المجموعة العلاجية " else "Same therapeutic group ") + (a.prefix ?: a.atcCode),
                             style = ddSt(10f, FontWeight.Bold, tokens.emerald),
+                            modifier = Modifier.testTag("alt-atc-code"),
                         )
                     }
                 }
