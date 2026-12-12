@@ -273,7 +273,7 @@ fun ProfileScreen(
                             .clip(RoundedCornerShape(20.dp)).background(Color(0x40000000))
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Text("YP Community", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (arabic) "مجتمع YP" else "YP Community", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

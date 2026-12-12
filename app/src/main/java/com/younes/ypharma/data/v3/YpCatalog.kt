@@ -1,5 +1,8 @@
 package com.younes.ypharma.data.v3
 
+import com.younes.ypharma.AppLanguage
+import com.younes.ypharma.AppSettings
+
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
@@ -142,7 +145,9 @@ object YpCatalog {
                 throw e
             } catch (e: Exception) {
                 Resource.Error(
-                    "The medicine catalog is temporarily unavailable. Please retry.",
+                    if (AppSettings.language == AppLanguage.ARABIC)
+                        "تعذر الوصول إلى دليل الأدوية حالياً. حاول مرة أخرى."
+                    else "The medicine catalog is temporarily unavailable. Please retry.",
                     isOffline = e.message?.contains("failed to connect", true) == true ||
                         e.message?.contains("timeout", true) == true ||
                         e.message?.contains("unable to resolve", true) == true
@@ -316,7 +321,8 @@ object YpCatalog {
             if (cached != null && cachedProd != null) {
                 Resource.Success(mapDetail(cached, cachedProd, Leaflets(null, null), lang, category, rowNo, companyOf(cachedProd), null))
             } else Resource.Error(
-                "This product could not be loaded. Please retry.",
+                if (lang.equals("ar", true)) "تعذر تحميل هذا المستحضر. حاول مرة أخرى."
+                else "This product could not be loaded. Please retry.",
                 isOffline = e.message?.contains("failed to connect", true) == true ||
                     e.message?.contains("timeout", true) == true
             )

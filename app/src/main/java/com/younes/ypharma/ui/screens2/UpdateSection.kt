@@ -187,7 +187,10 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             title = { Text((if (arabic) "إصدار جديد " else "New version ") + u.versionName) },
             text = {
                 Column {
-                    if (u.sizeBytes > 0) Text("%.1f MB".format(u.sizeBytes / 1048576.0), fontSize = 12.sp, color = YpColor.TextMuted)
+                    // Latin digits by the app-wide rule, but the unit is a word: "ميجابايت" is what the
+                    // storage strings already say, so Arabic says it here too (main, 16:32).
+                    if (u.sizeBytes > 0) Text(if (arabic) "%.1f ميجابايت".format(u.sizeBytes / 1048576.0)
+                        else "%.1f MB".format(u.sizeBytes / 1048576.0), fontSize = 12.sp, color = YpColor.TextMuted)
                     val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)
                     if (!notes.isNullOrBlank()) Text(notes, modifier = Modifier.padding(top = 8.dp), fontSize = 13.sp)
                     Text(
