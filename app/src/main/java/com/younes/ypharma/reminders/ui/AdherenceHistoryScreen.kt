@@ -107,7 +107,7 @@ fun AdherenceHistoryScreen(
                             color = if (totalDoses == 0) com.younes.ypharma.ui.screens2.ddTokens().textSecondary else if (adherencePercent >= 80) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                         )
                         Text(
-                            text = if (arabic) "خلال آخر ٣٠ يوماً" else "Last 30 days",
+                            text = if (arabic) "خلال آخر 30 يوماً" else "Last 30 days",
                             fontSize = 12.sp,
                             color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                         )

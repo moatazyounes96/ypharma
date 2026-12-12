@@ -642,7 +642,7 @@ fun DoseScreen(
                             // the typed field is the only control, which is the honest shape.
                             if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
                                 Text(
-                                    if (arabic) "العمر فوق ١٨ سنة، والشريط يغطي حتى ١٨ سنة: اكتبه في الحقل"
+                                    if (arabic) "العمر فوق 18 سنة، والشريط يغطي حتى 18 سنة: اكتبه في الحقل"
                                     else "Above 18 years, past the end of the slider: type it in the field",
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                 )
@@ -1356,10 +1356,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     // instead of inventing an interval.
                     val perDay = dosesPerDay
                     val every = when (perDay) {
-                        1 -> if (arabic) "كل ٢٤ ساعة" else "every 24 hours"
-                        2 -> if (arabic) "كل ١٢ ساعة" else "every 12 hours"
-                        3 -> if (arabic) "كل ٨ ساعات" else "every 8 hours"
-                        4 -> if (arabic) "كل ٦ ساعات" else "every 6 hours"
+                        1 -> if (arabic) "كل 24 ساعة" else "every 24 hours"
+                        2 -> if (arabic) "كل 12 ساعة" else "every 12 hours"
+                        3 -> if (arabic) "كل 8 ساعات" else "every 8 hours"
+                        4 -> if (arabic) "كل 6 ساعات" else "every 6 hours"
                         else -> null
                     }
                     Text(
@@ -1371,7 +1371,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     // Rounding is said out loud, and a missing strength is explained rather than
                     // turned into a made-up volume or a made-up tablet count.
                     val strengthNote = when {
-                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب ٠٫١ مل" else "the volume is rounded to 0.1 ml"
+                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب 0٫1 مل" else "the volume is rounded to 0.1 ml"
                         tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
                         else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
                     }
