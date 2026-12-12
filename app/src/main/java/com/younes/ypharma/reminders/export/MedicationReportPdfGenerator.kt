@@ -244,10 +244,12 @@ object MedicationReportPdfGenerator {
         val medRight = if (arabic) timeLeft else statusLeft
 
         // ---- Header, on every page ------------------------------------------------------------
-        // The app's own mark. ypharma_logo_light is the light-surface lockup: ypharma_logo_brand is
-        // drawn for a dark bar and its wordmark is white, so on paper only the cross and the tagline
-        // survived - which is exactly what the first table frame showed.
-        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo_light)
+        // The app's own mark. ypharma_logo is the full-colour lockup and the only one that reads on
+        // white paper: ypharma_logo_brand is drawn for the dark app bar and its wordmark is white, so
+        // only the cross and the tagline survived, and ypharma_logo_light ships without its leading
+        // y - the glyph is white in that file, so on a white sheet the word reads "pharma". Both of
+        // those were seen in frames before this one, not guessed.
+        val logo = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ypharma_logo)
         if (logo != null) {
             val aspect = if (logo.intrinsicWidth > 0 && logo.intrinsicHeight > 0) {
                 logo.intrinsicWidth.toFloat() / logo.intrinsicHeight.toFloat()
