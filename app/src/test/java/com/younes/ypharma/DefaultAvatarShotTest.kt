@@ -51,8 +51,8 @@ private fun avatarShot(
             ) { content() }
         }
     }
-    rule.waitForIdle()
     if (scrollTo != null) runCatching { rule.onNodeWithText(scrollTo).performScrollTo() }
+    // settleForShot() is the gate; an idle wait here would sit inside the guard's three lines.
     rule.settleForShot()
     rule.onRoot().captureRoboImage("$name.png")
 }

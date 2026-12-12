@@ -95,7 +95,8 @@ private fun shoot(
                 }
             }
         }
-        rule.waitForIdle()
+        // settleForShot() is the gate. A waitForIdle within three lines of the capture fails
+        // ShotSettleGuardTest, and the frame is what matters, not an idle looper.
         rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     } finally {
