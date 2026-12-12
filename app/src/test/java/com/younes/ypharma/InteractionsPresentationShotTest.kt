@@ -187,4 +187,43 @@ class InteractionsPresentationShotTest {
         )
         shot("pair-moderate-light", false, false) { InteractionsScreen() }
     }
+
+    /**
+     * The comparison frame: one card holding a contraindicated row, an ungraded row and a minor row,
+     * so the ungraded row can be judged against both ends of the graded scale at once. The question
+     * is whether it reads as a third kind of object rather than as a quieter warning.
+     *
+     * Severities here are fixture values, not live rows: the ingredient names are the real ones this
+     * harness already renders, and the level on each pair is what this frame needs to show.
+     */
+    private fun comparisonFrame() = selection(
+        listOf(ketorolac(), warfarin(), metronidazole()),
+        listOf(
+            ddinterPair("Ketorolac Tromethamine", "Warfarin", "contraindicated", "Ketolac", "Coumadin"),
+            ddinterPair("Metronidazole", "Warfarin", "unknown", "Metronidazol", "Coumadin"),
+            ddinterPair("Metronidazole", "Mebendazole", "minor", "Metronidazol", "Mebendazol"),
+        )
+    )
+
+    private fun comparisonSelection() {
+        InteractionsFrameSelected = listOf(
+            157L to "Ketolac 30 mg Tablets",
+            74559L to "Coumadin 5 mg Tablets",
+            762L to "Metronidazol 500 mg Tablets",
+        )
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicLight() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        shot("unknown-between-graded-ar-light", false, true) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test
+    fun unknownBetweenGradedArabicDark() {
+        comparisonSelection()
+        InteractionsFrameOverride = comparisonFrame()
+        shot("unknown-between-graded-ar-dark", true, true) { InteractionsScreen(arabic = true) }
+    }
 }
