@@ -139,6 +139,10 @@ fun HomeScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        // The tag goes first in the chain on purpose: a semantics modifier placed after
+                        // the padding reports the padded content's bounds, not the painted band's, and
+                        // the whole point of this node is to say where the grey area actually ends.
+                        .testTag("home-header")
                         .clip(HomeHeaderShape)
                         .background(tokens.header)
                         .statusBarsPadding()
@@ -190,8 +194,16 @@ fun HomeScreen(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
-                YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
+                // pixel of the grey, and the first row of the page sits flush against it. The 14dp that
+                // used to live here was a white strip between the band and the page.
+                if (showResults) {
+                    // In search results the chips are the filter for the list under them, and taking a
+                    // control away while it is in use is a different change from the one asked for.
+                    // Moa's instruction (12 Dec 2026) is about the home page itself: only the grey
+                    // header stays pinned there. This branch is flagged in the report.
+                    YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                }
                 if (panelOpen && suggestions.isNotEmpty()) {
                     HomeSearchDropdown(
                         tokens = tokens, ar = ar, names = suggestions,
@@ -257,7 +269,15 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .testTag("home-scroll"),
+                    ) {
+                        // The department chips are page content, not header: they scroll up and away
+                        // with everything below the grey header (Moa, 12 Dec 2026).
+                        YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
                         HomeSlideSection(arabic = ar, onOpenTarget = { target ->
                             when {
                                 target == "feature:drug_search" -> activateInlineSearch()
