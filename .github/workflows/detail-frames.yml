@@ -203,6 +203,22 @@ jobs:
             exit "$status"
           fi
 
+      # Diagnostic, 12 Dec 2026: on this lineage a two-class `--tests` filter reports "No tests
+      # found" while each of the same classes alone is found, with identical build files on the
+      # branch where the same filter works. This prints what was actually compiled, so the next
+      # failing run says whether the classes are missing from the output or the filter cannot see
+      # them. Read-only.
+      - name: List the compiled unit-test classes
+        if: always()
+        run: |
+          set -uo pipefail
+          echo '--- directories that hold compiled unit-test classes:'
+          find app/build -type d -name 'debugUnitTest' 2>/dev/null | sort | head -20
+          echo '--- every *ShotTest.class on disk:'
+          find app/build -name '*ShotTest.class' 2>/dev/null | sort | head -40
+          echo "--- total .class files under a debugUnitTest path: $(find app/build -path '*debugUnitTest*' -name '*.class' 2>/dev/null | wc -l)"
+          echo "--- total .class files anywhere in app/build: $(find app/build -name '*.class' 2>/dev/null | wc -l)"
+
       # A green test step can mean the filter matched nothing: gradle then exits 0 having run no
       # test at all, and a frame from a previous run is what the artifact would carry. Same guard
       # android.yml carries, for the same reason.
