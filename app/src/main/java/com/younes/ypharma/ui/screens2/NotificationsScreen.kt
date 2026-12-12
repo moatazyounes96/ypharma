@@ -121,7 +121,13 @@ internal data class InboxItem(
     val createdAt: String,
     val unread: Boolean,
     val kind: String,
-    val target: String
+    val target: String,
+    /**
+     * A row whose moment has passed and whose only content is that it passed. It recedes: the tile
+     * drops to the neutral surface and the unread bar to the muted line, so the row that still wants
+     * an action is the one carrying weight. False for every row the server writes.
+     */
+    val muted: Boolean = false
 )
 
 /**
@@ -147,6 +153,7 @@ private fun com.younes.ypharma.reminders.data.DoseInboxRow.toInboxItem(arabic: B
         unread = unread,
         kind = "reminder",
         target = DOSE_TARGET_PREFIX + eventId,
+        muted = kind == com.younes.ypharma.reminders.data.DoseInboxKind.MISSED,
     )
 }
 
@@ -668,6 +675,13 @@ private fun NotifRow(
     // TextDirection.Content then takes its direction from the first strong character: a Latin name in
     // an Arabic page laid the line out left-to-right and pushed the actor to the end of it. The
     // paragraph follows the page instead, so the actor always leads.
+    // A missed dose is not an error, so it gets no colour of its own: it recedes instead. The tile
+    // goes to the neutral surface tone and the unread bar to the muted line, which leaves the row
+    // that is due now as the only row on the list carrying the emerald weight that asks for an
+    // action. The wash and the category pill stay as they are, because they say what the row is.
+    val tileBackground = if (n.muted) tokens.recessed else tint.copy(alpha = 0.14f)
+    val tileInk = if (n.muted) tokens.textSecondary else tint
+    val barInk = if (n.muted) tokens.recessedBorder else tint
     val dir = if (arabic) TextDirection.Rtl else TextDirection.Ltr
     val split = if (category == NotifCategory.TALK) splitTalkActor(n.body) else null
     val head = split?.first ?: n.title
@@ -700,7 +714,7 @@ private fun NotifRow(
     ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             if (fresh) {
-                Box(Modifier.width(3.5.dp).fillMaxHeight().background(tint))
+                Box(Modifier.width(3.5.dp).fillMaxHeight().background(barInk))
             }
             Row(
                 Modifier
@@ -714,11 +728,11 @@ private fun NotifRow(
                 } else {
                     DdIconTile(
                         icon = icon,
-                        tint = tint,
+                        tint = tileInk,
                         tokens = tokens,
                         size = 46.dp,
                         radius = 15.dp,
-                        background = tint.copy(alpha = 0.14f),
+                        background = tileBackground,
                     )
                 }
                 Spacer(Modifier.width(12.dp))

@@ -209,6 +209,36 @@ class NotifReminderShotTest {
         shot("light-ar-reminder-missed", dark = false)
     }
 
+    // ---- the same pair with the row read, so the unread wash is not doing the work: what is left
+    // is the tile and the pill, which is the whole of the muted treatment.
+    @Test
+    fun reminderDueReadDark() {
+        localRows(minutesAgo = 10, seen = true)
+        NotificationsFrameOverride = serverItems(ar = true).map { it.copy(unread = false) }
+        shot("dark-ar-reminder-due-read", dark = true)
+    }
+
+    @Test
+    fun reminderMissedReadDark() {
+        localRows(minutesAgo = 4 * 60, seen = true)
+        NotificationsFrameOverride = serverItems(ar = true).map { it.copy(unread = false) }
+        shot("dark-ar-reminder-missed-read", dark = true)
+    }
+
+    @Test
+    fun reminderDueReadLight() {
+        localRows(minutesAgo = 10, seen = true)
+        NotificationsFrameOverride = serverItems(ar = true).map { it.copy(unread = false) }
+        shot("light-ar-reminder-due-read", dark = false)
+    }
+
+    @Test
+    fun reminderMissedReadLight() {
+        localRows(minutesAgo = 4 * 60, seen = true)
+        NotificationsFrameOverride = serverItems(ar = true).map { it.copy(unread = false) }
+        shot("light-ar-reminder-missed-read", dark = false)
+    }
+
     @Test
     fun reminderTabSelected() {
         localRows(minutesAgo = 10)
