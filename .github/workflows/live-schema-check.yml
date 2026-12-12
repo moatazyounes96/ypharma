@@ -76,5 +76,10 @@ jobs:
       - name: Run the live dose-map replay
         run: |
           set -o pipefail
+          status=0
           ./gradlew :app:testDebugUnitTest -PincludeLiveTests=true \
-            --tests com.younes.ypharma.DoseMapReplayTest --stacktrace 2>&1 | tail -40
+            --tests com.younes.ypharma.DoseMapReplayTest --stacktrace 2>&1 \
+            | tee live.log | tail -20 || status=$?
+          # tail hides the cause; the summary lines are what name it.
+          grep -E 'DoseMapReplayTest|IOException|FileNotFound|Server returned|tests completed|Caused by' live.log | head -12 || true
+          exit "$status"
