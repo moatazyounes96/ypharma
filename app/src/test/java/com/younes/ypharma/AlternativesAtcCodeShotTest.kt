@@ -35,8 +35,10 @@ import org.robolectric.annotation.GraphicsMode
  * while the catalogue held one (2026-12-12); the cause was 299 rows in the serving copy with an empty
  * atc_code, backfilled from the catalogue, and this is the rendering half of the proof.
  *
- * Golinosab G02CB03, Hykomap C05AX03 and Spiriva R03BB04 are three of the rows that were saying
- * no-ATC while holding a code; their codes are what these frames draw.
+ * Golinosab G02CB03 is one of the rows that was saying no-ATC while holding a code. Its active
+ * ingredient in the catalogue is cabergoline, which is what G02CB03 is; the first version of this
+ * fixture said "Somatostatin", which was an invented ingredient and not the row's own, and main
+ * caught it from the frame before it could be read as a data error.
  */
 private fun picked(name: String, ingredient: String) = SearchIdxRow(
     category = "drugs", rowNo = 1, tradeNameEn = name, tradeNameAr = null,
@@ -87,7 +89,7 @@ class AlternativesAtcCodeShotTest {
 
     @Test
     fun theCodeIsDrawnWhenTheLookupHasOne() {
-        render(picked("Golinosab", "Somatostatin"), CloudCatalogRepository.AtcAlternatives("G02CB03", "G02C", listOf(onePeer())))
+        render(picked("Golinosab", "Cabergoline"), CloudCatalogRepository.AtcAlternatives("G02CB03", "G02C", listOf(onePeer())))
         rule.onAllNodesWithTag("alt-atc-code").assertCountEquals(1)
         rule.onAllNodesWithText("المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها.").assertCountEquals(0)
         rule.onRoot().captureRoboImage("alternatives-atc-code-ar-light.png")
@@ -95,7 +97,7 @@ class AlternativesAtcCodeShotTest {
 
     @Test
     fun theNoCodeCardIsDrawnOnlyWhenTheLookupHasNone() {
-        render(picked("Golinosab", "Somatostatin"), CloudCatalogRepository.AtcAlternatives(null, null, emptyList()))
+        render(picked("Golinosab", "Cabergoline"), CloudCatalogRepository.AtcAlternatives(null, null, emptyList()))
         rule.onAllNodesWithTag("alt-atc-code").assertCountEquals(0)
         rule.onAllNodesWithText("المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها.").assertCountEquals(1)
         rule.onRoot().captureRoboImage("alternatives-atc-none-ar-light.png")
