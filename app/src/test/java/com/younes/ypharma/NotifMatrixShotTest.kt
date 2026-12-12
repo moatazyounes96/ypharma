@@ -133,6 +133,16 @@ class NotifMatrixShotTest {
         cell(name, style, dark, ar) { NotificationsScreen(arabic = ar) }
     }
 
+    /** The same inbox with the hero's own item read, so a hero read and a hero unread sit side by side. */
+    private fun inboxHeroRead(ar: Boolean): List<InboxItem> =
+        inbox(ar).map { if (it.id == "u1") it.copy(unread = false) else it }
+
+    private fun hero(name: String, style: ThemeStyle, dark: Boolean, ar: Boolean, unread: Boolean) {
+        NotificationsFrameOverride = if (unread) inbox(ar) else inboxHeroRead(ar)
+        NotificationsErrorOverride = null
+        cell(name, style, dark, ar) { NotificationsScreen(arabic = ar) }
+    }
+
     private fun empty(name: String, style: ThemeStyle, dark: Boolean, ar: Boolean) {
         NotificationsFrameOverride = emptyList()
         NotificationsErrorOverride = null
@@ -180,6 +190,12 @@ class NotifMatrixShotTest {
     @Test fun error_glass_light_en() = failed("glass-light-en-error", ThemeStyle.GLASS, false, false)
     @Test fun error_glass_dark_ar() = failed("glass-dark-ar-error", ThemeStyle.GLASS, true, true)
     @Test fun error_glass_dark_en() = failed("glass-dark-en-error", ThemeStyle.GLASS, true, false)
+
+    // ---- the hero's unread mark: the same list twice, once with the hero unread and once with it read
+    @Test fun hero_unread_light_ar() = hero("light-ar-hero-unread", ThemeStyle.STANDARD, false, true, true)
+    @Test fun hero_read_light_ar() = hero("light-ar-hero-read", ThemeStyle.STANDARD, false, true, false)
+    @Test fun hero_unread_dark_ar() = hero("dark-ar-hero-unread", ThemeStyle.STANDARD, true, true, true)
+    @Test fun hero_read_dark_ar() = hero("dark-ar-hero-read", ThemeStyle.STANDARD, true, true, false)
 
     // ---- guest
     @Test fun guest_light_ar() = guest("light-ar-guest", ThemeStyle.STANDARD, false, true)
