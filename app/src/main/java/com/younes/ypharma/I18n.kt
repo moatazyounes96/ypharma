@@ -55,6 +55,27 @@ object AppSettings {
     /** Written at a successful sign-in, from the checkbox at that moment: a toggle alone changes nothing. */
     fun updateRememberMe(v: Boolean) { rememberMe = v; store?.edit()?.putBoolean("yp_remember_me", v)?.apply() }
 
+    /**
+     * A context whose resources resolve in the app's own language.
+     *
+     * The in-app language is a setting, not the device's locale, and until now only the Compose tree
+     * honoured it: AppRoot wraps LocalContext for stringResource. Everything outside Compose - the
+     * notification builder reached from an alarm receiver, the PDF generator, any worker - held a
+     * context that still carried the phone's locale, so a phone set to English drew English
+     * notifications and an English report for a user who had chosen Arabic. This reads the stored
+     * setting directly rather than through [language], so it is correct before init() has run, which
+     * is what attachBaseContext needs.
+     */
+    fun localized(context: android.content.Context): android.content.Context {
+        val stored = context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
+            .getString("yp_language", null)
+        val loc = if (AppLanguage.from(stored) == AppLanguage.ARABIC) java.util.Locale("ar")
+        else java.util.Locale.ENGLISH
+        val cfg = android.content.res.Configuration(context.resources.configuration)
+        cfg.setLocale(loc)
+        return context.createConfigurationContext(cfg)
+    }
+
     fun num(value: Double, maxFraction: Int = 1): String {
         // Numerals are Western in every language: Moa, 10 Dec 2026, "خلي كله 1235". This function and
         // time() below are the only two places allowed to decide a numeral; a screen that builds its
