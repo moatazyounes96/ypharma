@@ -52,19 +52,22 @@ class LocaleSurfacesDeviceTest {
         }
 
     @Before
-    fun appIsArabic() {
+    fun initLikeAColdStart() {
         // AppSettings.init() is called from MainActivity.onCreate, so in this process it has not run
         // and the in-memory store is null: updateLanguage alone then sets the state field and writes
         // nothing, and localized() - which reads the preference - still saw English. The first run
         // failed exactly that way. init() here is what the app does on a cold start.
         AppSettings.init(context)
-        AppSettings.updateLanguage(AppLanguage.ARABIC)
-        // A harness that silently tests English proves nothing, so the setting is read back.
+    }
+
+    /** Writes the setting the way the Settings screen does, and reads it back. */
+    private fun storedLanguage(language: AppLanguage) {
+        AppSettings.updateLanguage(language)
         val stored = context.getSharedPreferences("yp_settings", Context.MODE_PRIVATE)
             .getString("yp_language", null)
         assertTrue(
-            "the stored language is $stored, not arabic: the rest of this class would be testing English",
-            AppLanguage.from(stored) == AppLanguage.ARABIC,
+            "the stored language is $stored, not ${language.raw}: a harness that silently tests the wrong language proves nothing",
+            AppLanguage.from(stored) == language,
         )
     }
 
@@ -93,6 +96,7 @@ class LocaleSurfacesDeviceTest {
 
     @Test
     fun notificationIsArabic() {
+        storedLanguage(AppLanguage.ARABIC)
         val plan = plan()
         val dose = DoseEventWithPlan(
             event = DoseEvent(id = 99L, planId = 1L, scheduledAt = System.currentTimeMillis(), status = DoseStatus.PENDING),
@@ -126,18 +130,43 @@ class LocaleSurfacesDeviceTest {
         manager.cancel(NotificationHelper.doseNotificationId(99L))
     }
 
+    /**
+     * The report's labels follow the document's own language flag, not the stored setting.
+     *
+     * The preference is set to ENGLISH here on purpose, the opposite of what the assertions expect.
+     * The run before this one set the in-memory state to Arabic and left the preference English, and
+     * the page came out with an Arabic header above a status column reading "Taken": the copy followed
+     * the flag, the labels followed the preference, and an assertion that used the preference passed
+     * while the page was wrong. Opposite input is what makes this one able to fail.
+     */
     @Test
-    fun reportLabelsAreArabic() {
+    fun reportLabelsFollowTheDocumentFlagNotTheStoredSetting() {
+        storedLanguage(AppLanguage.ENGLISH)
         val plan = plan()
         val dose = DoseEventWithPlan(
             event = DoseEvent(id = 1L, planId = 1L, scheduledAt = System.currentTimeMillis(), status = DoseStatus.TAKEN),
             plan = plan,
         )
-        val cells = MedicationReportPdfGenerator.doseCells(context, dose, arabic = true)
-        assertFalse("the status cell came out in Latin letters: ${cells.status}", hasLatinLetters(cells.status))
+
+        val arabicCells = MedicationReportPdfGenerator.doseCells(context, dose, arabic = true)
         assertFalse(
-            "the instruction label came out in Latin letters",
-            hasLatinLetters(plan.instructions.label(AppSettings.localized(context))),
+            "the status cell came out in Latin letters on an Arabic report: ${arabicCells.status}",
+            hasLatinLetters(arabicCells.status),
+        )
+        assertFalse(
+            "the instruction label came out in Latin letters on an Arabic report",
+            hasLatinLetters(plan.instructions.label(AppSettings.localizedFor(context, true))),
+        )
+
+        // And the other direction, so a fix that hard-codes Arabic cannot pass either.
+        val englishCells = MedicationReportPdfGenerator.doseCells(context, dose, arabic = false)
+        assertTrue(
+            "the status cell came out in Arabic letters on an English report: ${englishCells.status}",
+            hasLatinLetters(englishCells.status),
+        )
+        assertTrue(
+            "the instruction label came out in Arabic letters on an English report",
+            hasLatinLetters(plan.instructions.label(AppSettings.localizedFor(context, false))),
         )
     }
 }

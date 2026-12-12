@@ -69,10 +69,21 @@ object AppSettings {
     fun localized(context: android.content.Context): android.content.Context {
         val stored = context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
             .getString("yp_language", null)
-        val loc = if (AppLanguage.from(stored) == AppLanguage.ARABIC) java.util.Locale("ar")
-        else java.util.Locale.ENGLISH
+        return localizedFor(context, AppLanguage.from(stored) == AppLanguage.ARABIC)
+    }
+
+    /**
+     * The same, when the caller already knows the language it is drawing in.
+     *
+     * The report carries one `arabic` flag and every word on it has to follow that flag. Resolving
+     * its labels through [localized] instead let the document disagree with itself: a device run drew
+     * an Arabic page whose status column said "Taken" and whose instruction said "After meals",
+     * because the copy came from the flag while the labels came from the stored setting. One flag,
+     * one decision.
+     */
+    fun localizedFor(context: android.content.Context, arabic: Boolean): android.content.Context {
         val cfg = android.content.res.Configuration(context.resources.configuration)
-        cfg.setLocale(loc)
+        cfg.setLocale(if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
         return context.createConfigurationContext(cfg)
     }
 

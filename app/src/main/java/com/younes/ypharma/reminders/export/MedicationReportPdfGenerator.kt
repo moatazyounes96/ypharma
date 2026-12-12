@@ -198,7 +198,7 @@ object MedicationReportPdfGenerator {
         // The labels below (status, instruction) come from string resources, so they follow the
         // context they are resolved through. A raw context carries the phone's locale: the device run
         // drew "Taken" and "After meals" on an otherwise Arabic page because of exactly this.
-        val labelContext = AppSettings.localized(context)
+        val labelContext = AppSettings.localizedFor(context, arabic)
         val regular = ResourcesCompat.getFont(context, R.font.cairo_medium)
         val bold = ResourcesCompat.getFont(context, R.font.cairo_bold)
 
@@ -437,8 +437,9 @@ object MedicationReportPdfGenerator {
             day = SimpleDateFormat("dd/MM", Locale.US).format(Date(at)),
             time = AppSettings.time(at, arabic),
             medicine = dose.plan.customName,
-            // Same reason as the plans block: a raw context carries the phone's locale.
-            status = dose.event.status.label(AppSettings.localized(context)),
+            // Same reason as the plans block, and the flag rather than the stored setting: the
+            // document's own language decides every word on it.
+            status = dose.event.status.label(AppSettings.localizedFor(context, arabic)),
         )
     }
 
