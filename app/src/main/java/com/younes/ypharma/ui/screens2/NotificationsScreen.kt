@@ -867,9 +867,13 @@ private fun NotifHeroCard(
                     style = Stroke(width = 1.dp.toPx()),
                 )
                 if (fresh) {
+                    // White rather than the mint of the pill: against the card's own emerald end the
+                    // mint measured 2.92:1, just under the 3:1 a state mark needs, and white measures
+                    // 5.51:1. The shape, the width and the start edge are what make it the row's mark;
+                    // the colour adapts to the surface it sits on.
                     val barWidth = 3.5.dp.toPx()
                     drawRect(
-                        color = mint,
+                        color = Color.White,
                         topLeft = Offset(if (arabic) size.width - barWidth else 0f, 0f),
                         size = Size(barWidth, size.height),
                     )
