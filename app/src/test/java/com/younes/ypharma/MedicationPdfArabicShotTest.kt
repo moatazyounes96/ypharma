@@ -133,15 +133,22 @@ class MedicationPdfArabicShotTest {
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(it.event.effectiveAt()))
         }.toSet()
         assertTrue("every logged time must be a time a plan states", statedTimes.containsAll(loggedTimes))
-        // The same time must read the same way in both blocks: a plan stating 13:00 above a log that
-        // says 01:00 م is one time written two ways, which a reader takes for a contradiction.
-        val statedLabels = details.flatMap { d ->
-            d.times.map { MedicationReportPdfGenerator.planTimeLabel(it.timeOfDay, arabic = true) }
-        }.toSet()
-        val loggedLabels = placedDoses.map {
-            AppSettings.time(it.event.effectiveAt(), arabic = true)
-        }.toSet()
-        assertEquals("the plans block and the log must use the same clock", statedLabels, loggedLabels)
+        // Compare what the page PRINTS with what the page PRINTS. The earlier version compared the
+        // plan model to the log model and passed while the plans block printed one time above a log
+        // that printed two: the model was right and the rendering was not.
+        details.forEach { detail ->
+            val printed = MedicationReportPdfGenerator.planTimesLabel(detail, arabic = true)
+            val logged = placedDoses
+                .filter { it.plan.id == detail.plan.id }
+                .map { AppSettings.time(it.event.effectiveAt(), arabic = true) }
+                .toSet()
+            logged.forEach { label ->
+                assertTrue(
+                    "the plan line must print the time the log prints: $label in \"$printed\"",
+                    printed.contains(label),
+                )
+            }
+        }
         val loggedPlans = placedDoses.map { it.plan.customName }.toSet()
         assertEquals("every plan must appear in the log", details.map { it.plan.customName }.toSet(), loggedPlans)
 

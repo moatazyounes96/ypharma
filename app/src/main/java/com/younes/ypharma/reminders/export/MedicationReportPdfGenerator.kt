@@ -335,7 +335,7 @@ object MedicationReportPdfGenerator {
                 val plan = item.plan
                 // The plans block and the log must show the same clock the same way: "13:00" above
                 // and "01:00 م" below is the same time written twice, which reads as a contradiction.
-                val times = item.times.joinToString(", ") { planTimeLabel(it.timeOfDay, arabic) }
+                val times = planTimesLabel(item, arabic)
                 val strength = plan.strengthText ?: ""
                 draw(
                     t(
@@ -424,6 +424,16 @@ object MedicationReportPdfGenerator {
         )
     }
 
+
+    /**
+     * The plan's stated times, as the plans block prints them.
+     *
+     * A function rather than an inline join so the test can compare what the block prints with what
+     * the log prints. Comparing the model to the model is how a plan that states one time came to sit
+     * above a log that printed two.
+     */
+    internal fun planTimesLabel(item: MedicationPlanWithDetails, arabic: Boolean): String =
+        item.times.joinToString(", ") { planTimeLabel(it.timeOfDay, arabic) }
 
     /** A stored "HH:mm" written the way the report writes every other clock time. */
     internal fun planTimeLabel(hhmm: String, arabic: Boolean): String {
