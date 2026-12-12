@@ -41,6 +41,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.younes.ypharma.data.CommunityApi
@@ -536,6 +537,11 @@ private fun NotifRow(
         NotifCategory.TALK -> tokens.accentAvailability
         NotifCategory.SYSTEM -> tokens.textSecondary
     }
+    // A line that mixes an actor with an action mixes scripts too ("moataz" + an Arabic action), and
+    // TextDirection.Content then takes its direction from the first strong character: a Latin name in
+    // an Arabic page laid the line out left-to-right and pushed the actor to the end of it. The
+    // paragraph follows the page instead, so the actor always leads.
+    val dir = if (arabic) TextDirection.Rtl else TextDirection.Ltr
     val split = if (category == NotifCategory.TALK) splitTalkActor(n.body) else null
     val head = split?.first ?: n.title
     val tail = split?.second ?: n.body
@@ -593,7 +599,7 @@ private fun NotifRow(
                 Column(Modifier.weight(1f).padding(end = 34.dp)) {
                     Text(
                         text = line,
-                        style = ddSt(12.5f, FontWeight.Medium, tokens.textPrimary, lh = 18f),
+                        style = ddSt(12.5f, FontWeight.Medium, tokens.textPrimary, lh = 18f).copy(textDirection = dir),
                         textAlign = TextAlign.Start,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
@@ -651,6 +657,9 @@ private fun TalkAvatar(actor: String, tokens: DdTokens) {
             Text(
                 text = notifInitials(actor),
                 style = ddSt(14f, FontWeight.ExtraBold, Color.White),
+                // Lifted a little: an Arabic letter's tail runs along the baseline and the badge sits
+                // on that corner, so a centred letter lost its tail behind the ring.
+                modifier = Modifier.padding(bottom = 8.dp),
                 maxLines = 1,
             )
         }
@@ -666,7 +675,7 @@ private fun TalkAvatar(actor: String, tokens: DdTokens) {
         ) {
             // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
             // generic chat glyph, which is the thing his spec rules out.
-            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 13.dp)
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 15.dp)
         }
     }
 }
@@ -847,7 +856,8 @@ private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, on
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = kicker,
-                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C)),
+                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C))
+                        .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                     textAlign = TextAlign.Start,
                     maxLines = 1,
                 )
@@ -855,7 +865,8 @@ private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, on
             Spacer(Modifier.height(10.dp))
             Text(
                 text = hero.title,
-                style = ddSt(15f, FontWeight.ExtraBold, Color.White),
+                style = ddSt(15f, FontWeight.ExtraBold, Color.White)
+                    .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                 textAlign = TextAlign.Start,
                 maxLines = 2,
             )
@@ -863,7 +874,8 @@ private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, on
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = hero.body,
-                    style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f)),
+                    style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f))
+                        .copy(textDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                     textAlign = TextAlign.Start,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
