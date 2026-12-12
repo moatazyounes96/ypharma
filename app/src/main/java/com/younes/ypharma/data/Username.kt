@@ -53,8 +53,8 @@ object Username {
     fun error(raw: String, arabic: Boolean): String? {
         val s = raw.trim()
         if (s.isEmpty()) return if (arabic) "اكتب اسم المستخدم." else "Enter a username."
-        if (s.length < MIN) return if (arabic) "اسم المستخدم ٣ أحرف على الأقل." else "A username needs at least 3 characters."
-        if (s.length > MAX) return if (arabic) "اسم المستخدم ٣٠ حرفًا كحد أقصى." else "A username can be at most 30 characters."
+        if (s.length < MIN) return if (arabic) "اسم المستخدم 3 أحرف على الأقل." else "A username needs at least 3 characters."
+        if (s.length > MAX) return if (arabic) "اسم المستخدم 30 حرفًا كحد أقصى." else "A username can be at most 30 characters."
         if (s[0] !in 'a'..'z') return if (arabic) "يبدأ بحرف إنجليزي." else "Start it with a letter."
         if (s.last() == '.' || s.last() == '_') return if (arabic) "لا ينتهي بنقطة أو شرطة سفلية." else "It cannot end with a dot or underscore."
         if (s.contains("..") || s.contains("__")) return if (arabic) "لا يمكن تكرار النقطة أو الشرطة السفلية متتاليتين." else "Cannot contain consecutive dots or underscores."

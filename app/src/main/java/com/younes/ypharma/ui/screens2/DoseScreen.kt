@@ -642,7 +642,7 @@ fun DoseScreen(
                             // the typed field is the only control, which is the honest shape.
                             if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
                                 Text(
-                                    if (arabic) "العمر فوق ١٨ سنة، والشريط يغطي حتى ١٨ سنة: اكتبه في الحقل"
+                                    if (arabic) "العمر فوق 18 سنة، والشريط يغطي حتى 18 سنة: اكتبه في الحقل"
                                     else "Above 18 years, past the end of the slider: type it in the field",
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                 )
@@ -1306,7 +1306,12 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
             if (perDose != null) {
                 val single = Math.abs(perDose.first - perDose.second) < 0.001
                 val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
-                val volume = if (rule.doseUnit == "mg" && concentrationMgPerMl != null && concentrationMgPerMl > 0)
+                // A solid never draws a volume, whatever concentration the row hands it. The card
+                // computed its own millilitres from that concentration alone, so a tablet product with a
+                // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
+                // because the arithmetic happens here. DoseVolumeTest catches it.
+                val volume = if (rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
+                    concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 // The administered amount, from this product's own strength: millilitres for a
                 // liquid, tablets for a solid. Nothing is assumed about the strength; when the
@@ -1356,10 +1361,10 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     // instead of inventing an interval.
                     val perDay = dosesPerDay
                     val every = when (perDay) {
-                        1 -> if (arabic) "كل ٢٤ ساعة" else "every 24 hours"
-                        2 -> if (arabic) "كل ١٢ ساعة" else "every 12 hours"
-                        3 -> if (arabic) "كل ٨ ساعات" else "every 8 hours"
-                        4 -> if (arabic) "كل ٦ ساعات" else "every 6 hours"
+                        1 -> if (arabic) "كل 24 ساعة" else "every 24 hours"
+                        2 -> if (arabic) "كل 12 ساعة" else "every 12 hours"
+                        3 -> if (arabic) "كل 8 ساعات" else "every 8 hours"
+                        4 -> if (arabic) "كل 6 ساعات" else "every 6 hours"
                         else -> null
                     }
                     Text(
@@ -1371,7 +1376,9 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                     // Rounding is said out loud, and a missing strength is explained rather than
                     // turned into a made-up volume or a made-up tablet count.
                     val strengthNote = when {
-                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب ٠٫١ مل" else "the volume is rounded to 0.1 ml"
+                        // A point, not the Arabic decimal separator: the digits are Western now, and a Western
+                        // number beside an Arabic separator is the same half-and-half the sweep exists to remove.
+                        volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب 0.1 مل" else "the volume is rounded to 0.1 ml"
                         tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
                         else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
                     }
@@ -1395,9 +1402,14 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                         val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
                             ArNum.digits(fmt(perDose.first), arabic) + "-" + ArNum.digits(fmt(perDose.second), arabic)
                         } else ArNum.digits(fmt(perDose.first), arabic)
+                        // The line states the operation that was performed, not the one the rule's
+                        // wording suggests. A per-dose rule is never divided, so printing "÷ 2" beside
+                        // an undivided result told a reader the arithmetic did not add up - and that is
+                        // how a fixture with the wrong basis came to look like a doubled dose.
+                        val perKgUnit = if (rule.isPerDay) "mg/kg/day" else "mg/kg"
+                        val divisor = if (rule.isPerDay) " ÷ " + ArNum.digits("$dosesPerDay", arabic) else ""
                         val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
-                            perKg + " " + ArNum.unit("mg/kg/day", arabic) + " ÷ " +
-                            ArNum.digits("$dosesPerDay", arabic) + " = " + result + " " + unit
+                            perKg + " " + ArNum.unit(perKgUnit, arabic) + divisor + " = " + result + " " + unit
                         // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
                         // so if it does not fit on one line it is not shown.
                         var arithFits by remember(line) { mutableStateOf(true) }

@@ -1,0 +1,167 @@
+name: Report PDF (device)
+
+# The adherence report is a PDF, and a PDF can only be produced by the platform: Robolectric has no
+# PdfDocument, so every frame the shot suite makes is a picture of the drawing rather than of the
+# file. This job is the one that produces the file, opens it with PdfRenderer on a device, and hands
+# back its byte size and a picture of page one.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to build and test
+        required: true
+        default: feat/reminders-arabic-numbers
+  # Same trick as emulator.yml: this workflow does not exist on the default branch, so Actions shows
+  # no Run button for it. A push that touches this file starts a run from the branch it lives on.
+  # Re-triggered for the report's 24-hour clock.: the band is drawn on the PDF page, so the device frame is
+  # the only place it can be checked.
+  push:
+    paths:
+      - '.github/workflows/report-pdf-device.yml'
+      - 'app/src/androidTest/java/com/younes/ypharma/LocaleSurfacesDeviceTest.kt'
+
+jobs:
+  report-pdf:
+    name: Generate the report on a device and pull it
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "system-images;android-34;google_apis;x86_64"
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      # Same contract as the other workflows: the build fails loudly rather than shipping a default.
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
+                      SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
+                      AUTH_URL AUTH_PUBLISHABLE_KEY \
+                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build the app and its instrumented test APK
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -PuniversalApk --stacktrace 2>&1 | tail -25
+
+      # The emulator action runs each line of its script in its own `sh -c`, and `sh` here is dash,
+      # which has no `pipefail`: a multi-line script fails on its first line. The commands live in a
+      # file and the script is one line, which is how the smoke workflow does it too.
+      - name: Write the report run
+        run: |
+          cat > /tmp/report.sh <<'SH'
+          #!/bin/sh
+          set -e
+          OUT=/tmp/report-out
+          mkdir -p "$OUT"
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e class com.younes.ypharma.ReportPdfDeviceTest,com.younes.ypharma.LocaleSurfacesDeviceTest com.ypharma.app.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1
+          cat "$OUT/instrument.txt"
+          grep -qE "OK \([0-9]+ tests?\)" "$OUT/instrument.txt"
+          adb pull /sdcard/Android/data/com.ypharma.app/files/report "$OUT" || true
+          ls -l "$OUT/report" || true
+          SH
+          chmod +x /tmp/report.sh
+
+      - name: Run the report test on an emulator and pull the file
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh /tmp/report.sh
+
+      - name: Report the file's size and pages
+        if: always()
+        run: |
+          set -euo pipefail
+          OUT=/tmp/report-out
+          PDF="$OUT/report/ypharma_adherence_report.pdf"
+          {
+            echo "## Report PDF (device)"
+            if [ -f "$PDF" ]; then
+              echo "bytes: $(stat -c %s "$PDF")"
+              echo "pages: $(grep -c '/Type */Page[^s]' "$PDF" || true) (raw count; PdfRenderer's count is in the instrument output)"
+              echo '```'
+              head -c 8 "$PDF" | od -c | head -2
+              echo '```'
+            else
+              echo "no PDF was pulled - the instrumented test did not produce one"
+            fi
+            echo "### Instrumentation"
+            echo '```'
+            cat "$OUT/instrument.txt" 2>/dev/null || echo "no instrument output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the file and the page image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf
+          if-no-files-found: warn
+          path: |
+            /tmp/report-out/report/
+            /tmp/report-out/instrument.txt

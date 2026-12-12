@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.R
 import com.younes.ypharma.reminders.data.DoseStatus
 import com.younes.ypharma.reminders.data.RemindersRepository
+import com.younes.ypharma.ui.screens2.DdCard
 import com.younes.ypharma.reminders.export.MedicationReportPdfGenerator
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.Dispatchers
@@ -79,11 +80,11 @@ fun AdherenceHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. OVERALL ADHERENCE HERO CARD
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
@@ -106,7 +107,7 @@ fun AdherenceHistoryScreen(
                             color = if (totalDoses == 0) com.younes.ypharma.ui.screens2.ddTokens().textSecondary else if (adherencePercent >= 80) com.younes.ypharma.ui.screens2.ddTokens().brand else com.younes.ypharma.ui.screens2.ddTokens().accentRemind
                         )
                         Text(
-                            text = if (arabic) "خلال آخر ٣٠ يوماً" else "Last 30 days",
+                            text = if (arabic) "خلال آخر 30 يوماً" else "Last 30 days",
                             fontSize = 12.sp,
                             color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary
                         )
@@ -146,7 +147,7 @@ fun AdherenceHistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$takenDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$takenDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
                                 Text((if (arabic) "تم أخذها" else stringResource(R.string.label_doses_taken)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().emerald)
                             }
                         }
@@ -161,7 +162,7 @@ fun AdherenceHistoryScreen(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 val missedInk = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-                                Text("$missedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = missedInk)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$missedDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = missedInk)
                                 Text((if (arabic) "فائتة" else stringResource(R.string.label_doses_missed)), fontSize = 11.sp, color = missedInk)
                             }
                         }
@@ -170,12 +171,12 @@ fun AdherenceHistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$skippedDoses", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
+                                Text(com.younes.ypharma.ui.screens2.ArNum.digits("$skippedDoses", arabic), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                                 Text((if (arabic) "تم تخطيها" else stringResource(R.string.label_doses_skipped)), fontSize = 11.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textSecondary)
                             }
                         }
@@ -220,10 +221,11 @@ fun AdherenceHistoryScreen(
                     val planTaken = planDoses.count { it.event.status == DoseStatus.TAKEN }
                     val planAdherence = if (planTotal > 0) (planTaken.toDouble() / planTotal.toDouble()) * 100.0 else 0.0
 
-                    Card(
+                    DdCard(
+                        tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                        radius = 12.dp,
+                        padding = 16.dp,
                     ) {
                         Row(
                             modifier = Modifier

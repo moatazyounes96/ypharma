@@ -200,7 +200,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             null -> null
             "HANDLE_TAKEN" -> t("الاسم ده محجوز، جرّب غيره.", "That name is taken.")
             "HANDLE_RESERVED" -> t("الاسم ده محجوز للنظام، جرّب غيره.", "That name is reserved.")
-            else -> t("من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "3-30 characters: lowercase letters, digits, dot or underscore.")
+            else -> t("من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "3-30 characters: lowercase letters, digits, dot or underscore.")
         }
         pHandleOk = (r != null && r.ok && code == null)
     }
@@ -366,14 +366,14 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                             pMsg = if (r.ok) t("تم حفظ الملف العام.", "Public profile saved.")
                             else if (err.contains("HANDLE_TAKEN")) t("اسم المستخدم محجوز، جرّب غيره.", "That username is taken. Try another.")
                             else if (err.contains("HANDLE_RESERVED")) t("اسم المستخدم ده محجوز للنظام.", "That username is reserved.")
-                            else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من ٣ إلى ٣٠ حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
+                            else if (err.contains("HANDLE_INVALID")) t("اسم المستخدم من 3 إلى 30 حرف: حروف صغيرة وأرقام ونقطة أو شرطة سفلية.", "Handle must be 3-30 characters: lowercase letters, digits, dot or underscore.")
                             else if (err.contains("HANDLE_COOLDOWN")) {
                                 val d = com.younes.ypharma.data.Username.cooldownDays(err) ?: com.younes.ypharma.data.Username.COOLDOWN_DAYS
                                 t("تقدر تغيّر اسم المستخدم بعد $d يوم.", "You can change your username in $d days.")
                             }
-                            else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من ٤٠٠ حرف.", "Bio is over 400 characters.")
-                            else if (err.contains("LOCATION_TOO_LONG")) t("المكان أطول من ٨٠ حرف.", "Location is over 80 characters.")
-                            else if (err.contains("TOO_MANY_SPECIALTIES")) t("٦ تخصصات كحد أقصى.", "Six specialties at most.")
+                            else if (err.contains("BIO_TOO_LONG")) t("النبذة أطول من 400 حرف.", "Bio is over 400 characters.")
+                            else if (err.contains("LOCATION_TOO_LONG")) t("المكان أطول من 80 حرف.", "Location is over 80 characters.")
+                            else if (err.contains("TOO_MANY_SPECIALTIES")) t("6 تخصصات كحد أقصى.", "Six specialties at most.")
                             else t("تعذر الحفظ. حاول مرة أخرى.", "Couldn't save. Try again.")
                         }
                     }

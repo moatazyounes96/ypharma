@@ -88,7 +88,7 @@ private val PriceRedOnDark = Color(0xFFFB7185)
 private val EmeraldLight = Color(0xFF059669)
 private val EmeraldDark = Color(0xFF10B981)
 
-private val StandardLight = DdTokens(
+internal val StandardLight = DdTokens(
     visual = AppVisualTheme.STANDARD_LIGHT,
     canvas = Brush.verticalGradient(listOf(Color(0xFFF2F5FA), Color(0xFFF2F5FA))),
     glows = emptyList(),

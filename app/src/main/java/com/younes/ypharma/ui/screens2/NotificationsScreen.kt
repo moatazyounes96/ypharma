@@ -110,7 +110,11 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
         }
     }
     if (day == today.minusDays(1)) return if (arabic) "أمس" else "Yesterday"
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
+    // The month name in the app's language, the numbers Western: a formatter built from Locale("ar")
+    // prints the day and year in Arabic-Indic digits unless the decimal style is pinned (Moa, 10 Dec).
+    val fmt = java.time.format.DateTimeFormatter
+        .ofPattern("d MMM yyyy", if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH)
+        .withDecimalStyle(java.time.format.DecimalStyle.STANDARD)
     return day.format(fmt)
 }
 

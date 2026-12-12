@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.R
 import com.younes.ypharma.reminders.backup.EncryptedBackupManager
 import com.younes.ypharma.reminders.data.RemindersRepository
+import com.younes.ypharma.ui.screens2.DdCard
 import com.younes.ypharma.reminders.data.UserProfile
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.launch
@@ -129,11 +130,11 @@ fun ReminderSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. SNOOZE DURATION CONFIGURATION
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -174,11 +175,11 @@ fun ReminderSettingsScreen(
             }
 
             // 2. MEAL TIMES MAPPING (Translates "بعد الفطار" to concrete clock time)
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -229,11 +230,11 @@ fun ReminderSettingsScreen(
             }
 
             // 3. MULTI-PROFILE SUPPORT (أنا / أمي / طفل)
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -281,13 +282,13 @@ fun ReminderSettingsScreen(
             }
 
             // 4. BATTERY OPTIMIZATION LINK
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOpenBatteryGuide() },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 0.dp,
             ) {
                 Row(
                     modifier = Modifier
@@ -315,11 +316,11 @@ fun ReminderSettingsScreen(
             }
 
             // 5. LOCAL ENCRYPTED BACKUP & RESTORE
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(

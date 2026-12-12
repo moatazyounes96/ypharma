@@ -97,6 +97,9 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        // The report's file can only be produced on a device: Robolectric has no PdfDocument, so the
+        // instrumented test that generates and pulls it is the only proof the PDF exists.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.ypharma.app"
         minSdk = 26
         targetSdk = 34
@@ -240,6 +243,19 @@ dependencies {
     // F18: in-memory Room database for the RemindersRepository tests (same version as the runtime).
     testImplementation("androidx.room:room-testing:$roomVersion")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+}
+
+// DoseMapReplayTest is a live HTTPS check against the deployed REST endpoint, not a unit test: it
+// fails when the runner's network does and passes when the endpoint is merely up. It stays out of the
+// unit suite and runs in .github/workflows/live-schema-check.yml (nightly and on demand) with
+// -PintegrationLive=true, where its failure means the schema moved rather than that the runner was busy.
+tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("integrationLive")) {
+        filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
+    }
 }
 
 // Unit tests declare no Room/KSP-annotated symbols; skip KSP on test sources (memory on small CI boxes).

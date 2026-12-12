@@ -63,7 +63,7 @@ private fun dmTime(epoch: Long, arabic: Boolean): String {
         ago < 60 -> if (arabic) "الآن" else "now"
         ago < 3600 -> if (arabic) "منذ ${ago / 60} د" else "${ago / 60}m"
         ago < 86400 -> if (arabic) "منذ ${ago / 3600} س" else "${ago / 3600}h"
-        else -> try { SimpleDateFormat("d MMM", if (arabic) Locale("ar") else Locale.US).format(Date(epoch * 1000)) } catch (_: Exception) { "" }
+        else -> try { com.younes.ypharma.DateText.format(epoch * 1000, "d MMM", arabic) } catch (_: Exception) { "" }
     }
 }
 
@@ -78,7 +78,7 @@ private fun dmDayLabel(epoch: Long, arabic: Boolean): String {
     return when (day) {
         today -> if (arabic) "اليوم" else "Today"
         yesterday -> if (arabic) "أمس" else "Yesterday"
-        else -> try { SimpleDateFormat("d MMM yyyy", if (arabic) Locale("ar") else Locale.US).apply { timeZone = zone }.format(Date(epoch * 1000)) } catch (_: Exception) { "" }
+        else -> try { com.younes.ypharma.DateText.format(epoch * 1000, "d MMM yyyy", arabic, zone) } catch (_: Exception) { "" }
     }
 }
 
@@ -93,7 +93,7 @@ private fun dmLastSeen(arabic: Boolean, epoch: Long): String {
         ago < 60 -> if (arabic) "الآن" else "just now"
         ago < 3600 -> if (arabic) "منذ ${ago / 60} دقيقة" else "${ago / 60} min ago"
         ago < 86400 -> if (arabic) "منذ ${ago / 3600} ساعة" else "${ago / 3600} h ago"
-        else -> try { SimpleDateFormat("d MMM", if (arabic) Locale("ar") else Locale.US).format(Date(epoch * 1000)) } catch (_: Exception) { "" }
+        else -> try { com.younes.ypharma.DateText.format(epoch * 1000, "d MMM", arabic) } catch (_: Exception) { "" }
     }
     return (if (arabic) "آخر ظهور " else "Last seen ") + when_
 }
