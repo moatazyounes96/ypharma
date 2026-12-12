@@ -194,9 +194,9 @@ fun HomeScreen(
                     }
                 }
 
-                // The 14dp is the gap under the header's own lower edge. It belongs to the header, so
-                // the page's first line of content starts exactly where it always did.
-                Spacer(Modifier.height(14.dp))
+                // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
+                // pixel of the grey, and the first row of the page sits flush against it. The 14dp that
+                // used to live here was a white strip between the band and the page.
                 if (showResults) {
                     // In search results the chips are the filter for the list under them, and taking a
                     // control away while it is in use is a different change from the one asked for.
