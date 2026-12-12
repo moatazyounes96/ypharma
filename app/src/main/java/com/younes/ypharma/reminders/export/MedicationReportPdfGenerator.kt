@@ -55,7 +55,8 @@ object MedicationReportPdfGenerator {
     /** Where the first page's flowing content starts: below the header, disclaimer and score. */
     private const val PAGE1_CONTENT_START = 208f
     /** Where a continuation page's content starts: below its one-line header. */
-    private const val CONTENT_START = 62f
+    /** Where the body starts on a continuation page: below the band, not inside it. */
+    private const val CONTENT_START = 104f
 
     private const val PLAN_H = 41f
     private const val DOSE_H = 16f
