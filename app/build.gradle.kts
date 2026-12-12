@@ -160,6 +160,16 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "768m"; maxParallelForks = 1
+        // The suite runs forty-odd Robolectric-and-Compose shot classes in one JVM. By roughly
+        // fourteen and a half minutes that process stops reaching idle, shot tests then die on
+        // Compose's sixty-second idling timeout, and which class dies depends on the order: the
+        // merged tree lost the notifications matrix, the branch lost the leaflet and product-page
+        // shots. The same class in a fresh JVM passes in seconds on the same commit, and two
+        // different trees died at 14m34s and 14m44s, so the cost is accumulated rather than one bad
+        // test. A fresh worker every ten classes keeps the accumulation off the wall.
+        // If this number is ever raised, check the full-suite duration and the JUnit testcase count:
+        // a forked run that drops classes is not a faster run.
+        forkEvery = 10
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
         // 20+ minutes with no result: the settle fix removed one cause, not every cause, so the
         // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
