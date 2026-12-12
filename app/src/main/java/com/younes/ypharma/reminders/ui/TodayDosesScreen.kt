@@ -67,12 +67,12 @@ fun TodayDosesScreen(
         cal.set(Calendar.MILLISECOND, 999)
         val e = cal.timeInMillis
 
-        val sdf = SimpleDateFormat("EEEE, d MMMM", if (arabic) Locale("ar") else Locale.ENGLISH)
+        val dayText = com.younes.ypharma.DateText.format(s, "EEEE, d MMMM", arabic)
         val label = when (selectedDayOffset) {
-            0 -> if (arabic) "اليوم · " + sdf.format(Date(s)) else "Today · " + sdf.format(Date(s))
-            -1 -> if (arabic) "أمس · " + sdf.format(Date(s)) else "Yesterday · " + sdf.format(Date(s))
-            1 -> if (arabic) "غداً · " + sdf.format(Date(s)) else "Tomorrow · " + sdf.format(Date(s))
-            else -> sdf.format(Date(s))
+            0 -> if (arabic) "اليوم · " + dayText else "Today · " + dayText
+            -1 -> if (arabic) "أمس · " + dayText else "Yesterday · " + dayText
+            1 -> if (arabic) "غداً · " + dayText else "Tomorrow · " + dayText
+            else -> dayText
         }
         Triple(s, e, label)
     }
@@ -156,7 +156,7 @@ fun TodayDosesScreen(
                         1 -> if (arabic) "غداً" else "Tomorrow"
                         else -> {
                             val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
-                            SimpleDateFormat("E d", if (arabic) Locale("ar") else Locale.ENGLISH).format(c.time)
+                            com.younes.ypharma.DateText.format(c.timeInMillis, "E d", arabic)
                         }
                     }
                     Box(

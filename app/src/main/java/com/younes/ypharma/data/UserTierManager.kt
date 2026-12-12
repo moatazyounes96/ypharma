@@ -251,7 +251,7 @@ object TierServer {
         return try {
             val clean = iso.replace('T', ' ').take(16)
             val d = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(clean) ?: return iso.take(10)
-            SimpleDateFormat(if (arabic) "d MMMM yyyy" else "d MMM yyyy", if (arabic) Locale("ar") else Locale.US).format(d)
+            com.younes.ypharma.DateText.format(d.time, if (arabic) "d MMMM yyyy" else "d MMM yyyy", arabic)
         } catch (_: Exception) { iso.take(10) }
     }
 }

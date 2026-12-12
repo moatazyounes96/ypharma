@@ -18,6 +18,50 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/**
+ * A date with the month name in the app's language and the numbers Western.
+ *
+ * Formatting a pattern through Locale("ar") prints the day and the year in Arabic-Indic digits, which
+ * is where a whole second set of numerals came from: the screens were already passing their figures
+ * through ArNum, and the dates quietly printed ١٢ anyway. Numerals are Western in both languages (Moa,
+ * 10 Dec). Each token is formatted through the locale that owns it - month and weekday names through
+ * the app's language, everything numeric through Locale.US - so ديسمبر stays Arabic while 12 does not
+ * become ١٢.
+ */
+object DateText {
+    fun format(epochMillis: Long, pattern: String, arabic: Boolean, zone: java.util.TimeZone? = null): String {
+        if (!arabic) return formatWith(epochMillis, pattern, Locale.US, zone)
+        val arabicLocale = Locale("ar")
+        val sb = StringBuilder(pattern.length + 8)
+        var i = 0
+        var quoted = false
+        while (i < pattern.length) {
+            val c = pattern[i]
+            if (c == '\'') {
+                quoted = !quoted
+                sb.append(c)
+                i++
+                continue
+            }
+            if (!quoted && (c in 'A'..'Z' || c in 'a'..'z')) {
+                var j = i
+                while (j < pattern.length && pattern[j] == c) j++
+                val token = pattern.substring(i, j)
+                val isWord = c == 'M' || c == 'E' || c == 'a'
+                sb.append(formatWith(epochMillis, token, if (isWord) arabicLocale else Locale.US, zone))
+                i = j
+            } else {
+                sb.append(c)
+                i++
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun formatWith(epochMillis: Long, pattern: String, locale: Locale, zone: java.util.TimeZone?): String =
+        SimpleDateFormat(pattern, locale).apply { if (zone != null) timeZone = zone }.format(Date(epochMillis))
+}
+
 enum class AppLanguage(val raw: String) {
     ENGLISH("english"), ARABIC("arabic"), BOTH("both");
     val isRTL: Boolean get() = this == ARABIC
