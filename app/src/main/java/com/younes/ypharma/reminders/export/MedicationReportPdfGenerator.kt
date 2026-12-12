@@ -51,8 +51,50 @@ object MedicationReportPdfGenerator {
         val document = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // Standard A4 (595 x 842 pt)
         val page = document.startPage(pageInfo)
-        val canvas = page.canvas
 
+        drawReport(
+            canvas = page.canvas,
+            context = context,
+            profileName = profileName,
+            adherenceRate = adherenceRate,
+            activePlans = activePlans,
+            recentDoses = recentDoses,
+            arabic = arabic,
+        )
+
+        document.finishPage(page)
+
+        // Write to cache file
+        return try {
+            val file = File(context.cacheDir, "ypharma_adherence_report.pdf")
+            FileOutputStream(file).use { outputStream ->
+                document.writeTo(outputStream)
+                outputStream.flush()
+            }
+            document.close()
+            file
+        } catch (e: Exception) {
+            document.close()
+            null
+        }
+    }
+
+    /**
+     * The report's whole layout, on any canvas.
+     *
+     * Split out of the PDF writer so the same drawing can be rendered to a bitmap and looked at,
+     * which is the only way this report is inspected before it reaches a doctor: a test that checks
+     * the strings alone passes on a page of empty boxes.
+     */
+    fun drawReport(
+        canvas: Canvas,
+        context: Context,
+        profileName: String,
+        adherenceRate: Double,
+        activePlans: List<MedicationPlanWithDetails>,
+        recentDoses: List<DoseEventWithPlan>,
+        arabic: Boolean = AppSettings.language == AppLanguage.ARABIC,
+    ) {
         val regular = ResourcesCompat.getFont(context, R.font.cairo_medium)
         val bold = ResourcesCompat.getFont(context, R.font.cairo_bold)
 
@@ -189,21 +231,6 @@ object MedicationReportPdfGenerator {
             y = 815f,
         )
 
-        document.finishPage(page)
-
-        // Write to cache file
-        return try {
-            val file = File(context.cacheDir, "ypharma_adherence_report.pdf")
-            FileOutputStream(file).use { outputStream ->
-                document.writeTo(outputStream)
-                outputStream.flush()
-            }
-            document.close()
-            file
-        } catch (e: Exception) {
-            document.close()
-            null
-        }
     }
 
     fun sharePdf(context: Context, file: File) {
