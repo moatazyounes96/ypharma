@@ -243,7 +243,9 @@ private fun ToolTile(
         tokens,
         modifier = modifier
             .clickable(onClick = onClick)
-            .heightIn(min = if (card.key == "saved" || card.key == "notifications") 112.dp else 116.dp),
+            // One height for all six: Moa asked for equal cards on 11 Dec 10:13, after the
+            // spec gave the second grid 112dp. The later instruction wins.
+            .heightIn(min = 116.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
             // The card's own glyph, faint and tilted behind the text. The card clips, so the part
