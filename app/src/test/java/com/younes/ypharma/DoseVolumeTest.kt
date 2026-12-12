@@ -70,7 +70,10 @@ class DoseVolumeTest {
         dosesPerDayMin = 2, dosesPerDayMax = 2, ageMinMonths = 3.0, ageMaxMonths = null,
         ageFloorAssumed = false, weightMinKg = null, weightMaxKg = null, weightFloorKg = null,
         weightFloorNote = null, mgPerKgLow = 25.0, mgPerKgHigh = 45.0, fixedMgLow = null,
-        fixedMgHigh = null, intervalHours = 12.0, maxDosesPerDay = null, maxSingleMg = 1000.0,
+        fixedMgHigh = null, intervalHours = 12.0, maxDosesPerDay = null,
+        // Rule 193 carries no ceiling; a fixture that prints one is printing a number the database
+        // does not have (see the note in SweepMatrixShotTest).
+        maxSingleMg = null,
         maxDailyMg = null, maxMgPerKgPerDay = null,
         freqEn = "Every 12 hours", freqAr = "كل 12 ساعة", noteEn = null, noteAr = null,
         sourceTitle = null, sourcePublisher = null, sourceUrl = null, sourceSection = null,
