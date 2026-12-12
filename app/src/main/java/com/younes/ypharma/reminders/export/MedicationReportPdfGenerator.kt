@@ -151,7 +151,10 @@ object MedicationReportPdfGenerator {
         draw(
             t(
                 "Overall Adherence Rate: ${AppSettings.num(adherenceRate)}%",
-                "نسبة الالتزام: ${AppSettings.num(adherenceRate)}٪",
+                // The number and its sign are one left-to-right run inside an isolate. Without it
+                // the Arabic percent sign attaches to the left of the digits and the line reads
+                // "%82.5", which is a rate nobody can quote back.
+                "نسبة الالتزام: \u2066${AppSettings.num(adherenceRate)}%\u2069",
             ),
         )
 
