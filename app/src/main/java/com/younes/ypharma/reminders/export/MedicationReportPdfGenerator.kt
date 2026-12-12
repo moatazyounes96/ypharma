@@ -181,6 +181,9 @@ object MedicationReportPdfGenerator {
     ) {
         val regular = ResourcesCompat.getFont(context, R.font.cairo_medium)
         val bold = ResourcesCompat.getFont(context, R.font.cairo_bold)
+        // The light token set, not the current theme's: a PDF is paper, and dark-theme tokens would
+        // print white text on a white sheet. Same colours the screens use, on the surface they end up on.
+        val tokens = com.younes.ypharma.ui.screens2.StandardLight
 
         val paint = Paint().apply { isAntiAlias = true }
         var yPos = if (page.first) TOP else CONTENT_START
@@ -205,27 +208,27 @@ object MedicationReportPdfGenerator {
         fun t(english: String, arabicText: String) = if (arabic) arabicText else english
 
         fun rule() {
-            style(1f, Color.rgb(226, 232, 240))
+            style(1f, tokens.divider)
             canvas.drawLine(LEFT, yPos, RIGHT, yPos, paint)
         }
 
         if (page.first) {
             // 1. Header
-            style(20f, Color.rgb(31, 154, 102), isBold = true)
+            style(20f, tokens.emerald, isBold = true)
             draw(t("ypharma - Medication & Adherence Report", "ypharma - تقرير الأدوية والالتزام"))
 
             yPos += 20f
-            style(10f, Color.rgb(100, 116, 139))
+            style(10f, tokens.textSecondary)
             val dateStr = AppSettings.time(System.currentTimeMillis(), arabic, "yyyy-MM-dd HH:mm")
             draw(t("Patient: $profileName  ·  Export Date: $dateStr", "المريض: $profileName  ·  تاريخ التصدير: $dateStr"))
 
             // 2. Medical Disclaimer Box
             yPos += 25f
-            style(9f, Color.rgb(254, 249, 231))
+            style(9f, tokens.accentRemind.copy(alpha = 0.12f))
             canvas.drawRect(LEFT, yPos, RIGHT, yPos + 35f, paint)
-            style(9f, Color.rgb(148, 108, 0), isBold = true)
+            style(9f, tokens.accentRemind, isBold = true)
             draw(t("Medical Disclaimer:", "إخلاء مسؤولية طبي:"), x = BODY, y = yPos + 14f)
-            style(9f, Color.rgb(148, 108, 0))
+            style(9f, tokens.accentRemind)
             draw(
                 t(
                     "This report is for informational reminder records only and is not a substitute for clinical advice.",
@@ -237,7 +240,7 @@ object MedicationReportPdfGenerator {
 
             // 3. Overall Adherence Score
             yPos += 55f
-            style(14f, Color.rgb(29, 42, 78), isBold = true)
+            style(14f, tokens.textPrimary, isBold = true)
             draw(
                 t(
                     "Overall Adherence Rate: ${AppSettings.num(adherenceRate)}%",
@@ -249,14 +252,14 @@ object MedicationReportPdfGenerator {
             )
         } else {
             // A continuation page repeats the title so a loose sheet is still identifiable.
-            style(12f, Color.rgb(31, 154, 102), isBold = true)
+            style(12f, tokens.emerald, isBold = true)
             draw(t("ypharma - Medication & Adherence Report (continued)", "ypharma - تقرير الأدوية والالتزام (تابع)"))
         }
 
         // 4. Active Medication Plans Section
         if (page.plans.isNotEmpty()) {
             yPos += HEADING_H
-            style(12f, Color.rgb(31, 154, 102), isBold = true)
+            style(12f, tokens.emerald, isBold = true)
             draw(
                 t(
                     "Active Medication Plans (${page.plans.size})",
@@ -266,7 +269,7 @@ object MedicationReportPdfGenerator {
             yPos += RULE_H
             rule()
 
-            style(10f, Color.rgb(15, 23, 42))
+            style(10f, tokens.textPrimary)
             for (item in page.plans) {
                 yPos += 18f
                 val plan = item.plan
@@ -280,7 +283,7 @@ object MedicationReportPdfGenerator {
                     x = BODY,
                 )
                 yPos += 12f
-                style(10f, Color.rgb(100, 116, 139))
+                style(10f, tokens.textSecondary)
                 draw(
                     t(
                         "   Schedule: $times  ·  Instructions: ${plan.instructions.label(context)}",
@@ -288,19 +291,19 @@ object MedicationReportPdfGenerator {
                     ),
                     x = BODY,
                 )
-                style(10f, Color.rgb(15, 23, 42))
+                style(10f, tokens.textPrimary)
             }
         }
 
         // 5. Recent Dose Log
         if (page.doses.isNotEmpty()) {
             yPos += HEADING_H
-            style(12f, Color.rgb(31, 154, 102), isBold = true)
+            style(12f, tokens.emerald, isBold = true)
             draw(t("Recent Doses Log", "سجل الجرعات الأخيرة"))
             yPos += RULE_H
             rule()
 
-            style(9f, Color.rgb(51, 65, 85))
+            style(9f, tokens.textSecondary)
             for (dose in page.doses) {
                 yPos += 16f
                 draw(doseLine(context, dose, arabic), x = BODY)
@@ -308,7 +311,7 @@ object MedicationReportPdfGenerator {
         }
 
         // Footer, on every page, with the page's own number and the total.
-        style(8f, Color.rgb(148, 163, 184))
+        style(8f, tokens.textSecondary)
         val footer = t(
             "Generated locally by ypharma 2026  ·  100% Offline & Private  ·  Page ${page.number} of $pageCount",
             "أُنشئ محلياً بواسطة ypharma 2026  ·  يعمل دون إنترنت  ·  صفحة ${AppSettings.num(page.number)} من ${AppSettings.num(pageCount)}",
