@@ -159,7 +159,11 @@ class HomeHeaderPinShotTest {
         val scroll = rule.onNodeWithTag("home-scroll").fetchSemanticsNode().boundsInRoot
         // The second line is the one that fails on the commit that kept a strip: there the scroll
         // region itself starts below the band, so nothing inside it can ever reach the band.
-        assertEquals("the scroll region must start on the grey band's last pixel", header.bottom, scroll.top, 1f)
+        assertEquals(
+            "the scroll region itself must start on the grey band's last pixel; on the commit that " +
+                "kept a strip it starts below the band, so no scroll distance can bring content to it",
+            header.bottom, scroll.top, 1f,
+        )
         assertEquals("the first card must sit hard against the grey band", header.bottom, card.top, 1f)
     }
 
