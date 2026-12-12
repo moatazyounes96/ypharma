@@ -1,0 +1,738 @@
+{
+  "yasmin": {
+    "category": "drugs",
+    "row": 2974,
+    "name": "Yasmin",
+    "nameAr": "ياسمين",
+    "ingredient": "Ethinylestradiol + Drospirenone",
+    "form": "Film Coated Tablets, oral",
+    "atc": {
+      "peers": [
+        {
+          "row_no": 387,
+          "atc_code": "G03AC03",
+          "price_egp": 16.0,
+          "trade_name_ar": "ميكرولوت",
+          "trade_name_en": "Microlut",
+          "name_strength_ar": "0.03 مجم",
+          "name_strength_en": "0.03 mg",
+          "active_ingredient_en": "Levonorgestrel",
+          "dosage_form_short_ar": "أقراص مغلفة بالسكر",
+          "dosage_form_short_en": "Sugar Coated Tablets, oral"
+        },
+        {
+          "row_no": 435,
+          "atc_code": "G03AC06",
+          "price_egp": 15.75,
+          "trade_name_ar": "ديبو - بروفيرا",
+          "trade_name_en": "Depo-Provera",
+          "name_strength_ar": "150 مجم/مل",
+          "name_strength_en": "150 mg/ml",
+          "active_ingredient_en": null,
+          "dosage_form_short_ar": "معلق",
+          "dosage_form_short_en": "Suspension for injection"
+        },
+        {
+          "row_no": 501,
+          "atc_code": "G03AA10",
+          "price_egp": 124.0,
+          "trade_name_ar": "جينيرا",
+          "trade_name_en": "Gynera",
+          "name_strength_ar": "0.03 مجم + 0.075 مجم",
+          "name_strength_en": "0.03 mg + 0.075 mg",
+          "active_ingredient_en": "Ethinylestradiol + Gestodene",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Coated Tablet, oral"
+        },
+        {
+          "row_no": 776,
+          "atc_code": "G03AA07",
+          "price_egp": 23.0,
+          "trade_name_ar": "ميكروجينيست",
+          "trade_name_en": "Microgenest",
+          "name_strength_ar": "150 ميكروجرام + 30 ميكروجرام + 30 مجم",
+          "name_strength_en": "30 mg",
+          "active_ingredient_en": "Levonorgestrel + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص مغلفة بالسكر",
+          "dosage_form_short_en": "Sugar Coated Tablets, oral"
+        },
+        {
+          "row_no": 982,
+          "atc_code": "G03AA07",
+          "price_egp": 210.0,
+          "trade_name_ar": "ليفوكون",
+          "trade_name_en": "Levocon",
+          "name_strength_ar": "0.15 مجم + 0.03 مجم + 30 مجم",
+          "name_strength_en": "0.15 mg + 0.03 mg + 30 mg",
+          "active_ingredient_en": "Levonorgestrel + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص مغلفة بالسكر",
+          "dosage_form_short_en": "Sugar coated tablet, oral"
+        },
+        {
+          "row_no": 1207,
+          "atc_code": "G03AA07",
+          "price_egp": 1911.0,
+          "trade_name_ar": "ميرينا",
+          "trade_name_en": "Mirena",
+          "name_strength_ar": "52 مجم + 20 ميكروجرام",
+          "name_strength_en": "52 mg",
+          "active_ingredient_en": "Levonorgestrel",
+          "dosage_form_short_ar": "نظام داخل الرحم (لولب)",
+          "dosage_form_short_en": null
+        },
+        {
+          "row_no": 2932,
+          "atc_code": "G03AA07",
+          "price_egp": 20.0,
+          "trade_name_ar": "تريوسيبت",
+          "trade_name_en": "Triocept",
+          "name_strength_ar": null,
+          "name_strength_en": null,
+          "active_ingredient_en": "Ethinyl Estradiol + Levonorgestrel",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Sugar Coated Tablets, oral"
+        },
+        {
+          "row_no": 3012,
+          "atc_code": "G03AA07",
+          "price_egp": 16.0,
+          "trade_name_ar": "ميكروسيبت",
+          "trade_name_en": "Microcept",
+          "name_strength_ar": "0.15 مجم + 0.03 مجم",
+          "name_strength_en": "0.15 mg + 0.03 mg",
+          "active_ingredient_en": "Levonorgestrel + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets, oral"
+        },
+        {
+          "row_no": 3013,
+          "atc_code": "G03AC01",
+          "price_egp": 14.4,
+          "trade_name_ar": "نوريسيبت",
+          "trade_name_en": "Noricept",
+          "name_strength_ar": "200 مجم/مل + 1 مل + 200 مجم",
+          "name_strength_en": "200 mg/ml + 1 ml + 200 mg",
+          "active_ingredient_en": "Oily + Norethisterone enanthate",
+          "dosage_form_short_ar": "حقن",
+          "dosage_form_short_en": "Ampoule"
+        },
+        {
+          "row_no": 3957,
+          "atc_code": "G03AC03",
+          "price_egp": 40.0,
+          "trade_name_ar": "كونترابلان",
+          "trade_name_en": "Contraplan",
+          "name_strength_ar": "0.75 مجم",
+          "name_strength_en": "0.75mg",
+          "active_ingredient_en": "Levonorgestrel",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets, orally"
+        },
+        {
+          "row_no": 4149,
+          "atc_code": "G03AA10",
+          "price_egp": 76.0,
+          "trade_name_ar": "جينوسيبت",
+          "trade_name_en": "Gynocept",
+          "name_strength_ar": "75 ميكروجرام + 30 ميكروجرام",
+          "name_strength_en": null,
+          "active_ingredient_en": "Gestodene + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص سكرية الغلاف",
+          "dosage_form_short_en": "Sugar-coated tablets, orally"
+        },
+        {
+          "row_no": 5099,
+          "atc_code": "G03AA09",
+          "price_egp": 20.0,
+          "trade_name_ar": "ميرسيلون ®",
+          "trade_name_en": "Mercilon®",
+          "name_strength_ar": "150 ميكروجرام + 20 ميكروجرام",
+          "name_strength_en": "0.150 mg + 0.020 mg",
+          "active_ingredient_en": "Desogestrel + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets, oral"
+        },
+        {
+          "row_no": 5933,
+          "atc_code": "G03AC09",
+          "price_egp": 49.5,
+          "trade_name_ar": "سيرازيت ®",
+          "trade_name_en": "Cerazette®",
+          "name_strength_ar": "75 ميكروجرام",
+          "name_strength_en": "75 mcg",
+          "active_ingredient_en": "Desogestrel",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets, oral"
+        },
+        {
+          "row_no": 6081,
+          "atc_code": "G03AA12",
+          "price_egp": 27.6,
+          "trade_name_ar": "دورموفارين",
+          "trade_name_en": "Dormovarin",
+          "name_strength_ar": "3 مجم + 0.03 مجم",
+          "name_strength_en": "3 mg + 0.03 mg + 03 mg",
+          "active_ingredient_en": "Drospirenone + Ethinylestradiol + Ethinylestradiol line",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets, oral"
+        },
+        {
+          "row_no": 6205,
+          "atc_code": "G03AA11",
+          "price_egp": 22.25,
+          "trade_name_ar": "إستراسيبتيف",
+          "trade_name_en": "Estraceptive",
+          "name_strength_ar": "0.25 مجم + 0.035 مجم",
+          "name_strength_en": "0.25 mg + 0.035 mg",
+          "active_ingredient_en": "Norgestimate + Ethinyl estradiol",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets, oral"
+        },
+        {
+          "row_no": 6265,
+          "atc_code": "G03AC06",
+          "price_egp": 81.0,
+          "trade_name_ar": "سايانا",
+          "trade_name_en": "Sayana",
+          "name_strength_ar": "104 مجم + 0.65 مل + 104 مجم/0.65 مل",
+          "name_strength_en": "104 mg + 0.65 ml + 104 mg/0.65 ml",
+          "active_ingredient_en": "Medroxyprogesterone acetate",
+          "dosage_form_short_ar": "معلق",
+          "dosage_form_short_en": "Suspension in prefilled syringe, s.c"
+        },
+        {
+          "row_no": 6419,
+          "atc_code": "G03AA12",
+          "price_egp": 83.0,
+          "trade_name_ar": "ياز",
+          "trade_name_en": "Yaz",
+          "name_strength_ar": "0.02 مجم + 3 مجم",
+          "name_strength_en": "0.02 mg + 3 mg",
+          "active_ingredient_en": "Ethinylestradiol + Drospirenone",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets, oral"
+        },
+        {
+          "row_no": 55015,
+          "atc_code": "G03AA12",
+          "price_egp": 102.0,
+          "trade_name_ar": "نوروكارمينا",
+          "trade_name_en": "Norocarmena",
+          "name_strength_ar": "0.03 مجم + 3 مجم + 62 مجم",
+          "name_strength_en": "0.03 mg + 3 mg + 62 mg",
+          "active_ingredient_en": "Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets, Oral"
+        },
+        {
+          "row_no": 55066,
+          "atc_code": "G03AA07",
+          "price_egp": 29.0,
+          "trade_name_ar": "ميكروجينون",
+          "trade_name_en": "Microgynon",
+          "name_strength_ar": "150 ميكروجرام + 30 ميكروجرام",
+          "name_strength_en": "150 mcg/30mcg",
+          "active_ingredient_en": "Levonorgestrel",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Coated Tablet, Oral"
+        },
+        {
+          "row_no": 55076,
+          "atc_code": "G03AA11",
+          "price_egp": 11.5,
+          "trade_name_ar": "إستوفلار",
+          "trade_name_en": "Estovlar",
+          "name_strength_ar": "0.25 مجم + 0.035 مجم",
+          "name_strength_en": "0.25 mg + 0.035 mg",
+          "active_ingredient_en": "Norgestimate + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets, Oral"
+        },
+        {
+          "row_no": 55278,
+          "atc_code": "G03AA09",
+          "price_egp": null,
+          "trade_name_ar": "تيكنورجيست",
+          "trade_name_en": "Technorgest",
+          "name_strength_ar": "0.150 مجم + 0.03 مجم",
+          "name_strength_en": "0.150 mg + 0.03 mg",
+          "active_ingredient_en": "Desogestrel + Ethinyl estradiol",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "One tablet is to be taken daily for 21 consecutive days"
+        },
+        {
+          "row_no": 55417,
+          "atc_code": "G03AD02",
+          "price_egp": 45.0,
+          "trade_name_ar": "جيسبريتال",
+          "trade_name_en": "Gesprital",
+          "name_strength_ar": "30 مجم",
+          "name_strength_en": "30 mg",
+          "active_ingredient_en": "Ulipristal acetate",
+          "dosage_form_short_ar": "أقراص",
+          "dosage_form_short_en": "Tablets"
+        },
+        {
+          "row_no": 55456,
+          "atc_code": "G03AA12",
+          "price_egp": 87.0,
+          "trade_name_ar": "دروسباديول",
+          "trade_name_en": "Drospadiol",
+          "name_strength_ar": "3 مجم + 0.03 مجم",
+          "name_strength_en": "3 mg + 0.03 mg",
+          "active_ingredient_en": "Drospirenone + Ethinyl estradiol",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets"
+        },
+        {
+          "row_no": 55477,
+          "atc_code": "G03AA10",
+          "price_egp": 76.0,
+          "trade_name_ar": "أندوسيبتيف",
+          "trade_name_en": "Andoceptive",
+          "name_strength_ar": "75 ميكروجرام + 30 ميكروجرام",
+          "name_strength_en": "30/75 mcg",
+          "active_ingredient_en": "Gestodene + Ethinylestradiol",
+          "dosage_form_short_ar": "أقراص مغلفة",
+          "dosage_form_short_en": "Film Coated Tablets, Oral"
+        }
+      ],
+      "prefix": "G03A",
+      "atc_code": "G03AA12",
+      "prefix_len": 4
+    },
+    "similar": []
+  },
+  "arcoxia": {
+    "category": "drugs",
+    "row": 80584,
+    "name": "Arcoxia",
+    "nameAr": "أركوكسيا",
+    "ingredient": "Etoricoxib",
+    "form": "Film-coated tablet",
+    "atc": {
+      "atc_code": "M01AH05",
+      "prefix": "M01A",
+      "peers": [
+        {
+          "row_no": 12,
+          "trade_name_en": "Ibuprofen oral suspension B.P 2013",
+          "name_strength_en": "100 mg + 5 ml + 1335 mg + 9 mg",
+          "atc_code": "M01AE01"
+        },
+        {
+          "row_no": 19,
+          "trade_name_en": "Potaflam",
+          "name_strength_en": "75 mg + 3 ml",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 48,
+          "trade_name_en": "Acetaprofen N",
+          "name_strength_en": "100 mg + 5 ml + 1335 mg + 9 mg",
+          "atc_code": "M01AE01"
+        },
+        {
+          "row_no": 51,
+          "trade_name_en": "Mobitil",
+          "name_strength_en": "15 mg/1.5 ml (10 mg/ml)",
+          "atc_code": "M01AC06"
+        },
+        {
+          "row_no": 63,
+          "trade_name_en": "Potafen",
+          "name_strength_en": "50 mg",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 64,
+          "trade_name_en": "Potafen",
+          "name_strength_en": "25 mg + 50 mg",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 67,
+          "trade_name_en": "Soral",
+          "name_strength_en": "20 mg",
+          "atc_code": "M01AC02"
+        },
+        {
+          "row_no": 69,
+          "trade_name_en": "Ketofan",
+          "name_strength_en": "100 mg",
+          "atc_code": "M01AE03"
+        },
+        {
+          "row_no": 106,
+          "trade_name_en": "Diclofenac Sodium - Eva Pharma",
+          "name_strength_en": "",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 140,
+          "trade_name_en": "Ibuprofen Caps",
+          "name_strength_en": "200 mg",
+          "atc_code": "M01AE01"
+        },
+        {
+          "row_no": 157,
+          "trade_name_en": "Ketolac",
+          "name_strength_en": "30 mg + 2 ml",
+          "atc_code": "M01AB15"
+        },
+        {
+          "row_no": 166,
+          "trade_name_en": "Bristaflam",
+          "name_strength_en": "100 mg",
+          "atc_code": "M01AB16"
+        },
+        {
+          "row_no": 177,
+          "trade_name_en": "Ketrac",
+          "name_strength_en": "10 mg",
+          "atc_code": "M01AB15"
+        },
+        {
+          "row_no": 178,
+          "trade_name_en": "Antiflam",
+          "name_strength_en": "50 mg + 0.150 mmol",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 179,
+          "trade_name_en": "Antiflam",
+          "name_strength_en": "25 mg + 0.075 mmol",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 180,
+          "trade_name_en": "Napilac",
+          "name_strength_en": "200 mg",
+          "atc_code": "M01AB08"
+        },
+        {
+          "row_no": 200,
+          "trade_name_en": "Ketolac",
+          "name_strength_en": "10 mg",
+          "atc_code": "M01AB15"
+        },
+        {
+          "row_no": 278,
+          "trade_name_en": "Mobic",
+          "name_strength_en": "15 mg",
+          "atc_code": "M01AC06"
+        },
+        {
+          "row_no": 281,
+          "trade_name_en": "Indomethacin",
+          "name_strength_en": "0.1 g + 100 mg",
+          "atc_code": "M01AB01"
+        },
+        {
+          "row_no": 321,
+          "trade_name_en": "Dispercam",
+          "name_strength_en": "1 ml + 20 mg",
+          "atc_code": "M01AC01"
+        },
+        {
+          "row_no": 350,
+          "trade_name_en": "Epifenac",
+          "name_strength_en": "3 ml + 75 mg",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 407,
+          "trade_name_en": "Romalex",
+          "name_strength_en": "",
+          "atc_code": "M01AB05"
+        },
+        {
+          "row_no": 410,
+          "trade_name_en": "Alcofan",
+          "name_strength_en": "25 mg",
+          "atc_code": "M01AE03"
+        },
+        {
+          "row_no": 453,
+          "trade_name_en": "Voltaren",
+          "name_strength_en": "50 mg + 100 mg",
+          "atc_code": "M01AB05"
+        }
+      ]
+    },
+    "similar": [
+      {
+        "row_no": 55336,
+        "trade_name_en": "Recoxibright",
+        "trade_name_ar": "ريكوكسيبريت",
+        "name_strength_en": "120 mg + 96% + 60 mg + 90 mg",
+        "name_strength_ar": "120 مجم + 30 مجم + 60 مجم + 90 مجم",
+        "dosage_form_short_en": "These events can occur at any time during use and without warning symptoms",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": null
+      },
+      {
+        "row_no": 60207,
+        "trade_name_en": "Sajarixib",
+        "trade_name_ar": "ساجاريكسيب",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": null
+      },
+      {
+        "row_no": 60548,
+        "trade_name_en": "Etorirelief",
+        "trade_name_ar": "إتوريريليف",
+        "name_strength_en": "60 mg",
+        "name_strength_ar": "60 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": null
+      },
+      {
+        "row_no": 87377,
+        "trade_name_en": "Sajarixib",
+        "trade_name_ar": "ساجاريكسيب",
+        "name_strength_en": "120 mg",
+        "name_strength_ar": "120 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": null
+      },
+      {
+        "row_no": 87363,
+        "trade_name_en": "Winzoxib",
+        "trade_name_ar": "وينزوكسيب",
+        "name_strength_en": "30 mg",
+        "name_strength_ar": "30 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 32.5
+      },
+      {
+        "row_no": 58724,
+        "trade_name_en": "Winzoxib",
+        "trade_name_ar": "وينزوكسيب",
+        "name_strength_en": "120 mg",
+        "name_strength_ar": "120 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 32.5
+      },
+      {
+        "row_no": 58413,
+        "trade_name_en": "Etoricox - Hexal",
+        "trade_name_ar": "إتوريكوكس - هيكسال",
+        "name_strength_en": "30 mg",
+        "name_strength_ar": "30 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 32.5
+      },
+      {
+        "row_no": 79699,
+        "trade_name_en": "Anselacox",
+        "trade_name_ar": "أنسيلاكوكس",
+        "name_strength_en": "30mg",
+        "name_strength_ar": "30مجم",
+        "dosage_form_short_en": "Film-coated tablet",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 39.0
+      },
+      {
+        "row_no": 59510,
+        "trade_name_en": "Flamoconsult",
+        "trade_name_ar": "فلاموكونسولت",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 52.0
+      },
+      {
+        "row_no": 60907,
+        "trade_name_en": "Lexidolor",
+        "trade_name_ar": "ليكسيدولور",
+        "name_strength_en": "60 mg",
+        "name_strength_ar": "60 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 52.0
+      },
+      {
+        "row_no": 61255,
+        "trade_name_en": "Etoricox - Hexal",
+        "trade_name_ar": "إتوريكوكس - هيكسال",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 52.0
+      },
+      {
+        "row_no": 60290,
+        "trade_name_en": "Dawaster",
+        "trade_name_ar": "داواستير",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 52.0
+      },
+      {
+        "row_no": 87385,
+        "trade_name_en": "Lexidolor",
+        "trade_name_ar": "ليكسيدولور",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film-coated tablets (oral)",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 52.0
+      },
+      {
+        "row_no": 87372,
+        "trade_name_en": "Stavrocox 60",
+        "trade_name_ar": "ستافروكوكس 60",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 53.5
+      },
+      {
+        "row_no": 87373,
+        "trade_name_en": "Stavrocox 60",
+        "trade_name_ar": "ستافروكوكس 60",
+        "name_strength_en": "120 mg",
+        "name_strength_ar": "120 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 53.5
+      },
+      {
+        "row_no": 59293,
+        "trade_name_en": "Stavrocox 60",
+        "trade_name_ar": "ستافروكوكس 60",
+        "name_strength_en": "60 mg",
+        "name_strength_ar": "60 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 53.5
+      },
+      {
+        "row_no": 87371,
+        "trade_name_en": "Stavrocox",
+        "trade_name_ar": "ستافروكوكس",
+        "name_strength_en": "120 mg",
+        "name_strength_ar": "120 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 56.5
+      },
+      {
+        "row_no": 87370,
+        "trade_name_en": "Stavrocox",
+        "trade_name_ar": "ستافروكوكس",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 56.5
+      },
+      {
+        "row_no": 59292,
+        "trade_name_en": "Stavrocox",
+        "trade_name_ar": "ستافروكوكس",
+        "name_strength_en": "60 mg",
+        "name_strength_ar": "60 مجم",
+        "dosage_form_short_en": "Film-coated tablets",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 56.5
+      },
+      {
+        "row_no": 60292,
+        "trade_name_en": "Hygicox",
+        "trade_name_ar": "هيجيكوكس",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 58.0
+      },
+      {
+        "row_no": 87380,
+        "trade_name_en": "Orgirhumatic",
+        "trade_name_ar": "أورجيرهوماتيك",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 58.0
+      },
+      {
+        "row_no": 60405,
+        "trade_name_en": "Orgirhumatic",
+        "trade_name_ar": "أورجيرهوماتيك",
+        "name_strength_en": "60 mg",
+        "name_strength_ar": "60 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, oral",
+        "dosage_form_short_ar": "أقراص مغلفة، فموي",
+        "price_egp": 58.0
+      },
+      {
+        "row_no": 87349,
+        "trade_name_en": "Winzoxib",
+        "trade_name_ar": "وينزوكسيب",
+        "name_strength_en": "120 mg",
+        "name_strength_ar": "120 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, Orally",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 63.0
+      },
+      {
+        "row_no": 87348,
+        "trade_name_en": "Winzoxib",
+        "trade_name_ar": "وينزوكسيب",
+        "name_strength_en": "90 mg",
+        "name_strength_ar": "90 مجم",
+        "dosage_form_short_en": "Film Coated Tablets, Orally",
+        "dosage_form_short_ar": "أقراص مغلفة",
+        "price_egp": 63.0
+      }
+    ]
+  },
+  "maxilase": {
+    "category": "drugs",
+    "row": 81808,
+    "name": "Maxilase Ceip",
+    "nameAr": "ماكسيلاس",
+    "ingredient": "Alpha Amylase",
+    "form": "Syrup",
+    "atc": {
+      "atc_code": null,
+      "prefix": null,
+      "peers": []
+    },
+    "similar": []
+  },
+  "lasa": [
+    [
+      "name",
+      "216",
+      "Cetal",
+      "سيتال",
+      "Paracetamol"
+    ],
+    [
+      [
+        "name",
+        "67931",
+        "Cezal",
+        "سيزال",
+        "(polysaccharide Iron Complex) + Zinc + Vitamin C + Folic Acid + Vitamin B12 + Minerals + Vitamins"
+      ]
+    ]
+  ]
+}
