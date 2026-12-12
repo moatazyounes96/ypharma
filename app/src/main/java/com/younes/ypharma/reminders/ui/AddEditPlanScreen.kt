@@ -54,7 +54,11 @@ fun AddEditPlanScreen(
     var selectedIngredientIds by remember { mutableStateOf(initialIngredientIds) }
     var strengthText by remember { mutableStateOf("") }
     var selectedForm by remember { mutableStateOf(DosageForm.TABLET) }
-    var doseAmount by remember { mutableStateOf("1.0") }
+    // No default: an empty field is the only honest starting state for a dose. A pre-filled 1.0
+    // would be saved by a user who never looked at it, and the reminder would then tell them to
+    // take one of something they never chose.
+    var doseAmount by remember { mutableStateOf("") }
+    var showDoseError by remember { mutableStateOf(false) }
     var doseUnit by remember { mutableStateOf(if (arabic) "قرص" else "Tablet") }
     var mealInstruction by remember { mutableStateOf(MealInstruction.IRRELEVANT) }
     var scheduleType by remember { mutableStateOf(ScheduleType.FIXED_TIMES) }
@@ -497,10 +501,23 @@ fun AddEditPlanScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedTextField(
                                 value = doseAmount,
-                                onValueChange = { doseAmount = it },
+                                onValueChange = {
+                                    doseAmount = it
+                                    if (showDoseError && (normalizeNumericInput(it).toDoubleOrNull() ?: 0.0) > 0.0) {
+                                        showDoseError = false
+                                    }
+                                },
                                 shape = RoundedCornerShape(10.dp),
-                                singleLine = true
+                                singleLine = true,
+                                isError = showDoseError,
                             )
+                            if (showDoseError) {
+                                Text(
+                                    text = if (arabic) "اكتب الجرعة بالأرقام" else "Enter the dose as a number",
+                                    fontSize = 11.sp,
+                                    color = com.younes.ypharma.ui.screens2.ddTokens().brand,
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.label_dose_unit), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -729,10 +746,15 @@ fun AddEditPlanScreen(
                 onClick = {
                     if (saving || customName.isBlank()) return@Button
                     if (isEditing && !planLoaded) return@Button
+                    val doseValue = normalizeNumericInput(doseAmount).toDoubleOrNull()
+                    if (doseValue == null || doseValue <= 0.0) {
+                        showDoseError = true
+                        return@Button
+                    }
                     saving = true
                     scope.launch {
                         try {
-                            val amount = normalizeNumericInput(doseAmount).toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+                            val amount = doseValue
                             val interval = (normalizeNumericInput(intervalHours).toIntOrNull() ?: 8).coerceAtLeast(1)
                             val plan = MedicationPlan(
                                 id = editingPlanId?.takeIf { it > 0L } ?: 0L,
