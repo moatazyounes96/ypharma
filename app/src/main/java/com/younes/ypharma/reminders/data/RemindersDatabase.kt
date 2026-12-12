@@ -13,9 +13,10 @@ import kotlinx.coroutines.launch
         PlanTime::class,
         DoseEvent::class,
         UserProfile::class,
-        StockTracker::class
+        StockTracker::class,
+        DoseInboxState::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(RemindersTypeConverters::class)
@@ -26,6 +27,7 @@ abstract class RemindersDatabase : RoomDatabase() {
     abstract fun doseEventDao(): DoseEventDao
     abstract fun profileDao(): ProfileDao
     abstract fun stockDao(): StockDao
+    abstract fun doseInboxDao(): DoseInboxDao
 
     companion object {
         @Volatile
@@ -91,6 +93,30 @@ abstract class RemindersDatabase : RoomDatabase() {
         }
 
         /**
+         * F2: the inbox's own state for a dose. The inbox reads medication state and never writes
+         * it, so this table holds only what the inbox itself owns: whether the row has been shown,
+         * and whether he dismissed it. Keeping it separate is the point - a dismissed row must not
+         * be able to look like a dose that happened.
+         */
+        internal val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `dose_inbox_state` (" +
+                        "`eventId` INTEGER NOT NULL, " +
+                        "`seenAt` INTEGER, " +
+                        "`dismissedAt` INTEGER, " +
+                        "PRIMARY KEY(`eventId`), " +
+                        "FOREIGN KEY(`eventId`) REFERENCES `dose_event`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_dose_inbox_state_eventId` " +
+                        "ON `dose_inbox_state` (`eventId`)"
+                )
+            }
+        }
+
+        /**
          * Closes the open database and drops the cached instance, so the next getInstance() opens
          * whatever file is on disk. Restore needs this before it writes: Room holds a live connection
          * and a write-ahead log, and writing over reminders.db underneath it either corrupts the file
@@ -122,7 +148,7 @@ abstract class RemindersDatabase : RoomDatabase() {
                             )
                         }
                     })
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     // No fallbackToDestructiveMigration(): a missing migration must fail loudly
                     // instead of silently wiping the user's medication plans and dose history.
                     // Every new schema version needs its own Migration before version is bumped.

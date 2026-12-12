@@ -145,6 +145,36 @@ data class DoseEvent(
     fun effectiveAt(): Long = rescheduledAt ?: scheduledAt
 }
 
+/**
+ * The inbox's own state for one dose, kept beside `dose_event` in the same database because the
+ * reminder only exists on this device: a server-side read flag for a row the server never wrote
+ * would be a lie about where the truth is.
+ *
+ * Nothing here is medication state. Dismissing a row is an inbox action, so it must never be read
+ * as a dose that was taken or skipped: if it were, an adherence report would say he took something
+ * he only swiped away. A dismissed dose that the window later closes untaken is still missed.
+ */
+@Entity(
+    tableName = "dose_inbox_state",
+    foreignKeys = [
+        ForeignKey(
+            entity = DoseEvent::class,
+            parentColumns = ["id"],
+            childColumns = ["eventId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("eventId")]
+)
+data class DoseInboxState(
+    @PrimaryKey
+    val eventId: Long,
+    /** When the inbox first showed this row. Null means it is still new. */
+    val seenAt: Long? = null,
+    /** When he pressed the X. The row leaves the inbox; the dose itself is untouched. */
+    val dismissedAt: Long? = null
+)
+
 @Entity(tableName = "profile")
 data class UserProfile(
     @PrimaryKey(autoGenerate = true)
