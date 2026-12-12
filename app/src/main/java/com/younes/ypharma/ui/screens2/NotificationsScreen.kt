@@ -676,12 +676,20 @@ private fun NotifRow(
     // an Arabic page laid the line out left-to-right and pushed the actor to the end of it. The
     // paragraph follows the page instead, so the actor always leads.
     // A missed dose is not an error, so it gets no colour of its own: it recedes instead. The tile
-    // goes to the neutral surface tone and the unread bar to the muted line, which leaves the row
-    // that is due now as the only row on the list carrying the emerald weight that asks for an
-    // action. The wash and the category pill stay as they are, because they say what the row is.
+    // goes to the neutral surface tone, which leaves the row that is due now as the only row on the
+    // list carrying the emerald weight that asks for an action. The wash and the category pill stay
+    // as they are, because they say what the row is rather than how much it wants.
+    //
+    // "Unread" and "wants an action" are two different facts, and a row can carry both. Muting the
+    // tile says this dose's window has closed and it no longer competes for attention; it must not
+    // also claim he has seen it. A missed dose he has not looked at is the one where silence is
+    // worst, because nothing else on the screen will tell him later. So the unread bar goes to the
+    // muted ink rather than to the muted line: measured against the row behind it, the muted line
+    // gave 1.94 in the dark theme and 1.23 in the light one, which is not a quiet signal but an
+    // absent one, and the muted ink gives 6.91 and 4.72.
     val tileBackground = if (n.muted) tokens.recessed else tint.copy(alpha = 0.14f)
     val tileInk = if (n.muted) tokens.textSecondary else tint
-    val barInk = if (n.muted) tokens.recessedBorder else tint
+    val barInk = if (n.muted) tokens.textSecondary else tint
     val dir = if (arabic) TextDirection.Rtl else TextDirection.Ltr
     val split = if (category == NotifCategory.TALK) splitTalkActor(n.body) else null
     val head = split?.first ?: n.title
