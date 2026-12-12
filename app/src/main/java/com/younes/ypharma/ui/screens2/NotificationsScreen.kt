@@ -176,22 +176,68 @@ fun NotificationsScreen(
             title = if (arabic) "الإشعارات" else "Notifications",
             onBack = null,
             trailing = {
-                if (items.isNotEmpty()) {
-                    Box(
-                        Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
-                            .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
-                            .clickable { confirmAll = true }
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            if (arabic) "حذف الكل" else "Delete all",
-                            style = ddSt(11f, FontWeight.ExtraBold, tokens.headerInk),
-                            maxLines = 1,
-                        )
+                // His spec item 1: the unread count as a compact mint pill next to the title, hidden
+                // at zero, and two glass action pills. The count is the live unread count, so it falls
+                // the moment a row is read rather than being a number we set once.
+                val unreadCount = items.count { it.unread }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (unreadCount > 0) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF4FD39C))
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "$unreadCount جديد" else "$unreadCount new",
+                                style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF06281F)),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (items.isNotEmpty()) {
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
+                                .clickable {
+                                    scope.launch {
+                                        items.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
+                                        items = items.map { it.copy(unread = false) }
+                                        NotifBadge.count = 0
+                                    }
+                                }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "قراءة الكل" else "Mark all read",
+                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .height(32.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(11.dp))
+                                .clickable { confirmAll = true }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (arabic) "حذف الكل" else "Delete all",
+                                style = ddSt(10.5f, FontWeight.ExtraBold, tokens.headerInk),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             },
