@@ -80,7 +80,7 @@ jobs:
       - name: Full suite
         run: |
           set +e
-          git checkout -q --force e77bac0b
+          git checkout -q --force 50fb8309
           git log -1 --format='checked out %h %s'
           declared=$(grep -rho '@Test' app/src/test --include=*.kt | wc -l)
           echo "@Test methods declared on the tree: $declared"
@@ -99,7 +99,7 @@ jobs:
           grep -E 'tests completed|BUILD (SUCCESSFUL|FAILED)' /tmp/fork.log | tail -2
           echo "reconcile: declared $declared vs executed $cases"
           {
-            echo "## forkEvery = 10, full suite on e77bac0b"
+            echo "## Full suite on 50fb8309 (helper early-return, forkEvery reverted)"
             echo "- exit: $status"
             echo "- wall: $((end-start))s"
             echo "- @Test declared: $declared"
