@@ -6,6 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,12 +138,17 @@ fun NotificationsScreen(
     var confirmOne by remember { mutableStateOf<InboxItem?>(null) }
     var confirmAll by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("all") }
+    // The ids that were unread when this visit opened the inbox. Captured before the inbox is marked
+    // read, so a row that arrived on this visit keeps its highlight until the screen is left.
+    var freshUnreadIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showAllEarlier by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(reload) {
         loading = true
         val ov = NotificationsFrameOverride
         if (ov != null) {
             items = ov
+            freshUnreadIds = ov.filter { it.unread }.map { it.id }.toSet()
             error = null
             loading = false
             refreshing = false
@@ -145,6 +157,7 @@ fun NotificationsScreen(
         val forcedError = NotificationsErrorOverride
         if (forcedError != null) {
             items = emptyList()
+            freshUnreadIds = emptySet()
             error = forcedError
             loading = false
             refreshing = false
@@ -167,10 +180,12 @@ fun NotificationsScreen(
                     )
                 }
             }
-            items = parsed
-            // Opening the inbox reads it: mark every unread item read, then refresh the flags locally.
-            parsed.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
-            items = items.map { it.copy(unread = false) }
+            // Opening the inbox reads it. openInbox takes the unread snapshot first and only then
+            // marks the rows read, so the rows this visit arrived with stay highlighted while the
+            // reader is here instead of going grey on the frame that drew them.
+            val opened = openInbox({ parsed }, { CommunityApi.markNotificationRead(it) })
+            items = opened.items
+            freshUnreadIds = opened.freshUnreadIds
             // Opening the inbox clears the bottom-bar badge.
             NotifBadge.count = 0
         }
@@ -187,10 +202,11 @@ fun NotificationsScreen(
             title = if (arabic) "الإشعارات" else "Notifications",
             onBack = null,
             trailing = {
-                // His spec item 1: the unread count as a compact mint pill next to the title, hidden
-                // at zero, and two glass action pills. The count is the live unread count, so it falls
-                // the moment a row is read rather than being a number we set once.
-                val unreadCount = items.count { it.unread }
+                // His spec item 1: the count of newly arrived unread items as a compact mint pill
+                // next to the title, hidden at zero, and two glass action pills. The count reads the
+                // snapshot taken when the visit opened, so it counts what arrived rather than what is
+                // still unread on the server a moment later.
+                val unreadCount = freshUnreadIds.size
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -221,6 +237,7 @@ fun NotificationsScreen(
                                     scope.launch {
                                         items.filter { it.unread }.forEach { CommunityApi.markNotificationRead(it.id) }
                                         items = items.map { it.copy(unread = false) }
+                                        freshUnreadIds = emptySet()
                                         NotifBadge.count = 0
                                     }
                                 }
@@ -260,6 +277,7 @@ fun NotificationsScreen(
         if (items.isNotEmpty()) {
             val talkCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
             val updateCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+            val reminderCount = items.count { classifyNotification(it.kind, it.title) == NotifCategory.REMINDER }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -271,11 +289,16 @@ fun NotificationsScreen(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf(
-                    Triple("all", if (arabic) "الكل" else "All", items.size),
-                    Triple("talk", if (arabic) "توك" else "Talk", talkCount),
-                    Triple("updates", if (arabic) "التحديثات" else "Updates", updateCount),
-                ).forEach { (key, label, count) ->
+                // His spec item 2: the reminders tab only when the inbox actually holds one. No server
+                // writer emits a reminder row today, so this tab stays hidden on real data.
+                buildList {
+                    add(Triple("all", if (arabic) "الكل" else "All", items.size))
+                    add(Triple("talk", if (arabic) "توك" else "Talk", talkCount))
+                    add(Triple("updates", if (arabic) "التحديثات" else "Updates", updateCount))
+                    if (reminderCount > 0) {
+                        add(Triple("reminders", if (arabic) "التذكيرات" else "Reminders", reminderCount))
+                    }
+                }.forEach { (key, label, count) ->
                     val active = filter == key
                     Row(
                         Modifier
@@ -308,222 +331,90 @@ fun NotificationsScreen(
             onRefresh = { refreshing = true; reload++ },
             modifier = Modifier.weight(1f).fillMaxSize(),
         ) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp)) {
+            Box(Modifier.fillMaxSize()) {
                 when {
-                    loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = tokens.brandInk, strokeWidth = 2.5.dp)
-                    error != null -> Text(
-                        // Guests get an honest sign-in prompt instead of a bare failure (1061, settings QA).
-                        if (error == "AUTH_REQUIRED") (if (arabic) "سجّل الدخول لعرض الإشعارات." else "Sign in to see notifications.")
-                        else (if (arabic) "تعذر التحميل." else "Could not load."),
-                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                        modifier = Modifier.align(Alignment.Center),
+                    loading -> CircularProgressIndicator(
+                        Modifier.align(Alignment.Center),
+                        color = tokens.brandInk,
+                        strokeWidth = 2.5.dp,
                     )
-                    items.isEmpty() -> DdCard(
-                        tokens = tokens,
-                        radius = 24.dp,
-                        padding = 20.dp,
-                        watermark = { DdWatermark(YpIcons.Bell, tokens.brand.copy(alpha = 0.12f)) },
-                    ) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DdIconTile(YpIcons.Bell, tokens.textSecondary, tokens, size = 48.dp, radius = 16.dp)
+                    error != null -> NotifStateSlot {
+                        // A guest is told to sign in; anything else is a load that can be retried.
+                        if (error == "AUTH_REQUIRED") {
+                            NotifGuestCard(tokens = tokens, arabic = arabic)
+                        } else {
+                            NotifErrorCard(tokens = tokens, arabic = arabic, onRetry = { reload++ })
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now",
-                            style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center,
-                        )
                     }
-                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items.isEmpty() -> NotifStateSlot {
+                        NotifEmptyCard(tokens = tokens, arabic = arabic, forTab = false)
+                    }
+                    else -> {
                         val visible = when (filter) {
                             "talk" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.TALK }
                             "updates" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
+                            "reminders" -> items.filter { classifyNotification(it.kind, it.title) == NotifCategory.REMINDER }
                             else -> items
                         }
-                        if (visible.isEmpty()) {
-                            item {
-                                Text(
-                                    if (arabic) "مفيش إشعارات في القسم ده." else "Nothing in this tab.",
-                                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                        // His spec item 4: the newest update in the filtered list becomes a hero
-                        // card, so an app update is not one more row in a list of them.
+                        // His spec item 4: the newest update in the filtered list is a hero card, so an
+                        // app update is not one more row inside a list of them.
                         val hero = visible.firstOrNull()
                             ?.takeIf { classifyNotification(it.kind, it.title) == NotifCategory.UPDATE }
-                        if (hero != null) {
-                            item {
-                                val kicker = buildString {
-                                    append(if (arabic) "أحدث إصدار" else "Latest version")
-                                    notifVersion(hero.title, hero.body)?.let { append(" · ").append(it) }
-                                    val when_ = notifWhen(hero.createdAt, arabic)
-                                    if (when_.isNotBlank()) append(" · ").append(when_)
-                                }
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F)),
-                                            ),
-                                        )
-                                        .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp))
-                                        .clickable { onOpenTarget(hero.kind, hero.target) }
-                                        .padding(16.dp),
-                                ) {
-                                    Column {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Box(
-                                                Modifier
-                                                    .size(44.dp)
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(Color.White.copy(alpha = 0.12f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                YpIcon(YpIcons.Refresh, null, Color(0xFF4FD39C), size = 22.dp)
-                                            }
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                kicker,
-                                                style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C)),
-                                                maxLines = 1,
-                                            )
-                                        }
-                                        Spacer(Modifier.height(10.dp))
-                                        Text(
-                                            hero.title,
-                                            style = ddSt(15f, FontWeight.ExtraBold, Color.White),
-                                            maxLines = 2,
-                                        )
-                                        if (hero.body.isNotBlank()) {
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(
-                                                hero.body,
-                                                style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f)),
-                                                maxLines = 3,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Spacer(Modifier.height(12.dp))
-                                        Box(
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(Color(0xFF4FD39C))
-                                                .clickable { onOpenTarget(hero.kind, hero.target) }
-                                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                                        ) {
-                                            Text(
-                                                if (arabic) "تحديث الآن" else "Update",
-                                                style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
-                                                maxLines = 1,
-                                            )
-                                        }
+                        val rest = if (hero != null) visible.drop(1) else visible
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (hero != null) {
+                                item {
+                                    NotifHeroCard(tokens = tokens, arabic = arabic, hero = hero) {
+                                        onOpenTarget(hero.kind, hero.target)
                                     }
                                 }
                             }
-                        }
-                        items(if (hero != null) visible.drop(1) else visible) { n ->
-                            val category = classifyNotification(n.kind, n.title)
-                            val isUpdate = category == NotifCategory.UPDATE
-                            val isReminder = category == NotifCategory.REMINDER
-                            val isTalk = category == NotifCategory.TALK
-                            val tint = when {
-                                isUpdate -> tokens.brandInk
-                                isReminder -> tokens.emerald
-                                isTalk -> tokens.accentAvailability
-                                else -> tokens.textSecondary
+                            if (visible.isEmpty()) {
+                                item { NotifEmptyCard(tokens = tokens, arabic = arabic, forTab = true) }
                             }
-                            val icon = when {
-                                isUpdate -> YpIcons.Refresh
-                                isReminder -> YpIcons.DoseClock
-                                isTalk -> YpIcons.TalkBubbles
-                                else -> YpIcons.Bell
-                            }
-                            DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) {
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank()) { onOpenTarget(n.kind, n.target) },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    DdIconTile(
-                                        icon = icon,
-                                        tint = if (n.unread) tint else tokens.textSecondary,
+                            // His spec item 5: one card per day group, rows inside it separated by a
+                            // hairline, so the list reads as three surfaces rather than N cards.
+                            notifGroups(rest).forEach { group ->
+                                item {
+                                    NotifGroupHeader(
+                                        day = group.day,
+                                        count = group.items.size,
                                         tokens = tokens,
-                                        size = 36.dp,
-                                        radius = 12.dp,
-                                        background = if (n.unread) tint.copy(alpha = 0.12f) else tokens.recessed,
+                                        arabic = arabic,
                                     )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        // Update rows render in the app's language only; the stored
-                                        // bilingual row text stays as fallback for older rows.
-                                        val dispTitle = if (isUpdate) (if (arabic) "تحديث جديد" else "New update") else n.title
-                                        val ver = if (isUpdate) Regex("[0-9]+\\.[0-9.]+").find(n.body)?.value else null
-                                        val dispBody = if (isUpdate) {
-                                            if (ver != null) {
-                                                if (arabic) "الإصدار $ver متاح الآن." else "Version $ver is available."
-                                            } else if (arabic) "تحديث جديد متاح الآن." else "A new update is available."
-                                        } else n.body
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            if (n.unread) {
-                                                Box(Modifier.size(8.dp).clip(CircleShape).background(tokens.brandInk))
-                                                Spacer(Modifier.width(6.dp))
-                                            }
-                                            Text(
-                                                dispTitle,
-                                                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
-                                                modifier = Modifier.weight(1f),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Spacer(Modifier.width(8.dp))
+                                }
+                                item {
+                                    DdCard(tokens = tokens, radius = 22.dp, padding = 0.dp) {
+                                        val shown = if (group.day == NotifDay.EARLIER && !showAllEarlier) {
+                                            group.items.take(EARLIER_PAGE)
+                                        } else {
+                                            group.items
                                         }
-                                        if (dispBody.isNotBlank()) {
-                                            Spacer(Modifier.height(4.dp))
-                                            if (isUpdate && ver != null && !arabic) {
-                                                DdLtr {
-                                                    Text(
-                                                        dispBody,
-                                                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
-                                                    )
-                                                }
-                                            } else {
-                                                Text(
-                                                    dispBody,
-                                                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
-                                                    maxLines = 3,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        val whenText = notifWhen(n.createdAt, arabic)
-                                        if (whenText.isNotBlank()) {
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(
-                                                whenText,
-                                                style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
-                                                maxLines = 1,
+                                        shown.forEachIndexed { index, n ->
+                                            if (index > 0) DdDivider(tokens)
+                                            NotifRow(
+                                                n = n,
+                                                tokens = tokens,
+                                                arabic = arabic,
+                                                fresh = n.id in freshUnreadIds,
+                                                onOpen = { onOpenTarget(n.kind, n.target) },
+                                                onDismiss = { confirmOne = n },
                                             )
                                         }
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    // Delete this one. Low stakes but not undoable, so it asks first.
-                                    Box(
-                                        Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(tokens.recessed)
-                                            .border(1.dp, tokens.recessedBorder, CircleShape)
-                                            .clickable { confirmOne = n },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        YpIcon(YpIcons.Close, if (arabic) "حذف الإشعار" else "Delete notification", tokens.textPrimary, size = 14.dp)
+                                        if (group.day == NotifDay.EARLIER && group.items.size > EARLIER_PAGE) {
+                                            DdDivider(tokens)
+                                            NotifShowMore(
+                                                tokens = tokens,
+                                                arabic = arabic,
+                                                hidden = group.items.size - EARLIER_PAGE,
+                                                expanded = showAllEarlier,
+                                                onToggle = { showAllEarlier = !showAllEarlier },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -578,4 +469,497 @@ private fun agoArabic(n: Int, one: String, two: String, many: String): String = 
     n == 2 -> "قبل " + two
     n in 3..10 -> "قبل $n " + many
     else -> "قبل $n " + one
+}
+
+// ---------------------------------------------------------------------------------------------
+// The inbox itself: day groups, one row per notification, and the three non-list states.
+// ---------------------------------------------------------------------------------------------
+
+/** How many of the older rows the list shows before the show-more row appears. */
+private const val EARLIER_PAGE = 3
+
+/** The empty, error and guest states all sit in the same padded slot above the bottom bar. */
+@Composable
+private fun NotifStateSlot(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 16.dp),
+        content = content,
+    )
+}
+
+/** اليوم / أمس / سابقاً, with the row count on the far end so a group's size is legible at a glance. */
+@Composable
+private fun NotifGroupHeader(day: NotifDay, count: Int, tokens: DdTokens, arabic: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = when (day) {
+                NotifDay.TODAY -> if (arabic) "اليوم" else "Today"
+                NotifDay.YESTERDAY -> if (arabic) "أمس" else "Yesterday"
+                NotifDay.EARLIER -> if (arabic) "سابقاً" else "Earlier"
+            },
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        Text(
+            text = count.toString(),
+            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * One notification. Talk rows lead with the actor's initials on the brand gradient and carry the
+ * app's own Talk mark; every other category leads with its own tinted icon tile. The unread state is
+ * a tinted wash plus the accent bar on the start edge, so it reads in all four themes without relying
+ * on a dot that the dark themes swallow.
+ */
+@Composable
+private fun NotifRow(
+    n: InboxItem,
+    tokens: DdTokens,
+    arabic: Boolean,
+    fresh: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val category = classifyNotification(n.kind, n.title)
+    val tint = when (category) {
+        NotifCategory.UPDATE -> tokens.brandInk
+        NotifCategory.REMINDER -> tokens.emerald
+        NotifCategory.TALK -> tokens.accentAvailability
+        NotifCategory.SYSTEM -> tokens.textSecondary
+    }
+    val split = if (category == NotifCategory.TALK) splitTalkActor(n.body) else null
+    val head = split?.first ?: n.title
+    val tail = split?.second ?: n.body
+    val line = buildAnnotatedString {
+        if (head.isNotBlank()) {
+            withStyle(SpanStyle(color = tokens.textPrimary, fontWeight = FontWeight.ExtraBold)) { append(head) }
+            if (tail.isNotBlank()) append(" ")
+        }
+        if (tail.isNotBlank()) {
+            withStyle(SpanStyle(color = tokens.textSecondary, fontWeight = FontWeight.Medium)) { append(tail) }
+        }
+    }
+    val tag = when (category) {
+        NotifCategory.UPDATE -> notifVersion(n.title, n.body) ?: (if (arabic) "تحديث" else "Update")
+        NotifCategory.TALK -> if (arabic) "توك" else "Talk"
+        NotifCategory.REMINDER -> if (arabic) "تذكير" else "Reminder"
+        NotifCategory.SYSTEM -> if (arabic) "النظام" else "System"
+    }
+    val icon = when (category) {
+        NotifCategory.UPDATE -> YpIcons.Refresh
+        NotifCategory.REMINDER -> YpIcons.DoseClock
+        NotifCategory.TALK -> YpIcons.TalkBubbles
+        NotifCategory.SYSTEM -> YpIcons.Bell
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(if (fresh) tint.copy(alpha = 0.06f) else Color.Transparent),
+    ) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            if (fresh) {
+                Box(Modifier.width(3.5.dp).fillMaxHeight().background(tint))
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .padding(start = 16.dp, end = 16.dp, top = 15.dp, bottom = 15.dp)
+                    .clickable(enabled = n.kind.isNotBlank() || n.target.isNotBlank(), onClick = onOpen),
+                verticalAlignment = Alignment.Top,
+            ) {
+                if (category == NotifCategory.TALK) {
+                    TalkAvatar(actor = head, tokens = tokens)
+                } else {
+                    DdIconTile(
+                        icon = icon,
+                        tint = tint,
+                        tokens = tokens,
+                        size = 46.dp,
+                        radius = 15.dp,
+                        background = tint.copy(alpha = 0.14f),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                // The 34dp end inset is the dismiss button's lane, so a long body never runs under it.
+                Column(Modifier.weight(1f).padding(end = 34.dp)) {
+                    Text(
+                        text = line,
+                        style = ddSt(12.5f, FontWeight.Medium, tokens.textPrimary, lh = 18f),
+                        textAlign = TextAlign.Start,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DdPill(text = tag, background = tint.copy(alpha = 0.14f), foreground = tint)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = notifWhen(n.createdAt, arabic),
+                            style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 8.dp, end = 8.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, CircleShape)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(
+                YpIcons.Close,
+                if (arabic) "حذف الإشعار" else "Delete notification",
+                tokens.textSecondary,
+                size = 14.dp,
+            )
+        }
+    }
+}
+
+/**
+ * The actor's initials on the navy-to-emerald brand gradient, with the app's own Talk mark in a
+ * 20dp micro-badge at the bottom-end corner. The badge's ring is painted in the row's own colour
+ * rather than drawn as a border, so it reads as a cut-out in all four themes.
+ */
+@Composable
+private fun TalkAvatar(actor: String, tokens: DdTokens) {
+    Box(Modifier.size(46.dp)) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = notifInitials(actor),
+                style = ddSt(14f, FontWeight.ExtraBold, Color.White),
+                maxLines = 1,
+            )
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(20.dp)
+                .background(notifCutout(tokens), CircleShape)
+                .padding(2.dp)
+                .clip(CircleShape)
+                .background(tokens.accentAvailability),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
+            // generic chat glyph, which is the thing his spec rules out.
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 13.dp)
+        }
+    }
+}
+
+/** The colour a badge's ring has to match to read as cut out of the row behind it. */
+@Composable
+private fun notifCutout(tokens: DdTokens): Color = when {
+    tokens.isGlass && tokens.isDark -> Color(0xFF26262B)
+    tokens.isGlass -> Color(0xFFFBFCFE)
+    tokens.isDark -> Color(0xFF18181B)
+    else -> Color(0xFFFDFDFE)
+}
+
+/** The show-more row under the older group, from the mockup's toggle. */
+@Composable
+private fun NotifShowMore(
+    tokens: DdTokens,
+    arabic: Boolean,
+    hidden: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (expanded) {
+                if (arabic) "عرض أقل" else "Show less"
+            } else {
+                if (arabic) "عرض $hidden إشعارات أقدم" else "Show $hidden older notifications"
+            },
+            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+            textAlign = TextAlign.Start,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun NotifEmptyCard(tokens: DdTokens, arabic: Boolean, forTab: Boolean) {
+    DdCard(
+        tokens = tokens,
+        radius = 22.dp,
+        padding = 20.dp,
+        watermark = { DdWatermark(YpIcons.Bell, tokens.brand.copy(alpha = 0.10f)) },
+    ) {
+        NotifStateMark(YpIcons.Bell, tokens.accentAvailability)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (forTab) {
+                if (arabic) "مفيش إشعارات في القسم ده" else "Nothing in this tab"
+            } else {
+                if (arabic) "لا توجد إشعارات حالياً" else "No notifications right now"
+            },
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (forTab) {
+                if (arabic) "جرّب تبويب تاني." else "Try another tab."
+            } else {
+                if (arabic) "تحديثات التطبيق وردود توك هتظهر هنا." else "App updates and Talk replies will show up here."
+            },
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun NotifErrorCard(tokens: DdTokens, arabic: Boolean, onRetry: () -> Unit) {
+    DdCard(tokens = tokens, radius = 22.dp, padding = 20.dp) {
+        NotifStateMark(YpIcons.TriangleAlert, tokens.brand)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (arabic) "تعذر تحميل الإشعارات" else "Could not load notifications",
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (arabic) "اتأكد من الاتصال وحاول تاني." else "Check your connection and try again.",
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.brand)
+                    .clickable(onClick = onRetry)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = if (arabic) "إعادة المحاولة" else "Try again",
+                    style = ddSt(11.5f, FontWeight.ExtraBold, Color.White),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotifGuestCard(tokens: DdTokens, arabic: Boolean) {
+    DdCard(tokens = tokens, radius = 22.dp, padding = 20.dp) {
+        NotifStateMark(YpIcons.User, tokens.accentAvailability)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (arabic) "سجّل الدخول لعرض الإشعارات" else "Sign in to see notifications",
+            style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = if (arabic) "إشعاراتك بتظهر بعد تسجيل الدخول." else "Your notifications appear after you sign in.",
+            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The 64dp tinted tile the empty, error and guest cards all lead with. */
+@Composable
+private fun NotifStateMark(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(tint.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(icon, null, tint, size = 28.dp)
+        }
+    }
+}
+
+/** The newest app update, drawn as the spotlight card rather than as a list row. */
+@Composable
+private fun NotifHeroCard(tokens: DdTokens, arabic: Boolean, hero: InboxItem, onOpen: () -> Unit) {
+    val kicker = buildString {
+        append(if (arabic) "أحدث إصدار" else "Latest version")
+        notifVersion(hero.title, hero.body)?.let { append(" · ").append(it) }
+        val when_ = notifWhen(hero.createdAt, arabic)
+        if (when_.isNotBlank()) append(" · ").append(when_)
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF0E2747), Color(0xFF0B4A42), Color(0xFF0A7A4F))))
+            .border(1.dp, Color(0xFF4FD39C).copy(alpha = 0.30f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpen)
+            .padding(16.dp),
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    YpIcon(YpIcons.Refresh, null, Color(0xFF4FD39C), size = 22.dp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = kicker,
+                    style = ddSt(10.5f, FontWeight.ExtraBold, Color(0xFF4FD39C)),
+                    textAlign = TextAlign.Start,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = hero.title,
+                style = ddSt(15f, FontWeight.ExtraBold, Color.White),
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+            )
+            if (hero.body.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = hero.body,
+                    style = ddSt(11.5f, FontWeight.Medium, Color.White.copy(alpha = 0.85f)),
+                    textAlign = TextAlign.Start,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF4FD39C))
+                    .clickable(onClick = onOpen)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = if (arabic) "تحديث الآن" else "Update",
+                    style = ddSt(11.5f, FontWeight.ExtraBold, Color(0xFF06281F)),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pure pieces: the day buckets, the Talk body split, the initials, and the read-order rule.
+// ---------------------------------------------------------------------------------------------
+
+internal enum class NotifDay { TODAY, YESTERDAY, EARLIER }
+
+internal data class NotifGroup(val day: NotifDay, val items: List<InboxItem>)
+
+/** Which bucket a stored ISO timestamp falls in, in the device's own day boundaries. */
+internal fun notifDayOf(iso: String, today: java.time.LocalDate = java.time.LocalDate.now()): NotifDay {
+    val raw = iso.trim()
+    if (raw.isEmpty()) return NotifDay.EARLIER
+    val zone = java.time.ZoneId.systemDefault()
+    val day = runCatching { java.time.OffsetDateTime.parse(raw).atZoneSameInstant(zone).toLocalDate() }
+        .recoverCatching { java.time.LocalDate.parse(raw.take(10)) }
+        .getOrNull() ?: return NotifDay.EARLIER
+    return when (day) {
+        today -> NotifDay.TODAY
+        today.minusDays(1) -> NotifDay.YESTERDAY
+        else -> NotifDay.EARLIER
+    }
+}
+
+/** The list split into its day groups, newest bucket first, each keeping the server's order. */
+internal fun notifGroups(items: List<InboxItem>): List<NotifGroup> =
+    listOf(NotifDay.TODAY, NotifDay.YESTERDAY, NotifDay.EARLIER).mapNotNull { day ->
+        val ofDay = items.filter { notifDayOf(it.createdAt) == day }
+        if (ofDay.isEmpty()) null else NotifGroup(day, ofDay)
+    }
+
+/**
+ * A Talk notification's body is "<actor> liked your post" / "<actor> commented: ..." (see the
+ * server's talk_notify_activity). The actor is what the row bolds and what the avatar takes its
+ * initials from, so the split has to come from the writer's own phrases rather than a guess at
+ * where the first space is.
+ */
+internal fun splitTalkActor(body: String): Pair<String, String> {
+    val text = body.trim()
+    if (text.isEmpty()) return "" to ""
+    val markers = listOf(
+        " علّق على البوست بتاعك",
+        " عمل لايك على البوست بتاعك",
+        " commented",
+        " liked your post",
+        " replied",
+        " liked",
+    )
+    var at = -1
+    for (marker in markers) {
+        val i = text.indexOf(marker)
+        if (i > 0 && (at < 0 || i < at)) at = i
+    }
+    return if (at > 0) text.substring(0, at).trim() to text.substring(at).trim() else "" to text
+}
+
+/** Up to two letters for the avatar: the first letter of the actor's first two words. */
+internal fun notifInitials(actor: String): String {
+    val words = actor.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val letters = words.take(2).mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
+    return letters.joinToString("").uppercase()
+}
+
+internal data class InboxOpenState(val items: List<InboxItem>, val freshUnreadIds: Set<String>)
+
+/**
+ * Opening the inbox reads it, but the highlight has to survive that read. The unread ids are taken
+ * from the fetched rows BEFORE any row is marked read, so the visit keeps the rows it arrived with
+ * highlighted instead of greying them on the frame that drew them. Taking the snapshot after the
+ * marking would always be empty, which is the defect this shape exists to prevent.
+ */
+internal suspend fun openInbox(fetch: () -> List<InboxItem>, markRead: suspend (String) -> Unit): InboxOpenState {
+    val parsed = fetch()
+    val fresh = parsed.filter { it.unread }.map { it.id }.toSet()
+    parsed.filter { it.unread }.forEach { markRead(it.id) }
+    return InboxOpenState(parsed, fresh)
 }
