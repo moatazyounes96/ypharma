@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -84,6 +85,7 @@ class LocaleSurfacesDeviceTest {
     )
 
     private fun hasLatinLetters(s: String) = s.any { it in 'a'..'z' || it in 'A'..'Z' }
+    private fun hasArabicLetters(s: String) = s.any { it in '\u0600'..'\u06FF' }
 
     @Test
     fun theDeviceSpeaksEnglishSoTheTestIsMeaningful() {
@@ -168,5 +170,38 @@ class LocaleSurfacesDeviceTest {
             "the instruction label came out in Arabic letters on an English report",
             hasLatinLetters(plan.instructions.label(AppSettings.localizedFor(context, false))),
         )
+    }
+
+    /**
+     * Switching the app language at runtime must reach the Activity that is recreated afterwards.
+     *
+     * This is the one way the early-return in AppSettings.localized could bite: it hands the base
+     * context back untouched when it already speaks the wanted language, and if the wanted language
+     * were read once and remembered, a user who switched to Arabic would keep an English Activity
+     * until the next cold start. The title is read from the Activity's own resources, which is the
+     * same context the screens draw from.
+     */
+    @Test
+    fun switchingLanguageAtRuntimeChangesWhatTheRecreatedActivityResolves() {
+        storedLanguage(AppLanguage.ENGLISH)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var english = ""
+            scenario.onActivity { english = it.getString(R.string.title_medication_plans) }
+            assertFalse(
+                "the Activity resolved Arabic before any switch: $english",
+                hasArabicLetters(english),
+            )
+
+            storedLanguage(AppLanguage.ARABIC)
+            scenario.recreate()
+
+            var arabic = ""
+            scenario.onActivity { arabic = it.getString(R.string.title_medication_plans) }
+            assertTrue(
+                "after switching the app to Arabic and recreating the Activity, the title still " +
+                    "came out without Arabic letters: $arabic",
+                hasArabicLetters(arabic),
+            )
+        }
     }
 }
