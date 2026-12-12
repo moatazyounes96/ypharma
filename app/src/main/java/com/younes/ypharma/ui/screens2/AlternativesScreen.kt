@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -365,8 +366,11 @@ private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tok
             Row(verticalAlignment = Alignment.CenterVertically) {
                 a.price?.let { price ->
                     DdPrice(priceLabel(price, arabic), tokens, size = 13f)
+                    // The badge is a price claim about THIS medicine, so it needs the peer to be the
+                    // same strength, form and route from a different maker (main, 2026-12-11). A
+                    // cheaper different strength is not a discount on this one.
                     val ref = refPrice
-                    if (ref != null && ref > 0 && price < ref) {
+                    if (a.badge && ref != null && ref > 0 && price < ref) {
                         val pct = Math.round((1.0 - price / ref) * 100.0).toInt()
                         if (pct > 0) {
                             Spacer(Modifier.width(6.dp))
@@ -374,6 +378,7 @@ private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tok
                                 text = if (arabic) ArNum.digits("$pct%", true) else "-$pct%",
                                 background = tokens.emeraldSurface,
                                 foreground = tokens.emerald,
+                                modifier = Modifier.testTag("alt-badge"),
                                 border = tokens.emeraldBorder,
                             )
                         }
