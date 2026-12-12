@@ -78,7 +78,9 @@ class DoseVolumeTest {
         sourceQuoteAr = null, reviewStatus = "approved",
     )
 
-    private fun render(rule: DoseRule, concentrationMgPerMl: Double?, weight: String = "18") {
+    // The parameter is not called `rule`: that name is the JUnit Compose rule, and a parameter of the
+    // same name hides it, which is how the first version failed to compile on `rule.setContent`.
+    private fun render(doseRule: DoseRule, concentrationMgPerMl: Double?, weight: String = "18") {
         AppSettings.language = AppLanguage.ARABIC
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
@@ -86,15 +88,15 @@ class DoseVolumeTest {
             pending = false,
             releaseUnknown = false,
             lookup = DoseLookup.Rules(
-                ingredientKey = rule.ingredientKey,
-                ingredientLabel = rule.ingredientLabel,
-                rules = listOf(rule),
+                ingredientKey = doseRule.ingredientKey,
+                ingredientLabel = doseRule.ingredientLabel,
+                rules = listOf(doseRule),
                 approval = null,
                 concentrationMgPerMl = concentrationMgPerMl,
             ),
             weightText = weight,
             ageMonthsText = "36",
-            form = if (rule.formFilter.contains("solid", true)) "Tablets" else "Oral suspension",
+            form = if (doseRule.formFilter.contains("solid", true)) "Tablets" else "Oral suspension",
         )
         rule.setContent {
             YpharmaTheme {
@@ -118,11 +120,11 @@ class DoseVolumeTest {
     @Test
     fun theLiquidDrawsTheVolumeItsOwnArithmeticProduces() {
         val concentration = 80.0
-        val rule = augmentinRule()
-        render(rule, concentration)
+        val doseRule = augmentinRule()
+        render(doseRule, concentration)
 
         // The card's own inputs: 18 kg at the rule's low end, divided by its own dose count.
-        val perDose = rule.amountPerDose(18.0, 2)?.first ?: error("the rule produced no per-dose amount")
+        val perDose = doseRule.amountPerDose(18.0, 2)?.first ?: error("the rule produced no per-dose amount")
         val expectedMl = BigDecimal(perDose / concentration).setScale(1, RoundingMode.HALF_UP)
         val drawn = textOf("dose-amount")
 
@@ -141,8 +143,8 @@ class DoseVolumeTest {
     fun aSolidNeverDrawsAMillilitre() {
         // A solid with a concentration handed to it: the shape the app could still get wrong, because
         // it computes its own volume from whatever concentration it is given.
-        val rule = augmentinRule(formFilter = "oral_solid", unitStrengthMg = 500.0)
-        render(rule, 80.0)
+        val doseRule = augmentinRule(formFilter = "oral_solid", unitStrengthMg = 500.0)
+        render(doseRule, 80.0)
 
         val drawn = textOf("dose-amount")
         println("DOSE-SOLID drawn=$drawn")
