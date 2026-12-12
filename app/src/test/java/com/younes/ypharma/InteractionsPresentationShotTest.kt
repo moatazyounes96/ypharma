@@ -234,11 +234,27 @@ class InteractionsPresentationShotTest {
         )
     }
 
+    /** CoAprovel 300 mg + 12.5 mg: a combination product, so its pair scope is within_product. */
+    private fun coAprovel() = ProductInteractions(
+        productId = 90001L,
+        inDataset = true,
+        ingredientCount = 2,
+        coveredCount = 2,
+        ingredients = listOf(
+            InteractionIngredient("Hydrochlorothiazide", null, true, "DDInter 2.0"),
+            InteractionIngredient("Irbesartan", null, true, "DDInter 2.0"),
+        ),
+        pairs = emptyList(),
+        dataset = "DDInter 2.0",
+        license = "CC BY-NC-SA 4.0",
+        attribution = "DDInter 2.0 (Tian et al., Nucleic Acids Res 2025)",
+    )
+
     /** CoAprovel alone: one ungraded row and nothing else, the case the load will make common. */
     private fun coAprovelOnly() {
         InteractionsFrameSelected = listOf(90001L to "CoAprovel 300 mg + 12.5 mg Tablets")
         InteractionsFrameOverride = selection(
-            listOf(metronidazole()),
+            listOf(coAprovel()),
             listOf(
                 ddinterPair(
                     a = "Hydrochlorothiazide",
