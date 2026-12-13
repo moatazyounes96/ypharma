@@ -4,6 +4,13 @@ name: Emulator smoke
 # android.yml stays the only workflow that signs or ships an APK.
 on:
   workflow_dispatch:
+    inputs:
+      font_scale:
+        description: 'System font scale applied before the app launches, e.g. 1.5 (empty = device default)'
+        default: ''
+      system_locales:
+        description: 'System locales applied before the app launches, e.g. ar-EG (empty = device default)'
+        default: ''
   # Push trigger limited to this file so the smoke run can be started from the branch it lives on
   # (the workflow only exists on feat/local-index, where Actions shows no Run workflow button).
   push:
@@ -189,6 +196,24 @@ jobs:
           adb shell wm density 320
           sleep 2
           echo "wm size: $(adb shell wm size | tr -d '\r')  density: $(adb shell wm density | tr -d '\r')"
+          # Two bug classes the sweep kept missing: a large system font, and a locale other than the
+          # device's own. Both are device settings rather than app switches, so they are applied here,
+          # after the viewport override and before the app process starts. Empty means the device
+          # keeps its own settings, which is what every run before this one did.
+          if [ -n "${FONT_SCALE:-}" ]; then
+            adb shell settings put system font_scale "$FONT_SCALE" 2>&1 | tr -d '\r'
+          fi
+          if [ -n "${SYSTEM_LOCALES:-}" ]; then
+            # system_locales is what the framework resolves a newly started process against;
+            # persist.sys.locale is the boot-time copy, so it is set for the next boot rather than
+            # this one. Both are printed below so a run never claims a locale it did not get.
+            adb shell settings put system system_locales "$SYSTEM_LOCALES" 2>&1 | tr -d '\r'
+            adb shell setprop persist.sys.locale "$SYSTEM_LOCALES" 2>&1 | tr -d '\r' || true
+          fi
+          FS=$(adb shell settings get system font_scale | tr -d '\r')
+          SL=$(adb shell settings get system system_locales | tr -d '\r')
+          echo "font_scale: $FS  system_locales: $SL  (requested: font_scale='${FONT_SCALE:-}' system_locales='${SYSTEM_LOCALES:-}')"
+          echo "font_scale=$FS system_locales=$SL requested_font_scale=${FONT_SCALE:-} requested_system_locales=${SYSTEM_LOCALES:-}" > "$OUT/display.txt"
           adb logcat -c
           adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
           n=0
@@ -288,6 +313,10 @@ jobs:
 
       - name: Boot the emulator, install, walk the five tabs, capture logcat
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Empty unless the dispatch set them, which is what keeps a plain run identical to today.
+          FONT_SCALE: ${{ github.event.inputs.font_scale }}
+          SYSTEM_LOCALES: ${{ github.event.inputs.system_locales }}
         with:
           api-level: 34
           target: google_apis
@@ -301,6 +330,10 @@ jobs:
           OUT=/tmp/emulator-out
           {
             echo "## Emulator smoke (guest mode)"
+            echo "### Display settings the walk ran at"
+            echo '```'
+            cat "$OUT/display.txt" 2>/dev/null || echo "no display record"
+            echo '```'
             echo "### Install"
             echo '```'
             cat "$OUT/install.txt" 2>/dev/null || echo "no install output"
