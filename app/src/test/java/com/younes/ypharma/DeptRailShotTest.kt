@@ -1,6 +1,7 @@
 package com.younes.ypharma
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -57,7 +58,9 @@ class DeptRailShotTest {
                     LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 ) {
                     val tokens = ddTokens()
-                    Column(Modifier.padding(vertical = 12.dp)) {
+                    // fillMaxWidth matters: the rail measures its own viewport, so inside a
+                    // wrap-content column it collapsed to the chips that fit and composed only three.
+                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                         YpDepartmentRail(tokens = tokens, ar = ar, selected = null, onSelect = {})
                     }
                 }
