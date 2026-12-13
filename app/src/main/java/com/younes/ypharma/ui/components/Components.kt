@@ -330,13 +330,19 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
-        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
+        // 68dp at the default scale, taller only when the user has asked for a larger font (main,
+        // 2026-12-13). A fixed 68dp clipped and collided the five labels at 2.0: the labels are the
+        // navigation, so the bar grows with them rather than the labels shrinking or disappearing.
+        // At 1.0 the intrinsic height is the 68dp minimum, so nothing he approved changes.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             YpNavItems.filter { it.id != "offers" }.forEach { item ->
                 val active = item.id == activeId
                 Column(
                     Modifier
                         .weight(1f)
-                        .fillMaxHeight()
                         .clickable { onSelect(item.id) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -369,7 +375,12 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                     Text(if (arabic) item.labelAr else item.labelEn,
                         style = YpType.NavLabel.copy(
                             fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
-                            color = if (active) theme.accent else theme.textMuted))
+                            color = if (active) theme.accent else theme.textMuted),
+                        // Two lines, then the existing ellipsis as the last resort: wrapping is what a
+                        // user who raised the font size has already opted into.
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis)
                 }
             }
         }
