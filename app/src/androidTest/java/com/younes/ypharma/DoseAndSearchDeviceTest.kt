@@ -112,6 +112,85 @@ class DoseAndSearchDeviceTest {
     }
 
     /**
+     * The three data corrections, on the build, because the failure mode here is a plausible-looking
+     * number rather than an empty screen.
+     *
+     * The unified project says, read straight off api.dose_product_public: Clinocid 1 % and 2 %
+     * (69480, 69487) are rule_applies false, topical/topical; Amoxil 500 mg (71083) is
+     * rule_applies true, injection/injection; Amoxilanic 457 mg/5 ml (4961) is rule_applies false,
+     * oral/liquid. So the app must draw no oral dose for the two topical/no-rule products and must
+     * draw a dose for Amoxil 500 mg. Each test photographs the card before it asserts, and the
+     * assertion only settles whether a number was drawn; the frame is what says which rule it was.
+     */
+    private fun openCalculatorAndPick(query: String, pick: String) {
+        rule.waitForIdle()
+        assertTrue(
+            "the calculator entry is not on the home screen",
+            waitForText("حاسبة الجرعات") || waitForText("Dose calculator"),
+        )
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText("حاسبة الجرعات", substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+
+        val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
+        assertTrue("the calculator has no text field to search in", fields.fetchSemanticsNodes().isNotEmpty())
+        fields.onFirst().performTextClearance()
+        fields.onFirst().performTextInput(query)
+        rule.waitForIdle()
+        assertTrue("no result for $query appeared in the calculator", waitForText(pick))
+        rule.onAllNodes(
+            androidx.compose.ui.test.hasText(pick, substring = true), useUnmergedTree = true,
+        ).onFirst().performClick()
+        rule.waitForIdle()
+
+        val weight = rule.onNodeWithTag("dose-field:weight", useUnmergedTree = true)
+        weight.performTextClearance()
+        weight.performTextInput("18")
+        rule.waitForIdle()
+    }
+
+    /** The card's own words, or empty when the screen drew no card at all. */
+    private fun doseCardText(): String = try {
+        rule.onNodeWithTag("dose-amount", useUnmergedTree = true).fetchSemanticsNode().config.toString()
+    } catch (e: AssertionError) {
+        ""
+    }
+
+    @Test
+    fun theCalculatorDrawsNoOralDoseForTopicalClinocid() {
+        openCalculatorAndPick("Clinocid", "Clinocid")
+        shot("dose-clinocid-card")
+        val drawn = doseCardText()
+        assertTrue(
+            "Clinocid is topical/topical with rule_applies false, so no oral dose may be drawn; the card read: $drawn",
+            !drawn.contains("مل") && !drawn.contains("مجم"),
+        )
+    }
+
+    @Test
+    fun theCalculatorServesTheInjectionRuleForAmoxilFiveHundred() {
+        openCalculatorAndPick("Amoxil", "Amoxil")
+        shot("dose-amoxil500-card")
+        val drawn = doseCardText()
+        assertTrue(
+            "Amoxil 500 mg carries the injection rule, so the card must draw a dose; the card read: $drawn",
+            drawn.contains("مجم") || drawn.contains("mg"),
+        )
+    }
+
+    @Test
+    fun theCalculatorDrawsNoDoseForAWithheldProduct() {
+        openCalculatorAndPick("Amoxilanic", "Amoxilanic")
+        shot("dose-amoxilanic457-card")
+        val drawn = doseCardText()
+        assertTrue(
+            "Amoxilanic 457 mg/5 ml is one of the withheld products, so no dose may be drawn; the card read: $drawn",
+            !drawn.contains("مل") && !drawn.contains("مجم"),
+        )
+    }
+
+    /**
      * Item 2: search, open a drug, come back, and find the query and the results still there - then
      * the same again holding a scroll position.
      */
