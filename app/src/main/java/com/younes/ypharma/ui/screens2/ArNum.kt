@@ -19,6 +19,17 @@ internal object ArNum {
      */
     fun digits(text: String, arabic: Boolean): String = text
 
+    /**
+     * A number and its unit as one left-to-right run: "500 مجم" keeps the number first in Arabic.
+     *
+     * Without this the unit is an Arabic word and the number is a weak run, so in an RTL paragraph the
+     * unit renders to the right of the number and a pharmacist reads "مجم 1000" - the same value
+     * reversed, on a clinical screen (main, 2026-12-13). The whole measure is isolated, so the slash
+     * forms stay intact too: "457 mg/5ml", "10 mg/ml".
+     */
+    fun measure(value: String, unit: String, arabic: Boolean): String =
+        com.younes.ypharma.ltrRun(digits(value, arabic).trim() + " " + unit(unit, arabic).trim())
+
     /** The same, for a value that may be absent: null stays null, so a card draws no number at all. */
     fun digitsOrNull(text: String?, arabic: Boolean): String? = text?.let { digits(it, arabic) }
 

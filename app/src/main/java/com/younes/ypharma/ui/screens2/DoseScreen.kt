@@ -553,7 +553,7 @@ fun DoseScreen(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 DdLatin(
-                                    ArNum.digits(weight?.let { fmt(it) } ?: "—", arabic) + " " + ArNum.unit("kg", arabic),
+                                    ArNum.measure(weight?.let { fmt(it) } ?: "—", "kg", arabic),
                                     tokens,
                                     size = 18f,
                                     weight = FontWeight.ExtraBold,
@@ -584,7 +584,7 @@ fun DoseScreen(
                                 ),
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("5", "25", "45").map { ArNum.digits(it, arabic) + " " + ArNum.unit("kg", arabic) }.forEach { t ->
+                                listOf("5", "25", "45").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
                                     DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                 }
                             }
@@ -1323,8 +1323,8 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
                 val administered = when {
                     volume != null -> ArNum.digits(
-                        if (Math.abs(volume.second - volume.first) < 0.05) tenth(volume.first) + " " + ArNum.unit("mL", arabic)
-                        else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
+                        if (Math.abs(volume.second - volume.first) < 0.05) ArNum.measure(tenth(volume.first), "mL", arabic)
+                        else com.younes.ypharma.ltrRun(tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic)),
                         arabic)
                     tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
                     else -> null
