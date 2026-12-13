@@ -121,3 +121,33 @@ class TheFixtureFileIsRefused(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheExtractorAndItsDryRun(unittest.TestCase):
+    """The write path: rows only from a clean parse, and a dry run that counts rather than samples."""
+
+    def test_rows_carry_positions_from_one(self):
+        from db.pipeline.composition_extract import extract_rows
+        rows, dropped = extract_rows(7, 'Aqua, Glycerin, Parfum')
+        self.assertEqual([1, 2, 3], [r['position'] for r in rows])
+        self.assertEqual(['Aqua', 'Glycerin', 'Parfum'], [r['ingredient_en'] for r in rows])
+        self.assertEqual(0, dropped)
+
+    def test_a_refused_cell_produces_no_rows(self):
+        from db.pipeline.composition_extract import extract_rows
+        with self.assertRaises(CompositionRefused):
+            extract_rows(7, 'Aqua, Eau), Glycerin')
+
+    def test_the_dry_run_reports_counts_by_outcome(self):
+        from db.pipeline.composition_extract import dry_run
+        summary, detail = dry_run([
+            (1, 'Aqua, Glycerin'),
+            (2, 'Aqua, Eau), Glycerin'),
+            (3, 'Aqua (Water) 2- Ceteareth-25 3- PEG-40 Hydrogenated Castor Oil 4- Glycerin 5- Parfum 6- Limonene 7- X'),
+            (4, ''),
+        ])
+        self.assertEqual(1, summary['clean'])
+        self.assertEqual(1, summary['unbalanced-bracket'])
+        self.assertEqual(1, summary['whole-cell'])
+        self.assertEqual(1, summary['empty'])
+        self.assertEqual(4, summary['cells'])
