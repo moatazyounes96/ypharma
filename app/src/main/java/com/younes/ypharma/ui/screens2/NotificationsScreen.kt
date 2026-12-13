@@ -684,7 +684,7 @@ private fun NotifGroupHeader(day: NotifDay, count: Int, tokens: DdTokens, arabic
  * on a dot that the dark themes swallow.
  */
 @Composable
-private fun NotifRow(
+internal fun NotifRow(
     n: InboxItem,
     tokens: DdTokens,
     arabic: Boolean,
@@ -817,12 +817,12 @@ private fun NotifRow(
 }
 
 /**
- * The actor's face: their uploaded photo when they have one, otherwise their initials on the
- * navy-to-emerald brand gradient, with the app's own Talk mark in a 20dp micro-badge at the
- * bottom-end corner. The photo is looked up by the actor's id, which the row carries as actor_id;
- * a row from a server that does not send it draws the initials exactly as before, so nothing here
- * waits on the network to look right. The badge's ring is painted in the row's own colour rather
- * than drawn as a border, so it reads as a cut-out in all four themes.
+ * The actor's face: their uploaded photo when they have one, otherwise their initials centred on
+ * the navy-to-emerald brand gradient. Both carry the app's own Talk mark alone at the bottom-end
+ * corner: Moa, 09:33, the mark has no frame and no background, so the filled disc and the cut-out
+ * ring are gone and the artwork sits straight on the avatar. The photo is looked up by the actor's
+ * id, which the row carries as actor_id; a row from a server that does not send it draws the
+ * initials exactly as before, so nothing here waits on the network to look right.
  */
 @Composable
 private fun TalkAvatar(actor: String, actorId: String?, tokens: DdTokens) {
@@ -850,40 +850,33 @@ private fun TalkAvatar(actor: String, actorId: String?, tokens: DdTokens) {
                     .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
                 contentAlignment = Alignment.Center,
             ) {
+                // Centred: the lift these letters used to carry only kept their tail clear of the
+                // badge ring, and the ring is gone.
                 Text(
                     text = notifInitials(actor),
                     style = ddSt(14f, FontWeight.ExtraBold, Color.White),
-                    // Lifted a little: an Arabic letter's tail runs along the baseline and the badge sits
-                    // on that corner, so a centred letter lost its tail behind the ring.
-                    modifier = Modifier.padding(bottom = 8.dp),
                     maxLines = 1,
                 )
             }
         }
+        // The mark keeps the 20dp box the disc used to fill, inset 2dp from the corner: at 18dp the
+        // artwork's outer corner sat 1.8px past the avatar's curve, which reads at row size as a chip
+        // clipped by the edge. The inset is a padding rather than an offset so the end side follows
+        // the layout direction.
         Box(
             Modifier
                 .align(Alignment.BottomEnd)
-                .size(20.dp)
-                .background(notifCutout(tokens), CircleShape)
-                .padding(2.dp)
-                .clip(CircleShape)
-                .background(tokens.accentAvailability),
+                .padding(end = 2.dp, bottom = 2.dp)
+                .size(20.dp),
             contentAlignment = Alignment.Center,
         ) {
             // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
-            // generic chat glyph, which is the thing his spec rules out.
-            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 15.dp)
+            // generic chat glyph, which is the thing his spec rules out. Moa, 09:39: a little
+            // bigger inside the same 20dp corner box, so the artwork's own proportions are kept
+            // and it is not stretched edge to edge.
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
         }
     }
-}
-
-/** The colour a badge's ring has to match to read as cut out of the row behind it. */
-@Composable
-private fun notifCutout(tokens: DdTokens): Color = when {
-    tokens.isGlass && tokens.isDark -> Color(0xFF26262B)
-    tokens.isGlass -> Color(0xFFFBFCFE)
-    tokens.isDark -> Color(0xFF18181B)
-    else -> Color(0xFFFDFDFE)
 }
 
 /** The show-more row under the older group, from the mockup's toggle. */
