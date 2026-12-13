@@ -182,6 +182,7 @@ object UpdateIntent { val pending = mutableStateOf(false) }
 private val RecoveryPending = mutableStateOf(false)
 private val RemindersPending = mutableStateOf(false)
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AppRoot() {
     val lang = AppSettings.language
