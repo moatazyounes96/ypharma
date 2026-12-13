@@ -800,10 +800,7 @@ internal fun NotifRow(
                         )
                         Text(
                             text = titled,
-                            fontSize = 14.sp,
-                            lineHeight = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = tokens.textPrimary,
+                            style = ddSt(14f, FontWeight.Bold, tokens.textPrimary, lh = 16f).copy(textDirection = dir),
                             textAlign = TextAlign.Start,
                             maxLines = 1,
                             softWrap = false,

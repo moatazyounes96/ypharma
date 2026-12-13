@@ -199,7 +199,7 @@ fun InteractionsScreen(
                 if (err != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (arabic) "تعذر تحميل نتائج البحث. هذا ليس "لا توجد نتائج"، بل لم يصل الرد."
+                        if (arabic) "تعذر تحميل نتائج البحث. هذا ليس «لا توجد نتائج»، بل لم يصل الرد."
                         else "The search could not be loaded. That is not \"no matches\": the answer never arrived.",
                         style = ddSt(11.5f, FontWeight.SemiBold, tokens.brandInk, lh = 17f),
                     )
