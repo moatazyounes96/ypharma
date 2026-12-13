@@ -179,6 +179,14 @@ def main():
             if opened:
                 time.sleep(6)
                 check_alive("opening a suggestion")
+                shot("results")
+                # A suggestion opens the result list, not the product: the card is one more tap. The
+                # acceptance rule wants a rendered product page, so the walk takes that tap.
+                xy = find(ui(), ["Panadol Extra", "Panadol extra", "Panadol"])
+                if xy:
+                    adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+                    time.sleep(7)
+                    check_alive("opening a product page")
                 detail_xml = shot("detail")
                 # The page must be the product, not an apology. This is the assertion the offline
                 # claim stands on.
