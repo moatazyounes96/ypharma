@@ -51,11 +51,27 @@ def ui():
 
 
 def alive():
-    return PKG in adb("shell", "pidof", PKG)
+    """pidof alone is not enough: on some images it answers nothing for a process that is running,
+    and a check that lies costs a whole run (49153455609 failed on exactly this). Ask the process
+    list as well before calling the app dead."""
+    if PKG in adb("shell", "pidof", PKG):
+        return True
+    return PKG in adb("shell", "ps", "-A")
 
 
 def die(why):
     shot("failure")
+    # Put the reason in the job log, not only in the artifact: the log is what a reader sees first.
+    crash = adb("logcat", "-d", "-b", "crash", "-t", "300")
+    recent = adb("logcat", "-d", "-t", "600")
+    with open(os.path.join(OUT, "logcat-crash.txt"), "w") as f:
+        f.write(crash)
+    with open(os.path.join(OUT, "logcat-recent.txt"), "w") as f:
+        f.write(recent)
+    print("---- crash buffer ----")
+    print(crash[-4000:] or "(empty)")
+    print("---- last logcat lines ----")
+    print(recent[-3000:])
     raise SystemExit("FAIL: " + why)
 
 
