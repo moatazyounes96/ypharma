@@ -67,21 +67,6 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
-            val views = RemoteViews(context.packageName, R.layout.next_dose_widget_layout)
-
-            // Intent to open app directly into reminders screen
-            val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra("route", "reminders")
-            }
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-
             try {
                     val db = RemindersDatabase.getInstance(context)
                     val nextEvent = db.doseEventDao().getNextUpcomingEvent(System.currentTimeMillis()).firstOrNull()
@@ -96,29 +81,60 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                         context.getSharedPreferences("yp_settings", android.content.Context.MODE_PRIVATE)
                             .getString("yp_language", null)
                     ) == com.younes.ypharma.AppLanguage.ARABIC
-                    views.setTextViewText(R.id.widget_title,
-                        if (arabic) "ypharma · الجرعة القادمة" else "ypharma · Next dose")
 
+                    var timeStr = "--:--"
+                    var drugText = if (arabic) "لا توجد جرعات قادمة" else "No upcoming doses"
+                    var detailText = "ypharma"
                     if (nextEvent != null) {
                         // Western digits in both languages (Moa, 10 Dec 2026); only the marker is
                         // localised, so the widget matches AppSettings.time in the app itself.
                         val at = Date(nextEvent.event.effectiveAt())
-                        val timeStr = SimpleDateFormat("hh:mm", Locale.US).format(at) + " " +
+                        timeStr = SimpleDateFormat("hh:mm", Locale.US).format(at) + " " +
                             SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.US).format(at)
-                        val drugText = nextEvent.plan.customName
-                        val detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
-
-                        views.setTextViewText(R.id.widget_time, timeStr)
-                        views.setTextViewText(R.id.widget_drug_name, drugText)
-                        views.setTextViewText(R.id.widget_details, detailText)
-                    } else {
-                        views.setTextViewText(R.id.widget_time, "--:--")
-                        views.setTextViewText(R.id.widget_drug_name, if (arabic) "لا توجد جرعات قادمة" else "No upcoming doses")
-                        views.setTextViewText(R.id.widget_details, "ypharma")
+                        drugText = nextEvent.plan.customName
+                        detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
                     }
 
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
+                    appWidgetManager.updateAppWidget(
+                        appWidgetId,
+                        buildViews(context, arabic, timeStr, drugText, detailText),
+                    )
             } catch (_: Exception) {}
         }
+
+    /**
+     * The widget's views, built once. [render] fills in what the database says and calls this; the
+     * device test calls it with fixed texts so the widget's own language decision is what gets
+     * captured rather than a re-implementation of it in the test (same rule as the interaction
+     * fixture: a test that rebuilds the thing proves the copy, not the thing).
+     */
+    internal fun buildViews(
+        context: Context,
+        arabic: Boolean,
+        timeStr: String,
+        drugText: String,
+        detailText: String,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.next_dose_widget_layout)
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("route", "reminders")
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+        views.setTextViewText(
+            R.id.widget_title,
+            if (arabic) "ypharma · الجرعة القادمة" else "ypharma · Next dose",
+        )
+        views.setTextViewText(R.id.widget_time, timeStr)
+        views.setTextViewText(R.id.widget_drug_name, drugText)
+        views.setTextViewText(R.id.widget_details, detailText)
+        return views
+    }
     }
 }
