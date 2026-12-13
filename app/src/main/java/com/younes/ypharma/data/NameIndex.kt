@@ -161,22 +161,28 @@ object NameIndex {
     internal fun firstNameInDeptForTest(dept: String): String? =
         entries.firstOrNull { it.dept == dept }?.en
 
-    private fun parse(bytes: ByteArray): List<Entry> {
-        val out = ArrayList<Entry>(90000)
-        GZIPInputStream(bytes.inputStream()).bufferedReader(Charsets.UTF_8).useLines { lines ->
-            for (l in lines) {
-                val p = l.split('\t')
-                if (p.size < 5) continue
-                val rowNo = p[2].toLongOrNull() ?: continue
-                if (p[3].isBlank()) continue
-                out += Entry(p[3], p[4].ifBlank { null }, com.younes.ypharma.CategoryLabels.normalizeDepartment(p[1]), rowNo, p[0],
-                    p.getOrNull(5)?.ifBlank { null }, p.getOrNull(6)?.ifBlank { null },
-                    p.getOrNull(7)?.ifBlank { null },
-                    p.getOrNull(8)?.ifBlank { null }?.let { com.younes.ypharma.CategoryLabels.normalizeDepartment(it) })
-            }
+    /**
+     * The downloaded file, through the one parser that knows both published shapes.
+     *
+     * This used to read the columns inline, product_id from 8 and the department from 9, which the
+     * 7-column file the site publishes does not have: every row then had no department (so no
+     * suggestion drew a department label) and no product_id (so every tap took the legacy route).
+     * The shape rules live in [NameIndexParser], where a JVM test can feed it both files.
+     */
+    private fun parse(bytes: ByteArray): List<Entry> =
+        NameIndexParser.parse(bytes).map {
+            Entry(
+                en = it.nameEn,
+                ar = it.nameAr,
+                category = it.category,
+                rowNo = it.rowNo,
+                sourceDb = it.sourceDb,
+                ingEn = it.ingredientEn,
+                ingAr = it.ingredientAr,
+                productId = it.productId,
+                dept = it.dept,
+            )
         }
-        return out
-    }
 
     /** The names and ingredients shipped inside the app: one short line per catalog row. */
     private fun readAsset(ctx: Context): List<Entry>? = try {

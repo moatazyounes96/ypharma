@@ -187,7 +187,12 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             title = { Text((if (arabic) "إصدار جديد " else "New version ") + u.versionName) },
             text = {
                 Column {
-                    if (u.sizeBytes > 0) Text("%.1f MB".format(u.sizeBytes / 1048576.0), fontSize = 12.sp, color = YpColor.TextMuted)
+                    // A file size is a measure like any other: pinned to Locale.US so the digits are
+                    // Western on an Arabic-locale phone, then worded for the language by ArNum.
+                    if (u.sizeBytes > 0) Text(
+                        ArNum.measure(String.format(java.util.Locale.US, "%.1f", u.sizeBytes / 1048576.0), "MB", arabic),
+                        fontSize = 12.sp, color = YpColor.TextMuted
+                    )
                     val notes = if (arabic) (u.notesAr ?: u.notesEn) else (u.notesEn ?: u.notesAr)
                     if (!notes.isNullOrBlank()) Text(notes, modifier = Modifier.padding(top = 8.dp), fontSize = 13.sp)
                     Text(
