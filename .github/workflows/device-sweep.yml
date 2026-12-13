@@ -68,6 +68,11 @@ jobs:
           grep -E '^(FAILURE: |\* What went wrong)' -A 4 unit-tests.log 2>/dev/null | head -30
           echo "----- last 120 lines of the unit-test build -----"
           tail -n 120 unit-tests.log 2>/dev/null || echo "(no log captured)"
+          # Annotations are the only channel I can read without a token, and a build that fails with
+          # no "e: " line has its reason in the tail. Every tail line becomes an annotation.
+          tail -n 60 unit-tests.log 2>/dev/null | while IFS= read -r l; do
+            [ -n "$l" ] && echo "::error title=tail::$l"
+          done
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v4
