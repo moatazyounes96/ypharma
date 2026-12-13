@@ -126,6 +126,16 @@ def back():
 
 
 def main():
+    # The acceptance rule for the offline claim (main, 13 Dec): a fresh install, no cached bundle, and
+    # the network off. Airplane mode is the only honest way to prove a page came from the phone, so the
+    # whole walk runs with it on. Anything that renders here rendered without a network.
+    print("== network off")
+    adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+    adb("shell", "svc", "wifi", "disable")
+    adb("shell", "svc", "data", "disable")
+    time.sleep(3)
+    print("  airplane mode: " + ("on" if "1" in adb("shell", "settings", "get", "global", "airplane_mode_on") else "NOT ON"))
+
     print("== launch")
     # -W makes the platform report its own launch numbers: WaitTime is until the activity is
     # visible, TotalTime is until it has drawn its first frame. Both are milliseconds.
@@ -169,7 +179,13 @@ def main():
             if opened:
                 time.sleep(6)
                 check_alive("opening a suggestion")
-                shot("detail")
+                detail_xml = shot("detail")
+                # The page must be the product, not an apology. This is the assertion the offline
+                # claim stands on.
+                if "Unable to load" in detail_xml or "connection failed" in detail_xml.lower():
+                    die("the product page asked the network with airplane mode on")
+                if "panadol" not in detail_xml.lower():
+                    WARN.append("the detail page does not mention the product name")
                 back()
                 time.sleep(2)
                 shot("back-from-detail")

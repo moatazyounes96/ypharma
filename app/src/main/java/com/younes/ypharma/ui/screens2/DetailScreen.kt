@@ -458,9 +458,33 @@ fun DetailScreen(
     fun loadData() {
         DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
         if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
+        // The device answers first. Everything a first frame needs - both names, strength, form,
+        // company, ingredients - is in the bundle under this product id, so the page is drawn from
+        // the phone and the network call below only fills in what the bundle cannot know: price,
+        // availability and the leaflet. A product never opened before used to show a spinner and then
+        // an error with no connection; that is the wait this removes (owner's rule, 13 Dec).
+        val offlineRow = productId?.let { com.younes.ypharma.data.OfflineBundle.rowFor(it) }
+        if (offlineRow != null) {
+            detailState = Resource.Success(
+                PackageDetail(
+                    category = category,
+                    rowNo = if (offlineRow.rowNo > 0) offlineRow.rowNo else rowNo,
+                    productId = offlineRow.productId,
+                    tradeNameEn = offlineRow.nameEn,
+                    tradeNameAr = offlineRow.nameAr,
+                    nameStrengthEn = offlineRow.strength,
+                    nameStrengthAr = offlineRow.strength,
+                    activeIngredientEn = offlineRow.ingEn,
+                    activeIngredientAr = offlineRow.ingAr,
+                    dosageFormShortEn = offlineRow.formEn,
+                    dosageFormShortAr = offlineRow.formAr,
+                )
+            )
+            Perf.mark("detail-first-content")
+        }
         scope.launch {
-            detailState = Resource.Loading
-            detailState = if (productId != null) {
+            if (offlineRow == null) detailState = Resource.Loading
+            val fresh = if (productId != null) {
                 com.younes.ypharma.data.v3.YpCatalog.detail(
                     productId = productId,
                     lang = if (isArabicView) "ar" else "en",
@@ -483,6 +507,9 @@ fun DetailScreen(
                     CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
                 }
             }
+            // A failed refresh keeps the page the bundle already drew: the user came for the
+            // medicine, not for a network error, and the price blocks say they are unavailable.
+            if (fresh is Resource.Success || offlineRow == null) detailState = fresh
             if (detailState is Resource.Success) Perf.mark("detail-first-content")
         }
     }

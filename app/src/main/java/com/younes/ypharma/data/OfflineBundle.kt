@@ -69,6 +69,19 @@ internal object OfflineBundle {
 
     /** Every product row, for the code that used to read a separate names seed. */
     fun all(): List<Row> = rows
+
+    @Volatile private var byId: Map<String, Row>? = null
+
+    /** The row for a product id, from the device. Null when the bundle does not hold it. */
+    fun rowFor(productId: String): Row? {
+        val idx = byId ?: buildMap {
+            for (r in rows) {
+                val id = r.productId
+                if (!id.isNullOrBlank()) put(id, r)
+            }
+        }.also { byId = it }
+        return idx[productId]
+    }
     val size: Int get() = rows.size
 
     fun parse(bytes: ByteArray): List<Row> =
