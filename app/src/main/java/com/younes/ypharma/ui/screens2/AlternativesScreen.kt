@@ -165,6 +165,19 @@ fun AlternativesScreen(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
                     }
                 }
+                // The resting screen used to be the header, the field and then nothing: a blank page
+                // that told a user who had just arrived nothing at all (device sweep, 13 Dec). The
+                // other two tools explain what to do when empty, and this one now does the same.
+                if (!loading && query.isBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        if (arabic) "اكتب اسم الدواء عشان تشوف بدايله من نفس المجموعة العلاجية."
+                        else "Type a drug name to see its alternatives in the same therapeutic group.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 if (!loading && query.trim().length >= 2 && hits.isEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Text(
