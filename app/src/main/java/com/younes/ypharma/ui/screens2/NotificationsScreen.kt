@@ -820,8 +820,10 @@ private fun TalkAvatar(actor: String, tokens: DdTokens) {
             contentAlignment = Alignment.Center,
         ) {
             // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
-            // generic chat glyph, which is the thing his spec rules out.
-            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 15.dp)
+            // generic chat glyph, which is the thing his spec rules out. Moa, 09:39: a little
+            // bigger inside the same 20dp corner box, so the artwork's own proportions are kept
+            // and it is not stretched edge to edge.
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
         }
     }
 }

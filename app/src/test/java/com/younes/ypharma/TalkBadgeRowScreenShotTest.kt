@@ -142,7 +142,7 @@ class TalkBadgeRowScreenShotTest {
                                 Modifier.align(Alignment.BottomEnd).size(20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 15.dp)
+                                YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
                             }
                         }
                     }
