@@ -89,8 +89,7 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                         // Western digits in both languages (Moa, 10 Dec 2026); only the marker is
                         // localised, so the widget matches AppSettings.time in the app itself.
                         val at = Date(nextEvent.event.effectiveAt())
-                        timeStr = SimpleDateFormat("hh:mm", Locale.US).format(at) + " " +
-                            SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.US).format(at)
+                        timeStr = widgetTimeText(arabic, nextEvent.event.effectiveAt())
                         drugText = nextEvent.plan.customName
                         detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
                     }
@@ -101,6 +100,19 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                     )
             } catch (_: Exception) {}
         }
+
+    /**
+     * The widget's clock, in the app's language: Latin digits always (Moa, 10 Dec 2026), and the
+     * AM/PM marker in Arabic only when the widget is Arabic. This is a function so the device test
+     * can hand [buildViews] the app's own time instead of a string typed into the test - an English
+     * widget carrying an Arabic marker is exactly the mixed-language screen he rejects, and a
+     * fixture cannot prove the app does not produce it.
+     */
+    internal fun widgetTimeText(arabic: Boolean, atMillis: Long): String {
+        val at = Date(atMillis)
+        return SimpleDateFormat("hh:mm", Locale.US).format(at) + " " +
+            SimpleDateFormat("a", if (arabic) Locale("ar", "EG") else Locale.US).format(at)
+    }
 
     /**
      * The widget's views, built once. [render] fills in what the database says and calls this; the

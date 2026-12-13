@@ -30,6 +30,14 @@ class WidgetLocaleDeviceTest {
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /** 08:30 local, so both languages format the same instant and only the marker can differ. */
+    private val FIXED_MILLIS: Long = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 8)
+        set(java.util.Calendar.MINUTE, 30)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
     private fun hasArabic(s: String) = s.any { it in '\u0600'..'\u06FF' }
     private fun hasLatin(s: String) = s.any { it in 'a'..'z' || it in 'A'..'Z' }
 
@@ -38,7 +46,9 @@ class WidgetLocaleDeviceTest {
         val views = NextDoseWidgetProvider.buildViews(
             context = ctx,
             arabic = arabic,
-            timeStr = "08:30 م",
+            // The app's own clock, not a string typed here: an Arabic marker on an English widget
+            // would be a real defect and a fixture cannot prove its absence.
+            timeStr = NextDoseWidgetProvider.widgetTimeText(arabic, FIXED_MILLIS),
             drugText = if (arabic) "أموكسيل 500" else "Amoxil 500",
             detailText = "500 mg",
         )
