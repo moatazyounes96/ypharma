@@ -147,7 +147,7 @@ class NotifVsTalkAuthorShotTest {
                     LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 ) {
                     val tokens = ddTokens()
-                    Column(Modifier.background(tokens.pageBg)) {
+                    Column {
                         // The notification row, as the inbox draws it.
                         NotifRow(
                             n = notification(ar),
@@ -157,7 +157,7 @@ class NotifVsTalkAuthorShotTest {
                             onOpen = {},
                             onDismiss = {},
                         )
-                        Spacer(Modifier.height(1.dp).fillMaxWidth().background(tokens.borderCard))
+                        Spacer(Modifier.height(1.dp).fillMaxWidth().background(Color(0xFFE2E8F0)))
                         TalkPostAuthorRow(ar)
                     }
                 }
