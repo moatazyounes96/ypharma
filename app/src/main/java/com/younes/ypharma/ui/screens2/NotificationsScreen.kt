@@ -811,11 +811,14 @@ private fun TalkAvatar(actor: String, tokens: DdTokens) {
                 maxLines = 1,
             )
         }
-        // The mark keeps the 20dp box the disc used to fill, so its size and position are the ones he
-        // already saw; only the disc and its ring are gone, and nothing is drawn in their place.
+        // The mark keeps the 20dp box the disc used to fill, inset 2dp from the corner: at 18dp the
+        // artwork's outer corner sat 1.8px past the avatar's curve, which reads at row size as a chip
+        // clipped by the edge. The inset is a padding rather than an offset so the end side follows
+        // the layout direction.
         Box(
             Modifier
                 .align(Alignment.BottomEnd)
+                .padding(end = 2.dp, bottom = 2.dp)
                 .size(20.dp),
             contentAlignment = Alignment.Center,
         ) {

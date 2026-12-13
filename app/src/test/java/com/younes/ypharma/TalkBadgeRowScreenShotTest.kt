@@ -3,6 +3,7 @@ package com.younes.ypharma
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -139,7 +140,10 @@ class TalkBadgeRowScreenShotTest {
                                 ),
                         ) {
                             Box(
-                                Modifier.align(Alignment.BottomEnd).size(20.dp),
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(end = 2.dp, bottom = 2.dp)
+                                    .size(20.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
