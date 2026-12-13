@@ -54,3 +54,15 @@ that did complete:
 
 So the shape is not the whole story and neither is concurrency. Design the next attempt with the
 durations in front of you, and do not spend a fourth configuration on the same day.
+
+## A test hook that fires after the code it intercepts is not a test
+
+- The interactions search had an `InteractionsSearchErrorForTest` hook that was checked after the
+  search call, so in a test with no network the effect threw before reaching it and the error state
+  the test asserted on was never drawn. The red looked like a user-facing bug in the screen and was
+  entirely the hook's position. Check a forcing hook before the thing it replaces, and only when a
+  test sets it.
+- The same suite run caught a shot test asserting the old behaviour of a rule that had been changed
+  deliberately: it built the dose lookup by hand instead of the one the app builds from the server
+  row. A fixture that constructs its own input proves the fixture; make it model the row the app
+  actually reads.
