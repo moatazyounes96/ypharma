@@ -878,6 +878,17 @@ private fun TalkActorAvatar(actor: String, actorId: String?, tokens: DdTokens) {
             seed = com.younes.ypharma.ui.components.authorSeed(actorId ?: actor, null),
             size = 30.dp,
         )
+        // The mark he approved at 09:54, restored: it was dropped when this avatar was resized, and
+        // the frames caught it. Same 18dp artwork, no disc and no ring, in the same corner box.
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 2.dp, bottom = 2.dp)
+                .size(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
+        }
     }
 }
 
