@@ -376,6 +376,14 @@ internal fun YpDepartmentRail(
 // ---------------------------------------------------------------------------------------------
 
 /** The five tools in the spec's order, with its own two languages and its own accent per tool. */
+/**
+ * The home dose tile's title, in one place. The device test used to wait on a literal "Dose
+ * calculator", which home has never drawn (its English title is "Dose calc"), so six entry checks
+ * failed at the door while home was on screen. A test that types its own copy of a label drifts the
+ * moment the label changes; this is the label.
+ */
+internal fun homeDoseTitle(ar: Boolean): String = if (ar) "حاسبة الجرعات" else "Dose calc"
+
 @Composable
 internal fun homeQuickTools(
     tokens: DdTokens,
@@ -384,7 +392,7 @@ internal fun homeQuickTools(
     onAlerts: () -> Unit,
 ): List<DdTool> = listOf(
     DdTool(
-        title = if (ar) "حاسبة الجرعات" else "Dose calc",
+        title = homeDoseTitle(ar),
         sub = if (ar) "حساب الجرعة بالوزن والعمر" else "Weight & age dosing",
         accent = tokens.accentAlternatives,
         icon = YpIcons.Calculator,

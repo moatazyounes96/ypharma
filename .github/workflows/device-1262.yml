@@ -98,6 +98,8 @@ jobs:
             # One line on purpose: this script is written to a file and run by a shell that takes a
             # trailing backslash literally, which made gradle look for a task named "\".
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
+            echo "--- dose-and-search class exit: $status"
+            cp -r app/build/outputs/androidTest-results/connected /tmp/results-dose 2>/dev/null || true
             echo '--- which tests ran and how they ended:'
             grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
             echo '--- what each failure actually said (from the JUnit XML, because connectedAndroidTest does not print it):'
@@ -113,7 +115,9 @@ jobs:
             grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
             echo '--- what each department-proof failure actually said:'
             grep -h -o 'message="[^"]*"' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -20 || true
-            if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; status=$dept; fi
+            echo "--- seven-department class exit: $dept"
+            if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; fi
+            if [ "$status" -eq 0 ] && [ "$dept" -ne 0 ]; then status=$dept; fi
             echo '--- the frames the tests wrote:'
             # The tests write their frames to the app's own files dir; on this image
             # getExternalFilesDir came back null once and the earlier pull of the external path found

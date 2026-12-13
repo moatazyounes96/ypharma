@@ -71,7 +71,10 @@ class DoseAndSearchDeviceTest {
         // Home is judged on what it draws, not on the index: the index is loaded by the app itself, and
         // waiting on it here made every test sit still on a cold first launch, which turned six passing
         // entry checks into six failures. The tests that need the index wait for it where they use it.
-        val home = waitForText("حاسبة الجرعات", 45_000) || waitForText("Dose calculator", 5_000)
+        // The app's own title, not a copy typed here: home draws "Dose calc" in English, and a
+        // literal "Dose calculator" made every entry check fail while home was on screen.
+        val home = waitForText(com.younes.ypharma.ui.screens2.homeDoseTitle(true), 45_000) ||
+            waitForText(com.younes.ypharma.ui.screens2.homeDoseTitle(false), 5_000)
         shot(if (home) "01-home" else "01-not-home")
         assertTrue(
             "the app did not reach home after the guest flag was seeded; see 01-not-home.png for what it drew",
@@ -86,7 +89,10 @@ class DoseAndSearchDeviceTest {
     private fun shot(name: String) {
         val bmp: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        // Internal files dir, not the external one: the workflow pulls frames with `run-as`, which
+        // cannot read /sdcard/Android/data on API 34, so a red run wrote its evidence and the artifact
+        // came back with no PNGs at all.
+        val dir = ctx.filesDir
         FileOutputStream(File(dir, "$name.png")).use { out ->
             bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
