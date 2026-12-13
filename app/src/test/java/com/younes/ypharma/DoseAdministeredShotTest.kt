@@ -161,8 +161,9 @@ class DoseAdministeredShotTest {
         ingredientCount: Int? = 1,
         component: String? = null,
         productName: String = if (r.id == 193L) "Augmentin" else "Amoxicillin",
+        arabicUi: Boolean = true,
     ) {
-        AppSettings.language = AppLanguage.ARABIC
+        AppSettings.language = if (arabicUi) AppLanguage.ARABIC else AppLanguage.ENGLISH
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
@@ -184,8 +185,10 @@ class DoseAdministeredShotTest {
         )
         rule.setContent {
             YpharmaTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DoseScreen(arabic = true, productId = 3431L, productName = productName)
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides if (arabicUi) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    DoseScreen(arabic = arabicUi, productId = 3431L, productName = productName)
                 }
             }
         }
@@ -205,6 +208,14 @@ class DoseAdministeredShotTest {
     @Test fun liquidDark() = shoot(
         "dose-admin-liquid-ar-dark", true, rule193(), "20", "24", RecordedView.AMOX_CLAV_457_CONC,
         RecordedView.AMOX_CLAV_457_INGREDIENTS, RecordedView.AMOX_CLAV_457_COMPONENT,
+    )
+
+    // The same card in English, to settle whether a reversed range is an ordering defect in the
+    // string or the RTL paragraph reordering two numeric runs around a neutral hyphen. English must
+    // read "250 - 450 mg" and "3.1 - 5.6 mL" if the strings are built low to high.
+    @Test fun rangeEnglishLight() = shoot(
+        "dose-admin-liquid-en-light", false, rule193(), "20", "24", RecordedView.AMOX_CLAV_457_CONC,
+        RecordedView.AMOX_CLAV_457_INGREDIENTS, RecordedView.AMOX_CLAV_457_COMPONENT, "Augmentin", false,
     )
 
     // The same combination with no component named and a concentration present: the numbers do not
