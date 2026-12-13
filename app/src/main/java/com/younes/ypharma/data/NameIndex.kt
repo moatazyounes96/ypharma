@@ -84,7 +84,6 @@ object NameIndex {
     // it uncompressed under the name without the suffix (14,859,717 bytes in the APK instead of
     // 3,240,348), which is why the shipped seed was never found when it was called names.v1.tsv.gz.
     // A neutral suffix leaves the gzip stream alone.
-    private const val ASSET = "names.v1.dat"
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
     private const val NEAR_CANDIDATES = 8000
 
@@ -192,29 +191,34 @@ object NameIndex {
         }
 
     /** The names and ingredients shipped inside the app: one short line per catalog row. */
-    private fun readAsset(ctx: Context): List<Entry>? = try {
-        ctx.assets.open(ASSET).use { ins ->
-            GZIPInputStream(ins).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                val out = ArrayList<Entry>(90000)
-                for (l in lines) {
-                    val p = l.split('\t')
-                    if (p.size < 6) continue
-                    val rowNo = p[0].toLongOrNull() ?: continue
-                    if (p[2].isBlank()) continue
-                    val category = when (p[1]) {
-                        // The catalogue's codes are plural. "supplement" and "device" matched no
-                        // department, so every supplement and device suggestion carried a wrong badge.
-                        "d" -> "drugs"; "c" -> "cosmetics"; "b" -> "biocides"; "l" -> "biological"
-                        "s" -> "supplements"; "h" -> "herbal"; "v" -> "devices"; else -> continue
-                    }
-                    out += Entry(p[2], p[3].ifBlank { null }, category, rowNo, "primary",
-                        p[4].ifBlank { null }, p[5].ifBlank { null })
-                }
-                out
-            }
+    /**
+     * The suggestion source, from the bundle's products section.
+     *
+     * This used to read a separate 3.24 MB names seed: a second copy of the same names with a worse
+     * shape (no product id, no department code) and a parser of its own. The bundle already carries
+     * those rows and the join gave every one its id, so the seed is gone and this reads the same
+     * catalogue the result list reads. Two seeds meant two answers to the same question.
+     */
+    private fun readBundle(ctx: Context): List<Entry>? {
+        OfflineBundle.load(ctx)
+        if (!OfflineBundle.ready) return null
+        val rows = OfflineBundle.all()
+        val out = ArrayList<Entry>(rows.size)
+        for (r in rows) {
+            if (r.nameEn.isBlank()) continue
+            out += Entry(
+                en = r.nameEn,
+                ar = r.nameAr?.ifBlank { null },
+                category = r.dept ?: "drugs",
+                rowNo = r.rowNo,
+                sourceDb = "primary",
+                ingEn = r.ingEn?.ifBlank { null },
+                ingAr = r.ingAr?.ifBlank { null },
+                productId = r.productId?.ifBlank { null },
+                dept = r.dept,
+            )
         }
-    } catch (_: Exception) {
-        null
+        return out
     }
 
     /** Loads the encrypted cache, seeds it from the shipped copy on a first launch, then refreshes it when stale. */
@@ -235,7 +239,7 @@ object NameIndex {
             // back to a snapshot that is older than the one it already had.
             val everDownloaded = File(ctx.filesDir, DOWNLOADED_MARKER).exists()
             if (entries.isEmpty() && !everDownloaded) {
-                val shipped = readAsset(ctx)
+                val shipped = readBundle(ctx)
                 if (!shipped.isNullOrEmpty()) {
                     entries = shipped
                     try {

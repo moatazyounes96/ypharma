@@ -66,6 +66,9 @@ internal object OfflineBundle {
     @Volatile private var rows: List<Row> = emptyList()
 
     val ready: Boolean get() = rows.isNotEmpty()
+
+    /** Every product row, for the code that used to read a separate names seed. */
+    fun all(): List<Row> = rows
     val size: Int get() = rows.size
 
     fun parse(bytes: ByteArray): List<Row> =
