@@ -660,7 +660,7 @@ private fun NotifGroupHeader(day: NotifDay, count: Int, tokens: DdTokens, arabic
  * on a dot that the dark themes swallow.
  */
 @Composable
-private fun NotifRow(
+internal fun NotifRow(
     n: InboxItem,
     tokens: DdTokens,
     arabic: Boolean,
@@ -759,7 +759,21 @@ private fun NotifRow(
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        DdPill(text = tag, background = tint.copy(alpha = 0.14f), foreground = tint)
+                        // Moa, 09:19: the توك label carries no frame and no fill, just the word in
+                        // its own blue at the same size and weight. The pill's padding stays so the
+                        // date beside it does not move when the chrome goes.
+                        if (category == NotifCategory.TALK) {
+                            Box(Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) {
+                                Text(
+                                    text = tag,
+                                    style = ddSt(10f, FontWeight.ExtraBold, tint),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        } else {
+                            DdPill(text = tag, background = tint.copy(alpha = 0.14f), foreground = tint)
+                        }
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = notifWhen(n.createdAt, arabic),
