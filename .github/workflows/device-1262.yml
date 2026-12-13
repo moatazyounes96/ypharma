@@ -1,0 +1,145 @@
+name: Device proofs (calculator and search retention)
+
+# The two things he reported by voice on 11 Dec, proven on the shipped build with a picture beside
+# the assertion: the calculator's Augmentin dose at 18 kg, and the search still being there after a
+# detail page. Both run on a real emulator because the dose comes from the live clinical project and
+# the retention comes from the real navigation stack.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to build and test
+        required: true
+        default: qa/device-1262
+  push:
+    paths:
+      - '.github/workflows/device-1262.yml'
+      - 'app/src/androidTest/java/com/younes/ypharma/DoseAndSearchDeviceTest.kt'
+
+permissions:
+  contents: read
+
+jobs:
+  device:
+    name: Calculator and search retention on an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "system-images;android-34;google_apis;x86_64"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the two device proofs
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            set -o pipefail
+            status=0
+            # One line on purpose: this script is written to a file and run by a shell that takes a
+            # trailing backslash literally, which made gradle look for a task named "\".
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
+            echo '--- which tests ran and how they ended:'
+            grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
+            echo '--- what each failure actually said (from the JUnit XML, because connectedAndroidTest does not print it):'
+            grep -h -o 'message="[^"]*"' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -20 || true
+            grep -h -E 'at com\.younes\.ypharma' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -10 || true
+            # Seven-department proof, its own gradle run and its own log so a failure here cannot
+            # hide the dose proofs above or be hidden by them. The per-code counts are printed by
+            # the test itself as DEPTPROOF lines.
+            echo '=== seven-department proof (separate run) ==='
+            dept=0
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.SevenDepartmentsDeviceTest --stacktrace 2>&1 | tee dept.log | tail -60 || dept=$?
+            echo '--- per-department counts printed by the test:'
+            grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
+            echo '--- what each department-proof failure actually said:'
+            grep -h -o 'message="[^"]*"' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -20 || true
+            if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; status=$dept; fi
+            echo '--- the frames the tests wrote:'
+            # The tests write their frames to the app's own files dir; on this image
+            # getExternalFilesDir came back null once and the earlier pull of the external path found
+            # nothing, so collect from internal storage through run-as, which needs no permission.
+            mkdir -p ./device-frames
+            adb shell run-as com.ypharma.app ls files 2>/dev/null || true
+            # One line, no line-broken loop: this script is written to a file and each line runs on
+            # its own, so a "for ... do" split across lines ends with "syntax error: end of file
+            # unexpected (expecting done)" and the whole harness reports nothing (seen 49099793852).
+            for f in $(adb shell run-as com.ypharma.app ls files 2>/dev/null | tr -d '\r'); do adb exec-out run-as com.ypharma.app cat "files/$f" > "./device-frames/$f" || true; done
+            adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames-external 2>/dev/null || true
+            cp -n ./device-frames-external/*.png ./device-frames/ 2>/dev/null || true
+            ls -l ./device-frames || true
+            exit "$status"
+
+      - name: Upload the device frames and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-frames
+          if-no-files-found: warn
+          path: |
+            device-frames/
+            device-frames-external/
+            device.log
+            dept.log
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            app/build/test-results/androidTest/
