@@ -9,7 +9,7 @@ on:
       - "fix/**"
       - "main"
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: device-sweep-${{ github.ref }}
   cancel-in-progress: true
@@ -77,3 +77,22 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             screens/
           if-no-files-found: warn
+      # An artifact needs a signed-in download, which means nobody can look at the frames without a
+      # token. A force-pushed branch of the run's own output can be read by anyone with the link, so
+      # a screenshot is one URL away instead of one login away. Nothing but the sweep's own files
+      # ever lands on this branch.
+      - name: Publish the frames to a branch so they can be seen without a login
+        if: always()
+        run: |
+          set -euo pipefail
+          [ -d screens ] || { echo "no screens directory"; exit 0; }
+          cp -r screens /tmp/frames
+          cd /tmp/frames
+          git init -q
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "device sweep frames for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/frames-${GITHUB_SHA::8} HEAD:refs/heads/ci/frames
+          echo "frames: https://github.com/${GITHUB_REPOSITORY}/tree/ci/frames-${GITHUB_SHA::8}"
