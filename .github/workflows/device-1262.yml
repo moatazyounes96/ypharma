@@ -100,6 +100,9 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
             echo '--- which tests ran and how they ended:'
             grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
+            echo '--- what each failure actually said (from the JUnit XML, because connectedAndroidTest does not print it):'
+            grep -h -o 'message="[^"]*"' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -20 || true
+            grep -h -E 'at com\.younes\.ypharma' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -10 || true
             # Seven-department proof, its own gradle run and its own log so a failure here cannot
             # hide the dose proofs above or be hidden by them. The per-code counts are printed by
             # the test itself as DEPTPROOF lines.
@@ -108,6 +111,8 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.SevenDepartmentsDeviceTest --stacktrace 2>&1 | tee dept.log | tail -60 || dept=$?
             echo '--- per-department counts printed by the test:'
             grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
+            echo '--- what each department-proof failure actually said:'
+            grep -h -o 'message="[^"]*"' app/build/outputs/androidTest-results/connected/debug/*.xml app/build/outputs/androidTest-results/connected/*.xml 2>/dev/null | head -20 || true
             if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; status=$dept; fi
             echo '--- the frames the tests wrote:'
             # The tests write their frames to the app's own files dir; on this image
@@ -115,9 +120,10 @@ jobs:
             # nothing, so collect from internal storage through run-as, which needs no permission.
             mkdir -p ./device-frames
             adb shell run-as com.ypharma.app ls files 2>/dev/null || true
-            for f in $(adb shell run-as com.ypharma.app ls files 2>/dev/null | tr -d '\r'); do
-              adb exec-out run-as com.ypharma.app cat "files/$f" > "./device-frames/$f" || true
-            done
+            # One line, no line-broken loop: this script is written to a file and each line runs on
+            # its own, so a "for ... do" split across lines ends with "syntax error: end of file
+            # unexpected (expecting done)" and the whole harness reports nothing (seen 49099793852).
+            for f in $(adb shell run-as com.ypharma.app ls files 2>/dev/null | tr -d '\r'); do adb exec-out run-as com.ypharma.app cat "files/$f" > "./device-frames/$f" || true; done
             adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames-external 2>/dev/null || true
             cp -n ./device-frames-external/*.png ./device-frames/ 2>/dev/null || true
             ls -l ./device-frames || true
@@ -136,3 +142,4 @@ jobs:
             dept.log
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
+            app/build/test-results/androidTest/
