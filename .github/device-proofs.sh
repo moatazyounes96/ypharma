@@ -36,7 +36,11 @@ echo '--- the frames the tests wrote:'
 # getExternalFilesDir came back null once and the earlier pull of the external path found
 # nothing, so collect from internal storage through run-as, which needs no permission.
 mkdir -p ./device-frames
-adb shell run-as com.ypharma.app ls files 2>/dev/null || true
+# No 2>/dev/null here: a silent run-as is how two runs reported "no frames" without saying why.
+            echo "--- run-as listing (stderr visible on purpose):"
+            adb shell run-as com.ypharma.app ls -l files; echo "run-as exit: $?"
+            echo "--- external files dir:"
+            adb shell ls -l /sdcard/Android/data/com.ypharma.app/files 2>&1 | head -20; echo "external exit: $?"
 # One line, no line-broken loop: this script is written to a file and each line runs on
 # its own, so a "for ... do" split across lines ends with "syntax error: end of file
 # unexpected (expecting done)" and the whole harness reports nothing (seen 49099793852).
