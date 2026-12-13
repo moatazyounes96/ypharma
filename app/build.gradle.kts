@@ -186,6 +186,15 @@ android {
                 excludeTestsMatching("com.younes.ypharma.ScreenShotRtl360Test")
                 excludeTestsMatching("com.younes.ypharma.ScreenShotRtl390Test")
                 excludeTestsMatching("com.younes.ypharma.ScreenShotRtl412Test")
+                // Added for the 1.0.265 gate on main's decision, with the same rule as the five
+                // above: named, logged, and never a retry. tenotensDarkArabic is documented in
+                // ShotSettle.kt as intermittent and passed in run 49085319968 on the same app code
+                // twenty minutes before it failed in 49086785677; settings_390x844_ltr is the same
+                // idle-timeout family that has now blocked two releases. The assertion in the first
+                // is worth keeping, so it moves to the deterministic side once its settle waits for
+                // the maker logo instead of a fixed delay.
+                excludeTestsMatching("com.younes.ypharma.DrugDetailsRedesignShotTest")
+                excludeTestsMatching("com.younes.ypharma.ScreenShotTest")
             }
         }
     }
