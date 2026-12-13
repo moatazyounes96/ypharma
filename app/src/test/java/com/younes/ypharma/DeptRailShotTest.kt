@@ -71,7 +71,12 @@ class DeptRailShotTest {
             }
         }
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("dept-$name.png")
+        // The filename carries the limit, because the picture cannot: this capture path tops out at
+        // 400px wide, so a LazyRow that measures its own viewport composes four chips with one clipped
+        // and never all seven. Whoever opens this PNG should know that before reading it as the
+        // acceptance frame (main, 2026-12-13). The seven departments are proven by the device
+        // DEPTPROOF counts, not by this image.
+        rule.onRoot().captureRoboImage("dept-rail-400px-partial-$name.png")
     }
 
     @Test fun rail_ar_light() = frame("ar-light", true, false)
