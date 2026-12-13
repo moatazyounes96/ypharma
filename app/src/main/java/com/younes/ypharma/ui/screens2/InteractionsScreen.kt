@@ -469,6 +469,13 @@ fun InteractionsScreen(
                                 Spacer(Modifier.height(YpSpace.S8))
                                 IngredientCoverage(d, arabic)
                             }
+                            // Non-coverage used none of the dataset, so the dataset's citation is
+                            // dropped on that state: attribution for data that was never used reads as
+                            // boilerplate at best and as a false provenance line at worst. The licences
+                            // and the adapted-data sentence below still render, because they describe
+                            // what the app does with the data it does use (main, 2026-12-13).
+                            val nonCoverage = own.isEmpty() && d.ingredientCount != 0 && !d.inDataset
+                            if (!nonCoverage) {
                             Spacer(Modifier.height(YpSpace.S6))
                             Text(
                                 // The attribution is a dataset value and is printed verbatim: a
@@ -481,6 +488,7 @@ fun InteractionsScreen(
                                 style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                                 else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                             )
+                            }
                             // CC BY-NC-SA 4.0 asks an adapter to say that the material was modified,
                             // and to point a reader at the licence rather than only naming it. Both
                             // sentences below are about what we did to the data, never about the
