@@ -111,7 +111,12 @@ def back():
 
 def main():
     print("== launch")
-    adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    # -W makes the platform report its own launch numbers: WaitTime is until the activity is
+    # visible, TotalTime is until it has drawn its first frame. Both are milliseconds.
+    launch = adb("shell", "am", "start", "-W", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    with open(os.path.join(OUT, "launch-am-start-W.txt"), "w") as f:
+        f.write(launch)
+    print("  " + " ".join(l for l in launch.splitlines() if "Time:" in l or "Status:" in l))
     time.sleep(9)
     check_alive("launch")
     xml = shot("launch")
@@ -155,6 +160,12 @@ def main():
 
     print("== settings and profile, for the font-scale and RTL pass")
     step("settings", ["الإعدادات", "Settings", "إعدادات"], wait=4)
+
+    print("== the app's own marks")
+    marks = adb("logcat", "-d", "-s", "YpPerf:I")
+    with open(os.path.join(OUT, "perf-marks.txt"), "w") as f:
+        f.write(marks)
+    print(marks.strip() or "  no YpPerf lines")
 
     print("== crash buffer")
     crash = adb("logcat", "-d", "-b", "crash", "-t", "400")

@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import com.younes.ypharma.Perf
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -481,6 +483,7 @@ fun DetailScreen(
                     CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
                 }
             }
+            if (detailState is Resource.Success) Perf.mark("detail-first-content")
         }
     }
 

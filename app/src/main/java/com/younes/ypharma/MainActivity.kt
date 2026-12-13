@@ -189,6 +189,7 @@ fun AppRoot() {
     // stringResource() reads the system locale; make it follow the in-app language instead.
     val baseCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
+        Perf.mark("app-root-composed")
         com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
         // The searchable catalogue, from the device: the result list reads this instead of asking the
         // server once per department.
@@ -331,7 +332,21 @@ private fun AppNavHost(lang: AppLanguage) {
                     val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
                     SplashScreen2(arabic = lang == AppLanguage.ARABIC)
                     LaunchedEffect(Unit) {
+                        // The splash is the brand and the owner wants its time kept (13 Dec). What it
+                        // must not do is end before the app is ready: the catalogue load runs behind
+                        // it, and dropping the user into a home screen whose search cannot answer yet
+                        // is the wait this change removes. So the brand time stays, and if the load
+                        // is still going when it is over, the splash holds - bounded, because a
+                        // splash that waits forever is a worse bug than a slow first search.
                         delay(2400)
+                        Perf.mark("splash-brand-done")
+                        var held = 0L
+                        while (!com.younes.ypharma.data.OfflineBundle.ready && held < 2500L) {
+                            delay(50)
+                            held += 50
+                        }
+                        Perf.mark(if (held > 0) "splash-held-${held}ms" else "splash-ready")
+                        Perf.dump("launch")
                         nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)) "home" else "login") { popUpTo("splash") { inclusive = true } }
                     }
                 }
