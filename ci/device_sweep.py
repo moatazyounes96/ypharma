@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Walk the shipped app on a real emulator and photograph every state it reaches.
+
+Runs on a GitHub runner inside reactivecircus/android-emulator-runner, where adb talks to a
+hardware-accelerated image. There is no KVM on the agent's own machine, so this is the only place the
+app can be exercised the way a user exercises it.
+
+Rules this follows:
+  * A dead process or a crash buffer entry fails the job. A sweep that steps past a broken screen and
+    reports green is worse than no sweep.
+  * A label that cannot be found is a WARN, not a failure: the labels differ per language build and
+    the point of the first run is to learn them. The UI tree at that moment is saved next to the
+    screenshot so the real label can be read off it.
+
+Usage: python3 ci/device_sweep.py <outdir>
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+
+PKG = "com.ypharma.app"
+OUT = sys.argv[1] if len(sys.argv) > 1 else "screens"
+os.makedirs(OUT, exist_ok=True)
+N = [0]
+WARN = []
+
+
+def adb(*args, timeout=90):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout).stdout
+
+
+def shot(name):
+    """Screenshot plus the UI tree, so a screenshot can be read without guessing."""
+    N[0] += 1
+    base = os.path.join(OUT, "%02d-%s" % (N[0], name))
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=90).stdout
+    with open(base + ".png", "wb") as f:
+        f.write(png)
+    xml = ui()
+    with open(base + ".xml", "w") as f:
+        f.write(xml)
+    print("  shot %s.png (%d bytes, %d chars of UI tree)" % (base, len(png), len(xml)))
+    return xml
+
+
+def ui():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return adb("shell", "cat", "/sdcard/ui.xml")
+
+
+def alive():
+    return PKG in adb("shell", "pidof", PKG)
+
+
+def die(why):
+    shot("failure")
+    raise SystemExit("FAIL: " + why)
+
+
+def check_alive(where):
+    if not alive():
+        die("the app is not running after " + where)
+
+
+def find(xml, needles):
+    """Centre of the first node whose text or content-desc contains any needle."""
+    if isinstance(needles, str):
+        needles = [needles]
+    for m in re.finditer(r"<node[^>]*>", xml):
+        tag = m.group(0)
+        if not any(n in tag for n in needles):
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if b:
+            x1, y1, x2, y2 = map(int, b.groups())
+            if x2 > x1 and y2 > y1:
+                return (x1 + x2) // 2, (y1 + y2) // 2
+    return None
+
+
+def tap(needles, what, tries=10):
+    for _ in range(tries):
+        xy = find(ui(), needles)
+        if xy:
+            adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+            time.sleep(1.5)
+            return True
+        time.sleep(1)
+    WARN.append("no control matching %r for %s" % (needles, what))
+    print("  WARN: no control matching %r for %s" % (needles, what))
+    return False
+
+
+def step(name, needles, wait=4):
+    """Tap into a screen, photograph it, and keep the app alive."""
+    if not tap(needles, name):
+        shot("missing-" + name)
+        return False
+    time.sleep(wait)
+    check_alive(name)
+    shot(name)
+    return True
+
+
+def back():
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(2)
+
+
+def main():
+    print("== launch")
+    adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    time.sleep(9)
+    check_alive("launch")
+    xml = shot("launch")
+
+    # The first run lands on splash then login. Guest browsing is a real path through the app, and it
+    # is the only one available here: no account belongs on a runner.
+    if find(xml, ["ضيف", "Guest", "guest", "زائر"]):
+        print("== continue as guest")
+        tap(["ضيف", "Guest", "guest", "زائر"], "guest entry")
+        time.sleep(6)
+        check_alive("guest entry")
+        shot("home")
+
+    print("== search")
+    if tap(["ابحث", "Search", "بحث", "عن ماذا"], "the search field"):
+        adb("shell", "input", "text", "panadol")
+        time.sleep(6)
+        check_alive("typing a query")
+        xml = shot("search-results")
+        if "panadol" not in xml.lower() and "panadol" not in ui().lower():
+            WARN.append("the results screen does not mention the query; it may be the empty or error state")
+        else:
+            print("== open the first result")
+            xy = find(xml, ["panadol", "Panadol"])
+            if xy:
+                adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+                time.sleep(6)
+                check_alive("opening a result")
+                shot("detail")
+                back()
+                shot("back-from-detail")
+
+    print("== tools")
+    for name, needles in (
+        ("dose-calculator", ["حساب الجرعة", "Dose", "جرعة"]),
+        ("interactions", ["التداخلات", "Interact", "تداخل"]),
+        ("alternatives", ["البدائل", "Alternativ", "بديل"]),
+    ):
+        step(name, needles, wait=6)
+        back()
+
+    print("== settings and profile, for the font-scale and RTL pass")
+    step("settings", ["الإعدادات", "Settings", "إعدادات"], wait=4)
+
+    print("== crash buffer")
+    crash = adb("logcat", "-d", "-b", "crash", "-t", "400")
+    with open(os.path.join(OUT, "logcat-crash.txt"), "w") as f:
+        f.write(crash)
+    if PKG in crash:
+        die("the crash buffer holds an entry for " + PKG + "; see logcat-crash.txt")
+
+    print("OK: %d states photographed" % N[0])
+    if WARN:
+        print("WARNINGS (%d):" % len(WARN))
+        for w in WARN:
+            print("  - " + w)
+
+
+if __name__ == "__main__":
+    main()
