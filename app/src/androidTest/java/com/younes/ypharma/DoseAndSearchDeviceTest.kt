@@ -50,9 +50,16 @@ class DoseAndSearchDeviceTest {
     private val seedGuest = object : TestRule {
         override fun apply(base: Statement, description: Description): Statement = object : Statement() {
             override fun evaluate() {
+                // targetContext is the app under test, so this writes the prefs file the app reads -
+                // but that is worth proving rather than assuming: a seed that lands in the wrong
+                // context leaves the app reading a flag nobody set, and the failure then looks like
+                // "the app did not reach home" with no error anywhere. Read it back and say which.
                 val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-                ctx.getSharedPreferences("yp_guest", Context.MODE_PRIVATE)
-                    .edit().putBoolean("guest", true).commit()
+                val prefs = ctx.getSharedPreferences("yp_guest", Context.MODE_PRIVATE)
+                prefs.edit().putBoolean("guest", true).commit()
+                if (!prefs.getBoolean("guest", false)) {
+                    throw AssertionError("the guest flag did not persist in " + ctx.packageName + "; the seed is broken, not the app")
+                }
                 base.evaluate()
             }
         }
@@ -73,6 +80,10 @@ class DoseAndSearchDeviceTest {
         // entry checks into six failures. The tests that need the index wait for it where they use it.
         // The app's own title, not a copy typed here: home draws "Dose calc" in English, and a
         // literal "Dose calculator" made every entry check fail while home was on screen.
+        // Prove the seed landed before blaming the app for not honouring it.
+        val seeded = rule.activity.getSharedPreferences("yp_guest", Context.MODE_PRIVATE)
+            .getBoolean("guest", false)
+        assertTrue("the guest flag is not set in the running app's own prefs", seeded)
         val home = waitForText(com.younes.ypharma.ui.screens2.homeDoseTitle(true), 45_000) ||
             waitForText(com.younes.ypharma.ui.screens2.homeDoseTitle(false), 5_000)
         shot(if (home) "01-home" else "01-not-home")
