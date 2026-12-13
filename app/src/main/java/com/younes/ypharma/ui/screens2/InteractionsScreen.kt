@@ -211,8 +211,12 @@ fun InteractionsScreen(
                         style = ddSt(11.5f, FontWeight.SemiBold, tokens.brandInk, lh = 17f),
                     )
                     Spacer(Modifier.height(2.dp))
+                    // Our plumbing is not a sentence for a pharmacist: the guard's own text ("rate limit
+                    // reached, 8 requests / 10s") stays in the log, and the screen says what it means for
+                    // the reader, in their language.
                     Text(
-                        com.younes.ypharma.ltrRun(err),
+                        if (arabic) "لم يتمكن البحث من العمل الآن. أعد المحاولة بعد لحظات."
+                        else "The search could not run just now. Try again in a moment.",
                         style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
                     )
                     Spacer(Modifier.height(6.dp))

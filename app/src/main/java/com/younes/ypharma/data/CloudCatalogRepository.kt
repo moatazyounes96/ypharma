@@ -354,15 +354,19 @@ object CloudCatalogRepository {
 
         val result1 = deferred1.await()
         val result2 = deferred2.await()
-        if (result1.isFailure || result2.isFailure) {
+        // Merge, do not gate: a shard that fails costs its own rows and nothing else. Treating one
+        // shard's failure as the whole search's failure is how a rate-limited request on one shard
+        // turned into "no results at all" on a screen that then hid the error. The search only fails
+        // when every shard fails.
+        val items1 = result1.getOrDefault(emptyList())
+        val items2 = result2.getOrDefault(emptyList())
+        if (result1.isFailure && result2.isFailure) {
             val reasons = listOfNotNull(result1.exceptionOrNull()?.message, result2.exceptionOrNull()?.message)
             return@withContext Resource.Error(
                 reasons.joinToString(" ").ifBlank { "The medicine catalog is temporarily unavailable. Please retry." },
                 isOffline = reasons.any { it.contains("failed to connect", true) || it.contains("timeout", true) || it.contains("unable to resolve", true) }
             )
         }
-        val items1 = result1.getOrThrow()
-        val items2 = result2.getOrThrow()
         // Prefix lookup improves ranking, but the main shard result above remains authoritative.
         // It now runs only when the main pool did not already return a name that starts with the query,
         // so an ordinary search costs one round trip instead of two.
