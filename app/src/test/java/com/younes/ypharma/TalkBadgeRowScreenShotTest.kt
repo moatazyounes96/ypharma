@@ -65,7 +65,9 @@ class TalkBadgeRowScreenShotTest {
     private fun row(ar: Boolean): InboxItem = InboxItem(
         id = "t1",
         title = if (ar) "توك" else "Talk",
-        body = if (ar) "moataz أعجب بمنشورك" else "moataz liked your post",
+        // A Latin display name over an Arabic action is the real mixed-script row, and it is the
+        // shape that actually gives the avatar its initials.
+        body = if (ar) "Moataz Younes عمل لايك على البوست بتاعك" else "Moataz Younes liked your post",
         createdAt = at(0, 9),
         unread = true,
         kind = "talk",

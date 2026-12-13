@@ -789,10 +789,11 @@ internal fun NotifRow(
 }
 
 /**
- * The actor's initials on the navy-to-emerald brand gradient, with the app's own Talk mark alone at
- * the bottom-end corner. Moa, 09:33: the mark itself carries no frame and no background either -
- * the filled disc and the cut-out ring behind it are gone, and the artwork sits straight on the
- * avatar at the size and in the position it already had.
+ * The actor's initials centred on the navy-to-emerald brand gradient, with the app's own Talk mark
+ * alone at the bottom-end corner. Moa, 09:33: the mark itself carries no frame and no background
+ * either - the filled disc and the cut-out ring behind it are gone, and the artwork sits straight on
+ * the avatar at the size and in the position it already had. The initials are back in the middle of
+ * the circle: the 8dp lift they used to carry existed only to keep their tail clear of that ring.
  */
 @Composable
 private fun TalkAvatar(actor: String, tokens: DdTokens) {
@@ -807,9 +808,6 @@ private fun TalkAvatar(actor: String, tokens: DdTokens) {
             Text(
                 text = notifInitials(actor),
                 style = ddSt(14f, FontWeight.ExtraBold, Color.White),
-                // Lifted a little: an Arabic letter's tail runs along the baseline and the mark sits
-                // on that corner, so a centred letter lost its tail behind the badge.
-                modifier = Modifier.padding(bottom = 8.dp),
                 maxLines = 1,
             )
         }
