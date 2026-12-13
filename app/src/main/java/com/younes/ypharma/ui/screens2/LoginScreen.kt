@@ -219,8 +219,6 @@ fun LoginScreen(
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
     var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
-    // The face the person picks for their avatar; saved to the profile right after the account is created.
-    var avatarVariant by remember { mutableStateOf(-1) }
     // A photo picked instead of a drawn avatar. The account does not exist yet at signup, so the
     // cropped bytes are held here and uploaded right after the account is created.
     var avatarPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -297,9 +295,6 @@ fun LoginScreen(
         if (heldPhoto != null) {
             try { com.younes.ypharma.data.CommunityApi.uploadAvatar(heldPhoto, "image/webp") } catch (_: Exception) { }
             avatarPhotoBytes = null
-        } else if (avatarVariant >= 0) {
-            try { com.younes.ypharma.data.CommunityApi.setMyAvatar(avatarVariant) } catch (_: Exception) { }
-            avatarVariant = -1
         }
     }
     fun submit() {
@@ -504,7 +499,7 @@ fun LoginScreen(
                 SignupCropScreen(
                     arabic = arabic, src = srcBmp,
                     onCancel = { cropSrc = null },
-                    onDone = { bytes, bmp -> avatarPhotoBytes = bytes; avatarPhotoBmp = bmp; avatarVariant = -1; cropSrc = null; message = null }
+                    onDone = { bytes, bmp -> avatarPhotoBytes = bytes; avatarPhotoBmp = bmp; cropSrc = null; message = null }
                 )
             }
         }
@@ -851,13 +846,11 @@ fun LoginScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Avatar choice sits last, right above the create-account button: upload a photo
-                    // (cropped square automatically) or pick one of the drawn faces for the role.
+                    // One avatar for everyone, his own drawable. The only choice left at sign-up is a
+                    // photo, right above the create-account button.
                     if (selectedAuthMode == 1) {
-                        val role = selectedPersona.name.lowercase()
-                        val faces = com.younes.ypharma.ui.components.RoleAvatars.variantCount(role)
                         Text(
-                            text = if (arabic) "ارفع صورة أو اختر أفاتار:" else "Upload a photo or choose avatar:",
+                            text = if (arabic) "ارفع صورة:" else "Upload a photo:",
                             color = theme.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -899,39 +892,6 @@ fun LoginScreen(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        val maleIdx = com.younes.ypharma.ui.components.RoleAvatars.maleIndices(role).filter { it < faces }
-                        val femaleIdx = (0 until faces).filter { it !in maleIdx }
-                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            listOf((if (arabic) "رجال" else "Men") to maleIdx, (if (arabic) "نساء" else "Women") to femaleIdx).forEach { (groupLabel, idxs) ->
-                                if (idxs.isNotEmpty()) {
-                                    Text(
-                                        text = groupLabel, color = theme.textMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                        fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand
-                                    )
-                                    idxs.chunked(4).forEach { rowIdx ->
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            rowIdx.forEach { idx ->
-                                                val picked = avatarVariant == idx
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(60.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (picked) theme.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                                        .border(if (picked) 3.dp else 1.dp, if (picked) theme.accent else theme.borderCard, CircleShape)
-                                                        .clickable { avatarVariant = idx; avatarPhotoBytes = null; avatarPhotoBmp = null }
-                                                        .padding(3.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    com.younes.ypharma.ui.components.RoleAvatarAt(role = role, index = idx, size = 50.dp)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(18.dp))
                     }
 
                     // PRIMARY SIGN IN BUTTON
