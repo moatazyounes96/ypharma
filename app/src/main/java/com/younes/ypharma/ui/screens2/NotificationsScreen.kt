@@ -135,6 +135,12 @@ internal fun inboxItemFrom(o: org.json.JSONObject): InboxItem = InboxItem(
     target = if (o.isNull("target_id")) "" else o.optString("target_id"),
     versionCode = if (o.isNull("version_code")) null else o.optInt("version_code", 0).takeIf { it > 0 },
     actor = if (o.isNull("actor_id")) null else o.optString("actor_id").takeIf { it.isNotBlank() },
+    // The actor's own name and role, so the row shows what talk shows: the same name, title
+    // included, rather than a name reconstructed from the action sentence. Both come from the
+    // profile the RPC joins on actor_id, and both are absent on a row that has no actor.
+    actorNameAr = if (o.isNull("actor_name_ar")) null else o.optString("actor_name_ar").takeIf { it.isNotBlank() },
+    actorNameEn = if (o.isNull("actor_name_en")) null else o.optString("actor_name_en").takeIf { it.isNotBlank() },
+    actorRole = if (o.isNull("actor_role")) null else o.optString("actor_role").takeIf { it.isNotBlank() },
 )
 
 internal data class InboxItem(
@@ -154,7 +160,11 @@ internal data class InboxItem(
     /** The release an update row was written for, when the server sends it. */
     val versionCode: Int? = null,
     /** Who did it, for a Talk row: the id the photo is looked up by. Null until the server sends one. */
-    val actor: String? = null
+    val actor: String? = null,
+    /** The actor's profile name in each language, and their role, for the title talk also draws. */
+    val actorNameAr: String? = null,
+    val actorNameEn: String? = null,
+    val actorRole: String? = null
 )
 
 /**
@@ -780,8 +790,16 @@ internal fun NotifRow(
                     // the two. Moa, 13 Dec: the name and the avatar should read as the same app as
                     // talk, so the size and the weight here are talk's, not this screen's.
                     if (category == NotifCategory.TALK && head.isNotBlank()) {
+                        // The same name talk draws, built the same way: the actor's profile name with
+                        // the professional title when their role carries one. Falling back to the
+                        // name parsed out of the sentence only when the row has no profile.
+                        val titled = com.younes.ypharma.ui.components.UserIdentity.name(
+                            if (arabic) (n.actorNameAr ?: n.actorNameEn ?: head) else (n.actorNameEn ?: n.actorNameAr ?: head),
+                            arabic,
+                            withTitle = n.actorRole?.lowercase() in listOf("pharmacist", "doctor", "dentist"),
+                        )
                         Text(
-                            text = head,
+                            text = titled,
                             fontSize = 14.sp,
                             lineHeight = 16.sp,
                             fontWeight = FontWeight.Bold,

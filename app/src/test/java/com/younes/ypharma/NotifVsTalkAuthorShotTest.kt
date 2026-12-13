@@ -97,6 +97,9 @@ class NotifVsTalkAuthorShotTest {
         kind = "post",
         target = "p1",
         actor = actorId,
+        actorNameAr = actorName,
+        actorNameEn = "Samar Mohamed",
+        actorRole = "pharmacist",
     )
 
     /** The Talk post author line, from the same components and the same metrics. */
