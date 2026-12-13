@@ -68,10 +68,16 @@ jobs:
           grep -E '^(FAILURE: |\* What went wrong)' -A 4 unit-tests.log 2>/dev/null | head -30
           echo "----- last 120 lines of the unit-test build -----"
           tail -n 120 unit-tests.log 2>/dev/null || echo "(no log captured)"
-          # Annotations are the only channel I can read without a token, and a build that fails with
-          # no "e: " line has its reason in the tail. Every tail line becomes an annotation.
-          tail -n 60 unit-tests.log 2>/dev/null | while IFS= read -r l; do
-            [ -n "$l" ] && echo "::error title=tail::$l"
+          # Annotations are the only channel I can read without a token. The last 60 lines turned out
+          # to be nothing but a Gradle stack trace, so the reason is lifted by name instead: the
+          # "What went wrong" block, the failed task, and anything that names a test.
+          grep -E '^(FAILURE: Build failed|\* What went wrong:|\* Where:|> Task .*FAILED|Execution failed for task)' \
+            -A 4 unit-tests.log 2>/dev/null | head -40 | while IFS= read -r l; do
+            [ -n "$l" ] && echo "::error title=why::$l"
+          done
+          grep -E '(There were failing tests|tests completed, [0-9]+ failed|FAILED$)' unit-tests.log 2>/dev/null \
+            | head -20 | while IFS= read -r l; do
+            echo "::error title=test::$l"
           done
       - name: Keep the test reports
         if: always()
