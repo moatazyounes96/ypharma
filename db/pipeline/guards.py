@@ -10,6 +10,16 @@ import sys
 sys.path.insert(0, '/tmp/work')
 import cosmetic_guard  # the cosmetics exclusion guard: a cosmetic may never become a doseable product
 
+# The composition guards live in their own module so they can be tested without this file's
+# /tmp/work dependency. Every writer that turns a composition cell into ingredient rows parses the
+# cell with composition_guard.parse_composition() and writes the rows through
+# safe_composition_insert() below, which refuses a fragment or a whole cell before it can reach the
+# table. Without this the data repair regenerates on the next re-parse (267, 13 Dec 2026).
+try:  # imported as a package by the tests
+    from . import composition_guard
+except ImportError:  # imported as a plain module by the scripts in db/
+    import composition_guard
+
 EXCIPIENT_ORIGIN_PREFIX = 'excipient'
 
 # names that cannot be an active ingredient under any product (the 65 name-lookalikes such as carboxymethylcellulose
@@ -47,6 +57,18 @@ def check_rows(rows):
         raise ExcipientRowRefused(
             'refused %d row(s): product_ingredients may not hold an excipient - %s' % (len(bad), bad[:5]))
     return True
+
+
+def safe_composition_insert(call, rows):
+    """The only door for rows that came from a composition cell.
+
+    Refuses a name that carries a bracket, a name longer than a name, or a name with a numbered list
+    in it - the three shapes the old extractor produced - and then applies the excipient and cosmetic
+    guards as usual. A caller that parses a cell must use composition_guard.parse_composition() and
+    hand the result here.
+    """
+    composition_guard.assert_rows_safe(rows)
+    return safe_insert(call, rows)
 
 
 def safe_insert(call, rows):
