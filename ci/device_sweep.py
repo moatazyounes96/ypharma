@@ -80,13 +80,20 @@ def check_alive(where):
         die("the app is not running after " + where)
 
 
-def find(xml, needles):
-    """Centre of the first node whose text or content-desc contains any needle."""
+def find(xml, needles, skip_input=False):
+    """Centre of the first node whose text or content-desc contains any needle.
+
+    skip_input exists because the search box holds the query: after a search, the first node that
+    mentions "Panadol Extra" is the field itself, and tapping it puts the cursor back in the box
+    instead of opening the card (twice now).
+    """
     if isinstance(needles, str):
         needles = [needles]
     for m in re.finditer(r"<node[^>]*>", xml):
         tag = m.group(0)
         if not any(n in tag for n in needles):
+            continue
+        if skip_input and 'EditText' in tag:
             continue
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
         if b:
@@ -182,7 +189,11 @@ def main():
                 shot("results")
                 # A suggestion opens the result list, not the product: the card is one more tap. The
                 # acceptance rule wants a rendered product page, so the walk takes that tap.
-                xy = find(ui(), ["Panadol Extra", "Panadol extra", "Panadol"])
+                # The keyboard covers the cards and the field holds the query, so: dismiss, then
+                # look for the card only among nodes that are not the text field.
+                adb("shell", "input", "keyevent", "KEYCODE_BACK")
+                time.sleep(2)
+                xy = find(ui(), ["Panadol Extra", "Panadol extra", "Panadol"], skip_input=True)
                 if xy:
                     adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
                     time.sleep(7)
