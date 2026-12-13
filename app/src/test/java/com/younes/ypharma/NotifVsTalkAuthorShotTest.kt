@@ -143,7 +143,7 @@ class NotifVsTalkAuthorShotTest {
         }
     }
 
-    private fun cell(name: String, dark: Boolean, ar: Boolean, style: TalkBadgeStyle = TalkBadgeStyle.ON_AVATAR) {
+    private fun cell(name: String, dark: Boolean, ar: Boolean, style: TalkBadgeStyle = TalkBadgeStyle.IN_META) {
         talkBadgeStyle = style
         AuthorAvatarCache.framePhoto = actorId to standInPhoto()
         AppThemeState.style = ThemeStyle.STANDARD
@@ -176,22 +176,17 @@ class NotifVsTalkAuthorShotTest {
         rule.onRoot().captureRoboImage("nt-$name.png")
     }
 
+    // The pair he judges: option A, the badge in the meta line with the avatar at talk's 30dp, a
+    // Talk notification row directly above the talk post author line for the same account. The
+    // option-B frames that went with the A-or-B question are gone because he chose A; the enum
+    // keeps the branch so the comparison can be re-rendered in one word if he changes his mind.
     @Test fun notifAboveTalk_ar_light() = cell("ar-light", false, true)
 
     @Test fun notifAboveTalk_ar_dark() = cell("ar-dark", true, true)
 
-    // The two options, side by side with the talk row in each so the comparison still reads.
-    @Test fun optionA_metaMark_ar_light() = cell("a-ar-light", false, true, TalkBadgeStyle.IN_META)
-
-    @Test fun optionA_metaMark_ar_dark() = cell("a-ar-dark", true, true, TalkBadgeStyle.IN_META)
-
-    @Test fun optionB_avatar46_ar_light() = cell("b-ar-light", false, true, TalkBadgeStyle.ON_AVATAR)
-
-    @Test fun optionB_avatar46_ar_dark() = cell("b-ar-dark", true, true, TalkBadgeStyle.ON_AVATAR)
-
     @After fun tearDown() {
         AuthorAvatarCache.framePhoto = null
-        talkBadgeStyle = TalkBadgeStyle.ON_AVATAR
+        talkBadgeStyle = TalkBadgeStyle.IN_META
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false

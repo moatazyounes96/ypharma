@@ -220,7 +220,11 @@ internal var NotificationsFrameOverride: List<InboxItem>? = null
  * avatar at talk's own 30dp (IN_META). Both are drawn for the frames; one is deleted when he picks.
  */
 internal enum class TalkBadgeStyle { ON_AVATAR, IN_META }
-internal var talkBadgeStyle: TalkBadgeStyle = TalkBadgeStyle.ON_AVATAR
+// Moa, 13 Dec 16:00: option A is in. The badge sits in the row's meta line and the avatar stays at
+// talk's own 30dp, because matching talk's avatar was the request and the mark was what pushed it
+// off that size. B (the mark on the avatar, avatar at 46dp) is one word away if he wants it back,
+// which is why the enum keeps both rather than deleting the loser.
+internal var talkBadgeStyle: TalkBadgeStyle = TalkBadgeStyle.IN_META
 
 /** Test-only: the frames render the error state without the network. Null in the app. */
 internal var NotificationsErrorOverride: String? = null
