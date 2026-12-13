@@ -27,6 +27,7 @@ user opens a result for its price, availability and leaflet.
 
 import argparse
 import gzip
+import re
 import hashlib
 import io
 import json
@@ -81,6 +82,14 @@ def read_names(path, legacy_map=None):
             rows.append([pid, row_no, dept, p[3].strip(), p[4].strip(), "", "", "", "", "",
                          p[5].strip(), p[6].strip()])
     return rows
+
+
+# A parse artefact is a cell that is a shade list or a page range, not a substance: "( 000)", "( 010)",
+# "1.10)", "16-24", "6 & 9". The extractor put them in the ingredient column, so 18 ingredient rows and
+# 48 product links to them are not ingredients at all. The test is deliberately narrow - no letter in
+# any script - so nothing with a real name is touched.
+def looks_like_artefact(name):
+    return not re.search(r"[A-Za-z\u0600-\u06FF]", name or "")
 
 
 def read_rows(path, columns, required):
@@ -151,10 +160,23 @@ def main(argv=None):
           % (len(products), joined, 100.0 * joined / max(1, len(products))))
     built_sections = [("products", products, 12)]
     gaps = {}
+    dropped = {}
+    dropped_ids = set()
     for name, path in (("ingredients", args.ingredients), ("product_ingredients", args.product_ingredients),
                        ("interactions", args.interactions), ("dose_rules", args.dose_rules)):
         cols, required = SECTIONS[name]
         rows, missing = read_rows(path, cols, required)
+        if name == "ingredients":
+            before = len(rows)
+            artefact_ids = {r[0] for r in rows if looks_like_artefact(r[1])}
+            rows = [r for r in rows if r[0] not in artefact_ids]
+            dropped[name] = before - len(rows)
+            dropped_ids.update(artefact_ids)
+        elif name == "product_ingredients":
+            before = len(rows)
+            # columns are product_id, position, ingredient_id: the link is in the third cell.
+            rows = [r for r in rows if r[2] not in dropped_ids]
+            dropped[name] = before - len(rows)
         built_sections.append((name, rows, len(cols)))
         if missing:
             gaps[name] = missing
@@ -188,6 +210,9 @@ def main(argv=None):
     print("  sha256:  %s" % digest)
     for name, rows, _ in sections:
         print("  %-20s %d rows" % (name, len(rows)))
+    for name, n in dropped.items():
+        if n:
+            print("  - %s: %d row(s) dropped as parse artefacts (no letter in the name)" % (name, n))
     for name, n in gaps.items():
         print("  ! %s: %d row(s) missing a required cell (kept, cells empty)" % (name, n))
 
