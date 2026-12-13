@@ -83,7 +83,16 @@ class DoseVolumeTest {
 
     // The parameter is not called `rule`: that name is the JUnit Compose rule, and a parameter of the
     // same name hides it, which is how the first version failed to compile on `rule.setContent`.
-    private fun render(doseRule: DoseRule, concentrationMgPerMl: Double?, weight: String = "18") {
+    private fun render(
+        doseRule: DoseRule,
+        concentrationMgPerMl: Double?,
+        weight: String = "18",
+        // The dose lookup the app builds from api.dose_product_public: a combination carries the
+        // component count and the name of the component its concentration belongs to. Without them
+        // the card fails closed and draws no volume, which is the rule this test now has to state.
+        ingredientCount: Int? = 1,
+        component: String? = null,
+    ) {
         AppSettings.language = AppLanguage.ARABIC
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
@@ -96,6 +105,8 @@ class DoseVolumeTest {
                 rules = listOf(doseRule),
                 approval = null,
                 concentrationMgPerMl = concentrationMgPerMl,
+                ingredientCount = ingredientCount,
+                concentrationComponent = component,
             ),
             weightText = weight,
             ageMonthsText = "36",
@@ -124,7 +135,9 @@ class DoseVolumeTest {
     fun theLiquidDrawsTheVolumeItsOwnArithmeticProduces() {
         val concentration = 80.0
         val doseRule = augmentinRule()
-        render(doseRule, concentration)
+        // Augmentin is a combination, and the view serves it the amoxicillin component's
+        // concentration and names that component - 80 mg/ml of amoxicillin for 457 mg/5 ml.
+        render(doseRule, concentration, ingredientCount = 2, component = "amoxicillin")
 
         // The card's own inputs: 18 kg at the rule's low end, divided by its own dose count.
         val perDose = doseRule.amountPerDose(18.0, 2)?.first ?: error("the rule produced no per-dose amount")

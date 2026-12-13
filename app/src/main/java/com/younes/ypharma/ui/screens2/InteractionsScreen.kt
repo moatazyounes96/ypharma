@@ -115,6 +115,11 @@ fun InteractionsScreen(
     LaunchedEffect(query, searchRetry) {
         val q = query.trim()
         if (q.length < 2) { results = emptyList(); searchError = null; return@LaunchedEffect }
+        // A test that forces a failure has to be able to reach the error state without a network
+        // call: this hook used to sit after the search, so a test run with no network threw inside
+        // the effect and never drew the error it was asserting on (InteractionsSearchFrameTest,
+        // red in run 49120381474). It is checked first, and it only fires when a test sets it.
+        InteractionsSearchErrorForTest?.let { results = emptyList(); searchError = it; return@LaunchedEffect }
         delay(300)
         // The same path the main search takes: the phone's own index first, the server only when the
         // index cannot answer. This screen used to call the server path alone, which is how it could
@@ -124,7 +129,6 @@ fun InteractionsScreen(
         val r = if (local is Resource.Success && local.data.isNotEmpty()) local
                 else CloudCatalogRepository.search(q, limit = 6)
         results = if (r is Resource.Success) r.data else emptyList()
-        InteractionsSearchErrorForTest?.let { results = emptyList(); searchError = it; return@LaunchedEffect }
         // A failure is never drawn as an empty result: "nothing matches" and "we could not ask" are
         // different facts and the reader is owed the difference.
         searchError = (r as? Resource.Error)?.message
