@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +117,26 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
     return day.format(fmt)
 }
 
+/**
+ * One row of my_notifications as the screen draws it.
+ *
+ * It is its own function so the payload contract can be tested without a screen: a frame fixture and
+ * a real row reach the screen by different roads, and only this one is the road the app actually
+ * takes. actor_id is the id the Talk row's photo is looked up by, and it is absent from every row
+ * written before that column existed.
+ */
+internal fun inboxItemFrom(o: org.json.JSONObject): InboxItem = InboxItem(
+    id = o.optString("id"),
+    title = o.optString("title"),
+    body = o.optString("body"),
+    createdAt = o.optString("created_at"),
+    unread = o.isNull("read_at"),
+    kind = if (o.isNull("target_kind")) "" else o.optString("target_kind"),
+    target = if (o.isNull("target_id")) "" else o.optString("target_id"),
+    versionCode = if (o.isNull("version_code")) null else o.optInt("version_code", 0).takeIf { it > 0 },
+    actor = if (o.isNull("actor_id")) null else o.optString("actor_id").takeIf { it.isNotBlank() },
+)
+
 internal data class InboxItem(
     val id: String,
     val title: String,
@@ -127,7 +150,11 @@ internal data class InboxItem(
      * drops to the neutral surface and the unread bar to the muted line, so the row that still wants
      * an action is the one carrying weight. False for every row the server writes.
      */
-    val muted: Boolean = false
+    val muted: Boolean = false,
+    /** The release an update row was written for, when the server sends it. */
+    val versionCode: Int? = null,
+    /** Who did it, for a Talk row: the id the photo is looked up by. Null until the server sends one. */
+    val actor: String? = null
 )
 
 /**
@@ -250,23 +277,24 @@ fun NotificationsScreen(
         // on screen either way, so the merge runs on an empty server list instead of being skipped.
         if (r.ok) {
             val parsed = (0 until (a?.length() ?: 0)).map {
-                a!!.getJSONObject(it).let { o ->
-                    InboxItem(
-                        id = o.optString("id"),
-                        title = o.optString("title"),
-                        body = o.optString("body"),
-                        createdAt = o.optString("created_at"),
-                        unread = o.isNull("read_at"),
-                        kind = if (o.isNull("target_kind")) "" else o.optString("target_kind"),
-                        target = if (o.isNull("target_id")) "" else o.optString("target_id")
-                    )
-                }
+                a!!.getJSONObject(it).let { o -> inboxItemFrom(o) }
+            }
+            // An update row for a release this build has already reached is not shown. On the latest
+            // version there is nothing to offer, and a phone past an older release is not offered it
+            // either. Start-up deletes these; this keeps one off the screen when that delete has not
+            // run yet, and it cannot touch a frame fixture because those never come through here.
+            val shown = parsed.filterNot { row ->
+                com.younes.ypharma.data.isSupersededUpdate(
+                    row.kind, row.title, row.body, row.versionCode,
+                    com.younes.ypharma.BuildConfig.VERSION_NAME,
+                    com.younes.ypharma.BuildConfig.VERSION_CODE,
+                )
             }
             // Opening the inbox reads it. openInbox takes the unread snapshot first and only then
             // marks the rows read, so the rows this visit arrived with stay highlighted while the
             // reader is here instead of going grey on the frame that drew them.
             val opened = openInbox(
-                { newestFirst(parsed + localRows) },
+                { newestFirst(shown + localRows) },
                 { id ->
                     // A local row has no server to mark read, so it records its own seen state.
                     if (id.startsWith(DOSE_ROW_PREFIX)) {
@@ -732,7 +760,7 @@ private fun NotifRow(
                 verticalAlignment = Alignment.Top,
             ) {
                 if (category == NotifCategory.TALK) {
-                    TalkAvatar(actor = head, tokens = tokens)
+                    TalkAvatar(actor = head, actorId = n.actor, tokens = tokens)
                 } else {
                     DdIconTile(
                         icon = icon,
@@ -789,28 +817,48 @@ private fun NotifRow(
 }
 
 /**
- * The actor's initials on the navy-to-emerald brand gradient, with the app's own Talk mark in a
- * 20dp micro-badge at the bottom-end corner. The badge's ring is painted in the row's own colour
- * rather than drawn as a border, so it reads as a cut-out in all four themes.
+ * The actor's face: their uploaded photo when they have one, otherwise their initials on the
+ * navy-to-emerald brand gradient, with the app's own Talk mark in a 20dp micro-badge at the
+ * bottom-end corner. The photo is looked up by the actor's id, which the row carries as actor_id;
+ * a row from a server that does not send it draws the initials exactly as before, so nothing here
+ * waits on the network to look right. The badge's ring is painted in the row's own colour rather
+ * than drawn as a border, so it reads as a cut-out in all four themes.
  */
 @Composable
-private fun TalkAvatar(actor: String, tokens: DdTokens) {
+private fun TalkAvatar(actor: String, actorId: String?, tokens: DdTokens) {
+    val photoPath = actorId?.let { id -> com.younes.ypharma.ui.components.AuthorAvatarCache.pathFor(id) }
+    if (actorId != null) {
+        LaunchedEffect(actorId, photoPath) {
+            if (photoPath == null) com.younes.ypharma.ui.components.AuthorAvatarCache.ensure(actorId)
+            else com.younes.ypharma.ui.components.AuthorAvatarCache.load(photoPath)
+        }
+    }
+    val photo = photoPath?.let { path -> com.younes.ypharma.ui.components.AuthorAvatarCache.bitmapFor(path) }
     Box(Modifier.size(46.dp)) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = notifInitials(actor),
-                style = ddSt(14f, FontWeight.ExtraBold, Color.White),
-                // Lifted a little: an Arabic letter's tail runs along the baseline and the badge sits
-                // on that corner, so a centred letter lost its tail behind the ring.
-                modifier = Modifier.padding(bottom = 8.dp),
-                maxLines = 1,
+        if (photo != null) {
+            Image(
+                bitmap = photo.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(46.dp).clip(CircleShape),
             )
+        } else {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = notifInitials(actor),
+                    style = ddSt(14f, FontWeight.ExtraBold, Color.White),
+                    // Lifted a little: an Arabic letter's tail runs along the baseline and the badge sits
+                    // on that corner, so a centred letter lost its tail behind the ring.
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    maxLines = 1,
+                )
+            }
         }
         Box(
             Modifier

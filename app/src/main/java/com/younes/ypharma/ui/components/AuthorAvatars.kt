@@ -22,6 +22,15 @@ import androidx.compose.ui.unit.Dp
  * The drawn role avatar stays the fallback for everyone without a photo and while a photo loads.
  */
 object AuthorAvatarCache {
+    /** Marks a path that is already decoded in this process, so nothing asks the network for it. */
+    private const val FRAME_PREFIX = "frame:"
+
+    /**
+     * Test-only: one decoded photo, so a frame can draw the photo path without a network. Null in
+     * the app, where a photo comes from talk_avatars and the private avatars bucket.
+     */
+    @Volatile var framePhoto: Pair<String, android.graphics.Bitmap>? = null
+
     private val paths = mutableStateMapOf<String, String>()
     private val bitmaps = mutableStateMapOf<String, android.graphics.Bitmap>()
     private val asked = java.util.Collections.synchronizedSet(HashSet<String>())
@@ -30,13 +39,20 @@ object AuthorAvatarCache {
 
     @Volatile private var draining = false
 
-    fun pathFor(authorId: String): String? = if (authorId.isBlank()) null else paths[authorId]
+    fun pathFor(authorId: String): String? {
+        framePhoto?.let { if (it.first == authorId) return FRAME_PREFIX + authorId }
+        return if (authorId.isBlank()) null else paths[authorId]
+    }
 
-    fun bitmapFor(path: String): android.graphics.Bitmap? = bitmaps[path]
+    fun bitmapFor(path: String): android.graphics.Bitmap? {
+        framePhoto?.let { if (path == FRAME_PREFIX + it.first) return it.second }
+        return bitmaps[path]
+    }
 
     /** Register an author whose photo we may want. Cheap to call on every composition. */
     fun ensure(authorId: String) {
         if (authorId.isBlank() || authorId == "null") return
+        framePhoto?.let { if (it.first == authorId) return }
         if (paths.containsKey(authorId) || asked.contains(authorId)) return
         if (!pending.add(authorId)) return
         if (draining) return
@@ -68,7 +84,8 @@ object AuthorAvatarCache {
 
     /** Download and decode one photo, once. */
     fun load(path: String) {
-        if (path.isBlank() || bitmaps.containsKey(path) || !loading.add(path)) return
+        if (path.isBlank() || path.startsWith(FRAME_PREFIX)) return
+        if (bitmaps.containsKey(path) || !loading.add(path)) return
         Thread {
             try {
                 val b = kotlinx.coroutines.runBlocking { com.younes.ypharma.data.CommunityApi.avatarBytes(path) }
