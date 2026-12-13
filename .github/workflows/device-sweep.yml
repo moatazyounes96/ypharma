@@ -62,6 +62,10 @@ jobs:
         if: always()
         run: |
           set +e
+          grep -E '^e: ' unit-tests.log 2>/dev/null | head -20 | while IFS= read -r line; do
+            echo "::error title=compile::$line"
+          done
+          grep -E '^(FAILURE: |\* What went wrong)' -A 4 unit-tests.log 2>/dev/null | head -30
           echo "----- last 120 lines of the unit-test build -----"
           tail -n 120 unit-tests.log 2>/dev/null || echo "(no log captured)"
       - name: Keep the test reports
@@ -86,7 +90,20 @@ jobs:
         run: bash ci/write-local-properties.sh
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the debug APK
-        run: ./gradlew --no-daemon assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug --stacktrace 2>&1 | tee apk-build.log
+      - name: Say what the APK build said
+        if: always()
+        run: |
+          set +e
+          # A failing step's log renders only its tail on the job page, and the compile errors sit
+          # above it, so they are lifted into annotations, which the API returns verbatim.
+          grep -E '^(e: |error: |FAILURE: |\* What went wrong)' -A 3 apk-build.log 2>/dev/null | head -40
+          grep -E '^e: ' apk-build.log 2>/dev/null | head -20 | while IFS= read -r line; do
+            echo "::error title=compile::$line"
+          done
+          tail -n 60 apk-build.log 2>/dev/null || echo "(no log captured)"
       - name: Allow the runner to reach the hardware accelerator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
