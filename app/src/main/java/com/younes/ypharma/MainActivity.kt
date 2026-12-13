@@ -277,12 +277,20 @@ private fun AppNavHost(lang: AppLanguage) {
             // Unread notifications drive the pink badge on the bottom bar (every tab reads NotifBadge).
             try {
                 val nr = com.younes.ypharma.data.CommunityApi.myNotifications()
-                // Only a real answer writes a number. A failed call, or a body without the field,
-                // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
                 if (nr.ok) {
                     val body = nr.data
+                    // The notification for the build that is now installed goes away by itself, once.
+                    // It is read from the same body as the count, so start-up does not fetch twice,
+                    // and only the row naming this exact version is removed (see NotifUpdateClear).
+                    val cleared = com.younes.ypharma.data.clearInstalledVersionUpdates(
+                        body, com.younes.ypharma.BuildConfig.VERSION_NAME
+                    )
+                    // Only a real answer writes a number. A failed call, or a body without the field,
+                    // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
                     com.younes.ypharma.ui.components.NotifBadge.count =
-                        if (body != null && body.has("unread")) body.optInt("unread", 0) else null
+                        if (body != null && body.has("unread")) {
+                            (body.optInt("unread", 0) - cleared.deletedUnread).coerceAtLeast(0)
+                        } else null
                 }
             } catch (_: Throwable) { }
             // Save the current FCM token too; PushService.onNewToken covers rotations.
