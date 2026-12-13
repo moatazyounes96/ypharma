@@ -68,6 +68,12 @@ class DoseAndSearchDeviceTest {
     private fun openHome() {
         rule.waitForIdle()
         shot("00-launch")
+        // The first launch downloads the name index, and home is not settled until it is ready. Wait
+        // for that before judging the screen, so a slow download reads as a slow download.
+        val deadline = System.currentTimeMillis() + 120_000
+        while (!com.younes.ypharma.data.NameIndex.ready && System.currentTimeMillis() < deadline) {
+            Thread.sleep(1_000)
+        }
         val home = waitForText("حاسبة الجرعات") || waitForText("Dose calculator")
         shot(if (home) "01-home" else "01-not-home")
         assertTrue(
@@ -276,11 +282,11 @@ class DoseAndSearchDeviceTest {
      */
     @Test
     fun theInteractionsScreenDrawsARecordedPair() {
-        rule.waitForIdle()
+        openHome()
         shot("interactions-01-home")
 
         val entry = waitForText("التفاعلات") || waitForText("Interactions")
-        assertTrue("the interactions entry is not on the home screen", entry)
+        assertTrue("home was reached but the interactions entry is not on it; see interactions-01-home.png", entry)
         rule.onAllNodes(
             androidx.compose.ui.test.hasText("التفاعلات", substring = true), useUnmergedTree = true,
         ).onFirst().performClick()
