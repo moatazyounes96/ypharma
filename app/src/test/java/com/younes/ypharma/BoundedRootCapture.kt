@@ -22,19 +22,31 @@ internal fun drainShotLooper(times: Int = 4) {
     val shadow = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
     repeat(times) { shadow.idle() }
 }
+/**
+ * Runs a block on the main thread without Compose's synchronising `runOnUiThread`, which ends with
+ * `runUntilIdle()`: on a screen that never goes quiet that turns every setup or capture call into a
+ * 60-second AppNotIdle before any frame is written. The plain Activity method does not sync.
+ */
+private fun <R> ComponentActivity.onMainInline(block: () -> R): R {
+    var out: R? = null
+    runOnUiThread { out = block() }
+    @Suppress("UNCHECKED_CAST")
+    return out as R
+}
+
 internal typealias ShotRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
 // Test setup is bounded, but semantic actions and assertions still use the normal Compose APIs.
 internal fun ShotRule.setShotContent(content: @Composable () -> Unit) {
     if (!boundedEnabled) { setContent(content); return }
     mainClock.autoAdvance = false
-    runOnUiThread {
+    activity.onMainInline {
         activity.setContentView(ComposeView(activity).apply { setContent(content) })
     }
     drainShotLooper()
     repeat(5) { mainClock.advanceTimeByFrame() }
     drainShotLooper()
-    runOnUiThread { layoutShotHost() }
+    activity.onMainInline { layoutShotHost() }
 }
 
 private fun ShotRule.layoutShotHost(): android.view.View {
@@ -55,7 +67,7 @@ internal fun ShotRule.captureShotFrame(path: String) {
     try {
         repeat(5) { mainClock.advanceTimeByFrame() }
         drainShotLooper()
-        val bitmap = runOnUiThread {
+        val bitmap = activity.onMainInline {
             val root = layoutShotHost()
             val container = activity.findViewById<android.view.ViewGroup>(android.R.id.content)
             val view = container.getChildAt(0) as? ComposeView ?: error("No Compose host to capture")

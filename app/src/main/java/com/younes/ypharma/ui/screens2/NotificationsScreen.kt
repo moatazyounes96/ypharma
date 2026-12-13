@@ -230,9 +230,15 @@ fun NotificationsScreen(
         loading = true
         // The local half of the inbox: dose reminders, read from this device. A failure here must not
         // take the screen down, so it degrades to no local rows rather than to an error state.
-        val localRows = (NotificationsLocalRowsOverride ?: runCatching {
-            com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
-        }.getOrDefault(emptyList())).map { it.toInboxItem(arabic) }
+        // A fixture frame never reads the device database: Room's own executor does not run under a
+        // paused test clock, so the read would hang the effect and the frame would show the empty
+        // state instead of the rows the test asked for.
+        val localRows = (
+            NotificationsLocalRowsOverride
+                ?: if (NotificationsFrameOverride != null || NotificationsErrorOverride != null) emptyList()
+                else runCatching { com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb) }
+                    .getOrDefault(emptyList())
+            ).map { it.toInboxItem(arabic) }
         val ov = NotificationsFrameOverride
         if (ov != null) {
             val merged = newestFirst(ov + localRows)
