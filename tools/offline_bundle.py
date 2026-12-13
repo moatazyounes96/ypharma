@@ -63,19 +63,48 @@ def read_names(path):
     return rows
 
 
-def read_csv(path, expected):
-    if not path:
-        return []
+def read_rows(path, columns, required):
+    """Read one exported CSV and keep exactly `columns`, in that order.
+
+    The exports are richer than the bundle needs (dose rules carry 24 columns), so the bundle keeps
+    the fields a screen draws and drops the rest. A row that lacks one of `required` is reported and
+    kept with empty cells rather than dropped: a dropped row is a product that silently loses its
+    ingredients, which is the kind of quiet gap this whole exercise is meant to end.
+    """
     import csv
+    if not path:
+        return [], 0
+    out = []
+    missing = 0
     with open(path, newline="", encoding="utf-8") as f:
-        r = csv.reader(f)
-        head = next(r, None)
-        if head is None:
-            return []
-        out = [row for row in r if row and any(c.strip() for c in row)]
-    if out and len(out[0]) != expected:
-        raise SystemExit("%s: expected %d columns per row, found %d" % (path, expected, len(out[0])))
-    return out
+        for row in csv.DictReader(f):
+            cells = [(row.get(c) or "").strip() for c in columns]
+            if any(not cells[columns.index(r)] for r in required):
+                missing += 1
+            out.append(cells)
+    return out, missing
+
+
+SECTIONS = {
+    "ingredients": (
+        ["ingredient_id", "inn_name", "inn_name_ar", "name_key", "atc_code",
+         "is_combination_component", "interaction_excluded"],
+        ["ingredient_id", "inn_name"],
+    ),
+    "product_ingredients": (
+        ["product_id", "position", "ingredient_id", "strength_value", "strength_unit", "role"],
+        ["product_id", "ingredient_id"],
+    ),
+    "interactions": (
+        ["ingredient_a", "ingredient_b", "severity", "mechanism", "management", "dataset", "status"],
+        ["ingredient_a", "ingredient_b"],
+    ),
+    "dose_rules": (
+        ["rule_id", "ingredient_id", "form_filter", "route", "dose_unit", "fixed_mg_low",
+         "fixed_mg_high", "mg_per_kg_low", "mg_per_kg_high", "interval_hours", "max_daily_mg", "freq_en"],
+        ["rule_id", "ingredient_id"],
+    ),
+}
 
 
 def main(argv=None):
@@ -84,18 +113,23 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="bundle path to write (.gz)")
     ap.add_argument("--version", required=True, type=int, help="bundle version, e.g. 2026121301")
     ap.add_argument("--version-file", help="where to write the version/checksum file")
-    ap.add_argument("--ingredients", help="csv: product_id,position,ingredient_en")
-    ap.add_argument("--interactions", help="csv: ing_a,ing_b,severity,source")
-    ap.add_argument("--dose-rules", help="csv: rule_key,ingredient,route,form,strength,dose_text")
+    ap.add_argument("--ingredients", help="csv: ingredient_id,inn_name,inn_name_ar,name_key,atc_code,...")
+    ap.add_argument("--product-ingredients", dest="product_ingredients", help="csv: product_id,position,ingredient_id,strength_value,strength_unit,role")
+    ap.add_argument("--interactions", help="csv: ingredient_a,ingredient_b,severity,mechanism,management,dataset,status")
+    ap.add_argument("--dose-rules", dest="dose_rules", help="csv: rule_id,ingredient_id,form_filter,route,dose_unit,...")
     args = ap.parse_args(argv)
 
     products = read_names(args.names)
-    sections = [
-        ("products", products, 12),
-        ("ingredients", read_csv(args.ingredients, 3), 3),
-        ("interactions", read_csv(args.interactions, 4), 4),
-        ("dose_rules", read_csv(args.dose_rules, 6), 6),
-    ]
+    built_sections = [("products", products, 12)]
+    gaps = {}
+    for name, path in (("ingredients", args.ingredients), ("product_ingredients", args.product_ingredients),
+                       ("interactions", args.interactions), ("dose_rules", args.dose_rules)):
+        cols, required = SECTIONS[name]
+        rows, missing = read_rows(path, cols, required)
+        built_sections.append((name, rows, len(cols)))
+        if missing:
+            gaps[name] = missing
+    sections = built_sections
 
     built = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     header = dict(HEADER)
@@ -124,7 +158,9 @@ def main(argv=None):
     print("  bytes:   %d (%.2f MiB)" % (len(blob), len(blob) / 1048576.0))
     print("  sha256:  %s" % digest)
     for name, rows, _ in sections:
-        print("  %-12s %d rows" % (name, len(rows)))
+        print("  %-20s %d rows" % (name, len(rows)))
+    for name, n in gaps.items():
+        print("  ! %s: %d row(s) missing a required cell (kept, cells empty)" % (name, n))
 
     if args.version_file:
         meta = {"version": args.version, "bytes": len(blob), "sha256": digest, "built": built,
