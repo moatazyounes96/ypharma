@@ -205,7 +205,6 @@ android {
                 excludeTestsMatching("com.younes.ypharma.*ShotTest")
             }
         }
-        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
