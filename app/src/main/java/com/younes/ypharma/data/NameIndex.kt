@@ -149,6 +149,18 @@ object NameIndex {
      */
     internal fun seedFromBytesForTest(gz: ByteArray) { entries = parse(gz) }
 
+    /**
+     * Test-only reads over the entries the shipped loader parsed on this device, so a device proof can
+     * say how many names each department actually has without re-implementing the parser or the load
+     * path. It reads [entries]; it does not change them, and [ranked] is untouched.
+     */
+    internal fun deptCountsForTest(): Map<String, Int> =
+        entries.groupingBy { it.dept ?: "" }.eachCount()
+
+    /** Test-only: the first English name in a department, so a proof queries with a real row. */
+    internal fun firstNameInDeptForTest(dept: String): String? =
+        entries.firstOrNull { it.dept == dept }?.en
+
     private fun parse(bytes: ByteArray): List<Entry> {
         val out = ArrayList<Entry>(90000)
         GZIPInputStream(bytes.inputStream()).bufferedReader(Charsets.UTF_8).useLines { lines ->

@@ -100,6 +100,15 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
             echo '--- which tests ran and how they ended:'
             grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed' device.log | tail -30 || true
+            # Seven-department proof, its own gradle run and its own log so a failure here cannot
+            # hide the dose proofs above or be hidden by them. The per-code counts are printed by
+            # the test itself as DEPTPROOF lines.
+            echo '=== seven-department proof (separate run) ==='
+            dept=0
+            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.SevenDepartmentsDeviceTest --stacktrace 2>&1 | tee dept.log | tail -60 || dept=$?
+            echo '--- per-department counts printed by the test:'
+            grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
+            if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; status=$dept; fi
             echo '--- the frames the tests wrote:'
             adb shell ls /sdcard/Android/data/com.ypharma.app/files 2>/dev/null || true
             adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames || true
@@ -115,5 +124,6 @@ jobs:
           path: |
             device-frames/
             device.log
+            dept.log
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
