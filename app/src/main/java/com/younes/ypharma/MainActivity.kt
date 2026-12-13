@@ -180,6 +180,15 @@ class MainActivity : ComponentActivity() {
 /** Set when a new-version push is tapped; UpdateSection consumes it and runs the update check. */
 object UpdateIntent { val pending = mutableStateOf(false) }
 
+/**
+ * uiautomator can only see Compose test tags as resource-ids when this is switched on, and the device
+ * sweep needs to name a card instead of guessing which node carries the product name. Debug builds
+ * only: it changes nothing a user sees, and it does not belong in a release.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private val semanticsForTests: Modifier =
+    if (BuildConfig.DEBUG) Modifier.semantics { testTagsAsResourceId = true } else Modifier
+
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
 private val RemindersPending = mutableStateOf(false)
@@ -215,13 +224,6 @@ fun AppRoot() {
             }
         }
     }
-    // uiautomator can only see Compose test tags as resource-ids when this is switched on, and the
-    // device sweep needs to name a card instead of guessing which node carries the product name.
-    // Debug builds only: it changes nothing a user sees, and it does not belong in a release.
-    val semanticsForTests = if (BuildConfig.DEBUG) {
-        Modifier.semantics { testTagsAsResourceId = true }
-    } else Modifier
-
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalContext provides localeCtx,
         androidx.compose.ui.platform.LocalConfiguration provides localeCtx.resources.configuration,
