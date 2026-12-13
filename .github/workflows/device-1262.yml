@@ -11,6 +11,14 @@ on:
         description: Branch to build and test
         required: true
         default: qa/device-1262
+      proof:
+        description: 'One proof class per run. Two classes in one job hung twice (49111134776, 49113523868); one class per dispatch never has.'
+        required: true
+        default: com.younes.ypharma.DoseAndSearchDeviceTest
+        type: choice
+        options:
+          - com.younes.ypharma.DoseAndSearchDeviceTest
+          - com.younes.ypharma.SevenDepartmentsDeviceTest
   push:
     paths:
       - '.github/workflows/device-1262.yml'
@@ -84,28 +92,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run the two device proofs
+      - name: Run one device proof class
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROOF_CLASS: ${{ inputs.proof || 'com.younes.ypharma.DoseAndSearchDeviceTest' }}
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: bash .github/device-proofs.sh
+          script: PROOF_CLASS="$PROOF_CLASS" bash .github/device-proofs.sh
       - name: Upload the device frames and the log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-frames
+          name: device-frames-${{ strategy.job-index || 'proof' }}
           if-no-files-found: warn
           path: |
             device-frames/
             device-frames-external/
-            results-dose/
-            results-dept/
-            device.log
-            dept.log
+            results-*/
+            device-*.log
             app/build/reports/androidTests/
             app/build/outputs/androidTest-results/
             app/build/test-results/androidTest/
