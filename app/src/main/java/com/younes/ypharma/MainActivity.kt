@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavHostController
@@ -217,8 +219,8 @@ fun AppRoot() {
     // device sweep needs to name a card instead of guessing which node carries the product name.
     // Debug builds only: it changes nothing a user sees, and it does not belong in a release.
     val semanticsForTests = if (BuildConfig.DEBUG) {
-        androidx.compose.ui.Modifier.semantics { androidx.compose.ui.platform.testTagsAsResourceId = true }
-    } else androidx.compose.ui.Modifier
+        Modifier.semantics { testTagsAsResourceId = true }
+    } else Modifier
 
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalContext provides localeCtx,
