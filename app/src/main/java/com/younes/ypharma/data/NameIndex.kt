@@ -74,12 +74,17 @@ object NameIndex {
     // v4: the entry grew product_id and then the department code. The name is the version marker, so
     // a cache written by an older build is not read at all rather than parsed into half-filled rows.
     private const val FILE = "names.v4.enc"
-    // The shipped seed is no longer packaged (main, 22:36): the delivery APK was 862,123 bytes over
-    // the 25 MB Drive cap and this was the largest single asset (14,872,129 bytes raw, 3,301,489
-    // packed). The build stores a .gz asset decompressed and under a different name, so this lookup
-    // had been missing anyway and a fresh install already relied on the download below. A brand-new
-    // install with no network searches once it has reached the server.
-    private const val ASSET = "names.v1.tsv.gz"
+    // The seed is packaged again, deliberately: a brand-new install with no network could not suggest
+    // anything at all, which is not acceptable for a reference app (owner, 13 Dec 2026). It is used
+    // ONLY while no download has ever succeeded (see DOWNLOADED_MARKER below): once the app has
+    // reached the server, a missing cache means "go to the network", never "go back to the seed".
+    // Cost: 3,240,348 packed bytes for 83,323 rows (14,859,717 raw). The earlier removal was for the
+    // 25 MB Drive delivery cap; the APK is 24,139,738 bytes today, so this puts it at about 27.4 MB.
+    // Named .dat, not .gz, on purpose: the build un-gzips an asset whose name ends in .gz and stores
+    // it uncompressed under the name without the suffix (14,859,717 bytes in the APK instead of
+    // 3,240,348), which is why the shipped seed was never found when it was called names.v1.tsv.gz.
+    // A neutral suffix leaves the gzip stream alone.
+    private const val ASSET = "names.v1.dat"
     private const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
     private const val NEAR_CANDIDATES = 8000
 
@@ -92,6 +97,8 @@ object NameIndex {
     private const val VERSION_URL = "https://ypharma.kineticegypt.com/names.version.txt"
     private const val INDEX_URL = "https://ypharma.kineticegypt.com/names.v3.tsv.gz"
     private const val VERSION_FILE = "names.v3.version"
+    /** Written the first time a download succeeds. While it is absent the shipped seed may be read. */
+    private const val DOWNLOADED_MARKER = "names.downloaded"
     private const val REST_FALLBACK_AFTER_MS = 30L * 24 * 3600 * 1000
 
     @Volatile private var entries: List<Entry> = emptyList()
@@ -223,7 +230,11 @@ object NameIndex {
                     f.delete()
                 }
             }
-            if (entries.isEmpty()) {
+            // The seed answers only while the app has never reached the server. After one successful
+            // download the marker exists, so a missing cache sends the app to the network instead of
+            // back to a snapshot that is older than the one it already had.
+            val everDownloaded = File(ctx.filesDir, DOWNLOADED_MARKER).exists()
+            if (entries.isEmpty() && !everDownloaded) {
                 val shipped = readAsset(ctx)
                 if (!shipped.isNullOrEmpty()) {
                     entries = shipped
@@ -262,6 +273,11 @@ object NameIndex {
                         tmp.writeBytes(encrypt(serialize(fresh)))
                         if (tmp.renameTo(f)) {
                             entries = fresh
+                            try {
+                                File(ctx.filesDir, DOWNLOADED_MARKER).writeText(now.toString())
+                            } catch (_: Exception) {
+                                // The marker is an optimisation for the next launch, never a correctness need.
+                            }
                         } else {
                             tmp.delete()
                         }
