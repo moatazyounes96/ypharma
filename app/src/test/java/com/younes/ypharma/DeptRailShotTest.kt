@@ -1,7 +1,7 @@
 package com.younes.ypharma
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // Wide on purpose: the rail is a LazyRow, so a phone-width frame composes only the chips that fit
 // and cannot show the seven labels the acceptance standard asks for. 1200dp fits all of them.
-@Config(qualifiers = "ar-ldrtl-w1200dp-h300dp-port-mdpi-keyshidden-nonav")
+@Config(qualifiers = "ar-ldrtl-w390dp-h300dp-port-mdpi-keyshidden-nonav")
 class DeptRailShotTest {
 
     @get:Rule val rule = createComposeRule()
@@ -60,7 +60,9 @@ class DeptRailShotTest {
                     val tokens = ddTokens()
                     // fillMaxWidth matters: the rail measures its own viewport, so inside a
                     // wrap-content column it collapsed to the chips that fit and composed only three.
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                    // A fixed wide width, because the rail measures its own viewport: a phone-width frame composes
+                    // only the chips that fit, and the acceptance frame has to show all seven labels.
+                    Column(Modifier.width(1200.dp).padding(vertical = 12.dp)) {
                         YpDepartmentRail(tokens = tokens, ar = ar, selected = null, onSelect = {})
                     }
                 }
