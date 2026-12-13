@@ -433,6 +433,19 @@ fun InteractionsScreen(
                                 style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                                 else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
                             )
+                            // CC BY-NC-SA 4.0 asks an adapter to say that the material was modified,
+                            // and to point a reader at the licence rather than only naming it. Both
+                            // sentences below are about what we did to the data, never about the
+                            // drugs, and the two licence names are tappable links to their texts.
+                            Spacer(Modifier.height(YpSpace.S4))
+                            Text(
+                                if (arabic) "البيانات معدّلة: وُحّدت أسماء المواد الفعالة مع الكتالوج المصري، ورُبطت التداخلات بصفوف المواد الفعالة في الكتالوج، وحُجبت التداخلات غير المصنّفة حتى تُصنَّف."
+                                else "The data is adapted: ingredient names are normalised to the Egyptian catalogue, pairs are mapped onto the catalogue's own ingredient rows, and pairs with no graded severity are held back until they are graded.",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+                                else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+                            )
+                            Spacer(Modifier.height(YpSpace.S4))
+                            LicenceLinks(arabic)
                         }
                     }
                     Spacer(Modifier.height(YpSpace.S8))
@@ -658,18 +671,43 @@ private fun coverageTagStyle(covered: Boolean) = YpType.Body.copy(
 )
 
 /** Which source the severity value came from, named next to it. */
+/** The two licences, named and tappable, because naming a licence is not pointing at it. */
+@Composable
+private fun LicenceLinks(arabic: Boolean) {
+    val tokens = ddTokens()
+    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+    val label = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = tokens.textSecondary)
+                else YpType.Body.copy(fontSize = 10.sp, color = tokens.textSecondary)
+    val link = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = tokens.brandInk)
+               else YpType.Body.copy(fontSize = 10.sp, color = tokens.brandInk)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (arabic) "الترخيص: " else "Licence: ", style = label)
+        DdLtr {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "CC BY-NC-SA 4.0",
+                    style = link,
+                    modifier = Modifier.clickable { handler.openUri("https://creativecommons.org/licenses/by-nc-sa/4.0/") },
+                )
+                Text("  ·  ", style = label)
+                Text(
+                    "CC BY 4.0",
+                    style = link,
+                    modifier = Modifier.clickable { handler.openUri("https://creativecommons.org/licenses/by/4.0/") },
+                )
+            }
+        }
+    }
+}
+
 private fun severitySource(p: InteractionPair, arabic: Boolean): String {
     if (!p.isExternal) return if (arabic) "نص النشرة" else "the label"
-    val name = p.sourceName.ifBlank { "external dataset" }
-    val version = p.sourceVersion.trim().takeIf { it.isNotBlank() }
-    // The live rows carry source_version = "DDInter 2.0 CSV download 2026-12-07", which already
-    // starts with the name; printing both would say DDInter 2.0 twice on one line.
-    val base = when {
-        version == null -> name
-        version.startsWith(name) -> version
-        name.contains(version) -> name
-        else -> "$name $version"
-    }
+    // The dataset and its date, never the import batch: "DDInter 2.0 (2026-12-12)". The batch name
+    // ("CSV download ... unknown") is plumbing and stays in the database.
+    val base = com.younes.ypharma.data.datasetDisplayLabel(
+        p.sourceName.ifBlank { "external dataset" },
+        p.sourceVersion,
+    )
     return if (arabic) "$base (قاعدة بيانات خارجية)" else "$base (external dataset)"
 }
 

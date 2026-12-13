@@ -278,6 +278,24 @@ data class InteractionIngredient(
     val datasetName: String?
 )
 
+/**
+ * What a row shows as its source: the dataset and the date, never the import batch.
+ *
+ * The rows carry source_version strings like "DDInter 2.0 CSV download 2026-12-12 unknown", where
+ * "CSV download" and "unknown" are plumbing from the import rather than facts about the data. A
+ * pharmacist reading a row has no business seeing our import, so the batch stays in the database
+ * and the card prints "DDInter 2.0 (2026-12-12)". A version with no date falls back to the dataset
+ * name, and anything else is printed as it is rather than guessed at.
+ */
+internal fun datasetDisplayLabel(name: String, version: String): String {
+    val n = name.trim()
+    val v = version.trim()
+    val date = Regex("""(\d{4}-\d{2}-\d{2})""").find(v)?.groupValues?.get(1)
+    if (n.isBlank()) return v
+    if (date != null) return "$n ($date)"
+    return if (v.isBlank() || v.startsWith(n) || n.contains(v)) n else "$n $v"
+}
+
 /** One recorded pair. A blank [management] means no action is stated for it. */
 data class InteractionPair(
     val a: String,
@@ -304,7 +322,9 @@ data class InteractionPair(
     val isExternal: Boolean get() = sourceKind == "external_dataset"
 
     /** The dataset that supplied an external pair, with its licence, in one line. */
-    fun externalSourceLine(): String {
+    fun externalSourceLine(): String = datasetDisplayLabel(sourceName, sourceVersion)
+
+    private fun externalSourceLineLegacy(): String {
         val name = sourceName.trim()
         val version = sourceVersion.trim()
         // A version that already names the dataset ("DDInter 2.0 CSV download 2026-12-07") says it
