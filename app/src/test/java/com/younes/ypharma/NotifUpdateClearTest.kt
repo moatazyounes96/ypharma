@@ -136,4 +136,52 @@ class NotifUpdateClearTest {
         assertTrue(notifUpdateRows(body).isEmpty())
         assertTrue(notifUpdateRows(JSONObject("""{"unread":0}""")).isEmpty())
     }
+
+    // ---- the column, once my_notifications carries it ----
+
+    private fun updateWithCode(id: String, code: Int?, body: String = "متاح الآن", title: String = "تحديث جديد") =
+        NotifUpdateRow(id, "updates", title, body, unread = true, versionCode = code)
+
+    // The column exists so the app never reads a version out of prose: this row names none at all.
+    @Test fun theColumnAloneIsEnoughWhenItMatches() {
+        assertEquals(
+            listOf("n1"),
+            installedVersionUpdateIds(listOf(updateWithCode("n1", 1264)), "1.0.264", 1264),
+        )
+    }
+
+    // A row carrying the column is not second-guessed by text that names another release.
+    @Test fun theColumnWinsOverTheText() {
+        val row = updateWithCode("n1", 1263, body = "الإصدار 1.0.264 متاح الآن.")
+        assertTrue(installedVersionUpdateIds(listOf(row), "1.0.264", 1264).isEmpty())
+    }
+
+    // The RPC that predates the column, or a row written before it was filled, still clears.
+    @Test fun aMissingColumnFallsBackToTheText() {
+        assertEquals(
+            listOf("n1"),
+            installedVersionUpdateIds(listOf(updateWithCode("n1", null, "الإصدار 1.0.264 متاح الآن.")), "1.0.264", 1264),
+        )
+    }
+
+    // No usable installed code means no comparison against a number that is not a version.
+    @Test fun anUnknownInstalledCodeLeavesAColumnRowAlone() {
+        assertTrue(installedVersionUpdateIds(listOf(updateWithCode("n1", 1264)), "1.0.264", 0).isEmpty())
+    }
+
+    @Test fun theBodyParserReadsTheColumnAndTreatsAbsentOrNullAsUnknown() {
+        val body = JSONObject(
+            """
+            {"items":[
+              {"id":"a","title":"تحديث جديد","body":"x","target_kind":"updates","read_at":null,"version_code":1264},
+              {"id":"b","title":"تحديث جديد","body":"x","target_kind":"updates","read_at":null,"version_code":null},
+              {"id":"c","title":"تحديث جديد","body":"x","target_kind":"updates","read_at":null}
+            ]}
+            """.trimIndent(),
+        )
+        val rows = notifUpdateRows(body)
+        assertEquals(1264, rows[0].versionCode)
+        assertNull(rows[1].versionCode)
+        assertNull(rows[2].versionCode)
+    }
 }

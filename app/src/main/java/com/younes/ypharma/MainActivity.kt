@@ -283,7 +283,9 @@ private fun AppNavHost(lang: AppLanguage) {
                     // It is read from the same body as the count, so start-up does not fetch twice,
                     // and only the row naming this exact version is removed (see NotifUpdateClear).
                     val cleared = com.younes.ypharma.data.clearInstalledVersionUpdates(
-                        body, com.younes.ypharma.BuildConfig.VERSION_NAME
+                        body,
+                        com.younes.ypharma.BuildConfig.VERSION_NAME,
+                        com.younes.ypharma.BuildConfig.VERSION_CODE,
                     )
                     // Only a real answer writes a number. A failed call, or a body without the field,
                     // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
