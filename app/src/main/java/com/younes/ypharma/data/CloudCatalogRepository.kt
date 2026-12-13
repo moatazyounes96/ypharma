@@ -798,7 +798,7 @@ object CloudCatalogRepository {
             val body = "{\"rn\":$rowNo}".toRequestBody("application/json".toMediaType())
             val req = newRequestBuilder(db1, "rpc/alternatives_for").post(body).build()
             httpClient.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@withContext emptyList()
+                if (!r.isSuccessful) return@withContext null
                 val a = JSONArray(r.body?.string().orEmpty())
                 (0 until a.length()).map { i -> val o = a.getJSONObject(i)
                     AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") },
@@ -809,7 +809,7 @@ object CloudCatalogRepository {
                         if (o.isNull("availability")) null else o.optString("availability"),
                         o.optBoolean("same_form")) }
             }
-        } catch (e: Exception) { emptyList() }
+        } catch (e: Exception) { null }
     }
 
     /** Percent-encodes one PostgREST filter value; a literal space must reach the server as %20. */
@@ -824,7 +824,14 @@ object CloudCatalogRepository {
      * real same-ingredient products with their own strength attached. Nothing here is called
      * interchangeable: same ingredient, strength shown, substitution left to the pharmacist.
      */
-    suspend fun fetchSameIngredient(item: PackageDetail, limit: Int = 24): List<AltRow> = withContext(Dispatchers.IO) {
+    /**
+     * Peers with the same active ingredient, or null when the question could not be answered.
+     *
+     * The null matters: this used to return an empty list for a failed request, and the screen drew
+     * "No similar medicines" - a clinical negative nobody established (device sweep, 13 Dec, with the
+     * network off). Empty now means empty; null means ask again later.
+     */
+    suspend fun fetchSameIngredient(item: PackageDetail, limit: Int = 24): List<AltRow>? = withContext(Dispatchers.IO) {
         var ing = item.activeIngredientEn?.trim().orEmpty()
         if (ing.equals("null", true)) ing = ""
         try {

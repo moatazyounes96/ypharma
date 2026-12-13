@@ -712,7 +712,7 @@ fun DetailScreen(
                         // holds dozens for most ingredients, so list those with their own strength shown
                         // instead of leaving the tile and the sheet on a dead end.
                         altsSame = if (!isCos && exact.isEmpty() && (p.category.equals("drugs", true) || p.category.equals("drug", true)))
-                            CloudCatalogRepository.fetchSameIngredient(p) else emptyList()
+                            (CloudCatalogRepository.fetchSameIngredient(p) ?: emptyList()) else emptyList()
                         pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
                     }
                     val availState = when {

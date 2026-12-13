@@ -72,6 +72,7 @@ fun AlternativesScreen(
     var loading by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
+    var peersFailed by remember { mutableStateOf(false) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -111,7 +112,11 @@ fun AlternativesScreen(
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
-            peers = CloudCatalogRepository.fetchSameIngredient(detail)
+            val fetched = CloudCatalogRepository.fetchSameIngredient(detail)
+            // A failed request is not an empty answer: the card says it could not check, the way the
+            // Availability card does, instead of claiming there are no similar medicines.
+            peersFailed = fetched == null
+            peers = fetched ?: emptyList()
             peersLoading = false; peersLoaded = true
         }
         val aov = AlternativesAtcOverride
@@ -259,7 +264,17 @@ fun AlternativesScreen(
                     }
                 }
             }
-            if (peersLoaded && peers.isEmpty()) {
+            if (peersLoaded && peersFailed) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "مقدرناش نتحقق دلوقتي" else "Couldn't check now",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (peersLoaded && peers.isEmpty() && !peersFailed) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
                         if (arabic) "مفيش منتجات تانية بنفس المادة الفعالة من شركة تانية في الكتالوج."
