@@ -75,6 +75,8 @@ fun InteractionsScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var searchError by remember { mutableStateOf<String?>(null) }
+    var searchRetry by remember { mutableStateOf(0) }
     var selected by remember(initialProductId) {
         mutableStateOf(
             InteractionsFrameSelected ?: if (initialProductId != null) listOf(initialProductId to initialProductName)
@@ -104,14 +106,21 @@ fun InteractionsScreen(
     // and the keyboard never opens.
     LaunchedEffect(initialProductId) { if (initialProductId != null) dismissKeyboard() }
 
-    LaunchedEffect(query) {
+    LaunchedEffect(query, searchRetry) {
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
+        if (q.length < 2) { results = emptyList(); searchError = null; return@LaunchedEffect }
         delay(300)
-        results = when (val r = CloudCatalogRepository.search(q, limit = 6)) {
-            is Resource.Success -> r.data
-            else -> emptyList()
-        }
+        // The same path the main search takes: the phone's own index first, the server only when the
+        // index cannot answer. This screen used to call the server path alone, which is how it could
+        // be broken for as long as it was while the main search kept working: two surfaces over one
+        // catalogue, and only one of them was ever exercised.
+        val local = runCatching { CloudCatalogRepository.searchLocal(q, null, 6) }.getOrNull()
+        val r = if (local is Resource.Success && local.data.isNotEmpty()) local
+                else CloudCatalogRepository.search(q, limit = 6)
+        results = if (r is Resource.Success) r.data else emptyList()
+        // A failure is never drawn as an empty result: "nothing matches" and "we could not ask" are
+        // different facts and the reader is owed the difference.
+        searchError = (r as? Resource.Error)?.message
     }
 
     LaunchedEffect(selected, arabic) {
@@ -184,6 +193,34 @@ fun InteractionsScreen(
                     tokens = tokens,
                     accent = brand,
                 )
+                // Distinct states, in this order: a failure we can name and retry, then a genuine
+                // miss, then the rows. Before this, both of the first two drew nothing at all.
+                val err = searchError
+                if (err != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "تعذر تحميل نتائج البحث. هذا ليس "لا توجد نتائج"، بل لم يصل الرد."
+                        else "The search could not be loaded. That is not \"no matches\": the answer never arrived.",
+                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.brandInk, lh = 17f),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        com.younes.ypharma.ltrRun(err),
+                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DdQuietButton(if (arabic) "إعادة المحاولة" else "Retry", tokens, onClick = {
+                        searchError = null
+                        searchRetry += 1
+                    }, ink = brand)
+                } else if (query.trim().length >= 2 && results.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "لا توجد نتائج مطابقة لِـ \"" + query.trim() + "\"."
+                        else "No matches for \"" + query.trim() + "\".",
+                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+                    )
+                }
                 results.forEach { row ->
                     Spacer(Modifier.height(8.dp))
                     DdDivider(tokens)
