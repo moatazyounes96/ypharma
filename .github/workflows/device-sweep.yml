@@ -27,7 +27,11 @@ jobs:
         run: bash ci/write-local-properties.sh
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
+        # The output is kept, because a red job's useful lines sit above the stack trace and the job
+        # page only renders the tail: without this the reason is unreadable without a token.
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee unit-tests.log
       # The failing test's name belongs in the log, not only inside an artifact nobody can open
       # without a token. This prints each failure and its first lines of stack at the end of the log,
       # which is the part of a red job anyone actually reads.
@@ -54,12 +58,20 @@ jobs:
             fi
           done
           [ "$found" = "1" ] || echo "no test XML recorded a failure (the failure may be in compilation)"
+      - name: Say what the build said
+        if: always()
+        run: |
+          set +e
+          echo "----- last 120 lines of the unit-test build -----"
+          tail -n 120 unit-tests.log 2>/dev/null || echo "(no log captured)"
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            unit-tests.log
           if-no-files-found: warn
   device-sweep:
     runs-on: ubuntu-latest
