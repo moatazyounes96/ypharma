@@ -228,9 +228,17 @@ fun DoseScreen(
             reviewPending = frame.pending
             return@LaunchedEffect
         }
+        // The gate is a latch, not a flag (owner, 13 Dec 2026): a server "locked" sticks on this phone
+        // with no network, and an "approved" is a week's lease that has to be re-confirmed. So the
+        // server's answer is recorded when it arrives, and the decision is then made by the latch —
+        // which is also what answers when the read fails, instead of opening on a failed read.
+        val gate = com.younes.ypharma.data.DoseGatePrefs(ctx)
         val status = ClinicalReference.reviewStatus()
-        releaseUnknown = status == null
-        reviewPending = status?.equals("approved", ignoreCase = true) != true
+        if (status != null) {
+            com.younes.ypharma.data.DoseGate.applyServerStatus(gate, status, System.currentTimeMillis())
+        }
+        releaseUnknown = false
+        reviewPending = !com.younes.ypharma.data.DoseGate.isOpen(gate, System.currentTimeMillis())
     }
 
     LaunchedEffect(query) {
