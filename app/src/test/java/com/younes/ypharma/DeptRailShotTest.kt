@@ -1,0 +1,71 @@
+package com.younes.ypharma
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.ui.components.YpTestStatusBarInset
+import com.younes.ypharma.ui.screens2.YpDepartmentRail
+import com.younes.ypharma.ui.screens2.ddTokens
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeMode
+import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.YpharmaTheme
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The department chip row in Arabic light, with the seven labels he approved on 9 Dec, drawn from
+ * the real rail the home screen uses (HomeRedesign.kt YpDepartmentRail), not a copy of it. This is
+ * the frame that closes the seven-department acceptance standard, beside the per-code counts the
+ * device proof printed.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ar-ldrtl-w390dp-h400dp-port-mdpi-keyshidden-nonav")
+class DeptRailShotTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() {
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = ThemeMode.LIGHT
+        AppThemeState.systemDark = false
+    }
+
+    private fun frame(name: String, ar: Boolean, dark: Boolean) {
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+        AppThemeState.systemDark = dark
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(
+                    YpTestStatusBarInset provides 0.dp,
+                    LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                ) {
+                    val tokens = ddTokens()
+                    Column(Modifier.padding(vertical = 12.dp)) {
+                        YpDepartmentRail(tokens = tokens, ar = ar, selected = null, onSelect = {})
+                    }
+                }
+            }
+        }
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dept-$name.png")
+    }
+
+    @Test fun rail_ar_light() = frame("ar-light", true, false)
+
+    @Test fun rail_ar_dark() = frame("ar-dark", true, true)
+}
