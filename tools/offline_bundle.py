@@ -42,9 +42,27 @@ DEPTS = {
 HEADER = {"format": "yp-bundle", "format_version": 1}
 
 
-def read_names(path):
+def read_legacy_map(path):
+    """legacy_row -> product_id, from the database export. One product can own several legacy rows
+    (a pack size per row), so this is a many-to-one map and not a key either side can be joined on
+    with a set()."""
+    import csv
+    if not path:
+        return {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return {(r["legacy_row"] or "").strip(): (r["product_id"] or "").strip()
+                for r in csv.DictReader(f) if (r.get("legacy_row") or "").strip()}
+
+
+def read_names(path, legacy_map=None):
     """The published name index: db, category, row_no, name en, name ar, ingredient en, ingredient ar
-    (the newer shape adds product_id and department_code after those seven)."""
+    (the newer shape adds product_id and department_code after those seven).
+
+    The published file is the seven-column shape and carries no product id, so on that shape the id
+    comes from the database's legacy_row -> product_id map. Without the map the column stays empty and
+    the app falls back to the row number, which is what it did before this join existed.
+    """
+    legacy_map = legacy_map or {}
     rows = []
     with gzip.open(path, "rt", encoding="utf-8") as f:
         for line in f:
@@ -58,6 +76,8 @@ def read_names(path):
             if len(p) > 8 and p[8].strip():
                 dept = DEPTS.get(p[8].strip().lower(), dept)
             pid = p[7].strip() if len(p) > 7 and p[7].strip() else ""
+            if not pid:
+                pid = legacy_map.get(row_no, "")
             rows.append([pid, row_no, dept, p[3].strip(), p[4].strip(), "", "", "", "", "",
                          p[5].strip(), p[6].strip()])
     return rows
@@ -110,6 +130,9 @@ SECTIONS = {
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--names", required=True, help="published names.v3.tsv.gz")
+    ap.add_argument("--legacy-map", dest="legacy_map",
+                    help="csv (gzipped or not): legacy_row,product_id - fills the product id column of "
+                         "the published seven-column index, which does not carry one")
     ap.add_argument("--out", required=True, help="bundle path to write (.gz)")
     ap.add_argument("--version", required=True, type=int, help="bundle version, e.g. 2026121301")
     ap.add_argument("--version-file", help="where to write the version/checksum file")
@@ -119,7 +142,10 @@ def main(argv=None):
     ap.add_argument("--dose-rules", dest="dose_rules", help="csv: rule_id,ingredient_id,form_filter,route,dose_unit,...")
     args = ap.parse_args(argv)
 
-    products = read_names(args.names)
+    products = read_names(args.names, read_legacy_map(args.legacy_map))
+    joined = sum(1 for r in products if r[0])
+    print("products: %d rows, %d with a product id (%.1f%%)"
+          % (len(products), joined, 100.0 * joined / max(1, len(products))))
     built_sections = [("products", products, 12)]
     gaps = {}
     for name, path in (("ingredients", args.ingredients), ("product_ingredients", args.product_ingredients),
