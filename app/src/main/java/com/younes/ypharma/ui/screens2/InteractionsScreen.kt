@@ -60,6 +60,12 @@ import kotlinx.coroutines.delay
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 /** Test-only: the frames render a recorded pair without the network. Null in the app. */
 internal var InteractionsFrameOverride: SelectionLookup? = null
+
+/**
+ * Test-only: force the search to fail with this message, so a frame can show the failure state
+ * without needing the network to break. Null in the app.
+ */
+internal var InteractionsSearchErrorForTest: String? = null
 internal var InteractionsFrameSelected: List<Pair<Long, String>>? = null
 
 @Composable
@@ -118,6 +124,7 @@ fun InteractionsScreen(
         val r = if (local is Resource.Success && local.data.isNotEmpty()) local
                 else CloudCatalogRepository.search(q, limit = 6)
         results = if (r is Resource.Success) r.data else emptyList()
+        InteractionsSearchErrorForTest?.let { results = emptyList(); searchError = it; return@LaunchedEffect }
         // A failure is never drawn as an empty result: "nothing matches" and "we could not ask" are
         // different facts and the reader is owed the difference.
         searchError = (r as? Resource.Error)?.message
