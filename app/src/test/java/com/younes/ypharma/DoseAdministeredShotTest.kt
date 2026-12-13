@@ -105,7 +105,7 @@ private fun rule419() = DoseRule(
 private fun rule346() = DoseRule(
     id = 346, ingredientKey = "paracetamol", ingredientLabel = "Paracetamol",
     route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
-    indicationKey = null, indicationEn = null, indicationAr = null,
+    indicationKey = "pain_fever", indicationEn = "Pain and fever", indicationAr = "",
     conditionEn = null, conditionAr = null, population = "child", doseBasis = "per_dose",
     dosesPerDayMin = 4, dosesPerDayMax = 4, ageMinMonths = 0.0, ageMaxMonths = 24.0, ageFloorAssumed = false,
     weightMinKg = null, weightMaxKg = null, weightFloorKg = null, weightFloorNote = null,
@@ -122,7 +122,7 @@ private fun rule346() = DoseRule(
 private fun rule463() = DoseRule(
     id = 463, ingredientKey = "azithromycin", ingredientLabel = "Azithromycin",
     route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
-    indicationKey = null, indicationEn = "Bacterial infection, prolonged-release granules", indicationAr = null,
+    indicationKey = "bacterial_infection_pr", indicationEn = "Bacterial infection, prolonged-release granules", indicationAr = "",
     conditionEn = null, conditionAr = null, population = "adult", doseBasis = "per_dose",
     dosesPerDayMin = 1, dosesPerDayMax = 1, ageMinMonths = 216.0, ageMaxMonths = null, ageFloorAssumed = false,
     weightMinKg = null, weightMaxKg = null, weightFloorKg = null, weightFloorNote = null,
@@ -130,7 +130,7 @@ private fun rule463() = DoseRule(
     maxDosesPerDay = null, maxSingleMg = null, maxDailyMg = null, maxMgPerKgPerDay = null,
     freqEn = "A single 2.0 g dose of prolonged-release granules for oral suspension, taken once.",
     freqAr = null, noteEn = null, noteAr = null,
-    sourceTitle = "Azithrotreat", sourcePublisher = null, sourceUrl = null,
+    sourceTitle = "Azithrotreat", sourcePublisher = "", sourceUrl = null,
     sourceSection = "Dosage and administration",
     sourceQuote = "The adult dose is a single 2.0 g dose of prolonged-release granules for oral suspension.",
     sourceQuoteAr = null, reviewStatus = "approved",
