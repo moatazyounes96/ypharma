@@ -66,3 +66,17 @@ durations in front of you, and do not spend a fourth configuration on the same d
   deliberately: it built the dose lookup by hand instead of the one the app builds from the server
   row. A fixture that constructs its own input proves the fixture; make it model the row the app
   actually reads.
+
+## A red that names a defect is not the same as a red that names a timeout
+
+- Two reds in one evening, same gate, opposite value. The first named two tests and two causes and
+  cost fourteen minutes; it caught a shot test asserting behaviour that had deliberately changed and
+  a test hook that fired after the code it was meant to intercept. Worth every minute, and it earned
+  a rebuild on the fixed tree.
+- The second named nothing: eleven cases of one shot class timing out at 60 seconds each with
+  AppNotIdleException, in a class that had passed every case in 14 seconds twenty minutes earlier on
+  the parent commit, in a run whose throughput was 30 per cent lower. That is the machine, not the
+  app, and a rebuild is only justified because the cheap experiment - run the same tree again - is
+  what separates intermittent from causal. If the same cases time out twice, the class joins the
+  exclusion the other animation-settling classes already have, and the release report says what was
+  switched off and what proof it was not.
