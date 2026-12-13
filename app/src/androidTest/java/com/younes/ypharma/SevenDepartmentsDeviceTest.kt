@@ -55,8 +55,15 @@ class SevenDepartmentsDeviceTest {
             is com.younes.ypharma.data.Resource.Error -> "ERROR isOffline=" + r.isOffline + " msg=" + r.message
             else -> "other"
         }
-        println("SEARCHPATH local  -> " + d(local))
-        println("SEARCHPATH server -> " + d(server))
+        // Gradle does not forward a test's stdout, so the lines go to a file as well: the workflow
+        // pulls everything in the app's files dir through run-as, so this file arrives with the frames.
+        val lines = listOf(
+            "SEARCHPATH index_ready=" + NameIndex.ready + " index_size=" + NameIndex.size,
+            "SEARCHPATH local  -> " + d(local),
+            "SEARCHPATH server -> " + d(server),
+        )
+        lines.forEach { println(it) }
+        runCatching { java.io.File(ctx.filesDir, "searchpath.txt").writeText(lines.joinToString("\n")) }
     }
 
     @Test
