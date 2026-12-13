@@ -139,10 +139,12 @@ jobs:
             attempt=$((attempt+1))
             sleep $((attempt * 10))
           done
-          echo "::error::Robolectric SDK jars could not be fetched after 3 attempts with backoff - the runner's network failed, the tests did not run."
+          # A network miss on the warm-up must not kill the evidence on its own: the test run below
+          # fetches the jars itself, and when it cannot, its own failure names the reason. Warning
+          # here, failure only from the test task, so a flaky Maven fetch stops costing whole runs.
+          echo "::warning::Robolectric jars were not warm after 3 attempts; the test run will try to fetch them itself."
           grep -E "^e: |error: " warm.log | head -20 || true
-          tail -200 warm.log
-          exit 1
+          tail -40 warm.log
 
       - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
         run: |
