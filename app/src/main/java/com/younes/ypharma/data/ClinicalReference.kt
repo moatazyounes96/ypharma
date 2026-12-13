@@ -237,7 +237,15 @@ sealed class DoseLookup {
          * is NOT treated as 1: the gate fails closed, because a single-ingredient liquid that loses its
          * volume line is a small loss while a combination that keeps one is the defect (main, 2026-12-13).
          */
-        val ingredientCount: Int? = null
+        val ingredientCount: Int? = null,
+        /**
+         * The component the served concentration belongs to, when the view names one. For a combination
+         * the view serves clinical.component_concentration_v1, which is the concentration of the
+         * component the rule doses, and it names that component. A combination draws a millilitre line
+         * only when this is present, because only then do the number and the rule agree on which
+         * ingredient they are talking about (main, 2026-12-13).
+         */
+        val concentrationComponent: String? = null
     ) : DoseLookup()
 
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
@@ -698,7 +706,7 @@ object ClinicalReference {
      */
     suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
         try {
-            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note"),
+            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note,dose_concentration_component_en"),
                 clinicalKey)
                 ?: return@withContext DoseLookup.Failed("dose map unavailable")
             val mapArr = JSONArray(mapJson)
@@ -725,6 +733,7 @@ object ClinicalReference {
             val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
             val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
             val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
+            val concentrationComponent = mapRow.s("dose_concentration_component_en")?.takeIf { it.isNotBlank() }
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
             // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
             // until now nothing read review_status on the way to a dose. A rule that is not approved
@@ -762,6 +771,7 @@ object ClinicalReference {
             DoseLookup.Rules(
                 key, rules.first().ingredientLabel, rules, approval, concentration,
                 ingredientCount = if (mapRow.isNull("ingredient_count")) null else mapRow.optInt("ingredient_count"),
+                concentrationComponent = concentrationComponent,
             )
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")

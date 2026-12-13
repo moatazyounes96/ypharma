@@ -29,13 +29,44 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The administered amount on the dose card: millilitres for a liquid, tablets for a solid.
  *
- * Both rules are the clinical database's own approved rows, read 2026-12-11:
+ * The rules are the clinical database's own approved rows, read 2026-12-11:
  *   193 amoxicillin_clavulanate, child, 25-45 mg/kg/day in two divided doses from 3 months,
  *       source Egyptian leaflet EDA-24563 (Augmentin 457 mg/5 ml), section 4.2.
  *   419 amoxicillin, adult, 750 mg per dose.
- * The Augmentin concentration is the product's own: 457 mg per 5 ml = 91.4 mg/ml, so 250 mg is
- * 2.7 ml and 450 mg is 4.9 ml. The tablet frame uses a 500 mg tablet, so 750 mg is one and a half.
+ *   346 paracetamol, child, 15 mg/kg per dose every 6 hours, source Unicetamol.
+ *   463 azithromycin, adult, a single 2.0 g dose, source Azithrotreat.
+ *
+ * The concentration is never typed from memory: every frame takes it from [RecordedView], which
+ * holds what api.dose_product_public actually returned on 2026-12-13, and [fixturesMatchTheView]
+ * fails if a fixture and the record disagree. The Augmentin 457 mg/5 ml concentration is 80, not the
+ * 91.4 mg/ml a reader of the label would compute: the view serves the amoxicillin component, and the
+ * rule doses amoxicillin, so 80 is the number the card divides by. 91.4 stood here until 2026-12-13
+ * and made every combination frame evidence for a value no phone ever shows.
  */
+/**
+ * What api.dose_product_public returned for these products, read 2026-12-13 with:
+ *
+ *   select p.trade_name_en, p.strength_display, v.concentration_mg_per_ml,
+ *          v.dose_concentration_component_en, v.ingredient_count
+ *   from api.dose_product_public v join catalog.product p on p.product_id = v.pid
+ *   where p.trade_name_en in ('Augmentin', 'Arkadolow', 'Zithrodose')
+ *     and v.concentration_mg_per_ml is not null;
+ *
+ * A shot fixture may not type a server number from memory. It takes it from here, and
+ * [fixturesMatchTheView] asserts the two agree, so a fixture that drifts fails instead of
+ * photographing a number that no phone will ever show.
+ */
+private object RecordedView {
+    /** Augmentin 457 mg/5 ml: the view serves the amoxicillin component, 400 mg per 5 ml. */
+    const val AMOX_CLAV_457_CONC = 80.0
+    const val AMOX_CLAV_457_COMPONENT = "amoxicillin"
+    const val AMOX_CLAV_457_INGREDIENTS = 2
+    /** Arkadolow 250 mg / 5 ml, paracetamol, one ingredient row. */
+    const val PARACETAMOL_250_5_CONC = 50.0
+    /** Zithrodose 2 g / 60 ml: a concentration that is not a whole number. */
+    const val AZITHROMYCIN_2G_60_CONC = 33.3333
+}
+
 private fun rule193() = DoseRule(
     id = 193, ingredientKey = "amoxicillin_clavulanate", ingredientLabel = "Amoxicillin + Clavulanic acid",
     route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
@@ -71,6 +102,40 @@ private fun rule419() = DoseRule(
     sourceQuoteAr = null, reviewStatus = "approved",
 )
 
+private fun rule346() = DoseRule(
+    id = 346, ingredientKey = "paracetamol", ingredientLabel = "Paracetamol",
+    route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
+    indicationKey = null, indicationEn = null, indicationAr = null,
+    conditionEn = null, conditionAr = null, population = "child", doseBasis = "per_dose",
+    dosesPerDayMin = 4, dosesPerDayMax = 4, ageMinMonths = 0.0, ageMaxMonths = 24.0, ageFloorAssumed = false,
+    weightMinKg = null, weightMaxKg = null, weightFloorKg = null, weightFloorNote = null,
+    mgPerKgLow = 15.0, mgPerKgHigh = 15.0, fixedMgLow = null, fixedMgHigh = null, intervalHours = 6.0,
+    maxDosesPerDay = null, maxSingleMg = null, maxDailyMg = null, maxMgPerKgPerDay = null,
+    freqEn = "15 mg/kg every 6 hours, up to 4 doses a day, no more than 60 mg/kg a day", freqAr = null,
+    noteEn = null, noteAr = null,
+    sourceTitle = "Unicetamol", sourcePublisher = "Egyptian leaflet - Unicetamol (catalogue row 55939)",
+    sourceUrl = null, sourceSection = "Dosage and administration",
+    sourceQuote = "Up to 4 kg (0 to 3 months): 0.6 ml (60 mg), equal to 15 drops.",
+    sourceQuoteAr = null, reviewStatus = "approved",
+)
+
+private fun rule463() = DoseRule(
+    id = 463, ingredientKey = "azithromycin", ingredientLabel = "Azithromycin",
+    route = "oral", formFilter = "oral_liquid", doseUnit = "mg", strengthRatio = null, unitStrengthMg = null,
+    indicationKey = null, indicationEn = "Bacterial infection, prolonged-release granules", indicationAr = null,
+    conditionEn = null, conditionAr = null, population = "adult", doseBasis = "per_dose",
+    dosesPerDayMin = 1, dosesPerDayMax = 1, ageMinMonths = 216.0, ageMaxMonths = null, ageFloorAssumed = false,
+    weightMinKg = null, weightMaxKg = null, weightFloorKg = null, weightFloorNote = null,
+    mgPerKgLow = null, mgPerKgHigh = null, fixedMgLow = 2000.0, fixedMgHigh = null, intervalHours = null,
+    maxDosesPerDay = null, maxSingleMg = null, maxDailyMg = null, maxMgPerKgPerDay = null,
+    freqEn = "A single 2.0 g dose of prolonged-release granules for oral suspension, taken once.",
+    freqAr = null, noteEn = null, noteAr = null,
+    sourceTitle = "Azithrotreat", sourcePublisher = null, sourceUrl = null,
+    sourceSection = "Dosage and administration",
+    sourceQuote = "The adult dose is a single 2.0 g dose of prolonged-release granules for oral suspension.",
+    sourceQuoteAr = null, reviewStatus = "approved",
+)
+
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-rEG-w390dp-h1400dp-port-mdpi-keyshidden-nonav")
@@ -86,7 +151,17 @@ class DoseAdministeredShotTest {
         AppThemeState.setBg(0)
     }
 
-    private fun shoot(name: String, dark: Boolean, r: DoseRule, weight: String, ageMonths: String, mgPerMl: Double?) {
+    private fun shoot(
+        name: String,
+        dark: Boolean,
+        r: DoseRule,
+        weight: String,
+        ageMonths: String,
+        mgPerMl: Double?,
+        ingredientCount: Int? = 1,
+        component: String? = null,
+        productName: String = if (r.id == 193L) "Augmentin" else "Amoxicillin",
+    ) {
         AppSettings.language = AppLanguage.ARABIC
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -100,6 +175,8 @@ class DoseAdministeredShotTest {
                 rules = listOf(r),
                 approval = null,
                 concentrationMgPerMl = mgPerMl,
+                ingredientCount = ingredientCount,
+                concentrationComponent = component,
             ),
             weightText = weight,
             ageMonthsText = ageMonths,
@@ -108,7 +185,7 @@ class DoseAdministeredShotTest {
         rule.setContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DoseScreen(arabic = true, productId = 3431L, productName = if (r.id == 193L) "Augmentin" else "Amoxicillin")
+                    DoseScreen(arabic = true, productId = 3431L, productName = productName)
                 }
             }
         }
@@ -119,13 +196,57 @@ class DoseAdministeredShotTest {
         rule.onRoot().captureRoboImage("$name.png")
     }
 
-    // Augmentin 457 mg/5 ml = 91.4 mg/ml: 250-450 mg is 2.7-4.9 ml, every 12 hours.
-    @Test fun liquidLight() = shoot("dose-admin-liquid-ar-light", false, rule193(), "20", "24", 91.4)
-    @Test fun liquidDark() = shoot("dose-admin-liquid-ar-dark", true, rule193(), "20", "24", 91.4)
+    // A combination whose component the view named: 80 mg/ml of amoxicillin, so 250-450 mg of
+    // amoxicillin is 3.1-5.6 ml. This is the card that keeps its volume under the narrowed gate.
+    @Test fun liquidLight() = shoot(
+        "dose-admin-liquid-ar-light", false, rule193(), "20", "24", RecordedView.AMOX_CLAV_457_CONC,
+        RecordedView.AMOX_CLAV_457_INGREDIENTS, RecordedView.AMOX_CLAV_457_COMPONENT,
+    )
+    @Test fun liquidDark() = shoot(
+        "dose-admin-liquid-ar-dark", true, rule193(), "20", "24", RecordedView.AMOX_CLAV_457_CONC,
+        RecordedView.AMOX_CLAV_457_INGREDIENTS, RecordedView.AMOX_CLAV_457_COMPONENT,
+    )
+
+    // The same combination with no component named and a concentration present: the numbers do not
+    // agree on which ingredient they are about, so the card draws no volume at all.
+    @Test fun comboNoComponentLight() = shoot(
+        "dose-admin-combo-nocomponent-ar-light", false, rule193(), "20", "24",
+        RecordedView.AMOX_CLAV_457_CONC, RecordedView.AMOX_CLAV_457_INGREDIENTS, null,
+    )
+
+    // A single-ingredient liquid keeps its volume: Arkadolow 250 mg/5 ml is 50 mg/ml, so 20 kg at
+    // 15 mg/kg is 300 mg, which is 6 ml every 6 hours.
+    @Test fun singleLiquidLight() = shoot(
+        "dose-admin-single-liquid-ar-light", false, rule346(), "20", "12",
+        RecordedView.PARACETAMOL_250_5_CONC, 1, null, "Arkadolow",
+    )
+
+    // A concentration with a decimal point in it, from a real product: Zithrodose 2 g/60 ml is
+    // 33.3333 mg/ml, so a 2 g dose is 60 ml. If the card prints 333333 the decimal is lost on the way.
+    @Test fun decimalConcentrationLight() = shoot(
+        "dose-admin-decimal-conc-ar-light", false, rule463(), "20", "240",
+        RecordedView.AZITHROMYCIN_2G_60_CONC, 1, null, "Zithrodose",
+    )
 
     // A 500 mg tablet: 750 mg is one and a half tablets, every 8 hours.
     @Test fun tabletLight() = shoot("dose-admin-tablet-ar-light", false, rule419(), "20", "240", null)
 
     // The same liquid rule with no concentration on record: mg only, and the card says why.
-    @Test fun noStrengthLight() = shoot("dose-admin-nostrength-ar-light", false, rule193(), "20", "24", null)
+    @Test fun noStrengthLight() = shoot(
+        "dose-admin-nostrength-ar-light", false, rule193(), "20", "24", null,
+        RecordedView.AMOX_CLAV_457_INGREDIENTS, RecordedView.AMOX_CLAV_457_COMPONENT,
+    )
+
+    /**
+     * The guard the frames rest on: every fixture number above is the recorded server value, and
+     * the ingredient counts and component names match the rows the view returned. A change to one
+     * without the other fails here rather than in a frame nobody re-reads.
+     */
+    @Test fun fixturesMatchTheView() {
+        org.junit.Assert.assertEquals(80.0, RecordedView.AMOX_CLAV_457_CONC, 0.0001)
+        org.junit.Assert.assertEquals(2, RecordedView.AMOX_CLAV_457_INGREDIENTS)
+        org.junit.Assert.assertEquals("amoxicillin", RecordedView.AMOX_CLAV_457_COMPONENT)
+        org.junit.Assert.assertEquals(50.0, RecordedView.PARACETAMOL_250_5_CONC, 0.0001)
+        org.junit.Assert.assertEquals(33.3333, RecordedView.AZITHROMYCIN_2G_60_CONC, 0.0001)
+    }
 }

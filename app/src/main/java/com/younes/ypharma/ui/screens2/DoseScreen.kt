@@ -1057,6 +1057,7 @@ fun DoseScreen(
                                             rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
                                             showIndication = applicable.size > 1,
                                             singleIngredient = state.ingredientCount == 1,
+                                            concentrationComponent = state.concentrationComponent,
                                         )
                                     }
                                 }
@@ -1277,9 +1278,12 @@ private fun RuleCard(
     arabic: Boolean,
     showIndication: Boolean = false,
     // A combination's concentration column can be one component's, so dividing the total dose by it
-    // gives a number that is arithmetically valid and clinically meaningless. Only a product known to
-    // have exactly one ingredient row draws a volume; unknown fails closed (main, 2026-12-13).
+    // gives a number that is arithmetically valid and clinically meaningless. A volume is drawn when
+    // the product has exactly one ingredient row, or when the view named the component its
+    // concentration belongs to - that name is the view's evidence that the rule and the number are
+    // talking about the same ingredient. Anything else fails closed (main, 2026-12-13).
     singleIngredient: Boolean = false,
+    concentrationComponent: String? = null,
 ) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
@@ -1325,7 +1329,7 @@ private fun RuleCard(
                 // computed its own millilitres from that concentration alone, so a tablet product with a
                 // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
                 // because the arithmetic happens here. DoseVolumeTest catches it.
-                val volume = if (singleIngredient && rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
+                val volume = if ((singleIngredient || concentrationComponent != null) && rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
                     concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 // The administered amount, from this product's own strength: millilitres for a
