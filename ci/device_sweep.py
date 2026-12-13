@@ -93,6 +93,27 @@ def check_alive(where):
         die("the app is not on screen after " + where + " (something else is in front)")
 
 
+def find_all(xml, needles, skip_input=False):
+    """Every node whose text contains a needle, with its centre. The search field holds the query, so
+    the first match is usually the field; callers that want a card want the lowest one on screen."""
+    if isinstance(needles, str):
+        needles = [needles]
+    out = []
+    for m in re.finditer(r"<node[^>]*>", xml):
+        tag = m.group(0)
+        if not any(n in tag for n in needles):
+            continue
+        if skip_input and 'EditText' in tag:
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if x2 > x1 and y2 > y1:
+            out.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    return out
+
+
 def find(xml, needles, skip_input=False):
     """Centre of the first node whose text or content-desc contains any needle.
 
@@ -205,7 +226,9 @@ def main():
                 # No BACK here: with the keyboard already gone, BACK leaves the app, and run
                 # 49172859976 spent five steps photographing the launcher. uiautomator still reports a
                 # card the keyboard overlaps, so the tap does not need the keyboard dismissed.
-                xy = find(ui(), ["Panadol Extra", "Panadol extra", "Panadol"], skip_input=True)
+                # The card is the lowest match on screen: the field and the header are above it.
+                matches = find_all(ui(), ["Panadol Extra", "Panadol extra", "Panadol"], skip_input=True)
+                xy = max(matches, key=lambda p: p[1]) if matches else None
                 if xy:
                     adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
                     time.sleep(7)
