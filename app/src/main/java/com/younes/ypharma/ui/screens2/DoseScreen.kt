@@ -1053,7 +1053,11 @@ fun DoseScreen(
                                     }
 
                                     else -> applicable.forEach { rule ->
-                                        RuleCard(rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic, showIndication = applicable.size > 1)
+                                        RuleCard(
+                                            rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
+                                            showIndication = applicable.size > 1,
+                                            singleIngredient = state.ingredientCount <= 1,
+                                        )
                                     }
                                 }
                             }
@@ -1265,7 +1269,18 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
 @Composable
-private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concentrationMgPerMl: Double?, arabic: Boolean, showIndication: Boolean = false) {
+private fun RuleCard(
+    rule: DoseRule,
+    weightKg: Double?,
+    dosesPerDay: Int,
+    concentrationMgPerMl: Double?,
+    arabic: Boolean,
+    showIndication: Boolean = false,
+    // A combination's concentration column can be one component's, so dividing the total dose by it
+    // gives a number that is arithmetically valid and clinically meaningless. A combination liquid
+    // draws no millilitre line at all (main, 2026-12-13); a single-ingredient liquid keeps its own.
+    singleIngredient: Boolean = true,
+) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
     val perDose = rule.amountPerDose(weightKg, dosesPerDay)
@@ -1310,7 +1325,7 @@ private fun RuleCard(rule: DoseRule, weightKg: Double?, dosesPerDay: Int, concen
                 // computed its own millilitres from that concentration alone, so a tablet product with a
                 // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
                 // because the arithmetic happens here. DoseVolumeTest catches it.
-                val volume = if (rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
+                val volume = if (singleIngredient && rule.doseUnit == "mg" && !rule.formFilter.contains("solid", true) &&
                     concentrationMgPerMl != null && concentrationMgPerMl > 0)
                     (perDose.first / concentrationMgPerMl) to (perDose.second / concentrationMgPerMl) else null
                 // The administered amount, from this product's own strength: millilitres for a
