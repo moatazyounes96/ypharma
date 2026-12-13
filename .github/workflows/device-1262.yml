@@ -92,7 +92,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: sh .github/device-proofs.sh
+          script: bash .github/device-proofs.sh
       - name: Upload the device frames and the log
         if: always()
         uses: actions/upload-artifact@v4

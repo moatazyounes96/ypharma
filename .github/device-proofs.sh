@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # The device proofs, in one shell.
 #
 # This used to live inline in the workflow's `script:` block, and the emulator action runs that
@@ -6,8 +6,6 @@
 # one line was empty in the next ("exit: Illegal number:" in run 49107982553), a `for ... do` split
 # across lines died with "end of file unexpected (expecting done)", and the class exit lines printed
 # blank. One file, one shell, so a variable and an exit code survive to the end of the run.
-set -o pipefail
-status=0
 set -o pipefail
 status=0
 # One line on purpose: this script is written to a file and run by a shell that takes a
