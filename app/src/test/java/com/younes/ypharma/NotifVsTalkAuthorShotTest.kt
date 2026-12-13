@@ -119,7 +119,10 @@ class NotifVsTalkAuthorShotTest {
             )
             Column {
                 Text(
-                    text = UserIdentity.name(actorName, ar, withTitle = false),
+                    // Talk applies the title from the author's role, and this actor is a pharmacist,
+                    // so the reference row must carry it too, or the frame would compare two different
+                    // names and make the notification look wrong when the reference is what is.
+                    text = UserIdentity.name(actorName, ar, withTitle = true),
                     fontSize = 14.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
