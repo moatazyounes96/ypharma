@@ -117,6 +117,26 @@ internal fun notifWhen(iso: String, arabic: Boolean): String {
     return day.format(fmt)
 }
 
+/**
+ * One row of my_notifications as the screen draws it.
+ *
+ * It is its own function so the payload contract can be tested without a screen: a frame fixture and
+ * a real row reach the screen by different roads, and only this one is the road the app actually
+ * takes. actor_id is the id the Talk row's photo is looked up by, and it is absent from every row
+ * written before that column existed.
+ */
+internal fun inboxItemFrom(o: org.json.JSONObject): InboxItem = InboxItem(
+    id = o.optString("id"),
+    title = o.optString("title"),
+    body = o.optString("body"),
+    createdAt = o.optString("created_at"),
+    unread = o.isNull("read_at"),
+    kind = if (o.isNull("target_kind")) "" else o.optString("target_kind"),
+    target = if (o.isNull("target_id")) "" else o.optString("target_id"),
+    versionCode = if (o.isNull("version_code")) null else o.optInt("version_code", 0).takeIf { it > 0 },
+    actor = if (o.isNull("actor_id")) null else o.optString("actor_id").takeIf { it.isNotBlank() },
+)
+
 internal data class InboxItem(
     val id: String,
     val title: String,
@@ -257,19 +277,7 @@ fun NotificationsScreen(
         // on screen either way, so the merge runs on an empty server list instead of being skipped.
         if (r.ok) {
             val parsed = (0 until (a?.length() ?: 0)).map {
-                a!!.getJSONObject(it).let { o ->
-                    InboxItem(
-                        id = o.optString("id"),
-                        title = o.optString("title"),
-                        body = o.optString("body"),
-                        createdAt = o.optString("created_at"),
-                        unread = o.isNull("read_at"),
-                        kind = if (o.isNull("target_kind")) "" else o.optString("target_kind"),
-                        target = if (o.isNull("target_id")) "" else o.optString("target_id"),
-                        versionCode = if (o.isNull("version_code")) null else o.optInt("version_code", 0).takeIf { it > 0 },
-                        actor = if (o.isNull("actor_id")) null else o.optString("actor_id").takeIf { it.isNotBlank() }
-                    )
-                }
+                a!!.getJSONObject(it).let { o -> inboxItemFrom(o) }
             }
             // An update row for a release this build has already reached is not shown. On the latest
             // version there is nothing to offer, and a phone past an older release is not offered it
