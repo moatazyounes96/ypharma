@@ -106,17 +106,20 @@ def read_rows(path, columns, required):
 
 
 SECTIONS = {
+    # is_combination_component and interaction_excluded are editorial state: they say how the
+    # curators treat an ingredient, not what a user needs to read. No screen reads them and the
+    # bundle ships to every phone, so they are not selected (13 Dec, pre-release content check).
     "ingredients": (
-        ["ingredient_id", "inn_name", "inn_name_ar", "name_key", "atc_code",
-         "is_combination_component", "interaction_excluded"],
+        ["ingredient_id", "inn_name", "inn_name_ar", "name_key", "atc_code"],
         ["ingredient_id", "inn_name"],
     ),
     "product_ingredients": (
         ["product_id", "position", "ingredient_id", "strength_value", "strength_unit", "role"],
         ["product_id", "ingredient_id"],
     ),
+    # status is the row's review state, not a fact about the pair, and nothing in the app reads it.
     "interactions": (
-        ["ingredient_a", "ingredient_b", "severity", "mechanism", "management", "dataset", "status"],
+        ["ingredient_a", "ingredient_b", "severity", "mechanism", "management", "dataset"],
         ["ingredient_a", "ingredient_b"],
     ),
     "dose_rules": (
