@@ -188,7 +188,14 @@ fun AppRoot() {
     val dir = if (lang == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
     // stringResource() reads the system locale; make it follow the in-app language instead.
     val baseCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
+        // The searchable catalogue, from the device: the result list reads this instead of asking the
+        // server once per department.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
+        }
+    }
     val localeCtx = remember(lang, baseCtx) {
         val loc = when (lang) {
             AppLanguage.ARABIC -> java.util.Locale("ar")

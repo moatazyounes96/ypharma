@@ -24,9 +24,15 @@ internal suspend fun loadCatalogResults(
     query: String,
     category: String?,
     onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
-): Resource<List<SearchIdxRow>> =
-    SearchPreviewOverride?.let { Resource.Success(it) }
-        ?: YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
+): Resource<List<SearchIdxRow>> {
+    SearchPreviewOverride?.let { return Resource.Success(it) }
+    // The device's own bundle answers first: a search is a scan of the local catalogue, with no
+    // server call at all (it was seven, one per department). The network path stays as the fallback
+    // for the window before the bundle is loaded, so an unloaded bundle is never shown as "no results".
+    com.younes.ypharma.data.OfflineBundle.search(query, YpCatalog.deptForAppCategory(category))
+        ?.let { return Resource.Success(it) }
+    return YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
+}
 
 internal fun openCatalogResult(
     row: SearchIdxRow, query: String,
