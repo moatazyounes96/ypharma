@@ -75,9 +75,22 @@ def die(why):
     raise SystemExit("FAIL: " + why)
 
 
+def foreground():
+    """The activity actually on screen. A live process is not enough: BACK can leave the app and the
+    walk would happily photograph the launcher (run 49172859976)."""
+    out = adb("shell", "dumpsys", "activity", "activities")
+    for line in out.splitlines():
+        if "mResumedActivity" in line or "topResumedActivity" in line:
+            if PKG in line:
+                return True
+    return False
+
+
 def check_alive(where):
     if not alive():
         die("the app is not running after " + where)
+    if not foreground():
+        die("the app is not on screen after " + where + " (something else is in front)")
 
 
 def find(xml, needles, skip_input=False):
@@ -189,10 +202,9 @@ def main():
                 shot("results")
                 # A suggestion opens the result list, not the product: the card is one more tap. The
                 # acceptance rule wants a rendered product page, so the walk takes that tap.
-                # The keyboard covers the cards and the field holds the query, so: dismiss, then
-                # look for the card only among nodes that are not the text field.
-                adb("shell", "input", "keyevent", "KEYCODE_BACK")
-                time.sleep(2)
+                # No BACK here: with the keyboard already gone, BACK leaves the app, and run
+                # 49172859976 spent five steps photographing the launcher. uiautomator still reports a
+                # card the keyboard overlaps, so the tap does not need the keyboard dismissed.
                 xy = find(ui(), ["Panadol Extra", "Panadol extra", "Panadol"], skip_input=True)
                 if xy:
                     adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
