@@ -1218,11 +1218,6 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
 }
 
 /**
- * A range as the card prints it: one number when both ends are the same, otherwise low to high. A
- * ceiling of 900 and 900 is one ceiling, and printing "900 - 900" reads as a mistake to anyone
- * checking a dose.
- */
-/**
  * The frequency with its agreement, as the mockup writes it: "كل 12 ساعة (مرتان يومياً)".
  * Arabic counts in words for one and two, and the counted noun in its plural for three to ten.
  */
@@ -1244,11 +1239,6 @@ internal fun leafletSourceLabel(publisher: String?, arabic: Boolean): String {
     val brand = if (raw.contains(" - ")) raw.substringAfter(" - ").trim() else raw
     if (brand.isEmpty()) return if (arabic) "المصدر غير مذكور" else "source not stated"
     return if (arabic) "نشرة " + brand + " المعتمدة" else brand + " leaflet"
-}
-
-private fun rangeText(lo: Double, hi: Double, unit: String, arabic: Boolean): String {
-    val a = fmt(lo); val b = fmt(hi)
-    return ArNum.digits(if (a == b) a + " " + unit else a + " - " + b + " " + unit, arabic)
 }
 
 /** An age band as the label writes it: months under two years, years above. */
@@ -1343,7 +1333,13 @@ private fun RuleCard(
                 val administered = when {
                     volume != null -> ArNum.digits(
                         if (Math.abs(volume.second - volume.first) < 0.05) ArNum.measure(tenth(volume.first), "mL", arabic)
-                        else com.younes.ypharma.ltrRun(tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic)),
+                        // A two-number range must follow the paragraph, not an LTR isolate: in an RTL
+                        // paragraph the neutral hyphen takes the paragraph direction, so the low end
+                        // sits on the right and an Arabic reader reads 3.1 then 5.6. Isolating the
+                        // range would put the low end on the left and make the reader read the high
+                        // end first - a reversed dose where there is none. The isolate belongs on a
+                        // single value with a unit, which ltrAmount and ArNum.measure already do.
+                        else tenth(volume.first) + " - " + tenth(volume.second) + " " + ArNum.unit("mL", arabic),
                         arabic)
                     tablets != null -> tabletsText(tablets.first, tablets.second, arabic)
                     else -> null
