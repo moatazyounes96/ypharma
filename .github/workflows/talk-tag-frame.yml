@@ -76,11 +76,15 @@ jobs:
       - name: Collect frames and the test result
         if: always()
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p out
-          find app -name 'talk-tag-*.png' -path '*roborazzi*' -exec cp {} out/ \; || true
-          cp frames.log out/ || true
-          find app/build/test-results -name 'TEST-*TalkTag*.xml' -exec cp {} out/ \; || true
+          echo "--- every png the run wrote (whole workspace) ---"
+          find . -name '*.png' -newermt '-40 minutes' -not -path '*/src/*' | head -40
+          echo "--- roborazzi dirs ---"
+          find . -type d -name '*roborazzi*' | head -10
+          find . -name 'talk-tag-*.png' -not -path '*/src/*' -exec cp {} out/ \; 2>/dev/null || true
+          cp frames.log out/ 2>/dev/null || true
+          find . -name 'TEST-*TalkTag*.xml' -exec cp {} out/ \; 2>/dev/null || true
           ls -l out
 
       - uses: actions/upload-artifact@v4
