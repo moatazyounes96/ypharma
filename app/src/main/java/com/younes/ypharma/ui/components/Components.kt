@@ -330,19 +330,18 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
     Column(modifier.fillMaxWidth().background(theme.bgSurface)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderCard))
-        // 68dp at the default scale, taller only when the user has asked for a larger font (main,
-        // 2026-12-13). A fixed 68dp clipped and collided the five labels at 2.0: the labels are the
-        // navigation, so the bar grows with them rather than the labels shrinking or disappearing.
-        // At 1.0 the intrinsic height is the 68dp minimum, so nothing he approved changes.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
+        // The bar is 68dp, as approved. Growing it was tried on 2026-12-13 and the frame showed the
+        // real constraint is horizontal, not vertical: five items across a phone are ~60dp each, and
+        // no height can fit "الإشعارات" at 2.0 in that width. So the nav label is the one place the
+        // user's font scale is not honoured - the word he approved, in the right order, at a legible
+        // size, rather than a clipped or colliding one.
+        Row(Modifier.fillMaxWidth().height(68.dp), verticalAlignment = Alignment.Top) {
             YpNavItems.filter { it.id != "offers" }.forEach { item ->
                 val active = item.id == activeId
                 Column(
                     Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .clickable { onSelect(item.id) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -372,15 +371,22 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                         }
                     }
                     Spacer(Modifier.height(YpSpace.S2))
-                    Text(if (arabic) item.labelAr else item.labelEn,
-                        style = YpType.NavLabel.copy(
-                            fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
-                            color = if (active) theme.accent else theme.textMuted),
-                        // Two lines, then the existing ellipsis as the last resort: wrapping is what a
-                        // user who raised the font size has already opted into.
-                        maxLines = 2,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        overflow = TextOverflow.Ellipsis)
+                    // The nav label keeps its design size whatever the user's font scale: at 2.0 the
+                    // five labels collide even when wrapped, because the width is the limit and not the
+                    // height (frame nav-ar-200, 2026-12-13). Everything else in the app still scales.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                            androidx.compose.ui.platform.LocalDensity.current.density,
+                            fontScale = 1f,
+                        ),
+                    ) {
+                        Text(if (arabic) item.labelAr else item.labelEn,
+                            style = YpType.NavLabel.copy(
+                                fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
+                                color = if (active) theme.accent else theme.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
