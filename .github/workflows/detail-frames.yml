@@ -170,6 +170,10 @@ jobs:
           [ "$repeats" -lt 1 ] && repeats=1
           if [ "$repeats" = "1" ]; then
             ./gradlew :app:testDebugUnitTest $FILTER_ARGS -Proborazzi.test.record=true --stacktrace 2>&1 | tee frames.log | tail -40 || status=$?
+            # A compile failure used to cost a whole run to discover because only the tail survived.
+            # Print the compiler's own lines and the test's printed diagnostics before anything else.
+            echo '--- compiler and test lines:'
+            grep -nE '^e: |Unresolved reference|error: |SEARCHPATH|DEPTPROOF|AssertionError' frames.log | head -40 || true
           else
             # A flake count, not a one-shot pass. Each repeat is a fresh gradle run of the same
             # class with the task rerun, so a cached result can never be counted as a pass.
