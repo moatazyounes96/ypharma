@@ -1,7 +1,8 @@
 package com.younes.ypharma
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -58,11 +59,10 @@ class DeptRailShotTest {
                     LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr,
                 ) {
                     val tokens = ddTokens()
-                    // fillMaxWidth matters: the rail measures its own viewport, so inside a
-                    // wrap-content column it collapsed to the chips that fit and composed only three.
-                    // A fixed wide width, because the rail measures its own viewport: a phone-width frame composes
-                    // only the chips that fit, and the acceptance frame has to show all seven labels.
-                    Column(Modifier.width(1200.dp).padding(vertical = 12.dp)) {
+                    // requiredSize, not width: the rail measures its own viewport (BoxWithConstraints)
+                    // and a LazyRow composes only what fits, so the frame has to be wide enough to fit
+                    // all seven labels or it will silently show three.
+                    Box(Modifier.requiredSize(1200.dp, 80.dp)) {
                         YpDepartmentRail(tokens = tokens, ar = ar, selected = null, onSelect = {})
                     }
                 }
