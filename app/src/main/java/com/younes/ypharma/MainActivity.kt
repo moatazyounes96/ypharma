@@ -212,6 +212,13 @@ fun AppRoot() {
             }
         }
     }
+    // uiautomator can only see Compose test tags as resource-ids when this is switched on, and the
+    // device sweep needs to name a card instead of guessing which node carries the product name.
+    // Debug builds only: it changes nothing a user sees, and it does not belong in a release.
+    val semanticsForTests = if (BuildConfig.DEBUG) {
+        androidx.compose.ui.Modifier.semantics { androidx.compose.ui.platform.testTagsAsResourceId = true }
+    } else androidx.compose.ui.Modifier
+
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalContext provides localeCtx,
         androidx.compose.ui.platform.LocalConfiguration provides localeCtx.resources.configuration,
@@ -231,7 +238,7 @@ fun AppNav(lang: AppLanguage) {
     // The reset screen is drawn over the app instead: its root is an opaque fillMaxSize Box with a
     // solid navy background, so nothing shows through, and closing it returns the user exactly
     // where they were.
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(semanticsForTests)) {
         AppNavHost(lang)
         if (RecoveryPending.value) {
             ResetPasswordScreen(

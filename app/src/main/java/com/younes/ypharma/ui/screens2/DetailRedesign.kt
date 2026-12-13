@@ -559,6 +559,8 @@ internal data class DdTool(
     val watermark: Dp = 56.dp,
     /** Last, so the existing `DdTool(...) { }` call sites keep their trailing lambda. */
     val onClick: () -> Unit,
+    /** A stable identity for the device sweep: a card a machine can name, not a word it must match. */
+    val tag: String = "",
 )
 
 @Composable
@@ -608,6 +610,7 @@ private fun DdToolCard(tool: DdTool, tokens: DdTokens, modifier: Modifier = Modi
             .background(tokens.card)
             .border(1.dp, tokens.cardBorder, shape)
             .clipToBounds()
+            .then(if (tool.tag.isNotEmpty()) Modifier.testTag(tool.tag) else Modifier)
             .clickable(onClick = tool.onClick),
     ) {
         YpIcon(

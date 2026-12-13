@@ -227,8 +227,14 @@ def main():
                 # 49172859976 spent five steps photographing the launcher. uiautomator still reports a
                 # card the keyboard overlaps, so the tap does not need the keyboard dismissed.
                 # The card is the lowest match on screen: the field and the header are above it.
-                matches = find_all(ui(), ["Panadol Extra", "Panadol extra", "Panadol"], skip_input=True)
-                xy = max(matches, key=lambda p: p[1]) if matches else None
+                # By identity, not by words: the card carries yp-result-card as a resource-id in a
+                # debug build (testTagsAsResourceId), so no rule about node order can pick the field.
+                matches = find_all(ui(), ['resource-id="yp-result-card"'])
+                xy = matches[0] if matches else None
+                if xy is None:
+                    WARN.append("no node carried yp-result-card; falling back to the lowest text match")
+                    matches = find_all(ui(), ["Panadol Extra", "Panadol"], skip_input=True)
+                    xy = max(matches, key=lambda p: p[1]) if matches else None
                 if xy:
                     adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
                     time.sleep(7)
@@ -251,15 +257,15 @@ def main():
 
     print("== tools")
     for name, needles in (
-        ("dose-calculator", ["حساب الجرعة", "Dose", "جرعة"]),
-        ("interactions", ["التداخلات", "Interact", "تداخل"]),
-        ("alternatives", ["البدائل", "Alternativ", "بديل"]),
+        ("dose-calculator", ['resource-id="yp-tool-dose"', "حساب الجرعة", "Dose", "جرعة"]),
+        ("interactions", ['resource-id="yp-tool-interact"', "التداخلات", "Interact", "تداخل"]),
+        ("alternatives", ['resource-id="yp-tool-alternatives"', "البدائل", "Alternativ", "بديل"]),
     ):
         step(name, needles, wait=6)
         back()
 
     print("== settings")
-    step("settings", ["Settings", "الإعدادات", "إعدادات"], wait=4)
+    step("settings", ['resource-id="yp-tab-settings"', "Settings", "الإعدادات", "إعدادات"], wait=4)
 
     # The app carries its own language switch (the glyph in the header), so the Arabic pass does not
     # need the device locale changed and a reboot: one tap, and the same screens are re-walked right
@@ -270,11 +276,11 @@ def main():
     if tap(["ع", "AR", "العربية"], "the language button"):
         time.sleep(3)
         shot("home-ar")
-        step("dose-calculator-ar", ["حساب", "Dose", "جرعة"], wait=5)
+        step("dose-calculator-ar", ['resource-id="yp-tool-dose"', "حساب", "Dose", "جرعة"], wait=5)
         back()
-        step("interactions-ar", ["التداخل", "Interact", "تداخل"], wait=5)
+        step("interactions-ar", ['resource-id="yp-tool-interact"', "التداخل", "Interact", "تداخل"], wait=5)
         back()
-        step("alternatives-ar", ["البدائل", "Alternativ", "بديل"], wait=5)
+        step("alternatives-ar", ['resource-id="yp-tool-alternatives"', "البدائل", "Alternativ", "بديل"], wait=5)
 
     print("== the app's own marks")
     marks = adb("logcat", "-d", "-s", "YpPerf:I")

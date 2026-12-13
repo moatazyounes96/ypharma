@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.components
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -342,6 +344,7 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .testTag("yp-tab-" + item.id)
                         .clickable { onSelect(item.id) },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

@@ -397,6 +397,7 @@ internal fun homeQuickTools(
         accent = tokens.accentAlternatives,
         icon = YpIcons.Calculator,
         onClick = { onTool("dose") },
+        tag = "yp-tool-dose",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -405,6 +406,7 @@ internal fun homeQuickTools(
         accent = tokens.accentInteractions,
         icon = YpIcons.Interactions,
         onClick = { onTool("interact") },
+        tag = "yp-tool-interact",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -413,6 +415,7 @@ internal fun homeQuickTools(
         accent = tokens.accentAvailability,
         icon = YpIcons.SwapArrows,
         onClick = { onTool("alternatives") },
+        tag = "yp-tool-alternatives",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -421,6 +424,7 @@ internal fun homeQuickTools(
         accent = tokens.accentLookalike,
         icon = YpIcons.WarningTriangle,
         onClick = { onTool("lasa") },
+        tag = "yp-tool-lasa",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -429,6 +433,7 @@ internal fun homeQuickTools(
         accent = tokens.accentRemind,
         icon = YpIcons.Thermometer,
         onClick = { onTool("storage") },
+        tag = "yp-tool-storage",
         minHeight = 86.dp,
     ),
     // Sixth tool (owner, 15:31). It opens the app's existing notifications screen through the same

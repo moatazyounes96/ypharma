@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -111,6 +113,10 @@ internal fun CatalogResultCard(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(if (theme.isDark) catStyle.strong.copy(alpha = 0.20f) else catStyle.tint)
                 .padding(6.dp)
+                // A search result is a card, and the search field carries the same words: without a
+                // stable identity the device sweep can only guess which node it tapped, and it guessed
+                // the field four times (13 Dec). Debug builds expose this as a resource-id.
+                .testTag("yp-result-card")
         ) {
             YpMedicineCard(
                 tradeNameEn = item.tradeNameEn,
