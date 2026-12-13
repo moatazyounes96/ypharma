@@ -110,8 +110,16 @@ jobs:
             grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
             if [ "$dept" -ne 0 ]; then echo "seven-department proof FAILED (exit $dept)"; status=$dept; fi
             echo '--- the frames the tests wrote:'
-            adb shell ls /sdcard/Android/data/com.ypharma.app/files 2>/dev/null || true
-            adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames || true
+            # The tests write their frames to the app's own files dir; on this image
+            # getExternalFilesDir came back null once and the earlier pull of the external path found
+            # nothing, so collect from internal storage through run-as, which needs no permission.
+            mkdir -p ./device-frames
+            adb shell run-as com.ypharma.app ls files 2>/dev/null || true
+            for f in $(adb shell run-as com.ypharma.app ls files 2>/dev/null | tr -d '\r'); do
+              adb exec-out run-as com.ypharma.app cat "files/$f" > "./device-frames/$f" || true
+            done
+            adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames-external 2>/dev/null || true
+            cp -n ./device-frames-external/*.png ./device-frames/ 2>/dev/null || true
             ls -l ./device-frames || true
             exit "$status"
 
@@ -123,6 +131,7 @@ jobs:
           if-no-files-found: warn
           path: |
             device-frames/
+            device-frames-external/
             device.log
             dept.log
             app/build/reports/androidTests/

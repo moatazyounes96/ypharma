@@ -1,5 +1,6 @@
 package com.younes.ypharma
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,7 +15,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.Description
 import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
 import java.io.File
 import java.io.FileOutputStream
 
@@ -33,7 +38,47 @@ import java.io.FileOutputStream
 @RunWith(AndroidJUnit4::class)
 class DoseAndSearchDeviceTest {
 
-    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val rule = createAndroidComposeRule<MainActivity>()
+
+    /**
+     * Establishes the state the test needs before the activity launches, instead of waiting for a
+     * screen that will never arrive: a fresh install has no signed-in id and no guest flag, so the
+     * splash sends it to the login gate (MainActivity.kt:319) and home never appears. This sets the
+     * app's own guest flag, which is the same flag the login screen's guest entry writes, so the app
+     * reaches home by its own path. A wait cannot turn a sign-in screen into home; this can.
+     */
+    private val seedGuest = object : TestRule {
+        override fun apply(base: Statement, description: Description): Statement = object : Statement() {
+            override fun evaluate() {
+                val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+                ctx.getSharedPreferences("yp_guest", Context.MODE_PRIVATE)
+                    .edit().putBoolean("guest", true).commit()
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule val chain: RuleChain = RuleChain.outerRule(seedGuest).around(rule)
+
+    /**
+     * The starting state, asserted rather than assumed: the splash has left, home is on screen, and
+     * the login gate is not. Each step photographs what it saw, so a red run says which screen it was
+     * looking at instead of only that a word was missing.
+     */
+    private fun openHome() {
+        rule.waitForIdle()
+        shot("00-launch")
+        val home = waitForText("حاسبة الجرعات") || waitForText("Dose calculator")
+        shot(if (home) "01-home" else "01-not-home")
+        assertTrue(
+            "the app did not reach home after the guest flag was seeded; see 01-not-home.png for what it drew",
+            home,
+        )
+        val login = rule.onAllNodes(
+            androidx.compose.ui.test.hasText("تسجيل الدخول", substring = true), useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        assertTrue("home was reached but the login gate is still in the tree", login.isEmpty())
+    }
 
     private fun shot(name: String) {
         val bmp: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -65,14 +110,9 @@ class DoseAndSearchDeviceTest {
      */
     @Test
     fun theCalculatorDrawsTheAugmentinDoseAtEighteenKilos() {
-        rule.waitForIdle()
-        shot("dose-01-home")
+        openHome()
 
         // The calculator is one of the home quick tools.
-        assertTrue(
-            "the calculator entry is not on the home screen",
-            waitForText("حاسبة الجرعات") || waitForText("Dose calculator"),
-        )
         rule.onAllNodes(
             androidx.compose.ui.test.hasText("حاسبة الجرعات", substring = true), useUnmergedTree = true,
         ).onFirst().performClick()
@@ -123,11 +163,7 @@ class DoseAndSearchDeviceTest {
      * assertion only settles whether a number was drawn; the frame is what says which rule it was.
      */
     private fun openCalculatorAndPick(query: String, pick: String) {
-        rule.waitForIdle()
-        assertTrue(
-            "the calculator entry is not on the home screen",
-            waitForText("حاسبة الجرعات") || waitForText("Dose calculator"),
-        )
+        openHome()
         rule.onAllNodes(
             androidx.compose.ui.test.hasText("حاسبة الجرعات", substring = true), useUnmergedTree = true,
         ).onFirst().performClick()
@@ -196,7 +232,7 @@ class DoseAndSearchDeviceTest {
      */
     @Test
     fun theSearchIsStillThereAfterADetailPage() {
-        rule.waitForIdle()
+        openHome()
         shot("search-01-home")
 
         val fields = rule.onAllNodes(hasSetTextAction(), useUnmergedTree = true)
