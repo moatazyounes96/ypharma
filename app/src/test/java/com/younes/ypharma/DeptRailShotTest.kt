@@ -33,7 +33,9 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "ar-ldrtl-w390dp-h400dp-port-mdpi-keyshidden-nonav")
+// Wide on purpose: the rail is a LazyRow, so a phone-width frame composes only the chips that fit
+// and cannot show the seven labels the acceptance standard asks for. 1200dp fits all of them.
+@Config(qualifiers = "ar-ldrtl-w1200dp-h300dp-port-mdpi-keyshidden-nonav")
 class DeptRailShotTest {
 
     @get:Rule val rule = createComposeRule()
