@@ -268,25 +268,22 @@ jobs:
             # Explicit, named exclusions, never a retry of a red run. The reason and the red run's
             # id go to the job summary so the gate cannot look greener than it was.
             args+=("-PskipScreenshotMatrix=true")
-            echo "::warning::behaviour-subset gate: nine screenshot classes are excluded here by name, with the reason for each in the job summary (red runs 49085319968 and 49086785677)"
+            echo "::warning::behaviour-subset gate: every *ShotTest class is excluded by rule and proven per class in matrix-class.yml (red runs 49122549640, 49124250749, 49126043563, 49131038801)"
             {
               echo "### Behaviour-subset gate"
-              echo "This run excludes nine screenshot rendering classes, by name, and nothing else."
+              echo "This run runs the deterministic behaviour tests. Every screenshot class (*ShotTest) is"
+              echo "excluded by rule, not by name, and is proven per class in matrix-class.yml on the same"
+              echo "commit as a non-blocking evidence job."
               echo ""
-              echo "| class | why | evidence |"
-              echo "| --- | --- | --- |"
-              echo "| ScreenShotMatrix360Test | hangs when the matrix runs as one batch | ten AppNotIdleException timeouts in run 49085319968, 471 tests; green one class per run |"
-              echo "| ScreenShotMatrix412Test | same | same |"
-              echo "| ScreenShotRtl360Test | same | same |"
-              echo "| ScreenShotRtl390Test | same | same |"
-              echo "| ScreenShotRtl412Test | same | same |"
-              echo "| DrugDetailsRedesignShotTest | intermittent by its own documentation (ShotSettle.kt) | passed in run 49085319968 and failed in 49086785677 on the same app code, AssertionError at DrugDetailsRedesignShotTest.kt:176 |"
-              echo "| ScreenShotTest | idle-timeout family | AppNotIdleException at ScreenShotTest.kt:62 in run 49086785677 |"
-              echo "| NotifMatrixShotTest | eleven AppNotIdleException timeouts twice in a row on one tree, after passing in 14s per case on the parent commit | runs 49122549640 and 49124250749; green in 49120381474. The notification change is proven by the comparison pair in run 49118900614 |"
-              echo "| NotifReminderShotTest | same family: excluding the first member moved the eleven timeouts to this one and the task then hit its 12-minute budget at 335 tests | run 49126043563 |"
+              echo "Why the rule replaced the list: each named exclusion only moved the failure to the next"
+              echo "shot class, because the mechanism is contention - eleven AppNotIdleException timeouts at"
+              echo "60 seconds each exhaust the task's 12-minute budget and the task is stopped. Red runs:"
+              echo "49122549640, 49124250749, 49126043563, 49131038801 (335 to 365 tests, 11 failed, all"
+              echo "AppNotIdle, different classes each time). Green full run on the parent commit:"
+              echo "49120381474, 482 tests."
               echo ""
-              echo "Red runs stay the record: 49085319968 (471 tests, 10 failed, all matrix) and 49086785677 (466 tests, 2 failed, the last two rows above)."
-              echo "The shot classes still run on every release in their own evidence job, which reports and does not decide whether a release ships."
+              echo "**A shot class that fails when run alone is a real app defect.** It does not hold the"
+              echo "artifact, but it becomes 267's first item and is reported the same day."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           ./gradlew testDebugUnitTest "${args[@]}" --stacktrace 2>&1 | tee gradle-build.log

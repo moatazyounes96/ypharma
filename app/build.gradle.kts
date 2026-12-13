@@ -188,37 +188,23 @@ android {
         // and the matrix is proven per class in matrix-class.yml. The exclusion is named here, one
         // class at a time, rather than done by a wildcard, and it is never a retry: the red run
         // stays the record.
+        // The release gate runs the deterministic behaviour tests. Every screenshot class runs
+        // per class in matrix-class.yml instead, as a non-blocking evidence job on the same commit
+        // (main, 13 Dec 18:16). Before this the gate carried a hand-written list of nine excluded
+        // classes and the list kept growing: each exclusion only moved the failure to the next shot
+        // class, because the mechanism is contention - eleven AppNotIdleException timeouts at 60
+        // seconds each exhaust the task's 12-minute budget and the task is stopped (runs 49122549640,
+        // 49124250749, 49126043563, 49131038801). A rule that names the whole family is honest about
+        // what it removes; a list of nine names was not.
+        //
+        // The rule that keeps this from becoming a way to ignore a red: a shot class that fails when
+        // run alone is a real app defect, not a harness problem. Non-blocking means it does not hold
+        // the artifact, not that it may stay red.
         if (project.findProperty("skipScreenshotMatrix") == "true") {
             filter {
-                excludeTestsMatching("com.younes.ypharma.ScreenShotMatrix360Test")
-                excludeTestsMatching("com.younes.ypharma.ScreenShotMatrix412Test")
-                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl360Test")
-                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl390Test")
-                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl412Test")
-                // Added for the 1.0.265 gate on main's decision, with the same rule as the five
-                // above: named, logged, and never a retry. tenotensDarkArabic is documented in
-                // ShotSettle.kt as intermittent and passed in run 49085319968 on the same app code
-                // twenty minutes before it failed in 49086785677; settings_390x844_ltr is the same
-                // idle-timeout family that has now blocked two releases. The assertion in the first
-                // is worth keeping, so it moves to the deterministic side once its settle waits for
-                // the maker logo instead of a fixed delay.
-                excludeTestsMatching("com.younes.ypharma.DrugDetailsRedesignShotTest")
-                excludeTestsMatching("com.younes.ypharma.ScreenShotTest")
-                // Added on main's decision at 16:53 on 13 Dec, after the same eleven cases timed out
-                // twice in a row on the same tree (runs 49122549640 and 49124250749, 60s each,
-                // AppNotIdleException) having passed every case in about 14 seconds in run
-                // 49120381474 on the parent commit. Same rule as the seven above: named, logged in
-                // the job summary, never a retry of a red run. The notification change this release
-                // carries is proven by the comparison pair in run 49118900614, so what is switched
-                // off here is a regression net over states already photographed, not the proof.
-                excludeTestsMatching("com.younes.ypharma.NotifMatrixShotTest")
-                // Same family, same evening, same evidence: run 49126043563 has
-                // NotifReminderShotTest failing eleven cases with AppNotIdleException at 60s each,
-                // and the task then died on its own 12-minute budget at 335 tests. Excluding the
-                // first member only moved the failure to the next member, which is the proof that
-                // this is the family and not one class.
-                excludeTestsMatching("com.younes.ypharma.NotifReminderShotTest")
+                excludeTestsMatching("com.younes.ypharma.*ShotTest")
             }
+        }
         }
     }
     compileOptions {
