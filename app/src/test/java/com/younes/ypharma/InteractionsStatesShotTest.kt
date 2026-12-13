@@ -54,9 +54,11 @@ class InteractionsStatesShotTest {
         AppThemeState.mode = com.younes.ypharma.ui.theme.ThemeMode.LIGHT
     }
 
-    private val dataset = "RxNorm + curated interaction dataset"
-    private val licence = "CC0"
-    private val attribution = "Interaction data: RxNorm and curated dataset"
+    // The real strings api.product_interactions_for builds its footer from: distinct source_name,
+    // distinct source_licence, and each row's source_attribution sentence. No invented source.
+    private val dataset = "DDInter 2.0 + DailyMed (FDA) via Zenodo DDI 2026"
+    private val licence = "CC BY-NC-SA 4.0 + CC BY 4.0"
+    private val attribution = "DDInter 2.0, Tian Y et al., Nucleic Acids Research 2025;53(D1):D1356-D1362, ddinter2.scbdd.com, CC BY-NC-SA 4.0. DailyMed (FDA) via Zenodo DDI 2026, doi:10.5281/zenodo.24099425, CC BY 4.0."
 
     /** None of the product's ingredients is in the dataset: the non-coverage state. */
     private val nonCoverage = ProductInteractions(
@@ -125,13 +127,13 @@ class InteractionsStatesShotTest {
         mechanism = null,
         management = null,
         citation = null,
-        sourceName = "RxNorm interaction dataset",
-        sourceVersion = "2026-11",
+        sourceName = "DDInter 2.0",
+        sourceVersion = "DDInter 2.0 CSV download 2026-12-12 unknown",
         sourceSetId = null,
         evidenceLevel = null,
         sourceKind = "external_dataset",
-        sourceLicence = "CC0",
-        sourceAttribution = null,
+        sourceLicence = "CC BY-NC-SA 4.0",
+        sourceAttribution = "DDInter 2.0, Tian Y et al., Nucleic Acids Research 2025;53(D1):D1356-D1362, ddinter2.scbdd.com",
         lowEvidence = true,
     )
 
