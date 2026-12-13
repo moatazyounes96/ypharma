@@ -230,12 +230,14 @@ sealed class DoseLookup {
         /** mg of the active ingredient per mL, when the catalog states it for this product. */
         val concentrationMgPerMl: Double? = null,
         /**
-         * How many active ingredient rows this product has. A combination's concentration column can
-         * carry one component's figure rather than the product's, so the card must not turn a total
-         * milligram dose into millilitres from it (main, 2026-12-13). Defaults to 1 so a caller that
-         * does not know keeps the old behaviour for single-ingredient products.
+         * How many active ingredient rows this product has, or null when the profile does not say.
+         *
+         * A combination's concentration column can carry one component's figure rather than the
+         * product's, so the card must not turn a total milligram dose into millilitres from it. Null
+         * is NOT treated as 1: the gate fails closed, because a single-ingredient liquid that loses its
+         * volume line is a small loss while a combination that keeps one is the defect (main, 2026-12-13).
          */
-        val ingredientCount: Int = 1
+        val ingredientCount: Int? = null
     ) : DoseLookup()
 
     /** The catalog has this product, but no reviewed dose rule exists for its active ingredient. */
@@ -759,7 +761,7 @@ object ClinicalReference {
             val approval = approvalFor(key)
             DoseLookup.Rules(
                 key, rules.first().ingredientLabel, rules, approval, concentration,
-                ingredientCount = mapRow.optInt("ingredient_count", 1),
+                ingredientCount = if (mapRow.isNull("ingredient_count")) null else mapRow.optInt("ingredient_count"),
             )
         } catch (e: Exception) {
             DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")

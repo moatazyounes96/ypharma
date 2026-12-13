@@ -1056,7 +1056,7 @@ fun DoseScreen(
                                         RuleCard(
                                             rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
                                             showIndication = applicable.size > 1,
-                                            singleIngredient = state.ingredientCount <= 1,
+                                            singleIngredient = state.ingredientCount == 1,
                                         )
                                     }
                                 }
@@ -1277,9 +1277,9 @@ private fun RuleCard(
     arabic: Boolean,
     showIndication: Boolean = false,
     // A combination's concentration column can be one component's, so dividing the total dose by it
-    // gives a number that is arithmetically valid and clinically meaningless. A combination liquid
-    // draws no millilitre line at all (main, 2026-12-13); a single-ingredient liquid keeps its own.
-    singleIngredient: Boolean = true,
+    // gives a number that is arithmetically valid and clinically meaningless. Only a product known to
+    // have exactly one ingredient row draws a volume; unknown fails closed (main, 2026-12-13).
+    singleIngredient: Boolean = false,
 ) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
