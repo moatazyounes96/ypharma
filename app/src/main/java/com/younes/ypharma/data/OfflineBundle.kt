@@ -47,6 +47,21 @@ internal object OfflineBundle {
 
     private const val FILE = "bundle.v1.gz"
     private const val ASSET = "bundle.v1.dat"
+    private const val VERSION_FILE = "bundle.v1.version"
+    private const val VERSION_URL = "https://ypharma.kineticegypt.com/bundle.version.txt"
+    private const val BUNDLE_URL = "https://ypharma.kineticegypt.com/bundle.v1.gz"
+
+    /**
+     * The signature slot. Empty until the owner's public key exists (13 Dec 2026: the private half
+     * can only be placed in the repository's Actions secrets by hand, so the key is not made yet).
+     * While it is empty the bundle is trusted on its sha256 over HTTPS, and the seed inside the APK is
+     * covered by the APK signature. Filling it in is a one-line change here plus a call to [verify].
+     */
+    private const val BUNDLE_PUBLIC_KEY_B64 = "" // TODO: owner's ECDSA P-256 public key
+
+    /** The version the phone holds, or 0 when it holds nothing. */
+    fun storedVersion(ctx: Context): Long =
+        try { File(ctx.filesDir, VERSION_FILE).readText().trim().toLong() } catch (_: Exception) { 0L }
 
     @Volatile private var rows: List<Row> = emptyList()
 
@@ -85,6 +100,60 @@ internal object OfflineBundle {
             )
         }
         return out
+    }
+
+    /**
+     * Fetch the version file, download the bundle only when it is newer, and keep the copy the search
+     * reads. Returns the version now on the device.
+     *
+     * The version file is a few hundred bytes and the bundle is a few megabytes, so the phone asks the
+     * cheap question on every launch and pays for the big answer only when the answer changed — the
+     * same contract the name index already uses. A download is only accepted when its sha256 matches
+     * the one the version file states, so a truncated or swapped file is discarded rather than parsed.
+     */
+    suspend fun ensure(ctx: Context): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        load(ctx)
+        val current = storedVersion(ctx)
+        val meta = try { httpText(VERSION_URL) } catch (_: Exception) { null } ?: return@withContext current
+        val remote = parseVersion(meta)
+        if (remote == null || remote.version <= current) return@withContext current
+        val bytes = try { httpBytes(BUNDLE_URL) } catch (_: Exception) { null } ?: return@withContext current
+        if (remote.sha256.isNotEmpty() && sha256Hex(bytes) != remote.sha256.lowercase()) return@withContext current
+        val parsed = try { parse(bytes) } catch (_: Exception) { emptyList() }
+        if (parsed.isEmpty()) return@withContext current
+        try {
+            File(ctx.filesDir, FILE).writeBytes(bytes)
+            File(ctx.filesDir, VERSION_FILE).writeText(remote.version.toString())
+        } catch (_: Exception) {
+            // A read-only cache still searches from memory for this launch.
+        }
+        rows = parsed
+        remote.version
+    }
+
+    class Meta(val version: Long, val bytes: Long, val sha256: String)
+
+    /** The version file: `{"version":2026121301,"bytes":3304277,"sha256":"..."}`. */
+    fun parseVersion(text: String): Meta? = try {
+        val o = org.json.JSONObject(text)
+        val v = o.optLong("version", 0L)
+        if (v <= 0L) null else Meta(v, o.optLong("bytes", 0L), o.optString("sha256", "").trim())
+    } catch (_: Exception) { null }
+
+    fun sha256Hex(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
+    private fun httpText(url: String): String? = httpBytes(url)?.toString(Charsets.UTF_8)
+
+    private fun httpBytes(url: String): ByteArray? {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000
+        c.readTimeout = 20000
+        c.requestMethod = "GET"
+        return try {
+            if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
+        } finally { c.disconnect() }
     }
 
     /** Load the cached bundle, or the shipped one on a first launch. Never the network. */

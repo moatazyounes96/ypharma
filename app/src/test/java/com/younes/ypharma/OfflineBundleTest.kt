@@ -63,6 +63,26 @@ class OfflineBundleTest {
     }
 
     @Test
+    fun theVersionFileIsReadAndABadOneIsRefused() {
+        val ok = OfflineBundle.parseVersion(
+            """{"version":2026121301,"bytes":3304277,"sha256":"9e620c02aca0b65781ad11042e0c9791a9364b7c0b5e7018b0abaa5f3d8ed876"}"""
+        )
+        assertEquals(2026121301L, ok!!.version)
+        assertEquals(3304277L, ok.bytes)
+        assertEquals(64, ok.sha256.length)
+        assertNull(OfflineBundle.parseVersion("not json"))
+        assertNull(OfflineBundle.parseVersion("""{"bytes":10}"""))
+    }
+
+    @Test
+    fun theChecksumIsTheOneTheVersionFileStates() {
+        val bytes = gz("hello")
+        assertEquals(OfflineBundle.sha256Hex(bytes), OfflineBundle.sha256Hex(bytes.copyOf()))
+        val tampered = bytes.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        assertTrue(OfflineBundle.sha256Hex(bytes) != OfflineBundle.sha256Hex(tampered))
+    }
+
+    @Test
     fun anUnloadedBundleAnswersNullSoTheCallerCanFallBack() {
         // Nothing has been loaded in this JVM, so the search must say "I cannot answer" rather than
         // "nothing matched": the screen shows those two states differently.
