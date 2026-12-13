@@ -102,6 +102,8 @@ jobs:
           path: |
             device-frames/
             device-frames-external/
+            results-dose/
+            results-dept/
             device.log
             dept.log
             app/build/reports/androidTests/

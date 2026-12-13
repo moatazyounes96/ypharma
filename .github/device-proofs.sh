@@ -8,9 +8,28 @@
 # blank. One file, one shell, so a variable and an exit code survive to the end of the run.
 set -o pipefail
 status=0
+
+# Executed and failed counts, from the JUnit XML the runner writes - not from an exit code and not
+# from a marker in the log. A class that runs zero tests is a failure here, so a gradle cache that
+# skips the class cannot produce a green: the count is the proof of execution.
+report_class() {
+  dir="$1"; name="$2"
+  files=$(ls "$dir"/*/*.xml "$dir"/*.xml 2>/dev/null)
+  if [ -z "$files" ]; then echo "::error::$name wrote no JUnit XML at all"; return 1; fi
+  tests=$(grep -ho 'tests="[0-9]*"' $files 2>/dev/null | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+  fails=$(grep -ho 'failures="[0-9]*"' $files 2>/dev/null | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+  errs=$(grep -ho 'errors="[0-9]*"' $files 2>/dev/null | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+  echo "class $name: executed=$tests failures=$fails errors=$errs"
+  grep -h -o 'message="[^"]*"' $files 2>/dev/null | head -10 || true
+  if [ "$tests" = "0" ]; then echo "::error::$name executed zero tests"; return 1; fi
+  return 0
+}
 # One line on purpose: this script is written to a file and run by a shell that takes a
 # trailing backslash literally, which made gradle look for a task named "\".
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.DoseAndSearchDeviceTest --stacktrace 2>&1 | tee device.log | tail -80 || status=$?
+            echo "--- dose-and-search class exit: $status"
+            rm -rf results-dose; cp -r app/build/outputs/androidTest-results/connected results-dose 2>/dev/null || true
+            report_class results-dose DoseAndSearchDeviceTest || status=1
 echo "--- dose-and-search class exit: $status"
 cp -r app/build/outputs/androidTest-results/connected /tmp/results-dose 2>/dev/null || true
 echo '--- which tests ran and how they ended:'
@@ -24,6 +43,9 @@ grep -h -E 'at com\.younes\.ypharma' app/build/outputs/androidTest-results/conne
 echo '=== seven-department proof (separate run) ==='
 dept=0
 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.younes.ypharma.SevenDepartmentsDeviceTest --stacktrace 2>&1 | tee dept.log | tail -60 || dept=$?
+            echo "--- seven-department class exit: $dept"
+            rm -rf results-dept; cp -r app/build/outputs/androidTest-results/connected results-dept 2>/dev/null || true
+            report_class results-dept SevenDepartmentsDeviceTest || dept=1
 echo '--- per-department counts printed by the test:'
 grep -E 'DEPTPROOF|FAILED|Tests on|tests completed' dept.log | tail -30 || true
 echo '--- what each department-proof failure actually said:'
