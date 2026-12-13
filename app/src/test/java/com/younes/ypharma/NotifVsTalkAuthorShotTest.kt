@@ -35,7 +35,9 @@ import com.younes.ypharma.ui.components.YpTestStatusBarInset
 import com.younes.ypharma.ui.components.authorSeed
 import com.younes.ypharma.ui.screens2.InboxItem
 import com.younes.ypharma.ui.screens2.NotifRow
+import com.younes.ypharma.ui.screens2.TalkBadgeStyle
 import com.younes.ypharma.ui.screens2.ddTokens
+import com.younes.ypharma.ui.screens2.talkBadgeStyle
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
@@ -141,7 +143,8 @@ class NotifVsTalkAuthorShotTest {
         }
     }
 
-    private fun cell(name: String, dark: Boolean, ar: Boolean) {
+    private fun cell(name: String, dark: Boolean, ar: Boolean, style: TalkBadgeStyle = TalkBadgeStyle.ON_AVATAR) {
+        talkBadgeStyle = style
         AuthorAvatarCache.framePhoto = actorId to standInPhoto()
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
@@ -177,8 +180,18 @@ class NotifVsTalkAuthorShotTest {
 
     @Test fun notifAboveTalk_ar_dark() = cell("ar-dark", true, true)
 
+    // The two options, side by side with the talk row in each so the comparison still reads.
+    @Test fun optionA_metaMark_ar_light() = cell("a-ar-light", false, true, TalkBadgeStyle.IN_META)
+
+    @Test fun optionA_metaMark_ar_dark() = cell("a-ar-dark", true, true, TalkBadgeStyle.IN_META)
+
+    @Test fun optionB_avatar46_ar_light() = cell("b-ar-light", false, true, TalkBadgeStyle.ON_AVATAR)
+
+    @Test fun optionB_avatar46_ar_dark() = cell("b-ar-dark", true, true, TalkBadgeStyle.ON_AVATAR)
+
     @After fun tearDown() {
         AuthorAvatarCache.framePhoto = null
+        talkBadgeStyle = TalkBadgeStyle.ON_AVATAR
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = ThemeMode.LIGHT
         AppThemeState.systemDark = false

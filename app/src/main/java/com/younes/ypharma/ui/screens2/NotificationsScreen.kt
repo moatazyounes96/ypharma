@@ -210,6 +210,14 @@ private fun newestFirst(items: List<InboxItem>): List<InboxItem> = items.sortedB
 /** Test-only: the frames render a filled inbox without the network. Null in the app. */
 internal var NotificationsFrameOverride: List<InboxItem>? = null
 
+/**
+ * Where a Talk row's 18dp mark sits, the one thing still undecided between two options: on the
+ * avatar with the avatar at 46dp (ON_AVATAR), or out of the avatar in the row's meta line with the
+ * avatar at talk's own 30dp (IN_META). Both are drawn for the frames; one is deleted when he picks.
+ */
+internal enum class TalkBadgeStyle { ON_AVATAR, IN_META }
+internal var talkBadgeStyle: TalkBadgeStyle = TalkBadgeStyle.ON_AVATAR
+
 /** Test-only: the frames render the error state without the network. Null in the app. */
 internal var NotificationsErrorOverride: String? = null
 
@@ -825,6 +833,10 @@ internal fun NotifRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DdPill(text = tag, background = tint.copy(alpha = 0.14f), foreground = tint)
                         Spacer(Modifier.width(8.dp))
+                        if (category == NotifCategory.TALK && talkBadgeStyle == TalkBadgeStyle.IN_META) {
+                            TalkBadgeInline()
+                            Spacer(Modifier.width(6.dp))
+                        }
                         Text(
                             text = notifWhen(n.createdAt, arabic),
                             style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
@@ -871,25 +883,34 @@ private fun TalkActorAvatar(actor: String, actorId: String?, tokens: DdTokens) {
     // uploaded photo when there is one and the drawn role avatar when there is not, so this screen
     // no longer draws its own initials circle. The 18dp Talk mark he approved at 09:54 is untouched,
     // no disc and no ring, in the same 20dp corner box.
-    Box(Modifier.size(30.dp)) {
+    // A: the avatar at talk's own 30dp with the mark moved to the meta line. B: the avatar at 46dp
+    // with the mark on it, as approved at 09:54. One of the two goes once he has picked.
+    val avatarSize = if (talkBadgeStyle == TalkBadgeStyle.IN_META) 30.dp else 46.dp
+    Box(Modifier.size(avatarSize)) {
         com.younes.ypharma.ui.components.AuthorAvatar(
             authorId = actorId ?: "",
             role = "",
             seed = com.younes.ypharma.ui.components.authorSeed(actorId ?: actor, null),
-            size = 30.dp,
+            size = avatarSize,
         )
-        // The mark he approved at 09:54, restored: it was dropped when this avatar was resized, and
-        // the frames caught it. Same 18dp artwork, no disc and no ring, in the same corner box.
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 2.dp, bottom = 2.dp)
-                .size(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
+        if (talkBadgeStyle == TalkBadgeStyle.ON_AVATAR) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 2.dp, bottom = 2.dp)
+                    .size(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
+            }
         }
     }
+}
+
+/** The mark on its own, for the meta line in option A: same 18dp artwork, no disc, no ring. */
+@Composable
+private fun TalkBadgeInline() {
+    YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
 }
 
 /** The show-more row under the older group, from the mockup's toggle. */
