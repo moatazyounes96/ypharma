@@ -760,7 +760,7 @@ internal fun NotifRow(
                 verticalAlignment = Alignment.Top,
             ) {
                 if (category == NotifCategory.TALK) {
-                    TalkAvatar(actor = head, actorId = n.actor, tokens = tokens)
+                    TalkActorAvatar(actor = head, actorId = n.actor, tokens = tokens)
                 } else {
                     DdIconTile(
                         icon = icon,
@@ -774,7 +774,32 @@ internal fun NotifRow(
                 Spacer(Modifier.width(12.dp))
                 // The 34dp end inset is the dismiss button's lane, so a long body never runs under it.
                 Column(Modifier.weight(1f).padding(end = 34.dp)) {
-                    Text(
+                    // A Talk row is a person, so it is drawn the way a Talk post's author is drawn:
+                    // the name on its own line in talk's typography (bold, 14sp/16sp, one line,
+                    // ellipsis) with the action under it, instead of one 12.5sp sentence that mixes
+                    // the two. Moa, 13 Dec: the name and the avatar should read as the same app as
+                    // talk, so the size and the weight here are talk's, not this screen's.
+                    if (category == NotifCategory.TALK && head.isNotBlank()) {
+                        Text(
+                            text = head,
+                            fontSize = 14.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textPrimary,
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 2.dp),
+                        )
+                        Text(
+                            text = tail,
+                            style = ddSt(12.5f, FontWeight.Medium, tokens.textSecondary, lh = 18f).copy(textDirection = dir),
+                            textAlign = TextAlign.Start,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else Text(
                         text = line,
                         style = ddSt(12.5f, FontWeight.Medium, tokens.textPrimary, lh = 18f).copy(textDirection = dir),
                         textAlign = TextAlign.Start,
@@ -825,57 +850,19 @@ internal fun NotifRow(
  * initials exactly as before, so nothing here waits on the network to look right.
  */
 @Composable
-private fun TalkAvatar(actor: String, actorId: String?, tokens: DdTokens) {
-    val photoPath = actorId?.let { id -> com.younes.ypharma.ui.components.AuthorAvatarCache.pathFor(id) }
-    if (actorId != null) {
-        LaunchedEffect(actorId, photoPath) {
-            if (photoPath == null) com.younes.ypharma.ui.components.AuthorAvatarCache.ensure(actorId)
-            else com.younes.ypharma.ui.components.AuthorAvatarCache.load(photoPath)
-        }
-    }
-    val photo = photoPath?.let { path -> com.younes.ypharma.ui.components.AuthorAvatarCache.bitmapFor(path) }
-    Box(Modifier.size(46.dp)) {
-        if (photo != null) {
-            Image(
-                bitmap = photo.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(46.dp).clip(CircleShape),
-            )
-        } else {
-            Box(
-                Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF132A4E), Color(0xFF0E9F66)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Centred: the lift these letters used to carry only kept their tail clear of the
-                // badge ring, and the ring is gone.
-                Text(
-                    text = notifInitials(actor),
-                    style = ddSt(14f, FontWeight.ExtraBold, Color.White),
-                    maxLines = 1,
-                )
-            }
-        }
-        // The mark keeps the 20dp box the disc used to fill, inset 2dp from the corner: at 18dp the
-        // artwork's outer corner sat 1.8px past the avatar's curve, which reads at row size as a chip
-        // clipped by the edge. The inset is a padding rather than an offset so the end side follows
-        // the layout direction.
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 2.dp, bottom = 2.dp)
-                .size(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            // The Talk artwork keeps its own two gradients; a tint here would flatten it into a
-            // generic chat glyph, which is the thing his spec rules out. Moa, 09:39: a little
-            // bigger inside the same 20dp corner box, so the artwork's own proportions are kept
-            // and it is not stretched edge to edge.
-            YpIcon(YpIcons.TalkBubbles, null, Color.Unspecified, size = 18.dp)
-        }
+private fun TalkActorAvatar(actor: String, actorId: String?, tokens: DdTokens) {
+    // Moa, 13 Dec: show the name and the avatar the way talk does, so this row and a talk post read
+    // as one app. The avatar is talk's own component at talk's own size (30dp): it carries the
+    // uploaded photo when there is one and the drawn role avatar when there is not, so this screen
+    // no longer draws its own initials circle. The 18dp Talk mark he approved at 09:54 is untouched,
+    // no disc and no ring, in the same 20dp corner box.
+    Box(Modifier.size(30.dp)) {
+        com.younes.ypharma.ui.components.AuthorAvatar(
+            authorId = actorId ?: "",
+            role = "",
+            seed = com.younes.ypharma.ui.components.authorSeed(actorId ?: actor, null),
+            size = 30.dp,
+        )
     }
 }
 
