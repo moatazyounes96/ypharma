@@ -583,7 +583,19 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
         // names that source, so a bare "moderate" is never read as a judgement this app made.
         Spacer(Modifier.height(YpSpace.S6))
         Text(
-            if (arabic) "الشدة من " + severitySource(p, arabic) else "Severity from " + severitySource(p, arabic),
+            // One provenance line per external row, not two (main, 2026-12-13; the pair used to print
+            // "الشدة من DDInter..." and then "المصدر ليس النشرة: DDInter..." as separate lines, both
+            // correct, the pair wrong). The severity line now carries the "not from the label" fact as
+            // well, and the footer that repeated it is gone for external rows.
+            run {
+                val sev = severitySource(p, arabic)
+                when {
+                    arabic && p.isExternal -> "الشدة من $sev · ليست من النشرة"
+                    arabic -> "الشدة من $sev"
+                    p.isExternal -> "Severity from $sev · not from the label"
+                    else -> "Severity from $sev"
+                }
+            },
             style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
             else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary),
         )
@@ -630,16 +642,8 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                 }
             }
         }
-        // Provenance line: an external pair says so here, in its own words, never as label text.
-        if (p.isExternal) {
-            Spacer(Modifier.height(YpSpace.S8))
-            Text(
-                if (arabic) "المصدر ليس النشرة: " + p.externalSourceLine()
-                else "Not from the label: " + p.externalSourceLine(),
-                style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().accentLookalike)
-                else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().accentLookalike)
-            )
-        }
+        // No separate provenance line for external rows: the severity line above already names the
+        // dataset and says it is not the label. A second line repeating it was the defect.
         if (!p.isExternal) {
             Spacer(Modifier.height(YpSpace.S8))
             val url = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=" +
