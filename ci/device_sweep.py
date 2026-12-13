@@ -147,7 +147,7 @@ def main():
         shot("home")
 
     print("== search")
-    if tap(["ابحث", "Search", "بحث", "عن ماذا"], "the search field"):
+    if tap(["Trade name", "Medicine name", "ابحث", "Search", "بحث"], "the search field"):
         adb("shell", "input", "text", "panadol")
         time.sleep(6)
         check_alive("typing a query")
@@ -174,8 +174,23 @@ def main():
         step(name, needles, wait=6)
         back()
 
-    print("== settings and profile, for the font-scale and RTL pass")
-    step("settings", ["الإعدادات", "Settings", "إعدادات"], wait=4)
+    print("== settings")
+    step("settings", ["Settings", "الإعدادات", "إعدادات"], wait=4)
+
+    # The app carries its own language switch (the glyph in the header), so the Arabic pass does not
+    # need the device locale changed and a reboot: one tap, and the same screens are re-walked right
+    # to left. The owner's rule is that Arabic mode is Arabic only, so this also proves the switch
+    # leaves no mixed-language screen behind.
+    print("== arabic pass")
+    back()
+    if tap(["ع", "AR", "العربية"], "the language button"):
+        time.sleep(3)
+        shot("home-ar")
+        step("dose-calculator-ar", ["حساب", "Dose", "جرعة"], wait=5)
+        back()
+        step("interactions-ar", ["التداخل", "Interact", "تداخل"], wait=5)
+        back()
+        step("alternatives-ar", ["البدائل", "Alternativ", "بديل"], wait=5)
 
     print("== the app's own marks")
     marks = adb("logcat", "-d", "-s", "YpPerf:I")

@@ -340,8 +340,13 @@ private fun AppNavHost(lang: AppLanguage) {
                         // splash that waits forever is a worse bug than a slow first search.
                         delay(2400)
                         Perf.mark("splash-brand-done")
+                        // 13 Dec: measured on the device sweep, the bundle was still not ready 2.5 s
+                        // after the brand time, so a full hold pushed the first home frame from
+                        // ~5.5 s to 8.1 s. Holding the brand longer than a grace period trades a
+                        // visible launch for a search that works a second sooner; the load itself
+                        // is what has to get faster. 600 ms is the grace.
                         var held = 0L
-                        while (!com.younes.ypharma.data.OfflineBundle.ready && held < 2500L) {
+                        while (!com.younes.ypharma.data.OfflineBundle.ready && held < 600L) {
                             delay(50)
                             held += 50
                         }

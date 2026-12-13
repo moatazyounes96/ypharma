@@ -28,6 +28,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest --stacktrace
+      # The failing test's name belongs in the log, not only inside an artifact nobody can open
+      # without a token. This prints each failure and its first lines of stack at the end of the log,
+      # which is the part of a red job anyone actually reads.
+      - name: Say which test failed
+        if: always()
+        run: |
+          set +e
+          found=0
+          for f in $(find app/build/test-results -name '*.xml' 2>/dev/null); do
+            if grep -q '<failure' "$f"; then
+              found=1
+              echo "===== $f"
+              python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          t = ET.parse(sys.argv[1]).getroot()
+          for case in t.iter('testcase'):
+              for fail in case.findall('failure') + case.findall('error'):
+                  print('FAILED %s.%s' % (case.get('classname'), case.get('name')))
+                  msg = (fail.get('message') or '')[:800]
+                  print('  ' + msg.replace(chr(10), chr(10) + '  '))
+                  body = (fail.text or '').strip().splitlines()
+                  print(chr(10).join('  ' + l for l in body[:15]))
+          PY
+            fi
+          done
+          [ "$found" = "1" ] || echo "no test XML recorded a failure (the failure may be in compilation)"
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v4
