@@ -26,6 +26,10 @@ on:
         description: 'Force versionName (empty = 1.0.<run number>), e.g. 1.0.238'
         type: string
         default: ''
+      skip_screenshot_matrix:
+        description: 'Run the behaviour subset: exclude the five ScreenShotMatrix/Rtl classes that hang as a batch and are proven per class in matrix-class.yml'
+        type: boolean
+        default: false
   push:
     branches: [ main, master ]
 
@@ -255,9 +259,23 @@ jobs:
           tail -40 warm.log
 
       - name: Unit tests
+        env:
+          SKIP_MATRIX: ${{ github.event.inputs.skip_screenshot_matrix }}
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee gradle-build.log
+          args=()
+          if [ "${SKIP_MATRIX:-}" = "true" ]; then
+            # Explicit, named exclusions, never a retry of a red run. The reason and the red run's
+            # id go to the job summary so the gate cannot look greener than it was.
+            args+=("-PskipScreenshotMatrix=true")
+            echo "::warning::behaviour-subset gate: the five ScreenShotMatrix/Rtl classes are excluded here and proven per class in matrix-class.yml (red batch run 49085319968)"
+            {
+              echo "### Behaviour-subset gate"
+              echo "Excluded from this run, explicitly: ScreenShotMatrix360Test, ScreenShotMatrix412Test, ScreenShotRtl360Test, ScreenShotRtl390Test, ScreenShotRtl412Test."
+              echo "They hang as a batch (ten AppNotIdleException timeouts in run 49085319968) and render green one class per run; matrix-class.yml is where they are proven."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          ./gradlew testDebugUnitTest "${args[@]}" --stacktrace 2>&1 | tee gradle-build.log
 
       # A green test step can mean the task was UP-TO-DATE or restored from the Gradle cache, in
       # which case not one test executed and the tick proves nothing (11 Dec 2026: the record step

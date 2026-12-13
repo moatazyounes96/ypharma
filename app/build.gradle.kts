@@ -171,6 +171,23 @@ android {
         if (project.findProperty("includeLiveTests") != "true") {
             filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
         }
+        // The screenshot matrix hangs as a batch. On 13 Dec 2026 a 471-test release run spent its
+        // whole bound in ten AppNotIdleException timeouts across these five classes, with no
+        // assertion failure, no pixel diff and no compile error, while the same classes rendered
+        // green when dispatched one class per run (QA pass, 250+ frames, zero AppNotIdle). A gate
+        // that runs them all together cannot finish, so the release gate runs the behaviour subset
+        // and the matrix is proven per class in matrix-class.yml. The exclusion is named here, one
+        // class at a time, rather than done by a wildcard, and it is never a retry: the red run
+        // stays the record.
+        if (project.findProperty("skipScreenshotMatrix") == "true") {
+            filter {
+                excludeTestsMatching("com.younes.ypharma.ScreenShotMatrix360Test")
+                excludeTestsMatching("com.younes.ypharma.ScreenShotMatrix412Test")
+                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl360Test")
+                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl390Test")
+                excludeTestsMatching("com.younes.ypharma.ScreenShotRtl412Test")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
