@@ -30,6 +30,7 @@ import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.younes.ypharma.ui.screens2.DdCard
 
 @Composable
 fun AddEditPlanScreen(
@@ -53,7 +54,11 @@ fun AddEditPlanScreen(
     var selectedIngredientIds by remember { mutableStateOf(initialIngredientIds) }
     var strengthText by remember { mutableStateOf("") }
     var selectedForm by remember { mutableStateOf(DosageForm.TABLET) }
-    var doseAmount by remember { mutableStateOf("1.0") }
+    // No default: an empty field is the only honest starting state for a dose. A pre-filled 1.0
+    // would be saved by a user who never looked at it, and the reminder would then tell them to
+    // take one of something they never chose.
+    var doseAmount by remember { mutableStateOf("") }
+    var showDoseError by remember { mutableStateOf(false) }
     var doseUnit by remember { mutableStateOf(if (arabic) "قرص" else "Tablet") }
     var mealInstruction by remember { mutableStateOf(MealInstruction.IRRELEVANT) }
     var scheduleType by remember { mutableStateOf(ScheduleType.FIXED_TIMES) }
@@ -187,11 +192,11 @@ fun AddEditPlanScreen(
             }
 
             // 2. MEDICINE NAME & SEARCH FROM CORE DB
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -246,7 +251,7 @@ fun AddEditPlanScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                 .padding(4.dp)
                         ) {
                             cloudHits.forEach { hit ->
@@ -327,11 +332,13 @@ fun AddEditPlanScreen(
             // 3. DDInter DRUG-DRUG INTERACTION WARNING (IF FOUND)
             val foundInteractions = (interactionCheck as? InteractionCheck.Ok)?.rows.orEmpty()
             if (foundInteractions.isNotEmpty()) {
-                Card(
+                DdCard(
+                    tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444)))
+                    radius = 16.dp,
+                    padding = 0.dp,
+                    tint = com.younes.ypharma.ui.screens2.ddTokens().brand.copy(alpha = 0.12f),
+                    borderColor = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFEF4444),
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +365,7 @@ fun AddEditPlanScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                                    .background(com.younes.ypharma.ui.screens2.ddTokens().recessed)
                                     .padding(10.dp)
                             ) {
                                 Column {
@@ -400,11 +407,13 @@ fun AddEditPlanScreen(
             // 3b. F1: the check itself failed - say so instead of showing nothing.
             val failedCheck = interactionCheck as? InteractionCheck.Failed
             if (failedCheck != null) {
-                Card(
+                DdCard(
+                    tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f)),
-                    border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(com.younes.ypharma.ui.screens2.ddTokens().accentRemind))
+                    radius = 16.dp,
+                    padding = 0.dp,
+                    tint = com.younes.ypharma.ui.screens2.ddTokens().accentRemind.copy(alpha = 0.12f),
+                    borderColor = com.younes.ypharma.ui.screens2.ddTokens().accentRemind,
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -443,11 +452,11 @@ fun AddEditPlanScreen(
             }
 
             // 4. DOSAGE FORM & INSTRUCTIONS
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -492,10 +501,23 @@ fun AddEditPlanScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             OutlinedTextField(
                                 value = doseAmount,
-                                onValueChange = { doseAmount = it },
+                                onValueChange = {
+                                    doseAmount = it
+                                    if (showDoseError && (normalizeNumericInput(it).toDoubleOrNull() ?: 0.0) > 0.0) {
+                                        showDoseError = false
+                                    }
+                                },
                                 shape = RoundedCornerShape(10.dp),
-                                singleLine = true
+                                singleLine = true,
+                                isError = showDoseError,
                             )
+                            if (showDoseError) {
+                                Text(
+                                    text = if (arabic) "اكتب الجرعة بالأرقام" else "Enter the dose as a number",
+                                    fontSize = 11.sp,
+                                    color = com.younes.ypharma.ui.screens2.ddTokens().brand,
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.label_dose_unit), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -551,11 +573,11 @@ fun AddEditPlanScreen(
             }
 
             // 5. SCHEDULE TYPE & TIMES
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
@@ -679,11 +701,11 @@ fun AddEditPlanScreen(
             }
 
             // 6. STOCK TRACKER TOGGLE
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -724,10 +746,15 @@ fun AddEditPlanScreen(
                 onClick = {
                     if (saving || customName.isBlank()) return@Button
                     if (isEditing && !planLoaded) return@Button
+                    val doseValue = normalizeNumericInput(doseAmount).toDoubleOrNull()
+                    if (doseValue == null || doseValue <= 0.0) {
+                        showDoseError = true
+                        return@Button
+                    }
                     saving = true
                     scope.launch {
                         try {
-                            val amount = normalizeNumericInput(doseAmount).toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+                            val amount = doseValue
                             val interval = (normalizeNumericInput(intervalHours).toIntOrNull() ?: 8).coerceAtLeast(1)
                             val plan = MedicationPlan(
                                 id = editingPlanId?.takeIf { it > 0L } ?: 0L,

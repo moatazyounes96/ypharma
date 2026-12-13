@@ -9,21 +9,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Moa, 2026-12-11: the Arabic screen printed Latin digits in one line and Arabic-Indic digits in the
- * next ("18 kg" beside "٤٥٧ مجم/٥ مل", "4 محفوظة", "108.00 ج.م"). One number system now, and this test
- * keeps it that way: the formatters the screens draw through emit no Latin digit in Arabic, and no
- * screen may opt out of the Arabic digits again.
+ * One number system, and it is Western.
+ *
+ * Moa, 2026-12-11: the Arabic screen printed Latin digits in one line and Arabic-Indic in the next
+ * ("18 kg" beside "٤٥٧ مجم/٥ مل"). The fix at the time made every formatter emit Arabic-Indic in
+ * Arabic. On 2026-12-10 he had already said the opposite in his own words, "خلي كله 1235", and on
+ * 2026-12-12 that was confirmed as the rule app-wide: numerals are Western in both languages.
+ *
+ * This test used to assert the Arabic-Indic rule, which is the strongest evidence that the rule was
+ * deliberate and the reason it has to be told when the convention changes. It now asserts the
+ * opposite, so a screen that starts converting digits again is caught here.
  */
 class ArabicNumeralsTest {
 
     private val latinDigit = Regex("[0-9]")
 
+    private val arabicIndicDigit = Regex("[\u0660-\u0669]")
+
     @Test
-    fun digitsAreArabicIndicOnlyWhenArabic() {
-        assertEquals("١٨", ArNum.digits("18", true))
+    fun digitsStayWesternInBothLanguages() {
+        assertEquals("18", ArNum.digits("18", true))
         assertEquals("18", ArNum.digits("18", false))
-        assertEquals("٤٥٧", ArNum.digits("457", true))
-        assertEquals("-٢٢٪", ArNum.digits("-22%", true))
+        assertEquals("457", ArNum.digits("457", true))
+        assertEquals("-22%", ArNum.digits("-22%", true))
         assertEquals("-22%", ArNum.digits("-22%", false))
     }
 
@@ -38,19 +46,20 @@ class ArabicNumeralsTest {
     }
 
     @Test
-    fun priceHasNoLatinDigitInArabic() {
+    fun aPriceInArabicKeepsWesternDigits() {
         val ar = priceLabel(108.0, true)
-        assertFalse(ar, latinDigit.containsMatchIn(ar))
+        assertTrue(ar, latinDigit.containsMatchIn(ar))
+        assertTrue(ar, ar.contains("108"))
         assertTrue(ar, ar.contains("ج.م"))
-        assertTrue(ar, ar.contains("١٠٨"))
-        assertTrue(latinDigit.containsMatchIn(priceLabel(108.0, false)))
+        assertFalse("an Arabic-Indic digit survived: $ar", arabicIndicDigit.containsMatchIn(ar))
     }
 
     @Test
-    fun strengthTextHasNoLatinDigitInArabic() {
+    fun strengthTextKeepsItsUnitWordsAndWesternDigits() {
         val ar = localizeDose("1000 mg / 5 ml")
-        assertFalse(ar, latinDigit.containsMatchIn(ar))
         assertTrue(ar, ar.contains("مجم"))
+        assertTrue(ar, ar.contains("1000"))
+        assertFalse("an Arabic-Indic digit survived: $ar", arabicIndicDigit.containsMatchIn(ar))
     }
 
     /** The opt-out that kept the Arabic medicine card on Latin digits must not come back. */

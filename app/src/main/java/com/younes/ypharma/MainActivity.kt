@@ -87,6 +87,15 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /**
+     * Every context this Activity hands out now carries the app's own language, so a path that never
+     * touches the Compose tree - a notification built from an intent, a share chooser - resolves the
+     * same strings the screens do. The stored setting is read directly because init() has not run yet.
+     */
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppSettings.localized(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HomeSlideDebug.apply(intent)

@@ -89,7 +89,9 @@ class LeafletTextTest {
     @Test
     fun `strength sentence pairs two ingredients`() {
         val out = LeafletText.strengthSentence("إثينيليستراديول + دروسبيرينون", "0.030 مجم + 3 مجم + 46 مجم + 48.17 مجم", null)
-        assertEquals("٠٫٠٣ مجم من إثينيليستراديول و٣ مجم من دروسبيرينون", out)
+        // Western digits in both languages (Moa, 10 Dec): the sentence keeps its Arabic words and
+        // loses the Arabic-Indic figures it used to print.
+        assertEquals("0.03 مجم من إثينيليستراديول و3 مجم من دروسبيرينون", out)
     }
 
     @Test

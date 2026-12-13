@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.R
 import com.younes.ypharma.ui.theme.*
+import com.younes.ypharma.ui.screens2.DdCard
 
 @Composable
 fun BatteryOptimizationGuideScreen(
@@ -75,11 +76,11 @@ fun BatteryOptimizationGuideScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // STATUS HERO CARD
-            Card(
+            DdCard(
+                tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                radius = 16.dp,
+                padding = 16.dp,
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -172,10 +173,11 @@ fun BatteryOptimizationGuideScreen(
                 "Oppo / Vivo / Realme" to (if (arabic) "الإعدادات ← إدارة التطبيقات ← ypharma ← تفعيل (السماح بالتشغيل التلقائي) وتعيين إدارة استهلاك الطاقة على (السماح بالعمل في الخلفية)."
                 else "Settings → App Management → ypharma → Enable Allow Auto-startup & Allow background activity.")
             ).forEach { (brand, instruction) ->
-                Card(
+                DdCard(
+                    tokens = com.younes.ypharma.ui.screens2.ddTokens(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)
+                    radius = 12.dp,
+                    padding = 16.dp,
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(brand, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = com.younes.ypharma.ui.screens2.ddTokens().textPrimary)

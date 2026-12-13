@@ -44,6 +44,9 @@ object NotificationHelper {
         (doseNotificationId(eventId) and 0x0FFFFFFF) or (index shl 28)
 
     fun createNotificationChannels(context: Context) {
+        // The app's own language, not the phone's: a channel name is read in the system settings
+        // long after this process is gone, so it has to be resolved once, correctly, here.
+        val context = com.younes.ypharma.AppSettings.localized(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -100,6 +103,10 @@ object NotificationHelper {
     }
 
     fun showDoseNotification(context: Context, item: DoseEventWithPlan) {
+        // Reached from an alarm receiver, whose context carries the device locale. Without this the
+        // whole notification - title, body and the three action buttons - came out in the phone's
+        // language for a user who had set the app to Arabic.
+        val context = com.younes.ypharma.AppSettings.localized(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val event = item.event
         val plan = item.plan
@@ -178,6 +185,7 @@ object NotificationHelper {
     }
 
     fun showRefillWarning(context: Context, drugName: String, remainingUnits: Double, unitName: String) {
+        val context = com.younes.ypharma.AppSettings.localized(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val notificationId = refillNotificationId(drugName)
 

@@ -118,7 +118,9 @@ class SevenScreensScreenShotTest {
         fixedMgHigh = null,
         intervalHours = 12.0,
         maxDosesPerDay = 2.0,
-        maxSingleMg = 1000.0,
+        // No ceiling: see the note in SweepMatrixShotTest. Rule 193 has max_single_mg NULL, so a
+        // fixture that prints 1000 mg/dose is printing a number the database does not carry.
+        maxSingleMg = null,
         maxDailyMg = 2000.0,
         maxMgPerKgPerDay = null,
         freqEn = "Every 12 hours",

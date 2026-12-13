@@ -135,6 +135,13 @@ internal fun DdCard(
      * content, so it can neither spill past the corners nor sit on top of a label.
      */
     watermark: (@Composable BoxScope.() -> Unit)? = null,
+    /**
+     * A tinted surface for a card whose colour is the message, such as a warning. Null keeps the
+     * standard card brush, so every existing caller renders exactly as it did before.
+     */
+    tint: Color? = null,
+    /** Border colour for a tinted card. Null keeps the standard card border. */
+    borderColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
@@ -146,8 +153,8 @@ internal fun DdCard(
                 else Modifier
             )
             .clip(shape)
-            .background(tokens.card)
-            .border(1.dp, tokens.cardBorder, shape)
+            .background(if (tint != null) Brush.verticalGradient(listOf(tint, tint)) else tokens.card)
+            .border(1.dp, borderColor ?: tokens.cardBorder, shape)
     ) {
         watermark?.invoke(this)
         Column(Modifier.fillMaxWidth().padding(padding), content = content)

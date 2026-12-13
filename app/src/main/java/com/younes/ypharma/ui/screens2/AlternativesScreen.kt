@@ -137,7 +137,7 @@ fun AlternativesScreen(
                 tokens = tokens,
                 ar = arabic,
                 title = if (arabic) "البدائل" else "Alternatives",
-                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى ٣)، مش نفس الجزيء"
+                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، مش نفس الجزيء"
                            else "Same therapeutic group (ATC level 3), not the same molecule",
                 onBack = {
                     // Back steps out of the picked medicine first, then out of the screen.

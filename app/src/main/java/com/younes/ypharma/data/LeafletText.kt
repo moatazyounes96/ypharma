@@ -213,8 +213,6 @@ object LeafletText {
         return cleaned.ifEmpty { null }
     }
 
-    private val ARABIC_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
-
     private fun trimZeros(s: String): String {
         if (!s.contains('.')) return s
         var t = s.trimEnd('0')
@@ -222,13 +220,12 @@ object LeafletText {
         return t.ifEmpty { "0" }
     }
 
-    private fun toArabicDigits(s: String): String {
-        val sb = StringBuilder(s.length)
-        for (c in trimZeros(s)) {
-            sb.append(if (c in '0'..'9') ARABIC_DIGITS[c - '0'] else if (c == '.') '٫' else c)
-        }
-        return sb.toString()
-    }
+    /**
+     * The strength figure as the leaflet prints it, minus trailing zeros. It used to convert the
+     * digits to Arabic-Indic, which was a second converter beside ArNum; numerals are Western in both
+     * languages (Moa, 10 Dec), so the only job left is trimming.
+     */
+    private fun toArabicDigits(s: String): String = trimZeros(s)
 
     private fun splitIngredients(raw: String?): List<String> =
         raw?.trim().orEmpty()

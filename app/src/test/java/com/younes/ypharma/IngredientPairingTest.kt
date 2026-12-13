@@ -28,13 +28,13 @@ class IngredientPairingTest {
 
     @Test fun arabicPairsOnlyWithSameCount() {
         val ok = p("Captopril + Hydrochlorothiazide", "كابتوبريل + هيدروكلوروثيازيد", "50 mg + 25 mg")
-        assertEquals("٥٠ مجم", ingredientRows(ok, true)[0].second)
+        assertEquals("50 مجم", ingredientRows(ok, true)[0].second)
         val bad = p("A + B + C", "س + ص", "1 mg + 2 mg + 3 mg")
         assertTrue(ingredientRows(bad, true).all { it.second == null })
     }
 
     @Test fun localizeDoseKeepsNumbers() {
-        assertEquals("٦٫٥", localizeDose("6.5").replace(".", "٫"))
-        assertEquals("٥ مجم/جم", localizeDose("5 mg/g"))
+        assertEquals("6.5", localizeDose("6.5"))
+        assertEquals("5 مجم/جم", localizeDose("5 mg/g"))
     }
 }
