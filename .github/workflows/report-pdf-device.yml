@@ -166,4 +166,5 @@ jobs:
           if-no-files-found: warn
           path: |
             /tmp/report-out/report/
+            /tmp/report-out/widget/
             /tmp/report-out/instrument.txt
