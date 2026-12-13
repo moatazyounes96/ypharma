@@ -32,6 +32,33 @@ class SevenDepartmentsDeviceTest {
 
     private val codes = listOf("drugs", "cosmetics", "supplements", "herbal", "biological", "biocides", "devices")
 
+    /**
+     * Which search path answers on this device for a name that must hit, printed rather than
+     * asserted so a failure names itself: the phone index the main search uses first, then the
+     * server path the interactions screen used on its own.
+     */
+    @Test
+    fun bothSearchPathsForAugmentin() {
+        runBlocking {
+            val deadline = System.currentTimeMillis() + 240_000
+            while (!NameIndex.ready && System.currentTimeMillis() < deadline) {
+                runCatching { NameIndex.ensure(ctx) }
+                if (!NameIndex.ready) Thread.sleep(5_000)
+            }
+        }
+        println("SEARCHPATH index_ready=" + NameIndex.ready + " index_size=" + NameIndex.size)
+        val local = runBlocking { runCatching { CloudCatalogRepository.searchLocal("Augmentin", null, 10) }.getOrNull() }
+        val server = runBlocking { runCatching { CloudCatalogRepository.search("Augmentin", null, 10, 0) }.getOrNull() }
+        fun d(r: com.younes.ypharma.data.Resource<List<com.younes.ypharma.data.SearchIdxRow>>?): String = when (r) {
+            null -> "threw"
+            is com.younes.ypharma.data.Resource.Success -> "success rows=" + r.data.size + " first=" + (r.data.firstOrNull()?.tradeNameEn ?: "-")
+            is com.younes.ypharma.data.Resource.Error -> "ERROR isOffline=" + r.isOffline + " msg=" + r.message
+            else -> "other"
+        }
+        println("SEARCHPATH local  -> " + d(local))
+        println("SEARCHPATH server -> " + d(server))
+    }
+
     @Test
     fun allSevenDepartmentsAreReachableFromSearch() {
         runBlocking {
