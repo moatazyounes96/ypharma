@@ -155,15 +155,29 @@ def main():
         if "panadol" not in xml.lower() and "panadol" not in ui().lower():
             WARN.append("the results screen does not mention the query; it may be the empty or error state")
         else:
-            print("== open the first result")
-            xy = find(xml, ["panadol", "Panadol"])
-            if xy:
-                adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+            # The first node that mentions the query is the input field itself, so tapping "panadol"
+            # only put the cursor back in the box (run 49160005077). The suggestion rows are the
+            # thing to open, and they carry the full trade name.
+            print("== open a suggestion")
+            opened = False
+            for label in ("Panadol Extra", "Panadol Migraine", "Panadol"):
+                xy = find(ui(), [label])
+                if xy:
+                    adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+                    opened = True
+                    break
+            if opened:
                 time.sleep(6)
-                check_alive("opening a result")
+                check_alive("opening a suggestion")
                 shot("detail")
                 back()
+                time.sleep(2)
                 shot("back-from-detail")
+            else:
+                WARN.append("no suggestion row could be tapped")
+            # The keyboard covers the tool cards, so it goes away before anything else is tapped.
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            time.sleep(2)
 
     print("== tools")
     for name, needles in (
