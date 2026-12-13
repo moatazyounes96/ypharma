@@ -83,6 +83,10 @@ jobs:
       # ever lands on this branch.
       - name: Publish the frames to a branch so they can be seen without a login
         if: always()
+        env:
+          # The token is a context, not an environment variable: without this line `set -u` fails the
+          # step on an unbound name before it does anything (run 49155891177, exit 1 in 0 s).
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [ -d screens ] || { echo "no screens directory"; exit 0; }
@@ -93,6 +97,6 @@ jobs:
           git config user.email "agent@instinct.com"
           git add -A
           git commit -qm "device sweep frames for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/ci/frames-${GITHUB_SHA::8} HEAD:refs/heads/ci/frames
           echo "frames: https://github.com/${GITHUB_REPOSITORY}/tree/ci/frames-${GITHUB_SHA::8}"
