@@ -53,12 +53,14 @@ class SevenDepartmentsDeviceTest {
             val query = NameIndex.firstNameInDeptForTest(code)
             val rankedHits = if (query.isNullOrBlank()) 0 else
                 NameIndex.ranked(query, 40).count { it.entry.dept == code }
-            val searchRows = if (query.isNullOrBlank()) -1 else runCatching {
-                when (val r = CloudCatalogRepository.searchLocal(query, null, 40)) {
-                    is com.younes.ypharma.data.Resource.Success -> r.data.count { it.category == code }
-                    else -> -1
-                }
-            }.getOrDefault(-1)
+            val searchRows = if (query.isNullOrBlank()) -1 else runBlocking {
+                runCatching {
+                    when (val r = CloudCatalogRepository.searchLocal(query, null, 40)) {
+                        is com.younes.ypharma.data.Resource.Success -> r.data.count { it.category == code }
+                        else -> -1
+                    }
+                }.getOrDefault(-1)
+            }
             println("DEPTPROOF code=$code index=$inDept ranked=$rankedHits search=$searchRows query=${query ?: "none"}")
             if (inDept <= 0 || rankedHits <= 0) failures += "$code(index=$inDept,ranked=$rankedHits)"
         }
