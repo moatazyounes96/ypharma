@@ -119,6 +119,10 @@ fun SearchScreen(
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
 
+    // One handle for the whole screen: the bar draws it, and the empty state's download button
+    // starts it. Declared here because both of those are in different lambdas.
+    val dbUpdate = rememberDbUpdate(isArabicView)
+
     var lastKey by remember { mutableStateOf(restore?.key) }
     var searchGen by remember { mutableStateOf(0) }
 
@@ -261,9 +265,9 @@ fun SearchScreen(
 
             // The catalogue database, arriving in the background. It sits between the field and the
             // suggestions so it can never cover a result, and every keystroke keeps answering from
-            // the bundle already in the app until the database is ready (14 Dec: search must never
-            // wait on a download).
-            val dbUpdate = rememberDbUpdate(isArabicView)
+            // the files already on the phone until the rest are ready (14 Dec: search must never
+            // wait on a download). The handle itself is remembered at the top of the screen, because
+            // the empty state further down needs it too.
             if (dbUpdate.stage != DbStage.Idle) {
                 Spacer(Modifier.height(8.dp))
                 DbUpdateBar(dbUpdate, isArabicView)
