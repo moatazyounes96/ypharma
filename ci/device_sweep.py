@@ -275,9 +275,11 @@ def main():
                 shot("back-from-detail")
             else:
                 WARN.append("no suggestion row could be tapped")
-            # The keyboard covers the tool cards, so it goes away before anything else is tapped.
-            adb("shell", "input", "keyevent", "KEYCODE_BACK")
-            time.sleep(2)
+            # Back from the product page lands on the result list, which has no tool cards on it: every
+            # run so far then took four "missing-" screenshots. Go home through the tab bar first.
+            if find(ui(), ['resource-id="yp-tab-search"']):
+                tap(['resource-id="yp-tab-search"'], "the Medicines tab")
+                time.sleep(3)
 
     print("== tools")
     for name, needles in (
