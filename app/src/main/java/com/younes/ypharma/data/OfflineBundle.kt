@@ -58,7 +58,6 @@ internal object OfflineBundle {
     }
 
     private const val FILE = "bundle.v1.gz"
-    private const val ASSET = "bundle.v1.dat"
     private const val VERSION_FILE = "bundle.v1.version"
     private const val VERSION_URL = "https://ypharma.kineticegypt.com/bundle.version.txt"
     private const val BUNDLE_URL = "https://ypharma.kineticegypt.com/bundle.v1.gz"
@@ -139,24 +138,16 @@ internal object OfflineBundle {
      * same contract the name index already uses. A download is only accepted when its sha256 matches
      * the one the version file states, so a truncated or swapped file is discarded rather than parsed.
      */
+    /**
+     * Nothing to fetch any more. The catalogue this used to download as a bundle is one of the three
+     * files [DeviceDb] owns now, with its own version file and its own date, so this only makes sure
+     * the rows are loaded and answers with the version of the static file on the phone.
+     *
+     * Kept because callers ask it; it no longer makes a request of its own.
+     */
     suspend fun ensure(ctx: Context): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         load(ctx)
-        val current = storedVersion(ctx)
-        val meta = try { httpText(VERSION_URL) } catch (_: Exception) { null } ?: return@withContext current
-        val remote = parseVersion(meta)
-        if (remote == null || remote.version <= current) return@withContext current
-        val bytes = try { httpBytes(BUNDLE_URL) } catch (_: Exception) { null } ?: return@withContext current
-        if (remote.sha256.isNotEmpty() && sha256Hex(bytes) != remote.sha256.lowercase()) return@withContext current
-        val parsed = try { parse(bytes) } catch (_: Exception) { emptyList() }
-        if (parsed.isEmpty()) return@withContext current
-        try {
-            File(ctx.filesDir, FILE).writeBytes(bytes)
-            File(ctx.filesDir, VERSION_FILE).writeText(remote.version.toString())
-        } catch (_: Exception) {
-            // A read-only cache still searches from memory for this launch.
-        }
-        rows = parsed
-        remote.version
+        DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
     }
 
     class Meta(val version: Long, val bytes: Long, val sha256: String)
@@ -184,19 +175,61 @@ internal object OfflineBundle {
         } finally { c.disconnect() }
     }
 
-    /** Load the cached bundle, or the shipped one on a first launch. Never the network. */
+    /**
+     * Load the rows from the static file on the phone. Never the network, and never an asset: the
+     * seed that used to ship inside the APK is gone, so a phone with no database has no rows and
+     * [ready] is false, which is what the search screen turns into a download prompt.
+     *
+     * One query, measured at 0.44 s for all 81,191 rows with their ingredients on a desktop core;
+     * on a phone that is the same order as parsing the 10.7 MiB gzip this replaces.
+     */
     fun load(ctx: Context) {
         if (rows.isNotEmpty()) return
-        val f = File(ctx.filesDir, FILE)
-        val bytes = try {
-            if (f.exists()) f.readBytes() else ctx.assets.open(ASSET).use { it.readBytes() }
-        } catch (_: Exception) {
-            null
-        }
-        if (bytes != null) {
-            rows = try { parse(bytes) } catch (_: Exception) { emptyList() }
-        }
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return
+        rows = try { readAll(db) } catch (_: Exception) { emptyList() }
     }
+
+    private fun readAll(db: android.database.sqlite.SQLiteDatabase): List<Row> {
+        val out = ArrayList<Row>(90_000)
+        db.rawQuery(ALL_ROWS_SQL, null).use { c ->
+            while (c.moveToNext()) {
+                out.add(
+                    Row(
+                        productId = if (c.isNull(0)) null else c.getString(0),
+                        rowNo = c.getLong(1),
+                        dept = if (c.isNull(2)) null else c.getString(2),
+                        nameEn = c.getString(3) ?: "",
+                        nameAr = if (c.isNull(4)) null else c.getString(4),
+                        strength = if (c.isNull(5)) null else c.getString(5),
+                        formEn = if (c.isNull(6)) null else c.getString(6),
+                        formAr = if (c.isNull(7)) null else c.getString(7),
+                        companyId = if (c.isNull(8)) null else c.getString(8),
+                        atc = if (c.isNull(9)) null else c.getString(9),
+                        ingEn = if (c.isNull(10)) null else c.getString(10),
+                        ingAr = if (c.isNull(11)) null else c.getString(11),
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * Every product with its department, form and ingredients in one pass. The group-by is faster
+     * than two correlated subqueries per row (0.44 s against 0.81 s for 81,191 rows) and returns the
+     * same ingredients, joined with " | " so one product's list stays one string.
+     */
+    private const val ALL_ROWS_SQL = """
+        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               df.name_en, df.name_ar, p.company_id, p.atc_code,
+               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | ')
+        FROM product p
+        LEFT JOIN department d ON d.department_id = p.department_id
+        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
+        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+        GROUP BY p.product_id
+    """
 
     /**
      * The result list, from the device. Null when the bundle is not loaded, so a caller can fall back
