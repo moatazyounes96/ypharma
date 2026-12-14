@@ -64,15 +64,47 @@ jobs:
           restore-keys: |
             robolectric-${{ runner.os }}-robo4.13-
 
+      - name: Cache Robolectric android-all jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-robo4.13-sdk33-34-v1
+          restore-keys: |
+            robolectric-${{ runner.os }}-robo4.13-
+
       - name: Make the Gradle wrapper executable
         run: chmod +x gradlew
+
+      # Robolectric downloads its android-all jars on first use, and on a cold runner that fetch is
+      # the flaky part, not the test: the first run of this job failed all 108 tests with
+      # MavenArtifactFetcher / IOException and produced no frames at all. Cache the jars and warm them
+      # with retries before rendering, exactly as detail-frames.yml does.
+      - name: Warm the Robolectric SDK jars
+        run: |
+          set -uo pipefail
+          ROBO="$HOME/.m2/repository/org/robolectric"
+          have_jars() { find "$ROBO" -name 'android-all*.jar' 2>/dev/null | grep -q .; }
+          if have_jars; then
+            echo "Robolectric jars already cached"; exit 0
+          fi
+          attempt=1
+          while [ "$attempt" -le 4 ]; do
+            echo "warm-up attempt $attempt"
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+              -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
+              --stacktrace > warm.log 2>&1 || true
+            if have_jars; then echo "jars fetched on attempt $attempt"; exit 0; fi
+            grep -E "MavenArtifactFetcher|IOException" warm.log | head -3 || true
+            attempt=$((attempt+1)); sleep $((attempt * 10))
+          done
+          echo "::warning::Robolectric jars still not warm; the render will try to fetch them itself."
 
       # One --tests per class: passing a comma list as a single argument matches nothing (that is
       # what every multi-class frame run on the other workflow was doing).
       - name: Render the classes
         run: |
           set -uo pipefail
-          classes="AuthFlowTest SplashLoginShotTest VerificationFourStateShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest"
+          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest"
           : > render.log
           failed=""
           for c in $classes; do
