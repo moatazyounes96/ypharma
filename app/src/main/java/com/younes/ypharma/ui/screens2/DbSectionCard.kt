@@ -82,7 +82,9 @@ internal fun DbSectionCard(
         message = null
         scope.launch {
             when (val r = withContext(Dispatchers.IO) {
-                DeviceDb.download(ctx, m) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
+                DeviceDb.download(ctx, m, onProgress = { d, t ->
+                    if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f)
+                })
             }) {
                 is DeviceDb.Download.Ready -> {
                     meta = DeviceDb.storedMeta(ctx)
@@ -119,7 +121,7 @@ internal fun DbSectionCard(
                     tokens,
                     size = 18f,
                     weight = FontWeight.ExtraBold,
-                    color = if (installed != null) tokens.brandInk else tokens.textMuted,
+                    color = if (installed != null) tokens.brandInk else tokens.textSecondary,
                 )
             }
             DdPill(

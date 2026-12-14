@@ -321,16 +321,18 @@ object DeviceDb {
         false
     }
 
-    private fun isOurDatabase(handle: SQLiteDatabase): Boolean = try {
-        val format = handle.rawQuery("SELECT value FROM build_info WHERE key='format'", null).use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
+    private fun isOurDatabase(handle: SQLiteDatabase): Boolean {
+        return try {
+            val format = handle.rawQuery("SELECT value FROM build_info WHERE key='format'", null).use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+            if (format != "yp-db") return false
+            handle.rawQuery("SELECT count(*) FROM product", null).use { c ->
+                c.moveToFirst() && c.getLong(0) > 0L
+            }
+        } catch (_: Exception) {
+            false
         }
-        if (format != "yp-db") return false
-        handle.rawQuery("SELECT count(*) FROM product", null).use { c ->
-            c.moveToFirst() && c.getLong(0) > 0L
-        }
-    } catch (_: Exception) {
-        false
     }
 
     /** Hashes the compressed bytes on their way through, so no second pass over 59.5 MiB is needed. */

@@ -34,6 +34,8 @@ import com.younes.ypharma.data.AuthStore
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.YpSpace
+import com.younes.ypharma.ui.theme.YpType
+import com.younes.ypharma.ui.theme.ar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -132,10 +134,10 @@ internal class DbUpdateHandle(
         done = 0L
         total = m.bytes
         scope.launch {
-            val result = DeviceDb.download(ctx, m) { d, t ->
+            val result = DeviceDb.download(ctx, m, onProgress = { d, t ->
                 done = d
                 if (t > 0) total = t
-            }
+            })
             stage = when (result) {
                 is DeviceDb.Download.Ready -> DbStage.Ready
                 DeviceDb.Download.NoSpace -> DbStage.NoSpace
@@ -241,8 +243,8 @@ internal fun DbUpdateBar(
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text(
                 message,
-                style = if (arabic) com.younes.ypharma.ui.theme.YpType.Body.ar().copy(color = theme.textMain)
-                else com.younes.ypharma.ui.theme.YpType.Body.copy(color = theme.textMain),
+                style = if (arabic) YpType.Body.ar().copy(color = theme.textMain)
+                else YpType.Body.copy(color = theme.textMain),
                 fontWeight = FontWeight.Medium,
             )
             if (stage == DbStage.Downloading) {
@@ -258,8 +260,8 @@ internal fun DbUpdateBar(
                     // The percentage and the size are one Latin run in both languages: a bar that
                     // says ٤٥٪ in Arabic and 45% in English is the convention this app already ended.
                     ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) + " · " + sizeText,
-                    style = if (arabic) com.younes.ypharma.ui.theme.YpType.Caption.ar().copy(color = theme.textMuted)
-                    else com.younes.ypharma.ui.theme.YpType.Caption.copy(color = theme.textMuted),
+                    style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
+                    else YpType.Caption.copy(color = theme.textMuted),
                 )
             }
         }
@@ -276,8 +278,8 @@ internal fun DbUpdateBar(
             ) {
                 Text(
                     action,
-                    style = if (arabic) com.younes.ypharma.ui.theme.YpType.Caption.ar().copy(color = androidx.compose.ui.graphics.Color.White)
-                    else com.younes.ypharma.ui.theme.YpType.Caption.copy(color = androidx.compose.ui.graphics.Color.White),
+                    style = if (arabic) YpType.Caption.ar().copy(color = androidx.compose.ui.graphics.Color.White)
+                    else YpType.Caption.copy(color = androidx.compose.ui.graphics.Color.White),
                     fontWeight = FontWeight.Bold,
                 )
             }
