@@ -182,7 +182,10 @@ def main():
         print("== app language: Arabic")
         adb("shell", "am", "force-stop", PKG)
         prefs = ('<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>'
-                 '<map><string name="yp_language">ar</string></map>')
+                 # "arabic", not "ar": AppLanguage.raw is the full word, and AppLanguage.from() falls
+                 # back to English for anything it does not recognise (run 49195854094 proved it by
+                 # rendering an English home screen after the locale was set to "ar").
+                 '<map><string name="yp_language">arabic</string></map>')
         adb("shell", "run-as", PKG, "sh", "-c",
             "mkdir -p shared_prefs && printf '%s' \"" + prefs + "\" > shared_prefs/yp_settings.xml")
         adb("shell", "setprop", "persist.sys.locale", "ar-EG")
