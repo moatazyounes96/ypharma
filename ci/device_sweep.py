@@ -142,6 +142,27 @@ def find(xml, needles, skip_input=False):
     return None
 
 
+def tap_edit_text(what="the search field"):
+    """Tap the actual EditText, not the box drawn around it.
+
+    The Arabic pass of runs 49396319602 and 49402999105 typed nothing while the English pass typed
+    fine: the field's outer node (home-search-field) is matched first, and its centre is not always
+    the input. The input node is the one the IME attaches to, so it is the one to tap.
+    """
+    for m in re.finditer(r"<node[^>]*>", ui()):
+        tag = m.group(0)
+        if 'EditText' not in tag and 'home-search-query' not in tag:
+            continue
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if x2 > x1 and y2 > y1:
+            adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(1.5)
+            return True
+    return False
+
 def tap(needles, what, tries=10):
     for _ in range(tries):
         xy = find(ui(), needles)
@@ -363,7 +384,7 @@ def main():
     # By resource-id first: in Arabic the field's hint is "الاسم التجاري، المادة الفعالة أو الاسم
     # العربي" and contains neither "ابحث" nor "بحث", so the Arabic pass of run 49392152601 never
     # tapped the field, typed nothing, and photographed the home screen instead of the search state.
-    if tap(['resource-id="home-search-field"', "Trade name", "Medicine name",
+    if tap_edit_text() or tap(['resource-id="home-search-field"', "Trade name", "Medicine name",
             "الاسم التجاري", "ابحث", "Search", "بحث"], "the search field"):
         # Typing before the field has focus drops the text, and the Arabic pass of run 49396319602
         # photographed an empty field that way: the tap landed, the keystrokes did not. So the field
@@ -375,7 +396,8 @@ def main():
             if "panadol" in ui().lower():
                 break
             if attempt < 3:
-                tap(['resource-id="home-search-field"', "Search", "بحث"], "the search field again")
+                tap_edit_text() or tap(['resource-id="home-search-field"', "Search", "بحث"],
+                                       "the search field again")
         else:
             WARN.append("the query never reached the search field")
         time.sleep(3)
