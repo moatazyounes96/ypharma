@@ -60,21 +60,6 @@ internal fun DbSectionCard(
     var progress by remember { mutableStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    fun check() {
-        if (checking || downloading) return
-        checking = true
-        failed = false
-        message = null
-        scope.launch {
-            when (val r = withContext(Dispatchers.IO) { DeviceDb.check(ctx) }) {
-                is DeviceDb.Check.Newer -> newer = r.meta
-                DeviceDb.Check.UpToDate -> { newer = null; message = if (arabic) "أنت على أحدث قاعدة بيانات." else "You are on the latest database." }
-                DeviceDb.Check.Failed -> failed = true
-            }
-            checking = false
-        }
-    }
-
     fun download(m: DeviceDb.Meta) {
         if (downloading) return
         downloading = true
@@ -97,6 +82,24 @@ internal fun DbSectionCard(
                 DeviceDb.Download.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
             }
             downloading = false
+        }
+    }
+
+    fun check(thenDownload: Boolean = false) {
+        if (checking || downloading) return
+        checking = true
+        failed = false
+        message = null
+        scope.launch {
+            when (val r = withContext(Dispatchers.IO) { DeviceDb.check(ctx) }) {
+                is DeviceDb.Check.Newer -> {
+                    newer = r.meta
+                    if (thenDownload) download(r.meta)
+                }
+                DeviceDb.Check.UpToDate -> { newer = null; message = if (arabic) "أنت على أحدث قاعدة بيانات." else "You are on the latest database." }
+                DeviceDb.Check.Failed -> failed = true
+            }
+            checking = false
         }
     }
 
@@ -165,8 +168,8 @@ internal fun DbSectionCard(
             )
         } else {
             Text(
-                if (arabic) "تُنزَّل عند أول فتح للبحث بعد تسجيل الدخول، وتعمل بدون إنترنت بعدها."
-                else "It downloads the first time you open search after signing in, and works offline after that.",
+                if (arabic) "تُنزَّل عند أول بحث بعد تسجيل الدخول، ثم تعمل بدون إنترنت."
+                else "It downloads the first time you open search after signing in.",
                 style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
             )
         }
@@ -205,10 +208,13 @@ internal fun DbSectionCard(
             label = when {
                 downloading -> if (arabic) "جارٍ التحميل…" else "Downloading…"
                 n != null -> if (arabic) "تحميل التحديث" else "Download update"
+                // Nothing on the phone yet: the useful action is the download, not a check that
+                // answers "there is one, tap again".
+                installed == null -> if (arabic) "تحميل قاعدة البيانات" else "Download the database"
                 else -> if (arabic) "تحقق من تحديث القاعدة" else "Check for database update"
             },
             tokens = tokens,
-            onClick = { val m = n; if (m != null) download(m) else check() },
+            onClick = { val m = n; if (m != null) download(m) else check(thenDownload = installed == null) },
             icon = YpIcons.Refresh,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -231,6 +237,6 @@ internal fun contentsLine(meta: DeviceDb.Meta, arabic: Boolean): String {
     val products = String.format(Locale.US, "%,d", meta.products)
     val pairs = String.format(Locale.US, "%,d", meta.pairs)
     val rules = String.format(Locale.US, "%,d", meta.doseRules)
-    return if (arabic) "$products دواء · $pairs تفاعل · $rules قاعدة جرعة"
+    return if (arabic) "\u200F$products دواء · $pairs تفاعل · $rules قاعدة جرعة"
     else "$products products · $pairs interactions · $rules dose rules"
 }

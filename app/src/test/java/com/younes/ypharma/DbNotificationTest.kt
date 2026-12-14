@@ -96,7 +96,9 @@ class DbNotificationTest {
             pairs = 116_244,
             doseRules = 281,
         )
-        assertEquals("81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", contentsLine(meta, arabic = true))
+        // The Arabic line opens with a right-to-left mark: without it the three items are laid out
+        // left to right and an Arabic reader gets them in the wrong order.
+        assertEquals("\u200F81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", contentsLine(meta, arabic = true))
         assertEquals("81,191 products · 116,244 interactions · 281 dose rules", contentsLine(meta, arabic = false))
     }
 }

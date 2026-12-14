@@ -210,7 +210,7 @@ internal fun DbUpdateBar(
     onRetry: () -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
-    val sizeText = meta?.let { mb(it.bytes) } ?: mb(62_350_602L)
+    val sizeText = mb(meta?.bytes ?: 62_350_602L, arabic)
 
     // Not String?: the `?: return` below already proves it is not null, and an explicit nullable
     // type on the left of the declaration would keep it nullable and fail to compile at Text().
@@ -261,7 +261,10 @@ internal fun DbUpdateBar(
                 Text(
                     // The percentage and the size are one Latin run in both languages: a bar that
                     // says ٤٥٪ in Arabic and 45% in English is the convention this app already ended.
-                    ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) + " · " + sizeText,
+                    // Arabic reads this right to left, and the percentage is the first thing to
+                    // read, so the mark goes in front of it.
+                    (if (arabic) "\u200F" else "") +
+                        ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) + " · " + sizeText,
                     style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
                     else YpType.Caption.copy(color = theme.textMuted),
                 )
@@ -290,8 +293,8 @@ internal fun DbUpdateBar(
 }
 
 /** Bytes as the size a user is quoted: Western digits, one decimal, the unit worded by [ArNum]. */
-private fun mb(bytes: Long): String =
-    ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic = false)
+private fun mb(bytes: Long, arabic: Boolean): String =
+    ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic)
 
 /** Wi-Fi or ethernet: the two connections where a 59.5 MiB download needs no permission. */
 private fun onWifi(ctx: Context): Boolean = try {
