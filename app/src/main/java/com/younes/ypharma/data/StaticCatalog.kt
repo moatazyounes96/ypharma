@@ -1,0 +1,172 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+
+/**
+ * The searchable catalogue, read from the static file instead of an asset shipped in the APK.
+ *
+ * The bundle used to be a gzip of tab-separated rows parsed into memory at startup, and the name
+ * index was a second copy of the same names. Both are gone: the static file already carries the
+ * product, its two names, the normalised keys the ranking uses, the strength, the dosage form, the
+ * company and the ATC code, and its ingredients through `product_ingredient`. The indexes on
+ * `name_key` and `name_key_ar` are in the file, so a query is a lookup rather than a scan of 83,000
+ * rows parsed into strings.
+ *
+ * Measured on the published 2026121401 build, on a desktop core (a phone is slower, the shape is
+ * the same): exact name 2.6 ms, prefix 240 ms cold / far less warm, contains 25 ms, ingredient join
+ * 8 ms, and a full row with its form and company 34 ms.
+ *
+ * The ranking tiers are the bundle's, unchanged and in the same order, because two search surfaces
+ * that rank differently is the bug this exists to avoid:
+ *
+ *   1. the name is the query, exactly;
+ *   2. the name starts with the query;
+ *   3. a word in the name starts with the query;
+ *   4. an active ingredient starts with the query;
+ *   5. the name contains the query.
+ *
+ * A row found at an earlier tier never reappears at a later one: the tiers are asked in order and
+ * the ids already seen are skipped.
+ */
+internal object StaticCatalog {
+
+    /** One product, as the screens need it. The bundle's row, field for field. */
+    class Row(
+        val productId: String,
+        val dept: String?,
+        val nameEn: String,
+        val nameAr: String?,
+        val nameKey: String?,
+        val nameKeyAr: String?,
+        val strength: String?,
+        val formEn: String?,
+        val formAr: String?,
+        val companyId: String?,
+        val atc: String?,
+    ) {
+        val nameEnLower: String = nameEn.lowercase()
+        val nameArLower: String? = nameAr?.lowercase()
+    }
+
+    private const val COLUMNS = """
+        p.product_id, d.code, p.trade_name_en, p.trade_name_ar, p.name_key, p.name_key_ar,
+        p.strength_display, df.name_en, df.name_ar, p.company_id, p.atc_code
+    """
+
+    private const val FROM = """
+        FROM product p
+        LEFT JOIN department d ON d.department_id = p.department_id
+        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+    """
+
+    private fun row(c: android.database.Cursor): Row = Row(
+        productId = c.getString(0) ?: "",
+        dept = if (c.isNull(1)) null else c.getString(1),
+        nameEn = c.getString(2) ?: "",
+        nameAr = if (c.isNull(3)) null else c.getString(3),
+        nameKey = if (c.isNull(4)) null else c.getString(4),
+        nameKeyAr = if (c.isNull(5)) null else c.getString(5),
+        strength = if (c.isNull(6)) null else c.getString(6),
+        formEn = if (c.isNull(7)) null else c.getString(7),
+        formAr = if (c.isNull(8)) null else c.getString(8),
+        companyId = if (c.isNull(9)) null else c.getString(9),
+        atc = if (c.isNull(10)) null else c.getString(10),
+    )
+
+    /** True when the static file is on the phone and open. */
+    fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Static) != null
+
+    /** One product by id, or null. This is what a result card opens. */
+    fun rowFor(ctx: Context, productId: String): Row? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            db.rawQuery("SELECT $COLUMNS $FROM WHERE p.product_id = ? LIMIT 1", arrayOf(productId)).use { c ->
+                if (c.moveToFirst()) row(c) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The ranking, tier by tier. [dept] narrows to one department when the screen is inside one;
+     * null searches all of them, which is what the home search does.
+     *
+     * A null return means there is no static file on the phone. That is not "no results" and the
+     * screen must not draw it as one: it is "the database has not been downloaded yet", which is a
+     * different sentence and a different action.
+     */
+    fun search(ctx: Context, query: String, dept: String?, limit: Int = 40): List<Row>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        val out = ArrayList<Row>(limit)
+        val seen = HashSet<String>(limit * 2)
+        val deptClause = if (dept != null) " AND d.code = ?" else ""
+
+        fun run(sql: String, args: List<String>) {
+            if (out.size >= limit) return
+            try {
+                db.rawQuery(sql, args.toTypedArray()).use { c ->
+                    while (c.moveToNext() && out.size < limit) {
+                        val r = row(c)
+                        if (seen.add(r.productId)) out.add(r)
+                    }
+                }
+            } catch (_: Exception) {
+                // A tier that fails must not take the tiers after it with it.
+            }
+        }
+
+        fun args(vararg v: String): List<String> =
+            if (dept != null) v.toList() + dept else v.toList()
+
+        // 1. the name is the query, exactly
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key = ? OR p.name_key_ar = ?)$deptClause LIMIT ${limit * 2}",
+            args(q, q))
+        // 2. the name starts with it
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 4}",
+            args("$q%", "$q%"))
+        // 3. a word in the name starts with it
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 6}",
+            args("% $q%", "% $q%"))
+        // 4. an active ingredient starts with it
+        run(
+            """SELECT $COLUMNS $FROM
+               JOIN product_ingredient pi ON pi.product_id = p.product_id
+               JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+               WHERE (i.name_key LIKE ? OR i.inn_name_ar LIKE ?)$deptClause
+               GROUP BY p.product_id LIMIT ${limit * 4}""".trimIndent(),
+            args("$q%", "$q%")
+        )
+        // 5. the name contains it
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 8}",
+            args("%$q%", "%$q%"))
+        return out
+    }
+
+    /** How many products the file holds, for the updates page and for a sanity check. */
+    fun productCount(ctx: Context): Long = DeviceDb.productCount(ctx)
+
+    /** The ingredients of one product, for the detail screen. Empty when it has none. */
+    fun ingredients(ctx: Context, productId: String): List<Pair<String?, String?>> {
+        val db: SQLiteDatabase = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val out = ArrayList<Pair<String?, String?>>(4)
+        try {
+            db.rawQuery(
+                """SELECT i.inn_name, i.inn_name_ar
+                   FROM product_ingredient pi JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+                   WHERE pi.product_id = ? ORDER BY pi.position""".trimIndent(),
+                arrayOf(productId)
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out.add((if (c.isNull(0)) null else c.getString(0)) to (if (c.isNull(1)) null else c.getString(1)))
+                }
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return out
+    }
+}
