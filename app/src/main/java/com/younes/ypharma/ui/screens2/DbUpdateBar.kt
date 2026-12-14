@@ -301,12 +301,11 @@ internal fun DbUpdateBar(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     // One convention for the percent in both languages: attached to the number, as
-                    // the app already writes it everywhere else. The size keeps its own measure, and
-                    // ArNum puts a non-breaking space between the number and its unit so an Arabic
-                    // line cannot drop it.
-                    (if (arabic) "\u200F" else "") +
-                        (fraction * 100).toInt().toString() + "%" +
-                        (if (arabic) " من " else " of ") + sizeText,
+                    // the app already writes it everywhere else. The whole line is one isolated run
+                    // and the number and its unit are joined by a non-breaking space, because two
+                    // isolates on one line - the line's and the measure's - is what lost the space
+                    // between 59.5 and ميجابايت: the boundary between them swallowed it.
+                    progressLine(fraction, if (total > 0L) total else (meta?.bytes ?: 0L), arabic),
                     style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
                     else YpType.Caption.copy(color = theme.textMuted),
                 )
@@ -333,6 +332,19 @@ internal fun DbUpdateBar(
             }
         }
     }
+}
+
+/**
+ * The progress line as one run: "34% من 59.5 ميجابايت" in Arabic, "34% of 59.5 MB" in English.
+ *
+ * The percent is attached in both languages, the number and its unit are joined by a non-breaking
+ * space, and the whole line is isolated once. Isolating the measure inside an already-isolated line
+ * put a second boundary in the middle of it, and that boundary is where the space went.
+ */
+private fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
+    val pct = (fraction * 100).toInt().toString() + "%"
+    val size = String.format(Locale.US, "%.1f", bytes / 1048576.0) + "\u00A0" + ArNum.unit("MB", arabic)
+    return com.younes.ypharma.ltrRun(pct + (if (arabic) " من " else " of ") + size)
 }
 
 /** Bytes as the size a user is quoted: Western digits, one decimal, the unit worded by [ArNum]. */
