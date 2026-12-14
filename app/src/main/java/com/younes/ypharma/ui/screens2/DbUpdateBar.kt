@@ -344,7 +344,12 @@ internal fun DbUpdateBar(
 private fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
     val pct = (fraction * 100).toInt().toString() + "%"
     val size = String.format(Locale.US, "%.1f", bytes / 1048576.0) + "\u00A0" + ArNum.unit("MB", arabic)
-    return com.younes.ypharma.ltrRun(pct + (if (arabic) " من " else " of ") + size)
+    // The line stays in the paragraph's own direction, with a right-to-left mark in front so the
+    // percent stays on the right of its number in Arabic. Isolating the whole line left-to-right
+    // fixed the space and reversed the reading order - an Arabic reader then reads "20.4 ميجابايت
+    // من 33%". Only the number-and-unit pair is joined by a non-breaking space, and nothing is
+    // isolated twice on the same line.
+    return (if (arabic) "\u200F" else "") + pct + (if (arabic) " من " else " of ") + size
 }
 
 /** Bytes as the size a user is quoted: Western digits, one decimal, the unit worded by [ArNum]. */
