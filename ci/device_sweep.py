@@ -360,7 +360,11 @@ def main():
         shot("home")
 
     print("== search")
-    if tap(["Trade name", "Medicine name", "ابحث", "Search", "بحث"], "the search field"):
+    # By resource-id first: in Arabic the field's hint is "الاسم التجاري، المادة الفعالة أو الاسم
+    # العربي" and contains neither "ابحث" nor "بحث", so the Arabic pass of run 49392152601 never
+    # tapped the field, typed nothing, and photographed the home screen instead of the search state.
+    if tap(['resource-id="home-search-field"', "Trade name", "Medicine name",
+            "الاسم التجاري", "ابحث", "Search", "بحث"], "the search field"):
         adb("shell", "input", "text", "panadol")
         time.sleep(6)
         check_alive("typing a query")
