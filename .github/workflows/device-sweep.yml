@@ -36,7 +36,19 @@ jobs:
           # AppNotIdleException timeouts, runs 49122549640 and its neighbours) and are proven per class
           # in matrix-class.yml instead. Running the raw task here reproduced that hang and made the
           # job red for a reason that has nothing to do with the code (run 49186056000, NotifMatrixShotTest).
-          ./gradlew --no-daemon testDebugUnitTest -PskipScreenshotMatrix=true --stacktrace 2>&1 | tee unit-tests.log
+          # Same three attempts as the APK build, for the same reason: on run 49208212329 this job
+          # could not resolve the KSP plugin while the device job on the same commit built fine, so the
+          # flake moves between runners. A test that actually fails still fails on the first attempt,
+          # because the retry is around the build command and the failing test repeats in all three.
+          for attempt in 1 2 3; do
+            echo "== testDebugUnitTest, attempt $attempt"
+            if ./gradlew --no-daemon testDebugUnitTest -PskipScreenshotMatrix=true --stacktrace 2>&1 | tee unit-tests.log; then
+              exit 0
+            fi
+            grep -q "was not found in any of the following sources" unit-tests.log || exit 1
+            sleep 20
+          done
+          exit 1
       # The failing test's name belongs in the log, not only inside an artifact nobody can open
       # without a token. This prints each failure and its first lines of stack at the end of the log,
       # which is the part of a red job anyone actually reads.
