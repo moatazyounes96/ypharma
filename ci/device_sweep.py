@@ -171,6 +171,96 @@ def back():
     time.sleep(2)
 
 
+
+def type_query(text):
+    """Put a query in the home field, clearing whatever is there first."""
+    field = find(ui(), ['resource-id="home-search-field"'])
+    if field:
+        adb("shell", "input", "tap", str(field[0]), str(field[1]))
+        time.sleep(1.5)
+    clear = find(ui(), ['resource-id="home-search-clear"'])
+    if clear:
+        adb("shell", "input", "tap", str(clear[0]), str(clear[1]))
+        time.sleep(1.5)
+    adb("shell", "input", "text", text)
+    time.sleep(6)
+
+
+def restart():
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(2)
+    adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    time.sleep(14)
+
+
+def capture_states():
+    """No results, one character, an absurd name, the print junk, a double tap, back from a tool, and
+    200% font scale. Each frame is named state-*, so a reviewer can find them apart from the walk."""
+    print("== states")
+
+    restart()
+    type_query("zzzzzz")
+    shot("state-no-results")
+
+    type_query("a")
+    shot("state-one-char")
+
+    type_query("Diorshow")
+    shot("state-long-name")
+    xy = find(ui(), ['resource-id="yp-result-card"'])
+    if xy:
+        adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+        time.sleep(7)
+        check_alive("state long name detail")
+        shot("state-long-name-detail")
+        back()
+        time.sleep(2)
+
+    restart()
+    type_query("Melanoxidil")
+    shot("state-print-junk")
+
+    # A tool screen, then the back key: where a user lands is part of the review.
+    restart()
+    step("state-tool-then-back", ['resource-id="yp-tool-dose"', "حساب الجرعة", "Dose", "جرعة"], wait=6)
+    back()
+    time.sleep(2)
+    shot("state-after-back-from-tool")
+
+    # The same tab tapped twice, which is the cheapest thing a user does that a screen may not expect.
+    xy = find(ui(), ['resource-id="nav-tools"', 'resource-id="yp-tab-tools"', "أدوات", "Tools"])
+    if xy:
+        adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+        time.sleep(1)
+        adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+        time.sleep(4)
+        shot("state-double-tap-tab")
+    else:
+        WARN.append("states: no tools tab found for the double tap")
+
+    # 200% font scale: the setting Android exposes to every user and the app has to survive.
+    restart()
+    adb("shell", "settings", "put", "system", "font_scale", "2.0")
+    restart()
+    shot("state-font200-home")
+    type_query("panadol")
+    shot("state-font200-results")
+    xy = find(ui(), ['resource-id="yp-result-card"'])
+    if xy:
+        adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+        time.sleep(7)
+        check_alive("state font200 detail")
+        shot("state-font200-detail")
+        back()
+    xy = find(ui(), ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "الإعدادات", "Settings"])
+    if xy:
+        adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
+        time.sleep(4)
+        shot("state-font200-settings")
+    adb("shell", "settings", "put", "system", "font_scale", "1.0")
+    restart()
+
+
 def main():
     # Each pass reads the app's own marks out of logcat at the end. Without this the Arabic pass
     # would also carry the English pass's lines, and "the last value" would be right only by luck.
@@ -336,6 +426,13 @@ def main():
         step("interactions-ar", ['resource-id="yp-tool-interact"', "التداخل", "Interact", "تداخل"], wait=5)
         back()
         step("alternatives-ar", ['resource-id="yp-tool-alternatives"', "البدائل", "Alternativ", "بديل"], wait=5)
+
+    # The states the main walk never reaches. A frame here is evidence for the review, not a gate:
+    # a step that cannot find its control is a WARN, and nothing in this section can fail the job.
+    try:
+        capture_states()
+    except Exception as e:
+        WARN.append("states: %r" % (e,))
 
     print("== the app's own marks")
     marks = adb("logcat", "-d", "-s", "YpPerf:I")
