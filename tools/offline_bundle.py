@@ -55,7 +55,27 @@ def read_legacy_map(path):
                 for r in csv.DictReader(f) if (r.get("legacy_row") or "").strip()}
 
 
-def read_names(path, legacy_map=None):
+def read_catalog(path):
+    """product_id -> (strength, form) from the database's product export.
+
+    The published names index carries no strength and no form, so every products row shipped with
+    those two cells empty and a product page built from the bundle could not show the strength - the
+    first thing a pharmacist reads. The catalog export has both columns and the id to join on.
+    """
+    import csv
+    if not path:
+        return {}
+    out = {}
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            pid = (r.get("product_id") or "").strip()
+            if not pid:
+                continue
+            out[pid] = ((r.get("strength") or "").strip(), (r.get("form") or "").strip())
+    return out
+
+
+def read_names(path, legacy_map=None, catalog=None):
     """The published name index: db, category, row_no, name en, name ar, ingredient en, ingredient ar
     (the newer shape adds product_id and department_code after those seven).
 
@@ -64,6 +84,7 @@ def read_names(path, legacy_map=None):
     the app falls back to the row number, which is what it did before this join existed.
     """
     legacy_map = legacy_map or {}
+    catalog = catalog or {}
     rows = []
     with gzip.open(path, "rt", encoding="utf-8") as f:
         for line in f:
@@ -79,7 +100,8 @@ def read_names(path, legacy_map=None):
             pid = p[7].strip() if len(p) > 7 and p[7].strip() else ""
             if not pid:
                 pid = legacy_map.get(row_no, "")
-            rows.append([pid, row_no, dept, p[3].strip(), p[4].strip(), "", "", "", "", "",
+            strength, form = catalog.get(pid, ("", ""))
+            rows.append([pid, row_no, dept, p[3].strip(), p[4].strip(), strength, form, "", "", "",
                          p[5].strip(), p[6].strip()])
     return rows
 
@@ -142,6 +164,7 @@ SECTIONS = {
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--names", required=True, help="published names.v3.tsv.gz")
+    ap.add_argument("--catalog", help="csv (gzipped or not): product_id,strength,form - fills the two cells the published index does not carry")
     ap.add_argument("--legacy-map", dest="legacy_map",
                     help="csv (gzipped or not): legacy_row,product_id - fills the product id column of "
                          "the published seven-column index, which does not carry one")
@@ -154,7 +177,7 @@ def main(argv=None):
     ap.add_argument("--dose-rules", dest="dose_rules", help="csv: rule_id,ingredient_id,form_filter,route,dose_unit,...")
     args = ap.parse_args(argv)
 
-    products = read_names(args.names, read_legacy_map(args.legacy_map))
+    products = read_names(args.names, read_legacy_map(args.legacy_map), read_catalog(args.catalog))
     joined = sum(1 for r in products if r[0])
     print("products: %d rows, %d with a product id (%.1f%%)"
           % (len(products), joined, 100.0 * joined / max(1, len(products))))

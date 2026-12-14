@@ -170,6 +170,27 @@ def main():
     # The acceptance rule for the offline claim (main, 13 Dec): a fresh install, no cached bundle, and
     # the network off. Airplane mode is the only honest way to prove a page came from the phone, so the
     # whole walk runs with it on. Anything that renders here rendered without a network.
+    # Arabic on the device, not through the UI: the walk has never reached the language switch before
+    # it finishes, and a locale is what a real Arabic user's phone actually has. This needs root, which
+    # the google_apis image allows, and a framework restart for the locale to take.
+    if os.environ.get("YP_LOCALE", "").startswith("ar"):
+        # The app's language is its own setting (AppSettings, "yp_language" in yp_settings), not the
+        # device locale: changing the phone's locale would leave an English UI. So the setting is
+        # written where the app reads it, before it starts - the same choice a user makes in Settings,
+        # made by the harness instead of by tapping through the app. run-as works because this is a
+        # debug build.
+        print("== app language: Arabic")
+        adb("shell", "am", "force-stop", PKG)
+        prefs = ('<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>'
+                 '<map><string name="yp_language">ar</string></map>')
+        adb("shell", "run-as", PKG, "sh", "-c",
+            "mkdir -p shared_prefs && printf '%s' \"" + prefs + "\" > shared_prefs/yp_settings.xml")
+        adb("shell", "setprop", "persist.sys.locale", "ar-EG")
+        got = adb("shell", "run-as", PKG, "cat", "shared_prefs/yp_settings.xml")
+        print("  yp_settings now: " + got.strip()[:120])
+        if "yp_language" not in got:
+            WARN.append("could not write the language setting; the Arabic pass may render in English")
+
     print("== network off")
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     adb("shell", "svc", "wifi", "disable")

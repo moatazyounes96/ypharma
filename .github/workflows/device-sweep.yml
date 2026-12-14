@@ -146,6 +146,9 @@ jobs:
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             python3 ci/device_sweep.py screens
+            # The same walk in Arabic, with the app's language set before it starts. Separate output
+            # directory so both sets of frames publish.
+            YP_LOCALE=ar-EG python3 ci/device_sweep.py screens-ar
       - name: Keep the APK and every screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -154,6 +157,7 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             screens/
+            screens-ar/
           if-no-files-found: warn
       # An artifact needs a signed-in download, which means nobody can look at the frames without a
       # token. A force-pushed branch of the run's own output can be read by anyone with the link, so
