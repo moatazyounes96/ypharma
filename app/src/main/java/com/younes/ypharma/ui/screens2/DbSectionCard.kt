@@ -31,14 +31,16 @@ import java.util.Locale
 /**
  * The database's own card on the updates page, under the app's version card.
  *
- * He asked for it in the same message as the download: the updates page should show the database,
- * its version and its date. So this card shows the copy on the phone first (version, release date,
- * how much is in it), and only then offers a newer one, which keeps it useful with no network at
- * all: the date and the counts come from the version file the phone already stored.
+ * He settled it on 14 Dec: three files, each with its own version and its own date, and any one of
+ * them can update on its own without the other two coming down again. So the card is three rows,
+ * not one headline: a single date would be a lie about two of the three the moment one of them is
+ * newer.
  *
- * Two dates exist and only one of them belongs here. The release date is when the data was built,
- * which is what he means by "تاريخها"; the day the phone happened to download it says nothing
- * about the data. The card shows the release date and nothing else.
+ * Each row shows the file's name, the version on the phone and the date the data was built, and
+ * says "not downloaded" when the phone does not have it. The date is the release date - when the
+ * data was built, which is what he means by "تاريخها" - never the day the phone happened to fetch
+ * it, which says nothing about the data. Everything on the card comes from the version file the
+ * phone already stored, so it reads the same with no network at all.
  */
 @Composable
 internal fun DbSectionCard(
@@ -52,36 +54,53 @@ internal fun DbSectionCard(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var meta by remember { mutableStateOf(DeviceDb.storedMeta(ctx)) }
-    var newer by remember { mutableStateOf<DeviceDb.Meta?>(previewNewer) }
+    var metas by remember {
+        mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) })
+    }
+    var newer by remember {
+        mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
+            if (previewNewer != null) mapOf(DeviceDb.Part.Static to previewNewer) else emptyMap()
+        )
+    }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
+    var onFile by remember { mutableStateOf<DeviceDb.Part?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
-    fun download(m: DeviceDb.Meta) {
-        if (downloading) return
+    fun reload() {
+        metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
+    }
+
+    fun missing(): List<DeviceDb.Part> = DeviceDb.Part.values().filter { metas[it] == null }
+
+    fun download(parts: List<DeviceDb.Part>) {
+        if (downloading || parts.isEmpty()) return
         downloading = true
         progress = 0f
         message = null
         scope.launch {
-            when (val r = withContext(Dispatchers.IO) {
-                DeviceDb.download(ctx, m, onProgress = { d, t ->
-                    if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f)
-                })
-            }) {
-                is DeviceDb.Download.Ready -> {
-                    meta = DeviceDb.storedMeta(ctx)
-                    newer = null
-                    message = if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
-                }
-                DeviceDb.Download.NoSpace -> message = if (arabic) "المساحة غير كافية." else "Not enough free space."
-                DeviceDb.Download.HashMismatch -> message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير." else "File check failed. The current copy is unchanged."
-                DeviceDb.Download.NotOurFile -> message = if (arabic) "الملف ليس قاعدة بيانات صالحة." else "That file is not a valid database."
-                DeviceDb.Download.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+            val results = withContext(Dispatchers.IO) {
+                DeviceDb.syncAll(
+                    ctx = ctx,
+                    parts = parts,
+                    onPart = { _, _, p -> onFile = p; progress = 0f },
+                    onProgress = { _, d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) },
+                )
             }
+            val bad = results.firstOrNull { it.download != null && it.download !is DeviceDb.Download.Ready }
+            message = when (bad?.download) {
+                DeviceDb.Download.NoSpace -> if (arabic) "المساحة غير كافية." else "Not enough free space."
+                DeviceDb.Download.HashMismatch -> if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير." else "File check failed. The current copy is unchanged."
+                DeviceDb.Download.NotOurFile -> if (arabic) "أحد الملفات ليس قاعدة بيانات صالحة." else "One of the files is not a valid database."
+                DeviceDb.Download.Failed -> if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+                else -> if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
+            }
+            reload()
+            newer = emptyMap()
             downloading = false
+            onFile = null
         }
     }
 
@@ -91,24 +110,37 @@ internal fun DbSectionCard(
         failed = false
         message = null
         scope.launch {
-            when (val r = withContext(Dispatchers.IO) { DeviceDb.check(ctx) }) {
-                is DeviceDb.Check.Newer -> {
-                    newer = r.meta
-                    if (thenDownload) download(r.meta)
+            val found = withContext(Dispatchers.IO) {
+                val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
+                var anyFailed = false
+                for (p in DeviceDb.Part.values()) {
+                    when (val r = DeviceDb.check(ctx, p)) {
+                        is DeviceDb.Check.Newer -> out[p] = r.meta
+                        DeviceDb.Check.UpToDate -> Unit
+                        DeviceDb.Check.Failed -> anyFailed = true
+                    }
                 }
-                DeviceDb.Check.UpToDate -> { newer = null; message = if (arabic) "أنت على أحدث قاعدة بيانات." else "You are on the latest database." }
-                DeviceDb.Check.Failed -> failed = true
+                out to anyFailed
             }
+            newer = found.first
+            failed = found.second
             checking = false
+            if (found.first.isEmpty() && !found.second) {
+                message = if (arabic) "أنت على أحدث نسخة من الملفات الثلاثة." else "All three files are up to date."
+            }
+            if (thenDownload) {
+                val need = DeviceDb.Part.values().filter { found.first.containsKey(it) || metas[it] == null }
+                if (need.isNotEmpty()) download(need)
+            }
         }
     }
 
-    val installed = meta
-    val dateText = builtDate(installed?.built, arabic)
+    val installed = metas[DeviceDb.Part.Static]
+    val anyMissing = DeviceDb.Part.values().any { metas[it] == null }
     val stateText = when {
-        newer != null -> if (arabic) "تحديث متاح" else "Update available"
-        installed != null -> if (arabic) "محدّثة" else "Up to date"
-        else -> if (arabic) "غير محمّلة" else "Not downloaded"
+        newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
+        !anyMissing -> if (arabic) "محدّثة" else "Up to date"
+        else -> if (arabic) "غير مكتملة" else "Incomplete"
     }
 
     DdCard(tokens = tokens, radius = 24.dp, watermark = { DdWatermark(YpIcons.Clipboard, tokens.brand.copy(alpha = 0.12f)) }) {
@@ -120,7 +152,9 @@ internal fun DbSectionCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 DdLatin(
-                    dateText ?: if (arabic) "لم يتم تنزيلها" else "Not downloaded yet",
+                    // The headline is the date of the file search reads, because that is the one
+                    // whose freshness a pharmacist is judging; the other two have their own rows.
+                    builtDate(installed?.built, arabic) ?: if (arabic) "لم يتم تنزيلها" else "Not downloaded yet",
                     tokens,
                     size = 18f,
                     weight = FontWeight.ExtraBold,
@@ -130,18 +164,18 @@ internal fun DbSectionCard(
             DdPill(
                 text = stateText,
                 background = when {
-                    newer != null -> tokens.accentLookalike.copy(alpha = 0.14f)
-                    installed != null -> tokens.emeraldSurface
+                    newer.isNotEmpty() -> tokens.accentLookalike.copy(alpha = 0.14f)
+                    !anyMissing -> tokens.emeraldSurface
                     else -> tokens.recessed
                 },
                 foreground = when {
-                    newer != null -> tokens.accentLookalike
-                    installed != null -> tokens.emerald
+                    newer.isNotEmpty() -> tokens.accentLookalike
+                    !anyMissing -> tokens.emerald
                     else -> tokens.textSecondary
                 },
                 border = when {
-                    newer != null -> tokens.accentLookalike.copy(alpha = 0.30f)
-                    installed != null -> tokens.emeraldBorder
+                    newer.isNotEmpty() -> tokens.accentLookalike.copy(alpha = 0.30f)
+                    !anyMissing -> tokens.emeraldBorder
                     else -> tokens.recessedBorder
                 },
             )
@@ -149,46 +183,76 @@ internal fun DbSectionCard(
 
         Spacer(Modifier.height(10.dp))
         DdDivider(tokens)
-        Spacer(Modifier.height(10.dp))
 
-        if (installed != null) {
-            // The version number and the counts are Latin runs in both languages: 2026121401 is a
-            // build id, and a pharmacist reading Arabic still matches it against a release note.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (arabic) "الإصدار" else "Version",
-                    style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-                )
-                DdLatin(installed.version.toString(), tokens, size = 12f, weight = FontWeight.Bold, color = tokens.textPrimary)
+        for (part in DeviceDb.Part.values()) {
+            val onPhone = metas[part]
+            val next = newer[part]
+            Spacer(Modifier.height(9.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (arabic) part.labelAr else part.labelEn,
+                        style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onPhone != null) {
+                            Text(
+                                if (arabic) "الإصدار" else "Version",
+                                style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                            )
+                            DdLatin(onPhone.version.toString(), tokens, size = 11f, weight = FontWeight.Bold, color = tokens.textPrimary)
+                            Text(
+                                "· " + (builtDate(onPhone.built, arabic) ?: ""),
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                        } else {
+                            Text(
+                                if (arabic) "لم يتم تنزيلها" else "Not downloaded",
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                        }
+                    }
+                }
+                when {
+                    next != null -> Text(
+                        if (arabic) "جديد: " + (builtDate(next.built, arabic) ?: next.version.toString())
+                        else "New: " + (builtDate(next.built, arabic) ?: next.version.toString()),
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
+                    )
+                    onPhone != null -> Text(
+                        if (arabic) "محدّثة" else "Up to date",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.emerald),
+                    )
+                    else -> Unit
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                contentsLine(installed, arabic),
-                style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
-            )
-        } else {
-            Text(
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text(
+            contentsLine(installed, arabic).ifEmpty {
                 if (arabic) "تُنزَّل عند أول بحث بعد تسجيل الدخول، ثم تعمل بدون إنترنت."
-                else "It downloads the first time you open search after signing in.",
-                style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
-            )
-        }
+                else "It downloads the first time you open search after signing in, then works without internet."
+            },
+            style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
+        )
 
-        val n = newer
-        if (n != null) {
-            Spacer(Modifier.height(6.dp))
+        if (downloading) {
+            Spacer(Modifier.height(8.dp))
             Text(
-                (if (arabic) "إصدار جديد: " else "New release: ") + (builtDate(n.built, arabic) ?: n.version.toString()),
-                style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                onFile?.let {
+                    (if (arabic) "جارٍ تحميل " else "Downloading ") + (if (arabic) it.labelAr else it.labelEn)
+                } ?: if (arabic) "جارٍ التحميل…" else "Downloading…",
+                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
             )
-        }
-
-        if (downloading && progress > 0f && progress < 1f) {
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                color = tokens.brand,
-            )
+            if (progress > 0f && progress < 1f) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    color = tokens.brand,
+                )
+            }
         }
 
         if (failed) {
@@ -207,14 +271,15 @@ internal fun DbSectionCard(
         DdPrimaryButton(
             label = when {
                 downloading -> if (arabic) "جارٍ التحميل…" else "Downloading…"
-                n != null -> if (arabic) "تحميل التحديث" else "Download update"
-                // Nothing on the phone yet: the useful action is the download, not a check that
-                // answers "there is one, tap again".
-                installed == null -> if (arabic) "تحميل قاعدة البيانات" else "Download the database"
+                anyMissing -> if (arabic) "تحميل قاعدة البيانات" else "Download the database"
+                newer.isNotEmpty() -> if (arabic) "تحميل التحديث" else "Download update"
                 else -> if (arabic) "تحقق من تحديث القاعدة" else "Check for database update"
             },
             tokens = tokens,
-            onClick = { val m = n; if (m != null) download(m) else check(thenDownload = installed == null) },
+            onClick = {
+                val need = DeviceDb.Part.values().filter { newer.containsKey(it) || metas[it] == null }
+                if (need.isNotEmpty()) download(need) else check(thenDownload = false)
+            },
             icon = YpIcons.Refresh,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -232,8 +297,15 @@ internal fun builtDate(iso: String?, arabic: Boolean): String? {
     }
 }
 
-/** "81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", with Western digits and grouped thousands. */
-internal fun contentsLine(meta: DeviceDb.Meta, arabic: Boolean): String {
+/**
+ * "81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", with Western digits and grouped thousands.
+ *
+ * The counts belong to the static file for products and to the changing file for interactions and
+ * dose rules, so this line describes the pair together; it is empty when neither is on the phone,
+ * which is when the card shows the sentence about the first download instead.
+ */
+internal fun contentsLine(meta: DeviceDb.Meta?, arabic: Boolean): String {
+    if (meta == null) return ""
     val products = String.format(Locale.US, "%,d", meta.products)
     val pairs = String.format(Locale.US, "%,d", meta.pairs)
     val rules = String.format(Locale.US, "%,d", meta.doseRules)
