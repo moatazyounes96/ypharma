@@ -52,8 +52,10 @@ import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -66,6 +68,29 @@ import kotlinx.coroutines.coroutineScope
 
 /** Feeds the instant-results panel in a JVM test, where the encrypted name index has no rows. */
 internal var HomeSuggestionOverride: List<String>? = null
+
+/**
+ * The suggestion names for what was typed, ranked by [NameIndex] and shaped into the dropdown's list.
+ *
+ * Called from the debounced search block, off the frame thread. The shaping is its own function so a
+ * test can hold the expression it replaced and compare the two lists: a faster suggestion list that
+ * offers different names is a regression, not an optimisation.
+ */
+internal fun homeSuggestions(term: String, ar: Boolean): List<String> {
+    Perf.begin("suggest-rank")
+    val ranked = runCatching { NameIndex.ranked(term.trim(), 24) }.getOrElse { emptyList() }
+    val out = shapeSuggestions(ranked, ar)
+    Perf.end("suggest-rank")
+    return out
+}
+
+/** The list shaping itself, exactly as it was when it ran inline in composition. */
+internal fun shapeSuggestions(ranked: List<NameIndex.Hit>, ar: Boolean, limit: Int = 6): List<String> =
+    ranked.map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .take(limit)
 internal var HomeSlidesPreviewOverride: List<CloudCatalogRepository.HomeSlide>? = null
 
 @Composable
@@ -135,24 +160,25 @@ fun HomeScreen(
                         }
                     }
                 }
-                val suggestions = remember(query, ar) {
-                    if (query.trim().length < 2) emptyList()
-                    else {
-                        // Measured where it is before moving it: this runs inside composition, on the
-                        // frame thread, once per distinct query, and the number decides what happens
-                        // next. See suggest-rank in perf-marks.txt.
-                        Perf.begin("suggest-rank")
-                        val ranked = (HomeSuggestionOverride ?: runCatching {
-                            NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
-                        }.getOrElse { emptyList() })
-                            .map { it.trim() }
-                            .filter { it.isNotEmpty() }
-                            .distinctBy { it.lowercase() }
-                            .take(6)
-                        Perf.end("suggest-rank")
-                        ranked
+                // The suggestion list is ranked in the debounced block, off the frame thread.
+                //
+                // It used to run inside a remember during composition: a rank over the whole name
+                // index, on the frame thread, once per character typed. That is the wrong place for it
+                // whatever it costs, and on the emulator it cost the keystroke ~440 ms before the
+                // search even started (search-dispatch, run 49223997819). The list is the same list;
+                // only where and when it is computed changed.
+                var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
+                LaunchedEffect(term, ar) {
+                    if (HomeSuggestionOverride != null || term.length < 2) {
+                        rankedSuggestions = emptyList()
+                        return@LaunchedEffect
                     }
+                    delay(280)
+                    rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar) }
                 }
+                // The test hook stays synchronous: the screenshot tests set it and expect a frame with
+                // the dropdown already drawn.
+                val suggestions = HomeSuggestionOverride ?: rankedSuggestions
 
                 // ===== HEADER: curved, wordmark, prompt, live search =====
                 Column(
