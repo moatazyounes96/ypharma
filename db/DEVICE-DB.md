@@ -86,12 +86,14 @@ catalogue project it came from). That script is what a full rebuild would need.
 `catalogue.version.txt`, published next to the file, is the whole update protocol:
 
 ```json
-{"version":2026121401,"bytes":62350602,"sha256":"d1e9a3fa…334dab","built":"2026-12-14","products":81191,"pairs":116244,"dose_rules":281,"leaflet":false}
+{"version":2026121401,"bytes":62350602,"db_bytes":216694784,"sha256":"d1e9a3fa…334dab","built":"2026-12-14","products":81191,"pairs":116244,"dose_rules":281,"leaflet":false}
 ```
 
 It is the same contract `bundle.version.txt` and `names.version.txt` already use: the phone asks
 this ~200-byte file whether it needs a new copy, and pays for the 59.5 MiB only when the answer
-changed. `sha256` is over the **gzip file as published**, so a truncated or swapped download is
+changed. `bytes` is the gzip as published and `db_bytes` the file it unpacks to, which is what the
+phone checks its free space against before it starts (the new file has to fit beside the old one
+for the length of the swap). `sha256` is over the **gzip file as published**, so a truncated or swapped download is
 discarded rather than opened.
 
 Publish order matters: upload `catalogue.v1.db.gz` first, then write the version file. A version

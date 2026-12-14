@@ -151,7 +151,7 @@ BYTES=$(stat -c %s "$DB.gz")
 DISK=$(stat -c %s "$DB")
 
 cat > "$OUT/catalogue.version.txt" <<JSON
-{"version":$VERSION,"bytes":$BYTES,"sha256":"$SHA","built":"${BUILT%% *}","products":$(sqlite3 "$DB" 'select count(*) from product'),"pairs":$(sqlite3 "$DB" 'select count(*) from interaction_pair'),"dose_rules":$(sqlite3 "$DB" 'select count(*) from dose_rule'),"leaflet":false}
+{"version":$VERSION,"bytes":$BYTES,"db_bytes":$DISK,"sha256":"$SHA","built":"${BUILT%% *}","products":$(sqlite3 "$DB" 'select count(*) from product'),"pairs":$(sqlite3 "$DB" 'select count(*) from interaction_pair'),"dose_rules":$(sqlite3 "$DB" 'select count(*) from dose_rule'),"leaflet":false}
 JSON
 
 echo "db_bytes=$DISK"

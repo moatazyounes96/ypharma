@@ -1,0 +1,256 @@
+package com.younes.ypharma
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.younes.ypharma.data.DeviceDb
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.GZIPOutputStream
+
+/**
+ * The database download, including every way it is allowed to fail.
+ *
+ * The property under test is not "a good download works". It is that **nothing a bad download does
+ * can take away the database the phone already has**, because that file is what answers search when
+ * the network is gone, and a user who opens search to an empty screen has lost the feature this
+ * whole path exists for. So each failure below starts with a working copy in place and then proves
+ * the copy is still there, byte for byte.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
+class DeviceDbTest {
+
+    private val ctx: Context get() = ApplicationProvider.getApplicationContext()
+
+    @After
+    fun tearDown() {
+        DeviceDb.close()
+        File(ctx.filesDir, DeviceDb.FILE).delete()
+        File(ctx.filesDir, "catalogue.v1.db.part").delete()
+        File(ctx.filesDir, "catalogue.v1.version").delete()
+        File(ctx.filesDir, "catalogue.v1.meta").delete()
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /** A database that is ours: build_info says yp-db, and there is one product. */
+    private fun ourDatabase(products: Int = 1): ByteArray {
+        val f = File(ctx.filesDir, "fixture.db")
+        f.delete()
+        SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
+            db.execSQL("CREATE TABLE build_info (key TEXT PRIMARY KEY, value TEXT)")
+            db.execSQL("INSERT INTO build_info VALUES ('format','yp-db')")
+            db.execSQL("INSERT INTO build_info VALUES ('version','2026121401')")
+            db.execSQL("CREATE TABLE product (product_id TEXT PRIMARY KEY, name_key TEXT)")
+            for (i in 0 until products) {
+                db.execSQL("INSERT INTO product VALUES ('p$i','name $i')")
+            }
+        }
+        return f.readBytes()
+    }
+
+    private fun gzip(bytes: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(bytes) }
+        return out.toByteArray()
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun versionText(version: Long, gz: ByteArray, dbBytes: Long = 200_000_000L): String =
+        """{"version":$version,"bytes":${gz.size},"db_bytes":$dbBytes,"sha256":"${sha256(gz)}","built":"2026-12-14","products":1,"pairs":0,"dose_rules":0,"leaflet":false}"""
+
+    private class Fake(
+        private val versionText: String? = null,
+        private val body: ByteArray? = null,
+        private val onOpen: () -> Unit = {},
+    ) : DeviceDb.Transport {
+        override fun text(url: String): String? = versionText
+        override fun open(url: String): DeviceDb.Stream? {
+            onOpen()
+            val b = body ?: return null
+            return DeviceDb.Stream(ByteArrayInputStream(b), b.size.toLong())
+        }
+    }
+
+    private fun seedExistingDatabase(bytes: ByteArray, version: Long = 1) {
+        File(ctx.filesDir, DeviceDb.FILE).writeBytes(bytes)
+        File(ctx.filesDir, "catalogue.v1.version").writeText(version.toString())
+    }
+
+    private fun existing(): ByteArray = File(ctx.filesDir, DeviceDb.FILE).readBytes()
+
+    // ---------------------------------------------------------------- the version file
+
+    @Test
+    fun `parses the published version file, with spaces and extra keys`() {
+        val published = """{"version": 2026121001, "rows": 83323, "bytes": 3283229, "sha256": "09a1fc34", "built": "2026-12-10T20:48:59Z", "note": "names"}"""
+        val meta = DeviceDb.parseMeta(published)
+        assertEquals(2026121001L, meta?.version)
+        assertEquals(3283229L, meta?.bytes)
+        assertEquals("09a1fc34", meta?.sha256)
+        assertEquals("2026-12-10T20:48:59Z", meta?.built)
+    }
+
+    @Test
+    fun `a version file without a version is not a version file`() {
+        assertNull(DeviceDb.parseMeta(null))
+        assertNull(DeviceDb.parseMeta(""))
+        assertNull(DeviceDb.parseMeta("not json"))
+        assertNull(DeviceDb.parseMeta("""{"bytes":10}"""))
+        assertNull(DeviceDb.parseMeta("""{"version":0}"""))
+        assertNull(DeviceDb.parseMeta("""{"version":-3}"""))
+    }
+
+    @Test
+    fun `the database build's own version file parses`() {
+        val meta = DeviceDb.parseMeta(
+            """{"version":2026121401,"bytes":62350602,"db_bytes":216694784,"sha256":"d1e9a3fa","built":"2026-12-14","products":81191,"pairs":116244,"dose_rules":281,"leaflet":false}"""
+        )
+        assertEquals(2026121401L, meta?.version)
+        assertEquals(216694784L, meta?.dbBytes)
+        assertEquals(81191L, meta?.products)
+        assertEquals(116244L, meta?.pairs)
+        assertEquals(281L, meta?.doseRules)
+    }
+
+    // ---------------------------------------------------------------- the check
+
+    @Test
+    fun `a newer version on the server is offered, an equal or older one is not`() = runBlocking {
+        seedExistingDatabase(ourDatabase(), version = 5)
+        assertEquals(DeviceDb.Check.UpToDate, DeviceDb.check(ctx, Fake(versionText(5, gzip(ourDatabase())))))
+        assertEquals(DeviceDb.Check.UpToDate, DeviceDb.check(ctx, Fake(versionText(4, gzip(ourDatabase())))))
+        val newer = DeviceDb.check(ctx, Fake(versionText(6, gzip(ourDatabase()))))
+        assertTrue(newer is DeviceDb.Check.Newer)
+        assertEquals(6L, (newer as DeviceDb.Check.Newer).meta.version)
+    }
+
+    @Test
+    fun `offline, a 404 and a broken version file all read as failed and change nothing`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        assertEquals(DeviceDb.Check.Failed, DeviceDb.check(ctx, Fake(versionText = null)))
+        assertEquals(DeviceDb.Check.Failed, DeviceDb.check(ctx, Fake(versionText = "garbage")))
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue(existing().contentEquals(before))
+    }
+
+    // ---------------------------------------------------------------- the download
+
+    @Test
+    fun `a good download lands, and the version and meta are written after it`() = runBlocking {
+        val gz = gzip(ourDatabase(products = 3))
+        val result = DeviceDb.download(ctx, DeviceDb.parseMeta(versionText(7, gz))!!, transport = Fake(body = gz), freeBytes = { Long.MAX_VALUE })
+        assertEquals(DeviceDb.Download.Ready(7), result)
+        assertEquals(7L, DeviceDb.storedVersion(ctx))
+        assertEquals(3L, DeviceDb.productCount(ctx))
+        assertEquals(7L, DeviceDb.storedMeta(ctx)?.version)
+        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+    }
+
+    @Test
+    fun `a sha256 mismatch keeps the database the phone already had`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val gz = gzip(ourDatabase(products = 3))
+        // A version file that names a different file than the one served: exactly a swapped or
+        // rebuilt-in-place download.
+        val meta = DeviceDb.parseMeta(versionText(7, gzip(ourDatabase(products = 2))))!!
+        assertEquals(DeviceDb.Download.HashMismatch, DeviceDb.download(ctx, meta, transport = Fake(body = gz), freeBytes = { Long.MAX_VALUE }))
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue(existing().contentEquals(before))
+        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+    }
+
+    @Test
+    fun `a body that stops halfway keeps the database the phone already had`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val gz = gzip(ourDatabase(products = 3))
+        val truncated = gz.copyOf(gz.size / 2)
+        val meta = DeviceDb.parseMeta(versionText(7, gz))!!
+        assertEquals(DeviceDb.Download.Failed, DeviceDb.download(ctx, meta, transport = Fake(body = truncated), freeBytes = { Long.MAX_VALUE }))
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue(existing().contentEquals(before))
+        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+    }
+
+    @Test
+    fun `a body that is not gzip at all keeps the database the phone already had`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val body = "this is an apache error page, not a database".toByteArray()
+        val meta = DeviceDb.parseMeta(versionText(7, body))!!
+        assertEquals(DeviceDb.Download.Failed, DeviceDb.download(ctx, meta, transport = Fake(body = body), freeBytes = { Long.MAX_VALUE }))
+        assertTrue(existing().contentEquals(before))
+    }
+
+    @Test
+    fun `a gzip that is not our database is refused after it is whole`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        // Valid gzip, valid sqlite, but no build_info: someone else's file, or a build from a
+        // different product.
+        val stranger = File(ctx.filesDir, "stranger.db")
+        stranger.delete()
+        SQLiteDatabase.openOrCreateDatabase(stranger, null).use { db ->
+            db.execSQL("CREATE TABLE product (product_id TEXT)")
+        }
+        val gz = gzip(stranger.readBytes())
+        val meta = DeviceDb.parseMeta(versionText(7, gz))!!
+        assertEquals(DeviceDb.Download.NotOurFile, DeviceDb.download(ctx, meta, transport = Fake(body = gz), freeBytes = { Long.MAX_VALUE }))
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue(existing().contentEquals(before))
+    }
+
+    @Test
+    fun `without room for the new file beside the old one nothing is downloaded`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val gz = gzip(ourDatabase(products = 3))
+        val meta = DeviceDb.parseMeta(versionText(7, gz))!!
+        var opened = false
+        val result = DeviceDb.download(
+            ctx, meta,
+            transport = Fake(body = gz, onOpen = { opened = true }),
+            freeBytes = { DeviceDb.neededBytes(meta, before.size.toLong()) - 1 },
+        )
+        assertEquals(DeviceDb.Download.NoSpace, result)
+        assertFalse("the network must not be touched when there is no room", opened)
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue(existing().contentEquals(before))
+    }
+
+    @Test
+    fun `a server that refuses the file keeps the database the phone already had`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val meta = DeviceDb.parseMeta(versionText(7, gzip(ourDatabase())))!!
+        assertEquals(DeviceDb.Download.Failed, DeviceDb.download(ctx, meta, transport = Fake(body = null), freeBytes = { Long.MAX_VALUE }))
+        assertTrue(existing().contentEquals(before))
+    }
+
+    @Test
+    fun `no database on the phone reads as not ready rather than as an error`() {
+        assertEquals(0L, DeviceDb.storedVersion(ctx))
+        assertFalse(DeviceDb.hasDatabase(ctx))
+        assertFalse(DeviceDb.ready)
+        assertNull(DeviceDb.open(ctx))
+        assertEquals(0L, DeviceDb.productCount(ctx))
+    }
+}
