@@ -237,7 +237,11 @@ fun DoseScreen(
         if (status != null) {
             com.younes.ypharma.data.DoseGate.applyServerStatus(gate, status, System.currentTimeMillis())
         }
-        releaseUnknown = false
+        // "Could not check" and "not released" are different sentences, and the app has to say the
+        // true one. This line used to be an unconditional false, which made the unavailable state
+        // unreachable outside the preview override: with the network off, the screen told a reader
+        // the rules were pending review when in fact it had not reached the server at all.
+        releaseUnknown = status == null
         reviewPending = !com.younes.ypharma.data.DoseGate.isOpen(gate, System.currentTimeMillis())
     }
 
