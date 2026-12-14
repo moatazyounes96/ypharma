@@ -2035,7 +2035,12 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
             com.younes.ypharma.data.CompanyLogoStore.forUrl(ctx, imgUrl)
         }
     }
-    val name = p.tradeNameEn.trim().ifBlank { "—" }
+    // The Arabic name, the same choice the medicine page makes. This card ignored `ar` entirely and
+    // printed the English name on an Arabic screen, which for cosmetics meant two thirds of the
+    // catalogue reading as a mixed-language page (frame screens-ar/17-state-long-name-detail, 14 Dec).
+    val cosNameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
+    val name = (if (ar) cosNameAr?.takeIf { it.isNotBlank() } else null)
+        ?: p.tradeNameEn.trim().ifBlank { "—" }
     val pack = cosPackSize(p.tradeNameEn)
     val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
     val desc = cos?.desc?.trim()
@@ -2052,7 +2057,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                     bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
                 ) { YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4)
+                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     if (pack != null) {
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 4.dp)) {
                             Text((if (ar) "العبوة: " else "Pack: ") + pack, style = st(12f, FontWeight.Bold, DC.Green))
