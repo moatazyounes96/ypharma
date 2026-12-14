@@ -24,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import com.younes.ypharma.Perf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
@@ -50,8 +52,10 @@ import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -64,6 +68,29 @@ import kotlinx.coroutines.coroutineScope
 
 /** Feeds the instant-results panel in a JVM test, where the encrypted name index has no rows. */
 internal var HomeSuggestionOverride: List<String>? = null
+
+/**
+ * The suggestion names for what was typed, ranked by [NameIndex] and shaped into the dropdown's list.
+ *
+ * Called from the debounced search block, off the frame thread. The shaping is its own function so a
+ * test can hold the expression it replaced and compare the two lists: a faster suggestion list that
+ * offers different names is a regression, not an optimisation.
+ */
+internal fun homeSuggestions(term: String, ar: Boolean): List<String> {
+    Perf.begin("suggest-rank")
+    val ranked = runCatching { NameIndex.ranked(term.trim(), 24) }.getOrElse { emptyList() }
+    val out = shapeSuggestions(ranked, ar)
+    Perf.end("suggest-rank")
+    return out
+}
+
+/** The list shaping itself, exactly as it was when it ran inline in composition. */
+internal fun shapeSuggestions(ranked: List<NameIndex.Hit>, ar: Boolean, limit: Int = 6): List<String> =
+    ranked.map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .take(limit)
 internal var HomeSlidesPreviewOverride: List<CloudCatalogRepository.HomeSlide>? = null
 
 @Composable
@@ -101,6 +128,9 @@ fun HomeScreen(
         focus.clearFocus()
     }
     fun pickQuery(next: String) {
+        // A name picked from the dropdown or from the recents: the interval the owner calls
+        // "suggestion tap to the list". It ends on the frame that draws the first row.
+        Perf.begin("suggestion-to-results")
         query = next
         panelOpen = false
         focus.clearFocus()
@@ -113,27 +143,46 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize()) {
             DdCanvas(tokens) {
                 val term = query.trim()
-                val showResults = term.length >= 2 || category != null
+                // One character used to leave the panel closed, so typing "a" showed the tool grid and
+                // said nothing about why nothing was searched (frame 16-state-one-char, 14 Dec). The
+                // panel opens as soon as there is a character, and the existing "type at least two
+                // letters" card explains itself.
+                val showResults = term.isNotEmpty() || category != null
                 val hits by key(term, category, refresh) {
                     produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
                         value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
                             Resource.Success(emptyList())
                         } else {
+                            Perf.end("search-dispatch")
                             delay(280)
-                            loadCatalogResults(term, category)
+                            // The wait is the debounce plus whatever the state change costs; the
+                            // search itself is timed inside OfflineBundle.search.
+                            Perf.end("search-wait")
+                            val rowsFound = loadCatalogResults(term, category)
+                            Perf.begin("results-to-row")
+                            rowsFound
                         }
                     }
                 }
-                val suggestions = remember(query, ar) {
-                    if (query.trim().length < 2) emptyList()
-                    else (HomeSuggestionOverride ?: runCatching {
-                        NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
-                    }.getOrElse { emptyList() })
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .distinctBy { it.lowercase() }
-                        .take(6)
+                // The suggestion list is ranked in the debounced block, off the frame thread.
+                //
+                // It used to run inside a remember during composition: a rank over the whole name
+                // index, on the frame thread, once per character typed. That is the wrong place for it
+                // whatever it costs, and on the emulator it cost the keystroke ~440 ms before the
+                // search even started (search-dispatch, run 49223997819). The list is the same list;
+                // only where and when it is computed changed.
+                var rankedSuggestions by remember { mutableStateOf(emptyList<String>()) }
+                LaunchedEffect(term, ar) {
+                    if (HomeSuggestionOverride != null || term.length < 2) {
+                        rankedSuggestions = emptyList()
+                        return@LaunchedEffect
+                    }
+                    delay(280)
+                    rankedSuggestions = withContext(Dispatchers.Default) { homeSuggestions(term, ar) }
                 }
+                // The test hook stays synchronous: the screenshot tests set it and expect a frame with
+                // the dropdown already drawn.
+                val suggestions = HomeSuggestionOverride ?: rankedSuggestions
 
                 // ===== HEADER: curved, wordmark, prompt, live search =====
                 Column(
@@ -183,7 +232,15 @@ fun HomeScreen(
                             tokens = tokens,
                             ar = ar,
                             query = query,
-                            onQueryChange = { query = it; panelOpen = true },
+                            onQueryChange = {
+                                query = it; panelOpen = true
+                                Perf.begin("type-to-first-row")
+                                Perf.begin("search-wait")
+                                // The same instant, closed when the search block actually starts: the
+                                // difference between this and search-wait is the debounce, and what is
+                                // left over is what the state change itself costs.
+                                Perf.begin("search-dispatch")
+                            },
                             onSubmit = {
                                 panelOpen = false
                                 focus.clearFocus()
@@ -204,7 +261,14 @@ fun HomeScreen(
                     // header stays pinned there. This branch is flagged in the report.
                     YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
                 }
-                if (panelOpen && suggestions.isNotEmpty()) {
+                // At a large font scale the suggestion list and the results cannot both fit above the
+                // keyboard: the results were squeezed to nothing and the screen read as "no matches"
+                // under a category heading (frame 24-state-font200-results, 14 Dec). So when the text is
+                // big and there are rows to show, the rows win and the shortcut list steps aside. At
+                // the design size nothing changes.
+                val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+                val haveRows = (hits as? Resource.Success)?.data?.isNotEmpty() == true
+                if (panelOpen && suggestions.isNotEmpty() && !(bigText && haveRows)) {
                     HomeSearchDropdown(
                         tokens = tokens, ar = ar, names = suggestions,
                         onPick = { name -> pickQuery(name) },
@@ -257,7 +321,18 @@ fun HomeScreen(
                                             CatalogResultCard(row, ar,
                                                 showCategory = i == 0 || rows[i - 1].category != row.category,
                                                 first = i == 0,
+                                                // The end of "keystroke to first row" is the frame that
+                                                // actually drew it, not the state that made it.
+                                                modifier = if (i == 0) Modifier.drawWithContent {
+                                                    drawContent()
+                                                    // Whichever of the two intervals is open closes
+                                                    // here: the keystroke's and the picked name's.
+                                                    Perf.end("type-to-first-row")
+                                                    Perf.end("suggestion-to-results")
+                                                    Perf.end("results-to-row")
+                                                } else Modifier,
                                             ) {
+                                                Perf.begin("result-to-detail")
                                                 panelOpen = false
                                                 focus.clearFocus()
                                                 openCatalogResult(row, term, onOpenDetail)

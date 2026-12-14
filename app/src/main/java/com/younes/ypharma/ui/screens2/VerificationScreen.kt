@@ -231,7 +231,7 @@ fun VerificationScreen(
             role = role,
             syndicate = syndicate,
             practice = practice,
-            files = picked.map { VerificationFile(it.name, sizeLabel(it.size)) },
+            files = picked.map { VerificationFile(it.name, sizeLabel(it.size, arabic)) },
             note = note,
             busy = busy,
             message = message,
@@ -249,10 +249,15 @@ fun VerificationScreen(
     )
 }
 
-private fun sizeLabel(bytes: Long): String = when {
-    bytes >= 1024 * 1024 -> String.format("%.1f MB", bytes / 1024f / 1024f)
-    bytes >= 1024 -> "${bytes / 1024} KB"
-    else -> "$bytes B"
+/**
+ * The size of the document the user just attached. The format is pinned to Locale.US so the digits
+ * are Western on an Arabic-locale phone (a default-locale "%.1f" prints ٢٤٫١ there), and the unit is
+ * worded for the language by ArNum like every other measure in the app.
+ */
+private fun sizeLabel(bytes: Long, arabic: Boolean): String = when {
+    bytes >= 1024 * 1024 -> ArNum.measure(String.format(java.util.Locale.US, "%.1f", bytes / 1024.0 / 1024.0), "MB", arabic)
+    bytes >= 1024 -> ArNum.measure((bytes / 1024).toString(), "KB", arabic)
+    else -> ArNum.measure(bytes.toString(), "B", arabic)
 }
 
 /** The screen as it is drawn, in all four states. */

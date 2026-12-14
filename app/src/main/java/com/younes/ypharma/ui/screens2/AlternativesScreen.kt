@@ -69,9 +69,11 @@ fun AlternativesScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var hitsFailed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
+    var peersFailed by remember { mutableStateOf(false) }
     var peersLoading by remember { mutableStateOf(false) }
     var peersLoaded by remember { mutableStateOf(false) }
     var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
@@ -89,6 +91,9 @@ fun AlternativesScreen(
         // Any department: a biological product's alternatives are biological products, and the
         // picker used to ask for "drugs" only, so it could never find them (M-14).
         val r = CloudCatalogRepository.searchLocal(query.trim(), null, 20)
+        // A search that failed is not a search that found nothing: the screen says so, the way Home
+        // does with its "Unable to load catalog" card and the way Interactions puts it in words.
+        hitsFailed = r !is Resource.Success
         hits = if (r is Resource.Success) r.data else emptyList()
         loading = false
     }
@@ -111,7 +116,11 @@ fun AlternativesScreen(
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
-            peers = CloudCatalogRepository.fetchSameIngredient(detail)
+            val fetched = CloudCatalogRepository.fetchSameIngredient(detail)
+            // A failed request is not an empty answer: the card says it could not check, the way the
+            // Availability card does, instead of claiming there are no similar medicines.
+            peersFailed = fetched == null
+            peers = fetched ?: emptyList()
             peersLoading = false; peersLoaded = true
         }
         val aov = AlternativesAtcOverride
@@ -165,7 +174,30 @@ fun AlternativesScreen(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
                     }
                 }
-                if (!loading && query.trim().length >= 2 && hits.isEmpty()) {
+                // The resting screen used to be the header, the field and then nothing: a blank page
+                // that told a user who had just arrived nothing at all (device sweep, 13 Dec). The
+                // other two tools explain what to do when empty, and this one now does the same.
+                if (!loading && query.isBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        if (arabic) "اكتب اسم الدواء عشان تشوف بدايله من نفس المجموعة العلاجية."
+                        else "Type a drug name to see its alternatives in the same therapeutic group.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!loading && hitsFailed && query.trim().length >= 2) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "تعذر البحث دلوقتي. دي مش \"مفيش نتائج\"، ده رد مجاش."
+                        else "Couldn't search just now. That is not \"no results\": the reply never arrived.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!loading && query.trim().length >= 2 && hits.isEmpty() && !hitsFailed) {
                     Spacer(Modifier.height(10.dp))
                     Text(
                         if (arabic) "لا توجد نتائج" else "No results",
@@ -182,7 +214,7 @@ fun AlternativesScreen(
                         Modifier.fillMaxWidth().clickable { picked = h }.padding(vertical = 2.dp),
                     ) {
                         Text(
-                            if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn,
+                            cleanTradeName(if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn),
                             style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -246,7 +278,17 @@ fun AlternativesScreen(
                     }
                 }
             }
-            if (peersLoaded && peers.isEmpty()) {
+            if (peersLoaded && peersFailed) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "مقدرناش نتحقق دلوقتي" else "Couldn't check now",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (peersLoaded && peers.isEmpty() && !peersFailed) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
                         if (arabic) "مفيش منتجات تانية بنفس المادة الفعالة من شركة تانية في الكتالوج."

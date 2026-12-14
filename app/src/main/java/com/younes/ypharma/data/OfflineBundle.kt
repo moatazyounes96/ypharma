@@ -1,0 +1,288 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+import com.younes.ypharma.CategoryLabels
+import com.younes.ypharma.Perf
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.util.zip.GZIPInputStream
+
+/**
+ * The whole searchable catalogue, on the device.
+ *
+ * One gzip stream from the site, version-stamped and checksummed exactly like the name index:
+ *
+ * ```
+ * {"format":"yp-bundle","format_version":1,"version":2026121301,"sections":{...}}
+ * #products
+ * id \t legacy_row \t dept \t name_en \t name_ar \t strength \t form_en \t form_ar \t company_id \t atc \t ing_en \t ing_ar
+ * #ingredients
+ * #interactions
+ * #dose_rules
+ * ```
+ *
+ * Why: search used to be seven server calls per query (one per department). A scan of 83,323 local
+ * rows answers in milliseconds and costs no egress, and the database is touched only when the user
+ * opens a result for its price, availability and leaflet — which is the rule the owner set on
+ * 13 December 2026.
+ *
+ * The ranking tiers are the name index's, deliberately: exact name, name prefix, word prefix,
+ * ingredient, contains. Two search surfaces that rank differently are the bug this avoids.
+ */
+internal object OfflineBundle {
+
+    class Row(
+        val productId: String?,
+        val rowNo: Long,
+        val dept: String?,
+        val nameEn: String,
+        val nameAr: String?,
+        val strength: String?,
+        val formEn: String?,
+        val formAr: String?,
+        val companyId: String?,
+        val atc: String?,
+        val ingEn: String?,
+        val ingAr: String?,
+    ) {
+        /**
+         * The lowercase name and ingredient, computed once when the bundle is parsed.
+         *
+         * The scan used to call `nameEn.lowercase()` for every one of 83,323 rows on every keystroke,
+         * and `ingEn.lowercase()` for every row that fell through to the third tier - two fresh
+         * strings per row per character typed. The comparison is unchanged, because these are the same
+         * strings `lowercase()` produced; only the moment they are produced moved.
+         */
+        val nameEnLower: String = nameEn.lowercase()
+        val ingEnLower: String? = ingEn?.lowercase()
+    }
+
+    private const val FILE = "bundle.v1.gz"
+    private const val ASSET = "bundle.v1.dat"
+    private const val VERSION_FILE = "bundle.v1.version"
+    private const val VERSION_URL = "https://ypharma.kineticegypt.com/bundle.version.txt"
+    private const val BUNDLE_URL = "https://ypharma.kineticegypt.com/bundle.v1.gz"
+
+    /**
+     * The signature slot. Empty until the owner's public key exists (13 Dec 2026: the private half
+     * can only be placed in the repository's Actions secrets by hand, so the key is not made yet).
+     * While it is empty the bundle is trusted on its sha256 over HTTPS, and the seed inside the APK is
+     * covered by the APK signature. Filling it in is a one-line change here plus a call to [verify].
+     */
+    private const val BUNDLE_PUBLIC_KEY_B64 = "" // TODO: owner's ECDSA P-256 public key
+
+    /** The version the phone holds, or 0 when it holds nothing. */
+    fun storedVersion(ctx: Context): Long =
+        try { File(ctx.filesDir, VERSION_FILE).readText().trim().toLong() } catch (_: Exception) { 0L }
+
+    @Volatile private var rows: List<Row> = emptyList()
+
+    val ready: Boolean get() = rows.isNotEmpty()
+
+    /** Every product row, for the code that used to read a separate names seed. */
+    fun all(): List<Row> = rows
+
+    @Volatile private var byId: Map<String, Row>? = null
+
+    /** The row for a product id, from the device. Null when the bundle does not hold it. */
+    fun rowFor(productId: String): Row? {
+        val idx = byId ?: buildMap {
+            for (r in rows) {
+                val id = r.productId
+                if (!id.isNullOrBlank()) put(id, r)
+            }
+        }.also { byId = it }
+        return idx[productId]
+    }
+    val size: Int get() = rows.size
+
+    fun parse(bytes: ByteArray): List<Row> =
+        GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(Charsets.UTF_8).useLines { parse(it) }
+
+    fun parse(lines: Sequence<String>): List<Row> {
+        val out = ArrayList<Row>(90000)
+        var section = ""
+        var first = true
+        for (line in lines) {
+            if (first) { first = false; continue }        // the JSON header
+            if (line.startsWith("#")) { section = line.substring(1).trim(); continue }
+            if (section != "products" || line.isBlank()) continue
+            val p = line.split('\t')
+            if (p.size < 12) continue
+            val rowNo = p[1].trim().toLongOrNull() ?: 0L
+            val nameEn = p[3].trim()
+            if (nameEn.isBlank()) continue
+            out += Row(
+                productId = p[0].trim().takeIf { it.isNotEmpty() },
+                rowNo = rowNo,
+                dept = p[2].trim().takeIf { it.isNotEmpty() }?.let { CategoryLabels.normalizeDepartment(it) },
+                nameEn = nameEn,
+                nameAr = p[4].trim().takeIf { it.isNotEmpty() },
+                strength = p[5].trim().takeIf { it.isNotEmpty() },
+                formEn = p[6].trim().takeIf { it.isNotEmpty() },
+                formAr = p[7].trim().takeIf { it.isNotEmpty() },
+                companyId = p[8].trim().takeIf { it.isNotEmpty() },
+                atc = p[9].trim().takeIf { it.isNotEmpty() },
+                ingEn = p[10].trim().takeIf { it.isNotEmpty() },
+                ingAr = p[11].trim().takeIf { it.isNotEmpty() },
+            )
+        }
+        return out
+    }
+
+    /**
+     * Fetch the version file, download the bundle only when it is newer, and keep the copy the search
+     * reads. Returns the version now on the device.
+     *
+     * The version file is a few hundred bytes and the bundle is a few megabytes, so the phone asks the
+     * cheap question on every launch and pays for the big answer only when the answer changed — the
+     * same contract the name index already uses. A download is only accepted when its sha256 matches
+     * the one the version file states, so a truncated or swapped file is discarded rather than parsed.
+     */
+    suspend fun ensure(ctx: Context): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        load(ctx)
+        val current = storedVersion(ctx)
+        val meta = try { httpText(VERSION_URL) } catch (_: Exception) { null } ?: return@withContext current
+        val remote = parseVersion(meta)
+        if (remote == null || remote.version <= current) return@withContext current
+        val bytes = try { httpBytes(BUNDLE_URL) } catch (_: Exception) { null } ?: return@withContext current
+        if (remote.sha256.isNotEmpty() && sha256Hex(bytes) != remote.sha256.lowercase()) return@withContext current
+        val parsed = try { parse(bytes) } catch (_: Exception) { emptyList() }
+        if (parsed.isEmpty()) return@withContext current
+        try {
+            File(ctx.filesDir, FILE).writeBytes(bytes)
+            File(ctx.filesDir, VERSION_FILE).writeText(remote.version.toString())
+        } catch (_: Exception) {
+            // A read-only cache still searches from memory for this launch.
+        }
+        rows = parsed
+        remote.version
+    }
+
+    class Meta(val version: Long, val bytes: Long, val sha256: String)
+
+    /** The version file: `{"version":2026121301,"bytes":3304277,"sha256":"..."}`. */
+    fun parseVersion(text: String): Meta? = try {
+        val o = org.json.JSONObject(text)
+        val v = o.optLong("version", 0L)
+        if (v <= 0L) null else Meta(v, o.optLong("bytes", 0L), o.optString("sha256", "").trim())
+    } catch (_: Exception) { null }
+
+    fun sha256Hex(bytes: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
+    private fun httpText(url: String): String? = httpBytes(url)?.toString(Charsets.UTF_8)
+
+    private fun httpBytes(url: String): ByteArray? {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000
+        c.readTimeout = 20000
+        c.requestMethod = "GET"
+        return try {
+            if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
+        } finally { c.disconnect() }
+    }
+
+    /** Load the cached bundle, or the shipped one on a first launch. Never the network. */
+    fun load(ctx: Context) {
+        if (rows.isNotEmpty()) return
+        val f = File(ctx.filesDir, FILE)
+        val bytes = try {
+            if (f.exists()) f.readBytes() else ctx.assets.open(ASSET).use { it.readBytes() }
+        } catch (_: Exception) {
+            null
+        }
+        if (bytes != null) {
+            rows = try { parse(bytes) } catch (_: Exception) { emptyList() }
+        }
+    }
+
+    /**
+     * The result list, from the device. Null when the bundle is not loaded, so a caller can fall back
+     * to the server rather than show an empty screen as if nothing matched.
+     */
+    fun search(query: String, dept: String?, limit: Int = 40): List<SearchIdxRow>? {
+        if (rows.isEmpty()) return null
+        val q = query.trim()
+        if (q.length < 2) return null
+        val ql = q.lowercase()
+        val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
+        val scored = ArrayList<Pair<Int, Row>>()
+        // The breakdown the owner asked for on 14 Dec 2026: how long the scan over every row takes,
+        // how long the sort takes, and how long building the result objects takes, kept apart so the
+        // fix follows the measurement instead of a guess.
+        Perf.begin("search-scan")
+        for (r in rows) {
+            if (target != null && r.dept != target) continue
+            val tier = tier(ql, r) ?: continue
+            scored += tier to r
+        }
+        Perf.end("search-scan")
+        Perf.note("search-rows", rows.size)
+        Perf.note("search-hits", scored.size)
+        Perf.begin("search-sort")
+        scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
+        Perf.end("search-sort")
+        Perf.begin("search-build")
+        val built = scored.take(limit).map { (t, r) ->
+            SearchIdxRow(
+                category = r.dept ?: "drugs",
+                rowNo = r.rowNo,
+                productId = r.productId,
+                tradeNameEn = r.nameEn,
+                tradeNameAr = r.nameAr,
+                sEn = r.strength,
+                sAr = r.strength,
+                shortFormEn = r.formEn,
+                shortFormAr = r.formAr,
+                ingredientEn = r.ingEn,
+                ingredientAr = r.ingAr,
+            )
+        }
+        Perf.end("search-build")
+        return built
+    }
+
+    /** The same five literal tiers the name index uses, and nothing else. */
+    internal fun tier(ql: String, r: Row): Int? {
+        val en = r.nameEnLower
+        return when {
+            en == ql -> 0
+            en.startsWith(ql) -> 1
+            startsWord(en, ql) -> 2
+            r.ingEnLower?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
+            en.contains(ql) -> 4
+            r.nameAr?.contains(ql) == true -> 4
+            else -> null
+        }
+    }
+
+    /** The delimiters `split` breaks a name on for the third tier. */
+    private const val WORD_DELIMS = " -/("
+
+    /**
+     * Tier 2: some word of the name starts with the query, where the words are what
+     * `split(' ', '-', '/', '(')` would return.
+     *
+     * That split built a list and a substring per word for every row that reached this tier - the
+     * bulk of the catalogue, on every keystroke - which was most of the second the scan took. The
+     * same question is answered here without allocating: a word starts where the name begins or
+     * where the character before the match is a delimiter.
+     *
+     * A query that itself contains one of those four characters cannot match a word at all, and the
+     * answer is false without looking: splitting removes every delimiter from every word, so no word
+     * can start with a string that has one in it. That case used to run the split, which is why the
+     * first measurement after this change was 66.7 ms for "panadol" and still 1011 ms for a query
+     * with a space in it - the guard was right but it was paying for a list to learn nothing.
+     */
+    private fun startsWord(en: String, ql: String): Boolean {
+        if (ql.any { it == ' ' || it == '-' || it == '/' || it == '(' }) return false
+        var i = en.indexOf(ql)
+        while (i >= 0) {
+            if (i == 0 || en[i - 1] in WORD_DELIMS) return true
+            i = en.indexOf(ql, i + 1)
+        }
+        return false
+    }
+}

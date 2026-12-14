@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import com.younes.ypharma.Perf
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -293,7 +295,10 @@ internal fun priceDisplay(num: String?): String? =
  * doses from name_strength_* split on " + " (catalog shape: "A + B" names, "x + y" strengths).
  * When the counts do not line up (a volume token like "5 ml", a messy blob), the card falls back
  * to a single row carrying the full ingredient text and the full strength text, so nothing is
- * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
+ * mis-paired. The unit is worded for the screen: "500 mg" in English, "500 مجم" in Arabic, the same
+ * as the header chips. This used to keep the English unit on the Arabic card, from a mockup that
+ * showed "50 mg"; Moa changed the rule on 14 Dec 2026, and the header chips follow it too, so one
+ * screen never shows the same strength two ways. Do not put the English unit back.
  */
 internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean = true): List<Pair<String, String?>> {
     val enNames = splitIngredients(p.activeIngredientEn)
@@ -456,9 +461,33 @@ fun DetailScreen(
     fun loadData() {
         DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
         if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
+        // The device answers first. Everything a first frame needs - both names, strength, form,
+        // company, ingredients - is in the bundle under this product id, so the page is drawn from
+        // the phone and the network call below only fills in what the bundle cannot know: price,
+        // availability and the leaflet. A product never opened before used to show a spinner and then
+        // an error with no connection; that is the wait this removes (owner's rule, 13 Dec).
+        val offlineRow = productId?.let { com.younes.ypharma.data.OfflineBundle.rowFor(it) }
+        if (offlineRow != null) {
+            detailState = Resource.Success(
+                PackageDetail(
+                    category = category,
+                    rowNo = if (offlineRow.rowNo > 0) offlineRow.rowNo else rowNo,
+                    productId = offlineRow.productId,
+                    tradeNameEn = offlineRow.nameEn,
+                    tradeNameAr = offlineRow.nameAr,
+                    nameStrengthEn = offlineRow.strength,
+                    nameStrengthAr = offlineRow.strength,
+                    activeIngredientEn = offlineRow.ingEn,
+                    activeIngredientAr = offlineRow.ingAr,
+                    dosageFormShortEn = offlineRow.formEn,
+                    dosageFormShortAr = offlineRow.formAr,
+                )
+            )
+            Perf.mark("detail-first-content"); Perf.end("result-to-detail")
+        }
         scope.launch {
-            detailState = Resource.Loading
-            detailState = if (productId != null) {
+            if (offlineRow == null) detailState = Resource.Loading
+            val fresh = if (productId != null) {
                 com.younes.ypharma.data.v3.YpCatalog.detail(
                     productId = productId,
                     lang = if (isArabicView) "ar" else "en",
@@ -481,6 +510,10 @@ fun DetailScreen(
                     CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
                 }
             }
+            // A failed refresh keeps the page the bundle already drew: the user came for the
+            // medicine, not for a network error, and the price blocks say they are unavailable.
+            if (fresh is Resource.Success || offlineRow == null) detailState = fresh
+            if (detailState is Resource.Success) { Perf.mark("detail-first-content"); Perf.end("result-to-detail") }
         }
     }
 
@@ -598,14 +631,15 @@ fun DetailScreen(
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
                         val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
                         val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
-                        val ddName = (if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—"
+                        val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
                         // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
                         // take the same Arabic-Indic digits the rest of the card uses.
                         val ddRows = ingredientRows(p, ar)
-                        val ddConc = strengthParts(p)
+                        // Same rule as the ingredient rows: the unit is worded for the screen.
+                        val ddConc = strengthParts(p).map { if (ar) localizeDose(it) else it }
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
@@ -636,6 +670,7 @@ fun DetailScreen(
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
+                    var altsFailed by remember { mutableStateOf(false) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
                     var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
                     var live by remember(stateKey) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
@@ -675,14 +710,18 @@ fun DetailScreen(
                     }
                     LaunchedEffect(stateKey, p.category) {
                         if (rowNo <= 0L) return@LaunchedEffect
-                        val exact = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
+                        val exactOrNull = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
                                     else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        // A failed request is not "no similar medicines": keep the two apart, so the tile
+                        // and the sheet can say which one they mean.
+                        altsFailed = exactOrNull == null
+                        val exact = exactOrNull ?: emptyList()
                         alts = exact
                         // No exact-strength peer is not the same as no same-ingredient product: the catalog
                         // holds dozens for most ingredients, so list those with their own strength shown
                         // instead of leaving the tile and the sheet on a dead end.
                         altsSame = if (!isCos && exact.isEmpty() && (p.category.equals("drugs", true) || p.category.equals("drug", true)))
-                            CloudCatalogRepository.fetchSameIngredient(p) else emptyList()
+                            (CloudCatalogRepository.fetchSameIngredient(p) ?: emptyList()) else emptyList()
                         pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
                     }
                     val availState = when {
@@ -763,6 +802,7 @@ fun DetailScreen(
                                 when {
                                     a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
                                     altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
+                                    altsFailed -> if (ar) "مقدرناش نتحقق دلوقتي" else "Couldn't check now"
                                     isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
@@ -792,7 +832,7 @@ fun DetailScreen(
                     Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
@@ -1009,6 +1049,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
         java.security.MessageDigest.getInstance("SHA-256").digest("ypharma-app-drug:$rowNo".toByteArray()).joinToString("") { "%02x".format(it) }
     }
     var count by remember { mutableStateOf(0) }
+    var ratingsFailed by remember { mutableStateOf(false) }
     var avg by remember { mutableStateOf<Double?>(null) }
     var myRating by remember { mutableStateOf(0) }
     var comments by remember { mutableStateOf<List<RatingComment>>(emptyList()) }
@@ -1041,6 +1082,9 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
             return@LaunchedEffect
         }
         val r = com.younes.ypharma.data.CommunityApi.ratingSummary(drugId, revision)
+        // A failed read is not a zero: with the request unanswered the header used to say "No ratings
+        // yet", which reads as a fact about the product rather than about the connection.
+        ratingsFailed = !r.ok
         if (r.ok) {
             count = r.data?.optInt("rating_count") ?: 0
             avg = if (r.data?.isNull("average_rating") == false) r.data?.optDouble("average_rating") else null
@@ -1067,7 +1111,8 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     ) {
         DdReviewsHeader(
             ar = ar,
-            countLabel = if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
+            countLabel = if (ratingsFailed) (if (ar) "مقدرناش نحمّل التقييمات" else "Couldn't load ratings")
+                         else if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
                          else (if (ar) "$count تقييم" else "$count ratings"),
             tokens = dd,
         )
@@ -1581,12 +1626,18 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
 
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
-                              same: List<CloudCatalogRepository.AltRow> = emptyList()) {
+                              same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
-        if (items.isEmpty() && same.isEmpty()) {
+        if (items.isEmpty() && same.isEmpty() && failed) {
+            // The request never answered. Saying "no other products" here would be a clinical claim
+            // about the catalogue that nothing established.
+            Text(if (ar) "مقدرناش نتحقق من البدائل دلوقتي. ده مش \"مفيش بدائل\"، ده رد مجاش."
+                 else "Couldn't check alternatives just now. That is not \"no alternatives\": the reply never arrived.",
+                style = st(12f, FontWeight.Normal, DC.Muted))
+        } else if (items.isEmpty() && same.isEmpty()) {
             Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
                 else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
@@ -1984,7 +2035,13 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
             com.younes.ypharma.data.CompanyLogoStore.forUrl(ctx, imgUrl)
         }
     }
-    val name = p.tradeNameEn.trim().ifBlank { "—" }
+    // The Arabic name, the same choice the medicine page makes. This card ignored `ar` entirely and
+    // printed the English name on an Arabic screen, which for cosmetics meant two thirds of the
+    // catalogue reading as a mixed-language page (frame screens-ar/17-state-long-name-detail, 14 Dec).
+    val cosNameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
+    val name = cleanTradeName(
+        (if (ar) cosNameAr?.takeIf { it.isNotBlank() } else null) ?: p.tradeNameEn.trim().ifBlank { "—" }
+    )
     val pack = cosPackSize(p.tradeNameEn)
     val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
     val desc = cos?.desc?.trim()
@@ -2001,7 +2058,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                     bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
                 ) { YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4)
+                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     if (pack != null) {
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 4.dp)) {
                             Text((if (ar) "العبوة: " else "Pack: ") + pack, style = st(12f, FontWeight.Bold, DC.Green))

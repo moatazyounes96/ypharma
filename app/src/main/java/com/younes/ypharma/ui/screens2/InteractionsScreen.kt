@@ -241,8 +241,13 @@ fun InteractionsScreen(
                     DdDivider(tokens)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        (if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
+                        cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
                         style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                        // A search row could carry a 299-character catalogue name with no limit here, so
+                        // it wrapped until the card gave up. Two lines and an ellipsis, like every other
+                        // place a name is drawn.
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.fillMaxWidth().clickable {
                             val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                             if (row.rowNo > 0L && selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)

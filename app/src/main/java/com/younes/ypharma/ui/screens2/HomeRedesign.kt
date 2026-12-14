@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -184,16 +186,25 @@ internal fun HomeSearchField(
         }
         if (query.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
+            // The circle stays 24dp because that is the design; the thing you press is 44dp, because a
+            // 24dp target is half the minimum and this one sits next to the text you are trying to
+            // select (frame 24-state-font200-results shows it as a 24dp dot in a 48dp field).
             Box(
                 Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(tokens.textSecondary.copy(alpha = 0.18f))
+                    .size(44.dp)
                     .clickable(onClick = onClear)
                     .testTag("home-search-clear"),
                 contentAlignment = Alignment.Center,
             ) {
-                YpIcon(YpIcons.Close, if (ar) "مسح" else "Clear", tokens.textSecondary, size = 12.dp)
+                Box(
+                    Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(tokens.textSecondary.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    YpIcon(YpIcons.Close, if (ar) "مسح" else "Clear", tokens.textSecondary, size = 12.dp)
+                }
             }
         }
     }
@@ -229,7 +240,7 @@ internal fun HomeSearchDropdown(
                 YpIcon(YpIcons.Search, null, tokens.textSecondary, size = 13.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = name,
+                    text = cleanTradeName(name),
                     style = ddSt(12.5f, FontWeight.SemiBold, tokens.textPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -397,6 +408,7 @@ internal fun homeQuickTools(
         accent = tokens.accentAlternatives,
         icon = YpIcons.Calculator,
         onClick = { onTool("dose") },
+        tag = "yp-tool-dose",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -405,6 +417,7 @@ internal fun homeQuickTools(
         accent = tokens.accentInteractions,
         icon = YpIcons.Interactions,
         onClick = { onTool("interact") },
+        tag = "yp-tool-interact",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -413,6 +426,7 @@ internal fun homeQuickTools(
         accent = tokens.accentAvailability,
         icon = YpIcons.SwapArrows,
         onClick = { onTool("alternatives") },
+        tag = "yp-tool-alternatives",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -421,6 +435,7 @@ internal fun homeQuickTools(
         accent = tokens.accentLookalike,
         icon = YpIcons.WarningTriangle,
         onClick = { onTool("lasa") },
+        tag = "yp-tool-lasa",
         minHeight = 86.dp,
     ),
     DdTool(
@@ -429,6 +444,7 @@ internal fun homeQuickTools(
         accent = tokens.accentRemind,
         icon = YpIcons.Thermometer,
         onClick = { onTool("storage") },
+        tag = "yp-tool-storage",
         minHeight = 86.dp,
     ),
     // Sixth tool (owner, 15:31). It opens the app's existing notifications screen through the same
@@ -475,7 +491,13 @@ internal fun HomeBottomNav(
                         .weight(1f)
                         .fillMaxHeight()
                         .clickable { onSelect(item.id) }
-                        .testTag("nav-${item.id}"),
+                        .testTag("nav-${item.id}")
+                        // The label below sits outside the 68dp bar's clip, so the tree reports it with
+                        // zero bounds and the tappable node carried no name at all: TalkBack read five
+                        // unlabelled "View"s, and the device walk could not find Settings by any of its
+                        // words (frame 10-missing-settings, run 49210006941). The name goes on the
+                        // node that is actually tapped.
+                        .semantics { contentDescription = if (ar) item.labelAr else item.labelEn },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -513,12 +535,26 @@ internal fun HomeBottomNav(
                         }
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = if (ar) item.labelAr else item.labelEn,
-                        style = ddSt(10f, if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            if (active) tokens.navActive else tokens.textSecondary),
-                        maxLines = 1,
-                    )
+                    // The label keeps its design size whatever the user's font scale, exactly as
+                    // YpBottomNav does on every other screen: at 2.0 five labels across a phone collide
+                    // even when wrapped, because the limit is width, not height. Home scaled its own
+                    // bar and the result was "Medicine" and "Notificati" running into each other
+                    // (frame 23-state-font200-home, 14 Dec), while the same bar on Settings read
+                    // correctly. One bar, one behaviour.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                            androidx.compose.ui.platform.LocalDensity.current.density,
+                            fontScale = 1f,
+                        ),
+                    ) {
+                        Text(
+                            text = if (ar) item.labelAr else item.labelEn,
+                            style = ddSt(10f, if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                if (active) tokens.navActive else tokens.textSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

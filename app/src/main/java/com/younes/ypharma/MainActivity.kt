@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation.NavHostController
@@ -178,17 +180,35 @@ class MainActivity : ComponentActivity() {
 /** Set when a new-version push is tapped; UpdateSection consumes it and runs the update check. */
 object UpdateIntent { val pending = mutableStateOf(false) }
 
+/**
+ * uiautomator can only see Compose test tags as resource-ids when this is switched on, and the device
+ * sweep needs to name a card instead of guessing which node carries the product name. Debug builds
+ * only: it changes nothing a user sees, and it does not belong in a release.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private val semanticsForTests: Modifier =
+    if (BuildConfig.DEBUG) Modifier.semantics { testTagsAsResourceId = true } else Modifier
+
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
 private val RemindersPending = mutableStateOf(false)
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AppRoot() {
     val lang = AppSettings.language
     val dir = if (lang == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
     // stringResource() reads the system locale; make it follow the in-app language instead.
     val baseCtx = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        Perf.mark("app-root-composed")
+        com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
+        // The searchable catalogue, from the device: the result list reads this instead of asking the
+        // server once per department.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
+        }
+    }
     val localeCtx = remember(lang, baseCtx) {
         val loc = when (lang) {
             AppLanguage.ARABIC -> java.util.Locale("ar")
@@ -223,7 +243,7 @@ fun AppNav(lang: AppLanguage) {
     // The reset screen is drawn over the app instead: its root is an opaque fillMaxSize Box with a
     // solid navy background, so nothing shows through, and closing it returns the user exactly
     // where they were.
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(semanticsForTests)) {
         AppNavHost(lang)
         if (RecoveryPending.value) {
             ResetPasswordScreen(
@@ -324,7 +344,26 @@ private fun AppNavHost(lang: AppLanguage) {
                     val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
                     SplashScreen2(arabic = lang == AppLanguage.ARABIC)
                     LaunchedEffect(Unit) {
+                        // The splash is the brand and the owner wants its time kept (13 Dec). What it
+                        // must not do is end before the app is ready: the catalogue load runs behind
+                        // it, and dropping the user into a home screen whose search cannot answer yet
+                        // is the wait this change removes. So the brand time stays, and if the load
+                        // is still going when it is over, the splash holds - bounded, because a
+                        // splash that waits forever is a worse bug than a slow first search.
                         delay(2400)
+                        Perf.mark("splash-brand-done")
+                        // 13 Dec: measured on the device sweep, the bundle was still not ready 2.5 s
+                        // after the brand time, so a full hold pushed the first home frame from
+                        // ~5.5 s to 8.1 s. Holding the brand longer than a grace period trades a
+                        // visible launch for a search that works a second sooner; the load itself
+                        // is what has to get faster. 600 ms is the grace.
+                        var held = 0L
+                        while (!com.younes.ypharma.data.OfflineBundle.ready && held < 600L) {
+                            delay(50)
+                            held += 50
+                        }
+                        Perf.mark(if (held > 0) "splash-held-${held}ms" else "splash-ready")
+                        Perf.dump("launch")
                         nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)) "home" else "login") { popUpTo("splash") { inclusive = true } }
                     }
                 }

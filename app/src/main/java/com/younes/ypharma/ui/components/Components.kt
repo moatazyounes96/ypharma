@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.components
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -342,7 +344,10 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { onSelect(item.id) },
+                        .testTag("yp-tab-" + item.id)
+                        .clickable { onSelect(item.id) }
+                        // Same reason as HomeBottomNav: the tapped node must carry the tab's name.
+                        .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(Modifier.width(28.dp).height(3.dp)

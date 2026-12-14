@@ -1,5 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.ui.platform.testTag
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -24,9 +26,15 @@ internal suspend fun loadCatalogResults(
     query: String,
     category: String?,
     onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
-): Resource<List<SearchIdxRow>> =
-    SearchPreviewOverride?.let { Resource.Success(it) }
-        ?: YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
+): Resource<List<SearchIdxRow>> {
+    SearchPreviewOverride?.let { return Resource.Success(it) }
+    // The device's own bundle answers first: a search is a scan of the local catalogue, with no
+    // server call at all (it was seven, one per department). The network path stays as the fallback
+    // for the window before the bundle is loaded, so an unloaded bundle is never shown as "no results".
+    com.younes.ypharma.data.OfflineBundle.search(query, YpCatalog.deptForAppCategory(category))
+        ?.let { return Resource.Success(it) }
+    return YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
+}
 
 internal fun openCatalogResult(
     row: SearchIdxRow, query: String,
@@ -46,6 +54,7 @@ internal fun CatalogResultCard(
     isArabicView: Boolean,
     showCategory: Boolean,
     first: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val theme = LocalAppTheme.current
@@ -102,9 +111,13 @@ internal fun CatalogResultCard(
             )
         }
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(if (theme.isDark) catStyle.strong.copy(alpha = 0.20f) else catStyle.tint)
                 .padding(6.dp)
+                // A search result is a card, and the search field carries the same words: without a
+                // stable identity the device sweep can only guess which node it tapped, and it guessed
+                // the field four times (13 Dec). Debug builds expose this as a resource-id.
+                .testTag("yp-result-card")
         ) {
             YpMedicineCard(
                 tradeNameEn = item.tradeNameEn,
