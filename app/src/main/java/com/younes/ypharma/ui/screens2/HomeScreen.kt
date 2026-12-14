@@ -321,6 +321,9 @@ fun HomeScreen(
                                             // the three files and shows their versions and dates.
                                             actionLabel = if (ar) "فتح صفحة التحديثات" else "Open the updates page",
                                             onAction = onOpenUpdates,
+                                            // The keyboard takes half the screen here; without the
+                                            // circle the card and its button fit above it.
+                                            showIcon = false,
                                         )
                                     } else {
                                         YpHonestStateCard(

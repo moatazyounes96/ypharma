@@ -122,6 +122,12 @@ fun YpHonestStateCard(
     onAction: (() -> Unit)? = null,
     icon: androidx.compose.ui.graphics.vector.ImageVector = YpIcons.WarningTriangle,
     isWarning: Boolean = false,
+    /**
+     * The circle above the title costs 60dp. A card that has to share the screen with the keyboard
+     * can drop it so its action stays above the keyboard instead of under it (device frame
+     * en-03-search-results, 14 Dec).
+     */
+    showIcon: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
@@ -142,21 +148,25 @@ fun YpHonestStateCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(vertical = YpSpace.S12)
         ) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(if (isWarning) YpColor.WarningTint else if (theme.isDark) theme.accent.copy(alpha = 0.15f) else theme.bgPage),
-                contentAlignment = Alignment.Center
-            ) {
-                YpIcon(
-                    icon = icon,
-                    contentDescription = null,
-                    tint = if (isWarning) YpColor.Warning else if (theme.isDark) theme.accent else theme.textMuted,
-                    size = 24.dp
-                )
+            if (showIcon) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(if (isWarning) YpColor.WarningTint else if (theme.isDark) theme.accent.copy(alpha = 0.15f) else theme.bgPage),
+                    contentAlignment = Alignment.Center
+                ) {
+                    YpIcon(
+                        icon = icon,
+                        contentDescription = null,
+                        tint = if (isWarning) YpColor.Warning else if (theme.isDark) theme.accent else theme.textMuted,
+                        size = 24.dp
+                    )
+                }
+                Spacer(Modifier.height(YpSpace.S12))
+            } else {
+                Spacer(Modifier.height(YpSpace.S2))
             }
-            Spacer(Modifier.height(YpSpace.S12))
             Text(
                 text = title,
                 style = if (arabic) YpType.BodyStrong16.ar().copy(fontWeight = FontWeight.Bold)

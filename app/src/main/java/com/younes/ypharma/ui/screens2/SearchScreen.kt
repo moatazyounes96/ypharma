@@ -488,7 +488,7 @@ fun SearchScreen(
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = YpSpace.S24),
+                        .padding(top = YpSpace.S8),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     YpHonestStateCard(
@@ -502,7 +502,10 @@ fun SearchScreen(
                         // progress while it runs.
                         actionLabel = if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page",
                         onAction = onOpenUpdates,
-                        icon = YpIcons.Refresh
+                        icon = YpIcons.Refresh,
+                        // No circle above the title: this card shares the screen with the keyboard,
+                        // and the frame showed the button cut off under it (en-03-search-results).
+                        showIcon = false
                     )
                 }
             } else {
@@ -620,7 +623,8 @@ fun SearchScreen(
                                     arabic = isArabicView,
                                     actionLabel = if (noDb) (if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page") else null,
                                     onAction = if (noDb) onOpenUpdates else null,
-                                    icon = if (noDb) YpIcons.Refresh else YpIcons.Search
+                                    icon = if (noDb) YpIcons.Refresh else YpIcons.Search,
+                                    showIcon = !noDb
                                 )
 
                                 // 1061 (owner report 51947106): the blank search screen showed nothing but the
