@@ -290,13 +290,17 @@ def main():
             # every run photographed four "missing-" steps. The bottom bar on home is not the tagged
             # YpBottomNav (the UI tree has no yp-tab-* ids on it), so the walk goes home the way a user
             # does: press back until the home screen is in front, recognised by its tool cards.
-            for _ in range(4):
-                if find(ui(), ['resource-id="yp-tool-dose"']):
-                    break
-                adb("shell", "input", "keyevent", "KEYCODE_BACK")
-                time.sleep(2)
+            # Back from the product page returns to the result list, and back again returns to a home
+            # screen still showing that query's results - the tool cards are not there until the query
+            # is gone. Pressing back further leaves the app (run 49202814224 photographed the launcher).
+            # A fresh start is the only deterministic way to the tool grid, and it costs one launch.
+            adb("shell", "am", "force-stop", PKG)
+            time.sleep(2)
+            adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+            time.sleep(14)
+            check_alive("restart for the tool screens")
             if not find(ui(), ['resource-id="yp-tool-dose"']):
-                WARN.append("could not get back to the home screen for the tool steps")
+                WARN.append("the tool cards are not on the home screen after the restart")
 
     print("== tools")
     for name, needles in (
