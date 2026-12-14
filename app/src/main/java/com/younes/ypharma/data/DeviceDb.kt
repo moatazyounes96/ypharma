@@ -50,6 +50,12 @@ object DeviceDb {
 
     private const val BASE = "https://ypharma.kineticegypt.com/db"
 
+    /**
+     * The static file's name on disk. Kept because it is what search opens and what the tests write
+     * to; the file is now one of three, and [Part.Static] is the authority for its name.
+     */
+    const val FILE = "catalogue-static.v1.db"
+
     /** The three files, in the order a first run takes them. */
     enum class Part(
         val key: String,
@@ -111,12 +117,12 @@ object DeviceDb {
         val sha256: String,
         val built: String?,
         /** The file this version describes. Older version files left it out. */
-        val file: String?,
+        val file: String? = null,
         /** "xz" or "gzip". Older version files left it out. */
-        val codec: String?,
-        val products: Long,
-        val pairs: Long,
-        val doseRules: Long,
+        val codec: String? = null,
+        val products: Long = 0L,
+        val pairs: Long = 0L,
+        val doseRules: Long = 0L,
     ) {
         /** The version file exactly as served, kept on the device for the updates page. */
         var raw: String = ""
