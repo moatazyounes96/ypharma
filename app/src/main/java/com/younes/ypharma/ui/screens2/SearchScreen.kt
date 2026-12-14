@@ -259,6 +259,16 @@ fun SearchScreen(
                 }
             }
 
+            // The catalogue database, arriving in the background. It sits between the field and the
+            // suggestions so it can never cover a result, and every keystroke keeps answering from
+            // the bundle already in the app until the database is ready (14 Dec: search must never
+            // wait on a download).
+            val dbUpdate = rememberDbUpdate(isArabicView)
+            if (dbUpdate.stage != DbStage.Idle) {
+                Spacer(Modifier.height(8.dp))
+                DbUpdateBar(dbUpdate, isArabicView)
+            }
+
             // Instant suggestions from the encrypted on-device name list
             // Ask for more names than we show, then keep one row per name: the index holds a row per strength
             // and pack, so "Augmentin" used to appear six times with nothing to tell the rows apart.
