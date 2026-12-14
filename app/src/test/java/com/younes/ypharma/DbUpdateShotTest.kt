@@ -17,6 +17,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.screens2.DbSectionCard
 import com.younes.ypharma.ui.screens2.DbStage
+import com.younes.ypharma.ui.screens2.SearchScreen
 import com.younes.ypharma.ui.screens2.DbUpdateBar
 import com.younes.ypharma.ui.screens2.ddTokens
 import com.younes.ypharma.ui.theme.AppThemeState
@@ -218,6 +219,21 @@ class DbUpdateShotTest {
         seedInstalled()
         card("db-card-installed-ar-dark", arabic = true, dark = true)
     }
+
+    // ---- the search screen with no database at all
+    //
+    // The seed left the APK on 14 Dec, so this is what a fresh install sees the moment it searches:
+    // no rows, and a card that says the database is not on the phone yet instead of "no results".
+
+    @Test fun searchWithoutDatabaseArabic() =
+        shoot("db-search-nodb-ar", arabic = true, dark = false) {
+            SearchScreen(arabic = true, initialQuery = "panadol")
+        }
+
+    @Test fun searchWithoutDatabaseEnglish() =
+        shoot("db-search-nodb-en", arabic = false, dark = false) {
+            SearchScreen(arabic = false, initialQuery = "panadol")
+        }
 
     @Test fun cardInstalledEnglishLight() {
         seedInstalled()
