@@ -114,6 +114,13 @@ jobs:
           grep -E '^e: ' apk-build.log 2>/dev/null | head -20 | while IFS= read -r line; do
             echo "::error title=compile::$line"
           done
+          # Not every failure is a compiler error: a plugin that cannot be resolved fails at
+          # configuration and prints no "e: " line at all (run 49182562239). Those lines are lifted
+          # too, so the reason is readable from the API.
+          grep -E '^(\* What went wrong:|Plugin \[id:|Could not resolve|Execution failed for task)' \
+            -A 3 apk-build.log 2>/dev/null | head -30 | while IFS= read -r l; do
+            [ -n "$l" ] && echo "::error title=why::$l"
+          done
           tail -n 60 apk-build.log 2>/dev/null || echo "(no log captured)"
       - name: Allow the runner to reach the hardware accelerator
         run: |
