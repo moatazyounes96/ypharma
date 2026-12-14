@@ -25,6 +25,19 @@ jobs:
           java-version: "17"
       - name: Configure the build
         run: bash ci/write-local-properties.sh
+      # The plugin that fails to resolve on a cold runner (com.google.devtools.ksp, runs 49208212329
+      # and 49223997819) is fetched at configuration, before any task runs. A restored module cache
+      # means Gradle reads it from disk instead of asking a network that was down on that VM. Same key
+      # as android.yml, so a save from any workflow in this repository helps this job.
+      - name: Cache Gradle modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
         # The output is kept, because a red job's useful lines sit above the stack trace and the job
@@ -46,7 +59,10 @@ jobs:
               exit 0
             fi
             grep -q "was not found in any of the following sources" unit-tests.log || exit 1
-            sleep 20
+            # A minute, not twenty seconds: on run 49223997819 all three attempts failed inside two
+            # and a half minutes while the device job in the same run built fine, so the outage on that
+            # runner outlasted the shorter wait.
+            sleep 60
           done
           exit 1
       # The failing test's name belongs in the log, not only inside an artifact nobody can open
