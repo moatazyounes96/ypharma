@@ -73,17 +73,54 @@ class DbUpdateShotTest {
     @After
     fun tearDown() {
         AppThemeState.mode = ThemeMode.LIGHT
-        File(ctx.filesDir, "catalogue-static.v1.version").delete()
-        File(ctx.filesDir, "catalogue-static.v1.meta").delete()
+        for (part in DeviceDb.Part.values()) {
+            File(ctx.filesDir, part.versionName).delete()
+            File(ctx.filesDir, part.metaName).delete()
+        }
         DeviceDb.close()
     }
 
     /** What the phone holds after a successful download: the version, and the file it came from. */
-    private fun seedInstalled(meta: DeviceDb.Meta = installedMeta) {
-        File(ctx.filesDir, "catalogue.v1.version").writeText(meta.version.toString())
-        File(ctx.filesDir, "catalogue.v1.meta").writeText(
-            """{"version":${meta.version},"bytes":${meta.bytes},"db_bytes":${meta.dbBytes},"sha256":"${meta.sha256}","built":"${meta.built}","products":${meta.products},"pairs":${meta.pairs},"dose_rules":${meta.doseRules},"leaflet":false}"""
+    private val changingMeta = DeviceDb.Meta(
+        version = 2026121401,
+        bytes = 1_381_296,
+        dbBytes = 25_305_088,
+        sha256 = "d2aaff8d",
+        built = "2026-12-14",
+        products = 0,
+        pairs = 116_244,
+        doseRules = 281,
+    )
+
+    private val leafletMeta = DeviceDb.Meta(
+        version = 2026121401,
+        bytes = 316_132_832,
+        dbBytes = 333_295_616,
+        sha256 = "9c660d54",
+        built = "2026-12-14",
+        products = 71_229,
+        pairs = 0,
+        doseRules = 0,
+    )
+
+    private fun jsonOf(m: DeviceDb.Meta): String =
+        """{"version":${m.version},"bytes":${m.bytes},"db_bytes":${m.dbBytes},"sha256":"${m.sha256}","built":"${m.built}","products":${m.products},"pairs":${m.pairs},"dose_rules":${m.doseRules}}"""
+
+    /** The phone as it is after a first run: all three files, each with its own version file. */
+    private fun seedInstalled(
+        static: DeviceDb.Meta = installedMeta,
+        changing: DeviceDb.Meta = changingMeta,
+        leaflet: DeviceDb.Meta = leafletMeta,
+    ) {
+        val parts = listOf(
+            DeviceDb.Part.Static to static,
+            DeviceDb.Part.Changing to changing,
+            DeviceDb.Part.Leaflet to leaflet,
         )
+        for ((part, m) in parts) {
+            File(ctx.filesDir, part.versionName).writeText(m.version.toString())
+            File(ctx.filesDir, part.metaName).writeText(jsonOf(m))
+        }
     }
 
     private fun shoot(name: String, arabic: Boolean, dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
