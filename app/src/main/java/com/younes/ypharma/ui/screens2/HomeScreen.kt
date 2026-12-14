@@ -143,7 +143,11 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize()) {
             DdCanvas(tokens) {
                 val term = query.trim()
-                val showResults = term.length >= 2 || category != null
+                // One character used to leave the panel closed, so typing "a" showed the tool grid and
+                // said nothing about why nothing was searched (frame 16-state-one-char, 14 Dec). The
+                // panel opens as soon as there is a character, and the existing "type at least two
+                // letters" card explains itself.
+                val showResults = term.isNotEmpty() || category != null
                 val hits by key(term, category, refresh) {
                     produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
                         value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
