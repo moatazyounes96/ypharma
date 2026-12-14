@@ -292,6 +292,7 @@ private fun AppNavHost(lang: AppLanguage) {
 
     // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
     val signedInId = com.younes.ypharma.data.AuthStore.signedInId
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(signedInId, lang) {
         if (signedInId != null) {
             try {
@@ -316,11 +317,19 @@ private fun AppNavHost(lang: AppLanguage) {
                         com.younes.ypharma.BuildConfig.VERSION_NAME,
                         com.younes.ypharma.BuildConfig.VERSION_CODE,
                     )
+                    // A database notification for a build this phone already holds goes the same way,
+                    // and by its own rule: a data row carries a build id, not a version name, so the
+                    // APK comparison above can never answer for it (14 Dec, the local database).
+                    val dataCleared = com.younes.ypharma.data.clearInstalledDataUpdates(
+                        body,
+                        com.younes.ypharma.data.DeviceDb.storedVersion(appCtx),
+                    )
                     // Only a real answer writes a number. A failed call, or a body without the field,
                     // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
                     com.younes.ypharma.ui.components.NotifBadge.count =
                         if (body != null && body.has("unread")) {
-                            (body.optInt("unread", 0) - cleared.deletedUnread).coerceAtLeast(0)
+                            (body.optInt("unread", 0) - cleared.deletedUnread - dataCleared.deletedUnread)
+                                .coerceAtLeast(0)
                         } else null
                 }
             } catch (_: Throwable) { }

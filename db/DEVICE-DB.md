@@ -98,3 +98,29 @@ discarded rather than opened.
 
 Publish order matters: upload `catalogue.v1.db.gz` first, then write the version file. A version
 file that names a file which is not there yet is the one failure mode that leaves phones retrying.
+
+## The notification, and what the server has to write
+
+He asked for the database to be "treated like the update in notifications". The client half is in
+`data/NotifUpdateClear.kt` and `ui/screens2/NotifClassifier.kt`:
+
+- a row with kind `data_update` (also `db_update`, `database_update`) draws with the update icon and
+  tint, not as a grey system bell;
+- the row is hidden once the phone holds the build it names. The build id has to appear in the
+  title or body as `yyyyMMddNN`, and the row is left alone when the phone has no database yet
+  (version 0), because then the row is the only pointer to the download;
+- an app-update row is never judged by the database version, and a data row is never judged by the
+  APK's version code. The two questions have different answers.
+
+What is not built here: **the row itself**. Writing one when a build is published means inserting
+into the production notifications table, which is his database, not ours. The contract for whoever
+publishes the build is one insert:
+
+```
+kind:  'data_update'
+title: 'قاعدة بيانات جديدة 2026121401'   -- the build id must be in the text
+body:  the Arabic release note, if any
+```
+
+Until such a row exists, nothing in the app invents one: a new build is found by the version file
+check, which is what actually delivers the data.
