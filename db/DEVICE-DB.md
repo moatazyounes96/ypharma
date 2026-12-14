@@ -124,3 +124,34 @@ body:  the Arabic release note, if any
 
 Until such a row exists, nothing in the app invents one: a new build is found by the version file
 check, which is what actually delivers the data.
+
+## The leaflet pack, and why it is blobs
+
+He settled it on 14 Dec: nothing that needs the network, so the leaflet text ships too, as a third
+versioned file. Measured on the 2026-12-14 data:
+
+| form | on disk | gzip -9 (download) | read one product's leaflet |
+| --- | ---: | ---: | ---: |
+| plain rows `(product_id, section, lang, text)` | 1,220,673,536 B (1.14 GiB) | 311,782,678 B (297.3 MiB) | 0.04 ms |
+| per-product zlib blob (shipped) | 333,295,616 B (317.8 MiB) | 316,132,832 B (301.5 MiB) | 0.11 ms |
+
+Same download within 4 MiB, a third of the disk, and about 0.07 ms more per read on a desktop.
+`db/build_leaflet_pack.py` writes it: one row per product, both languages inside the same blob, so
+switching language is not a second read or a second download. 528,431 cells across 71,229 products;
+9,962 of the 81,191 products have no leaflet text at all and get no row.
+
+With all three files local, a fully offline install is:
+
+| file | on disk | download |
+| --- | ---: | ---: |
+| `catalogue.static.v1.db` | 191,680,512 B | 58,904,753 B (56.2 MiB) |
+| `catalogue.changing.v1.db` | 25,305,088 B | 3,778,091 B (3.6 MiB) |
+| `leaflet.v1.db` | 333,295,616 B | 316,132,832 B (301.5 MiB) |
+| **total** | **550,281,216 B (525 MiB)** | **378,815,676 B (361 MiB)** |
+
+The static and changing files are built by `build_device_db.sh` today as one file; splitting them
+is the next change, and the line between them is: static = product, pack, company, ATC, dosage
+forms, routes, ingredients, identifiers, home slides; changing = interaction pairs and texts, dose
+rules with their aliases and sources, product dose profiles, and prices. Prices are in the changing
+file because a price edit is the most likely change that is not a catalogue change, and it should
+not cost a phone 56 MiB.
