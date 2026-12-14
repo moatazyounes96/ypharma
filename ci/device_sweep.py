@@ -339,6 +339,15 @@ def main():
     with open(os.path.join(OUT, "perf-marks.txt"), "w") as f:
         f.write(marks)
     print(marks.strip() or "  no YpPerf lines")
+    # The three intervals the owner judges the app by, taken at the tap: the app logs a pair's
+    # duration as "span <name> <ms>ms". The last value for a name is the one to quote; earlier ones
+    # are the same interval earlier in the same walk.
+    for name in ("type-to-first-row", "suggestion-to-results", "result-to-detail"):
+        found = re.findall(r"span " + name + r" ([0-9.]+)ms", marks)
+        if found:
+            print("  PERF %s = %s ms (all: %s)" % (name, found[-1], ", ".join(found)))
+        else:
+            print("  PERF %s = no span logged" % name)
 
     print("== crash buffer")
     crash = adb("logcat", "-d", "-b", "crash", "-t", "400")

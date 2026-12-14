@@ -24,6 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import com.younes.ypharma.Perf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
@@ -183,7 +185,7 @@ fun HomeScreen(
                             tokens = tokens,
                             ar = ar,
                             query = query,
-                            onQueryChange = { query = it; panelOpen = true },
+                            onQueryChange = { query = it; panelOpen = true; Perf.begin("type-to-first-row") },
                             onSubmit = {
                                 panelOpen = false
                                 focus.clearFocus()
@@ -257,7 +259,13 @@ fun HomeScreen(
                                             CatalogResultCard(row, ar,
                                                 showCategory = i == 0 || rows[i - 1].category != row.category,
                                                 first = i == 0,
+                                                // The end of "keystroke to first row" is the frame that
+                                                // actually drew it, not the state that made it.
+                                                modifier = if (i == 0) Modifier.drawWithContent {
+                                                    drawContent(); Perf.end("type-to-first-row")
+                                                } else Modifier,
                                             ) {
+                                                Perf.begin("suggestion-to-results")
                                                 panelOpen = false
                                                 focus.clearFocus()
                                                 openCatalogResult(row, term, onOpenDetail)

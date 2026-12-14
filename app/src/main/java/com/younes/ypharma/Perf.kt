@@ -23,6 +23,27 @@ internal object Perf {
         if (first) Log.i(TAG, "$name t=$t")
     }
 
+    private val pending = HashMap<String, Long>()
+
+    /**
+     * Start of an interval, at the moment the user did the thing that starts it: the keystroke, the
+     * tap. Paired with [end] this answers "how long from my key to a row", which is the question
+     * behind "it should be fast" - the marks above answer a different one, how far into the process
+     * each step landed.
+     */
+    fun begin(name: String) {
+        if (!BuildConfig.DEBUG) return
+        pending[name] = SystemClock.elapsedRealtimeNanos()
+    }
+
+    /** End of an interval: one line, in milliseconds, then the interval is forgotten. */
+    fun end(name: String) {
+        if (!BuildConfig.DEBUG) return
+        val t0 = pending.remove(name) ?: return
+        val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000.0
+        Log.i(TAG, "span " + name + " " + String.format(java.util.Locale.US, "%.1f", ms) + "ms")
+    }
+
     /** The whole set, one line, for a reader who wants the picture rather than the sequence. */
     fun dump(what: String) {
         if (!BuildConfig.DEBUG) return

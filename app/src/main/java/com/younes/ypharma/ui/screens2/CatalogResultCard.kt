@@ -54,6 +54,7 @@ internal fun CatalogResultCard(
     isArabicView: Boolean,
     showCategory: Boolean,
     first: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val theme = LocalAppTheme.current
@@ -110,7 +111,7 @@ internal fun CatalogResultCard(
             )
         }
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                 .background(if (theme.isDark) catStyle.strong.copy(alpha = 0.20f) else catStyle.tint)
                 .padding(6.dp)
                 // A search result is a card, and the search field carries the same words: without a

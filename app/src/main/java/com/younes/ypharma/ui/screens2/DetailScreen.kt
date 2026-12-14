@@ -480,7 +480,7 @@ fun DetailScreen(
                     dosageFormShortAr = offlineRow.formAr,
                 )
             )
-            Perf.mark("detail-first-content")
+            Perf.mark("detail-first-content"); Perf.end("result-to-detail")
         }
         scope.launch {
             if (offlineRow == null) detailState = Resource.Loading
@@ -510,7 +510,7 @@ fun DetailScreen(
             // A failed refresh keeps the page the bundle already drew: the user came for the
             // medicine, not for a network error, and the price blocks say they are unavailable.
             if (fresh is Resource.Success || offlineRow == null) detailState = fresh
-            if (detailState is Resource.Success) Perf.mark("detail-first-content")
+            if (detailState is Resource.Success) { Perf.mark("detail-first-content"); Perf.end("result-to-detail") }
         }
     }
 

@@ -22,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import com.younes.ypharma.Perf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -644,7 +646,10 @@ fun SearchScreen(
                                         item, isArabicView,
                                         showCategory = idx == 0 || hits[idx - 1].category != item.category,
                                         first = idx == 0,
-                                    ) { openCatalogResult(item, text, onOpenDetail) }
+                                        modifier = if (idx == 0) Modifier.drawWithContent {
+                                            drawContent(); Perf.end("suggestion-to-results")
+                                        } else Modifier,
+                                    ) { Perf.begin("result-to-detail"); openCatalogResult(item, text, onOpenDetail) }
                                 }
                             }
                         }
