@@ -567,16 +567,27 @@ fun SearchScreen(
                                     .padding(top = YpSpace.S24),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                // Nothing on the phone yet is not "no results". The seed that used to
+                                // ship inside the APK is gone, so a fresh install has no catalogue at
+                                // all until the static file arrives, and a screen that answers "no
+                                // medicine matched" would be telling the user their search was wrong
+                                // when the truth is the data is not here yet. The card says that, and
+                                // carries the download itself.
+                                val noDb = !dbUpdate.ready
                                 YpHonestStateCard(
-                                    title = if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
+                                    title = if (noDb) (if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet")
+                                        else if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "اكتب 3 أحرف على الأقل" else "Type at least 3 letters")
                                         else (if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog"),
-                                    message = if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
+                                    message = if (noDb) (if (isArabicView) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت." else "It downloads once, the first time you search after signing in, then search works without internet.")
+                                        else if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "البحث يبدأ من 3 أحرف." else "Search starts from 3 letters.")
                                         else if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
                                     else "Type medicine name or active substance above to browse registered drugs.",
                                     arabic = isArabicView,
-                                    icon = YpIcons.Search
+                                    actionLabel = if (noDb) (if (isArabicView) "تحميل قاعدة البيانات" else "Download the database") else null,
+                                    onAction = if (noDb) ({ dbUpdate.start() }) else null,
+                                    icon = if (noDb) YpIcons.Refresh else YpIcons.Search
                                 )
 
                                 // 1061 (owner report 51947106): the blank search screen showed nothing but the
