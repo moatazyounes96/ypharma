@@ -186,16 +186,25 @@ internal fun HomeSearchField(
         }
         if (query.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
+            // The circle stays 24dp because that is the design; the thing you press is 44dp, because a
+            // 24dp target is half the minimum and this one sits next to the text you are trying to
+            // select (frame 24-state-font200-results shows it as a 24dp dot in a 48dp field).
             Box(
                 Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(tokens.textSecondary.copy(alpha = 0.18f))
+                    .size(44.dp)
                     .clickable(onClick = onClear)
                     .testTag("home-search-clear"),
                 contentAlignment = Alignment.Center,
             ) {
-                YpIcon(YpIcons.Close, if (ar) "مسح" else "Clear", tokens.textSecondary, size = 12.dp)
+                Box(
+                    Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(tokens.textSecondary.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    YpIcon(YpIcons.Close, if (ar) "مسح" else "Clear", tokens.textSecondary, size = 12.dp)
+                }
             }
         }
     }
