@@ -249,6 +249,9 @@ dependencies {
     implementation("androidx.sqlite:sqlite:2.4.0")
     implementation("net.zetetic:sqlcipher-android:4.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
+    // The xz decoder for the two catalogue files that ship as .xz. Pure Java, 116 KB, no native
+    // libraries, so the APK grows once rather than once per ABI. See db/DEVICE-DB.md.
+    implementation("org.tukaani:xz:1.9")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Room Database for Reminders
