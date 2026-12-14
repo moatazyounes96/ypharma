@@ -476,6 +476,28 @@ fun SearchScreen(
                         isWarning = true
                     )
                 }
+            } else if (!dbUpdate.ready) {
+                // No database on the phone is not a connection failure. This branch comes before the
+                // error state on purpose: with the seed gone from the APK, a fresh install that
+                // searches has nothing local to read, and the request it used to fall back on now
+                // fails - which would tell the user to check their connection when the truth is that
+                // the 20.4 MiB file was never downloaded. The frame for this state is db-search-nodb.
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = YpSpace.S24),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    YpHonestStateCard(
+                        title = if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
+                        message = if (isArabicView) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت."
+                        else "It downloads once, the first time you search after signing in, then search works without internet.",
+                        arabic = isArabicView,
+                        actionLabel = if (isArabicView) "تحميل قاعدة البيانات" else "Download the database",
+                        onAction = { dbUpdate.start() },
+                        icon = YpIcons.Refresh
+                    )
+                }
             } else {
                 when (val state = searchState) {
                     is Resource.Loading -> {

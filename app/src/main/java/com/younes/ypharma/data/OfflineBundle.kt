@@ -59,8 +59,6 @@ internal object OfflineBundle {
 
     private const val FILE = "bundle.v1.gz"
     private const val VERSION_FILE = "bundle.v1.version"
-    private const val VERSION_URL = "https://ypharma.kineticegypt.com/bundle.version.txt"
-    private const val BUNDLE_URL = "https://ypharma.kineticegypt.com/bundle.v1.gz"
 
     /**
      * The signature slot. Empty until the owner's public key exists (13 Dec 2026: the private half
@@ -162,18 +160,6 @@ internal object OfflineBundle {
     fun sha256Hex(bytes: ByteArray): String =
         java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(it) }
-
-    private fun httpText(url: String): String? = httpBytes(url)?.toString(Charsets.UTF_8)
-
-    private fun httpBytes(url: String): ByteArray? {
-        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-        c.connectTimeout = 8000
-        c.readTimeout = 20000
-        c.requestMethod = "GET"
-        return try {
-            if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes() }
-        } finally { c.disconnect() }
-    }
 
     /**
      * Load the rows from the static file on the phone. Never the network, and never an asset: the
