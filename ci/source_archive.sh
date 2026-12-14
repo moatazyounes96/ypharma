@@ -28,6 +28,15 @@ find "$WORK" -type f \( \
     -o -name '*.csv' -o -name '*.log' \
     \) -delete
 
+# Not source, and not something to hand to a service outside this machine: the Firebase client
+# config carries a project API key, and the server-side worker carries the catalogue project's URL
+# and its publishable key. Neither is needed to read the app or the pipeline. Signing material and
+# local.properties never reach git, but they are named here so a later change cannot slip them in.
+rm -rf "$WORK/workers"
+rm -f "$WORK/app/google-services.json" "$WORK/local.properties" "$WORK/app/local.properties"
+find "$WORK" -type f \( -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '.env*' \
+    -o -name 'google-services.json' \) -delete
+
 # Empty directories left behind by the deletions.
 find "$WORK" -type d -empty -delete
 
@@ -67,6 +76,16 @@ catalogue files it downloads, as it stood on the branch \`feature/local-db-pipel
   generated, and none of them is needed to read the code.
 - The compiled APK and any screenshot frames.
 - Git history: this is one commit's tree, without \`.git\`.
+
+### Left out because it is configuration rather than source, or because it names a service
+
+- The Firebase client configuration (\`app/google-services.json\`), which carries a project API key.
+- The server-side worker directory (\`workers/\`), which carries the catalogue project's URL and its
+  publishable key.
+- Signing material and \`local.properties\`: never in the repository, and excluded here as well.
+- No credential is printed anywhere in this archive. Where the code needs one it reads it from the
+  environment: \`SUPABASE_ACCESS_TOKEN\`, \`YPHARMA_KEYSTORE_FILE\`, the workflow's own
+  \`GH_TOKEN\`. The names appear in the code; the values appear nowhere.
 
 ## Where the data comes from
 
