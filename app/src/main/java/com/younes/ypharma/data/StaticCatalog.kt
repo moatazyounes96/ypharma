@@ -125,9 +125,16 @@ internal object StaticCatalog {
         // 1. the name is the query, exactly
         run("SELECT $COLUMNS $FROM WHERE (p.name_key = ? OR p.name_key_ar = ?)$deptClause LIMIT ${limit * 2}",
             args(q, q))
-        // 2. the name starts with it
-        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 4}",
-            args("$q%", "$q%"))
+        // 2. the name starts with it. A range, not a LIKE: SQLite's LIKE is case-insensitive for
+        // ASCII, so it cannot use the BINARY index on name_key and scans all 81,191 rows - 210 ms
+        // measured against 2 ms for the same query written as a range. The upper bound is the
+        // query with the highest code point appended, which is what "everything starting with q"
+        // means in a byte-ordered index.
+        val hi = q + "\uFFFF"
+        run(
+            "SELECT $COLUMNS $FROM WHERE ((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))$deptClause LIMIT ${limit * 4}",
+            args(q, hi, q, hi)
+        )
         // 3. a word in the name starts with it
         run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 6}",
             args("% $q%", "% $q%"))
