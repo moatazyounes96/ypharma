@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -210,6 +211,10 @@ internal fun DbUpdateBar(
     onRetry: () -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
+    // Ink that survives the accent underneath it: the light palette's accent is a dark red and takes
+    // white, the dark palette's is a light pink and takes near-black.
+    val onAccent = if (theme.accent.luminance() > 0.55f) androidx.compose.ui.graphics.Color(0xFF1A1A1A)
+    else androidx.compose.ui.graphics.Color.White
     val sizeText = mb(meta?.bytes ?: 62_350_602L, arabic)
 
     // Not String?: the `?: return` below already proves it is not null, and an explicit nullable
@@ -261,10 +266,11 @@ internal fun DbUpdateBar(
                 Text(
                     // The percentage and the size are one Latin run in both languages: a bar that
                     // says ٤٥٪ in Arabic and 45% in English is the convention this app already ended.
-                    // Arabic reads this right to left, and the percentage is the first thing to
-                    // read, so the mark goes in front of it.
+                    // "34% من 59.5 ميجابايت" rather than two measures joined by a dot: at the start
+                    // of an Arabic line the dot separates two Latin runs and the size lost its space.
                     (if (arabic) "\u200F" else "") +
-                        ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) + " · " + sizeText,
+                        ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) +
+                        (if (arabic) " من " else " of ") + sizeText,
                     style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
                     else YpType.Caption.copy(color = theme.textMuted),
                 )
@@ -283,8 +289,9 @@ internal fun DbUpdateBar(
             ) {
                 Text(
                     action,
-                    style = if (arabic) YpType.Caption.ar().copy(color = androidx.compose.ui.graphics.Color.White)
-                    else YpType.Caption.copy(color = androidx.compose.ui.graphics.Color.White),
+                    // White on the brand red reads; white on the dark palette's light pink does not.
+                    style = if (arabic) YpType.Caption.ar().copy(color = onAccent)
+                    else YpType.Caption.copy(color = onAccent),
                     fontWeight = FontWeight.Bold,
                 )
             }
