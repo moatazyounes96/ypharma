@@ -365,8 +365,20 @@ def main():
     # tapped the field, typed nothing, and photographed the home screen instead of the search state.
     if tap(['resource-id="home-search-field"', "Trade name", "Medicine name",
             "الاسم التجاري", "ابحث", "Search", "بحث"], "the search field"):
-        adb("shell", "input", "text", "panadol")
-        time.sleep(6)
+        # Typing before the field has focus drops the text, and the Arabic pass of run 49396319602
+        # photographed an empty field that way: the tap landed, the keystrokes did not. So the field
+        # is checked after typing and the text is sent again if it is not there.
+        for attempt in (1, 2, 3):
+            time.sleep(2)
+            adb("shell", "input", "text", "panadol")
+            time.sleep(3)
+            if "panadol" in ui().lower():
+                break
+            if attempt < 3:
+                tap(['resource-id="home-search-field"', "Search", "بحث"], "the search field again")
+        else:
+            WARN.append("the query never reached the search field")
+        time.sleep(3)
         check_alive("typing a query")
         xml = shot("search-results")
         if "panadol" not in xml.lower() and "panadol" not in ui().lower():
