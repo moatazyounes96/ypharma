@@ -69,6 +69,7 @@ fun AlternativesScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var hitsFailed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(AlternativesPickedOverride) }
     var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
@@ -90,6 +91,9 @@ fun AlternativesScreen(
         // Any department: a biological product's alternatives are biological products, and the
         // picker used to ask for "drugs" only, so it could never find them (M-14).
         val r = CloudCatalogRepository.searchLocal(query.trim(), null, 20)
+        // A search that failed is not a search that found nothing: the screen says so, the way Home
+        // does with its "Unable to load catalog" card and the way Interactions puts it in words.
+        hitsFailed = r !is Resource.Success
         hits = if (r is Resource.Success) r.data else emptyList()
         loading = false
     }
@@ -183,7 +187,17 @@ fun AlternativesScreen(
                         textAlign = TextAlign.Center,
                     )
                 }
-                if (!loading && query.trim().length >= 2 && hits.isEmpty()) {
+                if (!loading && hitsFailed && query.trim().length >= 2) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "تعذر البحث دلوقتي. دي مش \"مفيش نتائج\"، ده رد مجاش."
+                        else "Couldn't search just now. That is not \"no results\": the reply never arrived.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!loading && query.trim().length >= 2 && hits.isEmpty() && !hitsFailed) {
                     Spacer(Modifier.height(10.dp))
                     Text(
                         if (arabic) "لا توجد نتائج" else "No results",
