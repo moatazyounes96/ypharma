@@ -124,6 +124,7 @@ fun HomeScreen(
                         value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
                             Resource.Success(emptyList())
                         } else {
+                            Perf.end("search-dispatch")
                             delay(280)
                             // The wait is the debounce plus whatever the state change costs; the
                             // search itself is timed inside OfflineBundle.search.
@@ -193,7 +194,15 @@ fun HomeScreen(
                             tokens = tokens,
                             ar = ar,
                             query = query,
-                            onQueryChange = { query = it; panelOpen = true; Perf.begin("type-to-first-row"); Perf.begin("search-wait") },
+                            onQueryChange = {
+                                query = it; panelOpen = true
+                                Perf.begin("type-to-first-row")
+                                Perf.begin("search-wait")
+                                // The same instant, closed when the search block actually starts: the
+                                // difference between this and search-wait is the debounce, and what is
+                                // left over is what the state change itself costs.
+                                Perf.begin("search-dispatch")
+                            },
                             onSubmit = {
                                 panelOpen = false
                                 focus.clearFocus()
