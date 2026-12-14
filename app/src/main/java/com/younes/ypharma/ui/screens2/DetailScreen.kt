@@ -828,7 +828,7 @@ fun DetailScreen(
                     Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
@@ -1622,12 +1622,18 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
 
 @Composable
 private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
-                              same: List<CloudCatalogRepository.AltRow> = emptyList()) {
+                              same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
             else (if (ar) "نفس المادة الفعالة ونفس التركيز، نفس الشكل أولاً ثم الأرخص" else "Same active ingredient and strength, same form first, then cheapest"),
             style = st(12f, FontWeight.Normal, DC.Muted))
-        if (items.isEmpty() && same.isEmpty()) {
+        if (items.isEmpty() && same.isEmpty() && failed) {
+            // The request never answered. Saying "no other products" here would be a clinical claim
+            // about the catalogue that nothing established.
+            Text(if (ar) "مقدرناش نتحقق من البدائل دلوقتي. ده مش \"مفيش بدائل\"، ده رد مجاش."
+                 else "Couldn't check alternatives just now. That is not \"no alternatives\": the reply never arrived.",
+                style = st(12f, FontWeight.Normal, DC.Muted))
+        } else if (items.isEmpty() && same.isEmpty()) {
             Text(if (unlisted) (if (ar) "لم نبحث عن مشابهات لهذا القسم بعد، فلا نعرض نتيجة فارغة كأنها جواب." else "Alternatives have not been looked up for this category yet, so this is not an answer of \"none\".")
                 else (if (ar) "لا توجد منتجات أخرى بنفس المادة الفعالة والتركيز." else "No other products with the same active ingredient and strength."),
                 style = st(14f, FontWeight.SemiBold, DC.Ink), modifier = Modifier.padding(vertical = 24.dp))
