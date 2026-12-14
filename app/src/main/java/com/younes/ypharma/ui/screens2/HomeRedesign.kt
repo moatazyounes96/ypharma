@@ -526,12 +526,26 @@ internal fun HomeBottomNav(
                         }
                     }
                     Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = if (ar) item.labelAr else item.labelEn,
-                        style = ddSt(10f, if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            if (active) tokens.navActive else tokens.textSecondary),
-                        maxLines = 1,
-                    )
+                    // The label keeps its design size whatever the user's font scale, exactly as
+                    // YpBottomNav does on every other screen: at 2.0 five labels across a phone collide
+                    // even when wrapped, because the limit is width, not height. Home scaled its own
+                    // bar and the result was "Medicine" and "Notificati" running into each other
+                    // (frame 23-state-font200-home, 14 Dec), while the same bar on Settings read
+                    // correctly. One bar, one behaviour.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                            androidx.compose.ui.platform.LocalDensity.current.density,
+                            fontScale = 1f,
+                        ),
+                    ) {
+                        Text(
+                            text = if (ar) item.labelAr else item.labelEn,
+                            style = ddSt(10f, if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                if (active) tokens.navActive else tokens.textSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
