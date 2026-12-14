@@ -264,6 +264,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             }
         }
 
+        // The database's own card, directly under the app's: the same page answers "which app am I
+        // on" and "which data am I on", which are two different questions with two different dates.
+        DbSectionCard(arabic = arabic, tokens = tokens)
+
         Text(
             if (arabic) "ما الجديد" else "What's new",
             style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
