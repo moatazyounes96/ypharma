@@ -295,12 +295,12 @@ object DeviceDb {
      */
     suspend fun syncAll(
         ctx: Context,
+        parts: List<Part> = Part.values().toList(),
         onPart: (index: Int, total: Int, part: Part) -> Unit = { _, _, _ -> },
         onProgress: (part: Part, done: Long, total: Long) -> Unit = { _, _, _ -> },
         transport: Transport = HttpTransport,
         freeBytes: (Part) -> Long = { freeBytesOnDevice(ctx) },
     ): List<PartResult> {
-        val parts = Part.values().toList()
         val out = ArrayList<PartResult>(parts.size)
         parts.forEachIndexed { i, part ->
             onPart(i + 1, parts.size, part)
@@ -335,7 +335,8 @@ object DeviceDb {
 
     fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Static)
 
-    suspend fun check(ctx: Context, transport: Transport): Check = check(ctx, Part.Static, transport)
+    suspend fun check(ctx: Context, transport: Transport = HttpTransport): Check =
+        check(ctx, Part.Static, transport)
 
     suspend fun download(
         ctx: Context,

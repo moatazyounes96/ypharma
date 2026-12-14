@@ -73,9 +73,22 @@ internal class DbUpdateHandle(
     var total by mutableStateOf(0L)
         private set
 
-    /** True once there is a database to read, whether it arrived now or was already on the phone. */
-    val ready: Boolean get() = DeviceDb.ready || DeviceDb.hasDatabase(ctx)
+    /** The file being fetched right now, so the bar can name it rather than say "the database". */
+    var part by mutableStateOf<DeviceDb.Part?>(null)
+        private set
+    var partIndex by mutableStateOf(0)
+        private set
+    var partCount by mutableStateOf(0)
+        private set
 
+    /**
+     * True once the static file is on the phone. That is the one search cannot work without: the
+     * other two make it richer, this one makes it exist.
+     */
+    val ready: Boolean get() = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+
+    /** The files this run still has to fetch, in the order it will take them. */
+    private var pending: List<DeviceDb.Part> = emptyList()
     private var running = false
 
     /** Called once when the screen first composes. Cheap, quiet, and never throws. */
@@ -83,69 +96,78 @@ internal class DbUpdateHandle(
         if (running) return
         running = true
         scope.launch {
-            val stored = DeviceDb.storedVersion(ctx)
-            val known = DeviceDb.storedMeta(ctx)
-            if (stored > 0L && known != null) {
-                meta = known
-                // A copy is already here: only look for a newer one, and never in the way.
-                when (val r = DeviceDb.check(ctx)) {
+            // Three small requests, one per file, each independent: one file failing its check says
+            // nothing about the other two, and never touches what is already on the phone.
+            val needed = ArrayList<DeviceDb.Part>(3)
+            var bytes = 0L
+            for (p in DeviceDb.Part.values()) {
+                when (val r = DeviceDb.check(ctx, p)) {
                     is DeviceDb.Check.Newer -> {
-                        meta = r.meta
-                        offerOrStart(r.meta)
+                        needed.add(p)
+                        bytes += r.meta.bytes
                     }
-                    DeviceDb.Check.UpToDate -> stage = DbStage.Idle
-                    DeviceDb.Check.Failed -> stage = DbStage.Idle
-                }
-            } else {
-                stage = DbStage.Checking
-                when (val r = DeviceDb.check(ctx)) {
-                    is DeviceDb.Check.Newer -> {
-                        meta = r.meta
-                        offerOrStart(r.meta)
-                    }
-                    DeviceDb.Check.UpToDate -> stage = DbStage.Idle
-                    DeviceDb.Check.Failed -> stage = DbStage.Idle
+                    DeviceDb.Check.UpToDate -> Unit
+                    DeviceDb.Check.Failed -> Unit
                 }
             }
+            pending = needed
+            if (needed.isEmpty()) {
+                stage = DbStage.Idle
+                return@launch
+            }
+            meta = DeviceDb.storedMeta(ctx, needed.first())
+            total = bytes
+            // A copy is already here for some of them: never in the way of the screen.
+            if (onWifi(ctx)) start() else stage = DbStage.Available
         }
     }
 
     /** The tap on a metered connection. */
     fun start() {
-        val m = meta ?: return
-        download(m)
+        if (stage == DbStage.Downloading) return
+        val parts = if (pending.isEmpty()) listOf(DeviceDb.Part.Static) else pending
+        stage = DbStage.Downloading
+        done = 0L
+        partIndex = 0
+        partCount = parts.size
+        part = parts.first()
+        scope.launch {
+            val results = DeviceDb.syncAll(
+                ctx = ctx,
+                parts = parts,
+                onPart = { i, n, p ->
+                    part = p
+                    partIndex = i
+                    partCount = n
+                    done = 0L
+                    total = 0L
+                },
+                onProgress = { _, d, t ->
+                    done = d
+                    if (t > 0) total = t
+                },
+            )
+            val failed = results.firstOrNull {
+                val d = it.download
+                d != null && d !is DeviceDb.Download.Ready
+            }
+            stage = when (failed?.download) {
+                DeviceDb.Download.NoSpace -> DbStage.NoSpace
+                DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
+                DeviceDb.Download.Failed -> DbStage.Failed
+                else -> DbStage.Ready
+            }
+        }
     }
 
     fun retry() {
         running = false
+        stage = DbStage.Idle
         begin()
     }
 
     fun dismiss() {
         stage = DbStage.Idle
-    }
-
-    private fun offerOrStart(m: DeviceDb.Meta) {
-        if (onWifi(ctx)) download(m) else stage = DbStage.Available
-    }
-
-    private fun download(m: DeviceDb.Meta) {
-        if (stage == DbStage.Downloading) return
-        stage = DbStage.Downloading
-        done = 0L
-        total = m.bytes
-        scope.launch {
-            val result = DeviceDb.download(ctx, m, onProgress = { d, t ->
-                done = d
-                if (t > 0) total = t
-            })
-            stage = when (result) {
-                is DeviceDb.Download.Ready -> DbStage.Ready
-                DeviceDb.Download.NoSpace -> DbStage.NoSpace
-                DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
-                DeviceDb.Download.Failed -> DbStage.Failed
-            }
-        }
     }
 }
 
@@ -188,6 +210,9 @@ internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
         done = handle.done,
         total = handle.total,
         arabic = arabic,
+        part = handle.part,
+        partIndex = handle.partIndex,
+        partCount = handle.partCount,
         onStart = { handle.start() },
         onRetry = { handle.retry() },
     )
@@ -207,6 +232,9 @@ internal fun DbUpdateBar(
     done: Long,
     total: Long,
     arabic: Boolean,
+    part: DeviceDb.Part? = null,
+    partIndex: Int = 0,
+    partCount: Int = 0,
     onStart: () -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
@@ -215,7 +243,12 @@ internal fun DbUpdateBar(
     // white, the dark palette's is a light pink and takes near-black.
     val onAccent = if (theme.accent.luminance() > 0.55f) androidx.compose.ui.graphics.Color(0xFF1A1A1A)
     else androidx.compose.ui.graphics.Color.White
-    val sizeText = mb(meta?.bytes ?: 62_350_602L, arabic)
+    // The size quoted is the file being fetched, or the whole set while nothing is running yet.
+    val sizeText = mb(if (total > 0L) total else (meta?.bytes ?: 0L), arabic)
+    val partName = part?.let { if (arabic) it.labelAr else it.labelEn }
+    val partOf = if (partCount > 1 && partName != null) {
+        if (arabic) " ($partIndex من $partCount)" else " ($partIndex of $partCount)"
+    } else ""
 
     // Not String?: the `?: return` below already proves it is not null, and an explicit nullable
     // type on the left of the declaration would keep it nullable and fail to compile at Text().
@@ -223,7 +256,10 @@ internal fun DbUpdateBar(
         DbStage.Idle, DbStage.Checking -> null
         DbStage.Available -> if (arabic) "تحميل قاعدة البيانات ($sizeText) على بياناتك؟"
         else "Download the database ($sizeText) on mobile data?"
-        DbStage.Downloading -> if (arabic) "جارٍ تحميل قاعدة البيانات" else "Downloading the database"
+        // The bar names the file it is on: three files, taken one at a time, and the first is the one
+        // that makes search work at all.
+        DbStage.Downloading -> (if (arabic) "جارٍ تحميل " else "Downloading ") +
+            (partName ?: (if (arabic) "قاعدة البيانات" else "the database")) + partOf
         DbStage.Ready -> if (arabic) "قاعدة البيانات جاهزة، البحث أسرع وأكمل" else "Database ready, search is complete offline"
         DbStage.Failed -> if (arabic) "تعذر تحميل قاعدة البيانات. البحث شغال بالنسخة الحالية."
         else "The database did not download. Search still works on the copy in the app."
@@ -264,12 +300,12 @@ internal fun DbUpdateBar(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    // The percentage and the size are one Latin run in both languages: a bar that
-                    // says ٤٥٪ in Arabic and 45% in English is the convention this app already ended.
-                    // "34% من 59.5 ميجابايت" rather than two measures joined by a dot: at the start
-                    // of an Arabic line the dot separates two Latin runs and the size lost its space.
+                    // One convention for the percent in both languages: attached to the number, as
+                    // the app already writes it everywhere else. The size keeps its own measure, and
+                    // ArNum puts a non-breaking space between the number and its unit so an Arabic
+                    // line cannot drop it.
                     (if (arabic) "\u200F" else "") +
-                        ArNum.measure((fraction * 100).toInt().toString(), "%", arabic) +
+                        (fraction * 100).toInt().toString() + "%" +
                         (if (arabic) " من " else " of ") + sizeText,
                     style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
                     else YpType.Caption.copy(color = theme.textMuted),
