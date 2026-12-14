@@ -631,7 +631,7 @@ fun DetailScreen(
                     if (isCos) CosmeticSummaryCard(p, cos, ar) else Column(Modifier.pullUp(56.dp).padding(horizontal = YpSpace.ScreenPadding)) {
                         val nameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
                         val nameEn = p.tradeNameEn.trim().takeIf { it.isNotBlank() }
-                        val ddName = (if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—"
+                        val ddName = cleanTradeName((if (ar) nameAr ?: nameEn else nameEn ?: nameAr) ?: "—")
                         val okClass = { v: String? -> v?.trim()?.takeIf { it.isNotBlank() && !com.younes.ypharma.data.LeafletText.isStubClass(it) } }
                         val classText = if (ar) (okClass(p.atcGroupAr) ?: okClass(p.atcGroupEn)) else (okClass(p.atcGroupEn) ?: okClass(p.atcGroupAr))
                         val classTags = classText?.split('،', ';', ',', '؛')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
@@ -2039,8 +2039,9 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
     // printed the English name on an Arabic screen, which for cosmetics meant two thirds of the
     // catalogue reading as a mixed-language page (frame screens-ar/17-state-long-name-detail, 14 Dec).
     val cosNameAr = p.tradeNameAr?.trim()?.takeIf { it.isNotEmpty() } ?: arabicTradeName(p.nameStrengthAr)
-    val name = (if (ar) cosNameAr?.takeIf { it.isNotBlank() } else null)
-        ?: p.tradeNameEn.trim().ifBlank { "—" }
+    val name = cleanTradeName(
+        (if (ar) cosNameAr?.takeIf { it.isNotBlank() } else null) ?: p.tradeNameEn.trim().ifBlank { "—" }
+    )
     val pack = cosPackSize(p.tradeNameEn)
     val setPrice = p.priceEgp?.let { java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString() }
     val desc = cos?.desc?.trim()

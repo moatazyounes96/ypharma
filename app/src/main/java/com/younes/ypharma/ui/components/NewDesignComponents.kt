@@ -194,7 +194,9 @@ fun YpMedicineCard(
             ) { YpIcon(fStyle?.icon ?: visual.icon, contentDescription = null, tint = tileTint, size = 28.dp) }
 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val primaryName = if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else tradeNameEn.ifBlank { tradeNameAr.orEmpty() }
+                val primaryName = com.younes.ypharma.ui.screens2.cleanTradeName(
+                    if (arabicView && !tradeNameAr.isNullOrBlank()) tradeNameAr else tradeNameEn.ifBlank { tradeNameAr.orEmpty() }
+                )
                 Text(
                     text = primaryName,
                     style = (if (arabicView) YpType.DrugName.ar() else YpType.DrugName).copy(

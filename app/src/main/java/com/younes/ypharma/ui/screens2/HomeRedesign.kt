@@ -231,7 +231,7 @@ internal fun HomeSearchDropdown(
                 YpIcon(YpIcons.Search, null, tokens.textSecondary, size = 13.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = name,
+                    text = cleanTradeName(name),
                     style = ddSt(12.5f, FontWeight.SemiBold, tokens.textPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
