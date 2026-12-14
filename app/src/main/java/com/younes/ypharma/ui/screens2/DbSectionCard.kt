@@ -41,11 +41,19 @@ import java.util.Locale
  * about the data. The card shows the release date and nothing else.
  */
 @Composable
-internal fun DbSectionCard(arabic: Boolean, tokens: DdTokens) {
+internal fun DbSectionCard(
+    arabic: Boolean,
+    tokens: DdTokens,
+    /**
+     * A newer build to draw as offered, for the screenshot test. Null in the app: there the offer
+     * comes from the version-file check, which needs a network the frames must not depend on.
+     */
+    previewNewer: DeviceDb.Meta? = null,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var meta by remember { mutableStateOf(DeviceDb.storedMeta(ctx)) }
-    var newer by remember { mutableStateOf<DeviceDb.Meta?>(null) }
+    var newer by remember { mutableStateOf<DeviceDb.Meta?>(previewNewer) }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }

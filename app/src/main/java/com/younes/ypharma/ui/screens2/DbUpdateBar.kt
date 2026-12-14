@@ -179,11 +179,38 @@ internal fun rememberDbUpdate(arabic: Boolean): DbUpdateHandle {
  */
 @Composable
 internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
-    val theme = LocalAppTheme.current
-    val m = handle.meta
-    val sizeText = m?.let { mb(it.bytes) } ?: mb(62_350_602L)
+    DbUpdateBar(
+        stage = handle.stage,
+        meta = handle.meta,
+        done = handle.done,
+        total = handle.total,
+        arabic = arabic,
+        onStart = { handle.start() },
+        onRetry = { handle.retry() },
+    )
+}
 
-    val message: String? = when (handle.stage) {
+/**
+ * The bar itself, as plain state.
+ *
+ * It takes values rather than the handle so a screenshot test can draw every state it has without a
+ * network, a database or a signed-in account: the states are what he reviews, and a state that can
+ * only be reached by downloading 59.5 MiB is a state nobody looks at.
+ */
+@Composable
+internal fun DbUpdateBar(
+    stage: DbStage,
+    meta: DeviceDb.Meta?,
+    done: Long,
+    total: Long,
+    arabic: Boolean,
+    onStart: () -> Unit = {},
+    onRetry: () -> Unit = {},
+) {
+    val theme = LocalAppTheme.current
+    val sizeText = meta?.let { mb(it.bytes) } ?: mb(62_350_602L)
+
+    val message: String? = when (stage) {
         DbStage.Idle, DbStage.Checking -> null
         DbStage.Available -> if (arabic) "تحميل قاعدة البيانات ($sizeText) على بياناتك؟"
         else "Download the database ($sizeText) on mobile data?"
@@ -196,7 +223,7 @@ internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
         else "The file that arrived was not valid. The current copy is untouched."
     } ?: return
 
-    val action: String? = when (handle.stage) {
+    val action: String? = when (stage) {
         DbStage.Available -> if (arabic) "تحميل" else "Download"
         DbStage.Failed, DbStage.NoSpace, DbStage.BadFile -> if (arabic) "إعادة المحاولة" else "Retry"
         else -> null
@@ -218,8 +245,8 @@ internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
                 else com.younes.ypharma.ui.theme.YpType.Body.copy(color = theme.textMain),
                 fontWeight = FontWeight.Medium,
             )
-            if (handle.stage == DbStage.Downloading) {
-                val fraction = if (handle.total > 0) (handle.done.toFloat() / handle.total).coerceIn(0f, 1f) else 0f
+            if (stage == DbStage.Downloading) {
+                val fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { fraction },
@@ -242,9 +269,7 @@ internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
                 Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(theme.accent)
-                    .clickable {
-                        if (handle.stage == DbStage.Available) handle.start() else handle.retry()
-                    }
+                    .clickable { if (stage == DbStage.Available) onStart() else onRetry() }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -275,18 +300,4 @@ private fun onWifi(ctx: Context): Boolean = try {
 } catch (_: Exception) {
     // When the answer is unknown, treat it as metered: asking is the safe side.
     false
-}
-
-/** Exposed for the JVM test that checks the bar's wording without drawing a screen. */
-internal fun dbBarMessage(stage: DbStage, arabic: Boolean, bytes: Long): String? = when (stage) {
-    DbStage.Idle, DbStage.Checking -> null
-    DbStage.Available -> if (arabic) "تحميل قاعدة البيانات (${mb(bytes)}) على بياناتك؟"
-    else "Download the database (${mb(bytes)}) on mobile data?"
-    DbStage.Downloading -> if (arabic) "جارٍ تحميل قاعدة البيانات" else "Downloading the database"
-    DbStage.Ready -> if (arabic) "قاعدة البيانات جاهزة، البحث أسرع وأكمل" else "Database ready, search is complete offline"
-    DbStage.Failed -> if (arabic) "تعذر تحميل قاعدة البيانات. البحث شغال بالنسخة الحالية."
-    else "The database did not download. Search still works on the copy in the app."
-    DbStage.NoSpace -> if (arabic) "المساحة غير كافية لتحميل قاعدة البيانات." else "Not enough space for the database."
-    DbStage.BadFile -> if (arabic) "الملف الذي وصل لا يصلح. النسخة الحالية زي ما هي."
-    else "The file that arrived was not valid. The current copy is untouched."
 }
