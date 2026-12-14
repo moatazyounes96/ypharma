@@ -214,7 +214,7 @@ fun AlternativesScreen(
                         Modifier.fillMaxWidth().clickable { picked = h }.padding(vertical = 2.dp),
                     ) {
                         Text(
-                            if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn,
+                            cleanTradeName(if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn),
                             style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
