@@ -798,7 +798,7 @@ object CloudCatalogRepository {
             val body = "{\"rn\":$rowNo}".toRequestBody("application/json".toMediaType())
             val req = newRequestBuilder(db1, "rpc/alternatives_for").post(body).build()
             httpClient.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@withContext null
+                if (!r.isSuccessful) return@withContext emptyList()
                 val a = JSONArray(r.body?.string().orEmpty())
                 (0 until a.length()).map { i -> val o = a.getJSONObject(i)
                     AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") },
@@ -882,7 +882,7 @@ object CloudCatalogRepository {
                 "&order=price_egp.asc.nullsfirst&limit=${limit * 3}"
             val req = newRequestBuilder(db1, path).get().build()
             httpClient.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@withContext emptyList()
+                if (!r.isSuccessful) return@withContext null
                 val a = JSONArray(r.body?.string().orEmpty())
                 (0 until a.length()).mapNotNull { i ->
                     val o = a.optJSONObject(i) ?: return@mapNotNull null
