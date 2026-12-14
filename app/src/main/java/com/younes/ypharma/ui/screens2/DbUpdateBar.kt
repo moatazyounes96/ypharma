@@ -212,7 +212,9 @@ internal fun DbUpdateBar(
     val theme = LocalAppTheme.current
     val sizeText = meta?.let { mb(it.bytes) } ?: mb(62_350_602L)
 
-    val message: String? = when (stage) {
+    // Not String?: the `?: return` below already proves it is not null, and an explicit nullable
+    // type on the left of the declaration would keep it nullable and fail to compile at Text().
+    val message: String = when (stage) {
         DbStage.Idle, DbStage.Checking -> null
         DbStage.Available -> if (arabic) "تحميل قاعدة البيانات ($sizeText) على بياناتك؟"
         else "Download the database ($sizeText) on mobile data?"
