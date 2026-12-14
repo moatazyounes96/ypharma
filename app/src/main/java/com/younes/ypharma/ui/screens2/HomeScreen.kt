@@ -125,7 +125,12 @@ fun HomeScreen(
                             Resource.Success(emptyList())
                         } else {
                             delay(280)
-                            loadCatalogResults(term, category)
+                            // The wait is the debounce plus whatever the state change costs; the
+                            // search itself is timed inside OfflineBundle.search.
+                            Perf.end("search-wait")
+                            val rowsFound = loadCatalogResults(term, category)
+                            Perf.begin("results-to-row")
+                            rowsFound
                         }
                     }
                 }
@@ -188,7 +193,7 @@ fun HomeScreen(
                             tokens = tokens,
                             ar = ar,
                             query = query,
-                            onQueryChange = { query = it; panelOpen = true; Perf.begin("type-to-first-row") },
+                            onQueryChange = { query = it; panelOpen = true; Perf.begin("type-to-first-row"); Perf.begin("search-wait") },
                             onSubmit = {
                                 panelOpen = false
                                 focus.clearFocus()
@@ -270,6 +275,7 @@ fun HomeScreen(
                                                     // here: the keystroke's and the picked name's.
                                                     Perf.end("type-to-first-row")
                                                     Perf.end("suggestion-to-results")
+                                                    Perf.end("results-to-row")
                                                 } else Modifier,
                                             ) {
                                                 Perf.begin("result-to-detail")

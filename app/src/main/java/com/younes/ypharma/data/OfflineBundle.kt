@@ -2,6 +2,7 @@ package com.younes.ypharma.data
 
 import android.content.Context
 import com.younes.ypharma.CategoryLabels
+import com.younes.ypharma.Perf
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -197,13 +198,23 @@ internal object OfflineBundle {
         val ql = q.lowercase()
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
         val scored = ArrayList<Pair<Int, Row>>()
+        // The breakdown the owner asked for on 14 Dec 2026: how long the scan over every row takes,
+        // how long the sort takes, and how long building the result objects takes, kept apart so the
+        // fix follows the measurement instead of a guess.
+        Perf.begin("search-scan")
         for (r in rows) {
             if (target != null && r.dept != target) continue
             val tier = tier(ql, r) ?: continue
             scored += tier to r
         }
+        Perf.end("search-scan")
+        Perf.note("search-rows", rows.size)
+        Perf.note("search-hits", scored.size)
+        Perf.begin("search-sort")
         scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
-        return scored.take(limit).map { (t, r) ->
+        Perf.end("search-sort")
+        Perf.begin("search-build")
+        val built = scored.take(limit).map { (t, r) ->
             SearchIdxRow(
                 category = r.dept ?: "drugs",
                 rowNo = r.rowNo,
@@ -218,6 +229,8 @@ internal object OfflineBundle {
                 ingredientAr = r.ingAr,
             )
         }
+        Perf.end("search-build")
+        return built
     }
 
     /** The same five literal tiers the name index uses, and nothing else. */

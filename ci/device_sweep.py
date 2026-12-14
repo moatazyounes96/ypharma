@@ -345,12 +345,15 @@ def main():
     # The three intervals the owner judges the app by, taken at the tap: the app logs a pair's
     # duration as "span <name> <ms>ms". The last value for a name is the one to quote; earlier ones
     # are the same interval earlier in the same walk.
-    for name in ("type-to-first-row", "suggestion-to-results", "result-to-detail"):
-        found = re.findall(r"span " + name + r" ([0-9.]+)ms", marks)
-        if found:
-            print("  PERF %s = %s ms (all: %s)" % (name, found[-1], ", ".join(found)))
-        else:
-            print("  PERF %s = no span logged" % name)
+    # Every span the app logged, in the order it logged them, plus the counts that go with them. The
+    # three headline intervals are marked so a reader can find them without reading the whole list.
+    headline = ("type-to-first-row", "suggestion-to-results", "result-to-detail")
+    for name, ms in re.findall(r"span (\S+) ([0-9.]+)ms", marks):
+        print("  PERF%s %s = %s ms" % (" *" if name in headline else "", name, ms))
+    for name, n in re.findall(r"value (\S+) (\d+)", marks):
+        print("  PERF  %s = %s" % (name, n))
+    if not re.search(r"span ", marks):
+        print("  no span logged")
 
     print("== crash buffer")
     crash = adb("logcat", "-d", "-b", "crash", "-t", "400")

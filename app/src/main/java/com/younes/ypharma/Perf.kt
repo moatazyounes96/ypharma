@@ -44,6 +44,12 @@ internal object Perf {
         Log.i(TAG, "span " + name + " " + String.format(java.util.Locale.US, "%.1f", ms) + "ms")
     }
 
+    /** A number that belongs with a span, such as how many rows the scan looked at. */
+    fun note(name: String, value: Int) {
+        if (!BuildConfig.DEBUG) return
+        Log.i(TAG, "value " + name + " " + value)
+    }
+
     /** The whole set, one line, for a reader who wants the picture rather than the sequence. */
     fun dump(what: String) {
         if (!BuildConfig.DEBUG) return
