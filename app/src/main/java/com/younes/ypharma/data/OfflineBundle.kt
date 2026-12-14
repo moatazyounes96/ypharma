@@ -44,7 +44,18 @@ internal object OfflineBundle {
         val atc: String?,
         val ingEn: String?,
         val ingAr: String?,
-    )
+    ) {
+        /**
+         * The lowercase name and ingredient, computed once when the bundle is parsed.
+         *
+         * The scan used to call `nameEn.lowercase()` for every one of 83,323 rows on every keystroke,
+         * and `ingEn.lowercase()` for every row that fell through to the third tier - two fresh
+         * strings per row per character typed. The comparison is unchanged, because these are the same
+         * strings `lowercase()` produced; only the moment they are produced moved.
+         */
+        val nameEnLower: String = nameEn.lowercase()
+        val ingEnLower: String? = ingEn?.lowercase()
+    }
 
     private const val FILE = "bundle.v1.gz"
     private const val ASSET = "bundle.v1.dat"
@@ -234,16 +245,42 @@ internal object OfflineBundle {
     }
 
     /** The same five literal tiers the name index uses, and nothing else. */
-    private fun tier(ql: String, r: Row): Int? {
-        val en = r.nameEn.lowercase()
+    internal fun tier(ql: String, r: Row): Int? {
+        val en = r.nameEnLower
         return when {
             en == ql -> 0
             en.startsWith(ql) -> 1
-            en.split(' ', '-', '/', '(').any { it.startsWith(ql) } -> 2
-            r.ingEn?.lowercase()?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
+            startsWord(en, ql) -> 2
+            r.ingEnLower?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
             en.contains(ql) -> 4
             r.nameAr?.contains(ql) == true -> 4
             else -> null
         }
+    }
+
+    /** The delimiters `split` breaks a name on for the third tier. */
+    private const val WORD_DELIMS = " -/("
+
+    /**
+     * Tier 2: some word of the name starts with the query, where the words are what
+     * `split(' ', '-', '/', '(')` would return.
+     *
+     * That split built a list and a substring per word for every row that reached this tier - the
+     * bulk of the catalogue, on every keystroke - which was most of the second the scan took. The
+     * same question is answered here without allocating: a word starts where the name begins or
+     * where the character before the match is a delimiter. A query that itself contains a delimiter
+     * can never match a word, because splitting removes delimiters from words, so that rare case
+     * keeps the split and its exact behaviour.
+     */
+    private fun startsWord(en: String, ql: String): Boolean {
+        if (ql.any { it == ' ' || it == '-' || it == '/' || it == '(' }) {
+            return en.split(' ', '-', '/', '(').any { it.startsWith(ql) }
+        }
+        var i = en.indexOf(ql)
+        while (i >= 0) {
+            if (i == 0 || en[i - 1] in WORD_DELIMS) return true
+            i = en.indexOf(ql, i + 1)
+        }
+        return false
     }
 }
