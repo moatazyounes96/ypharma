@@ -268,14 +268,16 @@ internal object OfflineBundle {
      * That split built a list and a substring per word for every row that reached this tier - the
      * bulk of the catalogue, on every keystroke - which was most of the second the scan took. The
      * same question is answered here without allocating: a word starts where the name begins or
-     * where the character before the match is a delimiter. A query that itself contains a delimiter
-     * can never match a word, because splitting removes delimiters from words, so that rare case
-     * keeps the split and its exact behaviour.
+     * where the character before the match is a delimiter.
+     *
+     * A query that itself contains one of those four characters cannot match a word at all, and the
+     * answer is false without looking: splitting removes every delimiter from every word, so no word
+     * can start with a string that has one in it. That case used to run the split, which is why the
+     * first measurement after this change was 66.7 ms for "panadol" and still 1011 ms for a query
+     * with a space in it - the guard was right but it was paying for a list to learn nothing.
      */
     private fun startsWord(en: String, ql: String): Boolean {
-        if (ql.any { it == ' ' || it == '-' || it == '/' || it == '(' }) {
-            return en.split(' ', '-', '/', '(').any { it.startsWith(ql) }
-        }
+        if (ql.any { it == ' ' || it == '-' || it == '/' || it == '(' }) return false
         var i = en.indexOf(ql)
         while (i >= 0) {
             if (i == 0 || en[i - 1] in WORD_DELIMS) return true
