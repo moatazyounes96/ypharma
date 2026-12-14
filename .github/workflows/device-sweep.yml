@@ -172,7 +172,9 @@ jobs:
         run: |
           set -euo pipefail
           [ -d screens ] || { echo "no screens directory"; exit 0; }
+          # Both passes: the English walk and the Arabic one.
           cp -r screens /tmp/frames
+          [ -d screens-ar ] && cp -r screens-ar /tmp/frames/screens-ar || true
           cd /tmp/frames
           git init -q
           git config user.name "Instinct Agent"
