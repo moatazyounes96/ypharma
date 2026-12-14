@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -480,7 +482,13 @@ internal fun HomeBottomNav(
                         .weight(1f)
                         .fillMaxHeight()
                         .clickable { onSelect(item.id) }
-                        .testTag("nav-${item.id}"),
+                        .testTag("nav-${item.id}")
+                        // The label below sits outside the 68dp bar's clip, so the tree reports it with
+                        // zero bounds and the tappable node carried no name at all: TalkBack read five
+                        // unlabelled "View"s, and the device walk could not find Settings by any of its
+                        // words (frame 10-missing-settings, run 49210006941). The name goes on the
+                        // node that is actually tapped.
+                        .semantics { contentDescription = if (ar) item.labelAr else item.labelEn },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(

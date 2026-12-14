@@ -312,7 +312,12 @@ def main():
         back()
 
     print("== settings")
-    step("settings", ['resource-id="yp-tab-settings"', "Settings", "الإعدادات", "إعدادات"], wait=4)
+    # The home bar is HomeBottomNav, whose ids are nav-<route>, and the Settings route is "more" - the
+    # needle said yp-tab-settings and matched nothing. Its label was not a usable fallback either: the
+    # text node sat outside the bar's clip with bounds [0,0][0,0], which find() skips by design (run
+    # 49210006941 photographed the home screen nine times as 10-missing-settings). Both bars now name
+    # their tappable node, so the words work too; the ids are here so the tap does not depend on them.
+    step("settings", ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "Settings", "الإعدادات", "إعدادات"], wait=4)
 
     # The app carries its own language switch (the glyph in the header), so the Arabic pass does not
     # need the device locale changed and a reboot: one tap, and the same screens are re-walked right

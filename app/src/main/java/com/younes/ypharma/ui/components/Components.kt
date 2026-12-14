@@ -345,7 +345,9 @@ fun YpBottomNav(activeId: String, arabic: Boolean, onSelect: (String) -> Unit, m
                         .weight(1f)
                         .fillMaxHeight()
                         .testTag("yp-tab-" + item.id)
-                        .clickable { onSelect(item.id) },
+                        .clickable { onSelect(item.id) }
+                        // Same reason as HomeBottomNav: the tapped node must carry the tab's name.
+                        .semantics { contentDescription = if (arabic) item.labelAr else item.labelEn },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(Modifier.width(28.dp).height(3.dp)
