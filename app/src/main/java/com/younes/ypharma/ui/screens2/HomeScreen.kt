@@ -137,13 +137,21 @@ fun HomeScreen(
                 }
                 val suggestions = remember(query, ar) {
                     if (query.trim().length < 2) emptyList()
-                    else (HomeSuggestionOverride ?: runCatching {
-                        NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
-                    }.getOrElse { emptyList() })
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .distinctBy { it.lowercase() }
-                        .take(6)
+                    else {
+                        // Measured where it is before moving it: this runs inside composition, on the
+                        // frame thread, once per distinct query, and the number decides what happens
+                        // next. See suggest-rank in perf-marks.txt.
+                        Perf.begin("suggest-rank")
+                        val ranked = (HomeSuggestionOverride ?: runCatching {
+                            NameIndex.ranked(query.trim(), 24).map { if (ar) (it.entry.ar ?: it.entry.en) else it.entry.en }
+                        }.getOrElse { emptyList() })
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .distinctBy { it.lowercase() }
+                            .take(6)
+                        Perf.end("suggest-rank")
+                        ranked
+                    }
                 }
 
                 // ===== HEADER: curved, wordmark, prompt, live search =====
