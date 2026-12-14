@@ -1039,6 +1039,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
         java.security.MessageDigest.getInstance("SHA-256").digest("ypharma-app-drug:$rowNo".toByteArray()).joinToString("") { "%02x".format(it) }
     }
     var count by remember { mutableStateOf(0) }
+    var ratingsFailed by remember { mutableStateOf(false) }
     var avg by remember { mutableStateOf<Double?>(null) }
     var myRating by remember { mutableStateOf(0) }
     var comments by remember { mutableStateOf<List<RatingComment>>(emptyList()) }
@@ -1071,6 +1072,9 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
             return@LaunchedEffect
         }
         val r = com.younes.ypharma.data.CommunityApi.ratingSummary(drugId, revision)
+        // A failed read is not a zero: with the request unanswered the header used to say "No ratings
+        // yet", which reads as a fact about the product rather than about the connection.
+        ratingsFailed = !r.ok
         if (r.ok) {
             count = r.data?.optInt("rating_count") ?: 0
             avg = if (r.data?.isNull("average_rating") == false) r.data?.optDouble("average_rating") else null
@@ -1097,7 +1101,8 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     ) {
         DdReviewsHeader(
             ar = ar,
-            countLabel = if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
+            countLabel = if (ratingsFailed) (if (ar) "مقدرناش نحمّل التقييمات" else "Couldn't load ratings")
+                         else if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
                          else (if (ar) "$count تقييم" else "$count ratings"),
             tokens = dd,
         )
