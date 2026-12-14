@@ -238,7 +238,7 @@ object DeviceDb {
                 // bar and the number under it agree with what the user was quoted before he tapped.
                 val counting = DigestingStream(s.input, digest)
                 val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
-                unpack(codec, counting).use { body ->
+                unpackStream(counting).use { body ->
                     partFile.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
                         var lastTick = 0L
@@ -352,9 +352,22 @@ object DeviceDb {
         freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
     ): Download = download(ctx, Part.Static, meta, onProgress, transport, freeBytes)
 
-    private fun unpack(codec: String, input: InputStream): InputStream = when (codec) {
-        "xz" -> XZInputStream(input)
-        else -> GZIPInputStream(input)
+    /**
+     * The decompressor, chosen by the file's own first bytes rather than by what a version file
+     * claims. A .xz stream opens FD 37 7A 58 5A 00 and a gzip stream opens 1F 8B; six bytes decide
+     * it. The version file still names the codec, and it is still what the build writes, but a
+     * download must not fail because that field is missing from an older file or wrong in a new one
+     * - the bytes are the truth, and the hash is checked against them either way.
+     */
+    private fun unpackStream(input: InputStream): InputStream {
+        val pb = java.io.PushbackInputStream(input, 6)
+        val head = ByteArray(6)
+        val n = pb.read(head, 0, 6)
+        if (n > 0) pb.unread(head, 0, n)
+        val xz = n >= 6 &&
+            head[0] == 0xFD.toByte() && head[1] == 0x37.toByte() && head[2] == 0x7A.toByte() &&
+            head[3] == 0x58.toByte() && head[4] == 0x5A.toByte() && head[5] == 0x00.toByte()
+        return if (xz) XZInputStream(pb) else GZIPInputStream(pb)
     }
 
     // ---------------------------------------------------------------- reading
