@@ -257,7 +257,14 @@ fun HomeScreen(
                     // header stays pinned there. This branch is flagged in the report.
                     YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
                 }
-                if (panelOpen && suggestions.isNotEmpty()) {
+                // At a large font scale the suggestion list and the results cannot both fit above the
+                // keyboard: the results were squeezed to nothing and the screen read as "no matches"
+                // under a category heading (frame 24-state-font200-results, 14 Dec). So when the text is
+                // big and there are rows to show, the rows win and the shortcut list steps aside. At
+                // the design size nothing changes.
+                val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+                val haveRows = (hits as? Resource.Success)?.data?.isNotEmpty() == true
+                if (panelOpen && suggestions.isNotEmpty() && !(bigText && haveRows)) {
                     HomeSearchDropdown(
                         tokens = tokens, ar = ar, names = suggestions,
                         onPick = { name -> pickQuery(name) },
