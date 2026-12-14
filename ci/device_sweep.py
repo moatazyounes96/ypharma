@@ -193,31 +193,39 @@ def restart():
     time.sleep(14)
 
 
-def ensure_language(arabic: bool):
-    """Put the app in the language this pass is about.
+def force_language(arabic: bool):
+    """Put the app in the language this pass is about, by editing the one setting that decides it.
 
     The walk switches the app to Arabic near its end and leaves it there, so the first run of this
-    section photographed Arabic in both passes and English in neither. The button reads "EN" while the
-    screen is Arabic, and it is the only place that word appears on an Arabic screen.
+    section photographed Arabic in both passes and English in neither. Tapping the header button only
+    works from the home screen, and the walk ends on a tool screen, so this edits "yp_language" in
+    place instead: the rest of yp_settings is read and written back untouched, because wiping the file
+    would also drop the theme and the guest session the frames depend on.
     """
-    xml = ui()
-    arabic_now = ("تبحث عن ماذا" in xml) or ("الأدوية" in xml) or ("الإعدادات" in xml)
-    if arabic_now == arabic:
-        return
-    if arabic:
-        tap(["ع", "AR", "العربية"], "language switch to Arabic")
+    want = "arabic" if arabic else "english"
+    path = "shared_prefs/yp_settings.xml"
+    current = adb("shell", "run-as", PKG, "cat", path)
+    if 'name="yp_language"' in current:
+        updated = re.sub(r'(<string name="yp_language">)[^<]*(</string>)',
+                         lambda m: m.group(1) + want + m.group(2), current)
+    elif "</map>" in current:
+        updated = current.replace("</map>", '<string name="yp_language">%s</string></map>' % want)
     else:
-        tap(["EN"], "language switch to English")
-    time.sleep(4)
+        updated = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
+                   '<map><string name="yp_language">%s</string></map>' % want)
+    adb("shell", "am", "force-stop", PKG)
+    adb_in(updated, "shell", "run-as", PKG, "tee", path)
+    got = adb("shell", "run-as", PKG, "cat", path)
+    if want not in got:
+        WARN.append("states: language setting did not land (%s)" % want)
+    restart()
 
 
 def capture_states():
     """No results, one character, an absurd name, the print junk, a double tap, back from a tool, and
     200% font scale. Each frame is named state-*, so a reviewer can find them apart from the walk."""
     print("== states")
-    ensure_language(os.environ.get("YP_LOCALE", "").startswith("ar"))
-
-    restart()
+    force_language(os.environ.get("YP_LOCALE", "").startswith("ar"))
     type_query("zzzzzz")
     shot("state-no-results")
 
@@ -258,7 +266,6 @@ def capture_states():
         WARN.append("states: no tools tab found for the double tap")
 
     # 200% font scale: the setting Android exposes to every user and the app has to survive.
-    restart()
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     restart()
     shot("state-font200-home")
@@ -278,6 +285,7 @@ def capture_states():
         back()
     else:
         WARN.append("states: no product card tappable at 200% font scale")
+    restart()
     xy = find(ui(), ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "الإعدادات", "Settings"])
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
