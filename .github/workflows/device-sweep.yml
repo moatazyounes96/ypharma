@@ -31,7 +31,12 @@ jobs:
         # page only renders the tail: without this the reason is unreadable without a token.
         run: |
           set -o pipefail
-          ./gradlew --no-daemon testDebugUnitTest --stacktrace 2>&1 | tee unit-tests.log
+          # -PskipScreenshotMatrix=true is this project's own rule, documented in app/build.gradle.kts:
+          # the screenshot classes hang when they run as one batch on a cold runner (twelve minutes of
+          # AppNotIdleException timeouts, runs 49122549640 and its neighbours) and are proven per class
+          # in matrix-class.yml instead. Running the raw task here reproduced that hang and made the
+          # job red for a reason that has nothing to do with the code (run 49186056000, NotifMatrixShotTest).
+          ./gradlew --no-daemon testDebugUnitTest -PskipScreenshotMatrix=true --stacktrace 2>&1 | tee unit-tests.log
       # The failing test's name belongs in the log, not only inside an artifact nobody can open
       # without a token. This prints each failure and its first lines of stack at the end of the log,
       # which is the part of a red job anyone actually reads.
