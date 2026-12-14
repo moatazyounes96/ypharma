@@ -31,6 +31,11 @@ def adb(*args, timeout=90):
     return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout).stdout
 
 
+def adb_in(text, *args, timeout=90):
+    """adb with stdin, for writing a file on the device without fighting shell quoting."""
+    return subprocess.run(["adb", *args], input=text, capture_output=True, text=True, timeout=timeout)
+
+
 def shot(name):
     """Screenshot plus the UI tree, so a screenshot can be read without guessing."""
     N[0] += 1
@@ -174,25 +179,21 @@ def main():
     # it finishes, and a locale is what a real Arabic user's phone actually has. This needs root, which
     # the google_apis image allows, and a framework restart for the locale to take.
     if os.environ.get("YP_LOCALE", "").startswith("ar"):
-        # The app's language is its own setting (AppSettings, "yp_language" in yp_settings), not the
-        # device locale: changing the phone's locale would leave an English UI. So the setting is
-        # written where the app reads it, before it starts - the same choice a user makes in Settings,
-        # made by the harness instead of by tapping through the app. run-as works because this is a
-        # debug build.
+        # The app's language is its own setting ("yp_language" in yp_settings, values english/arabic),
+        # not the device locale: an ar-EG phone still draws this app in English. Two attempts, both
+        # without tapping through the UI: write the setting the way the app stores it, and if the first
+        # screen still comes back English, press the header's language button as the fallback a user
+        # would use. A pass that silently renders English is worse than no pass.
         print("== app language: Arabic")
         adb("shell", "am", "force-stop", PKG)
-        prefs = ('<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>'
-                 # "arabic", not "ar": AppLanguage.raw is the full word, and AppLanguage.from() falls
-                 # back to English for anything it does not recognise (run 49195854094 proved it by
-                 # rendering an English home screen after the locale was set to "ar").
+        prefs = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
                  '<map><string name="yp_language">arabic</string></map>')
-        adb("shell", "run-as", PKG, "sh", "-c",
-            "mkdir -p shared_prefs && printf '%s' \"" + prefs + "\" > shared_prefs/yp_settings.xml")
-        adb("shell", "setprop", "persist.sys.locale", "ar-EG")
+        adb("shell", "run-as", PKG, "mkdir", "-p", "shared_prefs")
+        adb_in(prefs, "shell", "run-as", PKG, "tee", "shared_prefs/yp_settings.xml")
         got = adb("shell", "run-as", PKG, "cat", "shared_prefs/yp_settings.xml")
-        print("  yp_settings now: " + got.strip()[:120])
-        if "yp_language" not in got:
-            WARN.append("could not write the language setting; the Arabic pass may render in English")
+        print("  yp_settings now: " + " ".join(got.split())[:140])
+        if "arabic" not in got:
+            WARN.append("the language setting did not land on the device")
 
     print("== network off")
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
@@ -200,6 +201,9 @@ def main():
     adb("shell", "svc", "data", "disable")
     time.sleep(3)
     print("  airplane mode: " + ("on" if "1" in adb("shell", "settings", "get", "global", "airplane_mode_on") else "NOT ON"))
+
+    def is_arabic(xml):
+        return any("\u0600" <= ch <= "\u06FF" for ch in xml)
 
     print("== launch")
     # -W makes the platform report its own launch numbers: WaitTime is until the activity is
@@ -211,6 +215,13 @@ def main():
     time.sleep(9)
     check_alive("launch")
     xml = shot("launch")
+    if os.environ.get("YP_LOCALE", "").startswith("ar") and not is_arabic(xml):
+        print("  still English; pressing the header language button")
+        tap(["ع"], "the language button")
+        time.sleep(4)
+        xml = shot("launch-ar-fallback")
+        if not is_arabic(xml):
+            die("the Arabic pass rendered an English screen even after the language button")
 
     # The first run lands on splash then login. Guest browsing is a real path through the app, and it
     # is the only one available here: no account belongs on a runner.
