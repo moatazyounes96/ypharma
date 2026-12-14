@@ -179,6 +179,10 @@ android {
         // -PincludeLiveTests=true; the unit suite stays offline.
         if (project.findProperty("includeLiveTests") != "true") {
             filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
+            // Same reason, and it says so itself: this class prints what the server path returns for
+            // one name and asserts it is not empty. With no live project behind the build it can only
+            // fail (run 49190624544), and it is a diagnostic, not a behaviour test.
+            filter { excludeTestsMatching("com.younes.ypharma.SearchPathDiagnosticTest") }
         }
         // The screenshot matrix hangs as a batch. On 13 Dec 2026 a 471-test release run spent its
         // whole bound in ten AppNotIdleException timeouts across these five classes, with no
