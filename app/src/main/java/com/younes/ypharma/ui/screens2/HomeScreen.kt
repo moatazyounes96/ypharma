@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -277,7 +278,15 @@ fun HomeScreen(
                     )
                 }
                 if (showResults) {
-                    Box(Modifier.weight(1f).padding(horizontal = 16.dp).testTag("home-catalog-results")) {
+                    // imePadding: with the keyboard up, this area stops where the keyboard starts
+                    // instead of being covered by it. The no-database card's button sat under the
+                    // keyboard on the emulator (device frame en-03-search-results) - the screen
+                    // explained the problem and hid the way to act on it.
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 16.dp)
+                            .imePadding()
+                            .testTag("home-catalog-results")
+                    ) {
                         when (val state = hits) {
                             is Resource.Loading -> Column(Modifier.padding(top = 14.dp)) {
                                 repeat(2) { YpSearchItemSkeleton(); Spacer(Modifier.height(12.dp)) }
@@ -289,11 +298,18 @@ fun HomeScreen(
                                 // where the walk actually landed, so this is the card a fresh
                                 // install sees first.
                                 val hctx = androidx.compose.ui.platform.LocalContext.current
-                                val noDb = !com.younes.ypharma.data.DeviceDb.hasDatabase(
-                                    hctx, com.younes.ypharma.data.DeviceDb.Part.Static
-                                )
+                                // A preview override supplies rows without a database; the prompt
+                                // must not stand in front of them (SearchPanelDismissTest).
+                                val noDb = SearchPreviewOverride == null &&
+                                    !com.younes.ypharma.data.DeviceDb.hasDatabase(
+                                        hctx, com.younes.ypharma.data.DeviceDb.Part.Static
+                                    )
                                 val hScope = androidx.compose.runtime.rememberCoroutineScope()
-                                Column(Modifier.padding(top = 14.dp)) {
+                                Column(
+                                    Modifier
+                                        .padding(top = 14.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
                                     if (noDb) {
                                         YpHonestStateCard(
                                             title = if (ar) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",

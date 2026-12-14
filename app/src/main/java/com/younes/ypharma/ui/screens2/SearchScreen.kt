@@ -476,7 +476,7 @@ fun SearchScreen(
                         isWarning = true
                     )
                 }
-            } else if (!dbUpdate.ready) {
+            } else if (!dbUpdate.ready && SearchPreviewOverride == null) {
                 // No database on the phone is not a connection failure. This branch comes before the
                 // error state on purpose: with the seed gone from the APK, a fresh install that
                 // searches has nothing local to read, and the request it used to fall back on now
@@ -485,6 +485,7 @@ fun SearchScreen(
                 Column(
                     Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(top = YpSpace.S24),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
