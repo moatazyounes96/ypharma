@@ -791,14 +791,19 @@ object CloudCatalogRepository {
     data class ShopOffer(val src: String, val price: Double, val inStock: Boolean, val url: String?)
     data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?, val imageUrl: String? = null)
 
-    /** 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only; empty on any failure. */
-    suspend fun fetchAlternatives(category: String, rowNo: Long): List<AltRow> = withContext(Dispatchers.IO) {
+    /**
+     * 1044: same active ingredient + same strength (server-side alternatives_for). Drugs only.
+     *
+     * Null when the request failed, empty when the catalogue has no peer. The product page drew
+     * "No similar medicines" for a failed call, because both arrived here as an empty list.
+     */
+    suspend fun fetchAlternatives(category: String, rowNo: Long): List<AltRow>? = withContext(Dispatchers.IO) {
         if (!category.equals("drugs", true) && !category.equals("drug", true)) return@withContext emptyList()
         try {
             val body = "{\"rn\":$rowNo}".toRequestBody("application/json".toMediaType())
             val req = newRequestBuilder(db1, "rpc/alternatives_for").post(body).build()
             httpClient.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@withContext emptyList()
+                if (!r.isSuccessful) return@withContext null
                 val a = JSONArray(r.body?.string().orEmpty())
                 (0 until a.length()).map { i -> val o = a.getJSONObject(i)
                     AltRow(o.optLong("row_no"), o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") },

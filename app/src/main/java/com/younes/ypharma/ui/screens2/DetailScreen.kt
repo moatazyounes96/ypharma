@@ -666,6 +666,7 @@ fun DetailScreen(
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
+                    var altsFailed by remember { mutableStateOf(false) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
                     var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
                     var live by remember(stateKey) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
@@ -705,8 +706,12 @@ fun DetailScreen(
                     }
                     LaunchedEffect(stateKey, p.category) {
                         if (rowNo <= 0L) return@LaunchedEffect
-                        val exact = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
+                        val exactOrNull = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
                                     else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
+                        // A failed request is not "no similar medicines": keep the two apart, so the tile
+                        // and the sheet can say which one they mean.
+                        altsFailed = exactOrNull == null
+                        val exact = exactOrNull ?: emptyList()
                         alts = exact
                         // No exact-strength peer is not the same as no same-ingredient product: the catalog
                         // holds dozens for most ingredients, so list those with their own strength shown
@@ -793,6 +798,7 @@ fun DetailScreen(
                                 when {
                                     a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
                                     altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
+                                    altsFailed -> if (ar) "مقدرناش نتحقق دلوقتي" else "Couldn't check now"
                                     isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
