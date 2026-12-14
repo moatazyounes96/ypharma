@@ -106,9 +106,21 @@ jobs:
         run: bash ci/write-local-properties.sh
       - uses: gradle/actions/setup-gradle@v4
       - name: Build the debug APK
+        # A cold runner sometimes cannot resolve a Gradle plugin at all ("Plugin [id:
+        # com.google.devtools.ksp] was not found", runs 49182562239 and 49204655359). That is the
+        # runner's network, not the code, so the build is attempted three times before it is called a
+        # failure. Nothing else is retried: a test that fails stays failed.
         run: |
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug --stacktrace 2>&1 | tee apk-build.log
+          for attempt in 1 2 3; do
+            echo "== assembleDebug, attempt $attempt"
+            if ./gradlew --no-daemon assembleDebug --stacktrace 2>&1 | tee apk-build.log; then
+              exit 0
+            fi
+            grep -q "was not found in any of the following sources" apk-build.log || exit 1
+            sleep 20
+          done
+          exit 1
       - name: Say what the APK build said
         if: always()
         run: |
