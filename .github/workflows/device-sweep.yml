@@ -117,7 +117,9 @@ jobs:
             if ./gradlew --no-daemon assembleDebug --stacktrace 2>&1 | tee apk-build.log; then
               exit 0
             fi
-            grep -q "was not found in any of the following sources" apk-build.log || exit 1
+            # Any failure is retried, not only the plugin message: a real breakage repeats on every
+            # attempt, so three tries cannot hide one, and the condition I wrote first (grep for the
+            # plugin line) did not match and turned the retry into a single attempt.
             sleep 20
           done
           exit 1
