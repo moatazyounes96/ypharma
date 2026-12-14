@@ -137,9 +137,13 @@ internal fun DbSectionCard(
 
     val installed = metas[DeviceDb.Part.Static]
     val anyMissing = DeviceDb.Part.values().any { metas[it] == null }
+    val nothing = DeviceDb.Part.values().all { metas[it] == null }
     val stateText = when {
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
+        // Nothing on the phone at all is a different state from one file missing, and the pill
+        // should say which: "Incomplete" on a fresh install reads as if something went wrong.
+        nothing -> if (arabic) "غير محمّلة" else "Not downloaded"
         else -> if (arabic) "غير مكتملة" else "Incomplete"
     }
 
