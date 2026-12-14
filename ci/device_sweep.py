@@ -286,11 +286,17 @@ def main():
                 shot("back-from-detail")
             else:
                 WARN.append("no suggestion row could be tapped")
-            # Back from the product page lands on the result list, which has no tool cards on it: every
-            # run so far then took four "missing-" screenshots. Go home through the tab bar first.
-            if find(ui(), ['resource-id="yp-tab-search"']):
-                tap(['resource-id="yp-tab-search"'], "the Medicines tab")
-                time.sleep(3)
+            # Back from the product page lands on the result list, which carries no tool cards, so
+            # every run photographed four "missing-" steps. The bottom bar on home is not the tagged
+            # YpBottomNav (the UI tree has no yp-tab-* ids on it), so the walk goes home the way a user
+            # does: press back until the home screen is in front, recognised by its tool cards.
+            for _ in range(4):
+                if find(ui(), ['resource-id="yp-tool-dose"']):
+                    break
+                adb("shell", "input", "keyevent", "KEYCODE_BACK")
+                time.sleep(2)
+            if not find(ui(), ['resource-id="yp-tool-dose"']):
+                WARN.append("could not get back to the home screen for the tool steps")
 
     print("== tools")
     for name, needles in (
