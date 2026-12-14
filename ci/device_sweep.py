@@ -193,10 +193,29 @@ def restart():
     time.sleep(14)
 
 
+def ensure_language(arabic: bool):
+    """Put the app in the language this pass is about.
+
+    The walk switches the app to Arabic near its end and leaves it there, so the first run of this
+    section photographed Arabic in both passes and English in neither. The button reads "EN" while the
+    screen is Arabic, and it is the only place that word appears on an Arabic screen.
+    """
+    xml = ui()
+    arabic_now = ("تبحث عن ماذا" in xml) or ("الأدوية" in xml) or ("الإعدادات" in xml)
+    if arabic_now == arabic:
+        return
+    if arabic:
+        tap(["ع", "AR", "العربية"], "language switch to Arabic")
+    else:
+        tap(["EN"], "language switch to English")
+    time.sleep(4)
+
+
 def capture_states():
     """No results, one character, an absurd name, the print junk, a double tap, back from a tool, and
     200% font scale. Each frame is named state-*, so a reviewer can find them apart from the walk."""
     print("== states")
+    ensure_language(os.environ.get("YP_LOCALE", "").startswith("ar"))
 
     restart()
     type_query("zzzzzz")
@@ -246,12 +265,19 @@ def capture_states():
     type_query("panadol")
     shot("state-font200-results")
     xy = find(ui(), ['resource-id="yp-result-card"'])
+    if xy is None:
+        # At 200% the first card can sit below the fold, so fall back to the lowest text match on
+        # screen rather than skipping the state entirely (it was skipped in both passes first time).
+        matches = find_all(ui(), ["Panadol", "بانادول"], skip_input=True)
+        xy = max(matches, key=lambda p: p[1]) if matches else None
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
-        time.sleep(7)
+        time.sleep(9)
         check_alive("state font200 detail")
         shot("state-font200-detail")
         back()
+    else:
+        WARN.append("states: no product card tappable at 200% font scale")
     xy = find(ui(), ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "الإعدادات", "Settings"])
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
