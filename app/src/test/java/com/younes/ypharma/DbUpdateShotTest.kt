@@ -73,8 +73,8 @@ class DbUpdateShotTest {
     @After
     fun tearDown() {
         AppThemeState.mode = ThemeMode.LIGHT
-        File(ctx.filesDir, "catalogue.v1.version").delete()
-        File(ctx.filesDir, "catalogue.v1.meta").delete()
+        File(ctx.filesDir, "catalogue-static.v1.version").delete()
+        File(ctx.filesDir, "catalogue-static.v1.meta").delete()
         DeviceDb.close()
     }
 
@@ -102,7 +102,17 @@ class DbUpdateShotTest {
     }
 
     /** The bar on the search header, where it actually sits. */
-    private fun bar(name: String, stage: DbStage, arabic: Boolean, dark: Boolean = false, done: Long = 0L, total: Long = 62_350_602L) {
+    private fun bar(
+        name: String,
+        stage: DbStage,
+        arabic: Boolean,
+        dark: Boolean = false,
+        done: Long = 0L,
+        total: Long = 21_359_584L,
+        part: DeviceDb.Part? = DeviceDb.Part.Static,
+        partIndex: Int = 1,
+        partCount: Int = 3,
+    ) {
         shoot(name, arabic, dark) {
             val theme = com.younes.ypharma.ui.theme.LocalAppTheme.current
             Column(
@@ -117,6 +127,9 @@ class DbUpdateShotTest {
                     done = done,
                     total = total,
                     arabic = arabic,
+                    part = part,
+                    partIndex = partIndex,
+                    partCount = partCount,
                 )
             }
         }
@@ -132,17 +145,17 @@ class DbUpdateShotTest {
 
     // ---- the bar
 
-    @Test fun barIdleDrawsNothingArabic() = bar("db-bar-idle-ar", DbStage.Idle, arabic = true)
+    @Test fun barIdleDrawsNothingArabic() = bar("db-bar-idle-ar", DbStage.Idle, arabic = true, part = null, partCount = 0)
 
-    @Test fun barOffersOnMobileDataArabic() = bar("db-bar-offer-ar", DbStage.Available, arabic = true)
+    @Test fun barOffersOnMobileDataArabic() = bar("db-bar-offer-ar", DbStage.Available, arabic = true, total = 338_873_712L, part = null, partCount = 0)
 
-    @Test fun barOffersOnMobileDataEnglish() = bar("db-bar-offer-en", DbStage.Available, arabic = false)
+    @Test fun barOffersOnMobileDataEnglish() = bar("db-bar-offer-en", DbStage.Available, arabic = false, total = 338_873_712L, part = null, partCount = 0)
 
     @Test fun barDownloadingArabic() =
-        bar("db-bar-downloading-ar", DbStage.Downloading, arabic = true, done = 21_200_000L)
+        bar("db-bar-downloading-ar", DbStage.Downloading, arabic = true, done = 7_262_258L)
 
     @Test fun barDownloadingEnglish() =
-        bar("db-bar-downloading-en", DbStage.Downloading, arabic = false, done = 21_200_000L)
+        bar("db-bar-downloading-en", DbStage.Downloading, arabic = false, done = 7_262_258L)
 
     @Test fun barFailedArabic() = bar("db-bar-failed-ar", DbStage.Failed, arabic = true)
 
@@ -152,7 +165,7 @@ class DbUpdateShotTest {
 
     @Test fun barReadyArabic() = bar("db-bar-ready-ar", DbStage.Ready, arabic = true)
 
-    @Test fun barOfferDarkArabic() = bar("db-bar-offer-dark-ar", DbStage.Available, arabic = true, dark = true)
+    @Test fun barOfferDarkArabic() = bar("db-bar-offer-dark-ar", DbStage.Available, arabic = true, dark = true, total = 338_873_712L, part = null, partCount = 0)
 
     @Test fun barDownloadingDarkEnglish() =
         bar("db-bar-downloading-dark-en", DbStage.Downloading, arabic = false, dark = true, done = 41_000_000L)
