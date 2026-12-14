@@ -282,13 +282,46 @@ fun HomeScreen(
                             is Resource.Loading -> Column(Modifier.padding(top = 14.dp)) {
                                 repeat(2) { YpSearchItemSkeleton(); Spacer(Modifier.height(12.dp)) }
                             }
-                            is Resource.Error -> Column(Modifier.padding(top = 14.dp)) {
-                                YpHonestStateCard(
-                                    title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
-                                    message = dbFailureMessage(ar), arabic = ar,
-                                    actionLabel = if (ar) "إعادة المحاولة" else "Retry",
-                                    onAction = { refresh++ }, isWarning = true,
+                            is Resource.Error -> {
+                                // Same rule as the search screen: with no database on the phone the
+                                // failure is not a connection problem, and "check your connection"
+                                // would send the user looking in the wrong place. The home screen is
+                                // where the walk actually landed, so this is the card a fresh
+                                // install sees first.
+                                val hctx = androidx.compose.ui.platform.LocalContext.current
+                                val noDb = !com.younes.ypharma.data.DeviceDb.hasDatabase(
+                                    hctx, com.younes.ypharma.data.DeviceDb.Part.Static
                                 )
+                                val hScope = androidx.compose.runtime.rememberCoroutineScope()
+                                Column(Modifier.padding(top = 14.dp)) {
+                                    if (noDb) {
+                                        YpHonestStateCard(
+                                            title = if (ar) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
+                                            message = if (ar) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت."
+                                            else "It downloads once, the first time you search after signing in, then search works without internet.",
+                                            arabic = ar,
+                                            actionLabel = if (ar) "تحميل قاعدة البيانات" else "Download the database",
+                                            onAction = {
+                                                hScope.launch {
+                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        com.younes.ypharma.data.DeviceDb.syncAll(
+                                                            ctx = hctx.applicationContext,
+                                                            parts = listOf(com.younes.ypharma.data.DeviceDb.Part.Static),
+                                                        )
+                                                    }
+                                                    refresh++
+                                                }
+                                            },
+                                        )
+                                    } else {
+                                        YpHonestStateCard(
+                                            title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
+                                            message = dbFailureMessage(ar), arabic = ar,
+                                            actionLabel = if (ar) "إعادة المحاولة" else "Retry",
+                                            onAction = { refresh++ }, isWarning = true,
+                                        )
+                                    }
+                                }
                             }
                             is Resource.Success -> {
                                 val rows = state.data

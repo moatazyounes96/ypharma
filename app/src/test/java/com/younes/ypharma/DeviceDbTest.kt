@@ -39,9 +39,9 @@ class DeviceDbTest {
     fun tearDown() {
         DeviceDb.close()
         File(ctx.filesDir, DeviceDb.FILE).delete()
-        File(ctx.filesDir, "catalogue.v1.db.part").delete()
-        File(ctx.filesDir, "catalogue.v1.version").delete()
-        File(ctx.filesDir, "catalogue.v1.meta").delete()
+        File(ctx.filesDir, DeviceDb.Part.Static.partName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
     }
 
     // ---------------------------------------------------------------- helpers
@@ -89,7 +89,7 @@ class DeviceDbTest {
 
     private fun seedExistingDatabase(bytes: ByteArray, version: Long = 1) {
         File(ctx.filesDir, DeviceDb.FILE).writeBytes(bytes)
-        File(ctx.filesDir, "catalogue.v1.version").writeText(version.toString())
+        File(ctx.filesDir, DeviceDb.Part.Static.versionName).writeText(version.toString())
     }
 
     private fun existing(): ByteArray = File(ctx.filesDir, DeviceDb.FILE).readBytes()
@@ -160,7 +160,7 @@ class DeviceDbTest {
         assertEquals(7L, DeviceDb.storedVersion(ctx))
         assertEquals(3L, DeviceDb.productCount(ctx))
         assertEquals(7L, DeviceDb.storedMeta(ctx)?.version)
-        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
     }
 
     @Test
@@ -174,7 +174,7 @@ class DeviceDbTest {
         assertEquals(DeviceDb.Download.HashMismatch, DeviceDb.download(ctx, meta, transport = Fake(body = gz), freeBytes = { Long.MAX_VALUE }))
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue(existing().contentEquals(before))
-        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
     }
 
     @Test
@@ -187,7 +187,7 @@ class DeviceDbTest {
         assertEquals(DeviceDb.Download.Failed, DeviceDb.download(ctx, meta, transport = Fake(body = truncated), freeBytes = { Long.MAX_VALUE }))
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue(existing().contentEquals(before))
-        assertFalse(File(ctx.filesDir, "catalogue.v1.db.part").exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
     }
 
     @Test
