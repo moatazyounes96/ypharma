@@ -295,7 +295,10 @@ internal fun priceDisplay(num: String?): String? =
  * doses from name_strength_* split on " + " (catalog shape: "A + B" names, "x + y" strengths).
  * When the counts do not line up (a volume token like "5 ml", a messy blob), the card falls back
  * to a single row carrying the full ingredient text and the full strength text, so nothing is
- * mis-paired. Dose chips always use the English strength (Moa's Arabic card shows "50 mg").
+ * mis-paired. The unit is worded for the screen: "500 mg" in English, "500 مجم" in Arabic, the same
+ * as the header chips. This used to keep the English unit on the Arabic card, from a mockup that
+ * showed "50 mg"; Moa changed the rule on 14 Dec 2026, and the header chips follow it too, so one
+ * screen never shows the same strength two ways. Do not put the English unit back.
  */
 internal fun ingredientRows(p: PackageDetail, ar: Boolean, arabicDigits: Boolean = true): List<Pair<String, String?>> {
     val enNames = splitIngredients(p.activeIngredientEn)
@@ -635,7 +638,8 @@ fun DetailScreen(
                         // Moa, 2026-12-11: one number system on the Arabic screen. The strength rows now
                         // take the same Arabic-Indic digits the rest of the card uses.
                         val ddRows = ingredientRows(p, ar)
-                        val ddConc = strengthParts(p)
+                        // Same rule as the ingredient rows: the unit is worded for the screen.
+                        val ddConc = strengthParts(p).map { if (ar) localizeDose(it) else it }
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
