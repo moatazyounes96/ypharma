@@ -103,6 +103,9 @@ fun HomeScreen(
         focus.clearFocus()
     }
     fun pickQuery(next: String) {
+        // A name picked from the dropdown or from the recents: the interval the owner calls
+        // "suggestion tap to the list". It ends on the frame that draws the first row.
+        Perf.begin("suggestion-to-results")
         query = next
         panelOpen = false
         focus.clearFocus()
@@ -262,10 +265,14 @@ fun HomeScreen(
                                                 // The end of "keystroke to first row" is the frame that
                                                 // actually drew it, not the state that made it.
                                                 modifier = if (i == 0) Modifier.drawWithContent {
-                                                    drawContent(); Perf.end("type-to-first-row")
+                                                    drawContent()
+                                                    // Whichever of the two intervals is open closes
+                                                    // here: the keystroke's and the picked name's.
+                                                    Perf.end("type-to-first-row")
+                                                    Perf.end("suggestion-to-results")
                                                 } else Modifier,
                                             ) {
-                                                Perf.begin("suggestion-to-results")
+                                                Perf.begin("result-to-detail")
                                                 panelOpen = false
                                                 focus.clearFocus()
                                                 openCatalogResult(row, term, onOpenDetail)

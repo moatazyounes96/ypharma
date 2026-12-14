@@ -172,6 +172,9 @@ def back():
 
 
 def main():
+    # Each pass reads the app's own marks out of logcat at the end. Without this the Arabic pass
+    # would also carry the English pass's lines, and "the last value" would be right only by luck.
+    adb("logcat", "-c")
     # The acceptance rule for the offline claim (main, 13 Dec): a fresh install, no cached bundle, and
     # the network off. Airplane mode is the only honest way to prove a page came from the phone, so the
     # whole walk runs with it on. Anything that renders here rendered without a network.
