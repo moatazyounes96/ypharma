@@ -76,12 +76,12 @@ class DbNotificationTest {
     @Test
     fun `the card's date is the release date in the screen's language, with Western digits`() {
         assertEquals("14 ديسمبر 2026", builtDate("2026-12-14", arabic = true))
-        assertEquals("14 Dec 2026", builtDate("2026-12-14", arabic = false))
+        assertEquals("14 December 2026", builtDate("2026-12-14", arabic = false))
         // A version file without a date, or a broken one, draws nothing rather than a wrong date.
         assertNull(builtDate(null, arabic = true))
         assertNull(builtDate("  ", arabic = false))
         // A full timestamp is accepted too: the build writes a date, but nothing here breaks on one.
-        assertEquals("14 Dec 2026", builtDate("2026-12-14T20:48:59Z", arabic = false))
+        assertEquals("14 December 2026", builtDate("2026-12-14T20:48:59Z", arabic = false))
     }
 
     @Test
