@@ -2,10 +2,17 @@
 
 ## Release switch
 
-`public.meta.dose_calc_review` = `approved` (set 2026-12-07 15:29 EET, Africa/Cairo).
-The app reads it through `public.dose_calc_status`. The screen prints a dose only when the switch
-is on AND the ingredient's approval covers every one of its rules. Otherwise it says "There is no
-reviewed dosing rule for this medicine" and prints no number.
+`clinical.dose_calc_release_switch` holds one row with status `approved` (14 Dec 2026). The app reads
+it through **`api.dose_calc_status`** on the unified project, whose whole definition is
+`SELECT status FROM clinical.dose_calc_release_switch s`; it returns one row and both anon and
+authenticated have select on it. The app asks for it with `Accept-Profile: api`, so the `api` schema is
+the one that matters - `public.dose_calc_status` and the older `public.meta.dose_calc_review` path are
+not what this build reads.
+
+The screen prints a dose only when the switch is on AND the ingredient's approval covers every one of
+its rules. Otherwise it says "There is no reviewed dosing rule for this medicine" and prints no number.
+When the switch cannot be read at all the screen says it could not check the release state, which is a
+different sentence on purpose: a reader with no connection must not be told the rules are under review.
 
 ## Approvals
 
