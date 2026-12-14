@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,10 +65,14 @@ internal fun DbSectionCard(
     }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
-    var onFile by remember { mutableStateOf<DeviceDb.Part?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    // The download itself belongs to the process (DbRun), not to this card: the search screen's bar
+    // watches the same job, and this card is where it is started from now on (14 Dec: the prompt's
+    // button navigates here instead of downloading in place).
+    val downloading = DbRun.stage == DbStage.Downloading
+    val progress = if (DbRun.total > 0) (DbRun.done.toFloat() / DbRun.total).coerceIn(0f, 1f) else 0f
+    val onFile = DbRun.part
 
     fun reload() {
         metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
@@ -75,33 +80,26 @@ internal fun DbSectionCard(
 
     fun missing(): List<DeviceDb.Part> = DeviceDb.Part.values().filter { metas[it] == null }
 
+    // When the job settles, the rows are re-read from the phone and the outcome is said once, here.
+    LaunchedEffect(DbRun.stage) {
+        when (DbRun.stage) {
+            DbStage.Ready -> {
+                reload()
+                newer = emptyMap()
+                message = if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
+            }
+            DbStage.NoSpace -> message = if (arabic) "المساحة غير كافية." else "Not enough free space."
+            DbStage.BadFile -> message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير."
+                else "File check failed. The current copy is unchanged."
+            DbStage.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+            else -> Unit
+        }
+    }
+
     fun download(parts: List<DeviceDb.Part>) {
         if (downloading || parts.isEmpty()) return
-        downloading = true
-        progress = 0f
         message = null
-        scope.launch {
-            val results = withContext(Dispatchers.IO) {
-                DeviceDb.syncAll(
-                    ctx = ctx,
-                    parts = parts,
-                    onPart = { _, _, p -> onFile = p; progress = 0f },
-                    onProgress = { _, d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) },
-                )
-            }
-            val bad = results.firstOrNull { it.download != null && it.download !is DeviceDb.Download.Ready }
-            message = when (bad?.download) {
-                DeviceDb.Download.NoSpace -> if (arabic) "المساحة غير كافية." else "Not enough free space."
-                DeviceDb.Download.HashMismatch -> if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير." else "File check failed. The current copy is unchanged."
-                DeviceDb.Download.NotOurFile -> if (arabic) "أحد الملفات ليس قاعدة بيانات صالحة." else "One of the files is not a valid database."
-                DeviceDb.Download.Failed -> if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
-                else -> if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
-            }
-            reload()
-            newer = emptyMap()
-            downloading = false
-            onFile = null
-        }
+        DbRun.start(ctx, parts)
     }
 
     fun check(thenDownload: Boolean = false) {

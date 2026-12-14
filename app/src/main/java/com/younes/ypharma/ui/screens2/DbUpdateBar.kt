@@ -37,7 +37,9 @@ import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpType
 import com.younes.ypharma.ui.theme.ar
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -59,81 +61,42 @@ import java.util.Locale
  */
 internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile }
 
-@Stable
-internal class DbUpdateHandle(
-    private val ctx: Context,
-    private val scope: kotlinx.coroutines.CoroutineScope,
-) {
+/**
+ * One download for the whole process.
+ *
+ * He split the two roles on 14 Dec: the button that starts a download lives on the updates page's
+ * database card, and the progress bar stays on the search screen, because that is where he will be
+ * looking. That only works if the job belongs to the process rather than to a screen, so it lives
+ * here, with its own scope: leaving the updates page, or coming back to search, must not cancel a
+ * 300 MiB file half way or hide its progress.
+ */
+internal object DbRun {
+    // Not a composition scope: the download outlives whichever screen started it.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     var stage by mutableStateOf(DbStage.Idle)
-        private set
     var meta by mutableStateOf<DeviceDb.Meta?>(null)
-        private set
     var done by mutableStateOf(0L)
-        private set
     var total by mutableStateOf(0L)
-        private set
-
-    /** The file being fetched right now, so the bar can name it rather than say "the database". */
     var part by mutableStateOf<DeviceDb.Part?>(null)
-        private set
     var partIndex by mutableStateOf(0)
-        private set
     var partCount by mutableStateOf(0)
-        private set
+    var running by mutableStateOf(false)
 
-    /**
-     * True once the static file is on the phone. That is the one search cannot work without: the
-     * other two make it richer, this one makes it exist.
-     */
-    val ready: Boolean get() = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
-
-    /** The files this run still has to fetch, in the order it will take them. */
-    private var pending: List<DeviceDb.Part> = emptyList()
-    private var running = false
-
-    /** Called once when the screen first composes. Cheap, quiet, and never throws. */
-    fun begin() {
-        if (running) return
+    /** Starts [parts] in the order given, unless a download is already running. */
+    fun start(ctx: Context, parts: List<DeviceDb.Part>) {
+        if (running || parts.isEmpty()) return
         running = true
-        scope.launch {
-            // Three small requests, one per file, each independent: one file failing its check says
-            // nothing about the other two, and never touches what is already on the phone.
-            val needed = ArrayList<DeviceDb.Part>(3)
-            var bytes = 0L
-            for (p in DeviceDb.Part.values()) {
-                when (val r = DeviceDb.check(ctx, p)) {
-                    is DeviceDb.Check.Newer -> {
-                        needed.add(p)
-                        bytes += r.meta.bytes
-                    }
-                    DeviceDb.Check.UpToDate -> Unit
-                    DeviceDb.Check.Failed -> Unit
-                }
-            }
-            pending = needed
-            if (needed.isEmpty()) {
-                stage = DbStage.Idle
-                return@launch
-            }
-            meta = DeviceDb.storedMeta(ctx, needed.first())
-            total = bytes
-            // A copy is already here for some of them: never in the way of the screen.
-            if (onWifi(ctx)) start() else stage = DbStage.Available
-        }
-    }
-
-    /** The tap on a metered connection. */
-    fun start() {
-        if (stage == DbStage.Downloading) return
-        val parts = if (pending.isEmpty()) listOf(DeviceDb.Part.Static) else pending
         stage = DbStage.Downloading
         done = 0L
+        total = 0L
         partIndex = 0
         partCount = parts.size
         part = parts.first()
+        val app = ctx.applicationContext
         scope.launch {
             val results = DeviceDb.syncAll(
-                ctx = ctx,
+                ctx = app,
                 parts = parts,
                 onPart = { i, n, p ->
                     part = p
@@ -157,17 +120,82 @@ internal class DbUpdateHandle(
                 DeviceDb.Download.Failed -> DbStage.Failed
                 else -> DbStage.Ready
             }
+            running = false
         }
+    }
+}
+
+@Stable
+internal class DbUpdateHandle(
+    private val ctx: Context,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+) {
+    // Reads, not copies: the job runs in DbRun, so a download started on the updates page shows on
+    // this screen's bar the moment the user comes back to it.
+    val stage: DbStage get() = DbRun.stage
+    val meta: DeviceDb.Meta? get() = DbRun.meta
+    val done: Long get() = DbRun.done
+    val total: Long get() = DbRun.total
+    val part: DeviceDb.Part? get() = DbRun.part
+    val partIndex: Int get() = DbRun.partIndex
+    val partCount: Int get() = DbRun.partCount
+
+    /**
+     * True once the static file is on the phone. That is the one search cannot work without: the
+     * other two make it richer, this one makes it exist.
+     */
+    val ready: Boolean get() = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+
+    /** The files this run still has to fetch, in the order it will take them. */
+    private var pending: List<DeviceDb.Part> = emptyList()
+    private var running = false
+
+    /** Called once when the screen first composes. Cheap, quiet, and never throws. */
+    fun begin() {
+        if (running || DbRun.stage == DbStage.Downloading) return
+        running = true
+        scope.launch {
+            // Three small requests, one per file, each independent: one file failing its check says
+            // nothing about the other two, and never touches what is already on the phone.
+            val needed = ArrayList<DeviceDb.Part>(3)
+            var bytes = 0L
+            for (p in DeviceDb.Part.values()) {
+                when (val r = DeviceDb.check(ctx, p)) {
+                    is DeviceDb.Check.Newer -> {
+                        needed.add(p)
+                        bytes += r.meta.bytes
+                    }
+                    DeviceDb.Check.UpToDate -> Unit
+                    DeviceDb.Check.Failed -> Unit
+                }
+            }
+            pending = needed
+            if (needed.isEmpty()) {
+                DbRun.stage = DbStage.Idle
+                return@launch
+            }
+            DbRun.meta = DeviceDb.storedMeta(ctx, needed.first())
+            DbRun.total = bytes
+            // A copy is already here for some of them: never in the way of the screen.
+            if (onWifi(ctx)) start() else DbRun.stage = DbStage.Available
+        }
+    }
+
+    /** The tap on a metered connection, and the same entry the updates page uses. */
+    fun start() {
+        if (DbRun.stage == DbStage.Downloading) return
+        val parts = if (pending.isEmpty()) listOf(DeviceDb.Part.Static) else pending
+        DbRun.start(ctx, parts)
     }
 
     fun retry() {
         running = false
-        stage = DbStage.Idle
+        DbRun.stage = DbStage.Idle
         begin()
     }
 
     fun dismiss() {
-        stage = DbStage.Idle
+        DbRun.stage = DbStage.Idle
     }
 }
 

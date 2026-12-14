@@ -449,7 +449,11 @@ private fun AppNavHost(lang: AppLanguage) {
                                 }
                             )
                         },
-                        onOpenSaved = { nav.navigate("saved") }
+                        onOpenSaved = { nav.navigate("saved") },
+                        // The no-database prompt sends the user to the updates page, whose database
+                        // card is the one place that starts a download and shows the three files with
+                        // their versions and dates (owner, 14 Dec).
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                     )
                 }
 
@@ -799,6 +803,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = cat,
                         retention = searchRetention,
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -827,6 +832,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = null,
                         retention = searchRetention,
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,

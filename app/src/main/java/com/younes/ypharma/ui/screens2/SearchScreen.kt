@@ -91,6 +91,8 @@ fun SearchScreen(
     onBack: () -> Unit = {},
     onOpenDetail: (category: String, rowNo: Long, sourceDb: String, productId: String?) -> Unit = { _, _, _, _ -> },
     onSelectTab: (String) -> Unit = {},
+    /** Where the no-database prompt sends the user: the updates page's database card. */
+    onOpenUpdates: () -> Unit = {},
     recents: List<com.younes.ypharma.SearchHit>? = null,
     queries: List<String> = emptyList(),
     onOpenHit: (com.younes.ypharma.SearchHit) -> Unit = {},
@@ -491,11 +493,15 @@ fun SearchScreen(
                 ) {
                     YpHonestStateCard(
                         title = if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
-                        message = if (isArabicView) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت."
-                        else "It downloads once, the first time you search after signing in, then search works without internet.",
+                        message = if (isArabicView) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت."
+                        else "It downloads once from the updates page, then search works without internet.",
                         arabic = isArabicView,
-                        actionLabel = if (isArabicView) "تحميل قاعدة البيانات" else "Download the database",
-                        onAction = { dbUpdate.start() },
+                        // The action navigates; the download is started from the updates page's
+                        // database card, which is the one place that shows the three files, their
+                        // versions and their dates (owner, 14 Dec). The bar here still shows the
+                        // progress while it runs.
+                        actionLabel = if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page",
+                        onAction = onOpenUpdates,
                         icon = YpIcons.Refresh
                     )
                 }
@@ -606,14 +612,14 @@ fun SearchScreen(
                                         else if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "اكتب 3 أحرف على الأقل" else "Type at least 3 letters")
                                         else (if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog"),
-                                    message = if (noDb) (if (isArabicView) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت." else "It downloads once, the first time you search after signing in, then search works without internet.")
+                                    message = if (noDb) (if (isArabicView) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت." else "It downloads once from the updates page, then search works without internet.")
                                         else if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "البحث يبدأ من 3 أحرف." else "Search starts from 3 letters.")
                                         else if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
                                     else "Type medicine name or active substance above to browse registered drugs.",
                                     arabic = isArabicView,
-                                    actionLabel = if (noDb) (if (isArabicView) "تحميل قاعدة البيانات" else "Download the database") else null,
-                                    onAction = if (noDb) ({ dbUpdate.start() }) else null,
+                                    actionLabel = if (noDb) (if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page") else null,
+                                    onAction = if (noDb) onOpenUpdates else null,
                                     icon = if (noDb) YpIcons.Refresh else YpIcons.Search
                                 )
 

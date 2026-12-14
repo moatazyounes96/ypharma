@@ -106,6 +106,8 @@ fun HomeScreen(
     onOpenTarget: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
+    /** Where the no-database prompt sends the user: the updates page's database card. */
+    onOpenUpdates: () -> Unit = {},
     onCycleLanguage: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
     /** Only for the visual fixtures: a field that already carries text. */
@@ -304,7 +306,6 @@ fun HomeScreen(
                                     !com.younes.ypharma.data.DeviceDb.hasDatabase(
                                         hctx, com.younes.ypharma.data.DeviceDb.Part.Static
                                     )
-                                val hScope = androidx.compose.runtime.rememberCoroutineScope()
                                 Column(
                                     Modifier
                                         .padding(top = 14.dp)
@@ -313,21 +314,13 @@ fun HomeScreen(
                                     if (noDb) {
                                         YpHonestStateCard(
                                             title = if (ar) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
-                                            message = if (ar) "تُنزَّل مرة واحدة عند أول بحث بعد تسجيل الدخول، ثم يعمل البحث بدون إنترنت."
-                                            else "It downloads once, the first time you search after signing in, then search works without internet.",
+                                            message = if (ar) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت."
+                                            else "It downloads once from the updates page, then search works without internet.",
                                             arabic = ar,
-                                            actionLabel = if (ar) "تحميل قاعدة البيانات" else "Download the database",
-                                            onAction = {
-                                                hScope.launch {
-                                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                        com.younes.ypharma.data.DeviceDb.syncAll(
-                                                            ctx = hctx.applicationContext,
-                                                            parts = listOf(com.younes.ypharma.data.DeviceDb.Part.Static),
-                                                        )
-                                                    }
-                                                    refresh++
-                                                }
-                                            },
+                                            // Navigates, does not download here: one place manages
+                                            // the three files and shows their versions and dates.
+                                            actionLabel = if (ar) "فتح صفحة التحديثات" else "Open the updates page",
+                                            onAction = onOpenUpdates,
                                         )
                                     } else {
                                         YpHonestStateCard(
