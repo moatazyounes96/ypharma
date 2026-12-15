@@ -1,8 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,22 +14,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.younes.ypharma.data.AuthStore
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.YpSpace
@@ -41,25 +33,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/**
- * The catalogue database, arriving while the user searches.
- *
- * He asked for it on 14 Dec: the database downloads the first time the search screen opens after
- * login, and is treated like an app update. Two rules follow from the screen it lives on:
- *
- * 1. **It never blocks a search.** The shipped bundle answers every keystroke until the database is
- *    ready, so the bar is an offer, not a gate. Nothing here puts the field behind a spinner.
- * 2. **On mobile data it asks.** Wi-Fi starts on its own; on a metered connection the bar shows the
- *    59.5 MiB and waits for a tap. A download nobody agreed to is the fastest way to lose a user on
- *    a prepaid plan.
- *
- * A failed check is silent (the user is mid-search and did not ask for anything), while a failed
- * download says so once and offers a retry, because by then they have tapped.
- */
-internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile }
+internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped }
+
+/** Where one of the three files stands inside a run: what the updates page draws on its row. */
+internal enum class PartStage { Waiting, Active, Done, Failed, Stopped }
+
+/** One file's own progress, in the compressed bytes its version file states. */
+internal class PartProgress(
+    val stage: PartStage,
+    val done: Long = 0L,
+    val total: Long = 0L,
+)
 
 /**
  * One download for the whole process.
@@ -69,30 +55,48 @@ internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Fai
  * looking. That only works if the job belongs to the process rather than to a screen, so it lives
  * here, with its own scope: leaving the updates page, or coming back to search, must not cancel a
  * 300 MiB file half way or hide its progress.
+ *
+ * On 15 Dec he asked each file row for its own progress, its own size, and a control that stops it.
+ * Stopping is a cancel, not a pause: the part file is deleted and the next attempt starts from zero.
+ * The host answers a byte range, but the download streams compressed bytes straight through the
+ * decompressor and the digest, so a resumed body could not be trusted without rebuilding both.
  */
 internal object DbRun {
     // Not a composition scope: the download outlives whichever screen started it.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var stage by mutableStateOf(DbStage.Idle)
-    var meta by mutableStateOf<DeviceDb.Meta?>(null)
     var done by mutableStateOf(0L)
     var total by mutableStateOf(0L)
     var part by mutableStateOf<DeviceDb.Part?>(null)
     var partIndex by mutableStateOf(0)
     var partCount by mutableStateOf(0)
+    var staticGeneration by mutableStateOf(0)
+        private set
     var running by mutableStateOf(false)
+        private set
+
+    /** Every file in the current run, with its own progress. Empty when nothing is running. */
+    var parts by mutableStateOf<Map<DeviceDb.Part, PartProgress>>(emptyMap())
+        private set
+
+    /** Read by the download loop; a plain field because the loop runs on another thread. */
+    @Volatile private var stopRequested = false
+
+    fun progressOf(p: DeviceDb.Part): PartProgress? = parts[p]
 
     /** Starts [parts] in the order given, unless a download is already running. */
     fun start(ctx: Context, parts: List<DeviceDb.Part>) {
         if (running || parts.isEmpty()) return
         running = true
+        stopRequested = false
         stage = DbStage.Downloading
         done = 0L
         total = 0L
         partIndex = 0
         partCount = parts.size
         part = parts.first()
+        this.parts = parts.associateWith { PartProgress(PartStage.Waiting) }
         val app = ctx.applicationContext
         scope.launch {
             val results = DeviceDb.syncAll(
@@ -104,143 +108,82 @@ internal object DbRun {
                     partCount = n
                     done = 0L
                     total = 0L
+                    this@DbRun.parts = this@DbRun.parts + (p to PartProgress(PartStage.Active))
                 },
-                onProgress = { _, d, t ->
-                    done = d
-                    if (t > 0) total = t
+                onProgress = { p, d, t ->
+                    if (p == part) {
+                        done = d
+                        if (t > 0) total = t
+                    }
+                    this@DbRun.parts = this@DbRun.parts + (p to PartProgress(PartStage.Active, d, t))
                 },
+                onResult = { result ->
+                    if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
+                        staticGeneration++
+                    }
+                    val own = when (result.download) {
+                        is DeviceDb.Download.Ready -> PartProgress(PartStage.Done)
+                        DeviceDb.Download.Cancelled -> PartProgress(PartStage.Stopped)
+                        null -> if (result.check is DeviceDb.Check.UpToDate) PartProgress(PartStage.Done)
+                        else PartProgress(PartStage.Failed)
+                        else -> PartProgress(PartStage.Failed)
+                    }
+                    this@DbRun.parts = this@DbRun.parts + (result.part to own)
+                },
+                shouldStop = { stopRequested },
             )
+            val stopped = results.any { it.download == DeviceDb.Download.Cancelled } || stopRequested
             val failed = results.firstOrNull {
                 val d = it.download
-                d != null && d !is DeviceDb.Download.Ready
+                d != null && d !is DeviceDb.Download.Ready && d != DeviceDb.Download.Cancelled
             }
-            stage = when (failed?.download) {
-                DeviceDb.Download.NoSpace -> DbStage.NoSpace
-                DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
-                DeviceDb.Download.Failed -> DbStage.Failed
-                else -> DbStage.Ready
+            stage = when {
+                stopped -> DbStage.Stopped
+                else -> when (failed?.download) {
+                    DeviceDb.Download.NoSpace -> DbStage.NoSpace
+                    DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
+                    DeviceDb.Download.Failed -> DbStage.Failed
+                    else -> if (results.any { it.check is DeviceDb.Check.Failed }) DbStage.Failed else DbStage.Ready
+                }
             }
             running = false
         }
     }
-}
-
-@Stable
-internal class DbUpdateHandle(
-    private val ctx: Context,
-    private val scope: kotlinx.coroutines.CoroutineScope,
-) {
-    // Reads, not copies: the job runs in DbRun, so a download started on the updates page shows on
-    // this screen's bar the moment the user comes back to it.
-    val stage: DbStage get() = DbRun.stage
-    val meta: DeviceDb.Meta? get() = DbRun.meta
-    val done: Long get() = DbRun.done
-    val total: Long get() = DbRun.total
-    val part: DeviceDb.Part? get() = DbRun.part
-    val partIndex: Int get() = DbRun.partIndex
-    val partCount: Int get() = DbRun.partCount
 
     /**
-     * True once the static file is on the phone. That is the one search cannot work without: the
-     * other two make it richer, this one makes it exist.
+     * The tap on a row's stop control. The file being written is deleted by the download itself, and
+     * every file after it in the queue is simply never started; nothing already installed changes.
      */
-    val ready: Boolean get() = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
-
-    /** The files this run still has to fetch, in the order it will take them. */
-    private var pending: List<DeviceDb.Part> = emptyList()
-    private var running = false
-
-    /** Called once when the screen first composes. Cheap, quiet, and never throws. */
-    fun begin() {
-        if (running || DbRun.stage == DbStage.Downloading) return
-        running = true
-        scope.launch {
-            // Three small requests, one per file, each independent: one file failing its check says
-            // nothing about the other two, and never touches what is already on the phone.
-            val needed = ArrayList<DeviceDb.Part>(3)
-            var bytes = 0L
-            for (p in DeviceDb.Part.values()) {
-                when (val r = DeviceDb.check(ctx, p)) {
-                    is DeviceDb.Check.Newer -> {
-                        needed.add(p)
-                        bytes += r.meta.bytes
-                    }
-                    DeviceDb.Check.UpToDate -> Unit
-                    DeviceDb.Check.Failed -> Unit
-                }
-            }
-            pending = needed
-            if (needed.isEmpty()) {
-                DbRun.stage = DbStage.Idle
-                return@launch
-            }
-            DbRun.meta = DeviceDb.storedMeta(ctx, needed.first())
-            DbRun.total = bytes
-            // A copy is already here for some of them: never in the way of the screen.
-            if (onWifi(ctx)) start() else DbRun.stage = DbStage.Available
-        }
+    fun stop() {
+        if (!running) return
+        stopRequested = true
     }
 
-    /** The tap on a metered connection, and the same entry the updates page uses. */
-    fun start() {
-        if (DbRun.stage == DbStage.Downloading) return
-        val parts = if (pending.isEmpty()) listOf(DeviceDb.Part.Static) else pending
-        DbRun.start(ctx, parts)
-    }
-
-    fun retry() {
-        running = false
-        DbRun.stage = DbStage.Idle
-        begin()
-    }
-
-    fun dismiss() {
-        DbRun.stage = DbStage.Idle
+    /** Forget a finished or stopped run, so the rows go back to offering a download. */
+    fun clear() {
+        if (running) return
+        stage = DbStage.Idle
+        parts = emptyMap()
+        done = 0L
+        total = 0L
+        part = null
     }
 }
 
-/** One check per app run: leaving search and coming back must not re-ask the server. */
-private object DbUpdateSession {
-    @Volatile
-    var checked: Boolean = false
-}
-
+/** Search observes an explicit transfer started on Updates; it never checks or writes files. */
 @Composable
-internal fun rememberDbUpdate(arabic: Boolean): DbUpdateHandle {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val handle = remember { DbUpdateHandle(ctx.applicationContext, scope) }
-    LaunchedEffect(Unit) {
-        // He asked for this after login. A guest keeps the shipped bundle and is never asked.
-        if (AuthStore.signedInId == null) return@LaunchedEffect
-        if (DbUpdateSession.checked) {
-            return@LaunchedEffect
-        }
-        DbUpdateSession.checked = true
-        handle.begin()
-    }
-    return handle
-}
-
-/**
- * The bar under the search field. Hidden unless there is something to say.
- *
- * It sits below the field and above the suggestions so it never covers a result, and it is the same
- * rounded shape as the field so it reads as part of the search area rather than as a banner.
- */
-@Composable
-internal fun DbUpdateBar(handle: DbUpdateHandle, arabic: Boolean) {
+internal fun DbSearchProgress(arabic: Boolean, onOpenUpdates: () -> Unit) {
     DbUpdateBar(
-        stage = handle.stage,
-        meta = handle.meta,
-        done = handle.done,
-        total = handle.total,
+        stage = DbRun.stage,
+        meta = null,
+        done = DbRun.done,
+        total = DbRun.total,
         arabic = arabic,
-        part = handle.part,
-        partIndex = handle.partIndex,
-        partCount = handle.partCount,
-        onStart = { handle.start() },
-        onRetry = { handle.retry() },
+        part = DbRun.part,
+        partIndex = DbRun.partIndex,
+        partCount = DbRun.partCount,
+        onStart = onOpenUpdates,
+        onRetry = onOpenUpdates,
     )
 }
 
@@ -287,9 +230,10 @@ internal fun DbUpdateBar(
         DbStage.Downloading -> (if (arabic) "جارٍ تحميل " else "Downloading ") +
             (partName ?: (if (arabic) "قاعدة البيانات" else "the database")) + partOf
         DbStage.Ready -> if (arabic) "قاعدة البيانات جاهزة، البحث أسرع وأكمل" else "Database ready, search is complete offline"
-        DbStage.Failed -> if (arabic) "تعذر تحميل قاعدة البيانات. البحث شغال بالنسخة الحالية."
-        else "The database did not download. Search still works on the copy in the app."
+        DbStage.Failed -> if (arabic) "تعذر تحميل قاعدة البيانات. يمكنك المحاولة من صفحة التحديثات."
+        else "The database download failed. Try again from Updates."
         DbStage.NoSpace -> if (arabic) "المساحة غير كافية لتحميل قاعدة البيانات." else "Not enough space for the database."
+        DbStage.Stopped -> if (arabic) "تم إيقاف التحميل. النسخة الحالية كما هي." else "Download stopped. The copy on the phone is unchanged."
         DbStage.BadFile -> if (arabic) "الملف الذي وصل لا يصلح. النسخة الحالية زي ما هي."
         else "The file that arrived was not valid. The current copy is untouched."
     } ?: return
@@ -297,6 +241,7 @@ internal fun DbUpdateBar(
     val action: String? = when (stage) {
         DbStage.Available -> if (arabic) "تحميل" else "Download"
         DbStage.Failed, DbStage.NoSpace, DbStage.BadFile -> if (arabic) "إعادة المحاولة" else "Retry"
+        DbStage.Stopped -> if (arabic) "تحميل" else "Download"
         else -> null
     }
 
@@ -367,7 +312,7 @@ internal fun DbUpdateBar(
  * space, and the whole line is isolated once. Isolating the measure inside an already-isolated line
  * put a second boundary in the middle of it, and that boundary is where the space went.
  */
-private fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
+internal fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String {
     val pct = (fraction * 100).toInt().toString() + "%"
     val size = String.format(Locale.US, "%.1f", bytes / 1048576.0) + "\u00A0" + ArNum.unit("MB", arabic)
     // The line stays in the paragraph's own direction, with a right-to-left mark in front so the
@@ -379,18 +324,9 @@ private fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String 
 }
 
 /** Bytes as the size a user is quoted: Western digits, one decimal, the unit worded by [ArNum]. */
-private fun mb(bytes: Long, arabic: Boolean): String =
+/**
+ * Bytes as the size a row quotes before it starts: the compressed size its own version file states,
+ * the same unit the progress under it counts, so the number quoted and the number transferred agree.
+ */
+internal fun mb(bytes: Long, arabic: Boolean): String =
     ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic)
-
-/** Wi-Fi or ethernet: the two connections where a 59.5 MiB download needs no permission. */
-private fun onWifi(ctx: Context): Boolean = try {
-    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-    caps != null && (
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-        )
-} catch (_: Exception) {
-    // When the answer is unknown, treat it as metered: asking is the safe side.
-    false
-}

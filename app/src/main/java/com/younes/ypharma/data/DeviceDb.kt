@@ -145,6 +145,8 @@ object DeviceDb {
         object NotOurFile : Download()
         /** Not enough free space to hold the new file beside the old one. */
         object NoSpace : Download()
+        /** The user stopped it. The part file is deleted; any installed copy is untouched. */
+        object Cancelled : Download()
         object Failed : Download()
     }
 
@@ -192,7 +194,8 @@ object DeviceDb {
                 null
             })
             val meta = parseMeta(text) ?: return@withContext Check.Failed
-            if (meta.version > storedVersion(ctx, part)) Check.Newer(meta) else Check.UpToDate
+            if (!hasDatabase(ctx, part) || meta.version > storedVersion(ctx, part)) Check.Newer(meta)
+            else Check.UpToDate
         }
 
     // ---------------------------------------------------------------- the download
@@ -212,6 +215,7 @@ object DeviceDb {
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
         transport: Transport = HttpTransport,
         freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
+        shouldStop: () -> Boolean = { false },
     ): Download = withContext(Dispatchers.IO) {
         val partFile = File(ctx.filesDir, part.partName)
         val target = File(ctx.filesDir, part.dbName)
@@ -243,6 +247,13 @@ object DeviceDb {
                         val buf = ByteArray(64 * 1024)
                         var lastTick = 0L
                         while (true) {
+                            // Stopping is checked between chunks, so a tap on stop ends the file
+                            // within one read rather than at the end of 300 MiB.
+                            if (shouldStop()) {
+                                out.flush()
+                                partFile.delete()
+                                return@withContext Download.Cancelled
+                            }
                             val n = body.read(buf)
                             if (n < 0) break
                             out.write(buf, 0, n)
@@ -307,9 +318,14 @@ object DeviceDb {
         onProgress: (part: Part, done: Long, total: Long) -> Unit = { _, _, _ -> },
         transport: Transport = HttpTransport,
         freeBytes: (Part) -> Long = { freeBytesOnDevice(ctx) },
+        onResult: (PartResult) -> Unit = {},
+        shouldStop: () -> Boolean = { false },
     ): List<PartResult> {
         val out = ArrayList<PartResult>(parts.size)
-        parts.forEachIndexed { i, part ->
+        for ((i, part) in parts.withIndex()) {
+            // A stopped run does not start the files after the one that was cancelled: they were
+            // never offered on their own, so starting them now would be a download nobody asked for.
+            if (shouldStop()) break
             onPart(i + 1, parts.size, part)
             val check = check(ctx, part, transport)
             val done = if (check is Check.Newer) {
@@ -320,11 +336,14 @@ object DeviceDb {
                     onProgress = { doneBytes, total -> onProgress(part, doneBytes, total) },
                     transport = transport,
                     freeBytes = { freeBytes(part) },
+                    shouldStop = shouldStop,
                 )
             } else {
                 null
             }
-            out.add(PartResult(part, check, done))
+            val result = PartResult(part, check, done)
+            out.add(result)
+            onResult(result)
         }
         return out
     }

@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +57,8 @@ internal fun DbSectionCard(
      * comes from the version-file check, which needs a network the frames must not depend on.
      */
     previewNewer: DeviceDb.Meta? = null,
+    /** A run's per-file state, for the screenshot test. Null in the app: DbRun owns it there. */
+    previewParts: Map<DeviceDb.Part, PartProgress>? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -71,14 +78,14 @@ internal fun DbSectionCard(
     // watches the same job, and this card is where it is started from now on (14 Dec: the prompt's
     // button navigates here instead of downloading in place).
     val downloading = DbRun.stage == DbStage.Downloading
-    val progress = if (DbRun.total > 0) (DbRun.done.toFloat() / DbRun.total).coerceIn(0f, 1f) else 0f
-    val onFile = DbRun.part
 
     fun reload() {
         metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
     }
 
-    fun missing(): List<DeviceDb.Part> = DeviceDb.Part.values().filter { metas[it] == null }
+    // What the phone holds is the file, not the little version file beside it: a copy whose sidecar
+    // was lost is still a copy search reads, so it must not be offered as "not downloaded".
+    fun missing(): List<DeviceDb.Part> = DeviceDb.Part.values().filter { !DeviceDb.hasDatabase(ctx, it) }
 
     // When the job settles, the rows are re-read from the phone and the outcome is said once, here.
     LaunchedEffect(DbRun.stage) {
@@ -134,8 +141,8 @@ internal fun DbSectionCard(
     }
 
     val installed = metas[DeviceDb.Part.Static]
-    val anyMissing = DeviceDb.Part.values().any { metas[it] == null }
-    val nothing = DeviceDb.Part.values().all { metas[it] == null }
+    val anyMissing = DeviceDb.Part.values().any { !DeviceDb.hasDatabase(ctx, it) }
+    val nothing = DeviceDb.Part.values().none { DeviceDb.hasDatabase(ctx, it) }
     val stateText = when {
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
@@ -188,9 +195,15 @@ internal fun DbSectionCard(
 
         for (part in DeviceDb.Part.values()) {
             val onPhone = metas[part]
+            val onDisk = DeviceDb.hasDatabase(ctx, part)
             val next = newer[part]
-            Spacer(Modifier.height(9.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val own = previewParts?.get(part) ?: DbRun.progressOf(part)
+            val active = own?.stage == PartStage.Active
+            // What the row costs before it starts: the compressed size its own version file states,
+            // which is also the unit its progress counts in.
+            val quoted = (next ?: onPhone)?.bytes ?: 0L
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (arabic) part.labelAr else part.labelEn,
@@ -198,25 +211,72 @@ internal fun DbSectionCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (onPhone != null) {
-                            Text(
-                                if (arabic) "الإصدار" else "Version",
-                                style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                            )
-                            DdLatin(onPhone.version.toString(), tokens, size = 11f, weight = FontWeight.Bold, color = tokens.textPrimary)
-                            Text(
-                                "· " + (builtDate(onPhone.built, arabic) ?: ""),
+                        when {
+                            onPhone != null -> {
+                                Text(
+                                    if (arabic) "الإصدار" else "Version",
+                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                                )
+                                DdLatin(onPhone.version.toString(), tokens, size = 11f, weight = FontWeight.Bold, color = tokens.textPrimary)
+                                Text(
+                                    "· " + (builtDate(onPhone.built, arabic) ?: ""),
+                                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                                )
+                            }
+                            // The file is on the phone but its version file is gone: say that, rather
+                            // than claim the file is missing, which is what "not downloaded" said.
+                            onDisk -> Text(
+                                if (arabic) "الملف موجود، الإصدار غير معروف" else "On the phone, version unknown",
                                 style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             )
-                        } else {
-                            Text(
+                            else -> Text(
                                 if (arabic) "لم يتم تنزيلها" else "Not downloaded",
                                 style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             )
                         }
+                        if (quoted > 0L) Text(
+                            "· " + mb(quoted, arabic),
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                        )
+                    }
+                    if (active) {
+                        val t = own.total.takeIf { it > 0L } ?: quoted
+                        val fraction = if (t > 0L) (own.done.toFloat() / t).coerceIn(0f, 1f) else 0f
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = tokens.brand,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            progressLine(fraction, t, arabic),
+                            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                        )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
                 when {
+                    // The stop control belongs to the file that is actually transferring; the two
+                    // queued behind it have not started and say so.
+                    active -> DbRowChip(
+                        text = if (arabic) "إيقاف" else "Stop",
+                        tokens = tokens,
+                        onClick = { DbRun.stop() },
+                    )
+                    own?.stage == PartStage.Stopped -> DbRowChip(
+                        text = if (arabic) "تحميل" else "Download",
+                        tokens = tokens,
+                        onClick = { download(listOf(part)) },
+                    )
+                    own?.stage == PartStage.Waiting && DbRun.running -> Text(
+                        if (arabic) "في الانتظار" else "Waiting",
+                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                    )
+                    own?.stage == PartStage.Failed -> Text(
+                        if (arabic) "فشل" else "Failed",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
+                    )
                     next != null -> Text(
                         if (arabic) "جديد: " + (builtDate(next.built, arabic) ?: next.version.toString())
                         else "New: " + (builtDate(next.built, arabic) ?: next.version.toString()),
@@ -234,28 +294,11 @@ internal fun DbSectionCard(
         Spacer(Modifier.height(10.dp))
         Text(
             contentsLine(installed, arabic).ifEmpty {
-                if (arabic) "تُنزَّل عند أول بحث بعد تسجيل الدخول، ثم تعمل بدون إنترنت."
-                else "It downloads the first time you open search after signing in, then works without internet."
+                if (arabic) "لم تُنزَّل بعد. نزّلها من هنا؛ البحث يستخدم النسخة داخل التطبيق حتى تكتمل."
+                else "Not downloaded yet. Download it here; search uses the copy inside the app until then."
             },
             style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
         )
-
-        if (downloading) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                onFile?.let {
-                    (if (arabic) "جارٍ تحميل " else "Downloading ") + (if (arabic) it.labelAr else it.labelEn)
-                } ?: if (arabic) "جارٍ التحميل…" else "Downloading…",
-                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-            )
-            if (progress > 0f && progress < 1f) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    color = tokens.brand,
-                )
-            }
-        }
 
         if (failed) {
             Spacer(Modifier.height(6.dp))
@@ -313,4 +356,19 @@ internal fun contentsLine(meta: DeviceDb.Meta?, arabic: Boolean): String {
     val rules = String.format(Locale.US, "%,d", meta.doseRules)
     return if (arabic) "\u200F$products دواء · $pairs تفاعل · $rules قاعدة جرعة"
     else "$products products · $pairs interactions · $rules dose rules"
+}
+
+/** A small pill inside a row: the stop control, and the download that follows a stop. */
+@Composable
+private fun DbRowChip(text: String, tokens: DdTokens, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    Text(
+        text,
+        style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
+        modifier = Modifier
+            .clip(shape)
+            .background(tokens.brand.copy(alpha = 0.14f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }

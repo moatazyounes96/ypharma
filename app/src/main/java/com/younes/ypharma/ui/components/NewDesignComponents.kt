@@ -37,10 +37,12 @@ fun CatalogTopBar(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
+    val bar = if (theme.isDark) theme.bgSurface else YpColor.NavyFill
+    HeaderStatusBarColor(bar)
     Column(
         modifier
             .fillMaxWidth()
-            .background(if (theme.isDark) theme.bgSurface else YpColor.NavyFill)
+            .background(bar)
             .statusBarsPadding()
             .padding(horizontal = YpSpace.ScreenPadding, vertical = 12.dp)
     ) {

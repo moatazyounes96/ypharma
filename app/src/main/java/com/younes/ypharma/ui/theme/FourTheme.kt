@@ -295,6 +295,7 @@ fun FourHeader(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    HeaderStatusBarColor(tokens.header)
     Column(
         modifier
             .fillMaxWidth()

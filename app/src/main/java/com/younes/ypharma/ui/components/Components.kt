@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppLanguage
 import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ui.theme.HeaderStatusBarColor
 import com.younes.ypharma.ui.theme.YpColor
 import com.younes.ypharma.ui.theme.YpFont
 import com.younes.ypharma.ui.theme.YpRadius
@@ -70,6 +71,7 @@ val YpTestStatusBarInset = androidx.compose.runtime.compositionLocalOf<androidx.
 
 @Composable
 fun YpHeader(home: Boolean = false, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    HeaderStatusBarColor(YpColor.NavyFill)
     Column(
         modifier
             .fillMaxWidth()

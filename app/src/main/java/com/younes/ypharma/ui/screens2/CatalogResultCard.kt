@@ -25,15 +25,21 @@ import com.younes.ypharma.ui.theme.*
 internal suspend fun loadCatalogResults(
     query: String,
     category: String?,
+    localContext: android.content.Context? = null,
+    networkSearch: suspend (String, String?, (suspend (List<SearchIdxRow>) -> Unit)?) -> Resource<List<SearchIdxRow>> =
+        { q, dept, partial -> YpCatalog.search(q, dept, onPartial = partial) },
     onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
 ): Resource<List<SearchIdxRow>> {
     SearchPreviewOverride?.let { return Resource.Success(it) }
-    // The device's own bundle answers first: a search is a scan of the local catalogue, with no
-    // server call at all (it was seven, one per department). The network path stays as the fallback
-    // for the window before the bundle is loaded, so an unloaded bundle is never shown as "no results".
-    com.younes.ypharma.data.OfflineBundle.search(query, YpCatalog.deptForAppCategory(category))
-        ?.let { return Resource.Success(it) }
-    return YpCatalog.search(query, YpCatalog.deptForAppCategory(category), onPartial = onPartial)
+    val dept = YpCatalog.deptForAppCategory(category)
+    val local = com.younes.ypharma.data.OfflineBundle
+    if (localContext != null && !local.ready && com.younes.ypharma.data.DeviceDb.hasDatabase(localContext)) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            local.load(localContext.applicationContext)
+        }
+    }
+    local.search(query, dept)?.let { return Resource.Success(it) }
+    return networkSearch(query, dept, onPartial)
 }
 
 internal fun openCatalogResult(

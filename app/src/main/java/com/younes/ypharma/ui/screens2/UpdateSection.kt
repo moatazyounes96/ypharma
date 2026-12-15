@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppUpdate
 import com.younes.ypharma.AppUpdater
+import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.YpColor
@@ -147,6 +148,64 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
+            }
+            // The three catalogue files, read-only, right here: he asked on 15 Dec for the database
+            // version and date to show on the updates page he reaches from Settings, and this card is
+            // that page's first screen. The full page below still owns checking and downloading.
+            Spacer(Modifier.height(10.dp))
+            DdDivider(tokens)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                if (arabic) "قاعدة البيانات على الهاتف" else "Database on the phone",
+                style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+            )
+            for (part in DeviceDb.Part.values()) {
+                val onPhone = DeviceDb.storedMeta(ctx, part)
+                val onDisk = DeviceDb.hasDatabase(ctx, part)
+                Spacer(Modifier.height(7.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (arabic) part.labelAr else part.labelEn,
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    when {
+                        onPhone != null -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            DdLatin(onPhone.version.toString(), tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textPrimary)
+                            Text(
+                                "· " + (builtDate(onPhone.built, arabic) ?: ""),
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                        }
+                        onDisk -> Text(
+                            if (arabic) "موجودة، الإصدار غير معروف" else "On the phone, version unknown",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                        )
+                        else -> Text(
+                            if (arabic) "لم يتم تنزيلها" else "Not downloaded",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // Always reachable: before this the Settings button only opened the full page when it had
+            // found a newer APK, so someone already on the latest build could not get to the database
+            // card at all.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.recessed)
+                    .clickable(onClick = onOpenUpdates),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (arabic) "فتح صفحة التحديثات" else "Open updates",
+                    style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary),
+                )
             }
             if (status != null) {
                 Spacer(Modifier.height(6.dp))

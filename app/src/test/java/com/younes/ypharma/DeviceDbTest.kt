@@ -151,6 +151,55 @@ class DeviceDbTest {
     }
 
     // ---------------------------------------------------------------- the download
+    @Test
+    fun `a file on the phone with no version file is not offered again`() = runBlocking {
+        // What a cleared cache, a killed install or a restore leaves behind: the database is there and
+        // search reads it, only the little version file beside it is gone. It used to read as version
+        // zero, so opening search offered 20 MB the phone already had - his report on 15 Dec.
+        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ourDatabase())
+        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
+        assertEquals(
+            DeviceDb.Check.UpToDate,
+            DeviceDb.check(ctx, Fake(versionText(2026121401, gzip(ourDatabase())))),
+        )
+    }
+
+    @Test
+    fun `stopping a download deletes the part and leaves the installed copy`() = runBlocking {
+        val before = ourDatabase()
+        seedExistingDatabase(before, version = 5)
+        val gz = gzip(ourDatabase(products = 3))
+        val meta = DeviceDb.parseMeta(versionText(7, gz))!!
+        val result = DeviceDb.download(
+            ctx, meta,
+            transport = Fake(body = gz),
+            freeBytes = { Long.MAX_VALUE },
+            shouldStop = { true },
+        )
+        assertEquals(DeviceDb.Download.Cancelled, result)
+        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        assertTrue("the copy search reads is untouched", existing().contentEquals(before))
+        assertFalse(
+            "the stopped transfer leaves nothing behind to resume from",
+            File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
+        )
+    }
+
+    @Test
+    fun `a stopped run does not start the files behind the one it stopped`() = runBlocking {
+        val gz = gzip(ourDatabase(products = 2))
+        val results = DeviceDb.syncAll(
+            ctx = ctx,
+            parts = listOf(DeviceDb.Part.Static, DeviceDb.Part.Changing),
+            transport = Fake(body = gz),
+            freeBytes = { Long.MAX_VALUE },
+            shouldStop = { true },
+        )
+        assertTrue("nothing is fetched once the run is stopped", results.isEmpty())
+        assertEquals(0L, DeviceDb.storedVersion(ctx))
+    }
+
 
     @Test
     fun `a good download lands, and the version and meta are written after it`() = runBlocking {

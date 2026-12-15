@@ -332,16 +332,21 @@ fun YpharmaTheme(
         paletteOverride ?: AppThemeState.resolvePalette(isSystemDark)
     }
 
-    // System bars follow the theme: no navy status bar on a white screen, no white strip
-    // under the dark bottom bar. themes.xml keeps the launch-time default only.
+    // System bars follow the screen: the status bar takes the colour of the header that is on top
+    // (HeaderStatusBar), and falls back to the page background on a screen with no header, so there
+    // is never a strip of a different colour above the app. The icons are chosen by that colour's
+    // brightness rather than by the theme's dark flag, because a light header in a dark theme is a
+    // combination this app really draws. themes.xml keeps the launch-time default only.
     val barCtx = androidx.compose.ui.platform.LocalContext.current
+    val headerBar = HeaderStatusBar.current
+    val statusBarColor = headerBar ?: palette.bgPage
     androidx.compose.runtime.SideEffect {
         val win = barCtx.findActivity()?.window
         if (win != null) {
-            win.statusBarColor = palette.bgSurface.toArgb()
+            win.statusBarColor = statusBarColor.toArgb()
             win.navigationBarColor = palette.bgPage.toArgb()
             val ctl = androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
-            ctl.isAppearanceLightStatusBars = !palette.isDark
+            ctl.isAppearanceLightStatusBars = statusBarWantsDarkIcons(statusBarColor)
             ctl.isAppearanceLightNavigationBars = !palette.isDark
         }
     }

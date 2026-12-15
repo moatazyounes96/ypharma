@@ -121,12 +121,16 @@ fun SearchScreen(
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
 
-    // One handle for the whole screen: the bar draws it, and the empty state's download button
-    // starts it. Declared here because both of those are in different lambdas.
-    val dbUpdate = rememberDbUpdate(isArabicView)
+    val dbCtx = LocalContext.current
+    val staticGeneration = DbRun.staticGeneration
+    val databaseReady = remember(dbCtx, staticGeneration) {
+        com.younes.ypharma.data.DeviceDb.hasDatabase(dbCtx)
+    }
+    val installingStatic = DbRun.stage == DbStage.Downloading && !databaseReady
 
     var lastKey by remember { mutableStateOf(restore?.key) }
     var searchGen by remember { mutableStateOf(0) }
+    var lastDatabaseGeneration by remember { mutableStateOf(staticGeneration) }
 
     // One place paints the result state, so the retained copy cannot drift from what is on screen.
     fun paint(state: Resource<List<SearchIdxRow>>) {
@@ -136,8 +140,9 @@ fun SearchScreen(
 
     fun doSearch() {
         val key = Triple(text.trim(), selectedCategory, selectedFilter)
-        if (key == lastKey && searchState !is Resource.Error) return
+        if (key == lastKey && staticGeneration == lastDatabaseGeneration && searchState !is Resource.Error) return
         lastKey = key
+        lastDatabaseGeneration = staticGeneration
         retention?.key = key
         SearchFetchCount++
         val gen = ++searchGen
@@ -163,14 +168,18 @@ fun SearchScreen(
             // Paint each department as it answers instead of waiting for the slowest one (owner
             // decision 2026-12-11). The generation check keeps a stale fan-out from painting over a
             // newer query, and the Main dispatch is what makes the state write a UI-thread write.
-            val res = loadCatalogResults(q, selectedCategory) { partial ->
+            if (!databaseReady) {
+                paint(Resource.Success(emptyList()))
+                return@launch
+            }
+            val res = loadCatalogResults(q, selectedCategory, localContext = dbCtx) { partial ->
                 withContext(Dispatchers.Main) { if (gen == searchGen) paint(Resource.Success(partial)) }
             }
             if (gen == searchGen) paint(res)
         }
     }
 
-    LaunchedEffect(text.trim(), selectedCategory, selectedFilter) {
+    LaunchedEffect(text.trim(), selectedCategory, selectedFilter, staticGeneration) {
         if (text.trim().isNotEmpty() || selectedCategory != null) {
             delay(280)
             doSearch()
@@ -272,9 +281,9 @@ fun SearchScreen(
             // the files already on the phone until the rest are ready (14 Dec: search must never
             // wait on a download). The handle itself is remembered at the top of the screen, because
             // the empty state further down needs it too.
-            if (dbUpdate.stage != DbStage.Idle) {
+            if (DbRun.stage != DbStage.Idle) {
                 Spacer(Modifier.height(8.dp))
-                DbUpdateBar(dbUpdate, isArabicView)
+                DbSearchProgress(isArabicView, onOpenUpdates)
             }
 
             // Instant suggestions from the encrypted on-device name list
@@ -480,7 +489,10 @@ fun SearchScreen(
                         isWarning = true
                     )
                 }
-            } else if (!dbUpdate.ready && SearchPreviewOverride == null) {
+            } else if (installingStatic && SearchPreviewOverride == null) {
+                // The progress bar above owns this state; do not offer another download.
+                Spacer(Modifier.height(YpSpace.S8))
+            } else if (!databaseReady && SearchPreviewOverride == null) {
                 // No database on the phone is not a connection failure. This branch comes before the
                 // error state on purpose: with the seed gone from the APK, a fresh install that
                 // searches has nothing local to read, and the request it used to fall back on now
@@ -611,7 +623,7 @@ fun SearchScreen(
                                 // medicine matched" would be telling the user their search was wrong
                                 // when the truth is the data is not here yet. The card says that, and
                                 // carries the download itself.
-                                val noDb = !dbUpdate.ready
+                                val noDb = !databaseReady && SearchPreviewOverride == null
                                 YpHonestStateCard(
                                     title = if (noDb) (if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet")
                                         else if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")

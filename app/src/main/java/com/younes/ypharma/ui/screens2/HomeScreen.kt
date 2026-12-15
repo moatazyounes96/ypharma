@@ -114,6 +114,8 @@ fun HomeScreen(
     initialQuery: String = "",
 ) {
     val ar = arabic
+    val dbCtx = androidx.compose.ui.platform.LocalContext.current
+    val staticGeneration = DbRun.staticGeneration
     val tokens = ddTokens()
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
@@ -151,7 +153,7 @@ fun HomeScreen(
                 // panel opens as soon as there is a character, and the existing "type at least two
                 // letters" card explains itself.
                 val showResults = term.isNotEmpty() || category != null
-                val hits by key(term, category, refresh) {
+                val hits by key(term, category, refresh, staticGeneration) {
                     produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
                         value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
                             Resource.Success(emptyList())
@@ -161,7 +163,7 @@ fun HomeScreen(
                             // The wait is the debounce plus whatever the state change costs; the
                             // search itself is timed inside OfflineBundle.search.
                             Perf.end("search-wait")
-                            val rowsFound = loadCatalogResults(term, category)
+                            val rowsFound = loadCatalogResults(term, category, localContext = dbCtx)
                             Perf.begin("results-to-row")
                             rowsFound
                         }
@@ -200,6 +202,8 @@ fun HomeScreen(
                         .statusBarsPadding()
                         .padding(HomeHeaderPadding),
                 ) {
+                    // The band behind the status bar is this header's own colour, so the bar takes it.
+                    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
                             HomeHeaderButton(
