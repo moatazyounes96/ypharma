@@ -1,5 +1,6 @@
 package com.younes.ypharma.data
 
+import android.content.Context
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -704,7 +705,17 @@ object ClinicalReference {
      * were written for. The map row carries the product's route, form and (for amoxicillin with
      * clavulanate) the strength ratio, so an injection rule never lands on a tablet.
      */
-    suspend fun doseRulesForProduct(productId: Long): DoseLookup = withContext(Dispatchers.IO) {
+    suspend fun doseRulesForProduct(productId: Long, ctx: Context? = null): DoseLookup = withContext(Dispatchers.IO) {
+        // The rules are in the changing catalogue on the phone. Read them there first: a card that
+        // cannot be answered is then a missing row, not a missing network. The host path stays
+        // below for a phone that has not got the files yet, and goes when the local read is proven.
+        if (ctx != null) {
+            try {
+                LocalDose.lookup(ctx, productId)?.let { return@withContext it }
+            } catch (_: Exception) {
+                // A local read that cannot run leaves the path that worked before in place.
+            }
+        }
         try {
             val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note,dose_concentration_component_en"),
                 clinicalKey)
@@ -827,7 +838,7 @@ object ClinicalReference {
             }.thenBy { it.id }
         )
 
-    private fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
+    internal fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
         "oral_solid" -> formClass == "solid"
         "oral_liquid" -> formClass == "liquid"
