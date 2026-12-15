@@ -73,100 +73,116 @@ internal object DbRun {
     var partCount by mutableStateOf(0)
     var staticGeneration by mutableStateOf(0)
         private set
-    var running by mutableStateOf(false)
-        private set
+    /** Every file transferring right now. Each one is its own job: one file never waits for another. */
+    private val activeParts = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
+    val running: Boolean get() = activeParts.isNotEmpty()
+
+    /** True while this file, and only this file, is transferring. */
+    fun isRunning(p: DeviceDb.Part): Boolean = activeParts.contains(p)
 
     /** Every file in the current run, with its own progress. Empty when nothing is running. */
     var parts by mutableStateOf<Map<DeviceDb.Part, PartProgress>>(emptyMap())
         private set
 
-    /** Read by the download loop; a plain field because the loop runs on another thread. */
-    @Volatile private var stopRequested = false
+    /** Per file, so stopping one leaves the others running. Read from the download's own thread. */
+    private val stopRequested = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
 
     fun progressOf(p: DeviceDb.Part): PartProgress? = parts[p]
 
-    /** Starts [parts] in the order given, unless a download is already running. */
+    /**
+     * Starts each of [parts] as its own job, skipping any file already transferring.
+     *
+     * The owner asked for this on 15 Dec 2026: "كل واحدة تبقى مستقلة بنفسها بحالتها بتحديثاتها" -
+     * each file independent, with its own state and its own update. Before this, one run covered the
+     * list and the last file's outcome decided the whole card; now the 316 MiB leaflet can be running
+     * while the two small files finish and report on their own rows.
+     */
     fun start(ctx: Context, parts: List<DeviceDb.Part>) {
-        if (running || parts.isEmpty()) return
-        running = true
-        stopRequested = false
-        stage = DbStage.Downloading
-        done = 0L
-        total = 0L
-        partIndex = 0
-        partCount = parts.size
-        part = parts.first()
-        this.parts = parts.associateWith { PartProgress(PartStage.Waiting) }
+        val todo = parts.distinct().filter { !activeParts.contains(it) }
+        if (todo.isEmpty()) return
         val app = ctx.applicationContext
-        scope.launch {
-            val results = DeviceDb.syncAll(
-                ctx = app,
-                parts = parts,
-                onPart = { i, n, p ->
-                    part = p
-                    partIndex = i
-                    partCount = n
-                    done = 0L
-                    total = 0L
-                    this@DbRun.parts = this@DbRun.parts + (p to PartProgress(PartStage.Active))
-                },
-                onProgress = { p, d, t ->
-                    if (p == part) {
-                        done = d
-                        if (t > 0) total = t
-                    }
-                    this@DbRun.parts = this@DbRun.parts + (p to PartProgress(PartStage.Active, d, t))
-                },
-                onResult = { result ->
-                    if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
-                        staticGeneration++
-                    }
-                    // The download lands either way; this only records that the copy on this phone
-                    // is the plain one, so the count of phones that cannot encrypt is visible.
-                    if (result.download is DeviceDb.Download.Ready &&
-                        DeviceDb.plainAtRest(app, result.part) != null
-                    ) {
-                        com.younes.ypharma.ErrorReporter.enqueue(
-                            app, "updates", "", "at_rest_encryption_failed", "auto-error",
-                        )
-                    }
-                    val own = when (result.download) {
-                        is DeviceDb.Download.Ready -> PartProgress(PartStage.Done)
-                        DeviceDb.Download.Cancelled -> PartProgress(PartStage.Stopped)
-                        null -> if (result.check is DeviceDb.Check.UpToDate) PartProgress(PartStage.Done)
-                        else PartProgress(PartStage.Failed)
-                        else -> PartProgress(PartStage.Failed)
-                    }
-                    this@DbRun.parts = this@DbRun.parts + (result.part to own)
-                },
-                shouldStop = { stopRequested },
-            )
-            val stopped = results.any { it.download == DeviceDb.Download.Cancelled } || stopRequested
-            val failed = results.firstOrNull {
-                val d = it.download
-                d != null && d !is DeviceDb.Download.Ready && d != DeviceDb.Download.Cancelled
-            }
-            stage = when {
-                stopped -> DbStage.Stopped
-                else -> when (failed?.download) {
+        todo.forEach { p ->
+            activeParts.add(p)
+            stopRequested.remove(p)
+            this.parts = this.parts + (p to PartProgress(PartStage.Active))
+        }
+        partCount = activeParts.size
+        stage = DbStage.Downloading
+        todo.forEach { p ->
+            scope.launch {
+                val results = DeviceDb.syncAll(
+                    ctx = app,
+                    parts = listOf(p),
+                    onPart = { _, _, started ->
+                        this@DbRun.part = started
+                        this@DbRun.parts = this@DbRun.parts + (started to PartProgress(PartStage.Active))
+                    },
+                    onProgress = { part, d, t ->
+                        if (part == this@DbRun.part) {
+                            done = d
+                            if (t > 0) total = t
+                        }
+                        this@DbRun.parts = this@DbRun.parts + (part to PartProgress(PartStage.Active, d, t))
+                    },
+                    onResult = { result ->
+                        if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
+                            staticGeneration++
+                        }
+                        if (result.download is DeviceDb.Download.Ready &&
+                            DeviceDb.plainAtRest(app, result.part) != null
+                        ) {
+                            com.younes.ypharma.ErrorReporter.enqueue(
+                                app, "updates", "", "at_rest_encryption_failed", "auto-error",
+                            )
+                        }
+                        val own = when (result.download) {
+                            is DeviceDb.Download.Ready -> PartProgress(PartStage.Done)
+                            DeviceDb.Download.Cancelled -> PartProgress(PartStage.Stopped)
+                            null -> if (result.check is DeviceDb.Check.UpToDate) PartProgress(PartStage.Done)
+                            else PartProgress(PartStage.Failed)
+                            else -> PartProgress(PartStage.Failed)
+                        }
+                        this@DbRun.parts = this@DbRun.parts + (result.part to own)
+                    },
+                    shouldStop = { stopRequested.contains(p) },
+                )
+                val one = results.firstOrNull()
+                stage = when (one?.download) {
                     DeviceDb.Download.NoSpace -> DbStage.NoSpace
                     DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
-                is DeviceDb.Download.Rejected -> DbStage.Untrusted
+                    is DeviceDb.Download.Rejected -> DbStage.Untrusted
+                    DeviceDb.Download.Cancelled -> DbStage.Stopped
                     DeviceDb.Download.Failed -> DbStage.Failed
-                    else -> if (results.any { !it.part.optional && it.check is DeviceDb.Check.Failed }) DbStage.Failed else DbStage.Ready
+                    else -> if (one?.check is DeviceDb.Check.Failed && !p.optional) DbStage.Failed
+                    else if (one?.check is DeviceDb.Check.Newer && one.download == null) DbStage.Available
+                    else DbStage.Ready
+                }
+                activeParts.remove(p)
+                partCount = activeParts.size
+                if (activeParts.isEmpty()) {
+                    running_done()
                 }
             }
-            running = false
         }
     }
 
+    private fun running_done() {
+        part = null
+        done = 0L
+        total = 0L
+    }
+
     /**
-     * The tap on a row's stop control. The file being written is deleted by the download itself, and
-     * every file after it in the queue is simply never started; nothing already installed changes.
+     * The tap on one row's stop control: that file stops, the others keep going.
      */
+    fun stop(p: DeviceDb.Part) {
+        if (!activeParts.contains(p)) return
+        stopRequested.add(p)
+    }
+
+    /** Stop every file that is transferring. */
     fun stop() {
-        if (!running) return
-        stopRequested = true
+        activeParts.forEach { stopRequested.add(it) }
     }
 
     /** Forget a finished or stopped run, so the rows go back to offering a download. */

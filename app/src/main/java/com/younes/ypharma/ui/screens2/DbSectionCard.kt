@@ -354,7 +354,7 @@ internal fun DbSectionCard(
                     active -> DbRowChip(
                         text = if (arabic) "إيقاف" else "Stop",
                         tokens = tokens,
-                        onClick = { DbRun.stop() },
+                        onClick = { DbRun.stop(part) },
                     )
                     own?.stage == PartStage.Stopped -> DbRowChip(
                         text = if (arabic) "تحميل" else "Download",
@@ -369,10 +369,20 @@ internal fun DbSectionCard(
                         if (arabic) "فشل" else "Failed",
                         style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
                     )
-                    next != null -> Text(
-                        if (arabic) "جديد: v${next.version}" else "New: v${next.version}",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
-                    )
+                    // Each file updates on its own: this chip fetches this one file, whatever the
+                    // other two are doing (owner's instruction, 15 Dec 2026).
+                    next != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (arabic) "جديد: v${next.version}" else "New: v${next.version}",
+                            style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        DbRowChip(
+                            text = if (arabic) "تحميل" else "Download",
+                            tokens = tokens,
+                            onClick = { download(listOf(part)) },
+                        )
+                    }
                     onPhone != null -> Text(
                         if (arabic) "محدّثة" else "Up to date",
                         style = ddSt(10.5f, FontWeight.Medium, tokens.emerald),
