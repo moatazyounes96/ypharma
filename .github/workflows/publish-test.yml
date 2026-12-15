@@ -94,13 +94,29 @@ jobs:
             echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
           } > local.properties
 
+      # A push-triggered run has no inputs, so the version comes from a committed file. That keeps
+      # the APK name and the versionCode in step with the release this branch is building.
+      - name: Resolve the version
+        env:
+          IN_VC: ${{ inputs.version_code }}
+          IN_VN: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+          file_vc="$(tr -dc '0-9' < ci/publish-version.txt || true)"
+          vc="${IN_VC:-$file_vc}"
+          vn="${IN_VN:-1.0.${vc}}"
+          [ -n "$vc" ] || { echo "::error::no version code"; exit 1; }
+          echo "YPHARMA_VC=$vc" >> "$GITHUB_ENV"
+          echo "YPHARMA_VN=$vn" >> "$GITHUB_ENV"
+          echo "building versionCode=$vc versionName=$vn"
+
       - name: Assemble debug APK (for the emulator)
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Assemble the arm64 release APK
         env:
-          VC: ${{ inputs.version_code }}
-          VN: ${{ inputs.version_name }}
+          VC: ${{ env.YPHARMA_VC }}
+          VN: ${{ env.YPHARMA_VN }}
         run: |
           set -o pipefail
           args=("-Parm64Only")
@@ -149,7 +165,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "${CPANEL_TOKEN:-}" ] || { echo "::error::CPANEL_TOKEN is not set"; exit 1; }
-          name="ypharma-1269-r${GITHUB_RUN_NUMBER}.apk"
+          name="ypharma-${YPHARMA_VC}-r${GITHUB_RUN_NUMBER}.apk"
           cp app-release-signed.apk "/tmp/$name"
           echo "uploading $name ($(stat -c%s "/tmp/$name") bytes)"
           for dir in /public_html/ypharma.kineticegypt.com/releases/test /public_html/ypharma.kineticegypt.com/releases; do
