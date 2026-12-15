@@ -107,6 +107,47 @@ def push_catalogue(path, name):
     print("pushed", name, out.strip())
 
 
+def edit_boxes(xml):
+    """The visible text fields, in screen order, from a uiautomator dump."""
+    boxes = []
+    for tag in re.findall(r"<node[^>]*>", xml):
+        if "android.widget.EditText" in tag:
+            m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+            if m:
+                boxes.append(tuple(int(m.group(i)) for i in (1, 2, 3, 4)))
+    return boxes
+
+
+def sign_in(email, password, out):
+    """Sign in with the network still on. The app opens on this screen and cannot get past it offline."""
+    xml = dump()
+    boxes = edit_boxes(xml)
+    if len(boxes) < 2:
+        screenshot(os.path.join(out, "00-signin-form-missing.png"))
+        raise SystemExit("sign-in screen shows %d text fields" % len(boxes))
+
+    def tap(b):
+        adb("shell", "input", "tap", str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+        time.sleep(1.5)
+
+    tap(boxes[0])
+    adb("shell", "input", "text", email.replace(" ", "%s"))
+    time.sleep(1)
+    tap(boxes[1])
+    adb("shell", "input", "text", password.replace(" ", "%s"))
+    time.sleep(1)
+    adb("shell", "input", "keyevent", "111")
+    time.sleep(1)
+    if not tap_text(r"^Sign In to ypharma$|^Sign In$|تسجيل الدخول", settle=15.0):
+        screenshot(os.path.join(out, "00-signin-button-missing.png"))
+        raise SystemExit("no sign-in button on the sign-in screen")
+    body = " ".join(texts(dump()))
+    print("after sign-in:", body[:200])
+    if re.search(r"name@example\.com", body):
+        screenshot(os.path.join(out, "00-signin-failed.png"))
+        raise SystemExit("still on the sign-in screen after signing in")
+
+
 def screenshot(path):
     adb("shell", "screencap", "-p", "/sdcard/shot.png", check=True)
     adb("pull", "/sdcard/shot.png", path, check=True)
@@ -141,6 +182,17 @@ def main():
                          version_dir + "/changing.version.txt")
     push_catalogue(static_db, "catalogue-static.v1.db")
     push_catalogue(changing_db, "catalogue-changing.v1.db")
+
+    # Sign in first: the app opens on the sign-in screen, and that screen needs the network.
+    email = os.environ.get("YPHARMA_QA_EMAIL", "")
+    password = os.environ.get("YPHARMA_QA_PASSWORD", "")
+    if not email or not password:
+        raise SystemExit("YPHARMA_QA_EMAIL / YPHARMA_QA_PASSWORD are not set: cannot sign in before the radio goes off")
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(12)
+    sign_in(email, password, out)
+    print("signed in with the network on")
 
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     adb("shell", "svc", "wifi", "disable")
