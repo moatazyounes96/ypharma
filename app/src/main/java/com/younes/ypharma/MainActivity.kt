@@ -169,9 +169,19 @@ class MainActivity : ComponentActivity() {
             "ypharma.kineticegypt.com".equals(data.host, ignoreCase = true) &&
             (data.path?.startsWith("/auth/reset") == true)
         if (!isCustom && !isAppLink) return
-        // Security: accept recovery tokens ONLY from the URI fragment (#...), never from query parameters
-        // so access/refresh tokens are not leaked to web/proxy/Android logs.
-        val raw = data.fragment?.takeIf { it.isNotBlank() } ?: return
+        // Where the token may come from depends on how the link reached us, and the two cases are
+        // not equally risky:
+        //  - ypharma://auth/reset is a custom scheme. The link never travels through a web server, a
+        //    proxy or a browser history, so a token in the query string leaks no more than one in the
+        //    fragment. Both are accepted, because reset emails already in people's inboxes use
+        //    whichever shape the sender built and a recovery link that refuses to open locks a user out.
+        //  - An https App Link does travel through a browser and can land in server and proxy logs, so
+        //    there the token is accepted from the fragment only: fragments are never sent to a server.
+        val raw = if (isCustom) {
+            data.fragment?.takeIf { it.isNotBlank() } ?: data.encodedQuery?.takeIf { it.isNotBlank() }
+        } else {
+            data.fragment?.takeIf { it.isNotBlank() }
+        } ?: return
         val params = raw.split('&').mapNotNull { part ->
             val i = part.indexOf('=')
             if (i <= 0) null else part.substring(0, i) to Uri.decode(part.substring(i + 1))
