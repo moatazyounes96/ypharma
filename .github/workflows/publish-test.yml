@@ -4,6 +4,10 @@
 name: Publish test APK
 
 on:
+  # Also fires on a push to this branch: GitHub only registers a new workflow file for
+  # workflow_dispatch once it exists on the default branch, and main must not move.
+  push:
+    branches: [ fix/installed-catalogue-ui-20261215 ]
   workflow_dispatch:
     inputs:
       version_code:
