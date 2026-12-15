@@ -283,12 +283,22 @@ object DeviceDb {
             return@withContext Download.NotOurFile
         }
         if (!partFile.renameTo(target)) {
-            // Some filesystems refuse to rename over an existing file.
-            target.delete()
-            if (!partFile.renameTo(target)) {
+            // Some filesystems refuse to rename over an existing file. Never delete the installed
+            // copy to make room for the new one - that was this branch's old shape, and a failed
+            // rename then left the phone with nothing at all. Move the old file aside, put the new
+            // one in place, and only then drop the old one; if the swap fails, put the old file back.
+            val backup = File(ctx.filesDir, part.dbName + ".old")
+            backup.delete()
+            if (!target.renameTo(backup)) {
                 partFile.delete()
                 return@withContext Download.Failed
             }
+            if (!partFile.renameTo(target)) {
+                backup.renameTo(target)
+                partFile.delete()
+                return@withContext Download.Failed
+            }
+            backup.delete()
         }
         // Version and meta last: a phone that dies between the rename and this line re-downloads
         // the same build, which is harmless, while the reverse order would claim a copy it lacks.
