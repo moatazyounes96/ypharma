@@ -4,6 +4,7 @@ import com.younes.ypharma.data.CatalogueSealing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,6 +17,7 @@ import java.net.URL
  * same wrong derivation: the test and the reader agreed with each other and disagreed with the release.
  * This test cannot make that mistake, because it never seals anything.
  */
+@Category(NetworkTest::class)
 class RealPublishedFileTest {
 
     private val url = "https://ypharma-leaflet.moatazyounes96.workers.dev/catalogue-static.v1.db.xz.ypenc"

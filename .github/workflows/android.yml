@@ -312,6 +312,22 @@ jobs:
             exit 1
           fi
 
+      - name: Real published file (network)
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          # Reads the sealed file that is actually published, through the app's own reader. It is
+          # excluded from the unit-test task by category and runs here on every build, so a network
+          # failure is a red step and never a silent gap.
+          ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.ypharma.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.ypharma.RealPublishedFileTest.xml
+          if [ ! -f "$xml" ]; then
+            echo "::error::the published-file test produced no result - it did not run"
+            exit 1
+          fi
+          grep -q 'failures="0"' "$xml" || { echo "::error::the published-file test failed"; exit 1; }
+          echo "published-file test passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+
       # Frames are rendered by detail-frames.yml, not here: that job takes a ref and a test filter,
       # checks out fresh, runs the task once, and uploads every PNG under app/. The record step this
       # replaces re-ran testDebugUnitTest with only -Proborazzi.test.record=true added, which Gradle

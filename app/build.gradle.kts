@@ -171,6 +171,15 @@ android {
         // harness needs a bound of its own. The task now fails at 12 minutes, and every test is
         // logged as it STARTS, so the last "started" line names the test that hung.
         timeout.set(Duration.ofMinutes(12))
+        // A test that reads the published file needs a socket, so it is not part of this budget:
+        // the ordinary run excludes it by category and the workflow runs it in its own step with
+        // its own timeout. -PnetworkTests selects exactly that step's tests and forces a re-run.
+        if (project.hasProperty("networkTests")) {
+            useJUnit { includeCategories("com.younes.ypharma.NetworkTest") }
+            outputs.upToDateWhen { false }
+        } else {
+            useJUnit { excludeCategories("com.younes.ypharma.NetworkTest") }
+        }
         testLogging { events("started") }
         // A test that makes a live HTTP call must never gate a release. DoseMapReplayTest reads the
         // real dose views over the network, so on 12 Dec 2026 a release build failed on an
