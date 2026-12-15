@@ -236,7 +236,7 @@ fun DoseScreen(
         // host call at all. "open" is the state the calculator has always run in, recorded in the
         // data by the owner's decision on 15 Dec 2026 with that provenance in the row itself; any
         // other value closes the calculator, and a phone with no row says so instead of guessing.
-        val status = LocalDose.status(ctx)
+        val status = com.younes.ypharma.data.LocalDose.status(ctx)
         releaseUnknown = status == null
         reviewPending = status != "open"
     }
