@@ -108,7 +108,7 @@ class LeafletReaderTest {
     /** 4. A corrupt blob reads as no leaflet instead of throwing. */
     @Test
     fun `a corrupt blob reads as no leaflet`() {
-        assertNull(LocalLeaflet.parseBlob(byteArrayOf(0x78, 0x9C, 0x01, 0x02, 0x03), "en"))
+        assertNull(LocalLeaflet.parseBlob(byteArrayOf(0x78, 0x9C.toByte(), 0x01, 0x02, 0x03), "en"))
         assertNull(LocalLeaflet.parseBlob(ByteArray(0), "en"))
     }
 
