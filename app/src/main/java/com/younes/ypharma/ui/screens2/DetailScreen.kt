@@ -860,7 +860,9 @@ fun DetailScreen(
                                     // and the card never looked at it. It looks again, second.
                                     hostedUrl = null,
                                     names = logoNames,
-                                    allowNameLookup = f.manuLogoAllowed,
+                                    // Stayed on. Turning it off on 10 Dec took the logo off every company the app does not
+                                    // bundle, Amoun among them, and ApprovedBehaviourGuardTest holds it on.
+                                    allowNameLookup = true,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
                                     bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
