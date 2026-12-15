@@ -121,6 +121,15 @@ internal object DbRun {
                     if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
                         staticGeneration++
                     }
+                    // The download lands either way; this only records that the copy on this phone
+                    // is the plain one, so the count of phones that cannot encrypt is visible.
+                    if (result.download is DeviceDb.Download.Ready &&
+                        DeviceDb.plainAtRest(app, result.part) != null
+                    ) {
+                        com.younes.ypharma.ErrorReporter.enqueue(
+                            app, "updates", "", "at_rest_encryption_failed", "auto-at-rest",
+                        )
+                    }
                     val own = when (result.download) {
                         is DeviceDb.Download.Ready -> PartProgress(PartStage.Done)
                         DeviceDb.Download.Cancelled -> PartProgress(PartStage.Stopped)

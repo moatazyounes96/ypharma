@@ -382,6 +382,18 @@ internal fun DbSectionCard(
             }
         }
 
+        // 1.0.1270 could not make the encrypted copy on his phone, and the download failed with no
+        // sign of why. It now lands anyway, and this line is where that shows.
+        val plainAtRest = DeviceDb.Part.values().any { DeviceDb.plainAtRest(ctx, it) != null }
+        if (plainAtRest) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (arabic) "النسخة محفوظة على هذا الهاتف بدون تشفير."
+                else "Stored on this phone without encryption.",
+                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+
         Spacer(Modifier.height(10.dp))
         Text(
             contentsLine(metas[DeviceDb.Part.Static], metas[DeviceDb.Part.Changing], liveCounts, arabic).ifEmpty {

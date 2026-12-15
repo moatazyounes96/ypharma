@@ -488,6 +488,11 @@ object DeviceDb {
             return@withContext Download.NotOurFile
         }
         // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
+        // The export is a storage-format change, not part of the download: a phone that cannot make
+        // the encrypted copy keeps the plain database and still gets the new version. Failing the
+        // whole download here is what made 1.0.1270 answer "Failed" on all three files after the
+        // bytes had already arrived. The reason is written beside the database and the updates page
+        // says the copy is stored without encryption, so this is never silent.
         var staged = plain
         if (isSqlCipherAvailable()) {
             val pass = getOrCreateDbPassphrase(ctx)
@@ -497,11 +502,13 @@ object DeviceDb {
                 if (encryptPlainSqlite(plain, enc, pass) && proveCipherIsOurDatabase(enc, part, pass)) {
                     plain.delete()
                     staged = enc
+                    notePlainAtRest(ctx, part, null)
                 } else {
                     enc.delete()
-                    plain.delete()
-                    return@withContext Download.Failed
+                    notePlainAtRest(ctx, part, "cipher_export_failed")
                 }
+            } else {
+                notePlainAtRest(ctx, part, "no_passphrase")
             }
         }
         if (!staged.renameTo(target)) {
@@ -899,6 +906,29 @@ object DeviceDb {
     }
 
     /** An encrypted SQLCipher file on disk that opens with [pass] and holds the expected rows. */
+    /** Where the note lives: beside the database, so it survives restarts and is read by the card. */
+    private fun plainAtRestName(part: Part): String = part.dbName + ".plain-at-rest"
+
+    /**
+     * The reason this phone holds [part] without encryption, or null when it holds the encrypted
+     * copy. Read by the updates card, which says so in one line rather than leaving it invisible.
+     */
+    fun plainAtRest(ctx: Context, part: Part): String? = try {
+        val f = File(ctx.filesDir, plainAtRestName(part))
+        if (f.isFile) f.readText().trim().takeIf { it.isNotEmpty() } else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun notePlainAtRest(ctx: Context, part: Part, reason: String?) {
+        try {
+            val f = File(ctx.filesDir, plainAtRestName(part))
+            if (reason == null) f.delete() else f.writeText(reason)
+        } catch (_: Exception) {
+            // A read-only filesDir still leaves a working database; the card just cannot say why.
+        }
+    }
+
     private fun proveCipherIsOurDatabase(f: File, part: Part, pass: String): Boolean = try {
         DbHandle.wrap(
             net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(

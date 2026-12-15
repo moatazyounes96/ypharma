@@ -74,7 +74,15 @@ object ErrorReporter {
             .put("comment", if (source == "user") comment.take(MAX_COMMENT) else "")
             .put("device", deviceInfo())
             .put("source", source)
-            .put("error", if (source == "auto-crash") "uncaught_exception" else "database_connection_failed")
+            .put(
+                "error", when (source) {
+                    "auto-crash" -> "uncaught_exception"
+                    // 1.0.1271: the encrypted copy could not be made and the plain one landed
+                    // instead. Counted here so the owner sees how many phones hit it.
+                    "auto-at-rest" -> "at_rest_encryption_failed"
+                    else -> "database_connection_failed"
+                }
+            )
         synchronized(lock) {
             val arr = load(appCtx)
             arr.put(report)
