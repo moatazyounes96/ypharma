@@ -154,6 +154,17 @@ jobs:
           ls -l app-release-signed.apk
           sha256sum app-release-signed.apk
 
+      # The signed APK is kept on the run as well as uploaded: run 36 and run 37 both lost the build
+      # to the host's upload step, and without this the only copy of a signed 1271 was on the runner.
+      - name: Keep the signed APK on the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-apk
+          path: app-release-signed.apk
+          if-no-files-found: warn
+          retention-days: 7
+
       # cPanel refuses to overwrite and this build has no delete function that works, so every run
       # writes its own file name. The version row points at the exact name, so the URL never needs
       # to be rewritten in place.
