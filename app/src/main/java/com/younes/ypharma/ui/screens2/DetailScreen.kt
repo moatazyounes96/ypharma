@@ -499,7 +499,11 @@ fun DetailScreen(
             // (owner's rule, 15 Dec 2026): the product row, its packs and prices, its ingredients
             // and its company live in the catalogue file, and an old numeric id is resolved from
             // product_identifier's legacy_row_id rather than from an RPC.
-            val local = localId?.let { com.younes.ypharma.data.LocalDetail.detail(localCtx, it, category, rowNo) }
+            val local = localId?.let {
+                com.younes.ypharma.data.LocalDetail.detail(
+                    localCtx, it, category, rowNo, if (isArabicView) "ar" else "en",
+                )
+            }
             val fresh: Resource<PackageDetail> = if (local != null) Resource.Success(local)
                 else Resource.Error(
                     if (isArabicView) "المنتج مش موجود في الملفات اللي على الهاتف."
@@ -608,13 +612,12 @@ fun DetailScreen(
                     var cosLoading by remember(stateKey) { mutableStateOf(false) }
                     var cosFailed by remember(stateKey) { mutableStateOf(false) }
                     var cosTick by remember(stateKey) { mutableStateOf(0) }
+                    // Cosmetics prices came from a server that priced a name against shop pages. The
+                    // catalogue file carries no cosmetics prices, and the rule is that nothing is asked
+                    // of a server for a screen, so the cosmetics card draws without a price block
+                    // rather than failing quietly. Named to main as a behaviour change.
                     LaunchedEffect(stateKey, cosTick) {
-                        if (isCos) {
-                            cosLoading = true; cosFailed = false
-                            val res = CloudCatalogRepository.fetchCosPrices(p.tradeNameEn, cosPackSize(p.tradeNameEn), cosTick > 0)
-                            if (res == null) cosFailed = true else cos = keepLastGoodCos(cos, res)
-                            cosLoading = false
-                        }
+                        if (isCos) { cosLoading = false; cosFailed = false }
                     }
 
                     // ===== SUMMARY CARD (Moa's medicine-card design, screenshots 43949030 / 43951293) =====
@@ -778,12 +781,14 @@ fun DetailScreen(
                     // all rather than drawn empty with a sentence explaining why.
                     val isDrugDept = com.younes.ypharma.CategoryLabels.isDrugDepartment(p.category)
                     LaunchedEffect(stateKey, p.category) {
-                        val lookupHere = DetailPreviewOverride == null && isDrugDept && rowNo > 0L
+                        // Keyed on the product id, not the legacy row: a product opened by id alone
+                        // still gets its interactions, which the old rowNo > 0 test refused.
+                        val lookupHere = DetailPreviewOverride == null && isDrugDept && localId != null
                         interactionPairs = if (!lookupHere) null else
-                            when (val r = com.younes.ypharma.data.ClinicalReference.productInteractions(rowNo)) {
-                                is com.younes.ypharma.data.InteractionsLookup.Loaded -> r.data.pairs.size.takeIf { it > 0 }
-                                else -> null
-                            }
+                            // The changing file answers this now: the pairs recorded for this
+                            // product's own ingredients. No clinical server is asked.
+                            localId?.let { com.younes.ypharma.data.LocalDetail.interactionPairCount(localCtx, it) }
+                                ?.takeIf { it > 0 }
                     }
                     val ddTools = buildList {
                         add(DdTool(

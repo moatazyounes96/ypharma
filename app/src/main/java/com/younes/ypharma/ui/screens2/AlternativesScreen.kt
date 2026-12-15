@@ -68,6 +68,7 @@ fun AlternativesScreen(
     onSelectTab: (String) -> Unit = {},
     onOpenDetail: (Long, String) -> Unit = { _, _ -> }
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var hitsFailed by remember { mutableStateOf(false) }
@@ -117,7 +118,12 @@ fun AlternativesScreen(
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
-            val fetched = CloudCatalogRepository.fetchSameIngredient(detail)
+            // Same ATC code, from the catalogue file - the sheet and the medicine page now share one
+            // source, so they cannot disagree (owner's rule: nothing on a screen asks a server).
+            val pid = detail.productId
+            val fetched = if (pid != null) {
+                com.younes.ypharma.data.LocalDetail.altRows(ctx, pid, detail.category)
+            } else emptyList<CloudCatalogRepository.AltRow>()
             // A failed request is not an empty answer: the card says it could not check, the way the
             // Availability card does, instead of claiming there are no similar medicines.
             peersFailed = fetched == null

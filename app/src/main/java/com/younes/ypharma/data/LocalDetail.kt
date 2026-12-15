@@ -99,7 +99,7 @@ internal object LocalDetail {
      * leaflet file, and the screen asks for them itself, so a page without that file still shows the
      * product and simply says the leaflet is not downloaded.
      */
-    fun detail(ctx: Context, productId: String, category: String, rowNo: Long): PackageDetail? {
+    fun detail(ctx: Context, productId: String, category: String, rowNo: Long, lang: String = "en"): PackageDetail? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
         var nameEn = ""
         var nameAr: String? = null
@@ -171,10 +171,39 @@ internal object LocalDetail {
         val ingEn = ingredients.mapNotNull { it.first }.distinct().joinToString(" | ").ifBlank { null }
         val ingAr = ingredients.mapNotNull { it.second }.distinct().joinToString(" | ").ifBlank { null }
 
+        // The leaflet, from the optional leaflet file. When it is not downloaded every section is
+        // null and the page says the leaflet file is not downloaded - it does not reach for a server.
+        val enSections = LocalLeaflet.load(ctx, productId, "en")
+        val arSections = if (lang.equals("ar", true)) LocalLeaflet.load(ctx, productId, "ar") else null
+        fun sect(list: List<com.younes.ypharma.data.v3.LeafletSection>?, code: String): String? {
+            val s = list?.firstOrNull { it.code == code } ?: return null
+            return s.blocks.joinToString("\n") { it.text }.trim().takeIf { it.isNotEmpty() }
+        }
+
         return PackageDetail(
             category = category,
             rowNo = rowNo,
             productId = productId,
+            indicationsEn = sect(enSections, "indications"),
+            indicationsAr = sect(arSections, "indications"),
+            dosageEn = sect(enSections, "dosage"),
+            dosageAr = sect(arSections, "dosage"),
+            contraindicationsEn = sect(enSections, "contraindications"),
+            contraindicationsAr = sect(arSections, "contraindications"),
+            warningsEn = sect(enSections, "warnings"),
+            warningsAr = sect(arSections, "warnings"),
+            adverseEffectsEn = sect(enSections, "side_effects"),
+            adverseEffectsAr = sect(arSections, "side_effects"),
+            interactionsEn = sect(enSections, "interactions"),
+            interactionsAr = sect(arSections, "interactions"),
+            pregnancyLactationEn = sect(enSections, "pregnancy"),
+            pregnancyLactationAr = sect(arSections, "pregnancy"),
+            overdoseEn = sect(enSections, "overdose"),
+            overdoseAr = sect(arSections, "overdose"),
+            storageShelfLifeEn = sect(enSections, "storage"),
+            storageShelfLifeAr = sect(arSections, "storage"),
+            drivingMachinesEn = sect(enSections, "driving_machines"),
+            drivingMachinesAr = sect(arSections, "driving_machines"),
             tradeNameEn = nameEn,
             tradeNameAr = nameAr,
             nameStrengthEn = strength,
@@ -256,4 +285,67 @@ internal object LocalDetail {
                 imageUrl = null,
             )
         }
+
+    /**
+     * How many interaction pairs the changing file records for this product's own ingredients.
+     * Null when the changing file is not on the phone (so the tile can say it is not downloaded),
+     * 0 when the file is there and the product has no pair recorded.
+     */
+    fun interactionPairCount(ctx: Context, productId: String): Int? {
+        val static = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+        val ids = try {
+            static.rawQuery(
+                "SELECT DISTINCT ingredient_id FROM product_ingredient WHERE product_id = ?",
+                arrayOf(productId),
+            ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (ids.isEmpty()) return 0
+        val marks = ids.joinToString(",") { "?" }
+        return try {
+            changing.rawQuery(
+                "SELECT count(DISTINCT pair_id) FROM interaction_pair WHERE status = 'ok' " +
+                    "AND (ingredient_a_id IN ($marks) OR ingredient_b_id IN ($marks))",
+                (ids + ids).toTypedArray(),
+            ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The home slider, from the catalogue file's own home_slide table: visible rows only, in the
+     * order the table gives. Null when the file is not on the phone, so the caller keeps its cache.
+     */
+    fun homeSlides(ctx: Context): List<CloudCatalogRepository.HomeSlide>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT slide_id, sort_order, title_en, title_ar, body_en, body_ar, image_url, target " +
+                    "FROM home_slide WHERE COALESCE(is_hidden, 0) = 0 ORDER BY sort_order",
+                null,
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            CloudCatalogRepository.HomeSlide(
+                                id = c.getString(0) ?: "",
+                                sortOrder = c.getInt(1),
+                                titleEn = if (c.isNull(2)) "" else c.getString(2),
+                                titleAr = if (c.isNull(3)) "" else c.getString(3),
+                                bodyEn = if (c.isNull(4)) null else c.getString(4),
+                                bodyAr = if (c.isNull(5)) null else c.getString(5),
+                                imageUrl = if (c.isNull(6)) null else c.getString(6),
+                                target = if (c.isNull(7)) null else c.getString(7),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

@@ -155,8 +155,10 @@ object CloudCatalogRepository {
      *   is nothing to show, and the section stays away rather than showing a placeholder.
      */
     suspend fun loadHomeSlides(context: android.content.Context): List<HomeSlide> {
+        // The slider is the catalogue file's own home_slide table now, so the platform is not asked
+        // (owner's rule, 15 Dec 2026). The cache still covers a phone whose file is not downloaded.
         val cached = readCachedHomeSlides(context)
-        val fresh = fetchHomeSlides()
+        val fresh = com.younes.ypharma.data.LocalDetail.homeSlides(context)
         if (fresh != null) writeCachedHomeSlides(context, fresh)
         return decideHomeSlides(cached, fresh)
     }

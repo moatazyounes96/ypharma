@@ -46,12 +46,24 @@ object CompanyLogoStore {
         val f = File(ctx.filesDir, "company_logo_lookup.json")
         val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < DAY
         if (f.exists() && fresh) runCatching { parse(f.readText()) }.getOrNull()?.let { map = it; return it }
+        // The lookup is a column in the catalogue file (company.name_key -> company.logo_url), so it
+        // is read from the phone. The owner's rule, 15 Dec 2026: logos are the only images allowed to
+        // come from our hosting, and the table that names them is local.
         runCatching {
-            val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
-            val req = Request.Builder().url("$base/rest/v1/company_logo_lookup?select=name_key,logo_url&limit=5000")
-                .addHeader("apikey", BuildConfig.SUPABASE_PRIMARY_ANON_KEY).addHeader("Authorization", "Bearer ${BuildConfig.SUPABASE_PRIMARY_ANON_KEY}").build()
-            client.newCall(req).execute().use { r ->
-                if (r.isSuccessful) { val t = r.body?.string().orEmpty(); val m = parse(t); f.writeText(t); map = m; return m }
+            val db = DeviceDb.open(ctx, DeviceDb.Part.Static)
+            if (db != null) {
+                val m = HashMap<String, String>()
+                db.rawQuery(
+                    "SELECT name_key, logo_url FROM company WHERE logo_url IS NOT NULL AND logo_url <> ''",
+                    null,
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        val k = c.getString(0) ?: continue
+                        val u = c.getString(1) ?: continue
+                        m[k] = u
+                    }
+                }
+                if (m.isNotEmpty()) { map = m; return m }
             }
         }
         val old = if (f.exists()) runCatching { parse(f.readText()) }.getOrNull() else null
@@ -74,14 +86,9 @@ object CompanyLogoStore {
         val f = File(ctx.filesDir, "company_logo_ink.json")
         val fresh = f.exists() && System.currentTimeMillis() - f.lastModified() < DAY
         if (f.exists() && fresh) runCatching { parseInk(f.readText()) }.getOrNull()?.let { inkMap = it; return it }
-        runCatching {
-            val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
-            val req = Request.Builder().url("$base/rest/v1/company_logo_ink?select=logo_url,ink&limit=5000")
-                .addHeader("apikey", BuildConfig.SUPABASE_PRIMARY_ANON_KEY).addHeader("Authorization", "Bearer ${BuildConfig.SUPABASE_PRIMARY_ANON_KEY}").build()
-            client.newCall(req).execute().use { r ->
-                if (r.isSuccessful) { val t = r.body?.string().orEmpty(); val m = parseInk(t); f.writeText(t); inkMap = m; return m }
-            }
-        }
+        // The ink hint (does this logo need a light tile behind it) is not a column in the catalogue
+        // file, and it is cosmetic: with no answer the logo is drawn untiled, which is the documented
+        // behaviour for an unknown value. Nothing is asked of a server for it.
         val old = if (f.exists()) runCatching { parseInk(f.readText()) }.getOrNull() else null
         if (old != null) inkMap = old
         return old ?: emptyMap()
