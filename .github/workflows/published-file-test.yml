@@ -97,5 +97,9 @@ jobs:
             exit 1
           fi
           echo "published-file test passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+          echo "--- the download chain, step by step ---"
+          find . -name chain-steps.log -exec cat {} + || true
+          echo "--- the failures, if any ---"
+          grep -o '<failure message="[^"]*"' "$xml" | head -5 || true
           echo "--- the bytes it read ---"
           grep -o 'testcase name="[^"]*"' "$xml" | head -3
