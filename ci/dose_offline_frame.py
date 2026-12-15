@@ -146,15 +146,18 @@ def main():
         screenshot(os.path.join(out, "00-tools-missing.png"))
         raise SystemExit("dose tile not found on the tools screen")
 
-    # A product with a reviewed rule: paracetamol is the simplest one in the file.
-    for term in ("paracetamol", "augmentin", "amoxicillin"):
-        if tap_text(r"^(Search|بحث)$") or True:
-            pass
+    # A product with a reviewed rule: Kemiroxaban 20 mg is rivaroxaban, whose rule states 20 mg.
+    opened = False
+    for term in ("Kemiroxaban", "Melocam", "Paracetamol"):
         adb("shell", "input", "text", term)
         time.sleep(4)
         xml = dump()
         if tap_text(r"^" + term, xml, settle=5.0):
+            opened = True
             break
+    if not opened:
+        screenshot(os.path.join(out, "10-no-result.png"))
+        raise SystemExit("no search result to open")
 
     time.sleep(3)
     xml = dump()
@@ -166,10 +169,20 @@ def main():
     if not numbers:
         raise SystemExit("no dose number on the card with the network off")
 
-    # A product the profile marks as having no dose in this form: the card must say so, not fail.
+    # A product whose profile says it has no dose in this form: the card must say that, not fail.
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
-    screenshot(os.path.join(out, "20-back.png"))
+    adb("shell", "input", "text", "Acyclovir")
+    time.sleep(4)
+    if tap_text(r"^Acyclovir", dump(), settle=5.0):
+        time.sleep(3)
+        body2 = " ".join(texts(dump()))
+        print("no-dose product text:", body2[:400])
+        screenshot(os.path.join(out, "20-dose-not-applicable.png"))
+    else:
+        screenshot(os.path.join(out, "20-no-result.png"))
+        print("acyclovir not found in the results")
+
     print("done")
 
 
