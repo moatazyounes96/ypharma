@@ -275,14 +275,11 @@ fun HomeScreen(
                 // the design size nothing changes.
                 val bigText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
                 val haveRows = (hits as? Resource.Success)?.data?.isNotEmpty() == true
-                if (panelOpen && suggestions.isNotEmpty() && !(bigText && haveRows)) {
-                    HomeSearchDropdown(
-                        tokens = tokens, ar = ar, names = suggestions,
-                        onPick = { name -> pickQuery(name) },
-                        modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 16.dp)
-                            .heightIn(max = 128.dp).verticalScroll(rememberScrollState()),
-                    )
-                }
+                // The dropdown of suggested names is gone on the owner's instruction (15 Dec 2026):
+                // "الغي الاقتراحات اللي نازله من شريط البحث دى". The ranking below still runs - the
+                // results list uses the same names - but nothing drops out of the search field.
+                @Suppress("UNUSED_EXPRESSION")
+                suggestions
                 if (showResults) {
                     // imePadding: with the keyboard up, this area stops where the keyboard starts
                     // instead of being covered by it. The no-database card's button sat under the
@@ -403,7 +400,9 @@ fun HomeScreen(
                         // band still ends on its last pixel, and the content starts 14dp below it.
                         // Putting this on the header would grow the band, which is the one thing he
                         // asked not to change (Moa, 12 Dec 2026, correcting the earlier read).
-                        Spacer(Modifier.height(14.dp))
+                        // More air between the search band and the department chips: he asked for a
+                        // gap here on 15 Dec 2026, the two sat too close.
+                        Spacer(Modifier.height(22.dp))
                         // The department chips are page content, not header: they scroll up and away
                         // with everything below the grey header.
                         YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
