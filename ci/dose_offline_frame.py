@@ -114,7 +114,13 @@ def screenshot(path):
 
 
 def main():
-    changing_url, static_url, version_dir, out = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+    # Defaults so the script still runs when the emulator runner hands it no arguments
+    # (it truncates a multi-line command to its first line).
+    base = "https://ypharma.kineticegypt.com/db/v2"
+    changing_url = sys.argv[1] if len(sys.argv) > 1 else base + "/catalogue-changing.v1.db.xz.ypenc"
+    static_url = sys.argv[2] if len(sys.argv) > 2 else base + "/catalogue-static.v1.db.xz.ypenc"
+    version_dir = sys.argv[3] if len(sys.argv) > 3 else base
+    out = sys.argv[4] if len(sys.argv) > 4 else "out"
     key_b64 = os.environ.get("YP_FILE_KEY_B64")
     if not key_b64:
         raise SystemExit("YP_FILE_KEY_B64 is not set: it is the key DeviceDb ships")
