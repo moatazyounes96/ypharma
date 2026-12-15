@@ -241,7 +241,13 @@ object DeviceDb {
                 null
             })
             val meta = parseMeta(text) ?: return@withContext Check.Failed
-            if (!hasDatabase(ctx, part) || meta.version > storedVersion(ctx, part)) Check.Newer(meta)
+            // A cleared cache, a killed install or a restore can leave the database on the phone
+            // with the little version file beside it gone. Reading that as version zero offered
+            // 20 MB the phone already had (his report, 15 Dec), so a database that is there with
+            // no version file reads as up to date: the phone already holds a copy it can search.
+            if (!hasDatabase(ctx, part)) Check.Newer(meta)
+            else if (storedVersion(ctx, part) == 0L) Check.UpToDate
+            else if (meta.version > storedVersion(ctx, part)) Check.Newer(meta)
             else Check.UpToDate
         }
 
@@ -304,37 +310,34 @@ object DeviceDb {
                 // Progress is in compressed bytes, the same unit the version file states, so the
                 // bar and the number under it agree with what the user was quoted before he tapped.
                 // The digest is over the bytes as they arrive, which is exactly what the manifest
-                // signs. A sealed file is opened after that, so the ciphertext is what gets hashed.
+                // signs: the ciphertext. The bytes are written exactly as they arrive, and only the
+                // digest reads them.
+                // Opening the sealed stream here would make a changed byte fail the cipher's tag
+                // before the hash was ever compared, which reported a tampered file as a dropped
+                // connection. Hash first, then open what the manifest proved.
                 val counting = DigestingStream(s.input, digest)
                 val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
-                val opened = if (CatalogueSealing.isSealed(file) && fileKey != null) {
-                    CatalogueSealing.open(counting, fileKey)
-                } else {
-                    counting
-                }
-                unpackStream(opened).use { body ->
-                    partFile.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var lastTick = 0L
-                        while (true) {
-                            // Stopping is checked between chunks, so a tap on stop ends the file
-                            // within one read rather than at the end of 300 MiB.
-                            if (shouldStop()) {
-                                out.flush()
-                                partFile.delete()
-                                return@withContext Download.Cancelled
-                            }
-                            val n = body.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            val now = System.currentTimeMillis()
-                            if (now - lastTick > 200) {
-                                lastTick = now
-                                onProgress(counting.count, total)
-                            }
+                partFile.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var lastTick = 0L
+                    while (true) {
+                        // Stopping is checked between chunks, so a tap on stop ends the file
+                        // within one read rather than at the end of 300 MiB.
+                        if (shouldStop()) {
+                            out.flush()
+                            partFile.delete()
+                            return@withContext Download.Cancelled
                         }
-                        onProgress(counting.count, total)
+                        val n = counting.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        val now = System.currentTimeMillis()
+                        if (now - lastTick > 200) {
+                            lastTick = now
+                            onProgress(counting.count, total)
+                        }
                     }
+                    onProgress(counting.count, total)
                 }
             }
         } catch (_: Exception) {
@@ -348,11 +351,31 @@ object DeviceDb {
             partFile.delete()
             return@withContext Download.HashMismatch
         }
-        if (!proveItIsOurDatabase(partFile, part)) {
+        // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
+        // plaintext all end here with nothing swapped in.
+        val plain = File(ctx.filesDir, part.partName + ".plain")
+        plain.delete()
+        try {
+            val raw = partFile.inputStream()
+            val opened = if (sealed && fileKey != null) {
+                CatalogueSealing.open(raw, fileKey)
+            } else {
+                raw
+            }
+            unpackStream(opened).use { body ->
+                plain.outputStream().use { out -> body.copyTo(out, 64 * 1024) }
+            }
+        } catch (_: Exception) {
+            plain.delete()
             partFile.delete()
+            return@withContext Download.Failed
+        }
+        partFile.delete()
+        if (!proveItIsOurDatabase(plain, part)) {
+            plain.delete()
             return@withContext Download.NotOurFile
         }
-        if (!partFile.renameTo(target)) {
+        if (!plain.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
             // copy to make room for the new one - that was this branch's old shape, and a failed
             // rename then left the phone with nothing at all. Move the old file aside, put the new
@@ -360,12 +383,12 @@ object DeviceDb {
             val backup = File(ctx.filesDir, part.dbName + ".old")
             backup.delete()
             if (!target.renameTo(backup)) {
-                partFile.delete()
+                plain.delete()
                 return@withContext Download.Failed
             }
-            if (!partFile.renameTo(target)) {
+            if (!plain.renameTo(target)) {
                 backup.renameTo(target)
-                partFile.delete()
+                plain.delete()
                 return@withContext Download.Failed
             }
             backup.delete()
