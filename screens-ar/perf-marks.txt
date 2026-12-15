@@ -1,0 +1,31 @@
+--------- beginning of kernel
+--------- beginning of system
+--------- beginning of main
+12-15 22:10:27.961  7978  7978 I YpPerf  : app-root-composed t=1142
+12-15 22:10:30.367  7978  7978 I YpPerf  : splash-brand-done t=3548
+12-15 22:10:30.975  7978  7978 I YpPerf  : splash-held-600ms t=4156
+12-15 22:10:30.975  7978  7978 I YpPerf  : launch app-root-composed=1142 splash-brand-done=3548 splash-held-600ms=4156
+12-15 22:13:53.279  9427  9427 I YpPerf  : app-root-composed t=1083
+12-15 22:13:55.715  9427  9427 I YpPerf  : splash-brand-done t=3519
+12-15 22:13:56.323  9427  9427 I YpPerf  : splash-held-600ms t=4128
+12-15 22:13:56.324  9427  9427 I YpPerf  : launch app-root-composed=1083 splash-brand-done=3519 splash-held-600ms=4128
+12-15 22:14:45.654  9735  9735 I YpPerf  : app-root-composed t=1090
+12-15 22:14:48.060  9735  9735 I YpPerf  : splash-brand-done t=3497
+12-15 22:14:48.669  9735  9735 I YpPerf  : splash-held-600ms t=4105
+12-15 22:14:48.669  9735  9735 I YpPerf  : launch app-root-composed=1090 splash-brand-done=3497 splash-held-600ms=4105
+12-15 22:15:13.362  9887  9887 I YpPerf  : app-root-composed t=1100
+12-15 22:15:15.770  9887  9887 I YpPerf  : splash-brand-done t=3508
+12-15 22:15:16.377  9887  9887 I YpPerf  : splash-held-600ms t=4115
+12-15 22:15:16.378  9887  9887 I YpPerf  : launch app-root-composed=1100 splash-brand-done=3508 splash-held-600ms=4115
+12-15 22:16:05.683 10230 10230 I YpPerf  : app-root-composed t=1078
+12-15 22:16:08.103 10230 10230 I YpPerf  : splash-brand-done t=3497
+12-15 22:16:08.711 10230 10230 I YpPerf  : splash-held-600ms t=4105
+12-15 22:16:08.711 10230 10230 I YpPerf  : launch app-root-composed=1078 splash-brand-done=3497 splash-held-600ms=4105
+12-15 22:16:38.370 10434 10434 I YpPerf  : app-root-composed t=1152
+12-15 22:16:40.781 10434 10434 I YpPerf  : splash-brand-done t=3564
+12-15 22:16:41.390 10434 10434 I YpPerf  : splash-held-600ms t=4173
+12-15 22:16:41.390 10434 10434 I YpPerf  : launch app-root-composed=1152 splash-brand-done=3564 splash-held-600ms=4173
+12-15 22:16:56.195 10543 10543 I YpPerf  : app-root-composed t=1112
+12-15 22:16:58.601 10543 10543 I YpPerf  : splash-brand-done t=3517
+12-15 22:16:59.210 10543 10543 I YpPerf  : splash-held-600ms t=4127
+12-15 22:16:59.211 10543 10543 I YpPerf  : launch app-root-composed=1112 splash-brand-done=3517 splash-held-600ms=4127
