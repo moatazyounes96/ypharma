@@ -1,0 +1,104 @@
+# The five leaflet reader cases, on demand, in their own workflow.
+#
+# The ordinary unit-test task is over its budget and stops before reporting; these cases are the
+# proof that a product page can show its leaflet with no network, so they get their own run.
+#
+# It exists because the ordinary unit-test task has a fixed budget and no business waiting on a
+# socket. This workflow runs only the NetworkTest category, so the answer arrives in minutes and a
+# network failure is a red step rather than a silent gap.
+name: Leaflet reader cases
+
+on:
+  # GitHub only registers a dispatch-only workflow that exists on the default branch, and this
+  # branch is not the default one, so it also fires on a push to this marker file - the same
+  # mechanism every other workflow in this repository uses.
+  push:
+    paths: [ 'ci/leaflet-reader-request.txt' ]
+  workflow_dispatch:
+
+jobs:
+  leaflet-reader:
+    name: The five leaflet reader cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
+      - name: Set up Gradle (with build cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Run the five leaflet reader cases
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest \
+            --tests "com.younes.ypharma.LeafletReaderTest" --stacktrace 2>&1 | tee -a leaflet-reader-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.ypharma.LeafletReaderTest.xml
+          if [ ! -f "$xml" ]; then
+            echo "::error::the leaflet reader cases produced no result - they did not run"
+            exit 1
+          fi
+          if ! grep -q 'failures="0"' "$xml"; then
+            echo "::error::a leaflet reader case failed"
+            grep -o '<failure[^>]*>' "$xml" | head -3
+            exit 1
+          fi
+          echo "leaflet reader cases passed: $(grep -o 'tests="[0-9]*"' "$xml" | head -1)"
+          echo "--- the five cases ---"
+          grep -o 'testcase name="[^"]*"' "$xml"
