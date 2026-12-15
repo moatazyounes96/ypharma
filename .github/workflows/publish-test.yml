@@ -182,6 +182,37 @@ jobs:
           echo "https://ypharma.kineticegypt.com/releases/test/$name"
           echo "https://ypharma.kineticegypt.com/releases/$name"
 
+      # The numbers the release row needs, read from the host rather than from the build directory,
+      # and written to the job summary so they are readable without downloading a 24 MB file.
+      - name: Prove the published APK from the host
+        run: |
+          set -euo pipefail
+          name="ypharma-${YPHARMA_VC}-r${GITHUB_RUN_NUMBER}.apk"
+          url="https://ypharma.kineticegypt.com/releases/$name"
+          local_bytes=$(stat -c%s app-release-signed.apk)
+          local_sha=$(sha256sum app-release-signed.apk | cut -d' ' -f1)
+          curl -fsS -o /tmp/published.apk "$url"
+          pub_bytes=$(stat -c%s /tmp/published.apk)
+          pub_sha=$(sha256sum /tmp/published.apk | cut -d' ' -f1)
+          {
+            echo "## Published APK"
+            echo ""
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| url | $url |"
+            echo "| bytes | $pub_bytes |"
+            echo "| sha256 | $pub_sha |"
+            echo "| local sha256 | $local_sha |"
+            echo ""
+            echo "READBACK_BYTES=$pub_bytes"
+            echo "READBACK_SHA256=$pub_sha"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "published bytes: $pub_bytes"
+          echo "published sha256: $pub_sha"
+          [ "$pub_bytes" = "$local_bytes" ] || { echo "::error::published size differs from the signed file"; exit 1; }
+          [ "$pub_sha" = "$local_sha" ] || { echo "::error::published hash differs from the signed file"; exit 1; }
+          echo "the file the host serves is byte for byte the file that was signed"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
