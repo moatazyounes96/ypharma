@@ -346,6 +346,14 @@ object DeviceDb {
             return@withContext Download.Failed
         }
 
+        // A body that stopped halfway is a dropped connection, not a tampered file: it is short
+        // of the length the version file states, and calling that a hash mismatch would report a
+        // network fault as an attack. Only a body of the full stated length whose digest differs
+        // is a mismatch.
+        if (meta.bytes > 0 && partFile.length() < meta.bytes) {
+            partFile.delete()
+            return@withContext Download.Failed
+        }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
         if (meta.sha256.isNotEmpty() && got != meta.sha256.lowercase()) {
             partFile.delete()
