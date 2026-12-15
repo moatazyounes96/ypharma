@@ -1,0 +1,52 @@
+# Small cPanel utility: no build, just the host operations that need the token.
+name: Host ops
+
+on:
+  push:
+    branches: [ fix/installed-catalogue-ui-20261215 ]
+  workflow_dispatch:
+
+jobs:
+  ops:
+    name: Probe and clean the test path
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
+      CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
+    steps:
+      - name: List /releases/test
+        run: |
+          set -uo pipefail
+          curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/list_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" | head -c 800; echo
+
+      - name: Which delete function exists
+        run: |
+          set -uo pipefail
+          for fn in delete_files trash_files remove_files; do
+            out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/${fn}" \
+              -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+              -F "sourcefiles=/public_html/ypharma.kineticegypt.com/releases/test/does-not-exist.apk")
+            echo "$fn => $(echo "$out" | head -c 300)"
+          done
+
+      - name: Remove the stale test APK
+        run: |
+          set -uo pipefail
+          for fn in trash_files delete_files remove_files; do
+            out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/${fn}" \
+              -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+              -F "sourcefiles=/public_html/ypharma.kineticegypt.com/releases/test/ypharma-1269.apk")
+            echo "$fn => $(echo "$out" | head -c 400)"
+            if echo "$out" | grep -q '"status":1'; then echo "removed with $fn"; break; fi
+          done
+
+      - name: List /releases/test again
+        run: |
+          set -uo pipefail
+          curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/list_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" | head -c 800; echo
