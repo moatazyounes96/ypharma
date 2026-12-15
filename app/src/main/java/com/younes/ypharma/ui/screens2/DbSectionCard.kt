@@ -99,6 +99,8 @@ internal fun DbSectionCard(
             DbStage.BadFile -> message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير."
                 else "File check failed. The current copy is unchanged."
             DbStage.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+            DbStage.Untrusted -> message = if (arabic) "تعذر التأكد أن الملف من عندنا. النسخة الحالية لم تتغير."
+            else "The file could not be verified as ours. The copy on the phone is unchanged."
             else -> Unit
         }
     }

@@ -147,6 +147,13 @@ object DeviceDb {
         object NoSpace : Download()
         /** The user stopped it. The part file is deleted; any installed copy is untouched. */
         object Cancelled : Download()
+
+        /**
+         * The file did not prove it is ours: a signature that does not verify, an unknown key, an
+         * algorithm this build cannot check, or a version older than the installed one. Nothing is
+         * downloaded and nothing on the phone changes.
+         */
+        class Rejected(val verdict: CatalogueManifest.Verdict) : Download()
         object Failed : Download()
     }
 
@@ -216,7 +223,21 @@ object DeviceDb {
         transport: Transport = HttpTransport,
         freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
         shouldStop: () -> Boolean = { false },
+        /** The version file as served, when the caller has it: the publisher's signature is checked. */
+        manifest: String? = null,
+        /** The key this build pins. Null when the build carries none, which is the case until the
+         *  owner's key exists: then the signature is not checked and the sha256 is the only guard. */
+        pinned: CatalogueManifest.Pinned? = null,
+        /** The key that opens a sealed (compressed-then-encrypted) file. Null for the plain names. */
+        fileKey: ByteArray? = null,
     ): Download = withContext(Dispatchers.IO) {
+        // The signature is checked before anything is fetched: a file we cannot prove is ours is not
+        // worth a single byte of the user's data, and refusing here means a tampered version file
+        // cannot even start a download.
+        if (manifest != null && pinned != null) {
+            val verdict = CatalogueManifest.verify(manifest, pinned, storedVersion(ctx, part))
+            if (verdict != CatalogueManifest.Verdict.Trusted) return@withContext Download.Rejected(verdict)
+        }
         val partFile = File(ctx.filesDir, part.partName)
         val target = File(ctx.filesDir, part.dbName)
         val codec = (meta.codec ?: part.codec).lowercase()
@@ -240,9 +261,16 @@ object DeviceDb {
             stream.use { s ->
                 // Progress is in compressed bytes, the same unit the version file states, so the
                 // bar and the number under it agree with what the user was quoted before he tapped.
+                // The digest is over the bytes as they arrive, which is exactly what the manifest
+                // signs. A sealed file is opened after that, so the ciphertext is what gets hashed.
                 val counting = DigestingStream(s.input, digest)
                 val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
-                unpackStream(counting).use { body ->
+                val opened = if (CatalogueSealing.isSealed(file) && fileKey != null) {
+                    CatalogueSealing.open(counting, fileKey)
+                } else {
+                    counting
+                }
+                unpackStream(opened).use { body ->
                     partFile.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
                         var lastTick = 0L
@@ -330,6 +358,9 @@ object DeviceDb {
         freeBytes: (Part) -> Long = { freeBytesOnDevice(ctx) },
         onResult: (PartResult) -> Unit = {},
         shouldStop: () -> Boolean = { false },
+        manifestOf: (Part) -> String? = { null },
+        pinned: CatalogueManifest.Pinned? = null,
+        fileKey: ByteArray? = null,
     ): List<PartResult> {
         val out = ArrayList<PartResult>(parts.size)
         for ((i, part) in parts.withIndex()) {
@@ -347,6 +378,9 @@ object DeviceDb {
                     transport = transport,
                     freeBytes = { freeBytes(part) },
                     shouldStop = shouldStop,
+                    manifest = manifestOf(part),
+                    pinned = pinned,
+                    fileKey = fileKey,
                 )
             } else {
                 null

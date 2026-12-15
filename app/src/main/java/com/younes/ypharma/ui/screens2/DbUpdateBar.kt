@@ -35,7 +35,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped }
+internal enum class DbStage { Idle, Checking, Available, Downloading, Ready, Failed, NoSpace, BadFile, Stopped, Untrusted }
 
 /** Where one of the three files stands inside a run: what the updates page draws on its row. */
 internal enum class PartStage { Waiting, Active, Done, Failed, Stopped }
@@ -142,6 +142,7 @@ internal object DbRun {
                 else -> when (failed?.download) {
                     DeviceDb.Download.NoSpace -> DbStage.NoSpace
                     DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
+                is DeviceDb.Download.Rejected -> DbStage.Untrusted
                     DeviceDb.Download.Failed -> DbStage.Failed
                     else -> if (results.any { it.check is DeviceDb.Check.Failed }) DbStage.Failed else DbStage.Ready
                 }
@@ -236,11 +237,13 @@ internal fun DbUpdateBar(
         DbStage.Stopped -> if (arabic) "تم إيقاف التحميل. النسخة الحالية كما هي." else "Download stopped. The copy on the phone is unchanged."
         DbStage.BadFile -> if (arabic) "الملف الذي وصل لا يصلح. النسخة الحالية زي ما هي."
         else "The file that arrived was not valid. The current copy is untouched."
+        DbStage.Untrusted -> if (arabic) "تعذر التأكد أن الملف من عندنا. لم يتم تحميله، والنسخة الحالية كما هي."
+        else "This file could not be verified as ours. Nothing was downloaded and the copy on the phone is unchanged."
     } ?: return
 
     val action: String? = when (stage) {
         DbStage.Available -> if (arabic) "تحميل" else "Download"
-        DbStage.Failed, DbStage.NoSpace, DbStage.BadFile -> if (arabic) "إعادة المحاولة" else "Retry"
+        DbStage.Failed, DbStage.NoSpace, DbStage.BadFile, DbStage.Untrusted -> if (arabic) "إعادة المحاولة" else "Retry"
         DbStage.Stopped -> if (arabic) "تحميل" else "Download"
         else -> null
     }
