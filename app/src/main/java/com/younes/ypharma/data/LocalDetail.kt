@@ -1,0 +1,193 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+
+/**
+ * The medicine page assembled from the files on the phone.
+ *
+ * The owner's rule (15 Dec 2026): the app reaches only the users database, Talk and the price/stock
+ * script. Everything a medicine page shows therefore comes from the catalogue files - the product
+ * row, its company, its form and route, its ingredients, its packs and their prices, its leaflet -
+ * and the alternatives come from the ATC code in the same file. Nothing here opens a socket.
+ *
+ * What is deliberately absent: per-pharmacy stock. That is live data from the price script; the
+ * page hides the tile rather than assert an absence it cannot know.
+ */
+internal object LocalDetail {
+
+    /** One pack as the price list shows it: what it is, what it costs, and when that price was read. */
+    class Pack(
+        val packId: Long,
+        val descriptionEn: String?,
+        val descriptionAr: String?,
+        val priceEgp: Double?,
+        val priceDate: String?,
+    )
+
+    /** Every current pack of one product, priced ones first and cheapest first within those. */
+    fun packs(ctx: Context, productId: String): List<Pack> {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        return try {
+            db.rawQuery(
+                "SELECT pack_id, pack_description_en, pack_description_ar, price_egp, price_date " +
+                    "FROM pack WHERE product_id = ? AND is_current = 1 " +
+                    "ORDER BY price_egp IS NULL, price_egp, pack_id",
+                arrayOf(productId),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(
+                            Pack(
+                                packId = c.getLong(0),
+                                descriptionEn = if (c.isNull(1)) null else c.getString(1),
+                                descriptionAr = if (c.isNull(2)) null else c.getString(2),
+                                priceEgp = if (c.isNull(3)) null else c.getDouble(3),
+                                priceDate = if (c.isNull(4)) null else c.getString(4),
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** The cheapest priced pack, with the date that price was read. Null when nothing is priced. */
+    fun lowestPrice(ctx: Context, productId: String): Pack? =
+        packs(ctx, productId).firstOrNull { it.priceEgp != null }
+
+    /**
+     * Products sharing this one's ATC code, same strength first, the product itself excluded.
+     * Empty when the product carries no code: that is "no basis to compare", not "no peers".
+     */
+    fun alternativeIds(ctx: Context, productId: String, limit: Int = 24): List<String> {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val atc: String
+        val strength: String?
+        try {
+            db.rawQuery(
+                "SELECT atc_code, strength_display FROM product WHERE product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return emptyList()
+                if (c.isNull(0)) return emptyList()
+                atc = c.getString(0) ?: return emptyList()
+                strength = if (c.isNull(1)) null else c.getString(1)
+            }
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        if (atc.isBlank()) return emptyList()
+        return try {
+            db.rawQuery(
+                "SELECT product_id FROM product WHERE atc_code = ? AND product_id <> ? " +
+                    "ORDER BY (strength_display IS ?) DESC, trade_name_en LIMIT ?",
+                arrayOf(atc, productId, strength ?: "", limit.toString()),
+            ).use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(0)) }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * One product as the page needs it, from the phone alone.
+     *
+     * The leaflet sections are not copied in here: [LocalLeaflet.load] reads them straight from the
+     * leaflet file, and the screen asks for them itself, so a page without that file still shows the
+     * product and simply says the leaflet is not downloaded.
+     */
+    fun detail(ctx: Context, productId: String, category: String, rowNo: Long): PackageDetail? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        var nameEn = ""
+        var nameAr: String? = null
+        var strength: String? = null
+        var companyId: String? = null
+        try {
+            db.rawQuery(
+                "SELECT trade_name_en, trade_name_ar, strength_display, company_id FROM product " +
+                    "WHERE product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return null
+                nameEn = c.getString(0) ?: ""
+                nameAr = if (c.isNull(1)) null else c.getString(1)
+                strength = if (c.isNull(2)) null else c.getString(2)
+                companyId = if (c.isNull(3)) null else c.getString(3)
+            }
+        } catch (_: Exception) {
+            return null
+        }
+        if (nameEn.isBlank()) return null
+
+        var companyEn: String? = null
+        var companyAr: String? = null
+        if (companyId != null) {
+            try {
+                db.rawQuery("SELECT name_en, name_ar FROM company WHERE company_id = ? LIMIT 1", arrayOf(companyId)).use { c ->
+                    if (c.moveToFirst()) {
+                        companyEn = if (c.isNull(0)) null else c.getString(0)
+                        companyAr = if (c.isNull(1)) null else c.getString(1)
+                    }
+                }
+            } catch (_: Exception) {
+                // A missing company row is not a reason to lose the page.
+            }
+        }
+
+        var formEn: String? = null
+        var formAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product_form_route WHERE product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    formEn = if (c.isNull(0)) null else c.getString(0)
+                    formAr = if (c.isNull(1)) null else c.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        val ingredients = ArrayList<Pair<String?, String?>>()
+        try {
+            db.rawQuery(
+                "SELECT i.inn_name, i.inn_name_ar FROM product_ingredient pi " +
+                    "LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id " +
+                    "WHERE pi.product_id = ? ORDER BY pi.position",
+                arrayOf(productId),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val en = if (c.isNull(0)) null else c.getString(0)
+                    val ar = if (c.isNull(1)) null else c.getString(1)
+                    if (en != null || ar != null) ingredients.add(en to ar)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val ingEn = ingredients.mapNotNull { it.first }.distinct().joinToString(" | ").ifBlank { null }
+        val ingAr = ingredients.mapNotNull { it.second }.distinct().joinToString(" | ").ifBlank { null }
+
+        return PackageDetail(
+            category = category,
+            rowNo = rowNo,
+            productId = productId,
+            tradeNameEn = nameEn,
+            tradeNameAr = nameAr,
+            nameStrengthEn = strength,
+            nameStrengthAr = strength,
+            activeIngredientEn = ingEn,
+            activeIngredientAr = ingAr,
+            ingredientsSummaryEn = ingEn,
+            ingredientsSummaryAr = ingAr,
+            dosageFormShortEn = formEn,
+            dosageFormShortAr = formAr,
+            manufacturerEn = companyEn,
+            manufacturerAr = companyAr,
+            priceEgp = lowestPrice(ctx, productId)?.priceEgp,
+        )
+    }
+}
