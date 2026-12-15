@@ -165,6 +165,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # The host's upload endpoint refuses this runner's address - runs 36 and 37 failed all three
+      # and all six attempts while the same token answered Fileman/list_files from outside - so the
+      # signed file also goes to the bucket, where it can be fetched and put on the host by hand.
+      - name: Copy the signed APK to the bucket
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+          R2_BUCKET: ypharma-leaflet
+        run: |
+          set -euo pipefail
+          [ -f app-release-signed.apk ] || { echo "::error::no signed APK to copy"; exit 1; }
+          name="ypharma-${YPHARMA_VC}-r${GITHUB_RUN_NUMBER}.apk"
+          aws s3 cp app-release-signed.apk "s3://${R2_BUCKET}/releases/$name" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "copied to the bucket: https://ypharma-leaflet.moatazyounes96.workers.dev/releases/$name"
+
       # cPanel refuses to overwrite and this build has no delete function that works, so every run
       # writes its own file name. The version row points at the exact name, so the URL never needs
       # to be rewritten in place.
