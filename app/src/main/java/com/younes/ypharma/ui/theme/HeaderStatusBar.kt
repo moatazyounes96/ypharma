@@ -3,7 +3,12 @@ package com.younes.ypharma.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradient
+import androidx.compose.ui.graphics.RadialGradient
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.SweepGradient
 import androidx.compose.ui.graphics.luminance
 
 /**
@@ -47,4 +52,22 @@ fun HeaderStatusBarColor(color: Color) {
         HeaderStatusBar.push(color)
         onDispose { HeaderStatusBar.pop(color) }
     }
+}
+
+/**
+ * A header that paints a brush rather than a colour: the four-token headers and the detail page's
+ * header are brushes, and most of them are a solid one. The bar takes the brush's first stop, which
+ * is the top edge for a gradient that starts at the top - the only shape those headers use.
+ */
+@Composable
+fun HeaderStatusBarColor(brush: Brush) {
+    val fallback = LocalAppTheme.current.bgPage
+    val color = when (brush) {
+        is SolidColor -> brush.value
+        is LinearGradient -> brush.colors.firstOrNull() ?: fallback
+        is RadialGradient -> brush.colors.firstOrNull() ?: fallback
+        is SweepGradient -> brush.colors.firstOrNull() ?: fallback
+        else -> fallback
+    }
+    HeaderStatusBarColor(color)
 }
