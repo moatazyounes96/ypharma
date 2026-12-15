@@ -293,9 +293,9 @@ class DbUpdateShotTest {
     @Test fun cardRowMidDownloadArabic() {
         seedInstalled()
         card(
-            "db-card-row-mid-ar", arabic = true, dark = false,
+            "db-card-row-mid-ar", arabic = true, dark = false, newer = newerMeta,
             parts = mapOf(
-                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 7_262_258L, total = 21_359_584L),
+                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 21_000_000L, total = newerMeta.bytes),
                 DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
                 DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
             ),
@@ -305,9 +305,9 @@ class DbUpdateShotTest {
     @Test fun cardRowMidDownloadEnglish() {
         seedInstalled()
         card(
-            "db-card-row-mid-en", arabic = false, dark = false,
+            "db-card-row-mid-en", arabic = false, dark = false, newer = newerMeta,
             parts = mapOf(
-                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 7_262_258L, total = 21_359_584L),
+                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 21_000_000L, total = newerMeta.bytes),
                 DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
                 DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
             ),
@@ -318,7 +318,7 @@ class DbUpdateShotTest {
     @Test fun cardRowStoppedArabic() {
         seedInstalled()
         card(
-            "db-card-row-stopped-ar", arabic = true, dark = false,
+            "db-card-row-stopped-ar", arabic = true, dark = false, newer = newerMeta,
             parts = mapOf(
                 DeviceDb.Part.Static to PartProgress(PartStage.Stopped),
                 DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
@@ -330,7 +330,7 @@ class DbUpdateShotTest {
     @Test fun cardRowStoppedEnglish() {
         seedInstalled()
         card(
-            "db-card-row-stopped-en", arabic = false, dark = false,
+            "db-card-row-stopped-en", arabic = false, dark = false, newer = newerMeta,
             parts = mapOf(
                 DeviceDb.Part.Static to PartProgress(PartStage.Stopped),
                 DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
