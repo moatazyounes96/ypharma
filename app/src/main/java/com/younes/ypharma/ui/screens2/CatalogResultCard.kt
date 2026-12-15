@@ -27,7 +27,9 @@ internal suspend fun loadCatalogResults(
     category: String?,
     localContext: android.content.Context? = null,
     networkSearch: suspend (String, String?, (suspend (List<SearchIdxRow>) -> Unit)?) -> Resource<List<SearchIdxRow>> =
-        { q, dept, partial -> YpCatalog.search(q, dept, onPartial = partial) },
+        // No server fallback: search answers from the file on the phone, and a phone without the
+        // file says so instead of reaching for the catalogue API.
+        { _, _, _ -> Resource.Error("no local catalogue", isOffline = true) },
     onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
 ): Resource<List<SearchIdxRow>> {
     SearchPreviewOverride?.let { return Resource.Success(it) }
