@@ -51,7 +51,7 @@ def app_mapped_values():
     except OSError as e:
         fail('cannot read %s: %s. Nothing was checked.' % (SOURCE, e))
     m = re.search(
-        r'private fun formAllowed\(formFilter: String, formClass: String\): Boolean = when \(formFilter\) \{(.*?)\n\s*else ->',
+        r'(?:private |internal |public )?fun formAllowed\(formFilter: String, formClass: String\): Boolean = when \(formFilter\) \{(.*?)\n\s*else ->',
         src, re.S)
     if not m:
         fail('could not find formAllowed\'s when-block in %s. The guard cannot read the app, '
