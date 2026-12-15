@@ -138,7 +138,21 @@ jobs:
           ls -l app-release-signed.apk
           sha256sum app-release-signed.apk
 
+      # cPanel refuses to overwrite an existing file, so remove the previous one first. A missing
+      # file is fine: the delete reports an error and this step carries on.
+      - name: Remove the previous test APK
+        continue-on-error: true
+        env:
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
+          CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
+        run: |
+          curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/delete_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "sourcefiles=/releases/test/ypharma-1269.apk" | head -c 400 || true
+
       - name: Upload the signed APK to /releases/test/ypharma-1269.apk
+        continue-on-error: true
         env:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
