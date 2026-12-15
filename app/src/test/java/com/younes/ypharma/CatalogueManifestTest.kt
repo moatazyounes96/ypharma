@@ -6,6 +6,9 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The app-side half of the publisher signature, against a manifest that was really signed.
@@ -15,6 +18,8 @@ import org.junit.Test
  * sha256 values are that file's, and the signature verifies over the 287 canonical bytes the tool
  * signed. So this test is the app refusing or accepting exactly what the release tool emitted.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33])
 class CatalogueManifestTest {
 
     /** The manifest as the release tool wrote it, signature included. */
