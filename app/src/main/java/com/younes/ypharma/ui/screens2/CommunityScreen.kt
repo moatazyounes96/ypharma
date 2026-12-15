@@ -691,9 +691,7 @@ fun CommunityPostCard(
                         // The post names its drug with the old DR code, which is the row number. That is
                         // resolved to a product_id and the name comes from the new api; the old host is
                         // only asked when the code no longer resolves.
-                        val pid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(
-                            androidx.compose.ui.platform.LocalContext.current, row,
-                        )
+                        val pid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(row)
                         val names = if (pid != null) {
                             com.younes.ypharma.data.LocalDetail.nameForProduct(pid)
                         } else {

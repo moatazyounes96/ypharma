@@ -358,6 +358,12 @@ internal object LocalDetail {
      * Both names for an old numeric row id, from the file. Null when the file is not there or the id
      * is unknown, which is the caller's cue to leave the name as it was.
      */
+    /** Same lookup for callers that have no Context at hand (a compose state block, a worker). */
+    fun productIdForLegacyRow(rowNo: Long): String? {
+        val ctx = app ?: return null
+        return productIdForLegacyRow(ctx, rowNo)
+    }
+
     fun nameForLegacyRow(rowNo: Long): Pair<String?, String?>? {
         val ctx = app ?: return null
         val id = productIdForLegacyRow(ctx, rowNo) ?: return null

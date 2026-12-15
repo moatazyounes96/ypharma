@@ -279,9 +279,9 @@ fun DoseScreen(
             val detail = localPid?.let {
                 com.younes.ypharma.data.LocalDetail.detail(ctx, it, cat, id, if (arabic) "ar" else "en")
             }
-            leaflet = if (detail is Resource.Success) detail.data else null
+            leaflet = detail
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                val pkg = (detail as? Resource.Success)?.data
+                val pkg = detail
                 DoseLastUsed.save(ctx, id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
                 lastUsed = DoseLastUsed.Entry(id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
             }
@@ -308,27 +308,25 @@ fun DoseScreen(
                 return@LaunchedEffect
             }
             val detail = com.younes.ypharma.data.LocalDetail.detail(
+                ctx = ctx,
                 productId = pid,
-                lang = if (arabic) "ar" else "en",
                 category = cat,
-                rowNo = 0L
+                rowNo = 0L,
+                lang = if (arabic) "ar" else "en",
             )
-            when (detail) {
-                is Resource.Success -> {
-                    val pkg = detail.data
-                    leaflet = pkg
-                    if (pkg.rowNo > 0L) {
-                        selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                            DoseLastUsed.save(ctx, pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
-                            lastUsed = DoseLastUsed.Entry(pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
-                        }
-                        lookup = ClinicalReference.doseRulesForProduct(pkg.rowNo, ctx)
-                    } else {
-                        lookup = com.younes.ypharma.data.DoseLookup.NotCovered
+            if (detail != null) {
+                leaflet = detail
+                if (detail.rowNo > 0L) {
+                    selectedName?.takeIf { it.isNotBlank() }?.let { n ->
+                        DoseLastUsed.save(ctx, detail.rowNo, cat, detail.tradeNameEn ?: n, detail.tradeNameAr)
+                        lastUsed = DoseLastUsed.Entry(detail.rowNo, cat, detail.tradeNameEn ?: n, detail.tradeNameAr)
                     }
+                    lookup = ClinicalReference.doseRulesForProduct(detail.rowNo, ctx)
+                } else {
+                    lookup = com.younes.ypharma.data.DoseLookup.NotCovered
                 }
-                is Resource.Error -> lookup = com.younes.ypharma.data.DoseLookup.Failed(detail.message)
-                Resource.Loading -> Unit
+            } else {
+                lookup = com.younes.ypharma.data.DoseLookup.Failed("no local record")
             }
         }
     }
