@@ -65,6 +65,10 @@ internal fun DbSectionCard(
     onDatabaseChanged: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
+    // 1269 has no leaflet reader: Part.Leaflet is never opened, and the leaflet text still comes from
+    // the network. Offering the row here promised a 316 MB download the app could not use and showed
+    // him "Failed" on a file that was never published. The row comes back when the reader exists.
+    val shownParts = DeviceDb.Part.values().filter { it != DeviceDb.Part.Leaflet }
     val scope = rememberCoroutineScope()
     var metas by remember {
         mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) })
@@ -181,8 +185,8 @@ internal fun DbSectionCard(
     val installed = metas[DeviceDb.Part.Static]
     val staticOnDisk = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
     val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
-    val anyMissing = DeviceDb.Part.values().any { !DeviceDb.hasDatabase(ctx, it) }
-    val nothing = DeviceDb.Part.values().none { DeviceDb.hasDatabase(ctx, it) }
+    val anyMissing = shownParts.any { !DeviceDb.hasDatabase(ctx, it) }
+    val nothing = shownParts.none { DeviceDb.hasDatabase(ctx, it) }
     val stateText = when {
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
@@ -254,7 +258,7 @@ internal fun DbSectionCard(
         Spacer(Modifier.height(10.dp))
         DdDivider(tokens)
 
-        for (part in DeviceDb.Part.values()) {
+        for (part in shownParts) {
             val onPhone = metas[part]
             val onDisk = DeviceDb.hasDatabase(ctx, part)
             val next = newer[part]
