@@ -275,7 +275,7 @@ fun DoseScreen(
         val frame = DosePreviewOverride
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         if (id != null) {
-            lookup = ClinicalReference.doseRulesForProduct(id)
+            lookup = ClinicalReference.doseRulesForProduct(id, ctx)
             val detail = CloudCatalogRepository.fetchPackageDetail(cat, id)
             leaflet = if (detail is Resource.Success) detail.data else null
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
@@ -301,7 +301,7 @@ fun DoseScreen(
                             DoseLastUsed.save(ctx, pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
                             lastUsed = DoseLastUsed.Entry(pkg.rowNo, cat, pkg.tradeNameEn ?: n, pkg.tradeNameAr)
                         }
-                        lookup = ClinicalReference.doseRulesForProduct(pkg.rowNo)
+                        lookup = ClinicalReference.doseRulesForProduct(pkg.rowNo, ctx)
                     } else {
                         lookup = com.younes.ypharma.data.DoseLookup.NotCovered
                     }
