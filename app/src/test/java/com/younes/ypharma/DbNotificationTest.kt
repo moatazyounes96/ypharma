@@ -86,19 +86,21 @@ class DbNotificationTest {
 
     @Test
     fun `the contents line reads the same in both languages`() {
-        val meta = DeviceDb.Meta(
-            version = 2026121401,
-            bytes = 62_350_602,
-            dbBytes = 216_694_784,
-            sha256 = "d1e9a3fa",
-            built = "2026-12-14",
-            products = 81_191,
-            pairs = 116_244,
-            doseRules = 281,
-        )
+        // The two version files exactly as the host serves them on 15 Dec. The static one states the
+        // product count and nothing else; the pairs and dose rules live in the changing one, which is
+        // why the line has to read both. A hand-built Meta hid that and the phone showed
+        // "81,191 products · 0 interactions · 0 dose rules" on a healthy install.
+        val staticText = """{"file":"catalogue-static.v1.db.xz","codec":"xz","version":2026121401,"bytes":21359584,"db_bytes":191680512,"sha256":"d39468324cb1304bd4b4446a6d4db3a68ab894ad1c0cb1559d4611dd9ac91f25","built":"2026-12-14","products":81191,"packs":52824,"ingredients":11516,"companies":13065}"""
+        val changingText = """{"file":"catalogue-changing.v1.db.xz","codec":"xz","version":2026121401,"bytes":1381296,"db_bytes":25305088,"sha256":"d2aaff8db11c59631f3122687e18149423857540445ccfa48e43c803c0a8724b","built":"2026-12-14","interaction_pairs":116244,"interaction_texts":1262,"dose_rules":281,"prices":171}"""
+        val static = DeviceDb.parseMeta(staticText)!!
+        val changing = DeviceDb.parseMeta(changingText)!!
+        assertEquals(81_191L, static.products)
+        assertEquals(0L, static.pairs)
+        assertEquals(116_244L, changing.pairs)
+        assertEquals(281L, changing.doseRules)
         // The Arabic line opens with a right-to-left mark: without it the three items are laid out
         // left to right and an Arabic reader gets them in the wrong order.
-        assertEquals("\u200F81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", contentsLine(meta, arabic = true))
-        assertEquals("81,191 products · 116,244 interactions · 281 dose rules", contentsLine(meta, arabic = false))
+        assertEquals("\u200F81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", contentsLine(static, changing, null, arabic = true))
+        assertEquals("81,191 products · 116,244 interactions · 281 dose rules", contentsLine(static, changing, null, arabic = false))
     }
 }

@@ -540,6 +540,31 @@ object DeviceDb {
 
     fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Static)
 
+    /**
+     * The counts the databases themselves hold: products from the static file, interaction pairs and
+     * dose rules from the changing file. Used by the updates page when a version file states none,
+     * which is the case for every version file written after the counts moved into the databases.
+     * Returns null when neither file is on the phone.
+     */
+    fun liveCounts(ctx: Context): Triple<Long, Long, Long>? {
+        val products = countRows(ctx, Part.Static, "product")
+        val pairs = countRows(ctx, Part.Changing, "interaction_pair")
+        val rules = countRows(ctx, Part.Changing, "dose_rule")
+        if (products == 0L && pairs == 0L && rules == 0L) return null
+        return Triple(products, pairs, rules)
+    }
+
+    private fun countRows(ctx: Context, part: Part, table: String): Long {
+        val handle = open(ctx, part) ?: return 0L
+        return try {
+            handle.rawQuery("SELECT count(*) FROM " + table, null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
     fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Static)
 
     suspend fun check(ctx: Context, transport: Transport = HttpTransport): Check =

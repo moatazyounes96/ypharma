@@ -76,6 +76,8 @@ internal fun DbSectionCard(
     }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    // What the databases themselves say, used only when a version file states no count.
+    var liveCounts by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
 
     // The download itself belongs to the process (DbRun), not to this card: the search screen's bar
@@ -86,6 +88,12 @@ internal fun DbSectionCard(
     fun reload() {
         metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
         onDatabaseChanged()
+    }
+
+    LaunchedEffect(metas) {
+        liveCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            DeviceDb.liveCounts(ctx)
+        }
     }
 
     // Re-read installed versions whenever the core static file finishes or a transfer settles
@@ -347,7 +355,7 @@ internal fun DbSectionCard(
 
         Spacer(Modifier.height(10.dp))
         Text(
-            contentsLine(installed, arabic).ifEmpty {
+            contentsLine(installed, metas[DeviceDb.Part.Changing], liveCounts, arabic).ifEmpty {
                 if (arabic) "لم تُنزَّل بعد. نزّلها من هنا؛ البحث يستخدم النسخة داخل التطبيق حتى تكتمل."
                 else "Not downloaded yet. Download it here; search uses the copy inside the app until then."
             },
@@ -403,13 +411,21 @@ internal fun builtDate(iso: String?, arabic: Boolean): String? {
  * dose rules, so this line describes the pair together; it is empty when neither is on the phone,
  * which is when the card shows the sentence about the first download instead.
  */
-internal fun contentsLine(meta: DeviceDb.Meta?, arabic: Boolean): String {
-    if (meta == null) return ""
-    val products = String.format(Locale.US, "%,d", meta.products)
-    val pairs = String.format(Locale.US, "%,d", meta.pairs)
-    val rules = String.format(Locale.US, "%,d", meta.doseRules)
-    return if (arabic) "\u200F$products دواء · $pairs تفاعل · $rules قاعدة جرعة"
-    else "$products products · $pairs interactions · $rules dose rules"
+internal fun contentsLine(meta: DeviceDb.Meta?, changing: DeviceDb.Meta?, live: Triple<Long, Long, Long>?, arabic: Boolean): String {
+    // The counts belong to different files: products to the static one, interactions and dose rules
+    // to the changing one. Reading a single meta printed "81,191 products · 0 interactions · 0 dose
+    // rules" on a phone whose changing file was perfectly good (his report, 15 Dec), because the
+    // static version file carries no such fields. When a version file states no count, the numbers
+    // come from the databases themselves, so the line describes what the phone actually holds.
+    val products = (meta?.products ?: 0L).takeIf { it > 0L } ?: (live?.first ?: 0L)
+    val pairs = (changing?.pairs ?: 0L).takeIf { it > 0L } ?: (live?.second ?: 0L)
+    val rules = (changing?.doseRules ?: 0L).takeIf { it > 0L } ?: (live?.third ?: 0L)
+    if (products == 0L && pairs == 0L && rules == 0L) return ""
+    val p = String.format(Locale.US, "%,d", products)
+    val i = String.format(Locale.US, "%,d", pairs)
+    val r = String.format(Locale.US, "%,d", rules)
+    return if (arabic) "\u200F$p دواء · $i تفاعل · $r قاعدة جرعة"
+    else "$p products · $i interactions · $r dose rules"
 }
 
 /** A small pill inside a row: the stop control, and the download that follows a stop. */
