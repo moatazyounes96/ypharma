@@ -358,23 +358,17 @@ object NameIndex {
     }
 
     /** Last resort for a phone that has not managed a download in a month: the old paged REST read. */
-    private suspend fun newApiNames(): List<Entry>? = try {
-        val r = com.younes.ypharma.data.v3.YpCatalog.allNames()
-        r.ifEmpty { null }
-    } catch (_: Exception) {
-        null
-    }
+    /**
+     * No REST fallback: the name file comes from our own hosting like the catalogue files, and the
+     * owner's rule is that no screen reads a live server. A phone that cannot fetch the file keeps
+     * the index it has.
+     */
+    private suspend fun newApiNames(): List<Entry>? = null
 
     private suspend fun fallbackRest(cache: File, now: Long): List<Entry>? {
         val age = if (cache.exists()) now - cache.lastModified() else Long.MAX_VALUE
         if (age < REST_FALLBACK_AFTER_MS) return null
-        return try {
-            // The names come from the new project's api.name_index view now (81,231 rows, one row per
-            // product, keyed by product_id). The old tables are no longer read for this.
-            com.younes.ypharma.data.v3.YpCatalog.allNames().ifEmpty { null }
-        } catch (_: Exception) {
-            null
-        }
+        return null
     }
 
     /**

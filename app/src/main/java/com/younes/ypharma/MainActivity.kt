@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
         com.younes.ypharma.data.DeviceCache.init(applicationContext)
         com.younes.ypharma.data.v3.YpLeaflet.init(applicationContext)
+        com.younes.ypharma.data.LocalDetail.init(applicationContext)
         ErrorReporter.installCrashCapture(applicationContext)
         ErrorReporter.flushPending(applicationContext)
         registerNetworkFlush()

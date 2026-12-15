@@ -652,10 +652,9 @@ fun SearchScreen(
                                                 // A recent pushed since the cutover carries its product_id, so the name comes from the
                                                 // new api; an older entry only has the numeric id and keeps the old read.
                                                 val n = if (h.productId != null) {
-                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                                                    com.younes.ypharma.data.LocalDetail.nameForProduct(h.productId)?.second
                                                 } else {
-                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                                                    (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                                                    com.younes.ypharma.data.LocalDetail.nameForLegacyRow(h.entityId)?.second
                                                 }
                                                 if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
                                             }

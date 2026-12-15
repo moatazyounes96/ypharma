@@ -691,13 +691,13 @@ fun CommunityPostCard(
                         // The post names its drug with the old DR code, which is the row number. That is
                         // resolved to a product_id and the name comes from the new api; the old host is
                         // only asked when the code no longer resolves.
-                        val pid = com.younes.ypharma.data.v3.YpCatalog.resolveLegacy("drugs", row)
+                        val pid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(
+                            androidx.compose.ui.platform.LocalContext.current, row,
+                        )
                         val names = if (pid != null) {
-                            try { com.younes.ypharma.data.v3.YpCatalog.nameOf(pid) } catch (_: Exception) { null }
+                            com.younes.ypharma.data.LocalDetail.nameForProduct(pid)
                         } else {
-                            val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail("drugs", row, null) } catch (_: Exception) { null }
-                            val d = (res as? com.younes.ypharma.data.Resource.Success)?.data
-                            d?.tradeNameEn to d?.tradeNameAr
+                            com.younes.ypharma.data.LocalDetail.nameForLegacyRow(row)
                         }
                         val n = (if (arabic) names?.second?.takeIf { it.isNotBlank() } else null) ?: names?.first
                         if (!n.isNullOrBlank()) { DrugNameCache[key] = n; value = n }

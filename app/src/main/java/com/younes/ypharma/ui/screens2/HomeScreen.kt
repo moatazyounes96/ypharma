@@ -510,10 +510,10 @@ private fun HomeRecents(
             LaunchedEffect(recents.map { it.id }) {
                 recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
                     val n = if (h.productId != null) {
-                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+                        com.younes.ypharma.data.LocalDetail.nameForProduct(h.productId)?.second
                     } else {
-                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-                        (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
+                        // From the file, by the legacy row id - no catalogue call for a name.
+                        com.younes.ypharma.data.LocalDetail.nameForLegacyRow(h.entityId)?.second
                     }
                     if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
                 }

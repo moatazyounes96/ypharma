@@ -274,7 +274,11 @@ fun DoseScreen(
             lookup = ClinicalReference.doseRulesForProduct(id, ctx)
             // Offline-first: when local database is installed, avoid network detail calls on the dose path.
             val localInstalled = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Static)
-            val detail = if (!localInstalled) CloudCatalogRepository.fetchPackageDetail(cat, id) else null
+            // The page's own data, from the phone: the dose screen never needs the catalogue API.
+            val localPid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, id)
+            val detail = localPid?.let {
+                com.younes.ypharma.data.LocalDetail.detail(ctx, it, cat, id, if (arabic) "ar" else "en")
+            }
             leaflet = if (detail is Resource.Success) detail.data else null
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
                 val pkg = (detail as? Resource.Success)?.data
@@ -303,7 +307,7 @@ fun DoseScreen(
                 lookup = ClinicalReference.doseRulesForProduct(localRowNo, ctx)
                 return@LaunchedEffect
             }
-            val detail = com.younes.ypharma.data.v3.YpCatalog.detail(
+            val detail = com.younes.ypharma.data.LocalDetail.detail(
                 productId = pid,
                 lang = if (arabic) "ar" else "en",
                 category = cat,

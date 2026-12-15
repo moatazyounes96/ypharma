@@ -348,4 +348,27 @@ internal object LocalDetail {
             null
         }
     }
+
+    /** The application context, for the few call sites that only have a row number and no Context. */
+    @Volatile private var app: Context? = null
+
+    fun init(ctx: Context) { app = ctx.applicationContext }
+
+    /**
+     * Both names for an old numeric row id, from the file. Null when the file is not there or the id
+     * is unknown, which is the caller's cue to leave the name as it was.
+     */
+    fun nameForLegacyRow(rowNo: Long): Pair<String?, String?>? {
+        val ctx = app ?: return null
+        val id = productIdForLegacyRow(ctx, rowNo) ?: return null
+        val row = StaticCatalog.rowFor(ctx, id) ?: return null
+        return row.nameEn to row.nameAr
+    }
+
+    /** Both names for a product id, from the file. */
+    fun nameForProduct(productId: String): Pair<String?, String?>? {
+        val ctx = app ?: return null
+        val row = StaticCatalog.rowFor(ctx, productId) ?: return null
+        return row.nameEn to row.nameAr
+    }
 }
