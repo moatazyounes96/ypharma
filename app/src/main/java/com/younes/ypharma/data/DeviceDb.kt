@@ -51,6 +51,35 @@ object DeviceDb {
     private const val BASE = "https://ypharma.kineticegypt.com/db"
 
     /**
+     * The signed, sealed release lives beside the current one, under its own paths, so the copy that
+     * 1.0.1268 reads stays exactly where it is and keeps working. A build that carries the publisher's
+     * key reads these; a build that does not never asks for them.
+     */
+    private const val BASE_V2 = "https://ypharma.kineticegypt.com/db/v2"
+
+    /**
+     * The publisher's signing key, pinned in the build: only the matching private key can produce a
+     * manifest this app accepts. Rotation means a build that pins both ids, then a new id here.
+     */
+    const val MANIFEST_KEY_ID = "ypharma-db-2026a"
+    const val MANIFEST_PUBLIC_KEY_B64 =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbpgHy2icjqtBsY6WozNiuFM2AJ97NPo6qhZXofXyyi9AA/lX/FSXeNpjjNrm+kltU/M/BxJbXlk+G0b3igiRNQ=="
+
+    /**
+     * The key that opens a sealed catalogue file. It ships inside the APK on purpose: it stops bulk
+     * scraping of the published files and does not protect against someone who unpacks the build.
+     */
+    const val FILE_KEY_B64 = "eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M="
+
+    /** The pinned key as the verifier wants it, or null when this build carries none. */
+    fun pinnedManifestKey(): CatalogueManifest.Pinned? =
+        if (MANIFEST_PUBLIC_KEY_B64.isEmpty()) null
+        else CatalogueManifest.pinnedKey(MANIFEST_KEY_ID, MANIFEST_PUBLIC_KEY_B64)
+
+    fun catalogueFileKey(): ByteArray? =
+        if (FILE_KEY_B64.isEmpty()) null else java.util.Base64.getDecoder().decode(FILE_KEY_B64)
+
+    /**
      * The static file's name on disk. Kept because it is what search opens and what the tests write
      * to; the file is now one of three, and [Part.Static] is the authority for its name.
      */
@@ -105,8 +134,14 @@ object DeviceDb {
             versionUrl = "$BASE/leaflet.version.txt",
         );
 
+        /** The signed release's version file, beside the current one. */
+        val versionUrlV2: String get() = "$BASE_V2/${key}.version.txt"
+
         /** The URL of the file itself, as the version file names it. */
         fun urlFor(file: String): String = "$BASE/$file"
+
+        /** The same, for the signed release. */
+        fun urlForV2(file: String): String = "$BASE_V2/$file"
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -193,10 +228,15 @@ object DeviceDb {
      * [Check.Failed] and changes nothing on disk: an offline phone keeps the files it has, which is
      * the whole reason the data is local. One file failing its check says nothing about the others.
      */
-    suspend fun check(ctx: Context, part: Part, transport: Transport = HttpTransport): Check =
+    suspend fun check(
+        ctx: Context,
+        part: Part,
+        transport: Transport = HttpTransport,
+        sealed: Boolean = MANIFEST_PUBLIC_KEY_B64.isNotEmpty(),
+    ): Check =
         withContext(Dispatchers.IO) {
             val text = (try {
-                transport.text(part.versionUrl)
+                transport.text(if (sealed) part.versionUrlV2 else part.versionUrl)
             } catch (_: Exception) {
                 null
             })
@@ -244,6 +284,8 @@ object DeviceDb {
         // The version file names the file it describes; when it does not, the name is the part's own
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
+        val sealed = CatalogueSealing.isSealed(file)
+        val url = if (sealed) part.urlForV2(file) else part.urlFor(file)
         // The new file lands beside the old one, so both have to fit for the length of the swap.
         if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
             return@withContext Download.NoSpace
@@ -252,7 +294,7 @@ object DeviceDb {
         partFile.delete()
         val digest = MessageDigest.getInstance("SHA-256")
         val stream = (try {
-            transport.open(part.urlFor(file))
+            transport.open(url)
         } catch (_: Exception) {
             null
         }) ?: return@withContext Download.Failed
@@ -378,9 +420,9 @@ object DeviceDb {
                     transport = transport,
                     freeBytes = { freeBytes(part) },
                     shouldStop = shouldStop,
-                    manifest = manifestOf(part),
-                    pinned = pinned,
-                    fileKey = fileKey,
+                    manifest = manifestOf(part) ?: (check as? Check.Newer)?.meta?.raw,
+                    pinned = pinned ?: pinnedManifestKey(),
+                    fileKey = fileKey ?: catalogueFileKey(),
                 )
             } else {
                 null
