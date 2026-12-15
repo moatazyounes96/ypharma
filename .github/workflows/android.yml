@@ -407,6 +407,29 @@ jobs:
           fi
           echo "guard refused the unsigned APK, which is the behaviour the publish depends on"
 
+      # Test-only upload for a hand install. Writes under /releases/test/ and nowhere else, and
+      # only when the run was dispatched with dose_offline_frame=true.
+      - name: Upload the signed APK to the test path
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dose_offline_frame }}
+        env:
+          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+          CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
+          CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
+        run: |
+          set -euo pipefail
+          [ -n "${CPANEL_TOKEN:-}" ] || { echo "::error::CPANEL_TOKEN is not set"; exit 1; }
+          [ -f app-release-signed.apk ] || { echo "::error::no signed APK to upload"; exit 1; }
+          cp app-release-signed.apk /tmp/ypharma-1269.apk
+          echo "uploading $(stat -c%s /tmp/ypharma-1269.apk) bytes to /releases/test"
+          resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" \
+            -F "file-1=@/tmp/ypharma-1269.apk") || { echo "::error::cPanel upload request failed"; exit 1; }
+          echo "$resp" | head -c 1500
+          echo
+          echo "$resp" | grep -q '"status":1' || { echo "::error::cPanel refused the upload"; exit 1; }
+          echo "uploaded /releases/test/ypharma-1269.apk"
+
       # Puts the signed APK on the host, at the same release path the update check reads. Skips
       # itself when the token secret is absent, so a build without it still goes green and nothing
       # is published by accident.
