@@ -172,7 +172,7 @@ class DeviceDbTest {
         val gz = gzip(ourDatabase(products = 3))
         val meta = DeviceDb.parseMeta(versionText(7, gz))!!
         val result = DeviceDb.download(
-            ctx, meta,
+            ctx, DeviceDb.Part.Static, meta,
             transport = Fake(body = gz),
             freeBytes = { Long.MAX_VALUE },
             shouldStop = { true },
