@@ -567,6 +567,8 @@ jobs:
       - name: Boot the emulator and prove the offline dose card
         env:
           YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
+          YPHARMA_QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          YPHARMA_QA_PASSWORD: ${{ secrets.YPHARMA_QA_PASSWORD }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
