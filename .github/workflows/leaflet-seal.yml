@@ -1,0 +1,60 @@
+# Seals the published leaflet into /db/v2/. Fires only when ci/seal-request.txt changes, because the
+# file is 316 MB and nobody wants that on every push.
+name: Leaflet seal
+
+on:
+  push:
+    paths: [ 'ci/seal-request.txt' ]
+  workflow_dispatch:
+
+jobs:
+  seal:
+    name: Seal the leaflet and put it in /db/v2
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
+      CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python cryptography
+        run: python3 -m pip install --quiet cryptography
+
+      - name: Fetch the published leaflet
+        run: |
+          set -euo pipefail
+          curl -sS -o /tmp/leaflet.v1.db.gz https://ypharma.kineticegypt.com/db/leaflet.v1.db.gz
+          ls -l /tmp/leaflet.v1.db.gz
+          sha256sum /tmp/leaflet.v1.db.gz
+
+      - name: Seal it with the app's file key
+        env:
+          YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
+        run: |
+          set -euo pipefail
+          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['YP_FILE_KEY_B64']).hex())")
+          python3 ci/pack_file.py enc /tmp/leaflet.v1.db.gz /tmp/leaflet.v1.db.gz.ypenc "$keyhex"
+          ls -l /tmp/leaflet.v1.db.gz.ypenc
+          sha256sum /tmp/leaflet.v1.db.gz.ypenc
+          echo "SEALED_SHA256=$(sha256sum /tmp/leaflet.v1.db.gz.ypenc | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "SEALED_BYTES=$(stat -c%s /tmp/leaflet.v1.db.gz.ypenc)" >> "$GITHUB_ENV"
+
+      - name: Upload the sealed leaflet to /db/v2
+        run: |
+          set -euo pipefail
+          out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/db/v2" \
+            -F "file-1=@/tmp/leaflet.v1.db.gz.ypenc")
+          echo "$out" | head -c 600; echo
+          echo "$out" | grep -q '"status":1' && echo "uploaded sealed leaflet" || echo "::error::upload refused"
+
+      - name: What to sign
+        run: |
+          echo "sealed file: leaflet.v1.db.gz.ypenc"
+          echo "bytes: $SEALED_BYTES"
+          echo "sha256: $SEALED_SHA256"
+          echo "The version file for this has to be signed with the catalogue key and committed as"
+          echo "ci/leaflet.version.txt, then uploaded by a second run of this workflow."

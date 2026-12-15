@@ -6,20 +6,38 @@ on:
   workflow_dispatch:
 
 jobs:
-  verify:
-    name: Read the published APK back and inspect it
+  probe:
+    name: Probe the upload cap and list /db/v2
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
+      CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Download the published APK and check it
+      - name: What /db/v2 holds now
         run: |
           set -uo pipefail
-          url="https://ypharma.kineticegypt.com/releases/ypharma-1269-r9.apk"
-          curl -sS -o /tmp/pub.apk "$url"
-          ls -l /tmp/pub.apk
-          sha256sum /tmp/pub.apk
-          python3 tools/apk_guard.py --apk /tmp/pub.apk --expect-version-code 1269 --json || true
-      - name: What the version row would say
+          curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/list_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/db/v2" | head -c 1500; echo
+
+      - name: Probe 5 MB
         run: |
-          echo "apk_url=$url"
+          set -uo pipefail
+          head -c 5242880 /dev/urandom > /tmp/probe-5mb.bin
+          out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" \
+            -F "file-1=@/tmp/probe-5mb.bin")
+          echo "5MB => $(echo "$out" | head -c 400)"
+
+      - name: Probe 50 MB
+        run: |
+          set -uo pipefail
+          head -c 52428800 /dev/urandom > /tmp/probe-50mb.bin
+          out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
+            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" \
+            -F "file-1=@/tmp/probe-50mb.bin")
+          echo "50MB => $(echo "$out" | head -c 400)"
