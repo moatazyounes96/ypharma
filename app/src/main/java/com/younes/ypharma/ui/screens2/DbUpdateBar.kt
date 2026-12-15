@@ -127,7 +127,7 @@ internal object DbRun {
                         DeviceDb.plainAtRest(app, result.part) != null
                     ) {
                         com.younes.ypharma.ErrorReporter.enqueue(
-                            app, "updates", "", "at_rest_encryption_failed", "auto-at-rest",
+                            app, "updates", "", "at_rest_encryption_failed", "auto-error",
                         )
                     }
                     val own = when (result.download) {

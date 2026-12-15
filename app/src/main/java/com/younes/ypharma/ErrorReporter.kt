@@ -75,11 +75,13 @@ object ErrorReporter {
             .put("device", deviceInfo())
             .put("source", source)
             .put(
-                "error", when (source) {
-                    "auto-crash" -> "uncaught_exception"
-                    // 1.0.1271: the encrypted copy could not be made and the plain one landed
-                    // instead. Counted here so the owner sees how many phones hit it.
-                    "auto-at-rest" -> "at_rest_encryption_failed"
+                // submit_error_report only accepts the kinds user, auto-error and auto-crash, so the
+                // kind cannot name this failure. The error field is free text, so it does: the app
+                // reports the at-rest failure as an ordinary auto-error carrying its own error name,
+                // which the reports table keeps apart from database_connection_failed.
+                "error", when {
+                    source == "auto-crash" -> "uncaught_exception"
+                    source != "user" && error.isNotBlank() -> error
                     else -> "database_connection_failed"
                 }
             )
