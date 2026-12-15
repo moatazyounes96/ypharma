@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
         com.younes.ypharma.data.DeviceCache.init(applicationContext)
-        com.younes.ypharma.data.LocalLeaflet.init(applicationContext)
+        com.younes.ypharma.data.v3.YpLeaflet.init(applicationContext)
         ErrorReporter.installCrashCapture(applicationContext)
         ErrorReporter.flushPending(applicationContext)
         registerNetworkFlush()
@@ -164,9 +164,14 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleRecoveryIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (!"ypharma".equals(data.scheme, ignoreCase = true)) return
-        if (!"auth".equals(data.host, ignoreCase = true)) return
-        val raw = data.fragment ?: data.encodedQuery ?: return
+        val isCustom = "ypharma".equals(data.scheme, ignoreCase = true) && "auth".equals(data.host, ignoreCase = true)
+        val isAppLink = "https".equals(data.scheme, ignoreCase = true) &&
+            "ypharma.kineticegypt.com".equals(data.host, ignoreCase = true) &&
+            (data.path?.startsWith("/auth/reset") == true)
+        if (!isCustom && !isAppLink) return
+        // Security: accept recovery tokens ONLY from the URI fragment (#...), never from query parameters
+        // so access/refresh tokens are not leaked to web/proxy/Android logs.
+        val raw = data.fragment?.takeIf { it.isNotBlank() } ?: return
         val params = raw.split('&').mapNotNull { part ->
             val i = part.indexOf('=')
             if (i <= 0) null else part.substring(0, i) to Uri.decode(part.substring(i + 1))
@@ -733,7 +738,10 @@ private fun AppNavHost(lang: AppLanguage) {
                                 kind == "profile" -> nav.navigate("profile")
                                 kind == "settings" -> nav.navigate("more")
                                 kind == "verification" -> nav.navigate("verification")
-                                kind == "updates" || kind == "update" -> nav.navigate("updates")
+                                kind == "updates" || kind == "update" || kind == "data_update" || kind == "db_update" || kind == "database_update" || kind == "app_update" -> nav.navigate("updates")
+                                kind == "reminder" || kind == "reminders" -> nav.navigate("reminders")
+                                kind == "dose" || kind == "dose_calc" -> nav.navigate("dose_calc")
+                                kind == "interactions" -> nav.navigate("interactions")
                                 else -> nav.navigate("community")
                             }
                         }
@@ -952,7 +960,9 @@ private fun AppNavHost(lang: AppLanguage) {
                     // through: a search result, a recents row, a saved row, a deep link. A key stored on
                     // the device cannot be proved by a compile or a fresh install, only by reopening it,
                     // so the emulator harness compares this line with the product_id in the prefs.
-                    android.util.Log.i("YpIdentity", "open detail rowNo=$rowNo by product_id=${pid ?: "none"}")
+                    if (BuildConfig.DEBUG) {
+                        android.util.Log.i("YpIdentity", "open detail rowNo=$rowNo by product_id=${pid ?: "none"}")
+                    }
                     DetailScreen2(
                         category = cat,
                         rowNo = rowNo,

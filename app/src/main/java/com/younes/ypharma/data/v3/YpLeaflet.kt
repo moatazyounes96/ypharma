@@ -208,15 +208,25 @@ object YpLeaflet {
      * leaflet for it, in which case nothing is requested at all. Returns null only when both paths
      * came back empty or failed; the caller then shows the honest "no leaflet" state.
      */
-    suspend fun load(productId: String, lang: String, bundle: String?): List<LeafletSection>? {
-        // The file on the phone answers first: it is the same text the network would send, it needs no
-        // connection, and it is the reason the leaflet file is published at all. A phone without the
-        // file, a product the packer left out, or a corrupt blob all return null here and fall through
-        // to exactly the behaviour this function had before (his question, 15 Dec: "if the leaflet is
-        // not downloaded, how does it reach the user").
-        com.younes.ypharma.data.LocalLeaflet.read(productId, lang)?.let { if (it.isNotEmpty()) return it }
-        if (bundle.isNullOrBlank()) return null
+    @Volatile internal var appContext: android.content.Context? = null
+
+    fun init(ctx: android.content.Context) {
+        appContext = ctx.applicationContext
+    }
+
+    suspend fun load(
+        productId: String,
+        lang: String,
+        bundle: String?,
+        ctx: android.content.Context? = appContext,
+    ): List<LeafletSection>? {
         return withContext(Dispatchers.IO) {
+            // Offline-first: read local leaflet.v1.db pack when installed on the device.
+            val localCtx = ctx ?: appContext
+            if (localCtx != null) {
+                com.younes.ypharma.data.LocalLeaflet.load(localCtx, productId, lang)?.let { return@withContext it }
+            }
+            if (bundle.isNullOrBlank()) return@withContext null
             primaryWithinBudget(productId, lang)
                 ?: try { fetchBundle(bundle, productId) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         }

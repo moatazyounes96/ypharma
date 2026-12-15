@@ -12,6 +12,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.younes.ypharma.R
+import kotlinx.coroutines.launch
 
 /**
  * The approved avatar set: three sets (doctor, pharmacist, patient) with eight
@@ -101,8 +102,11 @@ fun authorSeed(authorId: String, variant: Int?): String =
  * every screen that shows their identity.
  */
 object MyAvatarState {
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
     private val bmpState = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
-    private var started = false
+    @Volatile private var started = false
 
     val bmp: android.graphics.Bitmap? get() = bmpState.value
 
@@ -116,19 +120,23 @@ object MyAvatarState {
     fun ensureLoaded() {
         if (started) return
         started = true
-        Thread {
+        scope.launch {
             try {
-                kotlinx.coroutines.runBlocking {
-                    val r = com.younes.ypharma.data.CommunityApi.myAccount()
-                    val path = if (r.ok) r.data?.optString("avatar_path")?.takeIf { it.isNotBlank() && it != "null" } else null
-                    if (path != null) {
-                        com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let {
-                            bmpState.value = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
-                        }
+                val r = com.younes.ypharma.data.CommunityApi.myAccount()
+                if (!r.ok) {
+                    started = false
+                    return@launch
+                }
+                val path = r.data?.optString("avatar_path")?.takeIf { it.isNotBlank() && it != "null" }
+                if (path != null) {
+                    com.younes.ypharma.data.CommunityApi.avatarBytes(path)?.let {
+                        bmpState.value = android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)
                     }
                 }
-            } catch (_: Throwable) { }
-        }.start()
+            } catch (_: Throwable) {
+                started = false
+            }
+        }
     }
 }
 

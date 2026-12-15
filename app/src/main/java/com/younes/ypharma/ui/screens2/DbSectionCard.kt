@@ -65,10 +65,6 @@ internal fun DbSectionCard(
     onDatabaseChanged: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
-    // 1269 has no leaflet reader: Part.Leaflet is never opened, and the leaflet text still comes from
-    // the network. Offering the row here promised a 316 MB download the app could not use and showed
-    // him "Failed" on a file that was never published. The row comes back when the reader exists.
-    val shownParts = DeviceDb.Part.values().filter { it != DeviceDb.Part.Leaflet }
     val scope = rememberCoroutineScope()
     var metas by remember {
         mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) })
@@ -80,9 +76,26 @@ internal fun DbSectionCard(
     }
     var checking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    // What the databases themselves say, used only when a version file states no count.
-    var liveCounts by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) }
+    var leafletUnavailable by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var liveCounts by remember { mutableStateOf(Triple(0L, 0L, 0L)) }
+
+    // Read real row counts from Static (products) and Changing (interactions, dose_rules) off the main thread
+    // when v2 signed manifests omit optional count fields.
+    LaunchedEffect(metas, DbRun.staticGeneration) {
+        liveCounts = withContext(Dispatchers.IO) {
+            val sMeta = metas[DeviceDb.Part.Static]
+            val cMeta = metas[DeviceDb.Part.Changing]
+            val products = sMeta?.products?.takeIf { it > 0L } ?: DeviceDb.productCount(ctx)
+            val pairs = cMeta?.pairs?.takeIf { it > 0L }
+                ?: sMeta?.pairs?.takeIf { it > 0L }
+                ?: DeviceDb.interactionPairCount(ctx)
+            val rules = cMeta?.doseRules?.takeIf { it > 0L }
+                ?: sMeta?.doseRules?.takeIf { it > 0L }
+                ?: DeviceDb.doseRuleCount(ctx)
+            Triple(products, pairs, rules)
+        }
+    }
 
     // The download itself belongs to the process (DbRun), not to this card: the search screen's bar
     // watches the same job, and this card is where it is started from now on (14 Dec: the prompt's
@@ -92,12 +105,6 @@ internal fun DbSectionCard(
     fun reload() {
         metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
         onDatabaseChanged()
-    }
-
-    LaunchedEffect(metas) {
-        liveCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            DeviceDb.liveCounts(ctx)
-        }
     }
 
     // Re-read installed versions whenever the core static file finishes or a transfer settles
@@ -153,24 +160,33 @@ internal fun DbSectionCard(
         scope.launch {
             val found = withContext(Dispatchers.IO) {
                 val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
-                var anyFailed = false
+                var coreFailed = false
+                var optLeafletFailed = false
                 for (p in DeviceDb.Part.values()) {
                     when (val r = DeviceDb.check(ctx, p)) {
                         is DeviceDb.Check.Newer -> out[p] = r.meta
                         DeviceDb.Check.UpToDate -> Unit
-                        DeviceDb.Check.Failed -> anyFailed = true
+                        DeviceDb.Check.Failed -> if (p.optional) optLeafletFailed = true else coreFailed = true
                     }
                 }
-                out to anyFailed
+                Triple(out, coreFailed, optLeafletFailed)
             }
             newer = found.first
             failed = found.second
+            leafletUnavailable = found.third
             checking = false
             if (found.first.isEmpty() && !found.second) {
-                message = if (arabic) "أنت على أحدث نسخة من الملفات الثلاثة." else "All three files are up to date."
+                message = if (found.third) {
+                    if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حالياً)."
+                    else "Core files are up to date (optional leaflet pack is not published yet)."
+                } else {
+                    if (arabic) "أنت على أحدث نسخة من الملفات الثلاثة." else "All three files are up to date."
+                }
             }
             if (thenDownload) {
-                val need = DeviceDb.Part.values().filter { found.first.containsKey(it) || !DeviceDb.hasDatabase(ctx, it) }
+                val need = DeviceDb.Part.values().filter {
+                    found.first.containsKey(it) || (!it.optional && !DeviceDb.hasDatabase(ctx, it))
+                }
                 if (need.isNotEmpty()) download(need)
             }
         }
@@ -185,8 +201,9 @@ internal fun DbSectionCard(
     val installed = metas[DeviceDb.Part.Static]
     val staticOnDisk = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
     val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
-    val anyMissing = shownParts.any { !DeviceDb.hasDatabase(ctx, it) }
-    val nothing = shownParts.none { DeviceDb.hasDatabase(ctx, it) }
+    val coreParts = DeviceDb.Part.values().filter { !it.optional }
+    val anyMissing = coreParts.any { !DeviceDb.hasDatabase(ctx, it) }
+    val nothing = coreParts.none { DeviceDb.hasDatabase(ctx, it) }
     val stateText = when {
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
@@ -258,7 +275,7 @@ internal fun DbSectionCard(
         Spacer(Modifier.height(10.dp))
         DdDivider(tokens)
 
-        for (part in shownParts) {
+        for (part in DeviceDb.Part.values()) {
             val onPhone = metas[part]
             val onDisk = DeviceDb.hasDatabase(ctx, part)
             val next = newer[part]
@@ -294,6 +311,14 @@ internal fun DbSectionCard(
                             // than claim the file is missing, which is what "not downloaded" said.
                             onDisk -> Text(
                                 if (arabic) "الملف موجود، الإصدار غير معروف" else "On the phone, version unknown",
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                            part.optional && leafletUnavailable -> Text(
+                                if (arabic) "اختياري · غير منشور حالياً" else "Optional · not published yet",
+                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                            part.optional -> Text(
+                                if (arabic) "اختياري · لم يتم تنزيله" else "Optional · not downloaded",
                                 style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             )
                             else -> Text(
@@ -358,10 +383,22 @@ internal fun DbSectionCard(
         }
 
         Spacer(Modifier.height(10.dp))
+        val combinedMeta = if (installed != null || metas[DeviceDb.Part.Changing] != null || liveCounts.first > 0L) {
+            DeviceDb.Meta(
+                version = installed?.version ?: metas[DeviceDb.Part.Changing]?.version ?: 0L,
+                bytes = 0L,
+                dbBytes = 0L,
+                sha256 = "",
+                built = installed?.built,
+                products = liveCounts.first,
+                pairs = liveCounts.second,
+                doseRules = liveCounts.third,
+            )
+        } else null
         Text(
-            contentsLine(installed, metas[DeviceDb.Part.Changing], liveCounts, arabic).ifEmpty {
-                if (arabic) "لم تُنزَّل بعد. نزّلها من هنا؛ البحث يستخدم النسخة داخل التطبيق حتى تكتمل."
-                else "Not downloaded yet. Download it here; search uses the copy inside the app until then."
+            contentsLine(combinedMeta, arabic).ifEmpty {
+                if (arabic) "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
+                else "Not downloaded yet. Download the database here for offline search and dose calculation."
             },
             style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
         )
@@ -388,7 +425,9 @@ internal fun DbSectionCard(
             },
             tokens = tokens,
             onClick = {
-                val need = DeviceDb.Part.values().filter { newer.containsKey(it) || !DeviceDb.hasDatabase(ctx, it) }
+                val need = DeviceDb.Part.values().filter {
+                    newer.containsKey(it) || (!it.optional && !DeviceDb.hasDatabase(ctx, it))
+                }
                 if (need.isNotEmpty()) download(need) else check(thenDownload = false)
             },
             icon = YpIcons.Refresh,
@@ -415,21 +454,13 @@ internal fun builtDate(iso: String?, arabic: Boolean): String? {
  * dose rules, so this line describes the pair together; it is empty when neither is on the phone,
  * which is when the card shows the sentence about the first download instead.
  */
-internal fun contentsLine(meta: DeviceDb.Meta?, changing: DeviceDb.Meta?, live: Triple<Long, Long, Long>?, arabic: Boolean): String {
-    // The counts belong to different files: products to the static one, interactions and dose rules
-    // to the changing one. Reading a single meta printed "81,191 products · 0 interactions · 0 dose
-    // rules" on a phone whose changing file was perfectly good (his report, 15 Dec), because the
-    // static version file carries no such fields. When a version file states no count, the numbers
-    // come from the databases themselves, so the line describes what the phone actually holds.
-    val products = (meta?.products ?: 0L).takeIf { it > 0L } ?: (live?.first ?: 0L)
-    val pairs = (changing?.pairs ?: 0L).takeIf { it > 0L } ?: (live?.second ?: 0L)
-    val rules = (changing?.doseRules ?: 0L).takeIf { it > 0L } ?: (live?.third ?: 0L)
-    if (products == 0L && pairs == 0L && rules == 0L) return ""
-    val p = String.format(Locale.US, "%,d", products)
-    val i = String.format(Locale.US, "%,d", pairs)
-    val r = String.format(Locale.US, "%,d", rules)
-    return if (arabic) "\u200F$p دواء · $i تفاعل · $r قاعدة جرعة"
-    else "$p products · $i interactions · $r dose rules"
+internal fun contentsLine(meta: DeviceDb.Meta?, arabic: Boolean): String {
+    if (meta == null) return ""
+    val products = String.format(Locale.US, "%,d", meta.products)
+    val pairs = String.format(Locale.US, "%,d", meta.pairs)
+    val rules = String.format(Locale.US, "%,d", meta.doseRules)
+    return if (arabic) "\u200F$products دواء · $pairs تفاعل · $rules قاعدة جرعة"
+    else "$products products · $pairs interactions · $rules dose rules"
 }
 
 /** A small pill inside a row: the stop control, and the download that follows a stop. */

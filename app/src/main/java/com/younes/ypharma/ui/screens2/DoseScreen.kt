@@ -272,16 +272,37 @@ fun DoseScreen(
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         if (id != null) {
             lookup = ClinicalReference.doseRulesForProduct(id, ctx)
-            val detail = CloudCatalogRepository.fetchPackageDetail(cat, id)
+            // Offline-first: when local database is installed, avoid network detail calls on the dose path.
+            val localInstalled = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Static)
+            val detail = if (!localInstalled) CloudCatalogRepository.fetchPackageDetail(cat, id) else null
             leaflet = if (detail is Resource.Success) detail.data else null
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                // Both names from the record when it carries them, so the chip follows the language
-                // rather than the language the dose screen happened to be opened in.
                 val pkg = (detail as? Resource.Success)?.data
                 DoseLastUsed.save(ctx, id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
                 lastUsed = DoseLastUsed.Entry(id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
             }
         } else if (pid != null) {
+            // Try resolving legacy row id directly from local Part.Static first (100% offline).
+            val localRowNo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val db = com.younes.ypharma.data.DeviceDb.open(ctx, com.younes.ypharma.data.DeviceDb.Part.Static)
+                try {
+                    db?.rawQuery(
+                        "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
+                        arrayOf(pid),
+                    )?.use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
+                } catch (_: Exception) { null }
+            }
+            if (localRowNo != null && localRowNo > 0L) {
+                val localRow = com.younes.ypharma.data.StaticCatalog.rowFor(ctx, pid)
+                val enName = localRow?.nameEn?.takeIf { it.isNotBlank() } ?: selectedName.orEmpty()
+                val arName = localRow?.nameAr
+                if (enName.isNotBlank()) {
+                    DoseLastUsed.save(ctx, localRowNo, cat, enName, arName)
+                    lastUsed = DoseLastUsed.Entry(localRowNo, cat, enName, arName)
+                }
+                lookup = ClinicalReference.doseRulesForProduct(localRowNo, ctx)
+                return@LaunchedEffect
+            }
             val detail = com.younes.ypharma.data.v3.YpCatalog.detail(
                 productId = pid,
                 lang = if (arabic) "ar" else "en",
@@ -312,15 +333,13 @@ fun DoseScreen(
     // with no error, so the dose silently never calculated. Normalise the digits, keep the comma rule.
     // Typed weight goes through the same 5..45 gate the slider has by construction; the slider's own
     // value is used when nothing is typed, so the two inputs can never mean different things.
-    val weight = if (weightText.isBlank()) null else parseWeightKg(weightText)
+    val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
+    val maxAllowedWeightKg = if (rulePool.any { (it.weightMinKg ?: 0.0) >= 45.0 || !it.isChildPopulation }) 150.0 else 45.0
+    val weight = if (weightText.isBlank()) null else parseWeightKg(weightText, maxKg = maxAllowedWeightKg)
     val weightOutOfRange = weightText.isNotBlank() && weight == null &&
         normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull() != null
     val ageMonths = normalizeDigits(ageMonthsText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
-    // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
-    // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
-    // shown, and the value it last held is cleared so a hidden field can never reach the calculation.
-    val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
     // A weight band needs the weight box as much as a per-kg dose does (rule 350 is a fixed 1 g for
     // over 50 kg), and a child-only rule needs the age box even when it carries no age band.
     val showWeight = rulePool.isEmpty() || rulePool.any { it.needsWeight || it.hasWeightBand }
@@ -1374,22 +1393,41 @@ private fun RuleCard(
                 // arithmetic line's no-wrap width squeezed the headline into one character per line.
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        DdLtr {
+                        // Do not wrap Arabic dose ranges in DdLtr (it reverses min-max reading order in RTL).
+                        val primaryDoseText = administered ?: mgText
+                        if (arabic) {
                             Text(
-                                administered ?: mgText,
+                                primaryDoseText,
                                 style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
                                 modifier = Modifier.testTag("dose-amount"),
                             )
+                        } else {
+                            DdLtr {
+                                Text(
+                                    primaryDoseText,
+                                    style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    modifier = Modifier.testTag("dose-amount"),
+                                )
+                            }
                         }
                         if (administered != null) {
                             Spacer(Modifier.width(6.dp))
-                            DdLtr {
+                            if (arabic) {
                                 Text(
                                     mgText,
                                     style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
                                     maxLines = 1,
                                     softWrap = false,
                                 )
+                            } else {
+                                DdLtr {
+                                    Text(
+                                        mgText,
+                                        style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1634,7 +1672,7 @@ internal fun normalizeDigits(s: String): String {
  * Accepted: ASCII or Arabic-Indic digits, a '.' or ',' decimal separator, surrounding spaces.
  * Rejected: blank, unparseable text, and anything outside 5.0..45.0 inclusive.
  */
-internal fun parseWeightKg(raw: String): Double? {
+internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     // U+066B is the Arabic decimal separator and U+060C the Arabic comma: a parent typing on an
     // Arabic keyboard produces those, not '.' or ','. Normalising the digits alone left the number
     // unparseable, which is the same silent failure the digit normaliser was added to fix.
@@ -1645,5 +1683,5 @@ internal fun parseWeightKg(raw: String): Double? {
     if (cleaned.isEmpty()) return null
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
-    return if (v in 5.0..45.0) v else null
+    return if (v in 5.0..maxKg) v else null
 }

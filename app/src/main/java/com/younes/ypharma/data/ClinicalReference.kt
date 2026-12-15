@@ -72,7 +72,8 @@ data class DoseRule(
     val sourceQuote: String?,
     /** The excerpt in Arabic, when the dose side has cut one. Null means the rule has none yet. */
     val sourceQuoteAr: String?,
-    val reviewStatus: String
+    val reviewStatus: String,
+    val rawReviewStatus: String = reviewStatus
 ) {
     val isApproved: Boolean get() = reviewStatus.equals("approved", ignoreCase = true)
     val isPerDay: Boolean get() = doseBasis.equals("per_day", ignoreCase = true)
@@ -590,11 +591,18 @@ object ClinicalReference {
      * computed by the same function the product page uses, so the two screens cannot disagree about
      * the same product.
      */
-    suspend fun interactionsForProducts(productIds: List<Long>): SelectionLookup = withContext(Dispatchers.IO) {
+    suspend fun interactionsForProducts(
+        productIds: List<Long>,
+        ctx: android.content.Context? = null,
+    ): SelectionLookup = withContext(Dispatchers.IO) {
         try {
             if (productIds.isEmpty()) {
                 return@withContext SelectionLookup.Loaded(
                     SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
+            }
+            // Offline-first: query Part.Static + Part.Changing locally with zero network calls when installed.
+            if (ctx != null) {
+                LocalInteractions.interactionsForProducts(ctx, productIds)?.let { return@withContext it }
             }
             val body = "{\"p_product_ids\":[${productIds.joinToString(",")}]}"
             val json = post(clinicalUrl("rpc/interactions_for_products"), body, clinicalKey)
@@ -944,7 +952,8 @@ object ClinicalReference {
         sourceSection = o.s("source_section"),
         sourceQuote = o.s("source_quote"),
         sourceQuoteAr = o.s("source_quote_ar"),
-        reviewStatus = o.optString("review_status", "pending")
+        reviewStatus = o.optString("review_status", "pending"),
+        rawReviewStatus = o.optString("raw_review_status", o.optString("review_status", "pending"))
     )
 
     /**

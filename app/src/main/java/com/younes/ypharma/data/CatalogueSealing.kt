@@ -79,8 +79,11 @@ object CatalogueSealing {
                 if (n < 0) throw java.io.IOException("sealed stream ended inside a chunk")
                 read += n
             }
-            val nonce = ByteArray(12)
-            for (i in 0 until 12) nonce[i] = (header.baseNonce[i].toInt() xor ((chunkIndex ushr ((3 - i) * 8)) and 0xFF)).toByte()
+            val nonce = header.baseNonce.copyOf()
+            nonce[8] = (nonce[8].toInt() xor ((chunkIndex ushr 24) and 0xFF)).toByte()
+            nonce[9] = (nonce[9].toInt() xor ((chunkIndex ushr 16) and 0xFF)).toByte()
+            nonce[10] = (nonce[10].toInt() xor ((chunkIndex ushr 8) and 0xFF)).toByte()
+            nonce[11] = (nonce[11].toInt() xor (chunkIndex and 0xFF)).toByte()
             cipher.init(Cipher.DECRYPT_MODE, spec, GCMParameterSpec(128, nonce))
             // A wrong key or a changed byte fails here, and the caller treats it exactly like a hash
             // mismatch: the part file is deleted and the installed copy is left alone.

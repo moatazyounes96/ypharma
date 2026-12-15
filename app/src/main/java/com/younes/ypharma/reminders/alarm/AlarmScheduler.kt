@@ -10,6 +10,8 @@ import android.util.Log
 object AlarmScheduler {
 
     private const val TAG = "AlarmScheduler"
+    @Volatile var exactAlarmFallbackActive: Boolean = false
+        private set
 
     /**
      * F10: dose and snooze alarms had the same identity apart from the request code, which was
@@ -96,14 +98,17 @@ object AlarmScheduler {
         eventId: Long
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            exactAlarmFallbackActive = true
             Log.w(TAG, "Cannot schedule exact $kind alarm for event $eventId, falling back to setWindow")
             alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAtMillis, windowLengthMillis, pendingIntent)
             return
         }
         try {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            exactAlarmFallbackActive = false
             Log.d(TAG, "Scheduled exact $kind alarm for event $eventId at $triggerAtMillis")
         } catch (e: SecurityException) {
+            exactAlarmFallbackActive = true
             Log.e(TAG, "SecurityException on $kind setExactAndAllowWhileIdle: ${e.message}")
             alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAtMillis, windowLengthMillis, pendingIntent)
         }

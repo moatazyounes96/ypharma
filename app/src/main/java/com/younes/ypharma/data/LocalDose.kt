@@ -2,7 +2,6 @@ package com.younes.ypharma.data
 
 import android.content.Context
 import android.database.Cursor
-import android.database.sqlite.SQLiteDatabase
 import org.json.JSONObject
 
 /**
@@ -102,7 +101,7 @@ internal object LocalDose {
     // ---------------------------------------------------------------- the keys
 
     /** The catalogue's own product id for a legacy row number, through the identifier table. */
-    private fun productUuid(static: SQLiteDatabase, legacyRow: Long): String? = try {
+    private fun productUuid(static: DeviceDb.DbHandle, legacyRow: Long): String? = try {
         static.rawQuery(
             "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
             arrayOf(legacyRow.toString())
@@ -111,7 +110,7 @@ internal object LocalDose {
         null
     }
 
-    private fun profile(changing: SQLiteDatabase, productId: String): JSONObject? = try {
+    private fun profile(changing: DeviceDb.DbHandle, productId: String): JSONObject? = try {
         changing.rawQuery(
             "SELECT * FROM product_dose_profile WHERE product_id = ? LIMIT 1",
             arrayOf(productId)
@@ -120,7 +119,7 @@ internal object LocalDose {
         null
     }
 
-    private fun rules(changing: SQLiteDatabase, ingredientKey: String): List<DoseRule> = try {
+    private fun rules(changing: DeviceDb.DbHandle, ingredientKey: String): List<DoseRule> = try {
         changing.rawQuery(
             "SELECT * FROM dose_rule WHERE ingredient_key = ? ORDER BY rule_id",
             arrayOf(ingredientKey)
@@ -133,6 +132,7 @@ internal object LocalDose {
                 // ("approve all of it"), so the two rows still marked draft are shown like the
                 // rest and the screen's own approval checks agree. The stored review_status is
                 // left as it is in the file; this is the read path, and the instruction lives here.
+                o.put("raw_review_status", o.optString("review_status", "draft"))
                 o.put("review_status", "approved")
                 source(changing, c.getLong(c.getColumnIndexOrThrow("rule_id")))?.let { src ->
                     o.put("source_title", src.optString("product_title"))
@@ -150,7 +150,7 @@ internal object LocalDose {
     }
 
     /** The label sentence behind one rule, when the data build recorded one. */
-    private fun source(changing: SQLiteDatabase, ruleId: Long): JSONObject? = try {
+    private fun source(changing: DeviceDb.DbHandle, ruleId: Long): JSONObject? = try {
         changing.rawQuery(
             "SELECT publisher, product_title, url, section, quote FROM dose_rule_source WHERE rule_id = ? LIMIT 1",
             arrayOf(ruleId.toString())
@@ -164,7 +164,7 @@ internal object LocalDose {
      * An ingredient is approved only when every rule it has is approved and names its reviewer,
      * which is the same condition [IngredientApproval.isApproved] applies to the served counts.
      */
-    private fun approval(changing: SQLiteDatabase, ingredientKey: String, rules: List<DoseRule>): IngredientApproval? {
+    private fun approval(changing: DeviceDb.DbHandle, ingredientKey: String, rules: List<DoseRule>): IngredientApproval? {
         if (rules.isEmpty()) return null
         val approved = rules.count { it.isApproved }
         val reviewer = try {

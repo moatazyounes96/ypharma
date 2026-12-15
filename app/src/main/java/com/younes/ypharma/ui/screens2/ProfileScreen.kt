@@ -230,7 +230,7 @@ fun ProfileScreen(
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center
                     ) {
-                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, YpColor.Navy)
+                        com.younes.ypharma.ui.components.YpGlyph(if (arabic) com.younes.ypharma.ui.components.YpIcons.ArrowRight else com.younes.ypharma.ui.components.YpIcons.ArrowLeft, 20.dp, ddTokens().textPrimary)
                     }
 
                     Text(
@@ -238,7 +238,7 @@ fun ProfileScreen(
                         style = if (arabic) YpType.ScreenTitle.ar() else YpType.ScreenTitle,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = YpColor.Navy
+                        color = ddTokens().textPrimary
                     )
 
                     Box(
@@ -249,7 +249,7 @@ fun ProfileScreen(
                             .clickable { onOpenSettings() },
                         contentAlignment = Alignment.Center
                     ) {
-                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Gear, 20.dp, YpColor.Navy)
+                        com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Gear, 20.dp, ddTokens().textPrimary)
                     }
                 }
             }
@@ -310,7 +310,7 @@ fun ProfileScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = com.younes.ypharma.ui.components.UserIdentity.name(displayName, arabic, withTitle = proRole),
-                                fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = YpColor.Navy, maxLines = 1
+                                fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = ddTokens().textPrimary, maxLines = 1
                             )
                             if (verified) com.younes.ypharma.ui.components.UserIdentity.Badge(18)
                         }
@@ -371,7 +371,7 @@ fun ProfileScreen(
                             Text(
                                 if (email != null) (if (arabic) "تعديل الحساب" else "Edit account")
                                 else (if (arabic) "تسجيل الدخول" else "Sign in"),
-                                color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                                color = ddTokens().textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp
                             )
                         }
                         OutlinedButton(
@@ -379,7 +379,7 @@ fun ProfileScreen(
                             modifier = Modifier.weight(1f).height(YpDs.ControlHeight),
                             shape = YpDs.Shape
                         ) {
-                            Text(if (arabic) "الإعدادات" else "Settings", color = YpColor.Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(if (arabic) "الإعدادات" else "Settings", color = ddTokens().textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                     if (email != null && !verified) {
@@ -395,7 +395,7 @@ fun ProfileScreen(
                                 text = if (arabic) "أكمل توثيق الصيدلي" else "Complete pharmacist verification",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = YpColor.Navy
+                                color = ddTokens().textPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -544,7 +544,7 @@ private fun ProfileStat(
     accent: Boolean = false
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) YpColor.MintDark else YpColor.Navy, maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (accent) YpColor.MintDark else ddTokens().textPrimary, maxLines = 1)
         Text(label, fontSize = 11.sp, color = YpColor.TextMuted, maxLines = 1)
     }
 }

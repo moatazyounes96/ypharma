@@ -15,7 +15,7 @@ final class RatingHttp {
  public function __construct(Ratings $ratings,SupabaseIdentityVerifier $auth){$this->ratings=$ratings;$this->auth=$auth;}
  public function handle(string $method,?string $authorization,?string $contentType,string $body):array {
   if(!in_array($method,['POST','PUT'],true))return [405,['error'=>'METHOD_NOT_ALLOWED']];
-  if(strlen($body)>8192)return [413,['error'=>'BODY_TOO_LARGE']];
+  if(strlen($body)>16384)return [413,['error'=>'BODY_TOO_LARGE']];
   if(strtolower(trim(explode(';',$contentType??'',2)[0]))!=='application/json')return [415,['error'=>'JSON_REQUIRED']];
   try{
    $p=json_decode($body,false,8,JSON_THROW_ON_ERROR);if(!$p instanceof \stdClass)throw new RatingError('INVALID_INPUT');$p=get_object_vars($p);
@@ -28,6 +28,6 @@ final class RatingHttp {
    return [200,$this->ratings->summary($p['drug_id'],$p['information_revision'],$identity)];
   }catch(AccessError $e){return [$e->errorCode==='AUTH_REQUIRED'?401:503,['error'=>$e->errorCode]];}
   catch(RatingError|\JsonException $e){return [400,['error'=>$e instanceof RatingError?$e->getMessage():'INVALID_INPUT']];}
-  catch(\Throwable $e){return [503,['error'=>'SERVICE_UNAVAILABLE']];}
+  catch(\Throwable $e){error_log('[ypharma-ratings] '.$e->getMessage());return [503,['error'=>'SERVICE_UNAVAILABLE']];}
  }
 }

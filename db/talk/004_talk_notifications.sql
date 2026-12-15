@@ -34,13 +34,21 @@ begin
   values (r.author_id::uuid, t, left(b, 4000), 'post', r.id);
 
   -- Same push path the admin panel uses: one job row, then the push-notify edge function.
+  declare
+    svc_key text := nullif(btrim(coalesce(current_setting('app.settings.service_role_key', true), '')), '');
+    req_headers jsonb;
   begin
     insert into public.notif_push_jobs(user_ids, title, body) values (array[r.author_id::uuid], t, left(b,4000)) returning id into jid;
+    req_headers := jsonb_build_object('Content-Type', 'application/json');
+    if svc_key is not null then
+      req_headers := req_headers || jsonb_build_object('Authorization', 'Bearer ' || svc_key, 'apikey', svc_key);
+    end if;
     perform net.http_post(
       url := 'https://uzzjhfreypqxzswfkqgf.supabase.co/functions/v1/push-notify',
-      headers := '{"Content-Type":"application/json"}'::jsonb,
+      headers := req_headers,
       body := jsonb_build_object('job_id', jid));
-  exception when others then null;  -- a push problem must never lose the inbox row
+  exception when others then
+    raise warning 'talk_notify_activity push-notify failed for job %: %', jid, sqlerrm;
   end;
 exception when others then null;   -- and a notification problem must never break the like or comment
 end $fn$;

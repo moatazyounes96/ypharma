@@ -37,8 +37,8 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     val uri = LocalUriHandler.current
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
-            title = { Text(if (arabic) "دعم التطبيق" else "Support the app", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+            title = { Text(if (arabic) "دعم التطبيق" else "Support the app", fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
             colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
     }) { pad ->
@@ -48,7 +48,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         ) {
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (arabic) "عن التطبيق" else "About the app", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
+                    Text(if (arabic) "عن التطبيق" else "About the app", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ddTokens().textPrimary)
                     Text(
                         if (arabic) "ypharma دليل أدوية للصيادلة والأطباء في مصر: بطاقات الأدوية، البدائل، الجرعات، والتفاعلات، ومجتمع مهني للنقاش وتبادل الخبرة. المحتوى مستخرج آلياً من مصادر مرجعية وقد يحتوي على أخطاء، فراجع دائماً النشرة الرسمية للدواء قبل القرار السريري."
                         else "ypharma is a medicine reference for pharmacists and doctors in Egypt: drug cards, alternatives, doses and interactions, plus a professional community for discussion. The content is extracted automatically from reference sources and may contain errors, so always check the official leaflet before a clinical decision.",
@@ -58,7 +58,7 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             }
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (arabic) "لماذا الدعم" else "Why support", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
+                    Text(if (arabic) "لماذا الدعم" else "Why support", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ddTokens().textPrimary)
                     Text(
                         if (arabic) "التطبيق مجاني بالكامل. الدعم يساهم في بناء البنية التحتية: الخوادم وقواعد البيانات والتحديث المستمر للدليل، ويحافظ على بقائه مجانياً لكل صيدلي."
                         else "The app is free. Support helps build the infrastructure: servers, databases and the constant refresh of the catalogue, and keeps it free for every pharmacist.",
@@ -68,9 +68,9 @@ fun SupportScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             }
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = com.younes.ypharma.ui.theme.LocalAppTheme.current.bgCard)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (arabic) "قنوات الدعم" else "Support channels", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = YpColor.Navy)
+                    Text(if (arabic) "قنوات الدعم" else "Support channels", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ddTokens().textPrimary)
                     OutlinedButton(onClick = { runCatching { uri.openUri("https://ipn.eg/S/moatazyounes96/instapay/8MONrB") } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("InstaPay", color = YpColor.Navy, fontSize = 13.sp)
+                        Text("InstaPay", color = ddTokens().textPrimary, fontSize = 13.sp)
                     }
                     Text(
                         if (arabic) "اللينك يفتح صفحة إنستاباي الخاصة بنا في المتصفح، ولا يتم أي دفع داخل التطبيق."

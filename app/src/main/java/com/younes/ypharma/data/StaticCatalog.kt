@@ -1,7 +1,6 @@
 package com.younes.ypharma.data
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 
 /**
  * The searchable catalogue, read from the static file instead of an asset shipped in the APK.
@@ -159,7 +158,7 @@ internal object StaticCatalog {
 
     /** The ingredients of one product, for the detail screen. Empty when it has none. */
     fun ingredients(ctx: Context, productId: String): List<Pair<String?, String?>> {
-        val db: SQLiteDatabase = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val db: DeviceDb.DbHandle = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
         val out = ArrayList<Pair<String?, String?>>(4)
         try {
             db.rawQuery(

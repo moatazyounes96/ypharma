@@ -1,8 +1,10 @@
 package com.younes.ypharma.data
 
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.os.StatFs
+import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tukaani.xz.XZInputStream
@@ -58,6 +60,12 @@ object DeviceDb {
     private const val BASE_V2 = "https://ypharma.kineticegypt.com/db/v2"
 
     /**
+     * The same files, served from Cloudflare R2 through the Worker. Tried first, with the host
+     * above as the fallback: one host being down must never leave a phone with nothing.
+     */
+    private const val WORKER_BASE = "https://ypharma-leaflet.moatazyounes96.workers.dev"
+
+    /**
      * The publisher's signing key, pinned in the build: only the matching private key can produce a
      * manifest this app accepts. Rotation means a build that pins both ids, then a new id here.
      */
@@ -99,6 +107,7 @@ object DeviceDb {
         val versionName: String,
         val metaName: String,
         val versionUrl: String,
+        val optional: Boolean = false,
     ) {
         Static(
             key = "static",
@@ -132,16 +141,23 @@ object DeviceDb {
             versionName = "leaflet.v1.version",
             metaName = "leaflet.v1.meta",
             versionUrl = "$BASE/leaflet.version.txt",
+            optional = true,
         );
 
         /** The signed release's version file, beside the current one. */
         val versionUrlV2: String get() = "$BASE_V2/${key}.version.txt"
+
+        /** Worker first, then the host. */
+        val versionUrlsV2: List<String> get() = listOf("$WORKER_BASE/${key}.version.txt", versionUrlV2)
 
         /** The URL of the file itself, as the version file names it. */
         fun urlFor(file: String): String = "$BASE/$file"
 
         /** The same, for the signed release. */
         fun urlForV2(file: String): String = "$BASE_V2/$file"
+
+        /** Worker first, then the host. */
+        fun urlsForV2(file: String): List<String> = listOf("$WORKER_BASE/$file", urlForV2(file))
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -158,6 +174,7 @@ object DeviceDb {
         val products: Long = 0L,
         val pairs: Long = 0L,
         val doseRules: Long = 0L,
+        val dbSha256: String = "",
     ) {
         /** The version file exactly as served, kept on the device for the updates page. */
         var raw: String = ""
@@ -299,11 +316,15 @@ object DeviceDb {
         sealed: Boolean = MANIFEST_PUBLIC_KEY_B64.isNotEmpty(),
     ): Check =
         withContext(Dispatchers.IO) {
-            val text = (try {
-                transport.text(if (sealed) part.versionUrlV2 else part.versionUrl)
-            } catch (_: Exception) {
-                null
-            })
+            val text = if (sealed) {
+                firstText(transport, part.versionUrlsV2)
+            } else {
+                try {
+                    transport.text(part.versionUrl)
+                } catch (_: Exception) {
+                    null
+                }
+            }
             val meta = parseMeta(text) ?: return@withContext Check.Failed
             // A cleared cache, a killed install or a restore can leave the database on the phone
             // with the little version file beside it gone. Reading that as version zero offered
@@ -355,7 +376,7 @@ object DeviceDb {
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
         val sealed = CatalogueSealing.isSealed(file)
-        val url = if (sealed) part.urlForV2(file) else part.urlFor(file)
+        val urls = if (sealed) part.urlsForV2(file) else listOf(part.urlFor(file))
         // The new file lands beside the old one, so both have to fit for the length of the swap.
         if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
             return@withContext Download.NoSpace
@@ -363,11 +384,16 @@ object DeviceDb {
 
         partFile.delete()
         val digest = MessageDigest.getInstance("SHA-256")
-        val stream = (try {
-            transport.open(url)
-        } catch (_: Exception) {
-            null
-        }) ?: return@withContext Download.Failed
+        var opened: Stream? = null
+        for (candidate in urls) {
+            opened = try {
+                transport.open(candidate)
+            } catch (_: Exception) {
+                null
+            }
+            if (opened != null) break
+        }
+        val stream = opened ?: return@withContext Download.Failed
 
         try {
             stream.use { s ->
@@ -427,6 +453,7 @@ object DeviceDb {
         // plaintext all end here with nothing swapped in.
         val plain = File(ctx.filesDir, part.partName + ".plain")
         plain.delete()
+        val dbDigest = MessageDigest.getInstance("SHA-256")
         try {
             val raw = partFile.inputStream()
             val opened = if (sealed && fileKey != null) {
@@ -435,7 +462,15 @@ object DeviceDb {
                 raw
             }
             unpackStream(opened).use { body ->
-                plain.outputStream().use { out -> body.copyTo(out, 64 * 1024) }
+                plain.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = body.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        dbDigest.update(buf, 0, n)
+                    }
+                }
             }
         } catch (_: Exception) {
             plain.delete()
@@ -443,11 +478,33 @@ object DeviceDb {
             return@withContext Download.Failed
         }
         partFile.delete()
-        if (!proveItIsOurDatabase(plain, part)) {
+        val gotDbSha = dbDigest.digest().joinToString("") { "%02x".format(it) }
+        if (meta.dbSha256.isNotEmpty() && gotDbSha != meta.dbSha256.lowercase()) {
+            plain.delete()
+            return@withContext Download.HashMismatch
+        }
+        if (!provePlainIsOurDatabase(plain, part)) {
             plain.delete()
             return@withContext Download.NotOurFile
         }
-        if (!plain.renameTo(target)) {
+        // Encrypt at rest with SQLCipher (device-unique Keystore-wrapped key) on Android devices.
+        var staged = plain
+        if (isSqlCipherAvailable()) {
+            val pass = getOrCreateDbPassphrase(ctx)
+            if (pass != null) {
+                val enc = File(ctx.filesDir, part.partName + ".enc")
+                enc.delete()
+                if (encryptPlainSqlite(plain, enc, pass) && proveCipherIsOurDatabase(enc, part, pass)) {
+                    plain.delete()
+                    staged = enc
+                } else {
+                    enc.delete()
+                    plain.delete()
+                    return@withContext Download.Failed
+                }
+            }
+        }
+        if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
             // copy to make room for the new one - that was this branch's old shape, and a failed
             // rename then left the phone with nothing at all. Move the old file aside, put the new
@@ -455,12 +512,12 @@ object DeviceDb {
             val backup = File(ctx.filesDir, part.dbName + ".old")
             backup.delete()
             if (!target.renameTo(backup)) {
-                plain.delete()
+                staged.delete()
                 return@withContext Download.Failed
             }
-            if (!plain.renameTo(target)) {
+            if (!staged.renameTo(target)) {
                 backup.renameTo(target)
-                plain.delete()
+                staged.delete()
                 return@withContext Download.Failed
             }
             backup.delete()
@@ -540,31 +597,6 @@ object DeviceDb {
 
     fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Static)
 
-    /**
-     * The counts the databases themselves hold: products from the static file, interaction pairs and
-     * dose rules from the changing file. Used by the updates page when a version file states none,
-     * which is the case for every version file written after the counts moved into the databases.
-     * Returns null when neither file is on the phone.
-     */
-    fun liveCounts(ctx: Context): Triple<Long, Long, Long>? {
-        val products = countRows(ctx, Part.Static, "product")
-        val pairs = countRows(ctx, Part.Changing, "interaction_pair")
-        val rules = countRows(ctx, Part.Changing, "dose_rule")
-        if (products == 0L && pairs == 0L && rules == 0L) return null
-        return Triple(products, pairs, rules)
-    }
-
-    private fun countRows(ctx: Context, part: Part, table: String): Long {
-        val handle = open(ctx, part) ?: return 0L
-        return try {
-            handle.rawQuery("SELECT count(*) FROM " + table, null).use { c ->
-                if (c.moveToFirst()) c.getLong(0) else 0L
-            }
-        } catch (_: Exception) {
-            0L
-        }
-    }
-
     fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Static)
 
     suspend fun check(ctx: Context, transport: Transport = HttpTransport): Check =
@@ -596,21 +628,171 @@ object DeviceDb {
         return if (xz) XZInputStream(pb) else GZIPInputStream(pb)
     }
 
-    // ---------------------------------------------------------------- reading
+    // ---------------------------------------------------------------- reading & SQLCipher at rest
+
+    /**
+     * Read-only database handle wrapping SQLCipher on real Android devices and falling back to
+     * platform SQLite only when the native SQLCipher library is unavailable (JVM/Robolectric tests).
+     */
+    class DbHandle private constructor(
+        private val cipherDb: net.zetetic.database.sqlcipher.SQLiteDatabase?,
+        private val plainDb: SQLiteDatabase?,
+    ) : java.io.Closeable {
+        val isOpen: Boolean get() = cipherDb?.isOpen ?: plainDb?.isOpen ?: false
+
+        fun rawQuery(sql: String, selectionArgs: Array<String>? = null): Cursor =
+            cipherDb?.rawQuery(sql, selectionArgs) ?: plainDb!!.rawQuery(sql, selectionArgs)
+
+        override fun close() {
+            try { cipherDb?.close() } catch (_: Exception) {}
+            try { plainDb?.close() } catch (_: Exception) {}
+        }
+
+        internal companion object {
+            fun wrap(db: net.zetetic.database.sqlcipher.SQLiteDatabase) = DbHandle(db, null)
+            fun wrap(db: SQLiteDatabase) = DbHandle(null, db)
+        }
+    }
+
+    @Volatile private var sqlCipherChecked = false
+    @Volatile private var sqlCipherLoaded = false
+
+    internal fun isSqlCipherAvailable(): Boolean {
+        if (sqlCipherChecked) return sqlCipherLoaded
+        synchronized(dbLock) {
+            if (!sqlCipherChecked) {
+                sqlCipherLoaded = try {
+                    System.loadLibrary("sqlcipher")
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+                sqlCipherChecked = true
+            }
+            return sqlCipherLoaded
+        }
+    }
+
+    private fun isPlainSqliteHeader(file: File): Boolean {
+        if (!file.isFile || file.length() < 16L) return false
+        return try {
+            val head = ByteArray(16)
+            file.inputStream().use { it.read(head) }
+            String(head, Charsets.US_ASCII) == "SQLite format 3\u0000"
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun getOrCreateDbPassphrase(ctx: Context): String? {
+        return try {
+            val store = SecureStore(ctx, "yp_db_cipher_prefs")
+            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 }?.let { return it }
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            val hex = bytes.joinToString("") { "%02x".format(it) }
+            store.putString("db_passphrase_v1", hex)
+            store.getString("db_passphrase_v1")?.takeIf { it.length >= 32 } ?: hex
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun encryptPlainSqlite(plainFile: File, encFile: File, hexPassphrase: String): Boolean {
+        return try {
+            encFile.delete()
+            val db = net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                plainFile.path,
+                "",
+                null,
+                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READWRITE,
+                null,
+            )
+            try {
+                val safePath = encFile.path.replace("'", "''")
+                db.execSQL("ATTACH DATABASE '$safePath' AS encrypted KEY '$hexPassphrase'")
+                db.rawQuery("SELECT sqlcipher_export('encrypted')", null).use { it.moveToFirst() }
+                db.execSQL("DETACH DATABASE encrypted")
+                true
+            } finally {
+                db.close()
+            }
+        } catch (_: Throwable) {
+            encFile.delete()
+            false
+        }
+    }
+
+    private fun migratePlaintextInPlace(ctx: Context, f: File, part: Part, pass: String): Boolean {
+        val migrated = File(ctx.filesDir, part.dbName + ".migrating")
+        val backup = File(ctx.filesDir, part.dbName + ".plain.bak")
+        migrated.delete()
+        backup.delete()
+        if (!encryptPlainSqlite(f, migrated, pass) || !proveCipherIsOurDatabase(migrated, part, pass)) {
+            migrated.delete()
+            return false
+        }
+        if (!f.renameTo(backup)) {
+            migrated.delete()
+            return false
+        }
+        if (!migrated.renameTo(f)) {
+            backup.renameTo(f)
+            migrated.delete()
+            return false
+        }
+        backup.delete()
+        return true
+    }
 
     private val dbLock = Any()
-    private val openDbs = java.util.EnumMap<Part, SQLiteDatabase>(Part::class.java)
+    private val openDbs = java.util.EnumMap<Part, DbHandle>(Part::class.java)
 
     /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
-    fun open(ctx: Context, part: Part): SQLiteDatabase? = synchronized(dbLock) {
+    fun open(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
         openDbs[part]?.let { if (it.isOpen) return it }
         val f = File(ctx.filesDir, part.dbName)
-        if (!f.exists()) return null
-        val opened = try {
-            SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)
-        } catch (_: Exception) {
-            return null
+        if (!f.exists() || f.length() == 0L) return null
+        val opened: DbHandle? = if (isSqlCipherAvailable()) {
+            val pass = getOrCreateDbPassphrase(ctx)
+            if (pass != null) {
+                if (isPlainSqliteHeader(f)) {
+                    // Safe in-place migration of legacy unencrypted SQLite files on existing devices.
+                    migratePlaintextInPlace(ctx, f, part, pass)
+                }
+                if (!isPlainSqliteHeader(f)) {
+                    try {
+                        DbHandle.wrap(
+                            net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                                f.path,
+                                pass,
+                                null,
+                                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
+                                null,
+                            )
+                        )
+                    } catch (_: Throwable) {
+                        // Keystore key lost or corrupt ciphertext: return null so startup gate offers re-download.
+                        null
+                    }
+                } else {
+                    try {
+                        DbHandle.wrap(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY))
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            } else {
+                null
+            }
+        } else {
+            try {
+                DbHandle.wrap(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY))
+            } catch (_: Exception) {
+                null
+            }
         }
+        if (opened == null) return null
         if (!isOurDatabase(opened, part)) {
             opened.close()
             return null
@@ -620,7 +802,7 @@ object DeviceDb {
     }
 
     /** The static file's handle: what the search screen reads. */
-    fun open(ctx: Context): SQLiteDatabase? = open(ctx, Part.Static)
+    fun open(ctx: Context): DbHandle? = open(ctx, Part.Static)
 
     fun close(part: Part) = synchronized(dbLock) {
         try {
@@ -637,16 +819,22 @@ object DeviceDb {
         openDbs.clear()
     }
 
-    fun productCount(ctx: Context): Long {
-        val handle = open(ctx) ?: return 0L
+    fun tableCount(ctx: Context, part: Part, table: String): Long {
+        val handle = open(ctx, part) ?: return 0L
         return try {
-            handle.rawQuery("SELECT count(*) FROM product", null).use { c ->
+            handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
                 if (c.moveToFirst()) c.getLong(0) else 0L
             }
         } catch (_: Exception) {
             0L
         }
     }
+
+    fun productCount(ctx: Context): Long = tableCount(ctx, Part.Static, "product")
+
+    fun interactionPairCount(ctx: Context): Long = tableCount(ctx, Part.Changing, "interaction_pair")
+
+    fun doseRuleCount(ctx: Context): Long = tableCount(ctx, Part.Changing, "dose_rule")
 
     // ---------------------------------------------------------------- pure pieces, tested
 
@@ -677,6 +865,7 @@ object DeviceDb {
                 products = o.optLong("products", 0L),
                 pairs = o.optLong("pairs", o.optLong("interaction_pairs", 0L)),
                 doseRules = o.optLong("dose_rules", 0L),
+                dbSha256 = o.optString("db_sha256", "").trim(),
             ).also { it.raw = text }
         } catch (_: Exception) {
             null
@@ -702,10 +891,25 @@ object DeviceDb {
         0L
     }
 
-    /** A file on disk that opens and holds the rows its part is supposed to hold. */
-    private fun proveItIsOurDatabase(f: File, part: Part): Boolean = try {
-        SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { isOurDatabase(it, part) }
+    /** A plaintext SQLite file on disk that opens and holds the rows its part is supposed to hold. */
+    private fun provePlainIsOurDatabase(f: File, part: Part): Boolean = try {
+        DbHandle.wrap(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)).use { isOurDatabase(it, part) }
     } catch (_: Exception) {
+        false
+    }
+
+    /** An encrypted SQLCipher file on disk that opens with [pass] and holds the expected rows. */
+    private fun proveCipherIsOurDatabase(f: File, part: Part, pass: String): Boolean = try {
+        DbHandle.wrap(
+            net.zetetic.database.sqlcipher.SQLiteDatabase.openDatabase(
+                f.path,
+                pass,
+                null,
+                net.zetetic.database.sqlcipher.SQLiteDatabase.OPEN_READONLY,
+                null,
+            )
+        ).use { isOurDatabase(it, part) }
+    } catch (_: Throwable) {
         false
     }
 
@@ -716,7 +920,7 @@ object DeviceDb {
      * that works for all three. The sha256 is the real check; this one catches a file that is our
      * shape but the wrong file, which is what a mislabelled upload looks like.
      */
-    private fun isOurDatabase(handle: SQLiteDatabase, part: Part): Boolean {
+    private fun isOurDatabase(handle: DbHandle, part: Part): Boolean {
         val table = when (part) {
             Part.Static -> "product"
             Part.Changing -> "interaction_pair"
@@ -773,6 +977,19 @@ object DeviceDb {
      * in a JVM test without a network: a 404, a body that stops halfway, a body that is not the
      * codec it claims, a sha256 that does not match.
      */
+    /** The first URL that answers with text: the Worker, then the host. */
+    private fun firstText(transport: Transport, urls: List<String>): String? {
+        for (u in urls) {
+            val t = try {
+                transport.text(u)
+            } catch (_: Exception) {
+                null
+            }
+            if (t != null) return t
+        }
+        return null
+    }
+
     interface Transport {
         fun text(url: String): String?
         fun open(url: String): Stream?

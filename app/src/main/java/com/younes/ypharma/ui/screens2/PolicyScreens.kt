@@ -62,8 +62,8 @@ fun PolicyScreen(which: String, arabic: Boolean = false, onBack: () -> Unit = {}
     val (title, body) = sections(which, arabic)
     Scaffold(containerColor = Color.Transparent, topBar = {
         TopAppBar(
-            title = { Text(title, fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+            title = { Text(title, fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
             colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
         )
     }) { pad ->
@@ -71,7 +71,7 @@ fun PolicyScreen(which: String, arabic: Boolean = false, onBack: () -> Unit = {}
             modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)
         ) {
             body.forEach { (h, t) ->
-                Text(h, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = YpColor.Navy)
+                Text(h, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ddTokens().textPrimary)
                 Text(t, fontSize = 13.sp, color = YpColor.TextMuted, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
             }
         }

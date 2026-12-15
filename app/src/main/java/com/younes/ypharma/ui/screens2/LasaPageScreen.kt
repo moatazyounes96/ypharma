@@ -79,7 +79,28 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         loading = true
         failed = false
         delay(350)
-        val fetched = CloudCatalogRepository.lasaCandidatesOrNull(query.trim().take(2))
+        // Offline-first: search local OfflineBundle by first character (not first 2 chars) so
+        // classic LASA pairs like Losec <-> Lasix are matched even when the second letter differs.
+        val firstChar = qb.firstOrNull()?.toString() ?: ""
+        val localBundle = com.younes.ypharma.data.OfflineBundle.all()
+        val fetched = if (localBundle.isNotEmpty() && firstChar.isNotEmpty()) {
+            localBundle.asSequence()
+                .filter { r ->
+                    val b = baseName(r.nameEn)
+                    b.length >= 4 && b.startsWith(firstChar) && kotlin.math.abs(b.length - qb.length) <= 3
+                }
+                .map { r ->
+                    CloudCatalogRepository.LasaCand(
+                        key = r.productId ?: r.rowNo.toString(),
+                        name = r.nameEn,
+                        nameAr = r.nameAr,
+                        ingredient = r.ingEn,
+                    )
+                }
+                .toList()
+        } else {
+            CloudCatalogRepository.lasaCandidatesOrNull(query.trim().take(1))
+        }
         if (fetched == null) { results = emptyList(); base = null; loading = false; failed = true; return@LaunchedEffect }
         val cands = fetched.distinctBy { it.key }
         val me = cands.firstOrNull { baseName(it.name) == qb } ?: cands.firstOrNull { baseName(it.name).startsWith(qb) }

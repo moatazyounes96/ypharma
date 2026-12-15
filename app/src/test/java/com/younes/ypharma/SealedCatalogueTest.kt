@@ -90,7 +90,12 @@ class SealedCatalogueTest {
         var offset = 0; var counter = 0
         while (offset < plain.size) {
             val n = minOf(CatalogueSealing.CHUNK, plain.size - offset)
-            val chunkNonce = ByteArray(12) { i -> (nonce[i].toInt() xor ((counter ushr ((3 - i) * 8)) and 0xFF)).toByte() }
+            val chunkNonce = nonce.copyOf().also { cn ->
+                cn[8] = (cn[8].toInt() xor ((counter ushr 24) and 0xFF)).toByte()
+                cn[9] = (cn[9].toInt() xor ((counter ushr 16) and 0xFF)).toByte()
+                cn[10] = (cn[10].toInt() xor ((counter ushr 8) and 0xFF)).toByte()
+                cn[11] = (cn[11].toInt() xor (counter and 0xFF)).toByte()
+            }
             cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(fileKey, "AES"), GCMParameterSpec(128, chunkNonce))
             out.write(cipher.doFinal(plain, offset, n))
             offset += n; counter++

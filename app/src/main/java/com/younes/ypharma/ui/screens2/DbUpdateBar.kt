@@ -144,7 +144,7 @@ internal object DbRun {
                     DeviceDb.Download.HashMismatch, DeviceDb.Download.NotOurFile -> DbStage.BadFile
                 is DeviceDb.Download.Rejected -> DbStage.Untrusted
                     DeviceDb.Download.Failed -> DbStage.Failed
-                    else -> if (results.any { it.check is DeviceDb.Check.Failed }) DbStage.Failed else DbStage.Ready
+                    else -> if (results.any { !it.part.optional && it.check is DeviceDb.Check.Failed }) DbStage.Failed else DbStage.Ready
                 }
             }
             running = false

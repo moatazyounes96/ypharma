@@ -223,11 +223,9 @@ fun AddEditPlanScreen(
                                     lastNameQuery = query.trim()
                                     // The phone's index answers first (names and active ingredients,
                                     // offline); the server search stays as the fallback.
+                                    // Privacy-first: keep reminder medication searches 100% on-device (never leak to Supabase).
                                     val res = try {
-                                        val local = com.younes.ypharma.data.CloudCatalogRepository.searchLocal(query.trim(), limit = 8)
-                                        val localRows = (local as? com.younes.ypharma.data.Resource.Success)?.data
-                                        if (!localRows.isNullOrEmpty()) local
-                                        else com.younes.ypharma.data.CloudCatalogRepository.search(query.trim(), limit = 8)
+                                        com.younes.ypharma.data.CloudCatalogRepository.searchLocal(query.trim(), limit = 8)
                                     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                     if (query != customName) return@launch
                                     val hits = (res as? com.younes.ypharma.data.Resource.Success)?.data.orEmpty()
@@ -279,20 +277,11 @@ fun AddEditPlanScreen(
                                             scope.launch {
                                                 resolvingHit = true
                                                 try {
-                                                    val res = CloudCatalogRepository.fetchPackageDetail(
-                                                        category = hit.category,
-                                                        rowNo = hit.rowNo,
-                                                        preferredSourceDb = hit.sourceDb
-                                                    )
-                                                    if (res is Resource.Success) {
-                                                        selectedIngredientIds = res.data.ingredientIds
-                                                        if (strengthText.isBlank()) {
-                                                            val s = if (arabic) res.data.nameStrengthAr else res.data.nameStrengthEn
-                                                            if (!s.isNullOrBlank()) strengthText = s.trim()
-                                                        }
-                                                    } else {
-                                                        selectedIngredientIds = null
+                                                    // Resolve ingredient IDs locally from Part.Static so personal reminders stay offline.
+                                                    val localIds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                        com.younes.ypharma.data.LocalInteractions.localIngredientIdsForRow(context, hit.rowNo)
                                                     }
+                                                    selectedIngredientIds = localIds
                                                 } catch (_: Exception) {
                                                     selectedIngredientIds = null
                                                 } finally {

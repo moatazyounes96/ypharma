@@ -70,8 +70,8 @@ object AppUpdater {
                     notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
                     notesAr = o.optString("notes_ar").takeIf { it.isNotBlank() && it != "null" }
                 )
-                // Only https links to our own storage are accepted.
-                if (!u.apkUrl.startsWith("https://")) return Check.Failed
+                // Only https links to our own allowlisted hosts are accepted.
+                if (!isAllowedApkUrl(u.apkUrl)) return Check.Failed
                 if (u.versionCode > installedVersionCode(ctx)) Check.Available(u) else Check.UpToDate
             } finally { conn.disconnect() }
         } catch (_: Exception) { Check.Failed }
@@ -113,7 +113,22 @@ object AppUpdater {
     }
 
     /** Blocking. [onProgress] gets (downloaded, total) bytes; total can be 0 when unknown. */
+    internal fun isAllowedApkUrl(url: String): Boolean {
+        if (!url.startsWith("https://")) return false
+        return try {
+            val parsed = URL(url)
+            val host = parsed.host.lowercase()
+            val authHost = try { URL(BuildConfig.AUTH_URL).host.lowercase() } catch (_: Exception) { "" }
+            host == "ypharma.kineticegypt.com" ||
+                host == "ypharma-leaflet.moatazyounes96.workers.dev" ||
+                (authHost.isNotEmpty() && host == authHost)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun download(ctx: Context, u: AppUpdate, onProgress: (Long, Long) -> Unit): Download {
+        if (!isAllowedApkUrl(u.apkUrl)) return Download.Failed
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "ypharma-update.apk")

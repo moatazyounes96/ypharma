@@ -41,8 +41,8 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     Scaffold(containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(if (arabic) "المستخدمون المحظورون" else "Blocked users", fontWeight = FontWeight.Bold, color = YpColor.Navy) },
-                navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = YpColor.Navy) } },
+                title = { Text(if (arabic) "المستخدمون المحظورون" else "Blocked users", fontWeight = FontWeight.Bold, color = ddTokens().textPrimary) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(if (arabic) "رجوع" else "Back", color = ddTokens().textPrimary) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         }
@@ -62,7 +62,7 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                         items(items, key = { it.first }) { (id, name) ->
                             val bt = com.younes.ypharma.ui.theme.LocalAppTheme.current
                             Row(Modifier.fillMaxWidth().background(bt.bgCard, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(name, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(name, color = ddTokens().textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                 TextButton(enabled = unblockingId != id, onClick = {
                                     unblockingId = id
                                     scope.launch { try { CommunityApi.unblock(id); load() } finally { unblockingId = null } }

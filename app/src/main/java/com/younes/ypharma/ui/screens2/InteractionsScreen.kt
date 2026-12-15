@@ -145,7 +145,7 @@ fun InteractionsScreen(
         if (ov != null) { selection = ov; return@LaunchedEffect }
         selection = null
         selection = if (selected.isEmpty()) null
-                    else ClinicalReference.interactionsForProducts(selected.map { it.first })
+                    else ClinicalReference.interactionsForProducts(selected.map { it.first }, ctx)
         // The product's own leaflet text stays its own read: it is a different dataset from the
         // interaction pairs, and it is quoted per product.
         selected.forEach { (id, _) ->

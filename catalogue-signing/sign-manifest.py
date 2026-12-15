@@ -74,6 +74,21 @@ def main() -> int:
     }
 
     manifest = dict(values, key_id=args.key, alg=args.alg)
+    # Include informational row counts from the unpacked SQLite file (outside signed FIELDS for v1 compatibility).
+    try:
+        import sqlite3
+        con = sqlite3.connect(str(args.db))
+        try:
+            cur = con.cursor()
+            if args.part == "static":
+                manifest["products"] = cur.execute("SELECT count(*) FROM product").fetchone()[0]
+            elif args.part == "changing":
+                manifest["pairs"] = cur.execute("SELECT count(*) FROM interaction_pair").fetchone()[0]
+                manifest["dose_rules"] = cur.execute("SELECT count(*) FROM dose_rule").fetchone()[0]
+        finally:
+            con.close()
+    except Exception:
+        pass
 
     if args.generate:
         key = ed25519.Ed25519PrivateKey.generate() if args.alg == "Ed25519" else ec.generate_private_key(ec.SECP256R1())

@@ -184,7 +184,7 @@ internal object OfflineBundle {
         byId = null
     }
 
-    private fun readAll(db: android.database.sqlite.SQLiteDatabase): List<Row> {
+    private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
         db.rawQuery(ALL_ROWS_SQL, null).use { c ->
             while (c.moveToNext()) {

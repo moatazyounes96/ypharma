@@ -59,10 +59,18 @@ internal class SecureStore(context: Context, name: String) {
         }
     }
 
+    private fun isRobolectricTest(): Boolean {
+        val fp = try { android.os.Build.FINGERPRINT } catch (_: Throwable) { null }
+        return fp == null || fp.equals("robolectric", ignoreCase = true)
+    }
+
     fun putString(key: String, value: String) {
         val secret = resolveKey()
         if (secret == null) {
-            prefs.edit().putString(key, value).apply()
+            // Never silently downgrade session tokens to plaintext on a real device.
+            if (isRobolectricTest()) {
+                prefs.edit().putString(key, value).apply()
+            }
             return
         }
         val encoded = try {
@@ -71,8 +79,9 @@ internal class SecureStore(context: Context, name: String) {
             val iv = cipher.iv
             val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
             PREFIX + Base64.encodeToString(iv + ciphertext, Base64.NO_WRAP)
-        } catch (t: Throwable) {
-            value
+        } catch (_: Throwable) {
+            // Fail closed: never persist unencrypted tokens when Keystore encryption fails.
+            return
         }
         prefs.edit().putString(key, encoded).apply()
     }

@@ -12,6 +12,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Other people's uploaded photos, fetched once and kept for the run.
@@ -37,6 +42,8 @@ object AuthorAvatarCache {
     private val pending = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
     private val loading = java.util.Collections.synchronizedSet(HashSet<String>())
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val avatarScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(4))
     @Volatile private var draining = false
 
     fun pathFor(authorId: String): String? {
@@ -57,17 +64,18 @@ object AuthorAvatarCache {
         if (!pending.add(authorId)) return
         if (draining) return
         draining = true
-        Thread {
+        avatarScope.launch {
             try {
-                Thread.sleep(150) // let one screenful of cards register, then ask for them in one call
+                delay(150) // let one screenful of cards register, then ask for them in one call
                 while (true) {
                     val batch = synchronized(pending) { pending.toList().also { pending.clear() } }
                     if (batch.isEmpty()) break
+                    val r = com.younes.ypharma.data.CommunityApi.avatars(org.json.JSONArray(batch))
+                    // Only mark ids as asked when the request actually succeeded; transient network
+                    // errors leave them retryable on the next composition.
+                    if (!r.ok || r.data == null) continue
                     asked.addAll(batch)
-                    val r = kotlinx.coroutines.runBlocking {
-                        com.younes.ypharma.data.CommunityApi.avatars(org.json.JSONArray(batch))
-                    }
-                    val arr = r.data?.optJSONArray("avatars") ?: continue
+                    val arr = r.data.optJSONArray("avatars") ?: continue
                     for (k in 0 until arr.length()) {
                         val o = arr.optJSONObject(k) ?: continue
                         val id = o.optString("id")
@@ -79,16 +87,16 @@ object AuthorAvatarCache {
             } finally {
                 draining = false
             }
-        }.start()
+        }
     }
 
     /** Download and decode one photo, once. */
     fun load(path: String) {
         if (path.isBlank() || path.startsWith(FRAME_PREFIX)) return
         if (bitmaps.containsKey(path) || !loading.add(path)) return
-        Thread {
+        avatarScope.launch {
             try {
-                val b = kotlinx.coroutines.runBlocking { com.younes.ypharma.data.CommunityApi.avatarBytes(path) }
+                val b = com.younes.ypharma.data.CommunityApi.avatarBytes(path)
                 if (b != null && b.isNotEmpty()) {
                     android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { bitmaps[path] = it }
                 }
@@ -96,7 +104,7 @@ object AuthorAvatarCache {
             } finally {
                 loading.remove(path)
             }
-        }.start()
+        }
     }
 
     /** The signed-in user changed their photo: forget everything so the next draw refetches. */
