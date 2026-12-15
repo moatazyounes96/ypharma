@@ -281,7 +281,7 @@ fun AddEditPlanScreen(
                                                     val localIds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                         com.younes.ypharma.data.LocalInteractions.localIngredientIdsForRow(context, hit.rowNo)
                                                     }
-                                                    selectedIngredientIds = localIds
+                                                    selectedIngredientIds = localIds?.map { it.toLong() }
                                                 } catch (_: Exception) {
                                                     selectedIngredientIds = null
                                                 } finally {
