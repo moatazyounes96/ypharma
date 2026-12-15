@@ -174,7 +174,10 @@ jobs:
             # for a body it has accepted before (leaflet seal run 49580187991, publish run 49605274124),
             # so each directory gets three attempts before the step gives up.
             ok=""
-            for attempt in 1 2 3; do
+            # Run 36 for 1271 failed all three attempts on the first directory while the same token
+            # answered the file list from outside, so the refusal is the endpoint's, not the token's:
+            # more attempts, spaced further apart.
+            for attempt in 1 2 3 4 5 6; do
               resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
                 -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
                 -F "dir=$dir" \
@@ -183,9 +186,9 @@ jobs:
               echo
               if echo "$resp" | grep -q '"status":1'; then ok="yes"; break; fi
               echo "attempt $attempt: cPanel refused $dir, retrying"
-              sleep 5
+              sleep 10
             done
-            [ -n "$ok" ] || { echo "::error::cPanel refused the upload to $dir after three attempts"; exit 1; }
+            [ -n "$ok" ] || { echo "::error::cPanel refused the upload to $dir after six attempts"; exit 1; }
           done
           echo "uploaded $name to /releases/test and /releases"
           echo "https://ypharma.kineticegypt.com/releases/test/$name"
