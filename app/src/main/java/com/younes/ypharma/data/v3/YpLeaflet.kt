@@ -209,6 +209,12 @@ object YpLeaflet {
      * came back empty or failed; the caller then shows the honest "no leaflet" state.
      */
     suspend fun load(productId: String, lang: String, bundle: String?): List<LeafletSection>? {
+        // The file on the phone answers first: it is the same text the network would send, it needs no
+        // connection, and it is the reason the leaflet file is published at all. A phone without the
+        // file, a product the packer left out, or a corrupt blob all return null here and fall through
+        // to exactly the behaviour this function had before (his question, 15 Dec: "if the leaflet is
+        // not downloaded, how does it reach the user").
+        com.younes.ypharma.data.LocalLeaflet.read(productId, lang)?.let { if (it.isNotEmpty()) return it }
         if (bundle.isNullOrBlank()) return null
         return withContext(Dispatchers.IO) {
             primaryWithinBudget(productId, lang)

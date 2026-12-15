@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         DailyDoseWindowWorker.enqueuePeriodicWork(this)
         com.younes.ypharma.ui.theme.AppThemeState.init(applicationContext)
         com.younes.ypharma.data.DeviceCache.init(applicationContext)
+        com.younes.ypharma.data.LocalLeaflet.init(applicationContext)
         ErrorReporter.installCrashCapture(applicationContext)
         ErrorReporter.flushPending(applicationContext)
         registerNetworkFlush()
