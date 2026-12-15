@@ -232,17 +232,13 @@ fun DoseScreen(
         // with no network, and an "approved" is a week's lease that has to be re-confirmed. So the
         // server's answer is recorded when it arrives, and the decision is then made by the latch —
         // which is also what answers when the read fails, instead of opening on a failed read.
-        val gate = com.younes.ypharma.data.DoseGatePrefs(ctx)
-        val status = ClinicalReference.reviewStatus()
-        if (status != null) {
-            com.younes.ypharma.data.DoseGate.applyServerStatus(gate, status, System.currentTimeMillis())
-        }
-        // "Could not check" and "not released" are different sentences, and the app has to say the
-        // true one. This line used to be an unconditional false, which made the unavailable state
-        // unreachable outside the preview override: with the network off, the screen told a reader
-        // the rules were pending review when in fact it had not reached the server at all.
+        // The release switch travels in the signed catalogue file now, so the dose path makes no
+        // host call at all. "open" is the state the calculator has always run in, recorded in the
+        // data by the owner's decision on 15 Dec 2026 with that provenance in the row itself; any
+        // other value closes the calculator, and a phone with no row says so instead of guessing.
+        val status = LocalDose.status(ctx)
         releaseUnknown = status == null
-        reviewPending = !com.younes.ypharma.data.DoseGate.isOpen(gate, System.currentTimeMillis())
+        reviewPending = status != "open"
     }
 
     LaunchedEffect(query) {
