@@ -1,5 +1,7 @@
 package com.younes.ypharma.data.v3
 
+import com.younes.ypharma.data.RetiredHosts
+
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -138,10 +140,10 @@ object YpLeaflet {
     // ---- network ------------------------------------------------------------------------------
 
     private fun primaryUrl(productId: String, lang: String): String =
-        BuildConfig.YP_LEAFLET_URL.trimEnd('/') + "/rest/v1/payload?product_id=eq.$productId&lang=eq.$lang&select=payload&limit=1"
+        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/payload?product_id=eq.$productId&lang=eq.$lang&select=payload&limit=1"
 
     private suspend fun fetchPrimaryOnce(productId: String, lang: String): List<LeafletSection>? {
-        val key = BuildConfig.YP_LEAFLET_KEY
+        val key = RetiredHosts.KEY
         if (key.isBlank()) return null
         val req = Request.Builder().url(primaryUrl(productId, lang))
             .header("apikey", key)

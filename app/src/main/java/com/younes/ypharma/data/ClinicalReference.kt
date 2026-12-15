@@ -466,7 +466,7 @@ object ClinicalReference {
     }
 
     private fun catalogUrl(path: String): String =
-        BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/') + "/rest/v1/" + path
+        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
 
     /**
      * Dose rules and interaction pairs live in the unified project's api schema, and CLINICAL_URL
@@ -474,7 +474,7 @@ object ClinicalReference {
      * get() and post(), because the URL alone answers 404 or 401 with the data sitting there.
      */
     private fun clinicalUrl(path: String): String =
-        BuildConfig.CLINICAL_URL.trimEnd('/') + "/rest/v1/" + path
+        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
 
     /** The schema every clinical read must name. Measured 2026-12-10 on the unified project:
      *  without it PostgREST resolves to public and answers 404 "Could not find the table", which
@@ -485,7 +485,7 @@ object ClinicalReference {
     /** The credential of the project these views live in. Measured 2026-12-10: api.dose_product_public
      *  answers 200 with YP_API_KEY and 401 "Invalid API key" with the retired clinical project's key,
      *  so the base URL and the key have to come from the same project. Not a fallback chain. */
-    private val clinicalKey: String get() = BuildConfig.YP_API_KEY
+    private val clinicalKey: String get() = RetiredHosts.KEY
 
     /** L-03: any value that reaches a PostgREST filter is percent-encoded, never interpolated raw.
      *  A rule key is ASCII today, but a key with an ampersand or a space would otherwise end the
@@ -494,7 +494,7 @@ object ClinicalReference {
         URLEncoder.encode(v, StandardCharsets.UTF_8.toString())
 
     private fun detailsUrl(path: String): String =
-        BuildConfig.DETAILS_URL.trimEnd('/') + "/rest/v1/" + path
+        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
 
     private fun post(url: String, body: String, key: String): String? {
         val req = Request.Builder()
@@ -964,7 +964,7 @@ object ClinicalReference {
     suspend fun labelInteractions(productId: Long, arabic: Boolean): LabelInteraction = withContext(Dispatchers.IO) {
         try {
             val json = get(detailsUrl("package_details?row_no=eq.$productId&limit=1"),
-                BuildConfig.DETAILS_ANON_KEY, profile = null)
+                RetiredHosts.KEY, profile = null)
                 ?: return@withContext LabelInteraction.Failed("leaflet service unavailable")
             val arr = JSONArray(json)
             if (arr.length() == 0) return@withContext LabelInteraction.NotCovered

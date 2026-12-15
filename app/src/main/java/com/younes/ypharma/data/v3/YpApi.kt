@@ -1,5 +1,7 @@
 package com.younes.ypharma.data.v3
 
+import com.younes.ypharma.data.RetiredHosts
+
 import com.younes.ypharma.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,13 +29,13 @@ object YpApi {
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     }
-    private val base: String get() = BuildConfig.YP_API_URL.trimEnd('/') + "/rest/v1/"
-    val leafletBase: String get() = BuildConfig.YP_LEAFLET_BASE_URL.trimEnd('/') + "/"
+    private val base: String get() = RetiredHosts.BASE.trimEnd('/') + "/rest/v1/"
+    val leafletBase: String get() = RetiredHosts.BASE.trimEnd('/') + "/"
 
     private fun builder(path: String): Request.Builder = Request.Builder().url(base + path)
-        .header("apikey", BuildConfig.YP_API_KEY)
+        .header("apikey", RetiredHosts.KEY)
         // A legacy anon key is a JWT and also goes as Bearer; an sb_publishable_ key is not a JWT and must not.
-        .apply { if (BuildConfig.YP_API_KEY.startsWith("eyJ")) header("Authorization", "Bearer ${BuildConfig.YP_API_KEY}") }
+        .apply { if (RetiredHosts.KEY.startsWith("eyJ")) header("Authorization", "Bearer ${RetiredHosts.KEY}") }
         .header("Accept-Profile", PROFILE)
         .header("Content-Profile", PROFILE)
 

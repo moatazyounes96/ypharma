@@ -62,16 +62,23 @@ object CloudCatalogRepository {
     val db1 = EndpointConfig(
         id = "db1",
         name = "EDA Shard 1 (eda-drugs-b)",
-        baseUrl = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/'),
-        anonKey = BuildConfig.SUPABASE_PRIMARY_ANON_KEY
+        baseUrl = RetiredHosts.BASE.trimEnd('/'),
+        anonKey = RetiredHosts.KEY
     )
 
     val db2 = EndpointConfig(
         id = "db2",
         name = "EDA Shard 2",
-        baseUrl = BuildConfig.SUPABASE_SECONDARY_URL.trimEnd('/'),
-        anonKey = BuildConfig.SUPABASE_SECONDARY_ANON_KEY
+        baseUrl = RetiredHosts.BASE.trimEnd('/'),
+        anonKey = RetiredHosts.KEY
     )
+
+    /**
+     * True when the catalogue hosts are gone. They are: the owner retired them on 2026-12-15 and
+     * every catalogue read comes from the file on the phone now. These functions answer "nothing"
+     * instead of building a request against a blank base.
+     */
+    private val catalogueRetired: Boolean get() = db1.baseUrl.isBlank()
 
     /** True when both configured URLs point at the same Supabase project (the single-project layout). Then db2 is skipped so nothing is queried or listed twice. */
     val singleProject: Boolean = db1.baseUrl == db2.baseUrl
@@ -289,6 +296,7 @@ object CloudCatalogRepository {
         limit: Int = 25,
         offset: Int = 0
     ): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
+        if (catalogueRetired) return@withContext Resource.Error("no catalogue server", isOffline = true)
         val safeLimit = limit.coerceAtMost(AntiScrapingGuard.MAX_PAGE_SIZE)
 
         val guardCheck = AntiScrapingGuard.validateRequest(safeLimit)
@@ -451,6 +459,7 @@ object CloudCatalogRepository {
      * Grouping to one card per product is per category already (its key includes the category).
      */
     suspend fun searchAll(query: String, perCategory: Int = 8): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
+        if (catalogueRetired) return@withContext Resource.Error("no catalogue server", isOffline = true)
         val guardCheck = AntiScrapingGuard.validateRequest(perCategory)
         if (guardCheck.isFailure) {
             return@withContext Resource.Error(guardCheck.exceptionOrNull()?.message ?: "Request throttled.")
@@ -697,12 +706,12 @@ object CloudCatalogRepository {
      */
     /** Section provenance tags (scope + source) from package_section_sources; best effort. */
     private fun fetchSectionSources(base: String, rowNo: Long): Map<String, Pair<String, String>> {
-        if (base.isBlank() || BuildConfig.DETAILS_ANON_KEY.isBlank()) return emptyMap()
+        if (base.isBlank() || RetiredHosts.KEY.isBlank()) return emptyMap()
         return try {
             val req = Request.Builder()
                 .url("$base/rest/v1/package_section_sources?row_no=eq.${rowNo}&select=field,scope,source")
-                .addHeader("apikey", BuildConfig.DETAILS_ANON_KEY)
-                .addHeader("Authorization", "Bearer ${BuildConfig.DETAILS_ANON_KEY}")
+                .addHeader("apikey", RetiredHosts.KEY)
+                .addHeader("Authorization", "Bearer ${RetiredHosts.KEY}")
                 .addHeader("Accept", "application/json")
                 .get().build()
             httpClient.newCall(req).execute().use { resp ->
@@ -840,6 +849,7 @@ object CloudCatalogRepository {
      * network off). Empty now means empty; null means ask again later.
      */
     suspend fun fetchSameIngredient(item: PackageDetail, limit: Int = 24): List<AltRow>? = withContext(Dispatchers.IO) {
+        if (catalogueRetired) return@withContext null
         var ing = item.activeIngredientEn?.trim().orEmpty()
         if (ing.equals("null", true)) ing = ""
         try {
@@ -953,6 +963,7 @@ object CloudCatalogRepository {
      */
     suspend fun fetchAtcAlternatives(item: PackageDetail, prefixLen: Int = 4, limit: Int = 24): AtcAlternatives? =
         withContext(Dispatchers.IO) {
+            if (catalogueRetired) return@withContext null
             try {
                 val json = JSONObject()
                     .put("p_category", item.category)
@@ -1108,6 +1119,7 @@ object CloudCatalogRepository {
 
     /** 1044: per-pharmacy rows from the price script (pharmacy_prices). Empty when none. */
     suspend fun fetchPharmacyPrices(category: String, rowNo: Long): List<PharmacyPrice> = withContext(Dispatchers.IO) {
+        if (catalogueRetired) return@withContext emptyList()
         if (!isKnownCategory(category)) return@withContext emptyList()
         try {
             val req = newRequestBuilder(db1, "pharmacy_prices?category=eq.${encodeCategory(category)}&row_no=eq.$rowNo&select=source,source_url,price,in_stock,checked_at,image_url&order=price.asc").get().build()
@@ -1184,13 +1196,13 @@ object CloudCatalogRepository {
     }
 
     private fun withLeaflet(item: PackageDetail): PackageDetail {
-        val base = BuildConfig.DETAILS_URL.trimEnd('/')
-        if (base.isBlank() || BuildConfig.DETAILS_ANON_KEY.isBlank()) return item
+        val base = RetiredHosts.BASE.trimEnd('/')
+        if (base.isBlank() || RetiredHosts.KEY.isBlank()) return item
         return try {
             val req = Request.Builder()
                 .url("$base/rest/v1/package_details?row_no=eq.${item.rowNo}&limit=1")
-                .addHeader("apikey", BuildConfig.DETAILS_ANON_KEY)
-                .addHeader("Authorization", "Bearer ${BuildConfig.DETAILS_ANON_KEY}")
+                .addHeader("apikey", RetiredHosts.KEY)
+                .addHeader("Authorization", "Bearer ${RetiredHosts.KEY}")
                 .addHeader("Accept", "application/json")
                 .get().build()
             httpClient.newCall(req).execute().use { resp ->
@@ -1224,6 +1236,7 @@ object CloudCatalogRepository {
      * cannot read as an answer about how a medicine is stored.
      */
     suspend fun searchStorageOrNull(query: String, patterns: List<String>, limit: Int = 30): List<StorageHit>? = withContext(Dispatchers.IO) {
+        if (catalogueRetired) return@withContext null
         // F12: this path used to bypass the guard entirely.
         val guardCheck = AntiScrapingGuard.validateBulkRequest(limit)
         if (guardCheck.isFailure) return@withContext null
