@@ -2,8 +2,15 @@ package com.younes.ypharma
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -17,12 +24,20 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.screens2.DbSectionCard
 import com.younes.ypharma.ui.screens2.DbStage
+import com.younes.ypharma.ui.screens2.PartProgress
+import com.younes.ypharma.ui.screens2.PartStage
+import com.younes.ypharma.ui.screens2.UpdateSectionCard
 import com.younes.ypharma.ui.screens2.SearchScreen
 import com.younes.ypharma.ui.screens2.DbUpdateBar
 import com.younes.ypharma.ui.screens2.ddTokens
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
+import com.younes.ypharma.ui.components.YpHeader
+import com.younes.ypharma.ui.theme.HeaderStatusBar
+import com.younes.ypharma.ui.theme.HeaderStatusBarColor
+import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.YpColor
+import com.younes.ypharma.ui.theme.statusBarWantsDarkIcons
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
@@ -77,6 +92,9 @@ class DbUpdateShotTest {
         for (part in DeviceDb.Part.values()) {
             File(ctx.filesDir, part.versionName).delete()
             File(ctx.filesDir, part.metaName).delete()
+            // The file too: presence is the database now, so a leaked one would make the next test
+            // believe the phone already holds it.
+            File(ctx.filesDir, part.dbName).delete()
         }
         DeviceDb.close()
     }
@@ -121,6 +139,19 @@ class DbUpdateShotTest {
         for ((part, m) in parts) {
             File(ctx.filesDir, part.versionName).writeText(m.version.toString())
             File(ctx.filesDir, part.metaName).writeText(jsonOf(m))
+            // The file itself, because what the phone holds is the file: the card reads its presence
+            // from the database, not from the little version file beside it.
+            installedFile(part)
+        }
+    }
+
+    /** A real, tiny database of ours, so "installed" means a file search could open. */
+    private fun installedFile(part: DeviceDb.Part) {
+        val f = File(ctx.filesDir, part.dbName)
+        f.delete()
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
+            db.execSQL("CREATE TABLE build_info (key TEXT PRIMARY KEY, value TEXT)")
+            db.execSQL("INSERT INTO build_info VALUES ('format','yp-db')")
         }
     }
 
@@ -173,10 +204,16 @@ class DbUpdateShotTest {
         }
     }
 
-    private fun card(name: String, arabic: Boolean, dark: Boolean, newer: DeviceDb.Meta? = null) {
+    private fun card(
+        name: String,
+        arabic: Boolean,
+        dark: Boolean,
+        newer: DeviceDb.Meta? = null,
+        parts: Map<DeviceDb.Part, PartProgress>? = null,
+    ) {
         shoot(name, arabic, dark) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                DbSectionCard(arabic = arabic, tokens = ddTokens(), previewNewer = newer)
+                DbSectionCard(arabic = arabic, tokens = ddTokens(), previewNewer = newer, previewParts = parts)
             }
         }
     }
@@ -248,5 +285,138 @@ class DbUpdateShotTest {
     @Test fun cardOfferArabicLight() {
         seedInstalled()
         card("db-card-offer-ar-light", arabic = true, dark = false, newer = newerMeta)
+    }
+
+    // ---- the rows: one transferring, one stopped (15 Dec)
+
+    /** Static halfway through, the other two queued behind it. */
+    @Test fun cardRowMidDownloadArabic() {
+        seedInstalled()
+        card(
+            "db-card-row-mid-ar", arabic = true, dark = false,
+            parts = mapOf(
+                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 7_262_258L, total = 21_359_584L),
+                DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
+                DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
+            ),
+        )
+    }
+
+    @Test fun cardRowMidDownloadEnglish() {
+        seedInstalled()
+        card(
+            "db-card-row-mid-en", arabic = false, dark = false,
+            parts = mapOf(
+                DeviceDb.Part.Static to PartProgress(PartStage.Active, done = 7_262_258L, total = 21_359_584L),
+                DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
+                DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
+            ),
+        )
+    }
+
+    /** The same row after the stop: no progress, the size still quoted, a download offered again. */
+    @Test fun cardRowStoppedArabic() {
+        seedInstalled()
+        card(
+            "db-card-row-stopped-ar", arabic = true, dark = false,
+            parts = mapOf(
+                DeviceDb.Part.Static to PartProgress(PartStage.Stopped),
+                DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
+                DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
+            ),
+        )
+    }
+
+    @Test fun cardRowStoppedEnglish() {
+        seedInstalled()
+        card(
+            "db-card-row-stopped-en", arabic = false, dark = false,
+            parts = mapOf(
+                DeviceDb.Part.Static to PartProgress(PartStage.Stopped),
+                DeviceDb.Part.Changing to PartProgress(PartStage.Waiting),
+                DeviceDb.Part.Leaflet to PartProgress(PartStage.Waiting),
+            ),
+        )
+    }
+
+    // ---- the Settings block: the three versions where he asked for them
+
+    private fun settingsBlock(name: String, arabic: Boolean, dark: Boolean) {
+        shoot(name, arabic, dark) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                UpdateSectionCard(arabic = arabic, tokens = ddTokens(), onOpenUpdates = {})
+            }
+        }
+    }
+
+    @Test fun settingsShowsThreeVersionsArabic() {
+        seedInstalled()
+        settingsBlock("settings-db-versions-ar", arabic = true, dark = false)
+    }
+
+    @Test fun settingsShowsThreeVersionsEnglish() {
+        seedInstalled()
+        settingsBlock("settings-db-versions-en", arabic = false, dark = false)
+    }
+
+    // ---- the status bar taking the header's colour
+
+    /**
+     * The system bar is drawn by the platform, so a Robolectric capture of the app cannot include it.
+     * What is drawn here is the app's own decision: the colour it reports for the bar, and the icon
+     * tint it computes from that colour, painted in a band of the real status-bar height above the
+     * real header. The band's fill is `HeaderStatusBar.current`, not a value copied by hand.
+     */
+    private fun statusBarFrame(
+        name: String,
+        arabic: Boolean,
+        dark: Boolean,
+        header: @androidx.compose.runtime.Composable () -> Unit,
+    ) {
+        shoot(name, arabic, dark) {
+            val palette = LocalAppTheme.current
+            val bar = HeaderStatusBar.current ?: palette.bgPage
+            val ink = if (statusBarWantsDarkIcons(bar)) Color(0xFF1A1A1A) else Color.White
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().height(24.dp).background(bar).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("12:30", color = ink, fontSize = 10.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text("▮▮▮  87%", color = ink, fontSize = 10.sp)
+                }
+                header()
+            }
+        }
+    }
+
+    @Test fun statusBarOnNavyHeaderArabic() = statusBarFrame("status-bar-navy-ar", arabic = true, dark = false) {
+        YpHeader(home = true) {
+            Text("ypharma", color = Color.White, fontSize = 20.sp)
+            Text("ابحث عن دواء", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+        }
+    }
+
+    @Test fun statusBarOnNavyHeaderEnglish() = statusBarFrame("status-bar-navy-en", arabic = false, dark = false) {
+        YpHeader(home = true) {
+            Text("ypharma", color = Color.White, fontSize = 20.sp)
+            Text("Search a medicine", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+        }
+    }
+
+    /** A light header in the dark theme: the case where the theme's flag and the bar disagree. */
+    @Test fun statusBarOnLightHeaderDarkThemeEnglish() = statusBarFrame("status-bar-light-dark-en", arabic = false, dark = true) {
+        HeaderStatusBarColor(Color(0xFFF4F6F9))
+        Column(Modifier.fillMaxWidth().background(Color(0xFFF4F6F9)).padding(20.dp)) {
+            Text("Updates", color = Color(0xFF141926), fontSize = 18.sp)
+        }
+    }
+
+    /** No header: the bar takes the page background, so there is no strip of another colour. */
+    @Test fun statusBarWithoutHeaderArabic() = statusBarFrame("status-bar-headerless-ar", arabic = true, dark = false) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text("التحديثات", color = YpColor.Navy, fontSize = 18.sp)
+        }
     }
 }
