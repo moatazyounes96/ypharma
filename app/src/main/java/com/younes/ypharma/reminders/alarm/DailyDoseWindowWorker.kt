@@ -24,7 +24,7 @@ class DailyDoseWindowWorker(
             // 2. Schedule upcoming alarms for next 48 hours
             val now = System.currentTimeMillis()
             val twoDaysAhead = now + (48 * 3600000L)
-            val upcoming = db.doseEventDao().getEventsBetweenDirect(now, twoDaysAhead)
+            val upcoming = db.doseEventDao().getPendingOrSnoozedEventsBetweenDirect(now, twoDaysAhead)
             for (item in upcoming) {
                 if (item.event.effectiveAt() > now) {
                     AlarmScheduler.scheduleDoseAlarm(applicationContext, item.event.id, item.event.effectiveAt())

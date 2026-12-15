@@ -423,9 +423,11 @@ fun YpMintButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         // The label is the thing that moves here, not the brand mint: navy #132A4E was 4.20:1 on the
         // light mint and white was 1.89:1 on the dark one. This ink measures 4.96:1 on #0E9F66 and
         // 8.94:1 on #4FD39C, so one label colour is legible on the mint in both themes.
+        val btnBg = YpColor.Mint
+        val btnInk = if (0.2126f * btnBg.red + 0.7152f * btnBg.green + 0.0722f * btnBg.blue > 0.42f) Color(0xFF09090B) else Color.White
         Text(text, style = YpType.BodyStrong16.copy(fontSize = fontSizeSp.sp,
             fontFamily = if (arabic) YpFont.Arabic else YpFont.Quicksand,
-            fontWeight = FontWeight.W700, color = Color(0xFF0C1D36)))
+            fontWeight = FontWeight.W700, color = btnInk))
     }
 }
 

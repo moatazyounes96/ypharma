@@ -443,7 +443,7 @@ internal fun DdNoticeCard(
     // On a dark page a 10% tint over the canvas turns muddy olive and the amber body text sits too
     // close to it in value. The dark themes blend the tint into the panel instead, so the banner reads
     // as a surface with a visible edge, and lift the body to the primary ink.
-    val dark = com.younes.ypharma.ui.theme.AppThemeState.isDark
+    val dark = tokens.isDark
     val ground = when {
         quiet -> tokens.panel
         dark -> androidx.compose.ui.graphics.lerp(tokens.panel, tint, 0.22f)
@@ -530,7 +530,7 @@ internal fun DdConfirmDialog(
         text = { Text(body) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(confirm, color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
+                Text(confirm, color = if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFFF87171) else Color(0xFFB3261E), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(cancel) } },

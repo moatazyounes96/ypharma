@@ -32,6 +32,6 @@ fun ypSwitchColors(): SwitchColors = SwitchDefaults.colors(
     checkedTrackColor = YpColor.Mint,
     checkedBorderColor = YpColor.Mint,
     uncheckedThumbColor = Color.White,
-    uncheckedTrackColor = Color(0xFFC5CDDB),
-    uncheckedBorderColor = Color(0xFFA9B4C8)
+    uncheckedTrackColor = if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF27272A) else Color(0xFFC5CDDB),
+    uncheckedBorderColor = if (com.younes.ypharma.ui.theme.AppThemeState.isDark) Color(0xFF3F3F46) else Color(0xFFA9B4C8)
 )

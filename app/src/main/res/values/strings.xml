@@ -128,4 +128,9 @@
     <string name="profile_mother">Mother</string>
     <string name="profile_child">Child</string>
     <string name="action_add_profile">Add Profile</string>
+
+    <!-- Widget -->
+    <string name="widget_title_next_dose">ypharma · Next Dose</string>
+    <string name="widget_no_upcoming">No upcoming doses</string>
+    <string name="widget_tap_to_open">Tap to open</string>
 </resources>

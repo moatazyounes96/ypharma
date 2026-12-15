@@ -1,5 +1,6 @@
 package com.younes.ypharma.data
 
+import com.younes.ypharma.ui.screens2.DATA_UPDATE_KINDS
 import com.younes.ypharma.ui.screens2.NotifCategory
 import com.younes.ypharma.ui.screens2.classifyNotification
 import org.json.JSONArray
@@ -155,6 +156,63 @@ internal suspend fun clearInstalledVersionUpdates(
     if (body == null) return NotifUpdateCleared(0, 0)
     val rows = notifUpdateRows(body)
     val ids = supersededUpdateIds(rows, installedVersionName, installedVersionCode)
+    if (ids.isEmpty()) return NotifUpdateCleared(0, 0)
+    val unreadIds = rows.filter { it.id in ids && it.unread }.map { it.id }.toSet()
+    var deleted = 0
+    var deletedUnread = 0
+    for (id in ids) {
+        val r = try {
+            CommunityApi.notifDelete(id)
+        } catch (_: Throwable) {
+            null
+        }
+        if (r != null && r.ok && r.data?.optBoolean("deleted") == true) {
+            deleted++
+            if (id in unreadIds) deletedUnread++
+        }
+    }
+    return NotifUpdateCleared(deleted, deletedUnread)
+}
+
+
+/** A database build id as a notification spells it: 2026121401. */
+private val DATA_VERSION_IN_TEXT = Regex("""\b20\d{8}\b""")
+
+/**
+ * True when this row announces a catalogue database the phone has already reached.
+ *
+ * The app-version rule above cannot answer this: a data row carries a build id (2026121401), not a
+ * dotted version name, and comparing it to the APK's version code would either never clear it or
+ * clear it on the wrong day. The phone's stored database version is the only thing that decides.
+ *
+ * A phone with no database yet (version 0) keeps the row: it is the notification that will send it
+ * to the download, and hiding it there would remove the only pointer.
+ */
+internal fun isSupersededDataUpdate(
+    kind: String,
+    title: String,
+    body: String,
+    installedDataVersion: Long,
+): Boolean {
+    if (kind.trim().lowercase() !in DATA_UPDATE_KINDS) return false
+    if (installedDataVersion <= 0L) return false
+    val named = DATA_VERSION_IN_TEXT.findAll(title + "\n" + body).map { it.value }.toSet().singleOrNull()
+        ?: return false
+    return named.toLong() <= installedDataVersion
+}
+
+/** Ids of the database notifications the phone's copy has already reached. */
+internal fun supersededDataUpdateIds(rows: List<NotifUpdateRow>, installedDataVersion: Long): List<String> =
+    rows.filter { isSupersededDataUpdate(it.targetKind, it.title, it.body, installedDataVersion) }.map { it.id }
+
+/**
+ * Deletes the database notifications the phone's copy has already reached, from the same body the
+ * app-version clear reads. Best-effort for the same reason: a failed delete waits for the next start.
+ */
+internal suspend fun clearInstalledDataUpdates(body: JSONObject?, installedDataVersion: Long): NotifUpdateCleared {
+    if (body == null || installedDataVersion <= 0L) return NotifUpdateCleared(0, 0)
+    val rows = notifUpdateRows(body)
+    val ids = supersededDataUpdateIds(rows, installedDataVersion)
     if (ids.isEmpty()) return NotifUpdateCleared(0, 0)
     val unreadIds = rows.filter { it.id in ids && it.unread }.map { it.id }.toSet()
     var deleted = 0

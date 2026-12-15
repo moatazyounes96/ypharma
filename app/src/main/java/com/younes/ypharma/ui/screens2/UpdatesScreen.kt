@@ -119,7 +119,12 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
+    // Declared before check(): a local is not visible above its own declaration, and the review's
+    // guard on the top of check() read it two lines too early.
+    var downloading by remember { mutableStateOf(false) }
+
     fun check() {
+        if (checking || downloading) return
         checking = true; upToDate = false; failed = false; message = null
         scope.launch {
             when (val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }) {
@@ -130,7 +135,6 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
-    var downloading by remember { mutableStateOf(false) }
 
     fun download(u: AppUpdate) {
         if (downloading) return
@@ -138,7 +142,12 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         scope.launch {
             try {
                 when (val r = withContext(Dispatchers.IO) {
-                    AppUpdater.download(ctx, u) { d, t -> if (t > 0) progress = (d.toFloat() / t).coerceIn(0f, 1f) }
+                    AppUpdater.download(ctx, u) { d, t ->
+                        if (t > 0) {
+                            val p = (d.toFloat() / t).coerceIn(0f, 1f)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { progress = p }
+                        }
+                    }
                 }) {
                     is AppUpdater.Download.Ready -> { file = r.file; message = if (arabic) "تم التحميل والتحقق. اضغط تثبيت." else "Downloaded and verified. Tap install." }
                     AppUpdater.Download.HashMismatch -> message = if (arabic) "فشل التحقق من الملف. لم يتم التثبيت." else "File check failed. Nothing was installed."
@@ -263,6 +272,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                 )
             }
         }
+
+        // The database's own card, directly under the app's: the same page answers "which app am I
+        // on" and "which data am I on", which are two different questions with two different dates.
+        DbSectionCard(arabic = arabic, tokens = tokens)
 
         Text(
             if (arabic) "ما الجديد" else "What's new",

@@ -102,9 +102,10 @@ jobs:
       # One --tests per class: passing a comma list as a single argument matches nothing (that is
       # what every multi-class frame run on the other workflow was doing).
       - name: Render the classes
+        id: render
         run: |
           set -uo pipefail
-          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest"
+          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest DbUpdateShotTest"
           : > render.log
           failed=""
           for c in $classes; do
@@ -139,8 +140,25 @@ jobs:
           ls -l /tmp/rendered | head -60
           echo "frames collected: $(find /tmp/rendered -name '*.png' | wc -l)"
 
-      - name: Publish the frames to a branch
+      - name: Count the frames
+        id: frames
         if: always()
+        run: |
+          set -uo pipefail
+          n=$(find /tmp/rendered -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          if [ "$n" -ge 20 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          echo "frames produced: $n"
+          # A compile failure produces render.log and nothing else. Publishing that would force-push an
+          # empty frames directory over the last good set, which is what happened on 14 Dec 2026 (run
+          # 49344480432): every frame on ci/rendered-frames became a 404 while the log looked normal.
+          # The branch is reviewed against, so a red run must leave it exactly as it was.
+          if [ "$n" -lt 20 ]; then
+            echo "::warning::only $n frames produced; ci/rendered-frames is left untouched so the last good set survives"
+          fi
+
+      - name: Publish the frames to a branch
+        if: always() && steps.render.outcome == 'success' && steps.frames.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -155,6 +173,27 @@ jobs:
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/ci/rendered-frames
           echo "frames: https://github.com/${GITHUB_REPOSITORY}/tree/ci/rendered-frames"
+
+      # The guard above is right to leave the branch alone, but it also hid the reason: a compile
+      # error produces render.log and nothing else, and the log was only inside the artifact. So when
+      # the frames are too few to publish, the log goes to its own branch, where it can be read.
+      - name: Publish the log when the frames were too few to publish
+        if: always() && steps.frames.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f render.log ] || { echo "no render.log"; exit 0; }
+          mkdir -p /tmp/logbranch && cd /tmp/logbranch
+          git init -q
+          cp "$GITHUB_WORKSPACE/render.log" render.log
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "render log for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/render-log
+          echo "log: https://github.com/${GITHUB_REPOSITORY}/blob/ci/render-log/render.log"
 
       - name: Upload the frames as an artifact too
         if: always()

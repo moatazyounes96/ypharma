@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -105,6 +106,8 @@ fun HomeScreen(
     onOpenTarget: (String) -> Unit = {},
     onOpenHit: (SearchHit) -> Unit = {},
     onSelectTab: (String) -> Unit = {},
+    /** Where the no-database prompt sends the user: the updates page's database card. */
+    onOpenUpdates: () -> Unit = {},
     onCycleLanguage: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
     /** Only for the visual fixtures: a field that already carries text. */
@@ -277,18 +280,60 @@ fun HomeScreen(
                     )
                 }
                 if (showResults) {
-                    Box(Modifier.weight(1f).padding(horizontal = 16.dp).testTag("home-catalog-results")) {
+                    // imePadding: with the keyboard up, this area stops where the keyboard starts
+                    // instead of being covered by it. The no-database card's button sat under the
+                    // keyboard on the emulator (device frame en-03-search-results) - the screen
+                    // explained the problem and hid the way to act on it.
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 16.dp)
+                            .imePadding()
+                            .testTag("home-catalog-results")
+                    ) {
                         when (val state = hits) {
                             is Resource.Loading -> Column(Modifier.padding(top = 14.dp)) {
                                 repeat(2) { YpSearchItemSkeleton(); Spacer(Modifier.height(12.dp)) }
                             }
-                            is Resource.Error -> Column(Modifier.padding(top = 14.dp)) {
-                                YpHonestStateCard(
-                                    title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
-                                    message = dbFailureMessage(ar), arabic = ar,
-                                    actionLabel = if (ar) "إعادة المحاولة" else "Retry",
-                                    onAction = { refresh++ }, isWarning = true,
-                                )
+                            is Resource.Error -> {
+                                // Same rule as the search screen: with no database on the phone the
+                                // failure is not a connection problem, and "check your connection"
+                                // would send the user looking in the wrong place. The home screen is
+                                // where the walk actually landed, so this is the card a fresh
+                                // install sees first.
+                                val hctx = androidx.compose.ui.platform.LocalContext.current
+                                // A preview override supplies rows without a database; the prompt
+                                // must not stand in front of them (SearchPanelDismissTest).
+                                val noDb = SearchPreviewOverride == null &&
+                                    !com.younes.ypharma.data.DeviceDb.hasDatabase(
+                                        hctx, com.younes.ypharma.data.DeviceDb.Part.Static
+                                    )
+                                Column(
+                                    Modifier
+                                        .padding(top = 14.dp)
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    if (noDb) {
+                                        YpHonestStateCard(
+                                            title = if (ar) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
+                                            message = if (ar) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت."
+                                            else "It downloads once from the updates page, then search works without internet.",
+                                            arabic = ar,
+                                            // Navigates, does not download here: one place manages
+                                            // the three files and shows their versions and dates.
+                                            actionLabel = if (ar) "فتح صفحة التحديثات" else "Open the updates page",
+                                            onAction = onOpenUpdates,
+                                            // The keyboard takes half the screen here; without the
+                                            // circle the card and its button fit above it.
+                                            showIcon = false,
+                                        )
+                                    } else {
+                                        YpHonestStateCard(
+                                            title = if (ar) "تعذر جلب البيانات" else "Unable to load catalog",
+                                            message = dbFailureMessage(ar), arabic = ar,
+                                            actionLabel = if (ar) "إعادة المحاولة" else "Retry",
+                                            onAction = { refresh++ }, isWarning = true,
+                                        )
+                                    }
+                                }
                             }
                             is Resource.Success -> {
                                 val rows = state.data
@@ -439,7 +484,7 @@ private fun HomeRecents(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(end = 16.dp),
             ) {
-                items(queries, key = { it }) { q ->
+                items(queries.distinct(), key = { it }) { q ->
                     Text(
                         text = q,
                         style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary),
@@ -462,9 +507,9 @@ private fun HomeRecents(
             LaunchedEffect(recents.map { it.id }) {
                 recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
                     val n = if (h.productId != null) {
-                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                     } else {
-                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                         (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
                     }
                     if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
@@ -591,7 +636,7 @@ private fun HomeSlideRail(
                 }
             }
         ) {
-            items(slides, key = { it.id }) { slide ->
+            items(slides.withIndex().toList(), key = { "${it.value.id}-${it.index}" }) { (_, slide) ->
                 HomeSlideCard(slide, arabic, cardWidth) {
                     // An unknown or empty target does nothing at all: no dead navigation, no crash.
                     slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)

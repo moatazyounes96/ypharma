@@ -251,7 +251,7 @@ object NameIndex {
             }
 
             val now = System.currentTimeMillis()
-            val cacheMissingOrStale = !f.exists() || now - f.lastModified() > MAX_AGE_MS
+            val cacheMissingOrStale = !everDownloaded || !f.exists() || now - f.lastModified() > MAX_AGE_MS
             val retryWindowPassed = now - lastRefreshAttemptMs >= RETRY_INTERVAL_MS
             if (cacheMissingOrStale && retryWindowPassed) {
                 lastRefreshAttemptMs = now

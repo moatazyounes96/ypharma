@@ -280,7 +280,9 @@ fun AdherenceHistoryScreen(
                                     profileName = if (arabic) "المستخدم (أنا)" else "Patient",
                                     adherenceRate = adherencePercent,
                                     activePlans = activePlans.filter { it.plan.isActive },
-                                    recentDoses = dosesLast30Days.sortedByDescending { it.event.effectiveAt() }
+                                    recentDoses = dosesLast30Days
+                                        .filter { it.event.effectiveAt() <= System.currentTimeMillis() || it.event.status != DoseStatus.PENDING }
+                                        .sortedByDescending { it.event.effectiveAt() }
                                 )
                             }
                             if (pdfFile != null) {
@@ -288,7 +290,12 @@ fun AdherenceHistoryScreen(
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = com.younes.ypharma.ui.screens2.ddTokens().brand,
+                        contentColor = com.younes.ypharma.ui.screens2.ddTokens().brand.let { b ->
+                            if (0.2126f * b.red + 0.7152f * b.green + 0.0722f * b.blue > 0.48f) Color(0xFF06281F) else Color.White
+                        }
+                    )
                 ) {
                     Text((if (arabic) "تصدير" else stringResource(R.string.btn_export)), fontWeight = FontWeight.Bold)
                 }

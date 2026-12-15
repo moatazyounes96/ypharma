@@ -292,6 +292,7 @@ private fun AppNavHost(lang: AppLanguage) {
 
     // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
     val signedInId = com.younes.ypharma.data.AuthStore.signedInId
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(signedInId, lang) {
         if (signedInId != null) {
             try {
@@ -316,11 +317,19 @@ private fun AppNavHost(lang: AppLanguage) {
                         com.younes.ypharma.BuildConfig.VERSION_NAME,
                         com.younes.ypharma.BuildConfig.VERSION_CODE,
                     )
+                    // A database notification for a build this phone already holds goes the same way,
+                    // and by its own rule: a data row carries a build id, not a version name, so the
+                    // APK comparison above can never answer for it (14 Dec, the local database).
+                    val dataCleared = com.younes.ypharma.data.clearInstalledDataUpdates(
+                        body,
+                        com.younes.ypharma.data.DeviceDb.storedVersion(appCtx),
+                    )
                     // Only a real answer writes a number. A failed call, or a body without the field,
                     // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
                     com.younes.ypharma.ui.components.NotifBadge.count =
                         if (body != null && body.has("unread")) {
-                            (body.optInt("unread", 0) - cleared.deletedUnread).coerceAtLeast(0)
+                            (body.optInt("unread", 0) - cleared.deletedUnread - dataCleared.deletedUnread)
+                                .coerceAtLeast(0)
                         } else null
                 }
             } catch (_: Throwable) { }
@@ -440,7 +449,11 @@ private fun AppNavHost(lang: AppLanguage) {
                                 }
                             )
                         },
-                        onOpenSaved = { nav.navigate("saved") }
+                        onOpenSaved = { nav.navigate("saved") },
+                        // The no-database prompt sends the user to the updates page, whose database
+                        // card is the one place that starts a download and shows the three files with
+                        // their versions and dates (owner, 14 Dec).
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                     )
                 }
 
@@ -733,7 +746,13 @@ private fun AppNavHost(lang: AppLanguage) {
                     )
                 }
 
-                composable("dm_thread/{otherId}?name={name}") { entry ->
+                composable(
+                    "dm_thread/{otherId}?name={name}",
+                    arguments = listOf(
+                        navArgument("otherId") { type = NavType.StringType },
+                        navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = "" }
+                    )
+                ) { entry ->
                     com.younes.ypharma.ui.screens2.DmThreadScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         otherId = entry.arguments?.getString("otherId") ?: "",
@@ -790,6 +809,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = cat,
                         retention = searchRetention,
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -818,6 +838,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = null,
                         retention = searchRetention,
+                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -864,6 +885,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     AlternativesScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onOpenDetail = { rn, cat -> nav.navigate("detail/$cat/$rn") },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -885,7 +907,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     )
                 ) { entry ->
                     val cat = entry.arguments?.getString("category") ?: "drugs"
-                    val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
+                    val rowNo = entry.arguments?.getLong("rowNo") ?: 1L
                     val pid = entry.arguments?.getString("productId")?.takeIf { it.isNotBlank() }
                     // One line of evidence for a stored key, at the one place every entry path passes
                     // through: a search result, a recents row, a saved row, a deep link. A key stored on
@@ -903,7 +925,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
                         },
-                        onDose = { nav.navigate("dose") },
+                        onDose = { nav.navigate("dose_calc") { launchSingleTop = true } },
                         // H-01: an alternative row opens in its own department. This was "detail/drugs/$rn",
                         // so an alternative from cosmetics, supplements or devices opened as a drug.
                         onOpenItem = { rn, cat ->

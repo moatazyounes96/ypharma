@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: () -> Unit = {}) {
     fun t(ar: String, en: String) = if (arabic) ar else en
     val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler { onBack() }
     var mode by remember { mutableStateOf(0) } // 0 = current password, 1 = code by email
     var current by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -55,12 +56,14 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
             busy = false
             if (r == AuthStore.Result.OK) {
                 ok = true; msg = t("تم تغيير كلمة المرور.", "Password changed.")
-                current = ""; code = ""; np = ""; np2 = ""
+                current = ""; code = ""; codeSent = false; np = ""; np2 = ""
             } else fail(
                 when (r) {
                     AuthStore.Result.SHORT_PASSWORD -> t("كلمة المرور 8 أحرف على الأقل وتحتوي على حروف وأرقام.", "Use at least 8 characters with letters and numbers.")
+                    AuthStore.Result.SAME_PASSWORD -> t("كلمة المرور الجديدة يجب أن تختلف عن القديمة.", "The new password must be different from the old one.")
                     AuthStore.Result.SESSION_EXPIRED -> t("انتهت الجلسة. سجّل الدخول مرة أخرى.", "Your session expired. Sign in again.")
                     AuthStore.Result.RATE_LIMIT -> t("محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.", "Too many attempts. Wait a minute and try again.")
+                    AuthStore.Result.NETWORK -> t("تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.", "Couldn't reach the server. Check your connection and try again.")
                     else -> t("تعذر تغيير كلمة المرور. حاول مرة أخرى.", "Couldn't change the password. Try again.")
                 }
             )
@@ -98,7 +101,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                 if (mode == 0) {
                     YpField(t("كلمة المرور الحالية", "Current password"), current, { current = it }, KeyboardType.Password, secret = !show)
                 } else {
-                    Text(email, color = YpColor.Text, fontSize = 13.sp)
+                    Text("\u2066$email\u2069", color = YpColor.Text, fontSize = 13.sp)
                     Spacer(Modifier.height(8.dp))
                     if (!codeSent) {
                         YpPrimaryButton(text = t("ابعت الكود", "Send the code"), enabled = !busy) {
@@ -126,7 +129,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                 Spacer(Modifier.height(16.dp))
                 YpPrimaryButton(
                     text = t("حفظ كلمة المرور", "Save the password"),
-                    enabled = !busy && np.isNotEmpty() && np2.isNotEmpty() && (if (mode == 0) current.isNotEmpty() else code.isNotEmpty())
+                    enabled = !busy && np.isNotEmpty() && np2.isNotEmpty() && (if (mode == 0) current.isNotEmpty() else code.length >= 6)
                 ) {
                     if (busy) return@YpPrimaryButton
                     if (np != np2) { fail(t("كلمتا المرور غير متطابقتين.", "The two passwords don't match.")); return@YpPrimaryButton }
@@ -138,6 +141,8 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                             val v = AuthStore.login(email, current)
                             busy = false
                             if (v == AuthStore.Result.OK) finishChange()
+                            else if (v == AuthStore.Result.NETWORK) fail(t("تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.", "Couldn't reach the server. Check your connection and try again."))
+                            else if (v == AuthStore.Result.RATE_LIMIT) fail(t("محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.", "Too many attempts. Wait a minute and try again."))
                             else fail(t("كلمة المرور الحالية غير صحيحة.", "The current password is wrong."))
                         }
                     } else {
@@ -146,6 +151,8 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
                             val v = AuthStore.verifyOtp(email, code, "email")
                             busy = false
                             if (v == AuthStore.Result.OK) finishChange()
+                            else if (v == AuthStore.Result.NETWORK) fail(t("تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى.", "Couldn't reach the server. Check your connection and try again."))
+                            else if (v == AuthStore.Result.RATE_LIMIT) fail(t("محاولات كثيرة. انتظر دقيقة وحاول مرة أخرى.", "Too many attempts. Wait a minute and try again."))
                             else fail(t("الكود غير صحيح أو انتهت صلاحيته.", "The code is wrong or expired."))
                         }
                     }

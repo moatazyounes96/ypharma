@@ -28,7 +28,10 @@ internal object ArNum {
      * forms stay intact too: "457 mg/5ml", "10 mg/ml".
      */
     fun measure(value: String, unit: String, arabic: Boolean): String =
-        com.younes.ypharma.ltrRun(digits(value, arabic).trim() + " " + unit(unit, arabic).trim())
+        // A non-breaking space between the number and its unit. An ordinary space at the boundary of
+        // an isolated Latin run and an Arabic word was dropped by the line breaker, which is how the
+        // progress line came out as "59.5ميجابايت" while the same pair was correct in the offer bar.
+        com.younes.ypharma.ltrRun(digits(value, arabic).trim() + "\u00A0" + unit(unit, arabic).trim())
 
     /** The same, for a value that may be absent: null stays null, so a card draws no number at all. */
     fun digitsOrNull(text: String?, arabic: Boolean): String? = text?.let { digits(it, arabic) }

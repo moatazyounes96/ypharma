@@ -9,40 +9,41 @@
 
     <TextView
         android:id="@+id/widget_title"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="ypharma · الجرعة القادمة"
+        android:text="@string/widget_title_next_dose"
         android:textColor="#FFFFFF"
         android:textSize="12sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_time"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="--:--"
+        android:textDirection="ltr"
         android:textColor="#F2C94C"
         android:textSize="22sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_drug_name"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="لا توجد جرعات قادمة"
+        android:text="@string/widget_no_upcoming"
         android:textColor="#FFFFFF"
         android:textSize="14sp" />
 
     <TextView
         android:id="@+id/widget_details"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="اضغط للفتح"
+        android:text="@string/widget_tap_to_open"
         android:textColor="#CBD5E1"
         android:textSize="11sp" />
 

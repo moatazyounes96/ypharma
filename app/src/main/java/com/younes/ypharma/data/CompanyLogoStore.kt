@@ -26,7 +26,11 @@ object CompanyLogoStore {
     @Volatile internal var urlBitmapOverride: ((String) -> Bitmap?)? = null
     /** logo_url -> "dark" | "light" from company_logo_ink, cached the same way. */
     @Volatile private var inkMap: Map<String, String>? = null
-    private val bitmaps = HashMap<String, Bitmap?>()
+    private val bitmaps = object : android.util.LruCache<String, Bitmap>(
+        ((Runtime.getRuntime().maxMemory() / 1024L) / 8L).toInt().coerceIn(4 * 1024, 24 * 1024)
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
     private const val DAY = 24L * 3600 * 1000
 
     private fun parse(text: String): Map<String, String> {
@@ -51,8 +55,8 @@ object CompanyLogoStore {
             }
         }
         val old = if (f.exists()) runCatching { parse(f.readText()) }.getOrNull() else null
-        map = old ?: emptyMap()
-        return map!!
+        if (old != null) map = old
+        return old ?: emptyMap()
     }
 
     private fun parseInk(text: String): Map<String, String> {
@@ -79,8 +83,8 @@ object CompanyLogoStore {
             }
         }
         val old = if (f.exists()) runCatching { parseInk(f.readText()) }.getOrNull() else null
-        inkMap = old ?: emptyMap()
-        return inkMap!!
+        if (old != null) inkMap = old
+        return old ?: emptyMap()
     }
 
     /**
@@ -133,7 +137,7 @@ object CompanyLogoStore {
     fun forUrl(ctx: Context, url: String?): Bitmap? {
         if (url.isNullOrBlank() || !url.startsWith("http")) return null
         urlBitmapOverride?.let { return it(url) }
-        synchronized(bitmaps) { if (bitmaps.containsKey(url)) return bitmaps[url] }
+        bitmaps.get(url)?.let { return it }
         val dir = DeviceCache.imageDir() ?: File(ctx.cacheDir, "product_images").apply { mkdirs() }
         val file = File(dir, MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + ".img")
         var bmp: Bitmap? = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
@@ -142,7 +146,7 @@ object CompanyLogoStore {
                 if (r.isSuccessful) { val b = r.body?.bytes(); if (b != null) { val tmp = File(file.parentFile, file.name + ".tmp." + Thread.currentThread().id); tmp.writeBytes(b); if (!tmp.renameTo(file)) { file.writeBytes(b); tmp.delete() }; bmp = BitmapFactory.decodeByteArray(b, 0, b.size); DeviceCache.trimImages() } }
             }
         }
-        if (bmp != null) synchronized(bitmaps) { bitmaps[url] = bmp }
+        bmp?.let { bitmaps.put(url, it) }
         return bmp
     }
 }

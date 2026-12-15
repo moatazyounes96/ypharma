@@ -91,6 +91,8 @@ fun SearchScreen(
     onBack: () -> Unit = {},
     onOpenDetail: (category: String, rowNo: Long, sourceDb: String, productId: String?) -> Unit = { _, _, _, _ -> },
     onSelectTab: (String) -> Unit = {},
+    /** Where the no-database prompt sends the user: the updates page's database card. */
+    onOpenUpdates: () -> Unit = {},
     recents: List<com.younes.ypharma.SearchHit>? = null,
     queries: List<String> = emptyList(),
     onOpenHit: (com.younes.ypharma.SearchHit) -> Unit = {},
@@ -118,6 +120,10 @@ fun SearchScreen(
     }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     var quotaExceeded by remember { mutableStateOf(false) }
+
+    // One handle for the whole screen: the bar draws it, and the empty state's download button
+    // starts it. Declared here because both of those are in different lambdas.
+    val dbUpdate = rememberDbUpdate(isArabicView)
 
     var lastKey by remember { mutableStateOf(restore?.key) }
     var searchGen by remember { mutableStateOf(0) }
@@ -171,6 +177,8 @@ fun SearchScreen(
         } else {
             searchJob?.cancel()
             searchGen++
+            lastKey = null
+            retention?.key = null
             paint(Resource.Success(emptyList()))
         }
     }
@@ -257,6 +265,16 @@ fun SearchScreen(
                         }
                     }
                 }
+            }
+
+            // The catalogue database, arriving in the background. It sits between the field and the
+            // suggestions so it can never cover a result, and every keystroke keeps answering from
+            // the files already on the phone until the rest are ready (14 Dec: search must never
+            // wait on a download). The handle itself is remembered at the top of the screen, because
+            // the empty state further down needs it too.
+            if (dbUpdate.stage != DbStage.Idle) {
+                Spacer(Modifier.height(8.dp))
+                DbUpdateBar(dbUpdate, isArabicView)
             }
 
             // Instant suggestions from the encrypted on-device name list
@@ -462,6 +480,36 @@ fun SearchScreen(
                         isWarning = true
                     )
                 }
+            } else if (!dbUpdate.ready && SearchPreviewOverride == null) {
+                // No database on the phone is not a connection failure. This branch comes before the
+                // error state on purpose: with the seed gone from the APK, a fresh install that
+                // searches has nothing local to read, and the request it used to fall back on now
+                // fails - which would tell the user to check their connection when the truth is that
+                // the 20.4 MiB file was never downloaded. The frame for this state is db-search-nodb.
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = YpSpace.S8),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    YpHonestStateCard(
+                        title = if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet",
+                        message = if (isArabicView) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت."
+                        else "It downloads once from the updates page, then search works without internet.",
+                        arabic = isArabicView,
+                        // The action navigates; the download is started from the updates page's
+                        // database card, which is the one place that shows the three files, their
+                        // versions and their dates (owner, 14 Dec). The bar here still shows the
+                        // progress while it runs.
+                        actionLabel = if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page",
+                        onAction = onOpenUpdates,
+                        icon = YpIcons.Refresh,
+                        // No circle above the title: this card shares the screen with the keyboard,
+                        // and the frame showed the button cut off under it (en-03-search-results).
+                        showIcon = false
+                    )
+                }
             } else {
                 when (val state = searchState) {
                     is Resource.Loading -> {
@@ -557,16 +605,28 @@ fun SearchScreen(
                                     .padding(top = YpSpace.S24),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                // Nothing on the phone yet is not "no results". The seed that used to
+                                // ship inside the APK is gone, so a fresh install has no catalogue at
+                                // all until the static file arrives, and a screen that answers "no
+                                // medicine matched" would be telling the user their search was wrong
+                                // when the truth is the data is not here yet. The card says that, and
+                                // carries the download itself.
+                                val noDb = !dbUpdate.ready
                                 YpHonestStateCard(
-                                    title = if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
+                                    title = if (noDb) (if (isArabicView) "قاعدة البيانات غير موجودة على الهاتف" else "The database is not on the phone yet")
+                                        else if (text.trim().length >= 3) (if (isArabicView) "لا توجد نتائج" else "No results found")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "اكتب 3 أحرف على الأقل" else "Type at least 3 letters")
                                         else (if (isArabicView) "ابدأ البحث في الأدوية" else "Search the official catalog"),
-                                    message = if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
+                                    message = if (noDb) (if (isArabicView) "تُنزَّل مرة واحدة من صفحة التحديثات، ثم يعمل البحث بدون إنترنت." else "It downloads once from the updates page, then search works without internet.")
+                                        else if (text.trim().length >= 3) (if (isArabicView) "لم نجد أي دواء بهذا الاسم. جرّب كتابة مختلفة أو اسم المادة الفعالة." else "No medicine matched your search. Try another spelling or the active substance.")
                                         else if (text.trim().length in 1..2) (if (isArabicView) "البحث يبدأ من 3 أحرف." else "Search starts from 3 letters.")
                                         else if (isArabicView) "اكتب اسم الدواء أو استعرض الأدوية المتاحة."
                                     else "Type medicine name or active substance above to browse registered drugs.",
                                     arabic = isArabicView,
-                                    icon = YpIcons.Search
+                                    actionLabel = if (noDb) (if (isArabicView) "فتح صفحة التحديثات" else "Open the updates page") else null,
+                                    onAction = if (noDb) onOpenUpdates else null,
+                                    icon = if (noDb) YpIcons.Refresh else YpIcons.Search,
+                                    showIcon = !noDb
                                 )
 
                                 // 1061 (owner report 51947106): the blank search screen showed nothing but the
@@ -579,9 +639,9 @@ fun SearchScreen(
                                                 // A recent pushed since the cutover carries its product_id, so the name comes from the
                                                 // new api; an older entry only has the numeric id and keeps the old read.
                                                 val n = if (h.productId != null) {
-                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                                 } else {
-                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                                     (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
                                                 }
                                                 if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
@@ -641,7 +701,7 @@ fun SearchScreen(
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
-                                itemsIndexed(hits, key = { i, h -> h.productId ?: "row-$i" }) { idx, item ->
+                                itemsIndexed(hits, key = { i, h -> "${h.productId ?: h.rowNo}-$i" }) { idx, item ->
                                     CatalogResultCard(
                                         item, isArabicView,
                                         showCategory = idx == 0 || hits[idx - 1].category != item.category,

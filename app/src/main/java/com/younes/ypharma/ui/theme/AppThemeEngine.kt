@@ -214,8 +214,8 @@ object AppThemeState {
     /** The six for the theme on screen: the dots and the controls both read this. */
     val accentsForTheme: List<Color> get() = if (isDark) accentsDark else accents
     val accent: Color get() = accentsForTheme[accentIndex.coerceIn(0, accents.size - 1)]
-    /** Luminous accent in dark mode for contrast on black. */
-    val effectiveAccent: Color get() = if (isDark) androidx.compose.ui.graphics.lerp(accent, Color.White, 0.28f) else accent
+    /** Accent colour already tuned for the active light/dark theme. */
+    val effectiveAccent: Color get() = accent
     val isDark: Boolean get() = when (mode) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
@@ -233,9 +233,14 @@ object AppThemeState {
         // became crimson, emerald, sky, blue, purple, amber). A stored index from before that date
         // points at a different colour now, so it is migrated once by nearest hue and stamped, rather
         // than being read as the new list: a person who chose green must not be handed crimson.
+        val hasStoredAccent = p.contains("accent")
         val stored = p.getInt("accent", 0).coerceIn(0, 5)
         val migrated = p.getInt("accentVersion", 0) >= 1
-        accentIndex = if (migrated) stored.coerceIn(0, accents.size - 1) else ACCENT_MIGRATION[stored]
+        accentIndex = when {
+            !hasStoredAccent -> 0
+            migrated -> stored.coerceIn(0, accents.size - 1)
+            else -> ACCENT_MIGRATION[stored]
+        }
         if (!migrated) {
             p.edit().putInt("accent", accentIndex).putInt("accentVersion", 1).apply()
         }
@@ -261,8 +266,7 @@ object AppThemeState {
             style == ThemeStyle.STANDARD && effectiveDark -> StandardDarkPalette
             else -> StandardLightPalette
         }
-        val baseAccent = (if (effectiveDark) accentsDark else accents)[accentIndex.coerceIn(0, accents.size - 1)]
-        val resolvedAccent = if (effectiveDark) androidx.compose.ui.graphics.lerp(baseAccent, Color.White, 0.28f) else baseAccent
+        val resolvedAccent = (if (effectiveDark) accentsDark else accents)[accentIndex.coerceIn(0, accents.size - 1)]
         return base.copy(accent = resolvedAccent, accentTint = resolvedAccent.copy(alpha = if (effectiveDark) 0.16f else 0.14f))
     }
 }
@@ -342,7 +346,7 @@ fun YpharmaTheme(
         }
     }
 
-    val acc = AppThemeState.accent
+    val acc = palette.accent
     val bgs = AppThemeState.bgStyle
     // F11: respect the system "remove animations" setting (animator duration scale 0).
     val ctx = androidx.compose.ui.platform.LocalContext.current

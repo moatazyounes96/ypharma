@@ -89,8 +89,10 @@ fun LasaPageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) ->
         val seen = HashSet<String>()
         results = cands.filter { c ->
             val cb = baseName(c.name)
+            val cIng = ing(c.ingredient)
+            val differentIng = if (myIng.isNotEmpty()) cIng.isNotEmpty() && cIng != myIng else cIng.isNotEmpty()
             cb.length >= 4 && cb != myBase && !cb.startsWith(myBase) && !myBase.startsWith(cb) && lev(myBase, cb) <= maxOf(1, minOf(myBase.length, cb.length) / 4) &&
-                myIng.isNotEmpty() && ing(c.ingredient).isNotEmpty() && ing(c.ingredient).take(5) != myIng.take(5) && seen.add(cb)
+                differentIng && seen.add(cb)
         }.sortedBy { lev(myBase, baseName(it.name)) }.take(20)
         loading = false
     }

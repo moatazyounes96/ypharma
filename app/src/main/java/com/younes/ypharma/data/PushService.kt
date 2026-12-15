@@ -25,6 +25,7 @@ class PushService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        AuthStore.init(applicationContext)
         if (AuthStore.signedInId != null) {
             serviceScope.launch { CommunityApi.savePushToken(token) }
         }

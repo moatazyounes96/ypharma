@@ -86,24 +86,30 @@ object CommunityApi {
 
     private suspend fun rpcOnce(name: String, body: JSONObject): ApiResult = withContext(Dispatchers.IO) {
         val token = AuthStore.accessToken?.takeIf { it.isNotBlank() } ?: return@withContext ApiResult(false, 401, null, "AUTH_REQUIRED")
+        var c: HttpURLConnection? = null
         try {
-            val c = URL(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/" + name).openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 15000; c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
-            c.setRequestProperty("Authorization", "Bearer $token")
+            c = (URL(BuildConfig.AUTH_URL.trimEnd('/') + "/rest/v1/rpc/" + name).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; connectTimeout = 10000; readTimeout = 15000; doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+                setRequestProperty("Authorization", "Bearer $token")
+            }
             c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
+            val srv = c.getHeaderFieldDate("Date", 0L)
+            if (srv > 0L) clockSkewMs = srv - System.currentTimeMillis()
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             // Some RPCs answer with a bare JSON array (hashtags, plain row lists). Parsing that as an
             // object threw, the caller saw null and fell back to placeholder data, so wrap arrays as
             // {"items": [...]} and let callers read .items.
-            val json = try { JSONObject(text) } catch (_: Throwable) {
-                try { JSONObject().put("items", org.json.JSONArray(text)) } catch (_: Throwable) { null }
+            val json = try { JSONObject(text) } catch (_: Exception) {
+                try { JSONObject().put("items", org.json.JSONArray(text)) } catch (_: Exception) { null }
             }
             if (code in 200..299) ApiResult(true, code, json, null)
             else ApiResult(false, code, json, json?.optString("message")?.takeIf { it.isNotBlank() } ?: "HTTP_$code")
-        } catch (e: Throwable) { ApiResult(false, 0, null, "NETWORK") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { ApiResult(false, 0, null, "NETWORK") }
+        finally { c?.disconnect() }
     }
 
     suspend fun ratingSummary(drugId: String, revision: String) =

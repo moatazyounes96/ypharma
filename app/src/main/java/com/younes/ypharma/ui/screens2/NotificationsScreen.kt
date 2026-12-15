@@ -270,7 +270,7 @@ fun NotificationsScreen(
     val localDb = remember {
         com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
     }
-    LaunchedEffect(reload) {
+    LaunchedEffect(reload, arabic) {
         loading = true
         // The local half of the inbox: dose reminders, read from this device. A failure here must not
         // take the screen down, so it degrades to no local rows rather than to an error state.
@@ -613,7 +613,10 @@ fun NotificationsScreen(
                         }
                     }
                 } else {
-                    scope.launch { CommunityApi.notifDelete(n.id) }
+                    scope.launch {
+                        val res = CommunityApi.notifDelete(n.id)
+                        if (!res.ok) items = listOf(n) + items.filter { it.id != n.id }
+                    }
                 }
             },
             onDismiss = { confirmOne = null },

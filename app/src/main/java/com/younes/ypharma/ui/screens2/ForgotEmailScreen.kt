@@ -46,7 +46,11 @@ fun ForgotEmailScreen(
 
     fun submit() {
         if (busy) return
-        if (email.isBlank()) { message = if (arabic) "أدخل بريدك الإلكتروني." else "Enter your email."; return }
+        val trimmed = email.trim()
+        if (trimmed.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(trimmed).matches()) {
+            message = if (arabic) "أدخل بريدًا إلكترونيًا صحيحًا." else "Enter a valid email address."
+            return
+        }
         busy = true; message = null
         scope.launch {
             val err = onSubmit(email.trim())

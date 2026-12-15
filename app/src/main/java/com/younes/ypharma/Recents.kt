@@ -62,6 +62,7 @@ object Recents {
     }
 
     fun toggleSaved(hit: SearchHit) {
+        savedKnown = true
         saved = if (saved.any { it.id == hit.id }) saved.filter { it.id != hit.id }
                 else listOf(hit) + saved
         persist()
@@ -70,11 +71,12 @@ object Recents {
     fun isSaved(hit: SearchHit): Boolean = saved.any { it.id == hit.id }
 
     private fun persist() {
-        store?.edit()
-            ?.putString("yp_recents", encode(recents))
-            ?.putString("yp_saved", encode(saved))
-            ?.putString("yp_queries", JSONArray(queries).toString())
-            ?.apply()
+        store?.edit()?.apply {
+            putString("yp_recents", encode(recents))
+            if (savedKnown) putString("yp_saved", encode(saved))
+            putString("yp_queries", JSONArray(queries).toString())
+            apply()
+        }
     }
 
     private fun encode(list: List<SearchHit>): String {

@@ -38,8 +38,6 @@ class DoseActionReceiver : BroadcastReceiver() {
                         persisted = true
                     }
                     ACTION_SNOOZE -> {
-                        repository.markDoseSnoozed(eventId)
-                        persisted = true
                         // The snooze length is the user's setting, written by ReminderSettingsScreen
                         // ("default_snooze_min"). It used to be hardcoded to 10 here, so the screen's
                         // choice was saved and then ignored by the button the user actually pressed
@@ -47,6 +45,9 @@ class DoseActionReceiver : BroadcastReceiver() {
                         val snoozeMinutes = context
                             .getSharedPreferences("yp_reminder_prefs", android.content.Context.MODE_PRIVATE)
                             .getInt("default_snooze_min", 10)
+                        val snoozeEpoch = System.currentTimeMillis() + snoozeMinutes * 60_000L
+                        repository.markDoseSnoozed(eventId, snoozeEpoch)
+                        persisted = true
                         AlarmScheduler.scheduleSnoozeAlarm(context, eventId, snoozeMinutes = snoozeMinutes)
                     }
                     ACTION_SKIP -> {
@@ -67,7 +68,7 @@ class DoseActionReceiver : BroadcastReceiver() {
                         } catch (_: Exception) {}
                     }
                     // F6: the home-screen widget must not keep showing the dose just handled.
-                    NextDoseWidgetProvider.refresh(context)
+                    NextDoseWidgetProvider.refreshNow(context)
                 }
                 pendingResult.finish()
             }

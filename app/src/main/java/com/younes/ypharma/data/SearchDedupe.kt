@@ -72,7 +72,7 @@ internal object SearchDedupe {
     }
 
     private fun priceNum(r: SearchIdxRow): Double? =
-        r.price?.lineSequence()?.firstOrNull()?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.toDoubleOrNull()
+        r.price?.lineSequence()?.firstOrNull()?.replace(",", "")?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.toDoubleOrNull()
 
     /** Cleanness: fewer tokens and shorter text win; registry salt-chain blobs lose. */
     private fun cleanRank(r: SearchIdxRow) = (r.sEn?.length ?: 9999)

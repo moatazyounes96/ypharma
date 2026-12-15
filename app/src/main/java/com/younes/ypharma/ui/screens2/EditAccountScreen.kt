@@ -179,7 +179,7 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
         val d: JSONObject? = r.data
         if (r.ok && d != null) {
             role = d.optString("role", role).ifBlank { role }
-            syndicate = d.optString("syndicate_number")
+            syndicate = if (d.isNull("syndicate_number")) "" else d.optString("syndicate_number").takeIf { it != "null" }.orEmpty()
             practice = d.optString("practice_status", "practicing").ifBlank { "practicing" }
             vstatus = d.optString("verification_status", "none")
             loadAvatar(d.optString("avatar_path").takeIf { it != "null" })
@@ -217,7 +217,12 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
             }
             val up = CommunityApi.uploadAvatar(bytes, "image/jpeg")
             busy = false
-            if (up.ok) { avatar = bmp; ok = true; msg = t("تم تحديث الصورة الشخصية.", "Profile photo updated.") }
+            if (up.ok) {
+                avatar = bmp; ok = true; msg = t("تم تحديث الصورة الشخصية.", "Profile photo updated.")
+                com.younes.ypharma.ui.components.MyAvatarState.invalidate()
+                com.younes.ypharma.ui.components.MyAvatarState.ensureLoaded()
+                com.younes.ypharma.ui.components.AuthorAvatarCache.invalidate()
+            }
             else { ok = false; msg = t("تعذر رفع الصورة. حاول مرة أخرى.", "Couldn't upload the photo. Try again.") }
         }
     }
@@ -234,16 +239,38 @@ fun EditAccountScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenVe
                 mime !in CommunityApi.AVATAR_TYPES -> { ok = false; msg = t("نوع الملف غير مدعوم. استخدم JPG أو PNG أو WebP.", "Unsupported file type. Use JPG, PNG or WebP.") }
                 size <= 0L || size > CommunityApi.MAX_AVATAR_BYTES -> { ok = false; msg = t("الصورة أكبر من 5 ميجابايت.", "The image is over 5 MB.") }
                 else -> {
-                    val picked = runCatching {
-                        val probe = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, probe) }
-                        var sample = 1
-                        while (probe.outWidth / sample > 2048 || probe.outHeight / sample > 2048) sample *= 2
-                        val real = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                        ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, real) }
-                    }.getOrNull()
-                    if (picked == null) { ok = false; msg = t("تعذر فتح الصورة.", "Couldn't open that image.") }
-                    else cropSource = picked
+                    scope.launch {
+                        val picked = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching {
+                                val probe = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, probe) }
+                                var sample = 1
+                                while (probe.outWidth / sample > 2048 || probe.outHeight / sample > 2048) sample *= 2
+                                val real = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                                val raw = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, real) } ?: return@runCatching null
+                                val orient = ctx.contentResolver.openInputStream(uri)?.use {
+                                    android.media.ExifInterface(it).getAttributeInt(
+                                        android.media.ExifInterface.TAG_ORIENTATION,
+                                        android.media.ExifInterface.ORIENTATION_NORMAL
+                                    )
+                                } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+                                val deg = when (orient) {
+                                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                                    else -> 0f
+                                }
+                                if (deg == 0f) raw else {
+                                    val m = android.graphics.Matrix().apply { postRotate(deg) }
+                                    val rot = android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+                                    if (rot !== raw) raw.recycle()
+                                    rot
+                                }
+                            }.getOrNull()
+                        }
+                        if (picked == null) { ok = false; msg = t("تعذر فتح الصورة.", "Couldn't open that image.") }
+                        else cropSource = picked
+                    }
                 }
             }
         }

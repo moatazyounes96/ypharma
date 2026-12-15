@@ -98,6 +98,7 @@ object MedicationReportPdfGenerator {
         run {
             var y = PAGE1_CONTENT_START
             val plans = mutableListOf<MedicationPlanWithDetails>()
+            if (planIdx < activePlans.size) y += RULE_H + 6f
             while (planIdx < activePlans.size && y + PLAN_H <= BOTTOM) {
                 plans += activePlans[planIdx++]
                 y += PLAN_H
@@ -116,6 +117,7 @@ object MedicationReportPdfGenerator {
         while (planIdx < activePlans.size || doseIdx < ordered.size) {
             var y = CONTENT_START
             val plans = mutableListOf<MedicationPlanWithDetails>()
+            if (planIdx < activePlans.size) y += RULE_H + 6f
             while (planIdx < activePlans.size && y + PLAN_H <= BOTTOM) {
                 plans += activePlans[planIdx++]
                 y += PLAN_H
@@ -203,6 +205,7 @@ object MedicationReportPdfGenerator {
                     page = page,
                     pageCount = pages.size,
                     arabic = arabic,
+                    totalPlansCount = activePlans.size,
                 )
                 document.finishPage(pdfPage)
             }
@@ -235,6 +238,7 @@ object MedicationReportPdfGenerator {
         page: ReportPage,
         pageCount: Int,
         arabic: Boolean = AppSettings.language == AppLanguage.ARABIC,
+        totalPlansCount: Int = page.plans.size,
     ) {
         val tokens: DdTokens = StandardLight
         // The labels below (status, instruction) come from string resources, so they follow the
@@ -260,7 +264,8 @@ object MedicationReportPdfGenerator {
         fun draw(text: String, x: Float = LEFT, y: Float = yPos) {
             if (arabic) {
                 paint.textAlign = Paint.Align.RIGHT
-                canvas.drawText("\u2067$text\u2069", RIGHT, y, paint)
+                val inset = (x - LEFT).coerceAtLeast(0f)
+                canvas.drawText("\u2067$text\u2069", RIGHT - inset, y, paint)
                 paint.textAlign = Paint.Align.LEFT
             } else {
                 canvas.drawText(text, x, y, paint)
@@ -271,7 +276,7 @@ object MedicationReportPdfGenerator {
         fun cell(text: String, colLeft: Float, colRight: Float, y: Float) {
             if (arabic) {
                 paint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(text, colRight, y, paint)
+                canvas.drawText("\u2067$text\u2069", colRight, y, paint)
                 paint.textAlign = Paint.Align.LEFT
             } else {
                 canvas.drawText(text, colLeft, y, paint)
@@ -385,8 +390,8 @@ object MedicationReportPdfGenerator {
             style(12f, tokens.emerald.toArgb(), isBold = true)
             draw(
                 t(
-                    "Active Medication Plans (${page.plans.size})",
-                    "الخطط الدوائية النشطة (${AppSettings.num(page.plans.size)})",
+                    "Active Medication Plans ($totalPlansCount)",
+                    "الخطط الدوائية النشطة (${AppSettings.num(totalPlansCount)})",
                 ),
                 y = yPos,
             )
@@ -560,7 +565,8 @@ object MedicationReportPdfGenerator {
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
         } catch (e: Throwable) {
-            android.widget.Toast.makeText(context, "تعذّر تصدير التقرير", android.widget.Toast.LENGTH_LONG).show()
+            val errMsg = if (AppSettings.language == AppLanguage.ARABIC) "تعذّر تصدير التقرير" else "Could not export report"
+            android.widget.Toast.makeText(context, errMsg, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 }

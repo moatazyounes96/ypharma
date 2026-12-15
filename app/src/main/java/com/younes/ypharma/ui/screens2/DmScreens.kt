@@ -82,8 +82,9 @@ private fun dmDayLabel(epoch: Long, arabic: Boolean): String {
     }
 }
 
-private fun dmClock(epoch: Long): String = try {
-    SimpleDateFormat("h:mm a", Locale.US).format(Date(epoch * 1000))
+private fun dmClock(epoch: Long, arabic: Boolean = false): String = try {
+    val raw = SimpleDateFormat("h:mm a", Locale.US).format(Date(epoch * 1000))
+    if (arabic) raw.replace("AM", "ص").replace("PM", "م") else raw
 } catch (_: Exception) { "" }
 
 private fun dmLastSeen(arabic: Boolean, epoch: Long): String {
@@ -131,6 +132,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     LaunchedEffect(Unit) {
         while (true) {
             delay(30000)
+            if (err == "AUTH_REQUIRED") break
             if (inboxView.isShown) reload++
         }
     }
@@ -205,8 +207,11 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
             } else YpPullRefresh(refreshing, { refreshing = true; reload++ }, Modifier.fillMaxSize()) {
                 if (shown.isEmpty()) {
                     com.younes.ypharma.ui.components.YpEmptyState(
-                        if (query.isNotBlank()) (if (arabic) "لا نتائج." else "No matches.")
-                        else (if (arabic) "لا توجد رسائل بعد." else "No messages yet.")
+                        when {
+                            query.isNotBlank() -> if (arabic) "لا نتائج." else "No matches."
+                            filter == "unread" -> if (arabic) "لا توجد رسائل غير مقروءة." else "No unread messages."
+                            else -> if (arabic) "لا توجد رسائل بعد." else "No messages yet."
+                        }
                     )
                 } else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val onlineNow = items.filter { it.optBoolean("online") }
@@ -301,6 +306,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     LaunchedEffect(otherId) {
         while (true) {
             delay(6000)
+            if (err == "BLOCKED" || err == "AUTH_REQUIRED") break
             if (threadView.isShown) reload++
         }
     }
@@ -397,7 +403,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
                         ) {
                             Text(m.optString("body"), fontSize = 13.5.sp, lineHeight = 19.sp, color = if (mine) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White) else theme.textMain)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                Text(dmClock(m.optLong("created_epoch")), fontSize = 9.5.sp, color = if (mine) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White).copy(alpha = 0.72f) else theme.textMuted)
+                                Text(dmClock(m.optLong("created_epoch"), arabic), fontSize = 9.5.sp, color = if (mine) (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White).copy(alpha = 0.72f) else theme.textMuted)
                                 if (mine) {
                                     Spacer(Modifier.width(4.dp))
                                     DmTicks(

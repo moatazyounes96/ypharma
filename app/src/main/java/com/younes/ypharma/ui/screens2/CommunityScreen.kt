@@ -192,17 +192,23 @@ fun CommunityScreen(
     }
 
     commentFor?.let { cp ->
-        var text by remember { mutableStateOf("") }
-        var err by remember { mutableStateOf<String?>(null) }
+        var text by remember(cp.id) { mutableStateOf("") }
+        var err by remember(cp.id) { mutableStateOf<String?>(null) }
+        var sending by remember(cp.id) { mutableStateOf(false) }
         AlertDialog(
-            onDismissRequest = { commentFor = null },
+            onDismissRequest = { if (!sending) commentFor = null },
             title = { Text(if (arabic) "أضف تعليقاً" else "Add a comment") },
             text = { Column { OutlinedTextField(text, { text = it }, minLines = 2); err?.let { Text(it, color = if (com.younes.ypharma.ui.theme.LocalAppTheme.current.isDark) Color(0xFFF87171) else Color(0xFFD32F2F), fontSize = 12.sp) } } },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !sending && text.trim().isNotEmpty(), onClick = {
+                    if (sending) return@TextButton
+                    val trimmed = text.trim()
+                    if (trimmed.isEmpty()) return@TextButton
+                    sending = true; err = null
                     scope.launch {
-                        val r = com.younes.ypharma.data.CommunityApi.comment(cp.id, text.trim())
-                        if (r.ok) { commentFor = null; reload++ } else err = r.error
+                        val r = com.younes.ypharma.data.CommunityApi.comment(cp.id, trimmed)
+                        sending = false
+                        if (r.ok) { commentFor = null; reload++ } else err = if (arabic) "تعذر إرسال التعليق. حاول مرة أخرى." else "Could not send comment. Please try again."
                     }
                 }) { Text(if (arabic) "إرسال" else "Send") }
             },
@@ -325,7 +331,7 @@ fun CommunityScreen(
                 if (confirmBlock) TextButton(onClick = {
                     scope.launch {
                         val r = com.younes.ypharma.data.CommunityApi.authorAction("block_author", postId = rp.id)
-                        if (r.ok) { live = live.filter { it.id != rp.id }; reportFor = null } else { resultMsg = if (arabic) "تعذر الحظر." else "Could not block."; confirmBlock = false }
+                        if (r.ok) { live = live.filter { it.id != rp.id && (rp.authorId.isNullOrBlank() || it.authorId != rp.authorId) }; FeedCache.clear(); reportFor = null } else { resultMsg = if (arabic) "تعذر الحظر." else "Could not block."; confirmBlock = false }
                     }
                 }) { Text(if (arabic) "حظر" else "Block") }
             },
@@ -852,7 +858,7 @@ fun CommunityPostCard(
                         type = "text/plain"
                         putExtra(android.content.Intent.EXTRA_TEXT, body)
                     }
-                    shareCtx.startActivity(android.content.Intent.createChooser(send, if (arabic) "مشاركة المنشور" else "Share post"))
+                    runCatching { shareCtx.startActivity(android.content.Intent.createChooser(send, if (arabic) "مشاركة المنشور" else "Share post")) }
                 })
                 com.younes.ypharma.ui.components.YpGlyph(com.younes.ypharma.ui.components.YpIcons.Bookmark, 18.dp, if (savedLocal) theme.accent else theme.textMuted, Modifier.clickable { savedLocal = !savedLocal; onSave(savedLocal) })
             }
@@ -906,7 +912,7 @@ fun CommunityPostCard(
                         cardScope.launch {
                             val r = com.younes.ypharma.data.CommunityApi.comment(post.id, t)
                             if (r.ok) { replyText = ""; replyErr = null; extraComments += 1; loadThread() }
-                            else replyErr = (if (arabic) "تعذر الإرسال: " else "Failed: ") + (r.error ?: "?")
+                            else replyErr = if (arabic) "تعذر إرسال التعليق. حاول مرة أخرى." else "Could not send comment. Please try again."
                         }
                     }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = theme.accent, contentColor = (if (0.2126f * theme.accent.red + 0.7152f * theme.accent.green + 0.0722f * theme.accent.blue > 0.48f) Color(0xFF06281F) else Color.White))) { Text(if (arabic) "إرسال" else "Send") }
                 }

@@ -217,8 +217,11 @@ object TierServer {
                 val (code, j) = post("my_tier", org.json.JSONObject())
                 if (code in 200..299 && j != null) {
                     val server = UserTier.fromId(j.optString("tier", "free"))
-                    if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
-                    UserTierManager.updatePlanExpiry(if (j.isNull("expires_at")) null else j.optString("expires_at"))
+                    val exp = if (j.isNull("expires_at")) null else j.optString("expires_at")
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        if (rank(server) > rank(UserTierManager.currentTier)) UserTierManager.setTier(server)
+                        UserTierManager.updatePlanExpiry(exp)
+                    }
                 }
             } catch (_: Exception) { /* offline or signed out: keep local tier */ }
         }.start()
@@ -235,7 +238,10 @@ object TierServer {
                     j.optBoolean("ok") -> {
                         val t = UserTier.fromId(j.optString("tier"))
                         val exp = if (j.isNull("expires_at")) null else j.optString("expires_at")
-                        UserTierManager.setTier(t)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            UserTierManager.setTier(t)
+                            UserTierManager.updatePlanExpiry(exp)
+                        }
                         RedeemResult(true, t, exp, null)
                     }
                     else -> RedeemResult(false, null, null, j.optString("error", "INVALID"))
@@ -250,7 +256,8 @@ object TierServer {
         if (iso.isNullOrBlank()) return ""
         return try {
             val clean = iso.replace('T', ' ').take(16)
-            val d = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(clean) ?: return iso.take(10)
+            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            val d = sdf.parse(clean) ?: return iso.take(10)
             com.younes.ypharma.DateText.format(d.time, if (arabic) "d MMMM yyyy" else "d MMM yyyy", arabic)
         } catch (_: Exception) { iso.take(10) }
     }

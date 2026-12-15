@@ -432,6 +432,9 @@ object AuthStore {
         val access = tokens.getString("access")
         tokens.clear()
         prefs.edit().clear().apply()
+        com.younes.ypharma.ui.components.MyAvatarState.invalidate()
+        com.younes.ypharma.ui.components.AuthorAvatarCache.invalidate()
+        com.younes.ypharma.ui.components.NotifBadge.count = null
         if (!refresh.isNullOrBlank()) {
             Thread {
                 try {

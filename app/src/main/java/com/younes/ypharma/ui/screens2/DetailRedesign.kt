@@ -970,7 +970,7 @@ internal fun DdReviewsSignedIn(
                         val filled = Math.round(average).toInt()
                         for (n in 1..5) DdStar(13.dp, if (n <= filled) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.35f))
                     }
-                    Text(if (ar) "$count تقييم" else "$count ratings", style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary))
+                    Text(if (ar) "$count تقييم" else if (count == 1) "1 rating" else "$count ratings", style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary))
                 }
             } else {
                 Text(

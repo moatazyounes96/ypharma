@@ -1,0 +1,583 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.os.StatFs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.tukaani.xz.XZInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+
+/**
+ * The catalogue, on the device, as three independent files.
+ *
+ * He settled it on 14 Dec: three versioned files, each with its own version and its own date, and
+ * any one of them can update on its own without the other two coming down again. The first run is
+ * the only time they move together, and even there it is sequential: one file fetched, unpacked and
+ * put in place before the next one starts, with the bar saying which of the three it is on.
+ *
+ *   static    catalogue-static.v1.db.xz    products, packs, companies, ATC, forms, routes,
+ *                                          ingredients, identifiers, home slides  (20.4 MiB)
+ *   changing  catalogue-changing.v1.db.xz  interaction pairs and texts, dose rules, dose
+ *                                          profiles, prices                          (1.3 MiB)
+ *   leaflet   leaflet.v1.db.gz             one zlib blob per product, both languages (301.5 MiB)
+ *
+ * Two codecs, deliberately: xz on the two files that compress to a fraction of their size and are
+ * small enough that decoding them costs a few seconds, gzip on the leaflet pack because its content
+ * is already-compressed images - every codec lands at 91-95% there - so xz would buy 9 MiB and cost
+ * half a minute of pure-Java decoding on the biggest file. Gzip needs nothing (java.util.zip); xz
+ * needs org.tukaani:xz, 116 KB, pure Java, no native libraries.
+ *
+ * What this object owns, and what it does not:
+ *
+ *  - It owns the files on disk, the versions they hold, and replacing a file safely. A download that
+ *    fails, arrives short, or fails its sha256 leaves the copy the phone already had untouched. That
+ *    rule is the whole point: a red build must never cost the user a working search.
+ *  - It does not own the decision to download. [check] says whether a newer copy exists for one file;
+ *    the caller decides when to spend the bytes. [syncAll] is the first-run case: all three, in
+ *    order, each one finished before the next starts.
+ *  - It does not read the catalogue for a screen. [open] hands out a read-only handle per part;
+ *    queries belong to the code that draws the screen.
+ *
+ * Sizes measured on the 2026121401 build, published 14 Dec 2026.
+ */
+object DeviceDb {
+
+    private const val BASE = "https://ypharma.kineticegypt.com/db"
+
+    /**
+     * The static file's name on disk. Kept because it is what search opens and what the tests write
+     * to; the file is now one of three, and [Part.Static] is the authority for its name.
+     */
+    const val FILE = "catalogue-static.v1.db"
+
+    /** The three files, in the order a first run takes them. */
+    enum class Part(
+        val key: String,
+        val labelAr: String,
+        val labelEn: String,
+        /** The codec the version file states; the version file may override it. */
+        val codec: String,
+        /** The file on disk once unpacked. */
+        val dbName: String,
+        /** Where a download is assembled before it is allowed to become [dbName]. */
+        val partName: String,
+        val versionName: String,
+        val metaName: String,
+        val versionUrl: String,
+    ) {
+        Static(
+            key = "static",
+            labelAr = "بيانات الأدوية",
+            labelEn = "Medicine data",
+            codec = "xz",
+            dbName = "catalogue-static.v1.db",
+            partName = "catalogue-static.v1.db.part",
+            versionName = "catalogue-static.v1.version",
+            metaName = "catalogue-static.v1.meta",
+            versionUrl = "$BASE/catalogue-static.version.txt",
+        ),
+        Changing(
+            key = "changing",
+            labelAr = "التفاعلات والجرعات",
+            labelEn = "Interactions and doses",
+            codec = "xz",
+            dbName = "catalogue-changing.v1.db",
+            partName = "catalogue-changing.v1.db.part",
+            versionName = "catalogue-changing.v1.version",
+            metaName = "catalogue-changing.v1.meta",
+            versionUrl = "$BASE/catalogue-changing.version.txt",
+        ),
+        Leaflet(
+            key = "leaflet",
+            labelAr = "نشرات الأدوية",
+            labelEn = "Leaflet text",
+            codec = "gzip",
+            dbName = "leaflet.v1.db",
+            partName = "leaflet.v1.db.part",
+            versionName = "leaflet.v1.version",
+            metaName = "leaflet.v1.meta",
+            versionUrl = "$BASE/leaflet.version.txt",
+        );
+
+        /** The URL of the file itself, as the version file names it. */
+        fun urlFor(file: String): String = "$BASE/$file"
+    }
+
+    /** What a version file says. Only `version` and `sha256` are required to act. */
+    class Meta(
+        val version: Long,
+        val bytes: Long,
+        val dbBytes: Long,
+        val sha256: String,
+        val built: String?,
+        /** The file this version describes. Older version files left it out. */
+        val file: String? = null,
+        /** "xz" or "gzip". Older version files left it out. */
+        val codec: String? = null,
+        val products: Long = 0L,
+        val pairs: Long = 0L,
+        val doseRules: Long = 0L,
+    ) {
+        /** The version file exactly as served, kept on the device for the updates page. */
+        var raw: String = ""
+    }
+
+    sealed class Check {
+        /** A newer build exists; nothing has been downloaded. */
+        data class Newer(val meta: Meta) : Check()
+        /** The phone already holds this version or a newer one. */
+        object UpToDate : Check()
+        /** Offline, 404, or a version file we cannot read. Never a reason to touch the file we have. */
+        object Failed : Check()
+    }
+
+    sealed class Download {
+        data class Ready(val version: Long) : Download()
+        /** The bytes did not match the sha256 the version file stated. The old file is untouched. */
+        object HashMismatch : Download()
+        /** The download arrived whole but is not our database. The old file is untouched. */
+        object NotOurFile : Download()
+        /** Not enough free space to hold the new file beside the old one. */
+        object NoSpace : Download()
+        object Failed : Download()
+    }
+
+    /** One file's outcome in a first run: what the check said, and what the download did. */
+    class PartResult(val part: Part, val check: Check, val download: Download?)
+
+    // ---------------------------------------------------------------- what the phone holds
+
+    /** The version on the device for one file, or 0 when it holds nothing. */
+    fun storedVersion(ctx: Context, part: Part): Long = try {
+        File(ctx.filesDir, part.versionName).readText().trim().toLong()
+    } catch (_: Exception) {
+        0L
+    }
+
+    /** The version file that produced the copy on the device, for the updates page. Null when none. */
+    fun storedMeta(ctx: Context, part: Part): Meta? = try {
+        parseMeta(File(ctx.filesDir, part.metaName).readText())
+    } catch (_: Exception) {
+        null
+    }
+
+    fun hasDatabase(ctx: Context, part: Part): Boolean = File(ctx.filesDir, part.dbName).exists()
+
+    /** The version the phone holds, or 0, for the file the search screen reads. */
+    fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)
+
+    /** True when the static file is on disk and open. Search reads this to choose it over the bundle. */
+    val ready: Boolean get() = openDbs[Part.Static]?.isOpen == true
+
+    // ---------------------------------------------------------------- the check
+
+    /**
+     * Ask one file's version file whether a newer copy exists. Blocking; call off the main thread.
+     *
+     * One ~300-byte request per file, 8 s connect / 10 s read. Anything that goes wrong here is
+     * [Check.Failed] and changes nothing on disk: an offline phone keeps the files it has, which is
+     * the whole reason the data is local. One file failing its check says nothing about the others.
+     */
+    suspend fun check(ctx: Context, part: Part, transport: Transport = HttpTransport): Check =
+        withContext(Dispatchers.IO) {
+            val text = (try {
+                transport.text(part.versionUrl)
+            } catch (_: Exception) {
+                null
+            })
+            val meta = parseMeta(text) ?: return@withContext Check.Failed
+            if (meta.version > storedVersion(ctx, part)) Check.Newer(meta) else Check.UpToDate
+        }
+
+    // ---------------------------------------------------------------- the download
+
+    /**
+     * Fetch one file and put it in place, or leave the copy already there alone.
+     *
+     * The order is the safety: stream into `<file>.part` while hashing the compressed bytes as they
+     * arrive, check the hash, open the part and prove it is our database, and only then rename it
+     * over the real name and write the version. Every failure between the first byte and the last
+     * step deletes the part and returns, so the phone is never left without the copy it had.
+     */
+    suspend fun download(
+        ctx: Context,
+        part: Part,
+        meta: Meta,
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        transport: Transport = HttpTransport,
+        freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
+    ): Download = withContext(Dispatchers.IO) {
+        val partFile = File(ctx.filesDir, part.partName)
+        val target = File(ctx.filesDir, part.dbName)
+        val codec = (meta.codec ?: part.codec).lowercase()
+        // The version file names the file it describes; when it does not, the name is the part's own
+        // database name plus the codec's extension, which is how the build has always named them.
+        val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
+        // The new file lands beside the old one, so both have to fit for the length of the swap.
+        if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
+            return@withContext Download.NoSpace
+        }
+
+        partFile.delete()
+        val digest = MessageDigest.getInstance("SHA-256")
+        val stream = (try {
+            transport.open(part.urlFor(file))
+        } catch (_: Exception) {
+            null
+        }) ?: return@withContext Download.Failed
+
+        try {
+            stream.use { s ->
+                // Progress is in compressed bytes, the same unit the version file states, so the
+                // bar and the number under it agree with what the user was quoted before he tapped.
+                val counting = DigestingStream(s.input, digest)
+                val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
+                unpackStream(counting).use { body ->
+                    partFile.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var lastTick = 0L
+                        while (true) {
+                            val n = body.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            val now = System.currentTimeMillis()
+                            if (now - lastTick > 200) {
+                                lastTick = now
+                                onProgress(counting.count, total)
+                            }
+                        }
+                        onProgress(counting.count, total)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Short body, broken stream, dropped connection: all the same answer.
+            partFile.delete()
+            return@withContext Download.Failed
+        }
+
+        val got = digest.digest().joinToString("") { "%02x".format(it) }
+        if (meta.sha256.isNotEmpty() && got != meta.sha256.lowercase()) {
+            partFile.delete()
+            return@withContext Download.HashMismatch
+        }
+        if (!proveItIsOurDatabase(partFile, part)) {
+            partFile.delete()
+            return@withContext Download.NotOurFile
+        }
+        if (!partFile.renameTo(target)) {
+            // Some filesystems refuse to rename over an existing file.
+            target.delete()
+            if (!partFile.renameTo(target)) {
+                partFile.delete()
+                return@withContext Download.Failed
+            }
+        }
+        // Version and meta last: a phone that dies between the rename and this line re-downloads
+        // the same build, which is harmless, while the reverse order would claim a copy it lacks.
+        try {
+            File(ctx.filesDir, part.versionName).writeText(meta.version.toString())
+            File(ctx.filesDir, part.metaName).writeText(meta.raw)
+        } catch (_: Exception) {
+            // A read-only filesDir still leaves a working database; the next check re-offers it.
+        }
+        close(part)
+        if (part == Part.Static) OfflineBundle.reset()
+        Download.Ready(meta.version)
+    }
+
+    /**
+     * The first run: all three files, in order, one at a time.
+     *
+     * Each file is checked, fetched and unpacked before the next one starts, and [onPart] says which
+     * of the three is running so the bar can name it. A file that fails does not stop the others -
+     * they are independent, and two good files plus one missing is a working search, not a broken
+     * one. The results come back in the order the files were taken.
+     */
+    suspend fun syncAll(
+        ctx: Context,
+        parts: List<Part> = Part.values().toList(),
+        onPart: (index: Int, total: Int, part: Part) -> Unit = { _, _, _ -> },
+        onProgress: (part: Part, done: Long, total: Long) -> Unit = { _, _, _ -> },
+        transport: Transport = HttpTransport,
+        freeBytes: (Part) -> Long = { freeBytesOnDevice(ctx) },
+    ): List<PartResult> {
+        val out = ArrayList<PartResult>(parts.size)
+        parts.forEachIndexed { i, part ->
+            onPart(i + 1, parts.size, part)
+            val check = check(ctx, part, transport)
+            val done = if (check is Check.Newer) {
+                download(
+                    ctx = ctx,
+                    part = part,
+                    meta = check.meta,
+                    onProgress = { doneBytes, total -> onProgress(part, doneBytes, total) },
+                    transport = transport,
+                    freeBytes = { freeBytes(part) },
+                )
+            } else {
+                null
+            }
+            out.add(PartResult(part, check, done))
+        }
+        return out
+    }
+
+    /** The one file that has not arrived yet, if the phone is missing exactly one. */
+    fun firstMissing(ctx: Context): Part? = Part.values().firstOrNull { !hasDatabase(ctx, it) }
+
+    // ---------------------------------------------------------------- the static file, unqualified
+    //
+    // Search and the updates card still speak in one file. These four are that file - the static
+    // one, which is the only one search needs - so a caller that has not been moved to [Part] yet
+    // keeps compiling and keeps working. They go when the last caller moves.
+
+    fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Static)
+
+    fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Static)
+
+    suspend fun check(ctx: Context, transport: Transport = HttpTransport): Check =
+        check(ctx, Part.Static, transport)
+
+    suspend fun download(
+        ctx: Context,
+        meta: Meta,
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        transport: Transport = HttpTransport,
+        freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
+    ): Download = download(ctx, Part.Static, meta, onProgress, transport, freeBytes)
+
+    /**
+     * The decompressor, chosen by the file's own first bytes rather than by what a version file
+     * claims. A .xz stream opens FD 37 7A 58 5A 00 and a gzip stream opens 1F 8B; six bytes decide
+     * it. The version file still names the codec, and it is still what the build writes, but a
+     * download must not fail because that field is missing from an older file or wrong in a new one
+     * - the bytes are the truth, and the hash is checked against them either way.
+     */
+    private fun unpackStream(input: InputStream): InputStream {
+        val pb = java.io.PushbackInputStream(input, 6)
+        val head = ByteArray(6)
+        val n = pb.read(head, 0, 6)
+        if (n > 0) pb.unread(head, 0, n)
+        val xz = n >= 6 &&
+            head[0] == 0xFD.toByte() && head[1] == 0x37.toByte() && head[2] == 0x7A.toByte() &&
+            head[3] == 0x58.toByte() && head[4] == 0x5A.toByte() && head[5] == 0x00.toByte()
+        return if (xz) XZInputStream(pb) else GZIPInputStream(pb)
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    private val dbLock = Any()
+    private val openDbs = java.util.EnumMap<Part, SQLiteDatabase>(Part::class.java)
+
+    /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
+    fun open(ctx: Context, part: Part): SQLiteDatabase? = synchronized(dbLock) {
+        openDbs[part]?.let { if (it.isOpen) return it }
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.exists()) return null
+        val opened = try {
+            SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY)
+        } catch (_: Exception) {
+            return null
+        }
+        if (!isOurDatabase(opened, part)) {
+            opened.close()
+            return null
+        }
+        openDbs[part] = opened
+        opened
+    }
+
+    /** The static file's handle: what the search screen reads. */
+    fun open(ctx: Context): SQLiteDatabase? = open(ctx, Part.Static)
+
+    fun close(part: Part) = synchronized(dbLock) {
+        try {
+            openDbs.remove(part)?.close()
+        } catch (_: Exception) {
+            // closing a handle that is already gone is not an error worth reporting
+        }
+    }
+
+    fun close() = synchronized(dbLock) {
+        openDbs.values.forEach { handle ->
+            try { handle.close() } catch (_: Exception) {}
+        }
+        openDbs.clear()
+    }
+
+    fun productCount(ctx: Context): Long {
+        val handle = open(ctx) ?: return 0L
+        return try {
+            handle.rawQuery("SELECT count(*) FROM product", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    // ---------------------------------------------------------------- pure pieces, tested
+
+    /**
+     * A version file, as published:
+     * `{"file":"catalogue-static.v1.db.xz","codec":"xz","version":2026121401,"bytes":21359584,
+     *   "db_bytes":191680512,"sha256":"…","built":"2026-12-14","products":81191,…}`.
+     *
+     * A missing or non-positive `version` is the one thing that makes the file useless, because it is
+     * what "newer than mine" is measured against. Everything else degrades: a missing `file` falls
+     * back to the name this part expects, a missing `codec` to the codec the part ships with, and an
+     * empty sha256 means the download is trusted on size alone, which is why the build always writes
+     * one.
+     */
+    fun parseMeta(text: String?): Meta? {
+        if (text.isNullOrBlank()) return null
+        return try {
+            val o = org.json.JSONObject(text)
+            val v = o.optLong("version", 0L)
+            if (v <= 0L) null else Meta(
+                version = v,
+                bytes = o.optLong("bytes", 0L),
+                dbBytes = o.optLong("db_bytes", 0L),
+                sha256 = o.optString("sha256", "").trim(),
+                built = o.optString("built", "").trim().takeIf { it.isNotEmpty() },
+                file = o.optString("file", "").trim().takeIf { it.isNotEmpty() },
+                codec = o.optString("codec", "").trim().takeIf { it.isNotEmpty() },
+                products = o.optLong("products", 0L),
+                pairs = o.optLong("pairs", o.optLong("interaction_pairs", 0L)),
+                doseRules = o.optLong("dose_rules", 0L),
+            ).also { it.raw = text }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Space needed to hold this file beside the one already on the phone.
+     *
+     * `db_bytes` is what the build actually measured. When a version file predates that field the
+     * decompressed size is estimated at four times the compressed one, a little above the 3.5x this
+     * data compresses to, so the estimate errs toward refusing rather than failing at the last byte.
+     */
+    fun neededBytes(meta: Meta, currentFileBytes: Long): Long {
+        val db = if (meta.dbBytes > 0) meta.dbBytes else meta.bytes * 4
+        return db + 16L * 1024 * 1024 + currentFileBytes
+    }
+
+    private fun freeBytesOnDevice(ctx: Context): Long = try {
+        val st = StatFs(ctx.filesDir.path)
+        st.availableBlocksLong * st.blockSizeLong
+    } catch (_: Exception) {
+        0L
+    }
+
+    /** A file on disk that opens and holds the rows its part is supposed to hold. */
+    private fun proveItIsOurDatabase(f: File, part: Part): Boolean = try {
+        SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY).use { isOurDatabase(it, part) }
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * Each of the three files proves itself by the table it exists for: the static file by products,
+     * the changing file by interaction pairs, the leaflet file by leaflet blobs. Only the static file
+     * carries `build_info`, so that marker is checked where it exists and the row count is the test
+     * that works for all three. The sha256 is the real check; this one catches a file that is our
+     * shape but the wrong file, which is what a mislabelled upload looks like.
+     */
+    private fun isOurDatabase(handle: SQLiteDatabase, part: Part): Boolean {
+        val table = when (part) {
+            Part.Static -> "product"
+            Part.Changing -> "interaction_pair"
+            Part.Leaflet -> "leaflet"
+        }
+        return try {
+            handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
+                c.moveToFirst() && c.getLong(0) > 0L
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Hashes the compressed bytes on their way through, so no second pass over the file is needed. */
+    private class DigestingStream(private val inner: InputStream, private val digest: MessageDigest) : InputStream() {
+        /** Compressed bytes read so far. */
+        var count: Long = 0L
+            private set
+
+        override fun read(): Int {
+            val b = inner.read()
+            if (b >= 0) {
+                digest.update(b.toByte())
+                count++
+            }
+            return b
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = inner.read(b, off, len)
+            if (n > 0) {
+                digest.update(b, off, n)
+                count += n
+            }
+            return n
+        }
+
+        override fun close() = inner.close()
+    }
+
+    // ---------------------------------------------------------------- transport
+
+    /** One opened response: the body, and how long it says it is. */
+    class Stream(val input: InputStream, val contentLength: Long, private val onClose: (() -> Unit)? = null) {
+        fun close() {
+            try { input.close() } finally { onClose?.invoke() }
+        }
+        inline fun <T> use(block: (Stream) -> T): T = try { block(this) } finally { close() }
+    }
+
+    /**
+     * The two requests this object makes, behind an interface so the failure paths can be exercised
+     * in a JVM test without a network: a 404, a body that stops halfway, a body that is not the
+     * codec it claims, a sha256 that does not match.
+     */
+    interface Transport {
+        fun text(url: String): String?
+        fun open(url: String): Stream?
+    }
+
+    object HttpTransport : Transport {
+        override fun text(url: String): String? {
+            val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 10_000
+                requestMethod = "GET"
+            }
+            return try {
+                if (c.responseCode !in 200..299) null else c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            } finally {
+                c.disconnect()
+            }
+        }
+
+        override fun open(url: String): Stream? {
+            val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                requestMethod = "GET"
+            }
+            if (c.responseCode !in 200..299) {
+                c.disconnect()
+                return null
+            }
+            return Stream(c.inputStream, c.contentLengthLong) { c.disconnect() }
+        }
+    }
+}

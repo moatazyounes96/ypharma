@@ -153,7 +153,7 @@ fun VerificationScreen(
         val d = r.data
         if (r.ok && d != null) {
             role = d.optString("role", role).ifBlank { role }
-            syndicate = d.optString("syndicate_number")
+            syndicate = if (d.isNull("syndicate_number")) "" else d.optString("syndicate_number").takeIf { it != "null" }.orEmpty()
             practice = d.optString("practice_status", "practicing").ifBlank { "practicing" }
             savedRole = role; savedSyndicate = syndicate; savedPractice = practice
         }
@@ -203,7 +203,7 @@ fun VerificationScreen(
             }
             val paths = mutableListOf<String>()
             for (d in picked) {
-                val bytes = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(d.uri)?.use { it.readBytes() } }
+                val bytes = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(d.uri)?.use { it.readBytes() } }.getOrNull() }
                 val up = if (bytes == null) null else CommunityApi.uploadVerificationDoc(bytes, d.mime)
                 val upPath = up?.data?.takeIf { !it.isNull("path") }?.optString("path").orEmpty()
                 if (up == null || !up.ok || upPath.isBlank() || upPath == "null") {
@@ -218,7 +218,7 @@ fun VerificationScreen(
                 picked = emptyList(); note = ""
                 message = t("تم إرسال الطلب للمراجعة.", "Request sent for review.")
                 reload++
-            } else message = t("تعذر إرسال الطلب (${r.error}).", "Could not send the request (${r.error}).")
+            } else message = t("تعذر إرسال الطلب. حاول مرة أخرى.", "Could not send the request. Please try again.")
         }
     }
 

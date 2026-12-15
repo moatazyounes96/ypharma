@@ -27,16 +27,28 @@ internal class SecureStore(context: Context, name: String) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 
-    private val key: SecretKey? = try {
+    @Volatile
+    private var cachedKey: SecretKey? = try {
         loadOrCreateKey()
-    } catch (t: Throwable) {
+    } catch (_: Throwable) {
         null
+    }
+
+    private fun resolveKey(): SecretKey? {
+        cachedKey?.let { return it }
+        return synchronized(this) {
+            cachedKey ?: try {
+                loadOrCreateKey().also { cachedKey = it }
+            } catch (_: Throwable) {
+                null
+            }
+        }
     }
 
     fun getString(key: String): String? {
         val raw = prefs.getString(key, null) ?: return null
         if (!raw.startsWith(PREFIX)) return raw
-        val secret = this.key ?: return null
+        val secret = resolveKey() ?: return null
         return try {
             val blob = Base64.decode(raw.substring(PREFIX.length), Base64.NO_WRAP)
             val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -48,7 +60,7 @@ internal class SecureStore(context: Context, name: String) {
     }
 
     fun putString(key: String, value: String) {
-        val secret = this.key
+        val secret = resolveKey()
         if (secret == null) {
             prefs.edit().putString(key, value).apply()
             return

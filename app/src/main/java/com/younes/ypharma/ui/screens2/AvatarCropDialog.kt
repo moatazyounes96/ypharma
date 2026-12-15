@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.younes.ypharma.ui.theme.YpColor
+import kotlinx.coroutines.launch
 
 /**
  * Square crop window for the profile photo (Moa: changing the photo did not open a crop window at all).
@@ -38,9 +39,12 @@ fun AvatarCropDialog(
     onCropped: (Bitmap) -> Unit
 ) {
     fun t(ar: String, en: String) = if (arabic) ar else en
-    var scale by remember { mutableStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var scale by remember(source) { mutableStateOf(1f) }
+    var offset by remember(source) { mutableStateOf(Offset.Zero) }
     var sidePx by remember { mutableStateOf(0f) }
+    var cropping by remember(source) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val imgBitmap = remember(source) { source.asImageBitmap() }
 
     // What the square window shows, in source-image pixels.
     fun cropRect(): IntArray {
@@ -72,11 +76,14 @@ fun AvatarCropDialog(
                 Spacer(Modifier.height(12.dp))
                 BoxWithConstraints(
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.Black)
-                        .pointerInput(Unit) {
+                        .pointerInput(source) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val ns = (scale * zoom).coerceIn(1f, 6f)
-                                val maxX = (size.width * (ns - 1f)) / 2f
-                                val maxY = (size.height * (ns - 1f)) / 2f
+                                val sw = source.width.toFloat().coerceAtLeast(1f)
+                                val sh = source.height.toFloat().coerceAtLeast(1f)
+                                val baseScale = maxOf(size.width / sw, size.height / sh)
+                                val maxX = ((sw * baseScale * ns - size.width) / 2f).coerceAtLeast(0f)
+                                val maxY = ((sh * baseScale * ns - size.height) / 2f).coerceAtLeast(0f)
                                 scale = ns
                                 offset = Offset((offset.x + pan.x).coerceIn(-maxX, maxX), (offset.y + pan.y).coerceIn(-maxY, maxY))
                             }
@@ -85,7 +92,7 @@ fun AvatarCropDialog(
                     val side = constraints.maxWidth.toFloat()
                     LaunchedEffect(side) { sidePx = side }
                     Image(
-                        bitmap = source.asImageBitmap(),
+                        bitmap = imgBitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().graphicsLayer(
@@ -97,14 +104,28 @@ fun AvatarCropDialog(
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     YpSecondaryButton(t("إلغاء", "Cancel"), modifier = Modifier.weight(1f)) { onCancel() }
-                    YpPrimaryButton(t("استخدم الصورة", "Use photo"), modifier = Modifier.weight(1f)) {
+                    YpPrimaryButton(t("استخدم الصورة", "Use photo"), enabled = !cropping, modifier = Modifier.weight(1f)) {
+                        if (cropping) return@YpPrimaryButton
+                        cropping = true
                         val r = cropRect()
-                        val cut = try {
-                            Bitmap.createBitmap(source, r[0], r[1], r[2], r[2])
-                        } catch (_: Throwable) {
-                            source
+                        scope.launch {
+                            val scaled = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                val cut = try {
+                                    Bitmap.createBitmap(source, r[0], r[1], r[2], r[2])
+                                } catch (_: Throwable) {
+                                    source
+                                }
+                                try {
+                                    val out = Bitmap.createScaledBitmap(cut, 512, 512, true)
+                                    if (cut !== source && cut !== out) cut.recycle()
+                                    out
+                                } catch (_: Throwable) {
+                                    cut
+                                }
+                            }
+                            cropping = false
+                            onCropped(scaled)
                         }
-                        onCropped(Bitmap.createScaledBitmap(cut, 512, 512, true))
                     }
                 }
             }
