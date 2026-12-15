@@ -116,6 +116,11 @@ def screenshot(path):
 def main():
     # Defaults so the script still runs when the emulator runner hands it no arguments
     # (it truncates a multi-line command to its first line).
+    # The emulator runner hands a multi-line command to sh joined up, so a line continuation
+    # arrives as a literal "\\" argument. Keep only the arguments that are URLs or plain paths.
+    argv = [a for a in sys.argv[1:] if a and not a.strip("\\").strip() == ""]
+    argv = [a for a in argv if not a.startswith("\\")]
+    sys.argv = [sys.argv[0]] + argv
     base = "https://ypharma.kineticegypt.com/db/v2"
     changing_url = sys.argv[1] if len(sys.argv) > 1 else base + "/catalogue-changing.v1.db.xz.ypenc"
     static_url = sys.argv[2] if len(sys.argv) > 2 else base + "/catalogue-static.v1.db.xz.ypenc"
