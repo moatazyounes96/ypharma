@@ -458,6 +458,12 @@ fun DetailScreen(
     val quotaMsg = if (isArabicView) "خلص حد البحث اليومي المجاني (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}). جرّب بكرة أو رقّي خطتك."
         else "Daily free search limit (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}) reached. Try again tomorrow or upgrade."
 
+    val localCtx = androidx.compose.ui.platform.LocalContext.current
+    // The product this page is about, resolved from the file when the route carries only an old
+    // numeric id (product_identifier's legacy_row_id), never from a server.
+    val localId: String? = productId ?: androidx.compose.runtime.remember(rowNo) {
+        com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(localCtx, rowNo)
+    }
     var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun loadData() {
         loadJob?.cancel()
@@ -489,29 +495,16 @@ fun DetailScreen(
         }
         loadJob = scope.launch {
             if (offlineRow == null) detailState = Resource.Loading
-            val fresh = if (productId != null) {
-                com.younes.ypharma.data.v3.YpCatalog.detail(
-                    productId = productId,
-                    lang = if (isArabicView) "ar" else "en",
-                    category = category,
-                    rowNo = rowNo
+            // The page is built from the phone. No server is asked about a medicine any more
+            // (owner's rule, 15 Dec 2026): the product row, its packs and prices, its ingredients
+            // and its company live in the catalogue file, and an old numeric id is resolved from
+            // product_identifier's legacy_row_id rather than from an RPC.
+            val local = localId?.let { com.younes.ypharma.data.LocalDetail.detail(localCtx, it, category, rowNo) }
+            val fresh: Resource<PackageDetail> = if (local != null) Resource.Success(local)
+                else Resource.Error(
+                    if (isArabicView) "المنتج مش موجود في الملفات اللي على الهاتف."
+                    else "This product is not in the files on this phone."
                 )
-            } else {
-                // An id that was saved before the cutover, or an old route from a link. resolve_legacy
-                // is the only fallback: when it answers, the record still comes from the new api by
-                // product_id; when it does not, the old host is asked as it always was.
-                val resolved = if (rowNo > 0) com.younes.ypharma.data.v3.YpCatalog.resolveLegacy(category, rowNo) else null
-                if (resolved != null) {
-                    com.younes.ypharma.data.v3.YpCatalog.detail(
-                        productId = resolved,
-                        lang = if (isArabicView) "ar" else "en",
-                        category = category,
-                        rowNo = rowNo
-                    )
-                } else {
-                    CloudCatalogRepository.fetchPackageDetail(category, rowNo, sourceDb)
-                }
-            }
             // A failed refresh keeps the page the bundle already drew: the user came for the
             // medicine, not for a network error, and the price blocks say they are unavailable.
             if (fresh is Resource.Success || offlineRow == null) detailState = fresh
@@ -712,20 +705,14 @@ fun DetailScreen(
                         }
                     }
                     LaunchedEffect(stateKey, p.category) {
-                        if (rowNo <= 0L) return@LaunchedEffect
-                        val exactOrNull = if (isCos) CloudCatalogRepository.fetchCosmeticAlternatives(rowNo, p.tradeNameEn)
-                                    else CloudCatalogRepository.fetchAlternatives(p.category, rowNo)
-                        // A failed request is not "no similar medicines": keep the two apart, so the tile
-                        // and the sheet can say which one they mean.
-                        altsFailed = exactOrNull == null
-                        val exact = exactOrNull ?: emptyList()
-                        alts = exact
-                        // No exact-strength peer is not the same as no same-ingredient product: the catalog
-                        // holds dozens for most ingredients, so list those with their own strength shown
-                        // instead of leaving the tile and the sheet on a dead end.
-                        altsSame = if (!isCos && exact.isEmpty() && (p.category.equals("drugs", true) || p.category.equals("drug", true)))
-                            (CloudCatalogRepository.fetchSameIngredient(p) ?: emptyList()) else emptyList()
-                        pharm = CloudCatalogRepository.fetchPharmacyPrices(p.category, rowNo)
+                        // Alternatives and the price sheet come from the catalogue file: same ATC code,
+                        // same strength first, each peer with its own cheapest local price. A product
+                        // with no ATC code says so instead of claiming there are no peers.
+                        val rows = localId?.let { com.younes.ypharma.data.LocalDetail.altRows(localCtx, it, p.category) } ?: emptyList()
+                        altsFailed = false
+                        alts = rows
+                        altsSame = emptyList()
+                        pharm = localId?.let { com.younes.ypharma.data.LocalDetail.pharmacyPrices(localCtx, it) } ?: emptyList()
                     }
                     val availState = when {
                         p.availChecked == null || p.availChecked <= 0 -> 0

@@ -190,4 +190,70 @@ internal object LocalDetail {
             priceEgp = lowestPrice(ctx, productId)?.priceEgp,
         )
     }
+
+    /** The product id behind an old numeric row id, read from product_identifier - not from an RPC. */
+    fun productIdForLegacyRow(ctx: Context, rowNo: Long): String? {
+        if (rowNo <= 0L) return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** The old numeric id for a product, when the file carries one. */
+    fun legacyRowFor(ctx: Context, productId: String): Long? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            db.rawQuery(
+                "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * The alternatives sheet, built from the file: same ATC code, same strength first, each with its
+     * own cheapest local price. Empty when the product carries no code - the sheet says so rather
+     * than implying there are no peers.
+     */
+    fun altRows(ctx: Context, productId: String, category: String, limit: Int = 24): List<CloudCatalogRepository.AltRow> {
+        val reference = StaticCatalog.rowFor(ctx, productId) ?: return emptyList()
+        return alternativeIds(ctx, productId, limit).mapNotNull { id ->
+            val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
+            val price = lowestPrice(ctx, id)?.priceEgp
+            CloudCatalogRepository.AltRow(
+                rowNo = legacyRowFor(ctx, id) ?: 0L,
+                nameEn = row.nameEn,
+                nameAr = row.nameAr,
+                formEn = row.formEn,
+                formAr = row.formAr,
+                price = price,
+                availability = null,
+                sameForm = row.formEn != null && row.formEn.equals(reference.formEn, true),
+                strengthEn = row.strength,
+                strengthAr = row.strength,
+                badge = false,
+            )
+        }
+    }
+
+    /** The price sheet: one row per priced pack, the date that price was read beside it. */
+    fun pharmacyPrices(ctx: Context, productId: String): List<CloudCatalogRepository.PharmacyPrice> =
+        packs(ctx, productId).filter { it.priceEgp != null }.map { pack ->
+            CloudCatalogRepository.PharmacyPrice(
+                source = pack.descriptionEn?.takeIf { it.isNotBlank() } ?: pack.descriptionAr.orEmpty(),
+                url = null,
+                price = pack.priceEgp,
+                inStock = null,
+                checkedAt = pack.priceDate,
+                imageUrl = null,
+            )
+        }
 }
