@@ -147,12 +147,14 @@ jobs:
           CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
           CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
         run: |
-          curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/delete_files" \
+          resp=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/delete_files" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "sourcefiles=/releases/test/ypharma-1269.apk" | head -c 400 || true
+            -F "sourcefiles=/public_html/ypharma.kineticegypt.com/releases/test/ypharma-1269.apk")
+          echo "$resp" | head -c 400
+          echo
+          echo "$resp" | grep -q '"status":1' && echo "previous test APK removed" || echo "::warning::delete did not confirm; the upload will refuse if the file is still there"
 
       - name: Upload the signed APK to /releases/test/ypharma-1269.apk
-        continue-on-error: true
         env:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
