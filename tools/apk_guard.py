@@ -145,7 +145,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apk", required=True)
     ap.add_argument("--expect-package", default="com.ypharma.app")
-    ap.add_argument("--expect-version-code", type=int, required=True)
+    def _opt_int(v):
+        v = (v or "").strip()
+        return int(v) if v else None
+
+    ap.add_argument("--expect-version-code", type=_opt_int, required=True,
+                    help="empty means no expected version code; the workflow passes the input through")
     ap.add_argument("--expect-name", default="app-release-signed.apk",
                     help="file name the artifact must carry; pass an empty string to skip the check")
     ap.add_argument("--abi", default="arm64-v8a")
