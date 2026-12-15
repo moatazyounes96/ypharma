@@ -544,7 +544,7 @@ fun DetailScreen(
             val facts = pkg?.let { extractFacts(it, ar) }
 
             // ===== HEADER: top app bar + the curved arch (Moa's redesign, 10 Dec 2026) =====
-            com.younes.ypharma.ui.theme.HeaderStatusBarColor(dd.header)
+            com.younes.ypharma.ui.theme.HeaderStatusBarColor(dd.header, dd.headerTop)
             Column(Modifier.fillMaxWidth().background(dd.header).statusBarsPadding()) {
                 DdTopBar(
                     ar = ar,

@@ -79,7 +79,7 @@ internal fun DdCurvedHeader(
     onBack: (() -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header)
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(Modifier.fillMaxWidth().clip(DdHeaderShape).background(tokens.header)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),

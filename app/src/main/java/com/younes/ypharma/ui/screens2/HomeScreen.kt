@@ -203,7 +203,7 @@ fun HomeScreen(
                         .padding(HomeHeaderPadding),
                 ) {
                     // The band behind the status bar is this header's own colour, so the bar takes it.
-                    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header)
+                    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
                             HomeHeaderButton(

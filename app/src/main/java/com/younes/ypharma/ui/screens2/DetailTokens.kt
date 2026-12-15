@@ -30,6 +30,8 @@ internal data class DdTokens(
     /** Soft radial lights drawn behind the glass pages. Empty for the standard themes. */
     val glows: List<DdGlow>,
     val header: Brush,
+    /** The colour the header band starts with: what the window status bar takes. */
+    val headerTop: Color = Color.Unspecified,
     val headerHairline: Color?,
     /** Top app bar controls sit on this: always white per the spec. */
     val headerInk: Color,
@@ -95,6 +97,7 @@ internal val StandardLight = DdTokens(
     canvas = Brush.verticalGradient(listOf(Color(0xFFF2F5FA), Color(0xFFF2F5FA))),
     glows = emptyList(),
     header = Brush.verticalGradient(listOf(Color(0xFF141926), Color(0xFF141926))),
+    headerTop = Color(0xFF141926),
     headerHairline = null,
     headerInk = Color.White,
     card = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.94f), Color.White.copy(alpha = 0.94f))),
@@ -132,6 +135,7 @@ private val StandardDark = DdTokens(
     canvas = Brush.verticalGradient(listOf(Color(0xFF09090B), Color(0xFF09090B))),
     glows = emptyList(),
     header = Brush.verticalGradient(listOf(Color(0xFF1C1C20), Color(0xFF121215))),
+    headerTop = Color(0xFF1C1C20),
     headerHairline = Color.White.copy(alpha = 0.10f),
     headerInk = Color.White,
     card = Brush.verticalGradient(listOf(Color(0xFF18181B), Color(0xFF18181B))),
@@ -172,6 +176,7 @@ private val GlassDark = DdTokens(
         DdGlow(Color.White.copy(alpha = 0.06f), 0.20f, 0.78f, 0.58f),
     ),
     header = Brush.verticalGradient(listOf(Color(0xFF18181C).copy(alpha = 0.58f), Color(0xFF18181C).copy(alpha = 0.58f))),
+    headerTop = Color(0xFF18181C).copy(alpha = 0.58f),
     headerHairline = Color.White.copy(alpha = 0.10f),
     headerInk = Color.White,
     card = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.03f))),
@@ -215,6 +220,7 @@ private val GlassLight = DdTokens(
         DdGlow(Color(0xFF6366F1).copy(alpha = 0.12f), 0.20f, 0.78f, 0.58f),
     ),
     header = Brush.verticalGradient(listOf(Color(0xFF141926).copy(alpha = 0.78f), Color(0xFF141926).copy(alpha = 0.78f))),
+    headerTop = Color(0xFF141926).copy(alpha = 0.78f),
     headerHairline = null,
     headerInk = Color.White,
     card = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.48f))),

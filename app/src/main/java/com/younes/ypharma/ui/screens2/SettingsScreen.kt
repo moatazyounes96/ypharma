@@ -332,7 +332,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHeader(arabic: Boolean, tokens: DdTokens, onBack: () -> Unit) {
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header)
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(Modifier.fillMaxWidth().clip(shape).background(tokens.header)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),

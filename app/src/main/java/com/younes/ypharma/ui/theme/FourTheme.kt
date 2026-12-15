@@ -69,6 +69,8 @@ data class FourTokens(
     /** The three radial glows the glass pages are made of. Empty in the flat themes. */
     val glows: List<FourGlow> = emptyList(),
     val header: Brush,
+    /** The colour the header band starts with: what the window status bar takes. */
+    val headerTop: Color = Color.Unspecified,
     /** Hairline under the header. Transparent where the spec has none. */
     val headerEdge: Color = Color.Transparent,
     val card: Brush,
@@ -108,6 +110,7 @@ private val Light = FourTokens(
     theme = FourTheme.LIGHT,
     canvas = SolidColor(Color(0xFFF2F5FA)),
     header = SolidColor(Color(0xFF141926)),
+    headerTop = Color(0xFF141926),
     card = SolidColor(Color(0xF0FFFFFF)),          // #FFFFFF at 94%
     cardBorder = Color(0xFFFFFFFF),
     recessed = Color(0xFFF8FAFC),
@@ -127,6 +130,7 @@ private val Dark = FourTokens(
     theme = FourTheme.DARK,
     canvas = SolidColor(Color(0xFF09090B)),
     header = Brush.verticalGradient(listOf(Color(0xFF1C1C20), Color(0xFF121215))),
+    headerTop = Color(0xFF1C1C20),
     headerEdge = Color(0x1AFFFFFF),                // white at 10%
     card = SolidColor(Color(0xFF18181B)),
     cardBorder = Color(0x17FFFFFF),                // white at 9%
@@ -155,6 +159,7 @@ private val GlassDark = FourTokens(
     // the header needs the page captured into a layer; what the header does instead is the same
     // smoked pane the rest of the glass style uses, with a light top edge so it reads as a sheet.
     header = Brush.verticalGradient(listOf(Color(0x9E1D1D22), Color(0x8F141418))),
+    headerTop = Color(0x9E1D1D22),
     headerEdge = Color(0x1AFFFFFF),
     card = Brush.linearGradient(listOf(Color(0x17FFFFFF), Color(0x08FFFFFF))),  // white 9% -> 3%
     cardBorder = Color(0x26FFFFFF),                // white at 15%
@@ -182,6 +187,7 @@ private val GlassLight = FourTokens(
         FourGlow(Color(0xFF6366F1), 0.12f, 0.24f, 0.84f, 0.60f),
     ),
     header = SolidColor(Color(0xCC141926)),        // #141926 at 80%
+    headerTop = Color(0xCC141926),
     card = Brush.linearGradient(listOf(Color(0xBDFFFFFF), Color(0x7AFFFFFF))),  // white 74% -> 48%
     cardBorder = Color(0xDBFFFFFF),                // white at 86%
     recessed = Color(0xCCFFFFFF),                  // white at 80%
@@ -295,7 +301,7 @@ fun FourHeader(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    HeaderStatusBarColor(tokens.header)
+    HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Column(
         modifier
             .fillMaxWidth()

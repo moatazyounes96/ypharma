@@ -5,10 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.LinearGradient
-import androidx.compose.ui.graphics.RadialGradient
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.SweepGradient
 import androidx.compose.ui.graphics.luminance
 
 /**
@@ -55,19 +52,17 @@ fun HeaderStatusBarColor(color: Color) {
 }
 
 /**
- * A header that paints a brush rather than a colour: the four-token headers and the detail page's
- * header are brushes, and most of them are a solid one. The bar takes the brush's first stop, which
- * is the top edge for a gradient that starts at the top - the only shape those headers use.
+ * A header that paints a brush rather than a colour. The token classes carry the colour their band
+ * starts with (`headerTop`), because a vertical gradient's first stop is the top edge and the Compose
+ * gradient classes do not expose their stops. A solid brush answers for itself; anything else falls
+ * back to the page background rather than guessing.
  */
 @Composable
-fun HeaderStatusBarColor(brush: Brush) {
-    val fallback = LocalAppTheme.current.bgPage
-    val color = when (brush) {
-        is SolidColor -> brush.value
-        is LinearGradient -> brush.colors.firstOrNull() ?: fallback
-        is RadialGradient -> brush.colors.firstOrNull() ?: fallback
-        is SweepGradient -> brush.colors.firstOrNull() ?: fallback
-        else -> fallback
+fun HeaderStatusBarColor(brush: Brush, top: Color = Color.Unspecified) {
+    val color = when {
+        top != Color.Unspecified -> top
+        brush is SolidColor -> brush.value
+        else -> LocalAppTheme.current.bgPage
     }
     HeaderStatusBarColor(color)
 }
