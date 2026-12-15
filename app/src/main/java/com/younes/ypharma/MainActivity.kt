@@ -746,7 +746,13 @@ private fun AppNavHost(lang: AppLanguage) {
                     )
                 }
 
-                composable("dm_thread/{otherId}?name={name}") { entry ->
+                composable(
+                    "dm_thread/{otherId}?name={name}",
+                    arguments = listOf(
+                        navArgument("otherId") { type = NavType.StringType },
+                        navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = "" }
+                    )
+                ) { entry ->
                     com.younes.ypharma.ui.screens2.DmThreadScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         otherId = entry.arguments?.getString("otherId") ?: "",
@@ -879,6 +885,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     AlternativesScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onOpenDetail = { rn, cat -> nav.navigate("detail/$cat/$rn") },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -900,7 +907,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     )
                 ) { entry ->
                     val cat = entry.arguments?.getString("category") ?: "drugs"
-                    val rowNo = entry.arguments?.getLong("rowNo") ?: 1L; val sourceDb = entry.arguments?.getString("sourceDb")
+                    val rowNo = entry.arguments?.getLong("rowNo") ?: 1L
                     val pid = entry.arguments?.getString("productId")?.takeIf { it.isNotBlank() }
                     // One line of evidence for a stored key, at the one place every entry path passes
                     // through: a search result, a recents row, a saved row, a deep link. A key stored on
@@ -918,7 +925,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
                         },
-                        onDose = { nav.navigate("dose") },
+                        onDose = { nav.navigate("dose_calc") { launchSingleTop = true } },
                         // H-01: an alternative row opens in its own department. This was "detail/drugs/$rn",
                         // so an alternative from cosmetics, supplements or devices opened as a drug.
                         onOpenItem = { rn, cat ->

@@ -299,8 +299,10 @@ fun ProfileScreen(
                             )
                         }
                         }
-                        com.younes.ypharma.ui.components.AvatarEditBadge(size = 28.dp) {
-                            if (email != null) onEditAccount()
+                        if (email != null) {
+                            com.younes.ypharma.ui.components.AvatarEditBadge(size = 28.dp) {
+                                onEditAccount()
+                            }
                         }
                     }
                     Column(Modifier.offset(y = (-40).dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -518,6 +520,7 @@ fun ProfileScreen(
                         }
                         if (ok) {
                             myPosts = myPosts.filter { it.id != dp.id }
+                            savedPosts = savedPosts.filter { it.id != dp.id }
                             deleteMsg = null
                             delBusy = false
                             deleteFor = null

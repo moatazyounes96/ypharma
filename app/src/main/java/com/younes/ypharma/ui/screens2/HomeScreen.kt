@@ -484,7 +484,7 @@ private fun HomeRecents(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(end = 16.dp),
             ) {
-                items(queries, key = { it }) { q ->
+                items(queries.distinct(), key = { it }) { q ->
                     Text(
                         text = q,
                         style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary),
@@ -507,9 +507,9 @@ private fun HomeRecents(
             LaunchedEffect(recents.map { it.id }) {
                 recents.filter { it.nameAr.isNullOrBlank() && it.entityType == com.younes.ypharma.EntityType.MARKET_ITEM }.forEach { h ->
                     val n = if (h.productId != null) {
-                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                        try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                     } else {
-                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                        val res = try { CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                         (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
                     }
                     if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
@@ -636,7 +636,7 @@ private fun HomeSlideRail(
                 }
             }
         ) {
-            items(slides, key = { it.id }) { slide ->
+            items(slides.withIndex().toList(), key = { "${it.value.id}-${it.index}" }) { (_, slide) ->
                 HomeSlideCard(slide, arabic, cardWidth) {
                     // An unknown or empty target does nothing at all: no dead navigation, no crash.
                     slide.target?.takeIf { it.isNotBlank() }?.let(onOpenTarget)

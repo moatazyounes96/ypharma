@@ -144,21 +144,21 @@ fun YpMedicineCard(
     val th = com.younes.ypharma.ui.theme.LocalAppTheme.current
     val dk = th.isDark
     // Palette from Moa's card design "A - المقترح" (light + dark).
-    val cardBg = if (dk) Color(0xFF172038) else Color(0xFFFFFFFF)
-    val cardBorder = if (dk) Color(0xFF2A3657) else Color(0xFFDFEAE6)
-    val textMain = if (dk) Color(0xFFF2F6FC) else Color(0xFF1D2A4E)
-    val textMuted = if (dk) Color(0xFFA9B6CF) else Color(0xFF5A667D)
+    val cardBg = if (th.isGlass) th.bgCard else if (dk) Color(0xFF18181B) else Color(0xFFFFFFFF)
+    val cardBorder = if (th.isGlass) th.borderCard else if (dk) Color(0xFF27272A) else Color(0xFFDFEAE6)
+    val textMain = if (dk) Color(0xFFF4F4F5) else Color(0xFF1D2A4E)
+    val textMuted = if (dk) Color(0xFFA1A1AA) else Color(0xFF5A667D)
     val avatarBg = if (dk) Color(0xFF352D1B) else Color(0xFFFBF2D9)
     val avatarRing = if (dk) Color(0xFF564722) else Color(0xFFF0E0B0)
     val avatarTint = if (dk) Color(0xFFF2CF73) else Color(0xFF8A5A12)
     val chipBg = if (dk) Color(0xFF163D33) else Color(0xFFE4F4EC)
     val chipText = if (dk) Color(0xFF7FE0B2) else Color(0xFF12613F)
     val priceColor = if (dk) Color(0xFF5FD6A0) else Color(0xFF137A4F)
-    val dashColor = if (dk) Color(0xFF3A486B) else Color(0xFFCFDDD8)
-    val footBg = if (dk) Color(0xFF131B30) else Color(0xFFF5FAF8)
-    val footLine = if (dk) Color(0xFF27324F) else Color(0xFFE6F0EC)
-    val pillBg = if (dk) Color(0xFF1E2945) else Color(0xFFFFFFFF)
-    val pillBorder = if (dk) Color(0xFF324066) else Color(0xFFD7E8E1)
+    val dashColor = if (dk) Color(0xFF3F3F46) else Color(0xFFCFDDD8)
+    val footBg = if (th.isGlass) th.bgSurface else if (dk) Color(0xFF121215) else Color(0xFFF5FAF8)
+    val footLine = if (dk) Color(0xFF27272A) else Color(0xFFE6F0EC)
+    val pillBg = if (dk) Color(0xFF1F1F23) else Color(0xFFFFFFFF)
+    val pillBorder = if (dk) Color(0xFF3F3F46) else Color(0xFFD7E8E1)
     val footIcon = if (dk) Color(0xFF5FD6A0) else Color(0xFF137A4F)
     fun noNum(x: String?) = x?.let { com.younes.ypharma.ui.screens2.cleanLeafletLine(it) }?.takeIf { it.isNotBlank() }
     val formC = noNum(form); val routeC = noNum(route)
@@ -232,7 +232,7 @@ fun YpMedicineCard(
             }
 
             if (!price.isNullOrBlank()) {
-                val cleanPrice = (price.lineSequence().firstOrNull()?.trim() ?: price).take(8)
+                val cleanPrice = price.lineSequence().firstOrNull()?.trim() ?: price
                 Column(
                     Modifier
                         .fillMaxHeight()
@@ -253,7 +253,7 @@ fun YpMedicineCard(
                     )
                     Text(
                         text = if (arabicView) "جنيه" else "EGP",
-                        style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = textMuted, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 1.sp)
+                        style = YpType.Caption.copy(fontFamily = YpFont.Tajawal, color = textMuted, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = if (arabicView) 0.sp else 1.sp)
                     )
                 }
             }

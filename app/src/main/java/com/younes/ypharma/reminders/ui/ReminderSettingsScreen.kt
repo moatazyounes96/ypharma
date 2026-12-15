@@ -52,42 +52,66 @@ fun ReminderSettingsScreen(
     var restorePass by remember { mutableStateOf("") }
     var showExport by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
+    var backupBusy by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) {
-            val ok = try {
-                // Flush the write-ahead log first, or the file read here can be missing the plan the
-                // user added a minute ago.
-                RemindersRepository.checkpoint(context)
-                val db = EncryptedBackupManager.databaseFile(context)
-                if (db == null) false else context.contentResolver.openOutputStream(uri)?.use { out ->
-                    EncryptedBackupManager.encrypt(out, db.readBytes(), exportPass.toCharArray())
-                } != null
-            } catch (e: Exception) { false }
-            backupStatusMessage = when {
-                ok && arabic -> "تم حفظ النسخة الاحتياطية في الملف الذي اخترته."
-                ok -> "Backup saved to the file you chose."
-                arabic -> "فشل إنشاء النسخة الاحتياطية."
-                else -> "Backup failed."
+        if (uri != null && !backupBusy) {
+            val passCopy = exportPass
+            backupBusy = true
+            scope.launch {
+                val ok = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        // Flush the write-ahead log first, or the file read here can be missing the plan the
+                        // user added a minute ago.
+                        RemindersRepository.checkpoint(context)
+                        val db = EncryptedBackupManager.databaseFile(context)
+                        if (db == null) false else context.contentResolver.openOutputStream(uri)?.use { out ->
+                            EncryptedBackupManager.encrypt(out, db.readBytes(), passCopy.toCharArray())
+                        } != null
+                    }
+                } catch (e: Exception) { false } finally {
+                    exportPass = ""; exportPass2 = ""; backupBusy = false
+                }
+                backupStatusMessage = when {
+                    ok && arabic -> "تم حفظ النسخة الاحتياطية في الملف الذي اخترته."
+                    ok -> "Backup saved to the file you chose."
+                    arabic -> "فشل إنشاء النسخة الاحتياطية."
+                    else -> "Backup failed."
+                }
             }
         }
     }
     val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val bytes = try {
-                context.contentResolver.openInputStream(uri)?.use {
-                    EncryptedBackupManager.decrypt(it, restorePass.toCharArray())
+        if (uri != null && !backupBusy) {
+            val passCopy = restorePass
+            backupBusy = true
+            scope.launch {
+                val (bytes, ok) = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val dec = try {
+                            context.contentResolver.openInputStream(uri)?.use {
+                                EncryptedBackupManager.decrypt(it, passCopy.toCharArray())
+                            }
+                        } catch (e: Exception) { null }
+                        val replaced = if (dec == null) false else RemindersRepository.replaceDatabase(context, dec)
+                        if (replaced) {
+                            try {
+                                val repo = RemindersRepository.getInstance(context)
+                                repo.generateRollingDoses(daysAhead = 7)
+                            } catch (_: Exception) {}
+                        }
+                        dec to replaced
+                    }
+                } finally {
+                    restorePass = ""; backupBusy = false
                 }
-            } catch (e: Exception) { null }
-            // Not a plain file write: the open Room database and its journals are closed first, or the
-            // restore races the handle the app is still using (H-09).
-            val ok = if (bytes == null) false else RemindersRepository.replaceDatabase(context, bytes)
-            backupStatusMessage = when {
-                ok && arabic -> "تم استرجاع البيانات."
-                ok -> "Reminders restored."
-                bytes == null && arabic -> "الملف أو كلمة المرور غير صحيحة."
-                bytes == null -> "That file or passphrase is not right."
-                arabic -> "فشل استرجاع البيانات."
-                else -> "Restore failed."
+                backupStatusMessage = when {
+                    ok && arabic -> "تم استرجاع البيانات."
+                    ok -> "Reminders restored."
+                    bytes == null && arabic -> "الملف أو كلمة المرور غير صحيحة."
+                    bytes == null -> "That file or passphrase is not right."
+                    arabic -> "فشل استرجاع البيانات."
+                    else -> "Restore failed."
+                }
             }
         }
     }

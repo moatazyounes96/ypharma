@@ -25,15 +25,30 @@ object IngredientKey {
         "anhydrous", "anhydrate", "hydrate", "microfined", "nlt", "bp", "usp", "ep", "base"
     )
 
+    /** Hydrate and pharmacopoeia-grade words that can always be stripped even on inorganic salts. */
+    private val HYDRATE_OR_GRADE = setOf(
+        "dihydrate", "monohydrate", "trihydrate", "sesquihydrate",
+        "anhydrous", "anhydrate", "hydrate", "microfined", "nlt", "bp", "usp", "ep", "base"
+    )
+
+    /** Bare inorganic cations/elements whose anion defines a clinically distinct drug (e.g., Mg sulfate vs Mg citrate). */
+    private val BARE_ELEMENTS = setOf(
+        "sodium", "potassium", "calcium", "magnesium", "ferrous", "ferric", "iron", "zinc", "lithium", "barium", "aluminum", "aluminium"
+    )
+
     /** The key for one ingredient string, or "" when nothing is left to match on. */
     fun of(ingredient: String?): String = (ingredient ?: "")
         .lowercase()
         .split('+')
         .map { part ->
-            part.split(Regex("[^a-z0-9]+"))
-                .filter { it.isNotBlank() && it !in DROP }
-                .sorted()
-                .joinToString(" ")
+            val raw = part.split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+            val stripped = raw.filter { it !in DROP }
+            val kept = if (stripped.size == 1 && stripped[0] in BARE_ELEMENTS) {
+                raw.filter { it !in HYDRATE_OR_GRADE }
+            } else {
+                stripped
+            }
+            kept.sorted().joinToString(" ")
         }
         .filter { it.isNotBlank() }
         .sorted()

@@ -158,6 +158,7 @@ fun UserProfileScreen(
                                         val br = CommunityApi.block(resolvedAuthorId)
                                         blockBusy = false
                                         if (br.ok) onBack()
+                                        else { blockConfirm = false; err = if (arabic) "تعذر حظر المستخدم. حاول مرة أخرى." else "Could not block user. Please try again." }
                                     }
                                 }
                             }
@@ -305,18 +306,18 @@ fun UserProfileScreen(
                                                 fontWeight = FontWeight.Bold, fontSize = 14.sp
                                             )
                                         }
-                                    }
-                                    Box(
-                                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
-                                            .background(theme.bgSurface)
-                                            .border(1.dp, theme.borderCard, RoundedCornerShape(12.dp))
-                                            .clickable { onOpenThread(resolvedAuthorId, name) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            if (arabic) "رسالة" else "Message",
-                                            color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp
-                                        )
+                                        Box(
+                                            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                                                .background(theme.bgSurface)
+                                                .border(1.dp, theme.borderCard, RoundedCornerShape(12.dp))
+                                                .clickable { onOpenThread(resolvedAuthorId, name) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                if (arabic) "رسالة" else "Message",
+                                                color = theme.textMain, fontWeight = FontWeight.Bold, fontSize = 14.sp
+                                            )
+                                        }
                                     }
                                 }
                                 Text(

@@ -59,6 +59,7 @@ fun AddEditPlanScreen(
     // take one of something they never chose.
     var doseAmount by remember { mutableStateOf("") }
     var showDoseError by remember { mutableStateOf(false) }
+    var showNameError by remember { mutableStateOf(false) }
     var doseUnit by remember { mutableStateOf(if (arabic) "قرص" else "Tablet") }
     var mealInstruction by remember { mutableStateOf(MealInstruction.IRRELEVANT) }
     var scheduleType by remember { mutableStateOf(ScheduleType.FIXED_TIMES) }
@@ -211,6 +212,7 @@ fun AddEditPlanScreen(
                         value = customName,
                         onValueChange = { query ->
                             customName = query
+                            if (query.isNotBlank()) showNameError = false
                             selectedIngredientIds = null
                             nameSearchJob?.cancel()
                             if (query.trim().length >= 2) {
@@ -243,6 +245,16 @@ fun AddEditPlanScreen(
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true
                     )
+
+                    if (showNameError) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (arabic) "أدخل اسم الدواء أولاً" else "Please enter a medicine name",
+                            color = com.younes.ypharma.ui.screens2.ddTokens().accentDanger,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
 
                     // Autocomplete drop results from Core DB
                     if (isSearching && cloudHits.isNotEmpty()) {
@@ -549,12 +561,14 @@ fun AddEditPlanScreen(
                             MealInstruction.IRRELEVANT to stringResource(R.string.instruction_irrelevant)
                         ).chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { pair.forEach { (inst, label) ->
                             val active = mealInstruction == inst
+                            val mealTokens = com.younes.ypharma.ui.screens2.ddTokens()
+                            val onBrand = if (0.2126f * mealTokens.brand.red + 0.7152f * mealTokens.brand.green + 0.0722f * mealTokens.brand.blue > 0.48f) Color(0xFF06281F) else Color.White
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (active) com.younes.ypharma.ui.screens2.ddTokens().recessed else com.younes.ypharma.ui.screens2.ddTokens().recessed)
-                                    .border(1.dp, com.younes.ypharma.ui.screens2.ddTokens().cardBorder, RoundedCornerShape(10.dp))
+                                    .background(if (active) mealTokens.brand else mealTokens.recessed)
+                                    .border(1.dp, if (active) mealTokens.brand else mealTokens.cardBorder, RoundedCornerShape(10.dp))
                                     .clickable { mealInstruction = inst }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
@@ -563,7 +577,7 @@ fun AddEditPlanScreen(
                                     text = label,
                                     fontSize = 13.sp,
                                     maxLines = 1,
-                                    color = if (active) Color.White else com.younes.ypharma.ui.screens2.ddTokens().textPrimary,
+                                    color = if (active) onBrand else mealTokens.textPrimary,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
@@ -744,7 +758,9 @@ fun AddEditPlanScreen(
             Button(
                 enabled = !saving && (!isEditing || planLoaded),
                 onClick = {
-                    if (saving || customName.isBlank()) return@Button
+                    if (saving) return@Button
+                    if (customName.isBlank()) { showNameError = true; return@Button }
+                    showNameError = false
                     if (isEditing && !planLoaded) return@Button
                     val doseValue = normalizeNumericInput(doseAmount).toDoubleOrNull()
                     if (doseValue == null || doseValue <= 0.0) {

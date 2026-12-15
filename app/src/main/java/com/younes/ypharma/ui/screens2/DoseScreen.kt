@@ -194,10 +194,10 @@ fun DoseScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
-    var selectedId by remember { mutableStateOf(productId) }
-    var selectedCategory by remember { mutableStateOf("drugs") }
-    var selectedProductId by remember { mutableStateOf<String?>(null) }
-    var selectedName by remember { mutableStateOf(productName) }
+    var selectedId by remember(productId) { mutableStateOf(productId) }
+    var selectedCategory by remember(productId) { mutableStateOf("drugs") }
+    var selectedProductId by remember(productId) { mutableStateOf<String?>(null) }
+    var selectedName by remember(productId) { mutableStateOf(productName) }
     var weightText by remember { mutableStateOf(DosePreviewOverride?.weightText ?: "") }
     var ageMonthsText by remember { mutableStateOf(DosePreviewOverride?.ageMonthsText ?: "") }
     // The same age written in years; kept in step with the months field, never a second truth.
@@ -317,7 +317,9 @@ fun DoseScreen(
     // Typed weight goes through the same 5..45 gate the slider has by construction; the slider's own
     // value is used when nothing is typed, so the two inputs can never mean different things.
     val weight = if (weightText.isBlank()) null else parseWeightKg(weightText)
-    val ageMonths = normalizeDigits(ageMonthsText).replace(',', '.').toDoubleOrNull()
+    val weightOutOfRange = weightText.isNotBlank() && weight == null &&
+        normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull() != null
+    val ageMonths = normalizeDigits(ageMonthsText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
     val needsConfirm = weight != null && ClinicalReference.weightNeedsConfirmation(ageMonths, weight)
     // Moa, 09:08:35: show the field the rules actually use. A rule dosed per kg needs a weight, and a
     // rule with an age band needs an age; when no applicable rule needs one of them, that box is not
@@ -612,6 +614,14 @@ fun DoseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         tag = "weight",
                     )
+                    if (weightOutOfRange) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (arabic) "الوزن المدعوم في الحاسبة بين 5 و 45 كجم"
+                            else "Supported weight range in calculator is 5–45 kg",
+                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.accentDanger),
+                        )
+                    }
                     // Two groups: the weight group ends here and the age group starts at group spacing.
                     Spacer(Modifier.height(GapGroup))
                 }
@@ -698,7 +708,8 @@ fun DoseScreen(
                         value = ageYearsText,
                         onValue = { t ->
                             ageYearsText = t
-                            ageMonthsText = t.toDoubleOrNull()?.let { fmt(it * 12.0) } ?: ""
+                            val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                            ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
                             weightConfirmed = false
                         },
                         arabic = arabic,
@@ -711,7 +722,8 @@ fun DoseScreen(
                         value = ageMonthsText,
                         onValue = { t ->
                             ageMonthsText = t
-                            ageYearsText = t.toDoubleOrNull()?.let { fmt(it / 12.0) } ?: ""
+                            val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                            ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
                             weightConfirmed = false
                         },
                         arabic = arabic,
@@ -1092,13 +1104,14 @@ fun DoseScreen(
 private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
     fun one(v: Double): String {
         val whole = Math.floor(v)
+        val wInt = whole.toInt()
         val frac = v - whole
-        val wholeTxt = ArNum.digits(if (whole == 0.0) "" else "${whole.toInt()} ", arabic)
+        val wholeTxt = ArNum.digits(if (wInt == 0) "" else "$wInt ", arabic)
         val exact = when {
-            Math.abs(frac) < 0.02 -> ArNum.digits("${whole.toInt()}", arabic) + (if (arabic) " قرص" else " tablet")
-            Math.abs(frac - 0.25) < 0.02 -> wholeTxt + (if (arabic) "وربع قرص" else "and a quarter tablets")
-            Math.abs(frac - 0.5) < 0.02 -> wholeTxt + (if (arabic) "ونصف قرص" else "and a half tablets")
-            Math.abs(frac - 0.75) < 0.02 -> wholeTxt + (if (arabic) "وثلاثة أرباع قرص" else "and three quarters of a tablet")
+            Math.abs(frac) < 0.02 -> ArNum.digits("$wInt", arabic) + (if (arabic) " قرص" else if (wInt == 1) " tablet" else " tablets")
+            Math.abs(frac - 0.25) < 0.02 -> if (wInt == 0) (if (arabic) "ربع قرص" else "a quarter tablet") else wholeTxt + (if (arabic) "وربع قرص" else "and a quarter tablets")
+            Math.abs(frac - 0.5) < 0.02 -> if (wInt == 0) (if (arabic) "نصف قرص" else "half a tablet") else wholeTxt + (if (arabic) "ونصف قرص" else "and a half tablets")
+            Math.abs(frac - 0.75) < 0.02 -> if (wInt == 0) (if (arabic) "ثلاثة أرباع قرص" else "three quarters of a tablet") else wholeTxt + (if (arabic) "وثلاثة أرباع قرص" else "and three quarters of a tablet")
             else -> {
                 val nearest = Math.round(v * 2.0) / 2.0
                 (if (arabic) "نحو " else "about ") +
@@ -1217,7 +1230,7 @@ private fun NumberField(label: String, value: String, onValue: (String) -> Unit,
         ) {
             BasicTextField(
                 value = value,
-                onValueChange = { s -> onValue(s.filter { it.isDigit() || it == '.' || it == ',' }) },
+                onValueChange = { s -> onValue(s.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' || it == '،' }) },
                 singleLine = true,
                 textStyle = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                 cursorBrush = SolidColor(tokens.brand),
@@ -1407,7 +1420,7 @@ private fun RuleCard(
                         // number beside an Arabic separator is the same half-and-half the sweep exists to remove.
                         volume != null -> if (arabic) "الكمية بالمل مقرّبة لأقرب 0.1 مل" else "the volume is rounded to 0.1 ml"
                         tablets != null -> if (arabic) "عدد الأقراص من قوة القرص المذكورة لهذا المنتج" else "tablets from this product's stated tablet strength"
-                        else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بالمجم فقط" else "this product's strength is not on record, so the dose stays in milligrams"
+                        else -> if (arabic) "تركيز هذا المنتج غير مذكور في الكتالوج، فالمكتوب بـ $unit فقط" else "this product's strength is not on record, so the dose stays in $unit"
                     }
                     Text(
                         strengthNote,

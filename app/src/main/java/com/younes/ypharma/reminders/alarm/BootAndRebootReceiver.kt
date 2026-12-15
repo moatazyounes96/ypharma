@@ -25,7 +25,8 @@ class BootAndRebootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED &&
             action != Intent.ACTION_MY_PACKAGE_REPLACED &&
             action != Intent.ACTION_TIME_CHANGED &&
-            action != Intent.ACTION_TIMEZONE_CHANGED
+            action != Intent.ACTION_TIMEZONE_CHANGED &&
+            action != "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         ) {
             Log.d(TAG, "Ignoring unsupported action: $action")
             return
@@ -37,13 +38,17 @@ class BootAndRebootReceiver : BroadcastReceiver() {
                 val repository = RemindersRepository.getInstance(context)
                 val db = RemindersDatabase.getInstance(context)
 
-                // 1. Regenerate 7-day rolling window to catch any new slots or timezone recalculations
-                repository.generateRollingDoses(daysAhead = 7)
+                // 1. Regenerate 7-day rolling window (clearing stale future slots on time/timezone change)
+                if (action == Intent.ACTION_TIME_CHANGED || action == Intent.ACTION_TIMEZONE_CHANGED) {
+                    repository.handleTimeOrTimezoneChange()
+                } else {
+                    repository.generateRollingDoses(daysAhead = 7)
+                }
 
-                // 2. Schedule exact alarms for upcoming pending doses in the next 48 hours
+                // 2. Schedule exact alarms for upcoming pending/snoozed doses in the next 48 hours
                 val now = System.currentTimeMillis()
                 val twoDaysAhead = now + (48 * 3600000L)
-                val upcoming = db.doseEventDao().getEventsBetweenDirect(now, twoDaysAhead)
+                val upcoming = db.doseEventDao().getPendingOrSnoozedEventsBetweenDirect(now, twoDaysAhead)
 
                 for (item in upcoming) {
                     if (item.event.effectiveAt() > now) {
@@ -58,10 +63,8 @@ class BootAndRebootReceiver : BroadcastReceiver() {
                     repository.markDoseMissed(item.event.id)
                 }
 
-                // F6: those doses just changed state, so the widget must not keep showing them.
-                if (overdue.isNotEmpty()) {
-                    NextDoseWidgetProvider.refresh(context)
-                }
+                // F6: refresh widget after rescheduling/overdue updates before finishing broadcast.
+                NextDoseWidgetProvider.refreshNow(context)
 
                 Log.d(TAG, "Completed reboot rescheduling for ${upcoming.size} upcoming doses.")
             } catch (e: Exception) {

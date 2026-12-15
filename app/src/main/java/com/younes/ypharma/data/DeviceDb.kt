@@ -287,7 +287,8 @@ object DeviceDb {
         } catch (_: Exception) {
             // A read-only filesDir still leaves a working database; the next check re-offers it.
         }
-        if (part == Part.Static) close()
+        close(part)
+        if (part == Part.Static) OfflineBundle.reset()
         Download.Ready(meta.version)
     }
 
@@ -372,12 +373,12 @@ object DeviceDb {
 
     // ---------------------------------------------------------------- reading
 
-    @Volatile
-    private var db: SQLiteDatabase? = null
+    private val dbLock = Any()
+    private val openDbs = java.util.EnumMap<Part, SQLiteDatabase>(Part::class.java)
 
-    /** A read-only handle for one file, or null when there is no usable file. Opens once and stays open. */
-    fun open(ctx: Context, part: Part): SQLiteDatabase? {
-        if (part == Part.Static) db?.let { if (it.isOpen) return it }
+    /** A read-only handle for one file, or null when there is no usable file. Opens once per part and stays open. */
+    fun open(ctx: Context, part: Part): SQLiteDatabase? = synchronized(dbLock) {
+        openDbs[part]?.let { if (it.isOpen) return it }
         val f = File(ctx.filesDir, part.dbName)
         if (!f.exists()) return null
         val opened = try {
@@ -389,20 +390,26 @@ object DeviceDb {
             opened.close()
             return null
         }
-        if (part == Part.Static) db = opened
-        return opened
+        openDbs[part] = opened
+        opened
     }
 
     /** The static file's handle: what the search screen reads. */
     fun open(ctx: Context): SQLiteDatabase? = open(ctx, Part.Static)
 
-    fun close() {
+    fun close(part: Part) = synchronized(dbLock) {
         try {
-            db?.close()
+            openDbs.remove(part)?.close()
         } catch (_: Exception) {
             // closing a handle that is already gone is not an error worth reporting
         }
-        db = null
+    }
+
+    fun close() = synchronized(dbLock) {
+        openDbs.values.forEach { handle ->
+            try { handle.close() } catch (_: Exception) {}
+        }
+        openDbs.clear()
     }
 
     fun productCount(ctx: Context): Long {
@@ -529,8 +536,10 @@ object DeviceDb {
     // ---------------------------------------------------------------- transport
 
     /** One opened response: the body, and how long it says it is. */
-    class Stream(val input: InputStream, val contentLength: Long) {
-        fun close() = input.close()
+    class Stream(val input: InputStream, val contentLength: Long, private val onClose: (() -> Unit)? = null) {
+        fun close() {
+            try { input.close() } finally { onClose?.invoke() }
+        }
         inline fun <T> use(block: (Stream) -> T): T = try { block(this) } finally { close() }
     }
 
@@ -568,7 +577,7 @@ object DeviceDb {
                 c.disconnect()
                 return null
             }
-            return Stream(c.inputStream, c.contentLengthLong)
+            return Stream(c.inputStream, c.contentLengthLong) { c.disconnect() }
         }
     }
 }

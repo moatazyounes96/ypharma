@@ -214,8 +214,6 @@ internal fun rememberDbUpdate(arabic: Boolean): DbUpdateHandle {
         // He asked for this after login. A guest keeps the shipped bundle and is never asked.
         if (AuthStore.signedInId == null) return@LaunchedEffect
         if (DbUpdateSession.checked) {
-            // Still show a copy that landed earlier in this run.
-            if (handle.ready) handle.begin()
             return@LaunchedEffect
         }
         DbUpdateSession.checked = true

@@ -1,6 +1,7 @@
 package com.younes.ypharma.reminders.data
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.younes.ypharma.InteractionRow
 import com.younes.ypharma.reminders.alarm.AlarmScheduler
 import com.younes.ypharma.reminders.notification.NotificationHelper
@@ -79,22 +80,26 @@ class RemindersRepository(
         // id != 0 means update an existing plan; clear future pending doses so the new
         // schedule can be regenerated cleanly without leaving stale alarms.
         val now = System.currentTimeMillis()
-        val planId = if (plan.id != 0L) {
+        if (plan.id != 0L) {
             cancelOpenAlarmsForPlan(plan.id, now)
-            planDao.updatePlan(plan)
-            eventDao.deleteFuturePendingEvents(plan.id, now)
-            plan.id
-        } else {
-            planDao.insertPlan(plan)
         }
-        timeDao.deleteTimesForPlan(planId)
-        val planTimes = times.map { PlanTime(planId = planId, timeOfDay = it) }
-        timeDao.insertTimes(planTimes)
-
-        if (stock != null) {
-            stockDao.insertOrUpdateStock(stock.copy(planId = planId))
-        } else {
-            stockDao.deleteStockForPlan(planId)
+        val planId = db.withTransaction {
+            val id = if (plan.id != 0L) {
+                planDao.updatePlan(plan)
+                eventDao.deleteFuturePendingEvents(plan.id, now)
+                plan.id
+            } else {
+                planDao.insertPlan(plan)
+            }
+            timeDao.deleteTimesForPlan(id)
+            val planTimes = times.map { PlanTime(planId = id, timeOfDay = it) }
+            timeDao.insertTimes(planTimes)
+            if (stock != null) {
+                stockDao.insertOrUpdateStock(stock.copy(planId = id))
+            } else {
+                stockDao.deleteStockForPlan(id)
+            }
+            id
         }
 
         if (plan.isActive) {
@@ -142,7 +147,7 @@ class RemindersRepository(
         val ctx = appContext ?: return
         val now = System.currentTimeMillis()
         val twoDaysAhead = now + (48 * 3600000L)
-        val upcoming = eventDao.getEventsBetweenDirect(now, twoDaysAhead)
+        val upcoming = eventDao.getPendingOrSnoozedEventsBetweenDirect(now, twoDaysAhead)
         for (item in upcoming) {
             if (item.event.planId == planId && item.event.effectiveAt() > now) {
                 AlarmScheduler.scheduleDoseAlarm(ctx, item.event.id, item.event.effectiveAt())
@@ -178,13 +183,13 @@ class RemindersRepository(
     }
 
     suspend fun markDoseTaken(eventId: Long) = withContext(Dispatchers.IO) {
-        val eventWithPlan = eventDao.getEventWithPlanById(eventId) ?: return@withContext
-        if (eventWithPlan.event.status == DoseStatus.TAKEN) return@withContext
-        eventDao.updateStatus(eventId, DoseStatus.TAKEN, System.currentTimeMillis())
-
-        // Decrement stock if stock tracking is enabled for this plan
-        val plan = eventWithPlan.plan
-        stockDao.decrementStock(plan.id, plan.doseAmount)
+        val plan = db.withTransaction {
+            val eventWithPlan = eventDao.getEventWithPlanById(eventId) ?: return@withTransaction null
+            if (eventWithPlan.event.status == DoseStatus.TAKEN) return@withTransaction null
+            eventDao.updateStatus(eventId, DoseStatus.TAKEN, System.currentTimeMillis())
+            stockDao.decrementStock(eventWithPlan.plan.id, eventWithPlan.plan.doseAmount)
+            eventWithPlan.plan
+        } ?: return@withContext
 
         cancelAlarms(eventId)
         refreshWidget()
@@ -197,8 +202,9 @@ class RemindersRepository(
         refreshWidget()
     }
 
-    suspend fun markDoseSnoozed(eventId: Long) = withContext(Dispatchers.IO) {
-        eventDao.snoozeEvent(eventId)
+    suspend fun markDoseSnoozed(eventId: Long, snoozedUntilEpoch: Long? = null) = withContext(Dispatchers.IO) {
+        val until = snoozedUntilEpoch ?: (System.currentTimeMillis() + 10 * 60_000L)
+        eventDao.snoozeEvent(eventId, until)
         // The caller schedules the snooze alarm; the pending dose alarm must not survive beside it.
         cancelAlarms(eventId)
         refreshWidget()
@@ -214,22 +220,26 @@ class RemindersRepository(
         val delta = newEpoch - oldEffective
         if (delta == 0L) return@withContext emptyList()
         val moved = ArrayList<Pair<Long, Long>>()
-        val status = if (newEpoch > ev.scheduledAt) DoseStatus.SNOOZED else DoseStatus.PENDING
-        eventDao.updateEvent(ev.copy(rescheduledAt = newEpoch, status = status, snoozeCount = if (status == DoseStatus.SNOOZED) ev.snoozeCount + 1 else ev.snoozeCount))
-        moved += eventId to newEpoch
-        if (shiftRest) {
-            val cal = Calendar.getInstance().apply { timeInMillis = ev.scheduledAt; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-            val dayStart = cal.timeInMillis
-            val dayEnd = dayStart + 86400000L - 1
-            for (o in eventDao.getPlanEventsBetween(ev.planId, dayStart, dayEnd)) {
-                if (o.id == eventId) continue
-                if (o.status != DoseStatus.PENDING && o.status != DoseStatus.SNOOZED) continue
-                if (o.effectiveAt() <= oldEffective) continue
-                val t = o.effectiveAt() + delta
-                eventDao.updateEvent(o.copy(rescheduledAt = t))
-                moved += o.id to t
+        db.withTransaction {
+            val status = if (newEpoch > ev.scheduledAt) DoseStatus.SNOOZED else DoseStatus.PENDING
+            eventDao.updateEvent(ev.copy(rescheduledAt = newEpoch, status = status, snoozeCount = if (status == DoseStatus.SNOOZED) ev.snoozeCount + 1 else ev.snoozeCount))
+            moved += eventId to newEpoch
+            if (shiftRest) {
+                val cal = Calendar.getInstance().apply { timeInMillis = ev.scheduledAt; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                val dayStart = cal.timeInMillis
+                cal.add(Calendar.DAY_OF_YEAR, 1)
+                val dayEnd = cal.timeInMillis - 1
+                for (o in eventDao.getPlanEventsBetween(ev.planId, dayStart, dayEnd)) {
+                    if (o.id == eventId) continue
+                    if (o.status != DoseStatus.PENDING && o.status != DoseStatus.SNOOZED) continue
+                    if (o.effectiveAt() <= oldEffective) continue
+                    val t = o.effectiveAt() + delta
+                    eventDao.updateEvent(o.copy(rescheduledAt = t))
+                    moved += o.id to t
+                }
             }
         }
+        refreshWidget()
         moved
     }
 
@@ -243,6 +253,12 @@ class RemindersRepository(
      * Generates a rolling 7-day window of DoseEvent records deterministically.
      * Uses INSERT OR IGNORE so rescheduling is 100% idempotent.
      */
+    suspend fun handleTimeOrTimezoneChange() = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        eventDao.deleteFuturePendingForTimezoneChange(now)
+        generateRollingDoses(daysAhead = 7)
+    }
+
     suspend fun generateRollingDoses(daysAhead: Int = 7) = withContext(Dispatchers.IO) {
         val activePlans = planDao.getAllActivePlans()
         for (item in activePlans) {
@@ -279,9 +295,10 @@ class RemindersRepository(
                 add(Calendar.DAY_OF_YEAR, dayOffset)
             }
             val dayEpoch = dayCal.timeInMillis
+            val nextDayEpoch = (dayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }.timeInMillis
 
             // Respect plan start and end boundaries
-            if (dayEpoch + 86400000L < plan.startDate) continue
+            if (nextDayEpoch < plan.startDate) continue
             if (plan.endDate != null && dayEpoch > plan.endDate) continue
 
             when (plan.scheduleType) {
@@ -318,13 +335,16 @@ class RemindersRepository(
                     baseCal.set(Calendar.HOUR_OF_DAY, h)
                     baseCal.set(Calendar.MINUTE, m)
 
+                    val stepMs = interval * 3600000L
                     var cursor = baseCal.timeInMillis
-                    val windowEnd = todayStart + ((daysAhead + 1) * 86400000L)
-                    while (cursor < windowEnd) {
-                        if (cursor >= dayEpoch && cursor < dayEpoch + 86400000L) {
-                            generatedEvents.add(DoseEvent(planId = plan.id, scheduledAt = cursor))
-                        }
-                        cursor += interval * 3600000L
+                    if (cursor < dayEpoch) {
+                        val skip = (dayEpoch - cursor) / stepMs
+                        cursor += skip * stepMs
+                        while (cursor < dayEpoch) cursor += stepMs
+                    }
+                    while (cursor < nextDayEpoch) {
+                        generatedEvents.add(DoseEvent(planId = plan.id, scheduledAt = cursor))
+                        cursor += stepMs
                     }
                 }
                 ScheduleType.AS_NEEDED -> {}
@@ -416,21 +436,48 @@ class RemindersRepository(
          * write the restored file, then open it again so the next read sees the restored rows.
          * The caller has already decrypted the bytes.
          */
-        fun replaceDatabase(context: Context, bytes: ByteArray): Boolean = try {
-            synchronized(this) {
-                INSTANCE = null
-                RemindersDatabase.closeInstance()
-                val db = context.getDatabasePath("reminders.db")
-                for (suffix in arrayOf("-wal", "-shm", "-journal")) {
-                    try { java.io.File(db.path + suffix).delete() } catch (_: Exception) { }
-                }
-                db.outputStream().use { it.write(bytes) }
-                getInstance(context)
+        fun replaceDatabase(context: Context, bytes: ByteArray): Boolean {
+            // A block body, not `= try`: the checks below have to leave early, and Kotlin forbids a
+            // plain return inside an expression body. The outside review wrote exactly that, which is
+            // a compile error rather than a runtime one.
+            val header = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+            if (bytes.size < header.size || !bytes.copyOfRange(0, header.size).contentEquals(header)) {
+                return false
             }
-            true
-        } catch (e: Exception) {
-            e.printStackTrace()
-            false
+            val replaced = try {
+                synchronized(this) {
+                    INSTANCE = null
+                    RemindersDatabase.closeInstance()
+                    val db = context.getDatabasePath("reminders.db")
+                    db.parentFile?.mkdirs()
+                    // Write beside the real file and swap: a half-written database is worse than an
+                    // old one, and the previous copy stays as .bak until the swap has succeeded.
+                    val tmp = java.io.File(db.path + ".tmp")
+                    val bak = java.io.File(db.path + ".bak")
+                    tmp.outputStream().use { it.write(bytes); it.flush() }
+                    if (db.exists()) {
+                        bak.delete()
+                        db.renameTo(bak)
+                    }
+                    for (suffix in arrayOf("-wal", "-shm", "-journal")) {
+                        try { java.io.File(db.path + suffix).delete() } catch (_: Exception) { }
+                    }
+                    if (!tmp.renameTo(db)) {
+                        if (bak.exists()) bak.renameTo(db)
+                        tmp.delete()
+                        false
+                    } else {
+                        bak.delete()
+                        getInstance(context)
+                        true
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
+            }
+            if (replaced) NextDoseWidgetProvider.refresh(context)
+            return replaced
         }
 
         fun getInstance(context: Context): RemindersRepository {

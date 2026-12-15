@@ -29,8 +29,8 @@ import com.younes.ypharma.ui.theme.AppThemeState
 @Composable
 fun EnTag(fontFamily: FontFamily? = null) {
     val dark = AppThemeState.isDark
-    val bg = if (dark) Color(0xFF1B1D23) else Color(0xFFEEF2F7)
-    val ink = if (dark) Color(0xFF9AA3B5) else Color(0xFF51627A)
+    val bg = if (dark) Color(0xFF27272A) else Color(0xFFEEF2F7)
+    val ink = if (dark) Color(0xFFA1A1AA) else Color(0xFF51627A)
     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 5.dp, vertical = 1.dp)) {
         Text(
             "EN",

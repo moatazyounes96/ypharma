@@ -103,6 +103,7 @@ fun TodayDosesScreen(
     // (DdTokens + ddSt), so a card here is the card on the drug page and the settings screen.
 
     Scaffold(
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddPlan,
@@ -474,7 +475,7 @@ private fun SnoozeDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(10, 30, 60).forEach { m ->
                         OutlinedButton(
-                            onClick = { onApply(System.currentTimeMillis() + m * 60_000L, shiftRest) },
+                            onClick = { onApply(maxOf(System.currentTimeMillis(), cur) + m * 60_000L, shiftRest) },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp)
                         ) {
@@ -490,7 +491,7 @@ private fun SnoozeDialog(
                         val c = Calendar.getInstance().apply { timeInMillis = cur }
                         android.app.TimePickerDialog(context, { _, h, mi ->
                             val t = Calendar.getInstance().apply {
-                                timeInMillis = item.event.scheduledAt
+                                timeInMillis = cur
                                 set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, mi); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
                             }
                             onApply(t.timeInMillis, shiftRest)

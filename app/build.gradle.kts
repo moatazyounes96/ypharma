@@ -138,6 +138,13 @@ android {
     // standard answer is to let the stubs return their defaults in unit tests only.
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+    }
+    defaultConfig {
+        // The device proofs (calculator, search breadth and the dose-data cases) drive the real
+        // activity on an emulator. Carried here from qa/device-1262 with the tests themselves: the
+        // test source set compiles only when the runner and the compose test artifacts are declared.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         create("fixed") {
@@ -157,13 +164,6 @@ android {
         compose = true
         buildConfig = true
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
-    defaultConfig {
-        // The device proofs (calculator, search breadth and the dose-data cases) drive the real
-        // activity on an emulator. Carried here from qa/device-1262 with the tests themselves: the
-        // test source set compiles only when the runner and the compose test artifacts are declared.
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
     tasks.withType<Test>().configureEach {
         maxHeapSize = "768m"; maxParallelForks = 1
         // A hang must cost seconds, not half an hour. Three builds today sat in the test phase for
@@ -177,7 +177,7 @@ android {
         // IOException at its line 52 - infrastructure, not the app, and it would have failed again
         // on a day that mattered more. It runs in live-schema-check.yml instead, nightly, with
         // -PincludeLiveTests=true; the unit suite stays offline.
-        if (project.findProperty("includeLiveTests") != "true") {
+        if (project.findProperty("includeLiveTests") != "true" && !project.hasProperty("integrationLive")) {
             filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
             // Same reason, and it says so itself: this class prints what the server path returns for
             // one name and asserts it is not empty. With no live project behind the build it can only
@@ -291,16 +291,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:rules:1.6.1")
-}
-
-// DoseMapReplayTest is a live HTTPS check against the deployed REST endpoint, not a unit test: it
-// fails when the runner's network does and passes when the endpoint is merely up. It stays out of the
-// unit suite and runs in .github/workflows/live-schema-check.yml (nightly and on demand) with
-// -PintegrationLive=true, where its failure means the schema moved rather than that the runner was busy.
-tasks.withType<Test>().configureEach {
-    if (!project.hasProperty("integrationLive")) {
-        filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
-    }
 }
 
 // Unit tests declare no Room/KSP-annotated symbols; skip KSP on test sources (memory on small CI boxes).

@@ -54,6 +54,15 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {}
         }
 
+        suspend fun refreshNow(context: Context) {
+            try {
+                val manager = AppWidgetManager.getInstance(context) ?: return
+                val ids = manager.getAppWidgetIds(ComponentName(context, NextDoseWidgetProvider::class.java))
+                if (ids == null || ids.isEmpty()) return
+                for (id in ids) render(context, manager, id)
+            } catch (_: Exception) {}
+        }
+
         fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -91,7 +100,9 @@ class NextDoseWidgetProvider : AppWidgetProvider() {
                         val at = Date(nextEvent.event.effectiveAt())
                         timeStr = widgetTimeText(arabic, nextEvent.event.effectiveAt())
                         drugText = nextEvent.plan.customName
-                        detailText = "${nextEvent.plan.doseAmount} ${nextEvent.plan.doseUnit}"
+                        val amt = nextEvent.plan.doseAmount
+                        val amtStr = if (amt == amt.toLong().toDouble()) amt.toLong().toString() else amt.toString()
+                        detailText = "$amtStr ${nextEvent.plan.doseUnit}"
                     }
 
                     appWidgetManager.updateAppWidget(

@@ -103,6 +103,7 @@ fun SignupCropScreen(
     onCancel: () -> Unit,
     onDone: (ByteArray, android.graphics.Bitmap) -> Unit
 ) {
+    androidx.activity.compose.BackHandler { onCancel() }
     val theme = LocalAppTheme.current
     var userScale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
@@ -341,6 +342,11 @@ fun LoginScreen(
                         extra["handle"] = handle.trim().lowercase()
                         // The handle must be free before the account exists: a taken handle would otherwise be dropped silently.
                         val hc = com.younes.ypharma.data.CommunityApi.handleCheck(handle.trim().lowercase())
+                        if (!hc.ok) {
+                            busy = false
+                            message = if (arabic) "تعذر التحقق من اسم المستخدم. تأكد من الإنترنت وحاول مرة أخرى." else "Could not verify handle. Check your connection and try again."
+                            return@launch
+                        }
                         val hErr = hc.data?.optString("error")?.takeIf { it.isNotBlank() }
                         if (hErr != null) {
                             busy = false
@@ -691,6 +697,7 @@ fun LoginScreen(
                             }
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -940,7 +947,8 @@ fun LoginScreen(
                     }
 
                     // BIOMETRIC QUICK LOGIN BUTTON WITH SVG ICON
-                    OutlinedButton(
+                    if (selectedAuthMode == 0) OutlinedButton(
+                        enabled = !busy,
                         onClick = {
                             messageIsError = true
                             val act = ctx as? android.app.Activity
@@ -962,6 +970,8 @@ fun LoginScreen(
                                             if (r == AuthStore.Result.OK) {
                                                 AuthStore.refreshToken?.let { com.younes.ypharma.data.BiometricVault.update(act, cred.first, it) }
                                                 onLoginSuccess()
+                                            } else if (r == AuthStore.Result.NETWORK) {
+                                                message = if (arabic) "تعذر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى." else "Couldn't reach the server. Check your connection and try again."
                                             } else {
                                                 com.younes.ypharma.data.BiometricVault.disable(act)
                                                 message = if (arabic) "انتهت الجلسة. سجّل الدخول بكلمة المرور مرة أخرى." else "Session expired. Sign in with your password again."

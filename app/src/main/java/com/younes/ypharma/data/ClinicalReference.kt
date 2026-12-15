@@ -177,7 +177,7 @@ data class DoseRule(
         if (fixedMgLow != null) {
             low = fixedMgLow
             high = fixedMgHigh ?: fixedMgLow
-        } else if (mgPerKgLow != null && weightKg != null) {
+        } else if (mgPerKgLow != null && weightKg != null && weightKg > 0.0 && !weightKg.isNaN()) {
             low = mgPerKgLow * weightKg
             high = (mgPerKgHigh ?: mgPerKgLow) * weightKg
         } else {
@@ -731,8 +731,8 @@ object ClinicalReference {
             val arr = JSONArray(rulesJson)
             val formClass = mapRow.optString("form_class")
             val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
-            val unitStrength = if (mapRow.isNull("strength_mg_per_unit")) null else mapRow.optDouble("strength_mg_per_unit")
-            val concentration = if (mapRow.isNull("concentration_mg_per_ml")) null else mapRow.optDouble("concentration_mg_per_ml")
+            val unitStrength = mapRow.d("strength_mg_per_unit")?.takeIf { it > 0.0 }
+            val concentration = mapRow.d("concentration_mg_per_ml")?.takeIf { it > 0.0 }
             val concentrationComponent = mapRow.s("dose_concentration_component_en")?.takeIf { it.isNotBlank() }
             val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
             // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
@@ -758,7 +758,7 @@ object ClinicalReference {
                     return@withContext DoseLookup.NotApplicable(
                         key,
                         "strength_not_matched",
-                        strengths.joinToString(", ") { "${it.toInt()} mg" }
+                        strengths.joinToString(", ") { s -> if (s % 1.0 == 0.0) "${s.toLong()} mg" else "$s mg" }
                     )
                 }
                 return@withContext DoseLookup.NotApplicable(

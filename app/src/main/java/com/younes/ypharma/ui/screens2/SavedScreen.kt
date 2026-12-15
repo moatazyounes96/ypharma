@@ -68,6 +68,8 @@ fun SavedScreen(
         byCat.forEach { (cat, hits) ->
             val rows = try {
                 CloudCatalogRepository.savedPackageRows(cat, hits.map { it.entityId })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 emptyMap()
             }
@@ -210,10 +212,11 @@ fun SavedScreen(
                         Spacer(Modifier.width(10.dp))
                         Box(
                             Modifier
-                                .size(32.dp)
+                                .size(48.dp)
+                                .clickable { Recents.toggleSaved(hit) }
+                                .padding(8.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(accent.copy(alpha = 0.16f))
-                                .clickable { Recents.toggleSaved(hit) },
+                                .background(accent.copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             YpIcon(

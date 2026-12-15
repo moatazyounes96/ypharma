@@ -30,6 +30,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         NotificationHelper.showDoseNotification(context, item)
                     }
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("AlarmReceiver", "Failed to show dose alarm for $eventId", e)
             } finally {
                 pendingResult.finish()
             }

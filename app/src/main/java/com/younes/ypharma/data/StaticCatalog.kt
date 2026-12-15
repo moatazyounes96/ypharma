@@ -135,21 +135,22 @@ internal object StaticCatalog {
             "SELECT $COLUMNS $FROM WHERE ((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))$deptClause LIMIT ${limit * 4}",
             args(q, hi, q, hi)
         )
+        val qLike = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         // 3. a word in the name starts with it
-        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 6}",
-            args("% $q%", "% $q%"))
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 6}",
+            args("% $qLike%", "% $qLike%"))
         // 4. an active ingredient starts with it
         run(
             """SELECT $COLUMNS $FROM
                JOIN product_ingredient pi ON pi.product_id = p.product_id
                JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
-               WHERE (i.name_key LIKE ? OR i.inn_name_ar LIKE ?)$deptClause
+               WHERE (i.name_key LIKE ? ESCAPE '\' OR i.inn_name_ar LIKE ? ESCAPE '\')$deptClause
                GROUP BY p.product_id LIMIT ${limit * 4}""".trimIndent(),
-            args("$q%", "$q%")
+            args("$qLike%", "$qLike%")
         )
         // 5. the name contains it
-        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? OR p.name_key_ar LIKE ?)$deptClause LIMIT ${limit * 8}",
-            args("%$q%", "%$q%"))
+        run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 8}",
+            args("%$qLike%", "%$qLike%"))
         return out
     }
 

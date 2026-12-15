@@ -30,7 +30,11 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         val r = CommunityApi.blockedList()
         error = if (r.ok) null else r.error
         val a = CommunityApi.items(r)
-        items = (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("user_id") to com.younes.ypharma.data.NameTitle.pick(arabic, o).ifBlank { if (arabic) "مستخدم" else "User" } } }
+        items = (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val uid = o.optString("user_id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            uid to com.younes.ypharma.data.NameTitle.pick(arabic, o).ifBlank { if (arabic) "مستخدم" else "User" }
+        }
         loading = false
     }
     LaunchedEffect(Unit) { load() }
@@ -52,12 +56,18 @@ fun BlockedUsersScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
                     else (if (arabic) "تعذر التحميل." else "Could not load."),
                     color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
                 items.isEmpty() -> Text(if (arabic) "لا يوجد مستخدمون محظورون." else "You have not blocked anyone.", color = YpColor.TextMuted, modifier = Modifier.align(Alignment.Center))
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(items) { (id, name) ->
-                        val bt = com.younes.ypharma.ui.theme.LocalAppTheme.current
-                        Row(Modifier.fillMaxWidth().background(bt.bgCard, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(name, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            TextButton(onClick = { scope.launch { CommunityApi.unblock(id); load() } }) { Text(if (arabic) "إلغاء الحظر" else "Unblock") }
+                else -> {
+                    var unblockingId by remember { mutableStateOf<String?>(null) }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(items, key = { it.first }) { (id, name) ->
+                            val bt = com.younes.ypharma.ui.theme.LocalAppTheme.current
+                            Row(Modifier.fillMaxWidth().background(bt.bgCard, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(name, color = YpColor.Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                TextButton(enabled = unblockingId != id, onClick = {
+                                    unblockingId = id
+                                    scope.launch { try { CommunityApi.unblock(id); load() } finally { unblockingId = null } }
+                                }) { Text(if (arabic) "إلغاء الحظر" else "Unblock") }
+                            }
                         }
                     }
                 }

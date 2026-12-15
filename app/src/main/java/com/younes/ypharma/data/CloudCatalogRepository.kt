@@ -423,6 +423,7 @@ object CloudCatalogRepository {
             SearchIdxRow(
                 category = cat,
                 rowNo = h.entry.rowNo,
+                productId = h.entry.productId,
                 tradeNameEn = h.entry.en,
                 tradeNameAr = h.entry.ar,
                 ingredientEn = h.entry.ingEn,
@@ -433,9 +434,9 @@ object CloudCatalogRepository {
         val rows = withPriceFinal(SearchDedupe.group(withStrengths(withShortForms(stubs))))
         val nearKeys = hits.filter { it.near }.map {
             val cat = com.younes.ypharma.CategoryLabels.normalizeDepartment(it.entry.dept ?: it.entry.category)
-            "$cat-${it.entry.rowNo}"
+            it.entry.productId ?: "$cat-${it.entry.rowNo}"
         }.toSet()
-        if (nearKeys.isNotEmpty()) rows.forEach { r -> if ("${r.category}-${r.rowNo}" in nearKeys) r.nearMatch = true }
+        if (nearKeys.isNotEmpty()) rows.forEach { r -> if ((r.productId ?: "${r.category}-${r.rowNo}") in nearKeys) r.nearMatch = true }
         Resource.Success(rows)
     }
 
@@ -899,9 +900,9 @@ object CloudCatalogRepository {
                     val nameEn = o.optString("trade_name_en").takeIf { it.isNotBlank() && !o.isNull("trade_name_en") }
                     val nameAr = o.optString("trade_name_ar").takeIf { it.isNotBlank() && !o.isNull("trade_name_ar") }
                     if (nameEn == null && nameAr == null) return@mapNotNull null
-                    val form = o.optString("dosage_form_short_en").takeIf { it.isNotBlank() }
+                    val form = o.optString("dosage_form_short_en").takeIf { it.isNotBlank() && !o.isNull("dosage_form_short_en") }
                         ?: o.optString("form_manufacturer_en").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_en") }
-                    val formAr = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() }
+                    val formAr = o.optString("dosage_form_short_ar").takeIf { it.isNotBlank() && !o.isNull("dosage_form_short_ar") }
                         ?: o.optString("form_manufacturer_ar").takeIf { it.isNotBlank() && !o.isNull("form_manufacturer_ar") }
                     val peerStrength = o.optString("name_strength_en").takeIf { it.isNotBlank() && !o.isNull("name_strength_en") }
                     val sameForm = form != null && item.dosageFormShortEn != null &&
@@ -921,7 +922,8 @@ object CloudCatalogRepository {
                         badge = sameStrength && sameForm && sameRoute && makerDiffers)
                 }.take(limit)
             }
-        } catch (e: Exception) { emptyList() }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { null }
     }
 
     /** One shape for comparing strength and route strings: lowercase, single spaces, no padding. */
@@ -1271,6 +1273,7 @@ object CloudCatalogRepository {
             "active_ingredient_ar,packs_price_en,packs_price_ar"
         val suffix = "&category=eq.${encodeCategory(category)}&row_no=in.($ids)"
         val paths = listOf("packages?select=active_ingredient_en,$select$suffix", "packages?select=$select$suffix")
+        val merged = LinkedHashMap<Long, PackageDetail>()
         for (shard in allShards) {
             for (path in paths) {
                 try {
@@ -1278,15 +1281,18 @@ object CloudCatalogRepository {
                     httpClient.newCall(request).execute().use { response ->
                         if (response.isSuccessful) {
                             val rows = json.decodeFromString<List<PackageDetail>>(response.body?.string().orEmpty())
-                            return@withContext rows.associateBy { it.rowNo }
+                            rows.forEach { merged.putIfAbsent(it.rowNo, it) }
+                            break
                         }
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     // this shard or select did not answer; the next attempt covers it
                 }
             }
         }
-        emptyMap()
+        merged
     }
 
     data class LasaCand(val name: String, val nameAr: String?, val ingredient: String?, val key: String)

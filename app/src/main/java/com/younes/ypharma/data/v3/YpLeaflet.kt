@@ -140,22 +140,39 @@ object YpLeaflet {
     private fun primaryUrl(productId: String, lang: String): String =
         BuildConfig.YP_LEAFLET_URL.trimEnd('/') + "/rest/v1/payload?product_id=eq.$productId&lang=eq.$lang&select=payload&limit=1"
 
-    private fun fetchPrimaryOnce(productId: String, lang: String): List<LeafletSection>? {
+    private suspend fun fetchPrimaryOnce(productId: String, lang: String): List<LeafletSection>? {
         val key = BuildConfig.YP_LEAFLET_KEY
+        if (key.isBlank()) return null
         val req = Request.Builder().url(primaryUrl(productId, lang))
             .header("apikey", key)
             .apply { if (key.startsWith("eyJ")) header("Authorization", "Bearer $key") }
             .header("Accept-Profile", "leaflet")
             .header("Accept", "application/json")
             .get().build()
-        http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) return null
-            val arr = JSONArray(r.body?.string().orEmpty())
-            if (arr.length() == 0) return null
-            val hex = arr.getJSONObject(0).optString("payload")
-            if (hex.isBlank()) return null
-            val json = JSONObject(String(inflateZlib(hexToBytes(hex)), Charsets.UTF_8))
-            return parseProduct(json).takeIf { it.isNotEmpty() }
+        val call = http.newCall(req)
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    if (cont.isActive) cont.resumeWith(Result.success(null))
+                }
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val parsed = try {
+                        response.use { r ->
+                            if (!r.isSuccessful) return@use null
+                            val arr = JSONArray(r.body?.string().orEmpty())
+                            if (arr.length() == 0) return@use null
+                            val hex = arr.getJSONObject(0).optString("payload")
+                            if (hex.isBlank()) return@use null
+                            val json = JSONObject(String(inflateZlib(hexToBytes(hex)), Charsets.UTF_8))
+                            parseProduct(json).takeIf { it.isNotEmpty() }
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (cont.isActive) cont.resumeWith(Result.success(parsed))
+                }
+            })
         }
     }
 
@@ -165,7 +182,7 @@ object YpLeaflet {
             while (true) {
                 val r = try {
                     withTimeoutOrNull(PER_TRY_MS + attempt * 300L) {
-                        withContext(Dispatchers.IO) { fetchPrimaryOnce(productId, lang) }
+                        fetchPrimaryOnce(productId, lang)
                     }
                 } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 if (r != null) return@withTimeoutOrNull r

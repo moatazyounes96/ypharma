@@ -177,6 +177,8 @@ fun SearchScreen(
         } else {
             searchJob?.cancel()
             searchGen++
+            lastKey = null
+            retention?.key = null
             paint(Resource.Success(emptyList()))
         }
     }
@@ -637,9 +639,9 @@ fun SearchScreen(
                                                 // A recent pushed since the cutover carries its product_id, so the name comes from the
                                                 // new api; an older entry only has the numeric id and keeps the old read.
                                                 val n = if (h.productId != null) {
-                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (_: Exception) { null }
+                                                    try { com.younes.ypharma.data.v3.YpCatalog.nameOf(h.productId)?.second } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                                 } else {
-                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (_: Exception) { null }
+                                                    val res = try { com.younes.ypharma.data.CloudCatalogRepository.fetchPackageDetail(h.subtitle.ifBlank { "drugs" }, h.entityId, null) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
                                                     (res as? com.younes.ypharma.data.Resource.Success)?.data?.tradeNameAr
                                                 }
                                                 if (!n.isNullOrBlank()) com.younes.ypharma.Recents.setArabicName(h.id, n)
@@ -699,7 +701,7 @@ fun SearchScreen(
                                 contentPadding = PaddingValues(top = YpSpace.S14, bottom = YpSpace.S14),
                                 verticalArrangement = Arrangement.spacedBy(YpSpace.S12)
                             ) {
-                                itemsIndexed(hits, key = { i, h -> h.productId ?: "row-$i" }) { idx, item ->
+                                itemsIndexed(hits, key = { i, h -> "${h.productId ?: h.rowNo}-$i" }) { idx, item ->
                                     CatalogResultCard(
                                         item, isArabicView,
                                         showCategory = idx == 0 || hits[idx - 1].category != item.category,

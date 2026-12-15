@@ -83,13 +83,20 @@ internal object OfflineBundle {
 
     /** The row for a product id, from the device. Null when the bundle does not hold it. */
     fun rowFor(productId: String): Row? {
+        val current = rows
+        if (current.isEmpty()) return null
         val idx = byId ?: buildMap {
-            for (r in rows) {
+            for (r in current) {
                 val id = r.productId
                 if (!id.isNullOrBlank()) put(id, r)
             }
         }.also { byId = it }
         return idx[productId]
+    }
+
+    fun reset() = synchronized(this) {
+        rows = emptyList()
+        byId = null
     }
     val size: Int get() = rows.size
 
@@ -169,10 +176,12 @@ internal object OfflineBundle {
      * One query, measured at 0.44 s for all 81,191 rows with their ingredients on a desktop core;
      * on a phone that is the same order as parsing the 10.7 MiB gzip this replaces.
      */
-    fun load(ctx: Context) {
+    fun load(ctx: Context) = synchronized(this) {
         if (rows.isNotEmpty()) return
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return
-        rows = try { readAll(db) } catch (_: Exception) { emptyList() }
+        val loaded = try { readAll(db) } catch (_: Exception) { emptyList() }
+        rows = loaded
+        byId = null
     }
 
     private fun readAll(db: android.database.sqlite.SQLiteDatabase): List<Row> {

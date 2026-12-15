@@ -27,9 +27,9 @@
 
     <!-- Notification Actions -->
     <string name="action_take">تم أخذها</string>
-    <string name="action_snooze">تأجيل (١٠ د)</string>
-    <string name="action_snooze_5">تأجيل ٥ د</string>
-    <string name="action_snooze_15">تأجيل ١٥ د</string>
+    <string name="action_snooze">تأجيل (10 د)</string>
+    <string name="action_snooze_5">تأجيل 5 د</string>
+    <string name="action_snooze_15">تأجيل 15 د</string>
     <string name="action_skip">تخطي</string>
     <string name="notification_dose_due">حان موعد جرعتك الدوائية</string>
     <string name="notification_multiple_doses">مجموعة جرعات مجدولة في هذا الوقت</string>
@@ -128,4 +128,9 @@
     <string name="profile_mother">أمي</string>
     <string name="profile_child">طفل</string>
     <string name="action_add_profile">إضافة ملف شخصي</string>
+
+    <!-- Widget -->
+    <string name="widget_title_next_dose">ypharma · الجرعة القادمة</string>
+    <string name="widget_no_upcoming">لا توجد جرعات قادمة</string>
+    <string name="widget_tap_to_open">اضغط للفتح</string>
 </resources>

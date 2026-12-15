@@ -130,6 +130,6 @@ fun StorageScreen(arabic: Boolean, onBack: () -> Unit, onSelectTab: (String) -> 
             }
             Spacer(modifier = Modifier.height(YpSpace.S14))
         }
-        YpBottomNav(activeId = "search", arabic = arabic, onSelect = onSelectTab)
+        YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab)
     }
 }

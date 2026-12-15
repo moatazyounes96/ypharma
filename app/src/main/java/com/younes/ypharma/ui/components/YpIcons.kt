@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.dp
 /**
  * ypharma outline icon set: single-weight outline, 24 grid, stroke 1.8.
  */
-private fun yp(pathData: String, stroke: Float = 1.8f): ImageVector =
+private fun yp(pathData: String, stroke: Float = 1.8f, autoMirror: Boolean = false): ImageVector =
     ImageVector.Builder(name = "yp", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f)
+        viewportWidth = 24f, viewportHeight = 24f, autoMirror = autoMirror)
         .addPath(
             pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(pathData).toNodes(),
             fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = stroke,
@@ -34,7 +34,7 @@ object YpIcons {
     val Clipboard = yp("M8.8,4.6 L7,4.6 A2,2 0 0 0 5,6.6 L5,19.5 A2,2 0 0 0 7,21.5 L17,21.5 A2,2 0 0 0 19,19.5 L19,6.6 A2,2 0 0 0 17,4.6 L15.2,4.6 M10.2,2.8 L13.8,2.8 A1.2,1.2 0 0 1 15,4 L15,5.2 A1.2,1.2 0 0 1 13.8,6.4 L10.2,6.4 A1.2,1.2 0 0 1 9,5.2 L9,4 A1.2,1.2 0 0 1 10.2,2.8 Z M8,11.4 L9.1,12.5 L11,10.2 M13.2,11.4 L16,11.4 M8,16.4 L9.1,17.5 L11,15.2 M13.2,16.4 L16,16.4")
     val Chart = yp("M4,20 V4 M4,20 H20 M8,16 v-5 M12,16 V8 M16,16 v-3")
     val Chat = yp("M4,5.5 A1.5,1.5 0 0 1 5.5,4 h13 A1.5,1.5 0 0 1 20,5.5 v9 a1.5,1.5 0 0 1 -1.5,1.5 H10 l-4.5,4 V16 H5.5 A1.5,1.5 0 0 1 4,14.5 Z")
-    val ArrowOut = yp("M10,5 L6,5 A2,2 0 0 0 4,7 L4,18 A2,2 0 0 0 6,20 L17,20 A2,2 0 0 0 19,18 L19,14 M14,4 L20,4 L20,10 M20,4 L11,13")
+    val ArrowOut = yp("M10,5 L6,5 A2,2 0 0 0 4,7 L4,18 A2,2 0 0 0 6,20 L17,20 A2,2 0 0 0 19,18 L19,14 M14,4 L20,4 L20,10 M20,4 L11,13", autoMirror = true)
     val ArrowLeft = yp("M19,12 H5 M11,6 L5,12 L11,18")
     val ArrowRight = yp("M5,12 H19 M13,6 L19,12 L13,18")
     val Thumb = yp("M7,10 V21 H4 V10 Z M7,10 L11,3 a2,2 0 0 1 2,2 V9 H19 a2,2 0 0 1 2,2.3 L19.7,19 a2,2 0 0 1 -2,1.7 H7")
@@ -248,7 +248,7 @@ object YpIcons {
     /** Appearance card header. */
     val Palette = yp("M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z M6.5 12c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12z M9.5 8C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8z M14.5 8c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8z M17.5 12c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z")
     /** Sign out. */
-    val Logout = yp("M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5z M4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z")
+    val Logout = yp("M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5z M4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z", autoMirror = true)
     /** Updates: check for a new build. */
     val Refresh = yp("M20.5,12 a8.5,8.5 0 1 1 -2.6,-6.1 M20.5,3.5 v5 h-5")
     /** Saved medicines: the remove control on a saved row. */
@@ -302,7 +302,7 @@ object YpIcons {
     val Tube = yp("M6.98,7.88 L5.38,4.87 L9.79,2.53 L11.39,5.53 M6.98,7.88 L9.81,19.39 L19.35,14.32 L11.39,5.53 Z M9.81,19.39 L11.55,22.66 L21.09,17.59 L19.35,14.32")
 
     /** Syrup / Liquid Bottle (شراب ومحاليل فموية) */
-    val SyrupBottle = yp("M10,3 H14 V6 L17,9 V19 A2,2 0 0 1 15,21 H9 A2,2 0 0 1 7,19 V9 L10,6 Z M10,13 H14 M12,11 V15")
+    val SyrupBottle = yp("M10,3 H14 V6 L17,9 V19 A2,2 0 0 1 15,21 H9 A2,2 0 0 1 7,19 V9 L10,6 Z M9.5,12 H14.5 M9.5,15 H13.5")
 
     /** Eye / Ear Drops (قطرات للعين أو الأذن) */
     val Drops = yp("M9.8,8 L9.8,4.6 A2.2,2.2 0 0 1 14.2,4.6 L14.2,8 M8.6,8 L15.4,8 M10.6,8 L10.6,14.2 L12,17 L13.4,14.2 L13.4,8 M12,18.6 L10.5,20.6 A1.7,1.7 0 1 0 13.5,20.6 Z")
@@ -442,7 +442,7 @@ object YpIcons {
     val FileCheck = yp("M6.5,3.4 h7.2 l4.3,4.3 v12.9 a1.6,1.6 0 0 1 -1.6,1.6 H6.5 a1.6,1.6 0 0 1 -1.6,-1.6 V5 a1.6,1.6 0 0 1 1.6,-1.6 Z M13.5,3.6 V8 h4.4 M8.8,14.6 L11,16.8 L15.2,11.8")
 
     /** Paper plane: send the request. */
-    val Send = yp("M21.2,3.2 L2.9,10.4 L9.6,12.8 L12,19.5 Z M9.6,12.8 L21.2,3.2")
+    val Send = yp("M21.2,3.2 L2.9,10.4 L9.6,12.8 L12,19.5 Z M9.6,12.8 L21.2,3.2", autoMirror = true)
 
     /** Back arrow that mirrors itself in an RTL layout, so Arabic and English both point backwards. */
     val ArrowBack: ImageVector = ImageVector.Builder(

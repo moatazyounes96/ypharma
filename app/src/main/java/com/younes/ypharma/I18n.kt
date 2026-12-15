@@ -38,16 +38,20 @@ object DateText {
         while (i < pattern.length) {
             val c = pattern[i]
             if (c == '\'') {
-                quoted = !quoted
-                sb.append(c)
-                i++
+                if (i + 1 < pattern.length && pattern[i + 1] == '\'') {
+                    sb.append('\'')
+                    i += 2
+                } else {
+                    quoted = !quoted
+                    i++
+                }
                 continue
             }
             if (!quoted && (c in 'A'..'Z' || c in 'a'..'z')) {
                 var j = i
                 while (j < pattern.length && pattern[j] == c) j++
                 val token = pattern.substring(i, j)
-                val isWord = c == 'M' || c == 'E' || c == 'a'
+                val isWord = ((c == 'M' || c == 'L') && token.length >= 3) || c == 'E' || c == 'a'
                 sb.append(formatWith(epochMillis, token, if (isWord) arabicLocale else Locale.US, zone))
                 i = j
             } else {

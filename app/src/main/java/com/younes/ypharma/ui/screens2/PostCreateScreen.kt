@@ -47,6 +47,7 @@ fun PostCreateScreen(
     // Optionally anchor the post to one specific drug from the live catalog.
     var drugPick by remember { mutableStateOf<com.younes.ypharma.data.SearchIdxRow?>(null) }
     var showDrugPicker by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler { onBack() }
 
     LaunchedEffect(Unit) {
         val r = try { CommunityApi.hashtags() } catch (_: Exception) { null }
@@ -228,16 +229,21 @@ fun PostCreateScreen(
                         poll = null
                     )
                     val newId = r.data?.optJSONObject("data")?.optString("id").orEmpty()
+                    var pollFailed = false
                     if (r.ok && poll != null && newId.isNotBlank()) {
-                        CommunityApi.setPoll(newId, poll)
+                        pollFailed = !CommunityApi.setPoll(newId, poll).ok
                     }
                     busy = false
-                    if (r.ok) onPublished() else err = when {
+                    if (r.ok && !pollFailed) onPublished()
+                    else if (r.ok) {
+                        err = if (arabic) "تم نشر المنشور لكن تعذر إضافة الاستطلاع." else "Post published, but the poll could not be attached."
+                        onPublished()
+                    } else err = when {
                         (r.error ?: "").contains("INVALID_INPUT") ->
                             if (arabic) "تعذر النشر: بيانات المنشور غير مكتملة." else "Could not post: the post data was incomplete."
                         (r.error ?: "").contains("QUOTA_REACHED") ->
                             if (arabic) "وصلت للحد اليومي للنشر." else "You have reached today's posting limit."
-                        else -> (if (arabic) "تعذر النشر: " else "Could not post: ") + (r.error ?: "")
+                        else -> if (arabic) "تعذر النشر. حاول مرة أخرى." else "Could not post. Please try again."
                     }
                 }
             },
@@ -271,9 +277,10 @@ private fun DrugPickerDialog(
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(q) {
         val query = q.trim()
-        if (query.length < 2) { rows = emptyList(); return@LaunchedEffect }
+        if (query.length < 2) { rows = emptyList(); busy = false; return@LaunchedEffect }
+        kotlinx.coroutines.delay(250)
         busy = true
-        val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(query, category = null, limit = 12) } catch (_: Exception) { null }
+        val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(query, category = null, limit = 12) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         rows = when (res) {
             is com.younes.ypharma.data.Resource.Success -> res.data
             else -> emptyList()

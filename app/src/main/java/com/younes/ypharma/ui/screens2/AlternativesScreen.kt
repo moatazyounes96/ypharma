@@ -65,7 +65,8 @@ internal var AlternativesAtcOverride: CloudCatalogRepository.AtcAlternatives? = 
 fun AlternativesScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
-    onSelectTab: (String) -> Unit = {}
+    onSelectTab: (String) -> Unit = {},
+    onOpenDetail: (Long, String) -> Unit = { _, _ -> }
 ) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
@@ -311,7 +312,8 @@ fun AlternativesScreen(
                     )
                 }
                 val refPrice = picked?.price?.toDoubleOrNull()
-                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic) }
+                val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
+                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L) ({ onOpenDetail(a.rowNo, cat) }) else null) }
             }
 
             // البدائل العلاجية: the same ATC group, which is a different molecule with the same
@@ -373,7 +375,8 @@ fun AlternativesScreen(
                 }
                 val refPrice = picked?.price?.toDoubleOrNull()
                 // No saving badge here: a cheaper different molecule is not a discount on this one.
-                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic) }
+                val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
+                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic, onClick = if (peer.rowNo > 0L) ({ onOpenDetail(peer.rowNo, cat) }) else null) }
             }
         }
     }
@@ -381,8 +384,13 @@ fun AlternativesScreen(
 
 /** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
 @Composable
-private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean) {
-    DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) {
+private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean, onClick: (() -> Unit)? = null) {
+    DdCard(
+        tokens = tokens,
+        modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick) else Modifier,
+        radius = 16.dp,
+        padding = 14.dp,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(

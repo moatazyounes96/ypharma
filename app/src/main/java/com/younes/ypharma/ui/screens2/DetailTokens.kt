@@ -81,6 +81,8 @@ internal data class DdTokens(
         get() = visual == AppVisualTheme.STANDARD_DARK || visual == AppVisualTheme.GLASS_DARK
     val isGlass: Boolean
         get() = visual == AppVisualTheme.GLASS_LIGHT || visual == AppVisualTheme.GLASS_DARK
+    val accentDanger: Color
+        get() = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
 }
 
 private val BrandRed = Color(0xFFC81E42)

@@ -528,7 +528,7 @@ internal fun HomeBottomNav(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    if (unread > 99) "99+" else unread.toString(),
+                                    if (unread > 99) "\u206699+\u2069" else unread.toString(),
                                     style = ddSt(9f, FontWeight.Bold, Color.White),
                                 )
                             }

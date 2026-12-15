@@ -458,7 +458,9 @@ fun DetailScreen(
     val quotaMsg = if (isArabicView) "خلص حد البحث اليومي المجاني (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}). جرّب بكرة أو رقّي خطتك."
         else "Daily free search limit (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}) reached. Try again tomorrow or upgrade."
 
+    var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun loadData() {
+        loadJob?.cancel()
         DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
         if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
         // The device answers first. Everything a first frame needs - both names, strength, form,
@@ -485,7 +487,7 @@ fun DetailScreen(
             )
             Perf.mark("detail-first-content"); Perf.end("result-to-detail")
         }
-        scope.launch {
+        loadJob = scope.launch {
             if (offlineRow == null) detailState = Resource.Loading
             val fresh = if (productId != null) {
                 com.younes.ypharma.data.v3.YpCatalog.detail(
@@ -670,7 +672,7 @@ fun DetailScreen(
                     // ===== ACTION TILES (1044: Alternatives / Availability / Price; Dosage + Safety live under "More") =====
                     var claimsOpen by remember(stateKey) { mutableStateOf(false) }
                     var alts by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>?>(null) }
-                    var altsFailed by remember { mutableStateOf(false) }
+                    var altsFailed by remember(stateKey) { mutableStateOf(false) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
                     var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
                     var live by remember(stateKey) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
@@ -858,7 +860,7 @@ fun DetailScreen(
                                     // and the card never looked at it. It looks again, second.
                                     hostedUrl = null,
                                     names = logoNames,
-                                    allowNameLookup = true,
+                                    allowNameLookup = f.manuLogoAllowed,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
                                     bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
@@ -1048,17 +1050,17 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     val revision = remember(rowNo) {
         java.security.MessageDigest.getInstance("SHA-256").digest("ypharma-app-drug:$rowNo".toByteArray()).joinToString("") { "%02x".format(it) }
     }
-    var count by remember { mutableStateOf(0) }
-    var ratingsFailed by remember { mutableStateOf(false) }
-    var avg by remember { mutableStateOf<Double?>(null) }
-    var myRating by remember { mutableStateOf(0) }
-    var comments by remember { mutableStateOf<List<RatingComment>>(emptyList()) }
-    var dist by remember { mutableStateOf(listOf(0, 0, 0, 0, 0)) }
-    var pick by remember { mutableStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var text by remember { mutableStateOf("") }
-    var reload by remember { mutableStateOf(0) }
+    var count by remember(drugId) { mutableStateOf(0) }
+    var ratingsFailed by remember(drugId) { mutableStateOf(false) }
+    var avg by remember(drugId) { mutableStateOf<Double?>(null) }
+    var myRating by remember(drugId) { mutableStateOf(0) }
+    var comments by remember(drugId) { mutableStateOf<List<RatingComment>>(emptyList()) }
+    var dist by remember(drugId) { mutableStateOf(listOf(0, 0, 0, 0, 0)) }
+    var pick by remember(drugId) { mutableStateOf(0) }
+    var busy by remember(drugId) { mutableStateOf(false) }
+    var msg by remember(drugId) { mutableStateOf<String?>(null) }
+    var text by remember(drugId) { mutableStateOf("") }
+    var reload by remember(drugId) { mutableStateOf(0) }
     fun errText(code: String?) = when (code) {
         "AUTH_REQUIRED", "UNAUTHORIZED", "INVALID_TOKEN" -> if (ar) "سجّل الدخول لتقييم المعلومات وإضافة تعليق" else "Sign in to rate the information and add a comment"
         "AUTH_UNAVAILABLE", "SERVICE_UNAVAILABLE" -> if (ar) "خدمة التقييم والتعليقات غير متاحة مؤقتًا. حاول لاحقًا." else "Ratings and comments are temporarily unavailable. Try again later."
@@ -1153,7 +1155,7 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     }
     // The guest card carries the sign-in prompt itself, so the red line would be the same
     // sentence twice. It stays for failures that happen while signed in.
-    if (signedIn) msg?.let { Text(it, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+    if (signedIn) msg?.let { Text(it, color = ddTokens().accentDanger, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }
 
 /**
@@ -1651,7 +1653,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr, if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).joinToString(" · "),
+                        Text(listOfNotNull(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr, if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).filter { it.isNotBlank() }.joinToString(" · "),
                             style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(egp(a.price, ar), style = st(13f, FontWeight.SemiBold, DC.Ink))
@@ -2193,12 +2195,13 @@ private fun CosPriceSheet(cos: CloudCatalogRepository.CosPrices?, loading: Boole
         }
         if (failed) Text(if (ar) "تعذر التحديث الآن. الأسعار المعروضة من آخر فحص ناجح." else "Could not refresh now. The prices shown are from the last successful check.",
             style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 6.dp))
+        val onMint = if (DC.dark) Color(0xFF06281F) else Color.White
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(DC.MintDark).alpha(if (loading) 0.8f else 1f)
             .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (loading) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                if (loading) CircularProgressIndicator(Modifier.size(15.dp), color = onMint, strokeWidth = 2.dp)
                 Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
-                    style = st(14f, FontWeight.Bold, Color.White))
+                    style = st(14f, FontWeight.Bold, onMint))
             }
         }
         Text(if (ar) "الأسعار من شفا وبلوم وفيل 22 وDrug Eye، وتُفحص مرة كل 24 ساعة لكل منتج."

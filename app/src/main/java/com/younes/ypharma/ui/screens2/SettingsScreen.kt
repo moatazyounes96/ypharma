@@ -134,7 +134,7 @@ fun SettingsScreen(
     val bgStyle = BgStyle.values()[AppThemeState.bgStyle.coerceIn(0, BgStyle.values().lastIndex)]
     val selectedAccentColor = AppThemeState.accentIndex
     // The palette's own list: 0 mint, 1 cyan, 2 blue, 3 purple, 4 pink, 5 gold, in that order.
-    val accentColors = AppThemeState.accents
+    val accentColors = AppThemeState.accentsForTheme
     val setStyle: (AppStyle) -> Unit = { style ->
         AppThemeState.style = if (style == AppStyle.GLASS) ThemeStyle.GLASS else ThemeStyle.STANDARD
     }
@@ -894,9 +894,9 @@ private fun SettingsNotificationsCard(
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            val pillInk = if (granted) tokens.emerald else Color(0xFFDC2626)
-            val pillBg = if (granted) tokens.emeraldSurface else Color(0xFFDC2626).copy(alpha = 0.12f)
-            val pillBorder = if (granted) tokens.emeraldBorder else Color(0xFFDC2626).copy(alpha = 0.24f)
+            val pillInk = if (granted) tokens.emerald else tokens.accentDanger
+            val pillBg = if (granted) tokens.emeraldSurface else tokens.accentDanger.copy(alpha = 0.12f)
+            val pillBorder = if (granted) tokens.emeraldBorder else tokens.accentDanger.copy(alpha = 0.24f)
             Text(
                 text = if (granted) (if (arabic) "مفعلة" else "Enabled")
                 else (if (arabic) "غير مفعلة" else "Not granted"),
