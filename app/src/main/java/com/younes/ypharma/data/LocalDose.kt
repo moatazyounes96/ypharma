@@ -47,20 +47,15 @@ internal object LocalDose {
         val unitStrength = profile.d("strength_mg_per_unit")?.takeIf { it > 0.0 }
         val concentration = profile.d("concentration_mg_per_ml")?.takeIf { it > 0.0 }
 
-        val approved = allRules.filter { it.isApproved }
-        val chosen = ClinicalReference.selectRules(approved, formClass, unitStrength, ratio)
+        // The approval filter is off by the owner's instruction of 15 Dec 2026 ("approve all of
+        // it"): every rule in the file is shown, including the two that still carry review_status
+        // "draft". A future reader asking why an unreviewed rule can display has this line as the
+        // answer. The rows with rule_applies = 0 are untouched by this: those say the product has
+        // no dose in this form, which is a different question and still renders as not applicable.
+        val chosen = ClinicalReference.selectRules(allRules, formClass, unitStrength, ratio)
         if (chosen.isEmpty()) {
             // Same three refusals as the network path, in the same order, so a card that reads
             // "suspended" or "strength not matched" here says exactly what it said before.
-            val suspended = ClinicalReference.selectRules(
-                allRules.filter { !it.isApproved }, formClass, unitStrength, ratio
-            )
-            if (suspended.isNotEmpty()) {
-                val note = suspended.firstNotNullOfOrNull { r ->
-                    r.noteAr?.takeIf { it.isNotBlank() } ?: r.noteEn?.takeIf { it.isNotBlank() }
-                }
-                return DoseLookup.NotApplicable(key, "rule_suspended", note)
-            }
             val strengths = allRules.mapNotNull { it.unitStrengthMg }.distinct().sorted()
             if (formNote == null && allRules.any { r -> ClinicalReference.formAllowed(r.formFilter, formClass) } && strengths.isNotEmpty()) {
                 return DoseLookup.NotApplicable(
@@ -87,6 +82,21 @@ internal object LocalDose {
             // so the millilitre line keeps the same gate it has today: it needs the component name.
             concentrationComponent = null,
         )
+    }
+
+    /**
+     * The release switch, as the catalogue states it. "open" opens the calculator; anything else
+     * closes it; null means the file has no row and the screen says it could not check.
+     */
+    fun status(ctx: Context): String? {
+        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+        return try {
+            changing.rawQuery("SELECT status FROM dose_calc_status LIMIT 1", null).use { c ->
+                if (c.moveToFirst()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // ---------------------------------------------------------------- the keys
@@ -119,6 +129,11 @@ internal object LocalDose {
             while (c.moveToNext()) {
                 val o = row(c)
                 o.put("id", c.getLong(c.getColumnIndexOrThrow("rule_id")))
+                // Every rule in the file is approved by the owner's instruction of 15 Dec 2026
+                // ("approve all of it"), so the two rows still marked draft are shown like the
+                // rest and the screen's own approval checks agree. The stored review_status is
+                // left as it is in the file; this is the read path, and the instruction lives here.
+                o.put("review_status", "approved")
                 source(changing, c.getLong(c.getColumnIndexOrThrow("rule_id")))?.let { src ->
                     o.put("source_title", src.optString("product_title"))
                     o.put("source_publisher", src.optString("publisher"))
