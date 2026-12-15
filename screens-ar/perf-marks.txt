@@ -1,0 +1,79 @@
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+12-15 14:39:26.767  7568  7568 I YpPerf  : app-root-composed t=832
+12-15 14:39:29.178  7568  7568 I YpPerf  : splash-brand-done t=3243
+12-15 14:39:29.783  7568  7568 I YpPerf  : splash-held-600ms t=3849
+12-15 14:39:29.784  7568  7568 I YpPerf  : launch app-root-composed=832 splash-brand-done=3243 splash-held-600ms=3849
+12-15 14:39:43.213  7568  7568 I YpPerf  : span search-dispatch 42.4ms
+12-15 14:39:43.428  7568  7568 I YpPerf  : span search-dispatch 134.0ms
+12-15 14:39:43.540  7568  7622 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:39:43.641  7568  7568 I YpPerf  : span search-dispatch 109.0ms
+12-15 14:39:43.760  7568  7622 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:39:43.872  7568  7568 I YpPerf  : span search-dispatch 0.7ms
+12-15 14:39:43.992  7568  7622 I YpPerf  : span suggest-rank 0.2ms
+12-15 14:39:44.156  7568  7622 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:39:44.356  7568  7568 I YpPerf  : span search-wait 483.6ms
+12-15 14:39:44.361  7568  7624 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:39:44.860  7568  7710 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:40:01.405  7832  7832 I YpPerf  : app-root-composed t=853
+12-15 14:40:03.818  7832  7832 I YpPerf  : splash-brand-done t=3266
+12-15 14:40:04.423  7832  7832 I YpPerf  : splash-held-600ms t=3871
+12-15 14:40:04.424  7832  7832 I YpPerf  : launch app-root-composed=853 splash-brand-done=3266 splash-held-600ms=3871
+12-15 14:41:55.834  8507  8507 I YpPerf  : app-root-composed t=772
+12-15 14:41:58.237  8507  8507 I YpPerf  : splash-brand-done t=3176
+12-15 14:41:58.842  8507  8507 I YpPerf  : splash-held-600ms t=3780
+12-15 14:41:58.842  8507  8507 I YpPerf  : launch app-root-composed=772 splash-brand-done=3176 splash-held-600ms=3780
+12-15 14:42:14.247  8507  8507 I YpPerf  : span search-dispatch 41.1ms
+12-15 14:42:14.460  8507  8507 I YpPerf  : span search-dispatch 6.8ms
+12-15 14:42:14.623  8507  8562 I YpPerf  : span suggest-rank 0.2ms
+12-15 14:42:14.741  8507  8562 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:42:14.803  8507  8507 I YpPerf  : span search-wait 350.0ms
+12-15 14:42:14.808  8507  8562 I YpPerf  : span suggest-rank 0.0ms
+12-15 14:42:15.268  8507  8646 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:42:45.502  8507  8507 I YpPerf  : span search-dispatch 67.0ms
+12-15 14:42:45.783  8507  8507 I YpPerf  : span search-wait 347.9ms
+12-15 14:42:45.783  8507  8642 I YpPerf  : span suggest-rank 0.0ms
+12-15 14:42:46.108  8507  8562 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:42:58.294  8912  8912 I YpPerf  : app-root-composed t=729
+12-15 14:43:00.704  8912  8912 I YpPerf  : splash-brand-done t=3139
+12-15 14:43:01.307  8912  8912 I YpPerf  : splash-held-600ms t=3743
+12-15 14:43:01.307  8912  8912 I YpPerf  : launch app-root-composed=729 splash-brand-done=3139 splash-held-600ms=3743
+12-15 14:43:16.740  8912  8912 I YpPerf  : span search-dispatch 1.0ms
+12-15 14:43:17.038  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:17.066  8912  8912 I YpPerf  : span search-dispatch 35.7ms
+12-15 14:43:17.130  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:17.197  8912  8912 I YpPerf  : span search-dispatch 60.1ms
+12-15 14:43:17.353  8912  8966 I YpPerf  : span suggest-rank 0.0ms
+12-15 14:43:17.456  8912  8912 I YpPerf  : span search-dispatch 32.8ms
+12-15 14:43:17.534  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:17.716  8912  8912 I YpPerf  : span search-dispatch 1.9ms
+12-15 14:43:17.805  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:17.967  8912  8912 I YpPerf  : span search-dispatch 92.6ms
+12-15 14:43:18.054  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:18.148  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:18.241  8912  8912 I YpPerf  : span search-dispatch 70.2ms
+12-15 14:43:18.318  8912  8966 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:18.522  8912  8912 I YpPerf  : span search-wait 351.2ms
+12-15 14:43:18.523  8912  8968 I YpPerf  : span suggest-rank 0.0ms
+12-15 14:43:18.863  8912  8967 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:43:29.496  9090  9090 I YpPerf  : app-root-composed t=761
+12-15 14:43:31.902  9090  9090 I YpPerf  : splash-brand-done t=3167
+12-15 14:43:32.505  9090  9090 I YpPerf  : splash-held-600ms t=3771
+12-15 14:43:32.505  9090  9090 I YpPerf  : launch app-root-composed=761 splash-brand-done=3167 splash-held-600ms=3771
+12-15 14:44:12.199  9347  9347 I YpPerf  : app-root-composed t=745
+12-15 14:44:14.603  9347  9347 I YpPerf  : splash-brand-done t=3150
+12-15 14:44:15.213  9347  9347 I YpPerf  : splash-held-600ms t=3759
+12-15 14:44:15.213  9347  9347 I YpPerf  : launch app-root-composed=745 splash-brand-done=3150 splash-held-600ms=3759
+12-15 14:44:32.319  9347  9347 I YpPerf  : span search-dispatch 49.8ms
+12-15 14:44:32.600  9347  9347 I YpPerf  : span search-wait 330.7ms
+12-15 14:44:32.601  9347  9402 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:44:32.971  9347  9506 I YpPerf  : span suggest-rank 0.1ms
+12-15 14:44:46.542  9587  9587 I YpPerf  : app-root-composed t=774
+12-15 14:44:48.946  9587  9587 I YpPerf  : splash-brand-done t=3178
+12-15 14:44:49.552  9587  9587 I YpPerf  : splash-held-600ms t=3784
+12-15 14:44:49.553  9587  9587 I YpPerf  : launch app-root-composed=774 splash-brand-done=3178 splash-held-600ms=3784
+12-15 14:45:10.496  9730  9730 I YpPerf  : app-root-composed t=764
+12-15 14:45:12.900  9730  9730 I YpPerf  : splash-brand-done t=3168
+12-15 14:45:13.505  9730  9730 I YpPerf  : splash-held-600ms t=3773
+12-15 14:45:13.505  9730  9730 I YpPerf  : launch app-root-composed=764 splash-brand-done=3168 splash-held-600ms=3773
