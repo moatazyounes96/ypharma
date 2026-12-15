@@ -119,6 +119,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
+    // Declared before check(): a local is not visible above its own declaration, and the review's
+    // guard on the top of check() read it two lines too early.
+    var downloading by remember { mutableStateOf(false) }
+
     fun check() {
         if (checking || downloading) return
         checking = true; upToDate = false; failed = false; message = null
@@ -131,7 +135,6 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
         }
     }
 
-    var downloading by remember { mutableStateOf(false) }
 
     fun download(u: AppUpdate) {
         if (downloading) return

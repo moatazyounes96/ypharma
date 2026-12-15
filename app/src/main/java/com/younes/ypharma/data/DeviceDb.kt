@@ -173,7 +173,7 @@ object DeviceDb {
     fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)
 
     /** True when the static file is on disk and open. Search reads this to choose it over the bundle. */
-    val ready: Boolean get() = db != null
+    val ready: Boolean get() = openDbs[Part.Static]?.isOpen == true
 
     // ---------------------------------------------------------------- the check
 

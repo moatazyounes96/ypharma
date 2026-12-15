@@ -47,7 +47,7 @@ fun PostCreateScreen(
     // Optionally anchor the post to one specific drug from the live catalog.
     var drugPick by remember { mutableStateOf<com.younes.ypharma.data.SearchIdxRow?>(null) }
     var showDrugPicker by remember { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler { onBack() }
+    androidx.activity.compose.BackHandler { onClose() }
 
     LaunchedEffect(Unit) {
         val r = try { CommunityApi.hashtags() } catch (_: Exception) { null }

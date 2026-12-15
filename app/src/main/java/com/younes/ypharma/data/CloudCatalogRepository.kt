@@ -1274,15 +1274,20 @@ object CloudCatalogRepository {
         val suffix = "&category=eq.${encodeCategory(category)}&row_no=in.($ids)"
         val paths = listOf("packages?select=active_ingredient_en,$select$suffix", "packages?select=$select$suffix")
         val merged = LinkedHashMap<Long, PackageDetail>()
+        // A flag, not a `break`: the response is read inside use{}, an inline lambda, and a break
+        // there is an experimental feature that does not compile without an opt-in.
+        var answered = false
         for (shard in allShards) {
+            if (answered) break
             for (path in paths) {
+                if (answered) break
                 try {
                     val request = newRequestBuilder(shard, path).get().build()
                     httpClient.newCall(request).execute().use { response ->
                         if (response.isSuccessful) {
                             val rows = json.decodeFromString<List<PackageDetail>>(response.body?.string().orEmpty())
                             rows.forEach { merged.putIfAbsent(it.rowNo, it) }
-                            break
+                            answered = true
                         }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
