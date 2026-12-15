@@ -191,6 +191,22 @@ def main():
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(12)
+    # A fresh install opens on onboarding, not on the sign-in form: the 15 Dec runs stopped on a
+    # "Theme / My themes / Default" screen because this script assumed sign-in was first. Walk back
+    # out of whatever the app shows until the sign-in fields appear, and say what was on screen if
+    # they never do, so a failure names the screen instead of guessing.
+    seen = []
+    for _ in range(4):
+        xml = dump()
+        body = " ".join(texts(xml))
+        if re.search(r"name@example\.com|كلمة المرور|Password", body, re.I):
+            break
+        seen.append(body[:160])
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(2)
+    else:
+        screenshot(os.path.join(out, "00-not-on-signin.png"))
+        raise SystemExit("never reached the sign-in form; screens seen: " + " | ".join(seen))
     sign_in(email, password, out)
     print("signed in with the network on")
 
