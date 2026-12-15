@@ -274,7 +274,7 @@ private fun AppNavHost(lang: AppLanguage) {
     val updPending = UpdateIntent.pending.value
     LaunchedEffect(updPending, updBack?.destination?.route) {
         val r = updBack?.destination?.route
-        if (updPending && r != null && r != "splash" && r != "login" && r != "more") {
+        if (updPending && r != null && r != "splash" && r != "login" && r != "more" && !r.startsWith("updates")) {
             UpdateIntent.pending.value = false
             nav.navigate("updates") { launchSingleTop = true }
         }
@@ -373,22 +373,37 @@ private fun AppNavHost(lang: AppLanguage) {
                         }
                         Perf.mark(if (held > 0) "splash-held-${held}ms" else "splash-ready")
                         Perf.dump("launch")
-                        nav.navigate(if (com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)) "home" else "login") { popUpTo("splash") { inclusive = true } }
+                        val loggedOrGuest = com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
+                        val nextRoute = if (!loggedOrGuest) {
+                            "login"
+                        } else {
+                            val hasCoreDb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.DeviceDb.isCoreDatabaseReady(appCtx)
+                            }
+                            if (hasCoreDb) "home" else "updates?setup=true"
+                        }
+                        nav.navigate(nextRoute) { popUpTo("splash") { inclusive = true } }
                     }
                 }
 
                 composable("login") {
                     val ctxApp = androidx.compose.ui.platform.LocalContext.current
+                    val loginScope = rememberCoroutineScope()
+                    fun finishLogin(isGuest: Boolean) {
+                        ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
+                            .edit().putBoolean("guest", isGuest).apply()
+                        loginScope.launch {
+                            val hasCoreDb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.DeviceDb.isCoreDatabaseReady(appCtx)
+                            }
+                            val nextRoute = if (hasCoreDb) "home" else "updates?setup=true"
+                            nav.navigate(nextRoute) { popUpTo("login") { inclusive = true } }
+                        }
+                    }
                     LoginScreen(
                         arabic = lang == AppLanguage.ARABIC,
-                        onLoginSuccess = {
-                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", false).apply()
-                            nav.navigate("home") { popUpTo("login") { inclusive = true } }
-                        },
-                        onContinueAsGuest = {
-                            ctxApp.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE).edit().putBoolean("guest", true).apply()
-                            nav.navigate("home") { popUpTo("login") { inclusive = true } }
-                        },
+                        onLoginSuccess = { finishLogin(isGuest = false) },
+                        onContinueAsGuest = { finishLogin(isGuest = true) },
                         onToggleLanguage = {
                             AppSettings.updateLanguage(
                                 if (lang == AppLanguage.ARABIC) AppLanguage.ENGLISH else AppLanguage.ARABIC
@@ -639,8 +654,31 @@ private fun AppNavHost(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.VerificationScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
                 }
 
-                composable("updates") {
-                    com.younes.ypharma.ui.screens2.UpdatesScreen(arabic = lang == AppLanguage.ARABIC, onBack = { nav.popBackStack() })
+                composable(
+                    "updates?setup={setup}",
+                    arguments = listOf(
+                        navArgument("setup") { type = NavType.BoolType; defaultValue = false }
+                    )
+                ) { entry ->
+                    val isSetup = entry.arguments?.getBoolean("setup") ?: false
+                    val updScope = rememberCoroutineScope()
+                    fun goHomeFromUpdates() {
+                        updScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            com.younes.ypharma.data.OfflineBundle.load(appCtx)
+                        }
+                        nav.navigate("home") {
+                            popUpTo("updates?setup={setup}") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                    com.younes.ypharma.ui.screens2.UpdatesScreen(
+                        arabic = lang == AppLanguage.ARABIC,
+                        dbSetupMode = isSetup,
+                        onBack = {
+                            if (!nav.popBackStack()) goHomeFromUpdates()
+                        },
+                        onContinueToHome = { goHomeFromUpdates() },
+                    )
                 }
 
                 composable("support") {

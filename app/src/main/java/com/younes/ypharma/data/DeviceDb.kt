@@ -198,20 +198,84 @@ object DeviceDb {
     // ---------------------------------------------------------------- what the phone holds
 
     /** The version on the device for one file, or 0 when it holds nothing. */
-    fun storedVersion(ctx: Context, part: Part): Long = try {
-        File(ctx.filesDir, part.versionName).readText().trim().toLong()
-    } catch (_: Exception) {
-        0L
+    fun storedVersion(ctx: Context, part: Part): Long {
+        val fromFile = try {
+            File(ctx.filesDir, part.versionName).readText().trim().toLong()
+        } catch (_: Exception) {
+            0L
+        }
+        if (fromFile > 0L) return fromFile
+        return if (hasDatabase(ctx, part)) readBuildInfo(ctx, part)?.version ?: 0L else 0L
     }
 
     /** The version file that produced the copy on the device, for the updates page. Null when none. */
-    fun storedMeta(ctx: Context, part: Part): Meta? = try {
-        parseMeta(File(ctx.filesDir, part.metaName).readText())
-    } catch (_: Exception) {
-        null
+    fun storedMeta(ctx: Context, part: Part): Meta? {
+        val fromFile = try {
+            parseMeta(File(ctx.filesDir, part.metaName).readText())
+        } catch (_: Exception) {
+            null
+        }
+        if (fromFile != null) return fromFile
+        if (!hasDatabase(ctx, part)) return null
+        readBuildInfo(ctx, part)?.let { return it }
+        val v = storedVersion(ctx, part)
+        return if (v > 0L) {
+            Meta(
+                version = v,
+                bytes = 0L,
+                dbBytes = File(ctx.filesDir, part.dbName).length(),
+                sha256 = "",
+                built = null,
+            )
+        } else null
     }
 
-    fun hasDatabase(ctx: Context, part: Part): Boolean = File(ctx.filesDir, part.dbName).exists()
+    /**
+     * Reads version and build metadata embedded inside the SQLite file's `build_info` table as a
+     * fallback when the sidecar `.version` / `.meta` files are missing.
+     */
+    fun readBuildInfo(ctx: Context, part: Part): Meta? {
+        val handle = open(ctx, part) ?: return null
+        return try {
+            val map = HashMap<String, String>()
+            handle.rawQuery("SELECT key, value FROM build_info", null).use { c ->
+                while (c.moveToNext()) {
+                    val k = c.getString(0) ?: continue
+                    val v = c.getString(1) ?: ""
+                    map[k] = v
+                }
+            }
+            val version = map["version"]?.trim()?.toLongOrNull()?.takeIf { it > 0L } ?: return null
+            val built = map["built_at"]?.trim()?.takeIf { it.isNotEmpty() }
+                ?: map["built"]?.trim()?.takeIf { it.isNotEmpty() }
+            val f = File(ctx.filesDir, part.dbName)
+            Meta(
+                version = version,
+                bytes = 0L,
+                dbBytes = if (f.exists()) f.length() else 0L,
+                sha256 = "",
+                built = built,
+                products = map["products"]?.trim()?.toLongOrNull() ?: 0L,
+                pairs = map["pairs"]?.trim()?.toLongOrNull() ?: 0L,
+                doseRules = map["dose_rules"]?.trim()?.toLongOrNull() ?: 0L,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun hasDatabase(ctx: Context, part: Part): Boolean {
+        val f = File(ctx.filesDir, part.dbName)
+        return f.isFile && f.length() > 0L
+    }
+
+    /**
+     * Startup gate: returns true only when the core catalogue database ([Part.Static]) exists on
+     * disk, is non-empty, opens as a valid SQLite database, and passes our schema/row check.
+     * Call off the main thread.
+     */
+    fun isCoreDatabaseReady(ctx: Context): Boolean =
+        hasDatabase(ctx, Part.Static) && open(ctx, Part.Static) != null
 
     /** The version the phone holds, or 0, for the file the search screen reads. */
     fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)

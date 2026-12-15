@@ -8,8 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import com.younes.ypharma.data.DeviceDb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,7 +96,12 @@ private fun splitNotes(text: String?): List<String> =
  * The check, the download, the hash and signature checks and the install path are unchanged.
  */
 @Composable
-fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
+fun UpdatesScreen(
+    arabic: Boolean = false,
+    onBack: () -> Unit = {},
+    dbSetupMode: Boolean = false,
+    onContinueToHome: (() -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val current = remember { AppUpdater.installedVersionName(ctx) }
@@ -103,6 +113,11 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
     var progress by remember { mutableStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
     var remoteReleases by remember { mutableStateOf<List<Pair<String, List<String>>>>(emptyList()) }
+    var coreDbReady by remember { mutableStateOf(DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)) }
+
+    LaunchedEffect(DbRun.staticGeneration, DbRun.stage) {
+        coreDbReady = withContext(Dispatchers.IO) { DeviceDb.isCoreDatabaseReady(ctx) }
+    }
 
     LaunchedEffect(arabic) {
         val rows = withContext(Dispatchers.IO) { AppUpdater.changelog(ctx) }
@@ -168,13 +183,58 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             DdCurvedHeader(
                 tokens = tokens,
                 ar = arabic,
-                title = if (arabic) "التحديثات" else "Updates",
-                subtitle = if (arabic) "إصدار التطبيق وسجل التحسينات" else "The app's version and what changed",
-                onBack = onBack,
+                title = if (dbSetupMode) {
+                    if (arabic) "تحديث قاعدة البيانات" else "Database update"
+                } else {
+                    if (arabic) "التحديثات" else "Updates"
+                },
+                subtitle = if (dbSetupMode) {
+                    if (arabic) "حمّل قاعدة البيانات لتشغيل البحث والأدوات بدون إنترنت"
+                    else "Download the database to use search and tools offline"
+                } else {
+                    if (arabic) "إصدار التطبيق وسجل التحسينات" else "The app's version and what changed"
+                },
+                onBack = if (dbSetupMode && onContinueToHome != null) onContinueToHome else onBack,
             )
         },
         bottomBar = null,
     ) {
+        if (dbSetupMode) {
+            DbSectionCard(
+                arabic = arabic,
+                tokens = tokens,
+                autoCheck = true,
+                onDatabaseChanged = {
+                    coreDbReady = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+                },
+            )
+            if (onContinueToHome != null) {
+                if (coreDbReady) {
+                    DdPrimaryButton(
+                        label = if (arabic) "الدخول إلى التطبيق" else "Enter the app",
+                        tokens = tokens,
+                        onClick = onContinueToHome,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.recessed)
+                            .clickable(onClick = onContinueToHome),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (arabic) "تخطي والمتابعة لاحقاً" else "Skip and continue later",
+                            style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                    }
+                }
+            }
+        }
         DdCard(
             tokens = tokens,
             radius = 24.dp,
@@ -273,9 +333,10 @@ fun UpdatesScreen(arabic: Boolean = false, onBack: () -> Unit = {}) {
             }
         }
 
-        // The database's own card, directly under the app's: the same page answers "which app am I
-        // on" and "which data am I on", which are two different questions with two different dates.
-        DbSectionCard(arabic = arabic, tokens = tokens)
+        // The database's own card, directly under the app's when opened normally (in dbSetupMode it is shown first above).
+        if (!dbSetupMode) {
+            DbSectionCard(arabic = arabic, tokens = tokens)
+        }
 
         Text(
             if (arabic) "ما الجديد" else "What's new",

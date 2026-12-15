@@ -298,8 +298,31 @@ class DeviceDbTest {
     fun `no database on the phone reads as not ready rather than as an error`() {
         assertEquals(0L, DeviceDb.storedVersion(ctx))
         assertFalse(DeviceDb.hasDatabase(ctx))
+        assertFalse(DeviceDb.isCoreDatabaseReady(ctx))
         assertFalse(DeviceDb.ready)
         assertNull(DeviceDb.open(ctx))
         assertEquals(0L, DeviceDb.productCount(ctx))
+    }
+
+    @Test
+    fun `empty or corrupt database file is rejected by isCoreDatabaseReady`() {
+        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ByteArray(0))
+        assertFalse(DeviceDb.hasDatabase(ctx))
+        assertFalse(DeviceDb.isCoreDatabaseReady(ctx))
+
+        File(ctx.filesDir, DeviceDb.FILE).writeText("not a sqlite file")
+        assertTrue(DeviceDb.hasDatabase(ctx))
+        assertFalse(DeviceDb.isCoreDatabaseReady(ctx))
+    }
+
+    @Test
+    fun `valid database is ready and recovers version from build_info when sidecar files are missing`() {
+        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ourDatabase())
+        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
+
+        assertTrue(DeviceDb.isCoreDatabaseReady(ctx))
+        assertEquals(2026121401L, DeviceDb.storedVersion(ctx))
+        assertEquals(2026121401L, DeviceDb.storedMeta(ctx)?.version)
     }
 }

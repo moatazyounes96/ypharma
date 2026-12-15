@@ -59,6 +59,10 @@ internal fun DbSectionCard(
     previewNewer: DeviceDb.Meta? = null,
     /** A run's per-file state, for the screenshot test. Null in the app: DbRun owns it there. */
     previewParts: Map<DeviceDb.Part, PartProgress>? = null,
+    /** When true (e.g. redirected here on startup because DB is missing), automatically fetch remote version/size info. */
+    autoCheck: Boolean = false,
+    /** Notifies the host screen when local database files change (e.g. Static finished downloading). */
+    onDatabaseChanged: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,26 +85,44 @@ internal fun DbSectionCard(
 
     fun reload() {
         metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
+        onDatabaseChanged()
     }
 
-    // What the phone holds is the file, not the little version file beside it: a copy whose sidecar
-    // was lost is still a copy search reads, so it must not be offered as "not downloaded".
-    fun missing(): List<DeviceDb.Part> = DeviceDb.Part.values().filter { !DeviceDb.hasDatabase(ctx, it) }
-
-    // When the job settles, the rows are re-read from the phone and the outcome is said once, here.
-    LaunchedEffect(DbRun.stage) {
+    // Re-read installed versions whenever the core static file finishes or a transfer settles
+    // (including Stopped/Failed after an earlier part already succeeded).
+    LaunchedEffect(DbRun.stage, DbRun.staticGeneration) {
+        if (DbRun.staticGeneration > 0) {
+            reload()
+        }
         when (DbRun.stage) {
             DbStage.Ready -> {
                 reload()
                 newer = emptyMap()
                 message = if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
             }
-            DbStage.NoSpace -> message = if (arabic) "المساحة غير كافية." else "Not enough free space."
-            DbStage.BadFile -> message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير."
-                else "File check failed. The current copy is unchanged."
-            DbStage.Failed -> message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
-            DbStage.Untrusted -> message = if (arabic) "تعذر التأكد أن الملف من عندنا. النسخة الحالية لم تتغير."
-            else "The file could not be verified as ours. The copy on the phone is unchanged."
+            DbStage.Stopped -> {
+                reload()
+                message = if (arabic) "تم إيقاف التحميل. الملفات التي اكتملت محفوظة."
+                    else "Download stopped. Completed files were kept."
+            }
+            DbStage.NoSpace -> {
+                reload()
+                message = if (arabic) "المساحة غير كافية." else "Not enough free space."
+            }
+            DbStage.BadFile -> {
+                reload()
+                message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير."
+                    else "File check failed. The current copy is unchanged."
+            }
+            DbStage.Failed -> {
+                reload()
+                message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+            }
+            DbStage.Untrusted -> {
+                reload()
+                message = if (arabic) "تعذر التأكد أن الملف من عندنا. النسخة الحالية لم تتغير."
+                    else "The file could not be verified as ours. The copy on the phone is unchanged."
+            }
             else -> Unit
         }
     }
@@ -136,13 +158,21 @@ internal fun DbSectionCard(
                 message = if (arabic) "أنت على أحدث نسخة من الملفات الثلاثة." else "All three files are up to date."
             }
             if (thenDownload) {
-                val need = DeviceDb.Part.values().filter { found.first.containsKey(it) || metas[it] == null }
+                val need = DeviceDb.Part.values().filter { found.first.containsKey(it) || !DeviceDb.hasDatabase(ctx, it) }
                 if (need.isNotEmpty()) download(need)
             }
         }
     }
 
+    LaunchedEffect(autoCheck) {
+        if (autoCheck && previewNewer == null && previewParts == null && !downloading && !checking) {
+            check(thenDownload = false)
+        }
+    }
+
     val installed = metas[DeviceDb.Part.Static]
+    val staticOnDisk = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+    val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
     val anyMissing = DeviceDb.Part.values().any { !DeviceDb.hasDatabase(ctx, it) }
     val nothing = DeviceDb.Part.values().none { DeviceDb.hasDatabase(ctx, it) }
     val stateText = when {
@@ -162,15 +192,36 @@ internal fun DbSectionCard(
                     style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                 )
                 Spacer(Modifier.height(4.dp))
+                val headlineText = when {
+                    installedVersion > 0L -> "v$installedVersion"
+                    staticOnDisk -> if (arabic) "مثبّتة (الإصدار غير معروف)" else "Installed (version unknown)"
+                    else -> if (arabic) "لم يتم تنزيلها" else "Not downloaded yet"
+                }
                 DdLatin(
-                    // The headline is the date of the file search reads, because that is the one
-                    // whose freshness a pharmacist is judging; the other two have their own rows.
-                    builtDate(installed?.built, arabic) ?: if (arabic) "لم يتم تنزيلها" else "Not downloaded yet",
+                    headlineText,
                     tokens,
                     size = 18f,
                     weight = FontWeight.ExtraBold,
-                    color = if (installed != null) tokens.brandInk else tokens.textSecondary,
+                    color = if (installedVersion > 0L || staticOnDisk) tokens.brandInk else tokens.textSecondary,
                 )
+                val builtLabel = builtDate(installed?.built, arabic)
+                val staticRemote = newer[DeviceDb.Part.Static]
+                if (builtLabel != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        (if (arabic) "تاريخ النسخة: " else "Built: ") + builtLabel,
+                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                    )
+                } else if (!staticOnDisk && staticRemote != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (arabic) "النسخة المتاحة:" else "Available:",
+                            style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                        DdLatin("v${staticRemote.version}", tokens, size = 11f, weight = FontWeight.Bold, color = tokens.accentLookalike)
+                    }
+                }
             }
             DdPill(
                 text = stateText,
@@ -220,10 +271,12 @@ internal fun DbSectionCard(
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                 )
                                 DdLatin(onPhone.version.toString(), tokens, size = 11f, weight = FontWeight.Bold, color = tokens.textPrimary)
-                                Text(
-                                    "· " + (builtDate(onPhone.built, arabic) ?: ""),
-                                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                                )
+                                builtDate(onPhone.built, arabic)?.let { d ->
+                                    Text(
+                                        "· $d",
+                                        style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                                    )
+                                }
                             }
                             // The file is on the phone but its version file is gone: say that, rather
                             // than claim the file is missing, which is what "not downloaded" said.
@@ -280,8 +333,7 @@ internal fun DbSectionCard(
                         style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
                     )
                     next != null -> Text(
-                        if (arabic) "جديد: " + (builtDate(next.built, arabic) ?: next.version.toString())
-                        else "New: " + (builtDate(next.built, arabic) ?: next.version.toString()),
+                        if (arabic) "جديد: v${next.version}" else "New: v${next.version}",
                         style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
                     )
                     onPhone != null -> Text(
@@ -324,7 +376,7 @@ internal fun DbSectionCard(
             },
             tokens = tokens,
             onClick = {
-                val need = DeviceDb.Part.values().filter { newer.containsKey(it) || metas[it] == null }
+                val need = DeviceDb.Part.values().filter { newer.containsKey(it) || !DeviceDb.hasDatabase(ctx, it) }
                 if (need.isNotEmpty()) download(need) else check(thenDownload = false)
             },
             icon = YpIcons.Refresh,

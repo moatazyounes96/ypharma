@@ -155,10 +155,28 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             Spacer(Modifier.height(10.dp))
             DdDivider(tokens)
             Spacer(Modifier.height(10.dp))
-            Text(
-                if (arabic) "قاعدة البيانات على الهاتف" else "Database on the phone",
-                style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
-            )
+            val staticVer = DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (arabic) "قاعدة البيانات على الهاتف" else "Database on the phone",
+                    style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+                )
+                DdLtr {
+                    Text(
+                        text = if (staticVer > 0L) "v$staticVer" else if (arabic) "غير محمّلة" else "Not downloaded",
+                        style = ddSt(10.5f, FontWeight.Bold, if (staticVer > 0L) tokens.brandInk else tokens.textSecondary),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
             for (part in DeviceDb.Part.values()) {
                 val onPhone = DeviceDb.storedMeta(ctx, part)
                 val onDisk = DeviceDb.hasDatabase(ctx, part)
@@ -172,10 +190,12 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     when {
                         onPhone != null -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             DdLatin(onPhone.version.toString(), tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textPrimary)
-                            Text(
-                                "· " + (builtDate(onPhone.built, arabic) ?: ""),
-                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            )
+                            builtDate(onPhone.built, arabic)?.let { d ->
+                                Text(
+                                    "· $d",
+                                    style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                                )
+                            }
                         }
                         onDisk -> Text(
                             if (arabic) "موجودة، الإصدار غير معروف" else "On the phone, version unknown",
