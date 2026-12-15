@@ -170,13 +170,22 @@ jobs:
           echo "uploading $name ($(stat -c%s "/tmp/$name") bytes)"
           for dir in /public_html/ypharma.kineticegypt.com/releases/test /public_html/ypharma.kineticegypt.com/releases; do
             echo "-> $dir"
-            resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
-              -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-              -F "dir=$dir" \
-              -F "file-1=@/tmp/$name") || { echo "::error::cPanel upload request failed for $dir"; exit 1; }
-            echo "$resp" | head -c 1200
-            echo
-            echo "$resp" | grep -q '"status":1' || { echo "::error::cPanel refused the upload to $dir"; exit 1; }
+            # This endpoint intermittently answers "You must specify at least one file to upload"
+            # for a body it has accepted before (leaflet seal run 49580187991, publish run 49605274124),
+            # so each directory gets three attempts before the step gives up.
+            ok=""
+            for attempt in 1 2 3; do
+              resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
+                -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+                -F "dir=$dir" \
+                -F "file-1=@/tmp/$name") || { echo "attempt $attempt: request failed for $dir"; sleep 5; continue; }
+              echo "$resp" | head -c 800
+              echo
+              if echo "$resp" | grep -q '"status":1'; then ok="yes"; break; fi
+              echo "attempt $attempt: cPanel refused $dir, retrying"
+              sleep 5
+            done
+            [ -n "$ok" ] || { echo "::error::cPanel refused the upload to $dir after three attempts"; exit 1; }
           done
           echo "uploaded $name to /releases/test and /releases"
           echo "https://ypharma.kineticegypt.com/releases/test/$name"
