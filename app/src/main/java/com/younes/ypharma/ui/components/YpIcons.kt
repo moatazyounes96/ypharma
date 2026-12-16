@@ -365,6 +365,12 @@ object YpIcons {
     // ==========================================
 
     /** Package / Box / Container (شكل وحجم العبوة كرتونة ثلاثية الأبعاد) */
+    /** The download arrow of the first-run board (16 Dec). */
+    val Download = yp("M12,4 v11 M7.5,10.5 L12,15 l4.5,-4.5 M5,19.5 h14")
+
+    /** Wi-Fi with a strike through it: the connection-lost state of the first-run board. */
+    val WifiOff = yp("M3.5,8.5 a13,13 0 0 1 17,0 M6.5,12 a8.5,8.5 0 0 1 11,0 M9.5,15.5 a4,4 0 0 1 5,0 M12,19 h0.01 M3,3 L21,21")
+
     val Package = yp("M12,3 l8,4.5 v9 L12,21 l-8,-4.5 v-9 L12,3 Z M12,12 l8,-4.5 M12,12 v9 M12,12 L4,7.5 M7.5,5.5 l9,5")
 
     /** Administration Route / Oral Mouth (طريقة الاستخدام ومسار الدواء الفموي) */

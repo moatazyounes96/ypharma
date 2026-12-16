@@ -58,9 +58,9 @@ internal class PartProgress(
  * 300 MiB file half way or hide its progress.
  *
  * On 15 Dec he asked each file row for its own progress, its own size, and a control that stops it.
- * Stopping is a cancel, not a pause: the part file is deleted and the next attempt starts from zero.
- * The host answers a byte range, but the download streams compressed bytes straight through the
- * decompressor and the digest, so a resumed body could not be trusted without rebuilding both.
+ * Stopping is a pause now, not a cancel (16 Dec): the part file keeps the bytes it reached, the next
+ * attempt resumes with a byte range and rebuilds the digest over what is on disk, and the full sha256
+ * is still checked before anything is swapped in. See DeviceDb.download.
  */
 internal object DbRun {
     // Not a composition scope: the download outlives whichever screen started it.

@@ -50,18 +50,10 @@ import java.util.zip.GZIPInputStream
  */
 object DeviceDb {
 
-    private const val BASE = "https://ypharma.kineticegypt.com/db"
-
     /**
-     * The signed, sealed release lives beside the current one, under its own paths, so the copy that
-     * 1.0.1268 reads stays exactly where it is and keeps working. A build that carries the publisher's
-     * key reads these; a build that does not never asks for them.
-     */
-    private const val BASE_V2 = "https://ypharma.kineticegypt.com/db/v2"
-
-    /**
-     * The same files, served from Cloudflare R2 through the Worker. Tried first, with the host
-     * above as the fallback: one host being down must never leave a phone with nothing.
+     * The one source. The packs are served from Cloudflare R2 through the Worker and from nowhere
+     * else: the host path that used to be the fallback is gone, by the owner's decision on 16 Dec,
+     * so a phone can never end up on a copy of the catalogue that is a day old.
      */
     private const val WORKER_BASE = "https://ypharma-leaflet.moatazyounes96.workers.dev"
 
@@ -106,7 +98,6 @@ object DeviceDb {
         val partName: String,
         val versionName: String,
         val metaName: String,
-        val versionUrl: String,
         val optional: Boolean = false,
     ) {
         Static(
@@ -118,7 +109,6 @@ object DeviceDb {
             partName = "catalogue-static.v1.db.part",
             versionName = "catalogue-static.v1.version",
             metaName = "catalogue-static.v1.meta",
-            versionUrl = "$BASE/catalogue-static.version.txt",
         ),
         Changing(
             key = "changing",
@@ -129,7 +119,22 @@ object DeviceDb {
             partName = "catalogue-changing.v1.db.part",
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
-            versionUrl = "$BASE/catalogue-changing.version.txt",
+        ),
+        /**
+         * The company logos, one row per normalised company key. Optional until the pack is on the
+         * worker: a build that shipped it as required would make every phone try to download a file
+         * that does not exist yet. It flips to required in the build after the pack is published.
+         */
+        Logos(
+            key = "logos",
+            labelAr = "شعارات الشركات",
+            labelEn = "Company logos",
+            codec = "xz",
+            dbName = "logos.v1.db",
+            partName = "logos.v1.db.part",
+            versionName = "logos.v1.version",
+            metaName = "logos.v1.meta",
+            optional = true,
         ),
         Leaflet(
             key = "leaflet",
@@ -140,24 +145,14 @@ object DeviceDb {
             partName = "leaflet.v1.db.part",
             versionName = "leaflet.v1.version",
             metaName = "leaflet.v1.meta",
-            versionUrl = "$BASE/leaflet.version.txt",
             optional = true,
         );
 
-        /** The signed release's version file, beside the current one. */
-        val versionUrlV2: String get() = "$BASE_V2/${key}.version.txt"
-
-        /** Worker first, then the host. */
-        val versionUrlsV2: List<String> get() = listOf("$WORKER_BASE/${key}.version.txt", versionUrlV2)
+        /** The version file, on the only host that serves the packs. */
+        val versionUrl: String get() = "$WORKER_BASE/${key}.version.txt"
 
         /** The URL of the file itself, as the version file names it. */
-        fun urlFor(file: String): String = "$BASE/$file"
-
-        /** The same, for the signed release. */
-        fun urlForV2(file: String): String = "$BASE_V2/$file"
-
-        /** Worker first, then the host. */
-        fun urlsForV2(file: String): List<String> = listOf("$WORKER_BASE/$file", urlForV2(file))
+        fun urlFor(file: String): String = "$WORKER_BASE/$file"
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -320,14 +315,10 @@ object DeviceDb {
         sealed: Boolean = MANIFEST_PUBLIC_KEY_B64.isNotEmpty(),
     ): Check =
         withContext(Dispatchers.IO) {
-            val text = if (sealed) {
-                firstText(transport, part.versionUrlsV2)
-            } else {
-                try {
-                    transport.text(part.versionUrl)
-                } catch (_: Exception) {
-                    null
-                }
+            val text = try {
+                transport.text(part.versionUrl)
+            } catch (_: Exception) {
+                null
             }
             val meta = parseMeta(text) ?: return@withContext Check.Failed
             // A cleared cache, a killed install or a restore can leave the database on the phone
@@ -380,22 +371,65 @@ object DeviceDb {
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
         val sealed = CatalogueSealing.isSealed(file)
-        val urls = if (sealed) part.urlsForV2(file) else listOf(part.urlFor(file))
+        val urls = listOf(part.urlFor(file))
         // The new file lands beside the old one, so both have to fit for the length of the swap.
         if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
             return@withContext Download.NoSpace
         }
 
-        partFile.delete()
+        // A paused download, or one the network cut, keeps the bytes it reached. The next attempt
+        // asks for the rest with a Range request, appends to the same .part, and rebuilds the digest
+        // over what is already on disk, so the final sha256 still covers the whole file and a resumed
+        // file is never trusted on its own. A .part that is empty, longer than the manifest states,
+        // or that the server will not range is discarded and fetched from zero.
+        var resumedFrom = 0L
+        if (partFile.isFile) {
+            val have = partFile.length()
+            if (have > 0L && (meta.bytes <= 0L || have < meta.bytes)) resumedFrom = have else partFile.delete()
+        }
         val digest = MessageDigest.getInstance("SHA-256")
-        var opened: Stream? = null
-        for (candidate in urls) {
-            opened = try {
-                transport.open(candidate)
+        if (resumedFrom > 0L) {
+            try {
+                partFile.inputStream().use { s ->
+                    val b = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = s.read(b)
+                        if (n < 0) break
+                        digest.update(b, 0, n)
+                    }
+                }
             } catch (_: Exception) {
-                null
+                resumedFrom = 0L
+                partFile.delete()
+                digest.reset()
             }
-            if (opened != null) break
+        }
+        var opened: Stream? = null
+        if (resumedFrom > 0L) {
+            for (candidate in urls) {
+                opened = try {
+                    transport.openRange(candidate, resumedFrom)
+                } catch (_: Exception) {
+                    null
+                }
+                if (opened != null) break
+            }
+            if (opened == null) {
+                // No range support on the other end: start the file again rather than append to it.
+                resumedFrom = 0L
+                partFile.delete()
+                digest.reset()
+            }
+        }
+        if (opened == null) {
+            for (candidate in urls) {
+                opened = try {
+                    transport.open(candidate)
+                } catch (_: Exception) {
+                    null
+                }
+                if (opened != null) break
+            }
         }
         val stream = opened ?: return@withContext Download.Failed
 
@@ -410,16 +444,20 @@ object DeviceDb {
                 // before the hash was ever compared, which reported a tampered file as a dropped
                 // connection. Hash first, then open what the manifest proved.
                 val counting = DigestingStream(s.input, digest)
-                val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
-                partFile.outputStream().use { out ->
+                // The bar is the whole file, not the rest of it: a resumed stream states only what is
+                // left, so the full size comes from the manifest and the resumed bytes are added in.
+                val total = meta.bytes.takeIf { it > 0L }
+                    ?: (resumedFrom + (s.contentLength.takeIf { it > 0L } ?: 0L))
+                java.io.FileOutputStream(partFile, resumedFrom > 0L).use { out ->
                     val buf = ByteArray(64 * 1024)
                     var lastTick = 0L
                     while (true) {
                         // Stopping is checked between chunks, so a tap on stop ends the file
                         // within one read rather than at the end of 300 MiB.
                         if (shouldStop()) {
+                            // Paused, not thrown away: the bytes stay in the .part so the next tap
+                            // resumes from here. The screen keeps its percentage for the same reason.
                             out.flush()
-                            partFile.delete()
                             return@withContext Download.Cancelled
                         }
                         val n = counting.read(buf)
@@ -428,15 +466,15 @@ object DeviceDb {
                         val now = System.currentTimeMillis()
                         if (now - lastTick > 200) {
                             lastTick = now
-                            onProgress(counting.count, total)
+                            onProgress(resumedFrom + counting.count, total)
                         }
                     }
-                    onProgress(counting.count, total)
+                    onProgress(resumedFrom + counting.count, total)
                 }
             }
         } catch (_: Exception) {
-            // Short body, broken stream, dropped connection: all the same answer.
-            partFile.delete()
+            // Short body, broken stream, dropped connection: all the same answer, and the bytes
+            // already received stay on disk so the next attempt continues from them.
             return@withContext Download.Failed
         }
 
@@ -445,7 +483,7 @@ object DeviceDb {
         // network fault as an attack. Only a body of the full stated length whose digest differs
         // is a mismatch.
         if (meta.bytes > 0 && partFile.length() < meta.bytes) {
-            partFile.delete()
+            // Short of the stated length: keep what arrived and resume next time.
             return@withContext Download.Failed
         }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
@@ -948,8 +986,8 @@ object DeviceDb {
     }
 
     /**
-     * Each of the three files proves itself by the table it exists for: the static file by products,
-     * the changing file by interaction pairs, the leaflet file by leaflet blobs. Only the static file
+     * Each file proves itself by the table it exists for: the static file by products, the changing
+     * file by interaction pairs, the logos file by its logo rows, the leaflet file by leaflet blobs. Only the static file
      * carries `build_info`, so that marker is checked where it exists and the row count is the test
      * that works for all three. The sha256 is the real check; this one catches a file that is our
      * shape but the wrong file, which is what a mislabelled upload looks like.
@@ -958,6 +996,7 @@ object DeviceDb {
         val table = when (part) {
             Part.Static -> "product"
             Part.Changing -> "interaction_pair"
+            Part.Logos -> "logo"
             Part.Leaflet -> "leaflet"
         }
         return try {
@@ -1011,22 +1050,15 @@ object DeviceDb {
      * in a JVM test without a network: a 404, a body that stops halfway, a body that is not the
      * codec it claims, a sha256 that does not match.
      */
-    /** The first URL that answers with text: the Worker, then the host. */
-    private fun firstText(transport: Transport, urls: List<String>): String? {
-        for (u in urls) {
-            val t = try {
-                transport.text(u)
-            } catch (_: Exception) {
-                null
-            }
-            if (t != null) return t
-        }
-        return null
-    }
-
     interface Transport {
         fun text(url: String): String?
         fun open(url: String): Stream?
+
+        /**
+         * The same file, from [from] bytes in. Null when the transport cannot resume (the default),
+         * and the caller then restarts the file from zero rather than trusting a short body.
+         */
+        fun openRange(url: String, from: Long): Stream? = null
     }
 
     object HttpTransport : Transport {
@@ -1050,6 +1082,26 @@ object DeviceDb {
                 requestMethod = "GET"
             }
             if (c.responseCode !in 200..299) {
+                c.disconnect()
+                return null
+            }
+            return Stream(c.inputStream, c.contentLengthLong) { c.disconnect() }
+        }
+
+        /**
+         * A Range request for the rest of the file. A 206 answers it; a 200 means the server ignored
+         * the header and is sending the whole file again, which is not a resume, so that answer is
+         * refused and the caller restarts from zero. The stream's length is what is left, so progress
+         * stays in the same unit as the version file states.
+         */
+        override fun openRange(url: String, from: Long): Stream? {
+            val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                requestMethod = "GET"
+                setRequestProperty("Range", "bytes=$from-")
+            }
+            if (c.responseCode != 206) {
                 c.disconnect()
                 return null
             }
