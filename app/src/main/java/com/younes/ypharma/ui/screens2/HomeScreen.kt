@@ -427,7 +427,7 @@ fun HomeScreen(
                                                         if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
                                                     } else if (dosageFilter != "all" && rows.isNotEmpty()) {
                                                         if (ar) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
-                                                        else "No matches for this dosage form. Try selecting "All forms"."
+                                                        else "No matches for this dosage form. Try selecting “All forms”."
                                                     } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
                                                     arabic = ar,
                                                     actionLabel = if (dosageFilter != "all" && rows.isNotEmpty()) {
