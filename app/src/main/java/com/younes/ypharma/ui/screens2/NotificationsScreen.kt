@@ -244,6 +244,35 @@ internal var NotificationsDismissOverride: ((Long) -> Unit)? = null
 /** The id and target prefixes a local dose row carries, so a row can be routed without a lookup. */
 private const val DOSE_ROW_PREFIX = "dose-"
 private const val DOSE_TARGET_PREFIX = "dose:"
+private const val PUSH_ROW_PREFIX = com.younes.ypharma.data.LocalPushInbox.ID_PREFIX
+
+private fun com.younes.ypharma.data.LocalPushInbox.Entry.toInboxItem(): InboxItem = InboxItem(
+    id = id,
+    title = title,
+    body = body,
+    createdAt = createdAt,
+    unread = unread,
+    kind = kind,
+    target = target,
+    versionCode = versionCode,
+)
+
+/** Drop any local push row that already exists in the server list (same id or same title+body+day). */
+private fun dedupePushAgainstServer(
+    pushRows: List<InboxItem>,
+    serverRows: List<InboxItem>,
+): List<InboxItem> {
+    if (pushRows.isEmpty() || serverRows.isEmpty()) return pushRows
+    val serverIds = serverRows.map { it.id }.toSet()
+    val serverKeys = serverRows.map {
+        "${it.title.trim().lowercase()}|${it.body.trim().lowercase()}|${it.createdAt.take(10)}"
+    }.toSet()
+    return pushRows.filterNot { p ->
+        val rawId = p.id.removePrefix(PUSH_ROW_PREFIX)
+        val key = "${p.title.trim().lowercase()}|${p.body.trim().lowercase()}|${p.createdAt.take(10)}"
+        rawId in serverIds || p.id in serverIds || key in serverKeys
+    }
+}
 
 @Composable
 fun NotificationsScreen(
@@ -270,16 +299,29 @@ fun NotificationsScreen(
     val localDb = remember {
         com.younes.ypharma.reminders.data.RemindersDatabase.getInstance(context)
     }
-    LaunchedEffect(reload, arabic) {
-        loading = true
-        // The local half of the inbox: dose reminders, read from this device. A failure here must not
-        // take the screen down, so it degrades to no local rows rather than to an error state.
-        val localRows = (NotificationsLocalRowsOverride ?: runCatching {
+    val pushRev = com.younes.ypharma.data.LocalPushInbox.revision
+    LaunchedEffect(reload, arabic, pushRev) {
+        if (items.isEmpty()) loading = true
+        // The local half of the inbox: dose reminders + received FCM push notifications.
+        val localDoseRows = (NotificationsLocalRowsOverride ?: runCatching {
             com.younes.ypharma.reminders.data.loadDoseInboxRows(localDb)
         }.getOrDefault(emptyList())).map { it.toInboxItem(arabic) }
+        val localPushRows = if (NotificationsFrameOverride != null || NotificationsErrorOverride != null) {
+            emptyList()
+        } else {
+            runCatching {
+                com.younes.ypharma.data.LocalPushInbox.list(context).map { it.toInboxItem() }
+            }.getOrDefault(emptyList()).filterNot { row ->
+                com.younes.ypharma.data.isSupersededUpdate(
+                    row.kind, row.title, row.body, row.versionCode,
+                    com.younes.ypharma.BuildConfig.VERSION_NAME,
+                    com.younes.ypharma.BuildConfig.VERSION_CODE,
+                )
+            }
+        }
         val ov = NotificationsFrameOverride
         if (ov != null) {
-            val merged = newestFirst(ov + localRows)
+            val merged = newestFirst(ov + localDoseRows)
             items = merged
             freshUnreadIds = merged.filter { it.unread }.map { it.id }.toSet()
             error = null
@@ -297,18 +339,27 @@ fun NotificationsScreen(
             return@LaunchedEffect
         }
         val r = CommunityApi.myNotifications()
-        error = if (r.ok) null else r.error
         val a = r.data?.optJSONArray("items")
-        // A successful load with no items is still a successful load: the local reminder rows belong
-        // on screen either way, so the merge runs on an empty server list instead of being skipped.
+        val markSeen: suspend (String) -> Unit = { id ->
+            when {
+                id.startsWith(DOSE_ROW_PREFIX) -> {
+                    id.removePrefix(DOSE_ROW_PREFIX).toLongOrNull()?.let {
+                        com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, listOf(it))
+                    }
+                }
+                id.startsWith(PUSH_ROW_PREFIX) -> {
+                    com.younes.ypharma.data.LocalPushInbox.markRead(context, id)
+                }
+                else -> {
+                    CommunityApi.markNotificationRead(id)
+                }
+            }
+        }
         if (r.ok) {
+            error = null
             val parsed = (0 until (a?.length() ?: 0)).map {
                 a!!.getJSONObject(it).let { o -> inboxItemFrom(o) }
             }
-            // An update row for a release this build has already reached is not shown. On the latest
-            // version there is nothing to offer, and a phone past an older release is not offered it
-            // either. Start-up deletes these; this keeps one off the screen when that delete has not
-            // run yet, and it cannot touch a frame fixture because those never come through here.
             val shown = parsed.filterNot { row ->
                 com.younes.ypharma.data.isSupersededUpdate(
                     row.kind, row.title, row.body, row.versionCode,
@@ -316,26 +367,26 @@ fun NotificationsScreen(
                     com.younes.ypharma.BuildConfig.VERSION_CODE,
                 )
             }
-            // Opening the inbox reads it. openInbox takes the unread snapshot first and only then
-            // marks the rows read, so the rows this visit arrived with stay highlighted while the
-            // reader is here instead of going grey on the frame that drew them.
+            val uniquePushes = dedupePushAgainstServer(localPushRows, shown)
             val opened = openInbox(
-                { newestFirst(shown + localRows) },
-                { id ->
-                    // A local row has no server to mark read, so it records its own seen state.
-                    if (id.startsWith(DOSE_ROW_PREFIX)) {
-                        id.removePrefix(DOSE_ROW_PREFIX).toLongOrNull()?.let {
-                            com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, listOf(it))
-                        }
-                    } else {
-                        CommunityApi.markNotificationRead(id)
-                    }
-                },
+                { newestFirst(shown + uniquePushes + localDoseRows) },
+                markSeen,
             )
             items = opened.items
             freshUnreadIds = opened.freshUnreadIds
-            // Opening the inbox clears the bottom-bar badge.
             NotifBadge.count = 0
+        } else {
+            val localCombined = newestFirst(localPushRows + localDoseRows)
+            if (localCombined.isNotEmpty()) {
+                // Offline or guest with local push/dose notifications: display them cleanly instead of an error wall.
+                error = null
+                val opened = openInbox({ localCombined }, markSeen)
+                items = opened.items
+                freshUnreadIds = opened.freshUnreadIds
+                NotifBadge.count = 0
+            } else {
+                error = r.error
+            }
         }
         loading = false
         refreshing = false
@@ -389,7 +440,8 @@ fun NotificationsScreen(
                                         val localIds = items.filter { it.unread && it.id.startsWith(DOSE_ROW_PREFIX) }
                                             .mapNotNull { it.target.removePrefix(DOSE_TARGET_PREFIX).toLongOrNull() }
                                         com.younes.ypharma.reminders.data.markDoseRowsSeen(localDb, localIds)
-                                        items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) }
+                                        com.younes.ypharma.data.LocalPushInbox.markAllRead(context)
+                                        items.filter { it.unread && !it.id.startsWith(DOSE_ROW_PREFIX) && !it.id.startsWith(PUSH_ROW_PREFIX) }
                                             .forEach { CommunityApi.markNotificationRead(it.id) }
                                         items = items.map { it.copy(unread = false) }
                                         freshUnreadIds = emptySet()
@@ -612,6 +664,8 @@ fun NotificationsScreen(
                             else com.younes.ypharma.reminders.data.dismissDoseRow(localDb, eventId)
                         }
                     }
+                } else if (n.id.startsWith(PUSH_ROW_PREFIX)) {
+                    com.younes.ypharma.data.LocalPushInbox.delete(context, n.id)
                 } else {
                     scope.launch {
                         val res = CommunityApi.notifDelete(n.id)
@@ -638,6 +692,7 @@ fun NotificationsScreen(
                 items = emptyList()
                 NotifBadge.count = 0
                 val hook = NotificationsDismissOverride
+                com.younes.ypharma.data.LocalPushInbox.deleteAll(context)
                 scope.launch {
                     doseIds.forEach {
                         if (hook != null) hook(it)

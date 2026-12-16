@@ -153,46 +153,24 @@ object YpStroke {
  * Every other family that 0.1.48 shipped was removed from the code and from `res/font/`.
  */
 object YpFont {
-    /** Arabic family — Cairo (medium / semibold / bold). Every Arabic-facing style resolves here. */
+    /** Unified app-wide family: Cairo across every screen (except Intro/SplashScreen). */
     val Cairo = FontFamily(
+        Font(R.font.cairo_medium, FontWeight.W400),
         Font(R.font.cairo_medium, FontWeight.W500),
         Font(R.font.cairo_semibold, FontWeight.W600),
         Font(R.font.cairo_bold, FontWeight.W700),
+        Font(R.font.cairo_bold, FontWeight.W800),
+        Font(R.font.cairo_bold, FontWeight.W900),
     )
 
-    /**
-     * Latin/English family. Moa's rule: everything is Cairo, including Latin text and the option
-     * and filter labels, so a screen never shows two typefaces side by side. Cairo carries Latin
-     * glyphs, so this alias now resolves to Cairo for both scripts; the name stays so the existing
-     * call sites keep compiling.
-     */
+    /** Aliases kept for source compatibility — all resolve to Cairo across the entire app. */
     val Quicksand = Cairo
-
-    /** Price family (search badge and details price card): Tajawal Bold, free OFL, Latin and Arabic-Indic digits. */
-    val Tajawal = FontFamily(
-        Font(R.font.tajawal_bold, FontWeight.W500),
-        Font(R.font.tajawal_bold, FontWeight.W600),
-        Font(R.font.tajawal_bold, FontWeight.W700),
-    )
-
-    /** Display face from Moa's medicine-card design (Unbounded ExtraBold), used for the card's trade name and price digits. */
-    val Unbounded = FontFamily(
-        Font(R.font.unbounded_extrabold, FontWeight.W500),
-        Font(R.font.unbounded_extrabold, FontWeight.W600),
-        Font(R.font.unbounded_extrabold, FontWeight.W700),
-        Font(R.font.unbounded_extrabold, FontWeight.W800),
-    )
-
-    /** Arabic-facing alias, kept for the existing `if (arabic) YpFont.Arabic else YpFont.Quicksand` call sites. */
+    val Tajawal = Cairo
+    val Unbounded = Cairo
     val Arabic = Cairo
 
-    /**
-     * App-wide default family (Material typography + LocalTextStyle), picked from the in-app
-     * language: Quicksand only in pure-English mode, Cairo otherwise. Cairo also carries Latin
-     * glyphs, so Arabic and mixed (BOTH) screens can never fall back to a system font.
-     */
-    fun defaultFor(language: AppLanguage): FontFamily =
-        if (language == AppLanguage.ENGLISH) Quicksand else Cairo
+    /** App-wide default family (Material typography + LocalTextStyle): Cairo for every language. */
+    fun defaultFor(language: AppLanguage): FontFamily = Cairo
 }
 
 private val YpArabicPlatform = PlatformTextStyle(includeFontPadding = false)

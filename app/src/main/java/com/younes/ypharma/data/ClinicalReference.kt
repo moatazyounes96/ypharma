@@ -509,6 +509,17 @@ object ClinicalReference {
             DoseLookup.NotInstalled
         }
 
+    /** Offline dose rules lookup directly by catalogue product_id UUID. */
+    suspend fun doseRulesForProductId(productId: String, ctx: Context? = null): DoseLookup =
+        withContext(Dispatchers.IO) {
+            if (ctx == null) return@withContext DoseLookup.NotInstalled
+            try {
+                LocalDose.lookupByProductId(ctx, productId)?.let { return@withContext it }
+            } catch (_: Exception) {
+            }
+            DoseLookup.NotInstalled
+        }
+
     /** Form filters met in the data that this build does not recognise. Fails closed, keeps a trace. */
     private val unknownFormFilters = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 

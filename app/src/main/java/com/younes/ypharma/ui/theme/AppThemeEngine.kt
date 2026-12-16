@@ -5,7 +5,11 @@ import androidx.compose.animation.core.animateFloat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
@@ -14,9 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.*
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.younes.ypharma.AppSettings
 
 enum class ThemeStyle {
@@ -339,12 +343,28 @@ fun YpharmaTheme(
     // combination this app really draws. themes.xml keeps the launch-time default only.
     val barCtx = androidx.compose.ui.platform.LocalContext.current
     val headerBar = HeaderStatusBar.current
-    val statusBarColor = headerBar ?: palette.bgPage
+    val canvasTop = when {
+        palette.isGlass && palette.isDark -> Color(0xFF0D0D10)
+        palette.isGlass -> Color(0xFFE8EEF6)
+        else -> palette.bgPage
+    }
+    val rawStatusBar = headerBar ?: palette.bgPage
+    // Composite semi-transparent glass headers over the page's top canvas colour so the system
+    // status bar matches the exact rendered header pixel colour with no windowBackground bleed.
+    val statusBarColor = if (rawStatusBar.alpha < 1f) rawStatusBar.compositeOver(canvasTop) else rawStatusBar
     androidx.compose.runtime.SideEffect {
         val win = barCtx.findActivity()?.window
         if (win != null) {
+            win.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            @Suppress("DEPRECATION")
+            win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+            @Suppress("DEPRECATION")
             win.statusBarColor = statusBarColor.toArgb()
+            @Suppress("DEPRECATION")
             win.navigationBarColor = palette.bgPage.toArgb()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                win.isStatusBarContrastEnforced = false
+            }
             val ctl = androidx.core.view.WindowCompat.getInsetsController(win, win.decorView)
             ctl.isAppearanceLightStatusBars = statusBarWantsDarkIcons(statusBarColor)
             ctl.isAppearanceLightNavigationBars = !palette.isDark
@@ -437,6 +457,16 @@ fun YpharmaTheme(
             // brief rules out; what the sheet does instead is dim and lift (see the palettes).
             if (palette.isGlass) GlassBackdrop(palette.isDark, glowScale)
             content()
+            // On Android 15+ / edge-to-edge devices where window.statusBarColor is ignored and
+            // WindowInsets.statusBars is non-zero inside Compose, paint the exact header colour
+            // across the top status-bar inset so it matches the header seamlessly.
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier
+                    .align(androidx.compose.ui.Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(statusBarColor)
+            )
         }
     }
     }

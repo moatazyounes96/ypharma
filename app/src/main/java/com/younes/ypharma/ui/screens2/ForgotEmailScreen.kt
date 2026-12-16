@@ -63,6 +63,7 @@ fun ForgotEmailScreen(
         focusedBorderColor = mint, unfocusedBorderColor = Color(0x40FFFFFF),
         focusedTextColor = Color.White, unfocusedTextColor = Color.White
     )
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(navy)
     Box(Modifier.fillMaxSize().background(navy)) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

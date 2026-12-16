@@ -1,23 +1,31 @@
 package com.younes.ypharma.data
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.younes.ypharma.MainActivity
 import com.younes.ypharma.R
+import com.younes.ypharma.ui.components.NotifBadge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Receives FCM pushes for private notifications sent from the admin panel, and keeps the
- * device's registration token saved on the users project (push_tokens via save_push_token).
+ * Receives FCM pushes for private notifications sent from the admin panel, saves every received
+ * notification into [LocalPushInbox] so it appears inside the in-app Notifications screen, updates
+ * the bottom-bar badge live, and keeps the device's registration token synced on the users project.
  */
 class PushService : FirebaseMessagingService() {
 
@@ -33,38 +41,118 @@ class PushService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.notification?.title ?: message.data["title"] ?: return
-        val body = message.notification?.body ?: message.data["body"].orEmpty()
-        showAdminNotification(title, body, message.data["open"])
+        val title = message.notification?.title?.takeIf { it.isNotBlank() }
+            ?: message.data["title"]?.takeIf { it.isNotBlank() }
+            ?: return
+        val body = message.notification?.body
+            ?: message.data["body"]
+            ?: message.data["message"]
+            ?: ""
+        val openTarget = message.data["open"]?.trim()?.takeIf { it.isNotEmpty() }
+        val kind = message.data["target_kind"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: message.data["kind"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: openTarget
+            ?: ""
+        val targetId = message.data["target_id"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: message.data["post_id"]?.trim()?.takeIf { it.isNotEmpty() }
+            ?: openTarget
+            ?: ""
+        val versionCode = message.data["version_code"]?.trim()?.toIntOrNull()
+        val msgId = message.messageId?.takeIf { it.isNotBlank() }
+            ?: message.data["id"]?.takeIf { it.isNotBlank() }
+
+        // Always persist into the local inbox so every push that reaches the device appears in the
+        // Notifications screen, even if the user is offline or signed in as a guest.
+        val inserted = LocalPushInbox.record(
+            ctx = applicationContext,
+            messageId = msgId,
+            title = title,
+            body = body,
+            kind = kind,
+            target = targetId,
+            versionCode = versionCode,
+        )
+        if (inserted) {
+            Handler(Looper.getMainLooper()).post {
+                val current = NotifBadge.count ?: 0
+                val localUnread = LocalPushInbox.unreadCount(applicationContext)
+                NotifBadge.count = maxOf(current + 1, localUnread)
+            }
+        }
+
+        showAdminNotification(
+            msgId = msgId,
+            title = title,
+            body = body,
+            openTarget = openTarget,
+            kind = kind,
+            targetId = targetId,
+            versionCode = versionCode,
+        )
     }
 
-    private fun showAdminNotification(title: String, body: String, openTarget: String? = null) {
+    private fun showAdminNotification(
+        msgId: String?,
+        title: String,
+        body: String,
+        openTarget: String? = null,
+        kind: String = "",
+        targetId: String = "",
+        versionCode: Int? = null,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ADMIN, "ypharma", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "ypharma alerts, updates, and community notifications"
                 enableVibration(true)
-                lockscreenVisibility = androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC
+                enableLights(true)
+                setShowBadge(true)
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
             }
         )
-        val notifId = (System.currentTimeMillis() % 100000).toInt()
+        val notifId = if (!msgId.isNullOrBlank()) {
+            (msgId.hashCode() and 0x7FFFFFFF).coerceAtLeast(1000)
+        } else {
+            ((System.currentTimeMillis() % 90000L).toInt() + 1000)
+        }
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("open", openTarget ?: "notifications")
+            if (msgId != null) putExtra("push_id", msgId)
+            putExtra("push_title", title)
+            putExtra("push_body", body)
+            if (kind.isNotEmpty()) putExtra("push_kind", kind)
+            if (targetId.isNotEmpty()) putExtra("push_target", targetId)
+            if (versionCode != null) putExtra("push_version_code", versionCode)
+        }
         val open = PendingIntent.getActivity(
-            this, notifId,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).apply { if (openTarget != null) putExtra("open", openTarget) },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            this,
+            notifId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(this, CHANNEL_ADMIN)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF137A4F.toInt())
+            .setColor(0xFFC81E42.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setContentIntent(open)
             .build()
-        nm.notify(notifId, n)
+        try {
+            nm.notify(notifId, n)
+        } catch (_: SecurityException) {
+        }
     }
 
     companion object {

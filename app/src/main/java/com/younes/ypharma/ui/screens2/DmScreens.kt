@@ -157,6 +157,7 @@ fun DmInboxScreen(arabic: Boolean = false, onBack: () -> Unit = {}, onOpenThread
     }
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
+            com.younes.ypharma.ui.theme.HeaderStatusBarColor(theme.bgSurface)
             Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(34.dp).minimumInteractiveComponentSize().clip(CircleShape).background(theme.bgPage).clickable { onBack() }
                     .semantics { contentDescription = if (arabic) "رجوع" else "Back" }, contentAlignment = Alignment.Center) {
@@ -332,6 +333,7 @@ fun DmThreadScreen(arabic: Boolean = false, otherId: String, otherName: String =
     val name = otherName.ifBlank { dmName(arabic, other?.let { com.younes.ypharma.data.NameTitle.pick(arabic, it) }.orEmpty(), role) }
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
+            com.younes.ypharma.ui.theme.HeaderStatusBarColor(theme.bgSurface)
             Row(Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(34.dp).clip(CircleShape).clickable { onBack() }, contentAlignment = Alignment.Center) {
                     YpGlyph(if (arabic) YpIcons.ArrowRight else YpIcons.ArrowLeft, 20.dp, theme.textMain)

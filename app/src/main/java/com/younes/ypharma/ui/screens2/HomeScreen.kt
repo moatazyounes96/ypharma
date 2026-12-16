@@ -116,10 +116,19 @@ fun HomeScreen(
     val ar = arabic
     val dbCtx = androidx.compose.ui.platform.LocalContext.current
     val staticGeneration = DbRun.staticGeneration
+    val anyGeneration = DbRun.anyGeneration
+    val missingCoreDb = remember(dbCtx, staticGeneration, anyGeneration) {
+        if (robolectricRuntime || SearchPreviewOverride != null) emptyList()
+        else com.younes.ypharma.data.DeviceDb.Part.values().filter {
+            !it.optional && !com.younes.ypharma.data.DeviceDb.hasDatabase(dbCtx, it)
+        }
+    }
     val tokens = ddTokens()
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var panelOpen by remember { mutableStateOf(initialQuery.isNotBlank()) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var dosageFilter by rememberSaveable { mutableStateOf("all") }
+    var sortMode by rememberSaveable { mutableStateOf(CatalogSortMode.MATCH) }
     var refresh by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
     var searchFocusSignal by remember { mutableIntStateOf(0) }
@@ -155,11 +164,11 @@ fun HomeScreen(
                 val showResults = term.isNotEmpty() || category != null
                 val hits by key(term, category, refresh, staticGeneration) {
                     produceState<Resource<List<SearchIdxRow>>>(Resource.Loading) {
-                        value = if (term.length < 2 || (robolectricRuntime && SearchPreviewOverride == null)) {
+                        value = if (term.isEmpty() || (robolectricRuntime && SearchPreviewOverride == null)) {
                             Resource.Success(emptyList())
                         } else {
                             Perf.end("search-dispatch")
-                            delay(280)
+                            delay(180)
                             // The wait is the debounce plus whatever the state change costs; the
                             // search itself is timed inside OfflineBundle.search.
                             Perf.end("search-wait")
@@ -225,15 +234,32 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Text(
-                        text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
-                        style = ddSt(19f, FontWeight.ExtraBold, tokens.headerInk),
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (ar) "تبحث عن ماذا؟" else "What are you looking for?",
+                            style = ddSt(16.5f, FontWeight.ExtraBold, tokens.headerInk),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        SearchSectionDropdown(
+                            selectedCategory = category,
+                            arabic = ar,
+                            tokens = tokens,
+                            onSelect = { selectCategory(it) },
+                        )
+                    }
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp),
+                            .padding(top = 10.dp),
                     ) {
                         HomeSearchField(
                             tokens = tokens,
@@ -252,7 +278,7 @@ fun HomeScreen(
                                 panelOpen = false
                                 focus.clearFocus()
                             },
-                            onClear = { query = ""; panelOpen = false },
+                            onClear = { query = ""; dosageFilter = "all"; panelOpen = false },
                             focusSignal = searchFocusSignal,
                         )
                     }
@@ -261,12 +287,44 @@ fun HomeScreen(
                 // No gap of our own under the band. Moa (12 Dec 2026): the header ends on the last
                 // pixel of the grey, and the first row of the page sits flush against it. The 14dp that
                 // used to live here was a white strip between the band and the page.
+                if (missingCoreDb.isNotEmpty() && DbRun.stage == DbStage.Idle) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.accentLookalike.copy(alpha = 0.12f))
+                            .border(1.dp, tokens.accentLookalike.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenUpdates)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val missingNames = missingCoreDb.joinToString(if (ar) "، " else ", ") {
+                            if (ar) it.labelAr else it.labelEn
+                        }
+                        Text(
+                            text = if (ar) "قواعد ناقصة: $missingNames" else "Missing database: $missingNames",
+                            style = ddSt(11f, FontWeight.Bold, tokens.textPrimary),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (ar) "تحميل" else "Download",
+                            style = ddSt(11f, FontWeight.ExtraBold, tokens.accentLookalike),
+                        )
+                    }
+                }
                 if (showResults) {
-                    // In search results the chips are the filter for the list under them, and taking a
-                    // control away while it is in use is a different change from the one asked for.
-                    // Moa's instruction (12 Dec 2026) is about the home page itself: only the grey
-                    // header stays pinned there. This branch is flagged in the report.
-                    YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                    SearchFilterStrip(
+                        tokens = tokens,
+                        arabic = ar,
+                        selectedDosageForm = dosageFilter,
+                        onSelectDosageForm = { dosageFilter = it },
+                        sortMode = sortMode,
+                        onCycleSort = { sortMode = sortMode.next() },
+                    )
                 }
                 // At a large font scale the suggestion list and the results cannot both fit above the
                 // keyboard: the results were squeezed to nothing and the screen read as "no matches"
@@ -286,7 +344,7 @@ fun HomeScreen(
                     // keyboard on the emulator (device frame en-03-search-results) - the screen
                     // explained the problem and hid the way to act on it.
                     Box(
-                        Modifier.weight(1f).padding(horizontal = 16.dp)
+                        Modifier.weight(1f).padding(horizontal = 14.dp)
                             .imePadding()
                             .testTag("home-catalog-results")
                     ) {
@@ -338,50 +396,120 @@ fun HomeScreen(
                             }
                             is Resource.Success -> {
                                 val rows = state.data
-                                key(term, category) {
+                                val filtered = remember(rows, dosageFilter, sortMode) {
+                                    applyDosageAndSort(rows, dosageFilter, sortMode)
+                                }
+                                val exactRows = remember(filtered, sortMode) {
+                                    if (sortMode == CatalogSortMode.MATCH) filtered.filter { !it.nearMatch } else emptyList()
+                                }
+                                val nearRows = remember(filtered, sortMode) {
+                                    if (sortMode == CatalogSortMode.MATCH) filtered.filter { it.nearMatch } else emptyList()
+                                }
+                                key(term, category, dosageFilter, sortMode) {
                                     LazyColumn(
                                         modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(vertical = 14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        if (rows.isEmpty()) item {
+                                        if (filtered.isEmpty()) item {
                                             val recentsInCategory = recents.orEmpty().filter {
                                                 category != null && it.subtitle.equals(category, ignoreCase = true)
                                             }
-                                            if (term.length < 2 && recentsInCategory.isNotEmpty()) {
+                                            if (term.isEmpty() && recentsInCategory.isNotEmpty()) {
                                                 HomeRecents(tokens, ar, recentsInCategory, emptyList(),
                                                     { pickQuery(it) }, onClearRecents, onOpenHit)
                                             } else {
                                                 YpHonestStateCard(
-                                                    title = if (term.length < 2) {
-                                                        if (ar) "اكتب حرفين على الأقل" else "Type at least 2 letters"
+                                                    title = if (term.isEmpty()) {
+                                                        if (ar) "ابدأ البحث في هذا القسم" else "Search in this section"
                                                     } else if (ar) "لا توجد نتائج" else "No results found",
-                                                    message = if (term.length < 2) {
+                                                    message = if (term.isEmpty()) {
                                                         if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
+                                                    } else if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                        if (ar) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
+                                                        else "No matches for this dosage form. Try selecting "All forms"."
                                                     } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
                                                     arabic = ar,
+                                                    actionLabel = if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                        if (ar) "عرض كل الأشكال" else "Show all forms"
+                                                    } else null,
+                                                    onAction = if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                        { dosageFilter = "all" }
+                                                    } else null,
                                                 )
                                             }
-                                        }
-                                        itemsIndexed(rows, key = { i, row -> row.productId ?: "row-$i" }) { i, row ->
-                                            CatalogResultCard(row, ar,
-                                                showCategory = i == 0 || rows[i - 1].category != row.category,
-                                                first = i == 0,
-                                                // The end of "keystroke to first row" is the frame that
-                                                // actually drew it, not the state that made it.
-                                                modifier = if (i == 0) Modifier.drawWithContent {
-                                                    drawContent()
-                                                    // Whichever of the two intervals is open closes
-                                                    // here: the keystroke's and the picked name's.
-                                                    Perf.end("type-to-first-row")
-                                                    Perf.end("suggestion-to-results")
-                                                    Perf.end("results-to-row")
-                                                } else Modifier,
-                                            ) {
-                                                Perf.begin("result-to-detail")
-                                                panelOpen = false
-                                                focus.clearFocus()
-                                                openCatalogResult(row, term, onOpenDetail)
+                                        } else if (sortMode == CatalogSortMode.MATCH) {
+                                            if (exactRows.isNotEmpty()) {
+                                                item(key = "hdr-exact") {
+                                                    SearchGroupHeader(
+                                                        label = if (ar) "مطابقة تامة" else "Exact matches",
+                                                        count = exactRows.size,
+                                                        dotColor = sectionDotColor(category ?: "drugs"),
+                                                        tokens = tokens,
+                                                    )
+                                                }
+                                                itemsIndexed(exactRows, key = { i, row -> "exact-${row.productId ?: row.rowNo}-$i" }) { i, row ->
+                                                    CatalogResultCard(
+                                                        row, ar,
+                                                        showCategory = false,
+                                                        first = i == 0,
+                                                        modifier = if (i == 0) Modifier.drawWithContent {
+                                                            drawContent()
+                                                            Perf.end("type-to-first-row")
+                                                            Perf.end("suggestion-to-results")
+                                                            Perf.end("results-to-row")
+                                                        } else Modifier,
+                                                    ) {
+                                                        Perf.begin("result-to-detail")
+                                                        panelOpen = false
+                                                        focus.clearFocus()
+                                                        openCatalogResult(row, term, onOpenDetail)
+                                                    }
+                                                }
+                                            }
+                                            if (nearRows.isNotEmpty()) {
+                                                item(key = "hdr-near") {
+                                                    SearchGroupHeader(
+                                                        label = if (ar) "أسماء قريبة" else "Similar names",
+                                                        count = nearRows.size,
+                                                        dotColor = Color(0xFFC81E42),
+                                                        tokens = tokens,
+                                                        modifier = if (exactRows.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
+                                                    )
+                                                }
+                                                itemsIndexed(nearRows, key = { i, row -> "near-${row.productId ?: row.rowNo}-$i" }) { i, row ->
+                                                    CatalogResultCard(
+                                                        row, ar,
+                                                        showCategory = false,
+                                                        first = exactRows.isEmpty() && i == 0,
+                                                    ) {
+                                                        Perf.begin("result-to-detail")
+                                                        panelOpen = false
+                                                        focus.clearFocus()
+                                                        openCatalogResult(row, term, onOpenDetail)
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            item(key = "hdr-sorted") {
+                                                SearchGroupHeader(
+                                                    label = sortMode.label(ar),
+                                                    count = filtered.size,
+                                                    dotColor = sectionDotColor(category),
+                                                    tokens = tokens,
+                                                )
+                                            }
+                                            itemsIndexed(filtered, key = { i, row -> "sorted-${row.productId ?: row.rowNo}-$i" }) { i, row ->
+                                                CatalogResultCard(
+                                                    row, ar,
+                                                    showCategory = false,
+                                                    first = i == 0,
+                                                ) {
+                                                    Perf.begin("result-to-detail")
+                                                    panelOpen = false
+                                                    focus.clearFocus()
+                                                    openCatalogResult(row, term, onOpenDetail)
+                                                }
                                             }
                                         }
                                     }

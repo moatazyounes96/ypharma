@@ -43,6 +43,7 @@ import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Interactions screen.
@@ -77,7 +78,8 @@ fun InteractionsScreen(
     initialProductId: Long? = null,
     initialProductName: String = "",
     onBack: () -> Unit = {},
-    onSelectTab: (String) -> Unit = {}
+    onSelectTab: (String) -> Unit = {},
+    onOpenUpdates: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
@@ -102,6 +104,7 @@ fun InteractionsScreen(
     val focus = LocalFocusManager.current
     val view = LocalView.current
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // Adding a medicine puts the pairs on the screen, and the keyboard would sit over them. The
     // field gives up focus and the keyboard is dismissed as soon as a medicine is added.
@@ -132,13 +135,21 @@ fun InteractionsScreen(
             // catalogue, and only one of them was ever exercised.
             // The phone's own index is the only search source now: there is no host behind it any
             // more, so a miss is a miss and a phone without the file says which file it needs.
-            if (!com.younes.ypharma.data.NameIndex.ready) {
+            val hasLocalDb = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Static) ||
+                com.younes.ypharma.data.NameIndex.ready
+            if (!hasLocalDb) {
                 results = emptyList(); indexMissing = true; searchError = null
                 return@LaunchedEffect
             }
             indexMissing = false
-            val r = try { CloudCatalogRepository.searchLocal(q, null, 6) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            results = if (r is Resource.Success) r.data else emptyList()
+            val r = try {
+                loadCatalogResults(q, null, localContext = ctx)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            results = if (r is Resource.Success) r.data.take(8) else emptyList()
             // A failure is never drawn as an empty result: "nothing matches" and "we could not ask" are
             // different facts and the reader is owed the difference.
             searchError = (r as? Resource.Error)?.message
@@ -220,12 +231,21 @@ fun InteractionsScreen(
                 )
                 // Distinct states, in this order: a failure we can name and retry, then a genuine
                 // miss, then the rows. Before this, both of the first two drew nothing at all.
-                if (indexMissing) {
+                val missingChangingDb = InteractionsFrameOverride == null &&
+                    !com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Changing)
+                if (indexMissing || missingChangingDb) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (arabic) "ملف الفهرس مش منزّل على هذا الهاتف بعد، فمفيش بحث محلي. نزّله من الإعدادات ثم التحديثات."
-                        else "The catalogue file is not on this phone yet, so there is nothing local to search. Download it from Settings, then Updates.",
+                        if (arabic) "قاعدة البيانات المطلوبة للتداخلات غير مكتملة على الهاتف. نزّلها من صفحة التحديثات للعمل بدون إنترنت."
+                        else "Required database files for interactions are missing on this phone. Download them from Updates to work offline.",
                         style = ddSt(11.5f, FontWeight.SemiBold, tokens.brandInk, lh = 17f),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DdQuietButton(
+                        if (arabic) "فتح صفحة تحميل القواعد" else "Open database downloads",
+                        tokens,
+                        onClick = onOpenUpdates,
+                        ink = brand,
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -274,12 +294,22 @@ fun InteractionsScreen(
                     Column(
                         Modifier.fillMaxWidth().clickable {
                             val pid = row.productId?.takeIf { it.isNotBlank() }
-                            val rn = row.rowNo.takeIf { it > 0L }
-                                ?: pid?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, it) }
                             val name = cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn)
-                            if (rn != null && selected.none { it.first == rn }) selected = selected + (rn to name)
+                            val directRn = row.rowNo.takeIf { it > 0L }
                             query = ""; results = emptyList()
                             dismissKeyboard()
+                            if (directRn != null) {
+                                if (selected.none { it.first == directRn }) selected = selected + (directRn to name)
+                            } else if (pid != null) {
+                                scope.launch {
+                                    val rn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                        com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, pid)
+                                    }
+                                    if (rn != null && rn > 0L && selected.none { it.first == rn }) {
+                                        selected = selected + (rn to name)
+                                    }
+                                }
+                            }
                         }.padding(vertical = 4.dp)
                     ) {
                         Text(

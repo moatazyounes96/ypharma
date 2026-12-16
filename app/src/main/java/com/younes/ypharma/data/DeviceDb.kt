@@ -291,8 +291,12 @@ object DeviceDb {
      * disk, is non-empty, opens as a valid SQLite database, and passes our schema/row check.
      * Call off the main thread.
      */
-    fun isCoreDatabaseReady(ctx: Context): Boolean =
-        hasDatabase(ctx, Part.Static) && open(ctx, Part.Static) != null
+    /** Returns every required (non-optional) database part that is missing or cannot be opened. */
+    fun missingCoreParts(ctx: Context): List<Part> =
+        Part.values().filter { !it.optional && (!hasDatabase(ctx, it) || open(ctx, it) == null) }
+
+    /** True only when ALL required core databases (Static + Changing) are present and readable. */
+    fun isCoreDatabaseReady(ctx: Context): Boolean = missingCoreParts(ctx).isEmpty()
 
     /** The version the phone holds, or 0, for the file the search screen reads. */
     fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)

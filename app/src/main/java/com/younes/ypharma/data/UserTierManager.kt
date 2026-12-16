@@ -156,11 +156,24 @@ object UserTierManager {
      * documented in CHANGES.md. The remote `enforce` flag from the admin dashboard still wins when
      * it is present, so the cap can be switched on server-side without shipping a new build.
      */
-    const val ENFORCE_DAILY_LIMIT = false
+    /**
+     * Daily quota enforcement: active by default so every drug-detail view counts as 1 search and
+     * blocks once the tier's daily cap is reached. Remote admin `enforce` flag can still override.
+     */
+    const val ENFORCE_DAILY_LIMIT = true
+
+    val isEnforcementActive: Boolean
+        get() = TierRemote.enforce() ?: ENFORCE_DAILY_LIMIT
+
+    val isQuotaBlocked: Boolean
+        get() {
+            checkAndResetDailyCount()
+            return isEnforcementActive && currentTier.dailyLimit != -1 && searchesUsedToday >= currentTier.dailyLimit
+        }
 
     fun consumeSearch(): Boolean {
         checkAndResetDailyCount()
-        if ((TierRemote.enforce() ?: ENFORCE_DAILY_LIMIT) && currentTier.dailyLimit != -1 && searchesUsedToday >= currentTier.dailyLimit) {
+        if (isEnforcementActive && currentTier.dailyLimit != -1 && searchesUsedToday >= currentTier.dailyLimit) {
             return false
         }
         searchesUsedToday++

@@ -151,12 +151,64 @@ class MainActivity : ComponentActivity() {
         handlePushIntent(intent)
     }
 
-    /** A new-version push carries open=update (FCM data, or the extra PushService adds): open the update page. */
+    /**
+     * Handles notification taps from both PushService PendingIntents and background FCM system-tray
+     * payloads: persists into LocalPushInbox (deduplicated), marks the tapped item read, and routes
+     * to the target screen.
+     */
     private fun handlePushIntent(intent: Intent?) {
-        if (intent?.getStringExtra("open") == "update") UpdateIntent.pending.value = true
-        // B-07: a dose notification and the widget ask for the reminders screen through "route", and
-        // only "open" was read, so the app opened Home and the user had to find the screen again.
-        if (intent?.getStringExtra("route") == "reminders") RemindersPending.value = true
+        if (intent == null) return
+        val open = intent.getStringExtra("open")?.trim()
+        val route = intent.getStringExtra("route")?.trim()
+        val pushId = intent.getStringExtra("push_id")?.trim()
+        val msgId = intent.getStringExtra("google.message_id")?.trim()
+        val title = intent.getStringExtra("push_title")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("title")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("gcm.notification.title")?.takeIf { it.isNotBlank() }
+        val body = intent.getStringExtra("push_body")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("body")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("gcm.notification.body")?.takeIf { it.isNotBlank() }
+        val kind = intent.getStringExtra("push_kind")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("kind")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("type")?.takeIf { it.isNotBlank() }
+            ?: if (open == "update") "update" else "push"
+        val target = intent.getStringExtra("push_target")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("target")?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra("post_id")?.takeIf { it.isNotBlank() }
+            ?: open
+        val versionCode = intent.getStringExtra("push_version_code")?.toIntOrNull()
+            ?: intent.getStringExtra("version_code")?.toIntOrNull()
+
+        // Record background-delivered FCM payloads so they appear in the Notifications page too.
+        if (!title.isNullOrBlank() || !body.isNullOrBlank()) {
+            val recorded = com.younes.ypharma.data.LocalPushInbox.record(
+                ctx = applicationContext,
+                messageId = msgId,
+                title = title ?: "ypharma",
+                body = body.orEmpty(),
+                kind = kind,
+                target = target,
+                versionCode = versionCode,
+            )
+            val idToRead = pushId ?: recorded?.id
+            if (!idToRead.isNullOrBlank()) {
+                com.younes.ypharma.data.LocalPushInbox.markRead(applicationContext, idToRead)
+            }
+            val unread = com.younes.ypharma.data.LocalPushInbox.unreadCount(applicationContext)
+            val cur = com.younes.ypharma.ui.components.NotifBadge.count ?: 0
+            com.younes.ypharma.ui.components.NotifBadge.count = maxOf(cur - 1, unread).coerceAtLeast(0)
+        } else if (!pushId.isNullOrBlank()) {
+            com.younes.ypharma.data.LocalPushInbox.markRead(applicationContext, pushId)
+        }
+
+        when {
+            open == "update" || kind == "update" -> UpdateIntent.pending.value = true
+            route == "reminders" || open == "reminders" -> RemindersPending.value = true
+            open == "dose_calc" || open == "interactions" || open == "alternatives" || open == "notifications" || open == "updates" ->
+                PushRoutePending.value = open
+            !msgId.isNullOrBlank() || !pushId.isNullOrBlank() ->
+                PushRoutePending.value = "notifications"
+        }
     }
 
     /**
@@ -209,6 +261,7 @@ private val semanticsForTests: Modifier =
 /** True while a recovery link is open and the new password has not been set. */
 private val RecoveryPending = mutableStateOf(false)
 private val RemindersPending = mutableStateOf(false)
+private val PushRoutePending = mutableStateOf<String?>(null)
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -319,6 +372,15 @@ private fun AppNavHost(lang: AppLanguage) {
         }
     }
 
+    val pushRoute = PushRoutePending.value
+    LaunchedEffect(pushRoute, updBack?.destination?.route) {
+        val r = updBack?.destination?.route
+        if (pushRoute != null && r != null && r != "splash" && r != "login") {
+            PushRoutePending.value = null
+            nav.navigate(pushRoute) { launchSingleTop = true }
+        }
+    }
+
     // Report this device, language, notifications and FCM token on start, sign-in, or language switch.
     val signedInId = com.younes.ypharma.data.AuthStore.signedInId
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -353,15 +415,24 @@ private fun AppNavHost(lang: AppLanguage) {
                         body,
                         com.younes.ypharma.data.DeviceDb.storedVersion(appCtx),
                     )
-                    // Only a real answer writes a number. A failed call, or a body without the field,
-                    // leaves the count null (unknown) instead of 0, which would claim an empty inbox.
-                    com.younes.ypharma.ui.components.NotifBadge.count =
-                        if (body != null && body.has("unread")) {
-                            (body.optInt("unread", 0) - cleared.deletedUnread - dataCleared.deletedUnread)
-                                .coerceAtLeast(0)
-                        } else null
+                    val serverUnread = if (body != null && body.has("unread")) {
+                        (body.optInt("unread", 0) - cleared.deletedUnread - dataCleared.deletedUnread)
+                            .coerceAtLeast(0)
+                    } else null
+                    val localUnread = com.younes.ypharma.data.LocalPushInbox.unreadCount(appCtx)
+                    com.younes.ypharma.ui.components.NotifBadge.count = when {
+                        serverUnread != null -> serverUnread + localUnread
+                        localUnread > 0 -> localUnread
+                        else -> null
+                    }
+                } else {
+                    val localUnread = com.younes.ypharma.data.LocalPushInbox.unreadCount(appCtx)
+                    if (localUnread > 0) com.younes.ypharma.ui.components.NotifBadge.count = localUnread
                 }
-            } catch (_: Throwable) { }
+            } catch (_: Throwable) {
+                val localUnread = com.younes.ypharma.data.LocalPushInbox.unreadCount(appCtx)
+                if (localUnread > 0) com.younes.ypharma.ui.components.NotifBadge.count = localUnread
+            }
             // Save the current FCM token too; PushService.onNewToken covers rotations.
             try {
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -371,6 +442,9 @@ private fun AppNavHost(lang: AppLanguage) {
                         }
                     }
             } catch (_: Throwable) { }
+        } else {
+            val localUnread = com.younes.ypharma.data.LocalPushInbox.unreadCount(appCtx)
+            com.younes.ypharma.ui.components.NotifBadge.count = if (localUnread > 0) localUnread else null
         }
     }
 
@@ -497,7 +571,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         // The no-database prompt sends the user to the updates page, whose database
                         // card is the one place that starts a download and shows the three files with
                         // their versions and dates (owner, 14 Dec).
-                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                     )
                 }
 
@@ -522,6 +596,7 @@ private fun AppNavHost(lang: AppLanguage) {
                     com.younes.ypharma.ui.screens2.DoseScreen(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -643,6 +718,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialProductId = if (preId > 0) preId else null,
                         initialProductName = preName,
                         onBack = { nav.popBackStack() },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -879,7 +955,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = cat,
                         retention = searchRetention,
-                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -908,7 +984,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         initialQuery = q,
                         initialCategory = null,
                         retention = searchRetention,
-                        onOpenUpdates = { nav.navigate("updates") { launchSingleTop = true } },
+                        onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
                         onBack = { nav.popBackStack() },
                         recents = Recents.recents,
                         queries = Recents.queries,
@@ -955,7 +1031,12 @@ private fun AppNavHost(lang: AppLanguage) {
                     AlternativesScreen2(
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
-                        onOpenDetail = { rn, cat -> nav.navigate("detail/$cat/$rn") },
+                        onOpenDetail = { rn, cat -> nav.navigate("detail/${Uri.encode(cat.ifBlank { "drugs" })}/$rn") },
+                        onOpenDetailWithId = { rn, cat, pid ->
+                            val c = Uri.encode(cat.ifBlank { "drugs" })
+                            val q = if (!pid.isNullOrBlank()) "?productId=${Uri.encode(pid)}" else ""
+                            nav.navigate("detail/$c/$rn$q")
+                        },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"
@@ -993,6 +1074,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onSignIn = { nav.navigate("login") },
+                        onOpenSettings = { nav.navigate("more") { launchSingleTop = true } },
                         onAlternatives = { nav.navigate("alternatives") },
                         onInteractions = { id, name ->
                             nav.navigate("interactions?productId=$id&productName=${Uri.encode(name)}")
@@ -1003,6 +1085,11 @@ private fun AppNavHost(lang: AppLanguage) {
                         onOpenItem = { rn, cat ->
                             val c = if (cat.isBlank()) "drugs" else cat
                             nav.navigate("detail/${Uri.encode(c)}/$rn")
+                        },
+                        onOpenItemWithId = { rn, cat, pid ->
+                            val c = if (cat.isBlank()) "drugs" else cat
+                            val q = if (!pid.isNullOrBlank()) "?productId=${Uri.encode(pid)}" else ""
+                            nav.navigate("detail/${Uri.encode(c)}/$rn$q")
                         },
                         onRemindMe = { ingredientIds, drugName ->
                             val ids = ingredientIds?.joinToString(",").orEmpty()

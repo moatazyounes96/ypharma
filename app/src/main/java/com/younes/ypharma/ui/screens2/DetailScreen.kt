@@ -454,8 +454,10 @@ fun DetailScreen(
     // alone, and MainActivity opened every one of them as "drugs", so an alternative from cosmetics,
     // supplements or devices landed on a drug page.
     onOpenItem: (Long, String) -> Unit = { _, _ -> },
+    onOpenItemWithId: ((Long, String, String?) -> Unit)? = null,
     // The reviews card asks a guest to sign in; the host passes the app's own login route.
-    onSignIn: () -> Unit = {}
+    onSignIn: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var isArabicView by remember { mutableStateOf(arabic) }
@@ -470,22 +472,29 @@ fun DetailScreen(
         else "Daily free search limit (${com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit}) reached. Try again tomorrow or upgrade."
 
     val localCtx = androidx.compose.ui.platform.LocalContext.current
-    // The product this page is about, resolved from the file when the route carries only an old
-    // numeric id (product_identifier's legacy_row_id), never from a server.
-    val localId: String? = productId ?: androidx.compose.runtime.remember(rowNo) {
-        com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(localCtx, rowNo)
+    // The product this page is about, resolved off the main thread when only a legacy rowNo was passed.
+    var resolvedLocalId by remember(productId, rowNo) {
+        mutableStateOf(
+            productId?.takeIf { it.isNotBlank() }
+                ?: com.younes.ypharma.data.OfflineBundle.rowForRowNo(rowNo)?.productId
+        )
     }
+    LaunchedEffect(productId, rowNo) {
+        if (resolvedLocalId == null && rowNo > 0L) {
+            resolvedLocalId = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(localCtx, rowNo)
+            }
+        }
+    }
+    val localId: String? = productId?.takeIf { it.isNotBlank() } ?: resolvedLocalId
     var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun loadData() {
         loadJob?.cancel()
         DetailPreviewOverride?.let { detailState = Resource.Success(it); return }
         if (quotaBlocked) { detailState = Resource.Error(quotaMsg); return }
-        // The device answers first. Everything a first frame needs - both names, strength, form,
-        // company, ingredients - is in the bundle under this product id, so the page is drawn from
-        // the phone and the network call below only fills in what the bundle cannot know: price,
-        // availability and the leaflet. A product never opened before used to show a spinner and then
-        // an error with no connection; that is the wait this removes (owner's rule, 13 Dec).
-        val offlineRow = productId?.let { com.younes.ypharma.data.OfflineBundle.rowFor(it) }
+        val offlineRow = (productId?.takeIf { it.isNotBlank() } ?: resolvedLocalId)
+            ?.let { com.younes.ypharma.data.OfflineBundle.rowFor(it) }
+            ?: com.younes.ypharma.data.OfflineBundle.rowForRowNo(rowNo)
         if (offlineRow != null) {
             detailState = Resource.Success(
                 PackageDetail(
@@ -506,31 +515,37 @@ fun DetailScreen(
         }
         loadJob = scope.launch {
             if (offlineRow == null) detailState = Resource.Loading
-            // The page is built from the phone. No server is asked about a medicine any more
-            // (owner's rule, 15 Dec 2026): the product row, its packs and prices, its ingredients
-            // and its company live in the catalogue file, and an old numeric id is resolved from
-            // product_identifier's legacy_row_id rather than from an RPC.
-            val local = localId?.let {
-                com.younes.ypharma.data.LocalDetail.detail(
-                    localCtx, it, category, rowNo, if (isArabicView) "ar" else "en",
-                )
+            val local = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val pid = productId?.takeIf { it.isNotBlank() }
+                    ?: resolvedLocalId
+                    ?: com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(localCtx, rowNo)
+                if (pid != null && resolvedLocalId == null) resolvedLocalId = pid
+                pid?.let {
+                    com.younes.ypharma.data.LocalDetail.detail(
+                        localCtx, it, category, rowNo, if (isArabicView) "ar" else "en",
+                    )
+                }
             }
             val fresh: Resource<PackageDetail> = if (local != null) Resource.Success(local)
                 else Resource.Error(
                     if (isArabicView) "المنتج مش موجود في الملفات اللي على الهاتف."
                     else "This product is not in the files on this phone."
                 )
-            // A failed refresh keeps the page the bundle already drew: the user came for the
-            // medicine, not for a network error, and the price blocks say they are unavailable.
             if (fresh is Resource.Success || offlineRow == null) detailState = fresh
             if (detailState is Resource.Success) { Perf.mark("detail-first-content"); Perf.end("result-to-detail") }
         }
     }
 
-    LaunchedEffect(category, rowNo, sourceDb, productId, if (productId != null) isArabicView else null) {
+    val activeTier = com.younes.ypharma.data.UserTierManager.currentTier
+    LaunchedEffect(category, rowNo, sourceDb, productId, activeTier, if (productId != null) isArabicView else null) {
         val key = if (productId != null) "$sourceDb/p/$productId" else "$sourceDb/$category/$rowNo"
         if (chargedKey != key) {
-            if (!com.younes.ypharma.data.UserTierManager.consumeSearch()) { quotaBlocked = true } else { chargedKey = key; quotaBlocked = false }
+            if (!com.younes.ypharma.data.UserTierManager.consumeSearch()) {
+                quotaBlocked = true
+            } else {
+                chargedKey = key
+                quotaBlocked = false
+            }
         }
         loadData()
     }
@@ -586,26 +601,79 @@ fun DetailScreen(
                     repeat(4) { YpSearchItemSkeleton() }
                 }
                 is Resource.Error -> {
-                    var showReport by remember { mutableStateOf(false) }
+                    if (quotaBlocked) {
+                        val used = com.younes.ypharma.data.UserTierManager.searchesUsedToday
+                        val limit = com.younes.ypharma.data.UserTierManager.currentTier.dailyLimit
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(dd.card)
+                                .border(1.dp, dd.brand.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                                .padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(dd.brand.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                YpIcon(YpIcons.Shield, contentDescription = null, tint = dd.brand, size = 24.dp)
+                            }
+                            Text(
+                                text = if (ar) "وصلت للحد اليومي للبحث" else "Daily Search Limit Reached",
+                                style = ddSt(16f, FontWeight.ExtraBold, dd.textPrimary),
+                            )
+                            Text(
+                                text = if (ar) "استخدمت $used من $limit عملية عرض لتفاصيل الأدوية اليوم. يتجدد الرصيد تلقائياً غداً أو يمكنك ترقية الباقة من الإعدادات."
+                                else "You have used $used of $limit drug detail views today. Your quota resets tomorrow, or you can upgrade your plan in Settings.",
+                                style = ddSt(12.5f, FontWeight.Medium, dd.textSecondary, lh = 19f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                            DdPrimaryButton(
+                                label = if (ar) "ترقية الباقة / الإعدادات" else "Upgrade Plan / Settings",
+                                tokens = dd,
+                                onClick = onOpenSettings,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable(onClick = onBack)
+                                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = if (ar) "رجوع" else "Back",
+                                    style = ddSt(13f, FontWeight.Bold, dd.textSecondary),
+                                )
+                            }
+                        }
+                    } else {
+                        var showReport by remember { mutableStateOf(false) }
                         val reportContext = androidx.compose.ui.platform.LocalContext.current
                         LaunchedEffect(state.message) {
                             ErrorReporter.currentScreen = "detail"
                             ErrorReporter.enqueue(reportContext, "detail", "", "", "auto-error")
                         }
-                    Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
-                        .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
-                        Text(dbFailureMessage(ar), style = st(13f, FontWeight.Normal, DC.Muted))
-                        Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, DC.OnBtn))
+                        Column(Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).background(DC.Card)
+                            .border(1.dp, DC.Border, RoundedCornerShape(24.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(if (ar) "تعذر تحميل التفاصيل" else "Unable to load details", style = st(16f, FontWeight.Bold, DC.Ink))
+                            Text(dbFailureMessage(ar), style = st(13f, FontWeight.Normal, DC.Muted))
+                            Box(Modifier.clip(RoundedCornerShape(22.dp)).background(DC.Btn).clickable { loadData() }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                                Text(if (ar) "إعادة المحاولة" else "Retry", style = st(14f, FontWeight.SemiBold, DC.OnBtn))
+                            }
+                            Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showReport = true }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                                Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Link))
+                            }
                         }
-                        Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable { showReport = true }.padding(horizontal = 24.dp, vertical = 10.dp)) {
-                            Text(if (ar) "الإبلاغ عن الخطأ" else "Report error", style = st(14f, FontWeight.SemiBold, DC.Link))
+                        if (showReport) {
+                            ReportErrorDialog(arabic = ar, screen = "detail", error = state.message, onDismiss = { showReport = false })
                         }
-                    }
-                    if (showReport) {
-                        ReportErrorDialog(arabic = ar, screen = "detail", error = state.message, onDismiss = { showReport = false })
                     }
                 }
                 is Resource.Success -> {
@@ -698,7 +766,9 @@ fun DetailScreen(
                         // product id carries none: rowNo was 0, canCheck was false, and the tile never
                         // asked the script at all. Resolve it from the phone's own identifier table.
                         val priceSeq = if (rowNo > 0L) rowNo
-                            else (localId?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(localCtx, it) } ?: 0L)
+                            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                localId?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(localCtx, it) } ?: 0L
+                            }
                         val canCheck = priceSeq > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
                                 priceCat.equals("biological", true) || priceCat.equals("biocides", true))
                         if (canCheck) {
@@ -723,15 +793,17 @@ fun DetailScreen(
                             liveLoading = false; availChecking = false
                         }
                     }
-                    LaunchedEffect(stateKey, p.category) {
-                        // Alternatives and the price sheet come from the catalogue file: same ATC code,
-                        // same strength first, each peer with its own cheapest local price. A product
-                        // with no ATC code says so instead of claiming there are no peers.
-                        val rows = localId?.let { com.younes.ypharma.data.LocalDetail.altRows(localCtx, it, p.category) } ?: emptyList()
+                    LaunchedEffect(stateKey, p.category, localId) {
+                        val (rows, prices) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
+                            val r = pid?.let { com.younes.ypharma.data.LocalDetail.altRows(localCtx, it, p.category) } ?: emptyList()
+                            val ph = pid?.let { com.younes.ypharma.data.LocalDetail.pharmacyPrices(localCtx, it) } ?: emptyList()
+                            r to ph
+                        }
                         altsFailed = false
                         alts = rows
                         altsSame = emptyList()
-                        pharm = localId?.let { com.younes.ypharma.data.LocalDetail.pharmacyPrices(localCtx, it) } ?: emptyList()
+                        pharm = prices
                     }
                     val availState = when {
                         p.availChecked == null || p.availChecked <= 0 -> 0
@@ -796,15 +868,14 @@ fun DetailScreen(
                     // five departments do not (catalog.department.is_drug), so the tile is not drawn at
                     // all rather than drawn empty with a sentence explaining why.
                     val isDrugDept = com.younes.ypharma.CategoryLabels.isDrugDepartment(p.category)
-                    LaunchedEffect(stateKey, p.category) {
-                        // Keyed on the product id, not the legacy row: a product opened by id alone
-                        // still gets its interactions, which the old rowNo > 0 test refused.
-                        val lookupHere = DetailPreviewOverride == null && isDrugDept && localId != null
+                    LaunchedEffect(stateKey, p.category, localId) {
+                        val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
+                        val lookupHere = DetailPreviewOverride == null && isDrugDept && pid != null
                         interactionPairs = if (!lookupHere) null else
-                            // The changing file answers this now: the pairs recorded for this
-                            // product's own ingredients. No clinical server is asked.
-                            localId?.let { com.younes.ypharma.data.LocalDetail.interactionPairCount(localCtx, it) }
-                                ?.takeIf { it > 0 }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.LocalDetail.interactionPairCount(localCtx, pid!!)
+                                    ?.takeIf { it > 0 }
+                            }
                     }
                     val ddTools = buildList {
                         add(DdTool(
@@ -843,7 +914,7 @@ fun DetailScreen(
                     Box(Modifier.padding(start = YpSpace.ScreenPadding, end = YpSpace.ScreenPadding, top = 16.dp)) {
                         DdToolsGrid(ddTools, dd)
                     }
-                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat -> onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
+                    if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat, pid -> onOpenItemWithId?.invoke(rn, cat, pid) ?: onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
                     if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
@@ -1638,7 +1709,7 @@ private fun similarCount(n: Int, sameStrength: Boolean, ar: Boolean): String =
     }
 
 @Composable
-private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String) -> Unit, category: String, unlisted: Boolean = false,
+private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Boolean, onClose: () -> Unit, onOpen: (Long, String, String?) -> Unit, category: String, unlisted: Boolean = false,
                               same: List<CloudCatalogRepository.AltRow> = emptyList(), failed: Boolean = false) {
     SheetFrame(if (ar) "البدائل" else "Alternatives", ar, onClose) {
         Text(if (unlisted) (if (ar) "الكتالوج لا يحتفظ ببيانات مشابهات لهذا القسم بعد" else "The catalog does not hold same-ingredient data for this category yet")
@@ -1661,7 +1732,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
             Text(if (ar) "نفس المادة الفعالة بتركيز مختلف" else "Same active ingredient, different strength",
                 style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             same.forEach { a ->
-                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category, a.productId) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(totalStrength(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).filter { it.isNotBlank() }.joinToString(" · "),
@@ -1679,7 +1750,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 shownOther = true
                 Text(if (ar) "أشكال أخرى" else "Other forms", style = st(12f, FontWeight.Bold, DC.GoldText), modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
             }
-            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category, a.productId) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text((if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr) ?: "", style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)

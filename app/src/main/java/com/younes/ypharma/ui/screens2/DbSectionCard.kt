@@ -104,20 +104,23 @@ internal fun DbSectionCard(
     val downloading = DbRun.stage == DbStage.Downloading
 
     fun reload() {
-        metas = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
-        onDatabaseChanged()
+        scope.launch {
+            metas = withContext(Dispatchers.IO) {
+                DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
+            }
+            onDatabaseChanged()
+        }
     }
 
-    // Re-read installed versions whenever the core static file finishes or a transfer settles
-    // (including Stopped/Failed after an earlier part already succeeded).
-    LaunchedEffect(DbRun.stage, DbRun.staticGeneration) {
-        if (DbRun.staticGeneration > 0) {
+    // Re-read installed versions whenever any database file finishes or a transfer settles.
+    LaunchedEffect(DbRun.stage, DbRun.staticGeneration, DbRun.anyGeneration) {
+        if (DbRun.staticGeneration > 0 || DbRun.anyGeneration > 0) {
             reload()
         }
         when (DbRun.stage) {
             DbStage.Ready -> {
                 reload()
-                newer = emptyMap()
+                newer = newer.filterKeys { p -> DbRun.progressOf(p)?.stage != PartStage.Done }
                 message = if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
             }
             DbStage.Stopped -> {

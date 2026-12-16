@@ -219,6 +219,7 @@ fun LoginScreen(
     onToggleLanguage: () -> Unit = {},
     initialMode: Int = 0 // 0 = sign in, 1 = register (also used by screenshot tests)
 ) {
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(Color(0xFF071332))
     var selectedPersona by remember { mutableStateOf(UserPersona.PHARMACIST) }
     // A photo picked instead of a drawn avatar. The account does not exist yet at signup, so the
     // cropped bytes are held here and uploaded right after the account is created.

@@ -74,6 +74,8 @@ internal object DbRun {
     var partCount by mutableStateOf(0)
     var staticGeneration by mutableStateOf(0)
         private set
+    var anyGeneration by mutableStateOf(0)
+        private set
     /** Every file transferring right now. Each one is its own job: one file never waits for another. */
     private val activeParts = java.util.concurrent.ConcurrentHashMap.newKeySet<DeviceDb.Part>()
     val running: Boolean get() = activeParts.isNotEmpty()
@@ -126,8 +128,12 @@ internal object DbRun {
                         this@DbRun.parts = this@DbRun.parts + (part to PartProgress(PartStage.Active, d, t))
                     },
                     onResult = { result ->
-                        if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
-                            staticGeneration++
+                        if (result.download is DeviceDb.Download.Ready) {
+                            if (result.part == DeviceDb.Part.Static) {
+                                com.younes.ypharma.data.OfflineBundle.load(app)
+                                staticGeneration++
+                            }
+                            anyGeneration++
                         }
                         // What the updates screen reports afterwards: which file, which version, what
                         // day. Recorded only for a file that actually landed and passed its checks.
