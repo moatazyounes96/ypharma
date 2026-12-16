@@ -546,19 +546,21 @@ internal fun CatalogResultCard(
                                         .background(badgeBg)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = strength,
-                                            style = TextStyle(
-                                                fontFamily = YpFont.Quicksand,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = tokens.textPrimary,
-                                                lineHeight = 12.sp,
-                                            ),
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    // No forced LTR here: the strength already leaves isolateNumbers()
+                                    // as its own left-to-right run, and the forced direction put the
+                                    // number at the wrong end of the chip on the Arabic list while the
+                                    // detail card, which has no override, read correctly (owner, 16 Dec).
+                                    Text(
+                                        text = strength,
+                                        style = TextStyle(
+                                            fontFamily = YpFont.Quicksand,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.textPrimary,
+                                            lineHeight = 12.sp,
+                                        ),
+                                        maxLines = 1,
+                                    )
                                 }
                             }
                         }

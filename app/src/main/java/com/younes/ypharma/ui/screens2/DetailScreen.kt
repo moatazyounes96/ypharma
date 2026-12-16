@@ -342,18 +342,33 @@ internal fun unpairedStrengthLine(p: PackageDetail, ar: Boolean): String? {
     if (rows.size < 2 || rows.any { it.second != null }) return null
     val doses = strengthParts(p)
     if (doses.isEmpty()) return null
-    return doses.joinToString(" · ") { if (ar) localizeDose(it) else it }
+    // Joined in logical order, then isolated as one run: isolating each segment and joining the
+    // isolates put them in visual reverse on an RTL line (owner, 16 Dec 2026).
+    val joined = doses.joinToString(" · ")
+    return if (ar) com.younes.ypharma.isolateNumbers(localizeDose(joined)) else joined
 }
 
 private fun splitIngredients(blob: String?): List<String> =
     blob?.trim().orEmpty().split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
 
 private fun strengthParts(p: PackageDetail): List<String> =
-    dropSaltEquivalents(
+    dropBareVolumes(dropSaltEquivalents(
         p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
             .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
             .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
-    )
+    ))
+
+/**
+ * Drops a token that is only a volume: "5 ml" with no mass in it is the pack size, not a strength.
+ *
+ * The Augmentin 156 mg/5 ml row stores its strength as "156 mg/5 ml + 5 ml + 125 mg + ...", and the
+ * bare "5 ml" was drawn as a concentration chip beside the real ones (owner's screenshot, 16 Dec
+ * 2026). The pack size already carries the volume, so it leaves here and nowhere else changes.
+ */
+internal fun dropBareVolumes(doses: List<String>): List<String> {
+    val bare = Regex("^\\s*\\d+(?:[.,]\\d+)?\\s*(?:ml|l|مل|لتر)\\s*$", RegexOption.IGNORE_CASE)
+    return doses.filterNot { bare.matches(it) }
+}
 
 /**
  * Drops a token that is the salt form of the token before it.
@@ -1403,10 +1418,9 @@ private fun LeafletAccordion(
                 softWrap = true,
             )
             Spacer(Modifier.width(12.dp))
-            if (fellBackToEnglish) {
-                EnTag()
-                Spacer(Modifier.width(8.dp))
-            }
+            // No "EN" chip on a leaflet header (owner, 16 Dec 2026: it must go). The body still
+            // falls back to the English text when the leaflet has no Arabic for that section; the
+            // header simply no longer carries a marker.
             YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 16.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
