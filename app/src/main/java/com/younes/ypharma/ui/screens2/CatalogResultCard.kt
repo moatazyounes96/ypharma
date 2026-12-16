@@ -10,6 +10,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +65,6 @@ internal fun openCatalogResult(
 }
 
 @Composable
-@Composable
 internal fun CatalogResultCard(
     item: SearchIdxRow,
     isArabicView: Boolean,
@@ -73,7 +73,6 @@ internal fun CatalogResultCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val theme = LocalAppTheme.current
     val dark = AppThemeState.isDark
     val hasAr = { s: String? -> s != null && s.any { it in '\u0600'..'\u06FF' } }
     val name = if (isArabicView) (item.tradeNameAr?.takeIf { hasAr(it) } ?: item.tradeNameEn) else item.tradeNameEn
@@ -93,7 +92,7 @@ internal fun CatalogResultCard(
         if (showCategory) {
             Text(
                 text = if (isArabicView) cs.labelAr else cs.labelEn,
-                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = theme.TextMuted),
+                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.TextMuted),
                 modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = if (first) 2.dp else 14.dp, bottom = 6.dp),
             )
         } else if (first) {
@@ -105,7 +104,7 @@ internal fun CatalogResultCard(
         ) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                    .background(if (dark) theme.Surface else Color.White)
+                    .background(if (dark) YpColor.Surface else Color.White)
                     .clickable(onClick = onClick)
             ) {
                 Row(
@@ -113,15 +112,15 @@ internal fun CatalogResultCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(theme.SurfaceSubtle),
+                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(YpColor.SurfaceSubtle),
                         contentAlignment = Alignment.Center,
-                    ) { YpIcon(formIcon(form), null, tint = theme.Text, size = 18.dp) }
+                    ) { YpIcon(formIcon(form), null, tint = YpColor.Text, size = 18.dp) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 name,
-                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = theme.Text),
+                                style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.Text),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
@@ -129,12 +128,12 @@ internal fun CatalogResultCard(
                             if (strength != null) {
                                 Spacer(Modifier.width(6.dp))
                                 Box(
-                                    Modifier.clip(RoundedCornerShape(6.dp)).background(theme.SurfaceSubtle)
+                                    Modifier.clip(RoundedCornerShape(6.dp)).background(YpColor.SurfaceSubtle)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         strength,
-                                        style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = theme.Text),
+                                        style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = YpColor.Text),
                                         maxLines = 1,
                                     )
                                 }
@@ -144,7 +143,7 @@ internal fun CatalogResultCard(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 metaLine,
-                                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = theme.TextMuted),
+                                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = YpColor.TextMuted),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -153,33 +152,33 @@ internal fun CatalogResultCard(
                     Spacer(Modifier.width(8.dp))
                     if (priceText != null) {
                         Column(
-                            Modifier.width(58.dp).clip(RoundedCornerShape(12.dp)).background(theme.SurfaceSubtle)
+                            Modifier.width(58.dp).clip(RoundedCornerShape(12.dp)).background(YpColor.SurfaceSubtle)
                                 .padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 priceText,
-                                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = theme.Text),
+                                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = YpColor.Text),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 if (isArabicView) "ج.م" else "EGP",
-                                style = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = theme.Mint),
+                                style = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = YpColor.Mint),
                                 maxLines = 1,
                             )
                         }
                     } else {
                         Box(
                             Modifier.width(58.dp).clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, theme.BorderOutline, RoundedCornerShape(12.dp))
+                                .border(1.dp, YpColor.BorderOutline, RoundedCornerShape(12.dp))
                                 .padding(vertical = 8.dp, horizontal = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 if (isArabicView) "غير مسعّر" else "No price",
-                                style = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = theme.TextMuted),
+                                style = TextStyle(fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = YpColor.TextMuted),
                                 maxLines = 2,
                                 textAlign = TextAlign.Center,
                             )
@@ -189,15 +188,15 @@ internal fun CatalogResultCard(
                 if (ing != null) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(if (dark) theme.SurfaceSubtle else Color(0xFFF8FAFC))
+                            .background(if (dark) YpColor.SurfaceSubtle else Color(0xFFF8FAFC))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        YpIcon(YpIcons.Molecule, null, tint = theme.Mint, size = 12.dp)
+                        YpIcon(YpIcons.Molecule, null, tint = YpColor.Mint, size = 12.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             ing,
-                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = theme.TextMuted),
+                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = YpColor.TextMuted),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
