@@ -63,20 +63,30 @@ def main():
     launch()
     # A fresh install opens on onboarding or the sign-in form; walk forward until the setup screen
     # shows its start button, and keep the frame of whatever it was on if it never does.
-    for _ in range(6):
+    # A fresh install opens on the login screen. Its guest link is the way in without an account:
+    # "تصفح كضيف بدون تسجيل دخول ←" in Arabic, "Continue as Guest / Offline Browse →" in English.
+    # Each attempt keeps a frame, so a run that never gets past this screen still says what it saw.
+    for attempt in range(1, 7):
         body = " ".join(texts(dump()))
         if re.search(r"بدء التنزيل|Start the download", body):
             break
-        if not tap(r"^(متابعة كزائر|Continue as guest|تخطي|Skip|التالي|Next)$", settle=3.0):
-            tap(r"كلمة المرور|Password", settle=1.0)
-            email = os.environ.get("QA_EMAIL", "")
-            pw = os.environ.get("QA_PW", "")
-            if email:
-                adb("shell", "input", "text", email); time.sleep(1)
-                adb("shell", "input", "tap", "540", "900"); time.sleep(1)
-                adb("shell", "input", "text", pw); time.sleep(1)
-                tap(r"^(تسجيل الدخول|Sign in|Login)$", settle=5.0)
-        launch()
+        shot("00-attempt-%d.png" % attempt)
+        if tap(r"تصفح كضيف|Continue as Guest|متابعة كزائر|Skip|تخطي", settle=4.0):
+            time.sleep(3)
+            continue
+        if tap(r"^(العربية|English)$", settle=2.0):
+            continue
+        if not tap(r"كلمة المرور|Password", settle=1.0):
+            launch()
+            continue
+        email = os.environ.get("QA_EMAIL", "")
+        pw = os.environ.get("QA_PW", "")
+        if email:
+            adb("shell", "input", "text", email); time.sleep(1)
+            adb("shell", "input", "tap", "540", "900"); time.sleep(1)
+            adb("shell", "input", "text", pw); time.sleep(1)
+            tap(r"تسجيل الدخول|Sign In|Sign in", settle=6.0)
+        time.sleep(2)
     shot("01-before-download.png")
     if not tap(r"^(بدء التنزيل|Start the download)$", settle=4.0):
         print("start button not found; stopping after the before frame")
