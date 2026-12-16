@@ -71,21 +71,61 @@ internal object LocalDetail {
                 arrayOf(productId),
             ).use { c ->
                 if (!c.moveToFirst()) return emptyList()
-                if (c.isNull(0)) return emptyList()
-                atc = c.getString(0) ?: return emptyList()
+                atc = if (c.isNull(0)) "" else (c.getString(0) ?: "")
                 strength = if (c.isNull(1)) null else c.getString(1)
             }
         } catch (_: Exception) {
             return emptyList()
         }
-        if (atc.isBlank()) return emptyList()
+        if (atc.isNotBlank()) {
+            val byAtc = try {
+                db.rawQuery(
+                    "SELECT product_id FROM product WHERE atc_code = ? AND product_id <> ? " +
+                        "ORDER BY (strength_display IS ?) DESC, trade_name_en LIMIT ?",
+                    arrayOf(atc, productId, strength ?: "", limit.toString()),
+                ).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0)) }
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (byAtc.isNotEmpty()) return byAtc
+        }
+        // Fallback when ATC code is missing or yields no peers: match products with the exact same active ingredients.
+        return sameIngredientIds(db, productId, strength, limit)
+    }
+
+    /** Products sharing the exact same set of active ingredient IDs (offline fallback when ATC is absent). */
+    private fun sameIngredientIds(
+        db: DeviceDb.DbHandle,
+        productId: String,
+        strength: String?,
+        limit: Int,
+    ): List<String> {
+        val ingIds = try {
+            db.rawQuery(
+                "SELECT DISTINCT ingredient_id FROM product_ingredient WHERE product_id = ?",
+                arrayOf(productId),
+            ).use { c ->
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (ingIds.isEmpty()) return emptyList()
+        val marks = ingIds.joinToString(",") { "?" }
         return try {
             db.rawQuery(
-                "SELECT product_id FROM product WHERE atc_code = ? AND product_id <> ? " +
-                    "ORDER BY (strength_display IS ?) DESC, trade_name_en LIMIT ?",
-                arrayOf(atc, productId, strength ?: "", limit.toString()),
+                "SELECT pi.product_id FROM product_ingredient pi " +
+                    "JOIN product p ON p.product_id = pi.product_id " +
+                    "WHERE pi.product_id <> ? " +
+                    "GROUP BY pi.product_id " +
+                    "HAVING COUNT(DISTINCT pi.ingredient_id) = ? " +
+                    "AND COUNT(DISTINCT CASE WHEN pi.ingredient_id IN ($marks) THEN pi.ingredient_id END) = ? " +
+                    "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
+                (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
             ).use { c ->
-                buildList { while (c.moveToNext()) add(c.getString(0)) }
+                buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
         } catch (_: Exception) {
             emptyList()
@@ -220,11 +260,11 @@ internal object LocalDetail {
         )
     }
 
-    /** The product id behind an old numeric row id, read from product_identifier - not from an RPC. */
+    /** The product id behind an old numeric row id or SQLite rowid, read offline from Part.Static. */
     fun productIdForLegacyRow(ctx: Context, rowNo: Long): String? {
         if (rowNo <= 0L) return null
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-        return try {
+        val viaLegacy = try {
             db.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
@@ -232,16 +272,34 @@ internal object LocalDetail {
         } catch (_: Exception) {
             null
         }
+        if (!viaLegacy.isNullOrBlank()) return viaLegacy
+        return try {
+            db.rawQuery(
+                "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    /** The old numeric id for a product, when the file carries one. */
+    /** The numeric id for a product (legacy_row_id when present, otherwise SQLite rowid). */
     fun legacyRowFor(ctx: Context, productId: String): Long? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-        return try {
+        val viaLegacy = try {
             db.rawQuery(
                 "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
+        } catch (_: Exception) {
+            null
+        }
+        if (viaLegacy != null && viaLegacy > 0L) return viaLegacy
+        return try {
+            db.rawQuery(
+                "SELECT rowid FROM product WHERE product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c -> if (c.moveToFirst()) c.getLong(0).takeIf { it > 0L } else null }
         } catch (_: Exception) {
             null
         }
@@ -269,6 +327,7 @@ internal object LocalDetail {
                 strengthEn = row.strength,
                 strengthAr = row.strength,
                 badge = false,
+                productId = id,
             )
         }
     }
@@ -322,6 +381,7 @@ internal object LocalDetail {
                 strengthEn = row.strength,
                 strengthAr = row.strength,
                 badge = false,
+                productId = id,
             )
         }
         return CloudCatalogRepository.AtcAlternatives(code, prefix, rows)

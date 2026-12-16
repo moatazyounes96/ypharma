@@ -417,6 +417,12 @@ object CloudCatalogRepository {
      */
     suspend fun searchLocal(query: String, category: String? = null, limit: Int = 40): Resource<List<SearchIdxRow>> = withContext(Dispatchers.IO) {
         val q = query.trim()
+        if (q.isEmpty()) return@withContext Resource.Success(emptyList())
+        // Prefer the offline SQLite bundle first (zero network, zero rate-limit, full strengths/forms/prices).
+        if (OfflineBundle.ready) {
+            val dept = com.younes.ypharma.data.v3.YpCatalog.deptForAppCategory(category)
+            OfflineBundle.search(q, dept, limit)?.let { return@withContext Resource.Success(it) }
+        }
         if (q.length < 2 || !NameIndex.ready) return@withContext Resource.Success(emptyList())
         val targetCat = category?.let { com.younes.ypharma.CategoryLabels.normalizeDepartment(it) }
         val hits = NameIndex.ranked(q, limit).filter { h ->
@@ -799,7 +805,8 @@ object CloudCatalogRepository {
                        * as ingredient, and the manufacturer differs. A cheaper product with a
                        * different strength is not a discount on this one, and the badge said it was.
                        */
-                      val badge: Boolean = false)
+                      val badge: Boolean = false,
+                      val productId: String? = null)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
     data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,

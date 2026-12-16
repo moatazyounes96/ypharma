@@ -97,6 +97,7 @@ fun OtpCodeScreen(
         }
     }
 
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(navy)
     Box(Modifier.fillMaxSize().background(navy)) {
         PlantPhoto(SplashPlants.all[SplashPlants.current.mod(SplashPlants.all.size)])
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

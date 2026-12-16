@@ -43,6 +43,10 @@ private val SplashScript = FontFamily(Font(R.font.parisienne_regular, FontWeight
 private val SplashArScript = FontFamily(Font(R.font.arefruqaa_regular, FontWeight.Normal))
 private val SplashArSerif = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal))
 private val SplashSerif = FontFamily(Font(R.font.crimsontext_regular, FontWeight.Normal))
+private val SplashSignature = FontFamily(
+    Font(R.font.quicksand_medium, FontWeight.Normal),
+    Font(R.font.quicksand_bold, FontWeight.W700),
+)
 
 /**
  * Splash: full-bleed medicinal-plant photo (rotates each launch), the ypharma logo, the plant's
@@ -61,6 +65,7 @@ fun SplashScreen(
     LaunchedEffect(Unit) { anim.animateTo(1f, tween(durationMs, easing = LinearOutSlowInEasing)) }
     val progress = progressOverride ?: anim.value
 
+    com.younes.ypharma.ui.theme.HeaderStatusBarColor(SplashNavy)
     Box(Modifier.fillMaxSize().background(SplashNavy)) {
         PlantPhoto(plant)
         // dark navy fade: top and bottom, photo shows through the middle
@@ -159,7 +164,7 @@ fun SplashScreen(
                     withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("you") }
                     withStyle(SpanStyle(color = SplashGold, fontWeight = FontWeight.W700, fontSize = 18.sp)) { append("nes") }
                 },
-                fontFamily = YpFont.Quicksand
+                fontFamily = SplashSignature
             )
         }
     }

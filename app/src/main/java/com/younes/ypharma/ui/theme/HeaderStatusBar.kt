@@ -32,7 +32,8 @@ object HeaderStatusBar {
     }
 
     fun pop(color: Color) {
-        stack.remove(color)
+        val idx = stack.lastIndexOf(color)
+        if (idx >= 0) stack.removeAt(idx)
     }
 }
 

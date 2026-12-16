@@ -71,6 +71,7 @@ fun PasswordChangeScreen(arabic: Boolean = false, email: String = "", onBack: ()
     }
 
     Column(Modifier.fillMaxSize()) {
+        com.younes.ypharma.ui.theme.HeaderStatusBarColor(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgSurface)
         Row(
             Modifier.fillMaxWidth().background(com.younes.ypharma.ui.theme.LocalAppTheme.current.bgSurface).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween

@@ -62,9 +62,10 @@ internal object OfflineBundle {
          * strings `lowercase()` produced; only the moment they are produced moved.
          */
         val nameEnLower: String = nameEn.lowercase()
-        /** The Arabic name lowercased once, so an Arabic query can rank like an English one. */
-        val nameArLower: String? = nameAr?.lowercase()
+        /** The Arabic name normalized once, so Arabic queries match regardless of alef/teh marbuta forms. */
+        val nameArLower: String? = nameAr?.let { normalizeAr(it) }
         val ingEnLower: String? = ingEn?.lowercase()
+        val ingArLower: String? = ingAr?.let { normalizeAr(it) }
     }
 
     private const val FILE = "bundle.v1.gz"
@@ -90,6 +91,7 @@ internal object OfflineBundle {
     fun all(): List<Row> = rows
 
     @Volatile private var byId: Map<String, Row>? = null
+    @Volatile private var byRowNo: Map<Long, Row>? = null
 
     /** The row for a product id, from the device. Null when the bundle does not hold it. */
     fun rowFor(productId: String): Row? {
@@ -104,9 +106,23 @@ internal object OfflineBundle {
         return idx[productId]
     }
 
+    /** The row for a numeric rowNo/rowid, from the device. Null when the bundle does not hold it. */
+    fun rowForRowNo(rowNo: Long): Row? {
+        if (rowNo <= 0L) return null
+        val current = rows
+        if (current.isEmpty()) return null
+        val idx = byRowNo ?: buildMap {
+            for (r in current) {
+                if (r.rowNo > 0L) put(r.rowNo, r)
+            }
+        }.also { byRowNo = it }
+        return idx[rowNo]
+    }
+
     fun reset() = synchronized(this) {
         rows = emptyList()
         byId = null
+        byRowNo = null
     }
     val size: Int get() = rows.size
 
@@ -197,6 +213,7 @@ internal object OfflineBundle {
         val loaded = try { readAll(db) } catch (_: Exception) { emptyList() }
         rows = loaded
         byId = null
+        byRowNo = null
     }
 
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
@@ -260,14 +277,14 @@ internal object OfflineBundle {
      * The result list, from the device. Null when the bundle is not loaded, so a caller can fall back
      * to the server rather than show an empty screen as if nothing matched.
      */
-    fun search(query: String, dept: String?, limit: Int = 40): List<SearchIdxRow>? {
+    fun search(query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
         if (rows.isEmpty()) return null
         val q = query.trim()
         // One character is a search. The owner, 16 Dec 2026: «متربطش البحث باول حرفين خليها من اول
         // حرف عادى». A one-letter query scans the same rows as a two-letter one, so the cost is the
         // same and the list is capped at [limit] either way.
         if (q.isEmpty()) return null
-        val ql = q.lowercase()
+        val ql = normalizeAr(q)
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
         val scored = ArrayList<Pair<Int, Row>>()
         // The breakdown the owner asked for on 14 Dec 2026: how long the scan over every row takes,
@@ -309,7 +326,9 @@ internal object OfflineBundle {
                     if (v % 1.0 == 0.0) String.format(java.util.Locale.US, "%.0f", v)
                     else String.format(java.util.Locale.US, "%.2f", v)
                 },
-            )
+            ).apply {
+                nearMatch = t >= 2
+            }
         }
         Perf.end("search-build")
         return built
@@ -329,7 +348,7 @@ internal object OfflineBundle {
             ar?.startsWith(ql) == true -> 1
             startsWord(en, ql) -> 2
             ar != null && startsWord(ar, ql) -> 2
-            r.ingEnLower?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
+            r.ingEnLower?.contains(ql) == true || r.ingArLower?.contains(ql) == true -> 3
             en.contains(ql) -> 4
             ar?.contains(ql) == true -> 4
             else -> null
@@ -362,5 +381,21 @@ internal object OfflineBundle {
             i = en.indexOf(ql, i + 1)
         }
         return false
+    }
+
+    /** Lightweight Arabic/Latin normalization for offline matching (alef, teh marbuta, alef maksura, tashkeel). */
+    internal fun normalizeAr(text: String): String {
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            when (ch) {
+                'أ', 'إ', 'آ', 'ٱ' -> sb.append('ا')
+                'ة' -> sb.append('ه')
+                'ى' -> sb.append('ي')
+                'ـ' -> Unit // tatweel
+                in 'ً'..'ٟ', 'ٰ' -> Unit // tashkeel
+                else -> sb.append(ch.lowercaseChar())
+            }
+        }
+        return sb.toString()
     }
 }

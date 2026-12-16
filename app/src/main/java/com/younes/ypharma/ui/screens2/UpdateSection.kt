@@ -46,8 +46,19 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
         scope.launch {
             val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }
             when (r) {
-                is AppUpdater.Check.Available -> { update = r.update; stage = UpdStage.Available; onOpenUpdates() }
-                AppUpdater.Check.UpToDate -> stage = UpdStage.UpToDate
+                is AppUpdater.Check.Available -> {
+                    update = r.update
+                    AppUpdateCache.latest = r.update
+                    AppUpdateCache.checkedUpToDate = false
+                    stage = UpdStage.Available
+                    onOpenUpdates()
+                }
+                AppUpdater.Check.UpToDate -> {
+                    update = null
+                    AppUpdateCache.latest = null
+                    AppUpdateCache.checkedUpToDate = true
+                    stage = UpdStage.UpToDate
+                }
                 AppUpdater.Check.Failed -> stage = UpdStage.Failed
             }
         }
@@ -182,7 +193,24 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
             Spacer(Modifier.height(10.dp))
             DdDivider(tokens)
             Spacer(Modifier.height(10.dp))
-            val staticVer = DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
+            var dbSnapshot by remember {
+                mutableStateOf<Map<DeviceDb.Part, Pair<DeviceDb.Meta?, Boolean>>>(emptyMap())
+            }
+            var staticVer by remember { mutableStateOf(0L) }
+            var missingCore by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
+            LaunchedEffect(DbRun.staticGeneration, DbRun.anyGeneration, DbRun.stage) {
+                val (snap, sVer, miss) = withContext(Dispatchers.IO) {
+                    val m = DeviceDb.Part.values().associateWith { part ->
+                        DeviceDb.storedMeta(ctx, part) to DeviceDb.hasDatabase(ctx, part)
+                    }
+                    val sv = DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
+                    val ms = DeviceDb.missingCoreParts(ctx)
+                    Triple(m, sv, ms)
+                }
+                dbSnapshot = snap
+                staticVer = sVer
+                missingCore = miss
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -192,21 +220,35 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     if (arabic) "قاعدة البيانات على الهاتف" else "Database on the phone",
                     style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                 )
+                val dbBadgeText = when {
+                    missingCore.size >= DeviceDb.Part.values().count { !it.optional } ->
+                        if (arabic) "غير محمّلة" else "Not downloaded"
+                    missingCore.isNotEmpty() ->
+                        if (arabic) "ناقصة" else "Incomplete"
+                    staticVer > 0L -> "v$staticVer"
+                    else -> if (arabic) "مكتملة" else "Ready"
+                }
+                val dbBadgeColor = when {
+                    missingCore.isNotEmpty() -> tokens.accentLookalike
+                    staticVer > 0L -> tokens.emerald
+                    else -> tokens.textSecondary
+                }
                 DdLtr {
                     Text(
-                        text = if (staticVer > 0L) "v$staticVer" else if (arabic) "غير محمّلة" else "Not downloaded",
-                        style = ddSt(10.5f, FontWeight.Bold, if (staticVer > 0L) tokens.brandInk else tokens.textSecondary),
+                        text = dbBadgeText,
+                        style = ddSt(10.5f, FontWeight.Bold, dbBadgeColor),
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(999.dp))
+                            .background(if (missingCore.isNotEmpty()) tokens.accentLookalike.copy(alpha = 0.14f) else tokens.recessed)
+                            .border(1.dp, if (missingCore.isNotEmpty()) tokens.accentLookalike.copy(alpha = 0.30f) else tokens.recessedBorder, RoundedCornerShape(999.dp))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
             for (part in DeviceDb.Part.values()) {
-                val onPhone = DeviceDb.storedMeta(ctx, part)
-                val onDisk = DeviceDb.hasDatabase(ctx, part)
+                val pair = dbSnapshot[part]
+                val onPhone = pair?.first
+                val onDisk = pair?.second == true
                 Spacer(Modifier.height(7.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(

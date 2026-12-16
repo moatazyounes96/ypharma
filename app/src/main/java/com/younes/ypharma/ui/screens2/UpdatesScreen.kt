@@ -35,6 +35,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Process-level cache so Settings (UpdateSectionCard) and UpdatesScreen share the latest APK check state. */
+internal object AppUpdateCache {
+    var latest by mutableStateOf<AppUpdate?>(null)
+    var checkedUpToDate by mutableStateOf(false)
+}
+
 /** One released version and what changed in it. Kept in the app so the list works offline. */
 private data class ReleaseNote(val version: String, val ar: List<String>, val en: List<String>)
 
@@ -106,17 +112,20 @@ fun UpdatesScreen(
     val scope = rememberCoroutineScope()
     val current = remember { AppUpdater.installedVersionName(ctx) }
     var checking by remember { mutableStateOf(false) }
-    var upToDate by remember { mutableStateOf(false) }
+    var upToDate by remember { mutableStateOf(AppUpdateCache.checkedUpToDate && AppUpdateCache.latest == null) }
     var failed by remember { mutableStateOf(false) }
-    var update by remember { mutableStateOf<AppUpdate?>(null) }
+    var update by remember { mutableStateOf<AppUpdate?>(AppUpdateCache.latest) }
     var file by remember { mutableStateOf<File?>(null) }
     var progress by remember { mutableStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
     var remoteReleases by remember { mutableStateOf<List<Pair<String, List<String>>>>(emptyList()) }
-    var coreDbReady by remember { mutableStateOf(DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)) }
+    var coreDbReady by remember { mutableStateOf(false) }
+    var missingParts by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 
-    LaunchedEffect(DbRun.staticGeneration, DbRun.stage) {
-        coreDbReady = withContext(Dispatchers.IO) { DeviceDb.isCoreDatabaseReady(ctx) }
+    LaunchedEffect(DbRun.staticGeneration, DbRun.anyGeneration, DbRun.stage) {
+        val missing = withContext(Dispatchers.IO) { DeviceDb.missingCoreParts(ctx) }
+        missingParts = missing
+        coreDbReady = missing.isEmpty()
     }
 
     LaunchedEffect(arabic) {
@@ -143,10 +152,28 @@ fun UpdatesScreen(
         checking = true; upToDate = false; failed = false; message = null
         scope.launch {
             when (val r = withContext(Dispatchers.IO) { AppUpdater.check(ctx) }) {
-                is AppUpdater.Check.Available -> { update = r.update; checking = false }
-                AppUpdater.Check.UpToDate -> { upToDate = true; checking = false }
+                is AppUpdater.Check.Available -> {
+                    update = r.update
+                    AppUpdateCache.latest = r.update
+                    AppUpdateCache.checkedUpToDate = false
+                    checking = false
+                }
+                AppUpdater.Check.UpToDate -> {
+                    update = null
+                    AppUpdateCache.latest = null
+                    AppUpdateCache.checkedUpToDate = true
+                    upToDate = true
+                    checking = false
+                }
                 AppUpdater.Check.Failed -> { failed = true; checking = false }
             }
+        }
+    }
+
+    LaunchedEffect(com.younes.ypharma.UpdateIntent.pending.value) {
+        if (com.younes.ypharma.UpdateIntent.pending.value) {
+            com.younes.ypharma.UpdateIntent.pending.value = false
+            check()
         }
     }
 
@@ -205,7 +232,11 @@ fun UpdatesScreen(
                 tokens = tokens,
                 autoCheck = true,
                 onDatabaseChanged = {
-                    coreDbReady = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+                    scope.launch {
+                        val missing = withContext(Dispatchers.IO) { DeviceDb.missingCoreParts(ctx) }
+                        missingParts = missing
+                        coreDbReady = missing.isEmpty()
+                    }
                 },
             )
             if (onContinueToHome != null) {
@@ -250,19 +281,36 @@ fun UpdatesScreen(
                     Spacer(Modifier.height(4.dp))
                     DdLatin(current, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brandInk)
                 }
-                if (u != null) {
-                    DdPill(
+                when {
+                    u != null -> DdPill(
                         text = if (arabic) "تحديث متاح" else "Update available",
                         background = tokens.accentLookalike.copy(alpha = 0.14f),
                         foreground = tokens.accentLookalike,
                         border = tokens.accentLookalike.copy(alpha = 0.30f),
                     )
-                } else {
-                    DdPill(
+                    checking -> DdPill(
+                        text = if (arabic) "جارٍ التحقق" else "Checking",
+                        background = tokens.recessed,
+                        foreground = tokens.textSecondary,
+                        border = tokens.recessedBorder,
+                    )
+                    failed -> DdPill(
+                        text = if (arabic) "تعذر التحقق" else "Check failed",
+                        background = tokens.brand.copy(alpha = 0.12f),
+                        foreground = tokens.brandInk,
+                        border = tokens.brand.copy(alpha = 0.28f),
+                    )
+                    upToDate -> DdPill(
                         text = if (arabic) "محدّث" else "Up to date",
                         background = tokens.emeraldSurface,
                         foreground = tokens.emerald,
                         border = tokens.emeraldBorder,
+                    )
+                    else -> DdPill(
+                        text = if (arabic) "التحقق متاح" else "Ready to check",
+                        background = tokens.recessed,
+                        foreground = tokens.textSecondary,
+                        border = tokens.recessedBorder,
                     )
                 }
             }

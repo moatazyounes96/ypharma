@@ -108,6 +108,7 @@ fun UserProfileScreen(
     Scaffold(containerColor = Color.Transparent) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             // Top bar
+            com.younes.ypharma.ui.theme.HeaderStatusBarColor(theme.bgSurface)
             Row(
                 Modifier.fillMaxWidth().background(theme.bgSurface).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically

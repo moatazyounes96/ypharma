@@ -190,7 +190,8 @@ fun DoseScreen(
     productId: Long? = null,
     productName: String? = null,
     onBack: () -> Unit = {},
-    onSelectTab: (String) -> Unit = {}
+    onSelectTab: (String) -> Unit = {},
+    onOpenUpdates: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
@@ -236,7 +237,9 @@ fun DoseScreen(
         // host call at all. "open" is the state the calculator has always run in, recorded in the
         // data by the owner's decision on 15 Dec 2026 with that provenance in the row itself; any
         // other value closes the calculator, and a phone with no row says so instead of guessing.
-        val status = com.younes.ypharma.data.LocalDose.status(ctx)
+                val status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.LocalDose.status(ctx)
+        }
         releaseUnknown = status == null
         reviewPending = status != "open"
     }
@@ -250,7 +253,7 @@ fun DoseScreen(
         // columns: the request came back 400, the repository turned it into Resource.Error, and the
         // screen drew "no results" for every query, Augmentin included (reported 11 Dec 2026 from
         // the shipped 1.0.256). YpCatalog.search is the path the search screen and home already use.
-        results = when (val r = loadCatalogResults(q, null)) {
+        results = when (val r = loadCatalogResults(q, null, localContext = ctx)) {
             is Resource.Success -> r.data
             else -> emptyList()
         }
@@ -272,16 +275,13 @@ fun DoseScreen(
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         if (id != null) {
             lookup = ClinicalReference.doseRulesForProduct(id, ctx)
-            // Offline-first: when local database is installed, avoid network detail calls on the dose path.
-            val localInstalled = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Static)
-            // The page's own data, from the phone: the dose screen never needs the catalogue API.
-            val localPid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, id)
-            val detail = localPid?.let {
-                com.younes.ypharma.data.LocalDetail.detail(ctx, it, cat, id, if (arabic) "ar" else "en")
+            val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val localPid = com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, id)
+                localPid?.let {
+                    com.younes.ypharma.data.LocalDetail.detail(ctx, it, cat, id, if (arabic) "ar" else "en")
+                }
             }
             leaflet = detail
-            // The title, the ingredient and the form come from the same row. The card used to show
-            // the name the screen was opened with beside another product's ingredient.
             val resolvedName = if (arabic) (detail?.tradeNameAr ?: detail?.tradeNameEn) else detail?.tradeNameEn
             if (!resolvedName.isNullOrBlank()) selectedName = resolvedName
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
@@ -290,54 +290,29 @@ fun DoseScreen(
                 lastUsed = DoseLastUsed.Entry(id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
             }
         } else if (pid != null) {
-            // Try resolving legacy row id directly from local Part.Static first (100% offline).
-            val localRowNo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val db = com.younes.ypharma.data.DeviceDb.open(ctx, com.younes.ypharma.data.DeviceDb.Part.Static)
-                try {
-                    db?.rawQuery(
-                        "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
-                        arrayOf(pid),
-                    )?.use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
-                } catch (_: Exception) { null }
+            val (localRowNo, detail) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val rn = com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, pid)
+                val d = com.younes.ypharma.data.LocalDetail.detail(
+                    ctx = ctx,
+                    productId = pid,
+                    category = cat,
+                    rowNo = rn ?: 0L,
+                    lang = if (arabic) "ar" else "en",
+                )
+                rn to d
             }
-            if (localRowNo != null && localRowNo > 0L) {
-                val localRow = com.younes.ypharma.data.StaticCatalog.rowFor(ctx, pid)
-                val enName = localRow?.nameEn?.takeIf { it.isNotBlank() } ?: selectedName.orEmpty()
-                val arName = localRow?.nameAr
-                // A pick that carries a product_id but no row number used to leave the old title in
-                // place while the ingredient came from the new product. The file's own name wins.
-                val fileEn = localRow?.nameEn?.takeIf { it.isNotBlank() }
-                val fileAr = localRow?.nameAr?.takeIf { it.isNotBlank() }
-                val shown = if (arabic) (fileAr ?: fileEn) else (fileEn ?: fileAr)
-                if (!shown.isNullOrBlank()) selectedName = shown
+            leaflet = detail
+            val shown = if (arabic) (detail?.tradeNameAr ?: detail?.tradeNameEn) else (detail?.tradeNameEn ?: detail?.tradeNameAr)
+            if (!shown.isNullOrBlank()) selectedName = shown
+            val saveRowNo = localRowNo?.takeIf { it > 0L } ?: detail?.rowNo?.takeIf { it > 0L }
+            if (saveRowNo != null) {
+                val enName = detail?.tradeNameEn?.takeIf { it.isNotBlank() } ?: selectedName.orEmpty()
                 if (enName.isNotBlank()) {
-                    DoseLastUsed.save(ctx, localRowNo, cat, enName, arName)
-                    lastUsed = DoseLastUsed.Entry(localRowNo, cat, enName, arName)
+                    DoseLastUsed.save(ctx, saveRowNo, cat, enName, detail?.tradeNameAr)
+                    lastUsed = DoseLastUsed.Entry(saveRowNo, cat, enName, detail?.tradeNameAr)
                 }
-                lookup = ClinicalReference.doseRulesForProduct(localRowNo, ctx)
-                return@LaunchedEffect
             }
-            val detail = com.younes.ypharma.data.LocalDetail.detail(
-                ctx = ctx,
-                productId = pid,
-                category = cat,
-                rowNo = 0L,
-                lang = if (arabic) "ar" else "en",
-            )
-            if (detail != null) {
-                leaflet = detail
-                if (detail.rowNo > 0L) {
-                    selectedName?.takeIf { it.isNotBlank() }?.let { n ->
-                        DoseLastUsed.save(ctx, detail.rowNo, cat, detail.tradeNameEn ?: n, detail.tradeNameAr)
-                        lastUsed = DoseLastUsed.Entry(detail.rowNo, cat, detail.tradeNameEn ?: n, detail.tradeNameAr)
-                    }
-                    lookup = ClinicalReference.doseRulesForProduct(detail.rowNo, ctx)
-                } else {
-                    lookup = com.younes.ypharma.data.DoseLookup.NotCovered
-                }
-            } else {
-                lookup = com.younes.ypharma.data.DoseLookup.Failed("no local record")
-            }
+            lookup = ClinicalReference.doseRulesForProductId(pid, ctx)
         }
     }
 
@@ -413,19 +388,33 @@ fun DoseScreen(
         bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
         if (reviewPending) {
+            val missingChanging = releaseUnknown && !com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Changing)
             DdNoticeCard(
                 icon = YpIcons.Info,
                 tint = amber,
-                title = if (releaseUnknown) (if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable")
-                else (if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"),
-                body = if (releaseUnknown)
-                    (if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من الاتصال ثم افتح هذه الشاشة مرة أخرى."
-                     else "The app could not check the release state just now, so no dose is calculated. Check your connection and open this screen again.")
-                else
-                    (if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
-                     else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on."),
+                title = when {
+                    missingChanging -> if (arabic) "قاعدة الجرعات غير محمّلة" else "Dosing database not downloaded"
+                    releaseUnknown -> if (arabic) "تعذّر التحقق من حالة الإصدار" else "Release state unavailable"
+                    else -> if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"
+                },
+                body = when {
+                    missingChanging -> if (arabic) "قم بتحميل قاعدة التفاعلات والجرعات من صفحة التحديثات لتشغيل الحاسبة بدون إنترنت."
+                        else "Download the interactions & doses database from Updates to use the calculator offline."
+                    releaseUnknown -> if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من قاعدة البيانات ثم افتح هذه الشاشة مرة أخرى."
+                        else "The app could not check the release state just now, so no dose is calculated. Check the database and open this screen again."
+                    else -> if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
+                        else "The calculator is not released. No dose is calculated until the reviewed rules are approved and the release switch is on."
+                },
                 tokens = tokens,
             )
+            if (missingChanging) {
+                DdPrimaryButton(
+                    label = if (arabic) "فتح صفحة تحميل قواعد البيانات" else "Open database downloads",
+                    tokens = tokens,
+                    onClick = onOpenUpdates,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         run {
@@ -643,13 +632,13 @@ fun DoseScreen(
                             ) {
                             androidx.compose.material3.Slider(
                                 modifier = Modifier.testTag("weight-slider"),
-                                value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
+                                value = (weight ?: 10.0).toFloat().coerceIn(2f, 150f),
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
                                     else String.format(Locale.US, "%.1f", v)
                                     weightConfirmed = false
                                 },
-                                valueRange = 5f..45f,
+                                valueRange = 2f..150f,
                                 colors = androidx.compose.material3.SliderDefaults.colors(
                                     thumbColor = brand,
                                     activeTrackColor = brand,
@@ -657,7 +646,7 @@ fun DoseScreen(
                                 ),
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("5", "25", "45").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
+                                listOf("2", "50", "150").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
                                     DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                 }
                             }
@@ -676,8 +665,8 @@ fun DoseScreen(
                     if (weightOutOfRange) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (arabic) "الوزن المدعوم في الحاسبة بين 5 و 45 كجم"
-                            else "Supported weight range in calculator is 5–45 kg",
+                            if (arabic) "الوزن المدعوم في الحاسبة بين 2 و 150 كجم"
+                            else "Supported weight range in calculator is 2–150 kg",
                             style = ddSt(10.5f, FontWeight.SemiBold, tokens.accentDanger),
                         )
                     }
@@ -763,7 +752,7 @@ fun DoseScreen(
                     }
                     Spacer(Modifier.height(GapInGroup))
                     NumberField(
-                        label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
+                        label = if (arabic) "أو اكتب العمر بالسنين (عمر البالغ يُكتب هنا)" else "Or type the age in years (an adult age goes here)",
                         value = ageYearsText,
                         onValue = { t ->
                             ageYearsText = t

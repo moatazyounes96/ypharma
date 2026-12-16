@@ -23,8 +23,13 @@ internal object LocalDose {
      */
     fun lookup(ctx: Context, legacyRow: Long): DoseLookup? {
         val static = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
         val productId = productUuid(static, legacyRow) ?: return DoseLookup.NotCovered
+        return lookupByProductId(ctx, productId)
+    }
+
+    /** Offline dose lookup directly by catalogue product_id UUID (works even when legacy_row_id is absent). */
+    fun lookupByProductId(ctx: Context, productId: String): DoseLookup? {
+        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
         val profile = profile(changing, productId) ?: return DoseLookup.NotCovered
 
         val key = profile.optString("rule_key").trim()
@@ -101,13 +106,24 @@ internal object LocalDose {
     // ---------------------------------------------------------------- the keys
 
     /** The catalogue's own product id for a legacy row number, through the identifier table. */
-    private fun productUuid(static: DeviceDb.DbHandle, legacyRow: Long): String? = try {
-        static.rawQuery(
-            "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
-            arrayOf(legacyRow.toString())
-        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-    } catch (_: Exception) {
-        null
+    private fun productUuid(static: DeviceDb.DbHandle, legacyRow: Long): String? {
+        val viaLegacy = try {
+            static.rawQuery(
+                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                arrayOf(legacyRow.toString())
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        if (!viaLegacy.isNullOrBlank()) return viaLegacy
+        return try {
+            static.rawQuery(
+                "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
+                arrayOf(legacyRow.toString())
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun profile(changing: DeviceDb.DbHandle, productId: String): JSONObject? = try {

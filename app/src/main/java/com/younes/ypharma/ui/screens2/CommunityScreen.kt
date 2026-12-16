@@ -355,6 +355,7 @@ fun CommunityScreen(
                 .padding(padding)
         ) {
             // TOP BAR
+            com.younes.ypharma.ui.theme.HeaderStatusBarColor(theme.bgSurface)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

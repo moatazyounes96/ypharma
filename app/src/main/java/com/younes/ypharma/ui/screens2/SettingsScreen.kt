@@ -686,13 +686,15 @@ private fun SettingsAppearanceCard(
 
 @Composable
 private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
+    val used = UserTierManager.searchesUsedToday
     val remaining = UserTierManager.remainingSearchesToday
     val limit = UserTierManager.currentTier.dailyLimit
     val curTier = UserTierManager.currentTier
-    val quotaStatus = if (limit == -1) {
-        if (arabic) "غير محدود" else "Unlimited"
-    } else {
-        if (arabic) "متبقي $remaining من $limit" else "$remaining / $limit left"
+    val blocked = UserTierManager.isQuotaBlocked
+    val quotaStatus = when {
+        limit == -1 -> if (arabic) "غير محدود" else "Unlimited"
+        blocked -> if (arabic) "وصلت للحد ($used/$limit)" else "Limit reached ($used/$limit)"
+        else -> if (arabic) "متبقي $remaining من $limit" else "$remaining / $limit left"
     }
     val pct = if (limit > 0) ((remaining.toFloat() / limit) * 100f).toInt().coerceIn(0, 100) else 100
     var inviteCode by remember { mutableStateOf("") }
@@ -719,11 +721,11 @@ private fun SettingsTierCard(arabic: Boolean, tokens: DdTokens, accent: Color) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = quotaStatus,
-                style = ddSt(10f, FontWeight.ExtraBold, tokens.emerald),
+                style = ddSt(10f, FontWeight.ExtraBold, if (blocked) tokens.brand else tokens.emerald),
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(tokens.emeraldSurface)
-                    .border(1.dp, tokens.emeraldBorder, CircleShape)
+                    .background(if (blocked) tokens.brand.copy(alpha = 0.14f) else tokens.emeraldSurface)
+                    .border(1.dp, if (blocked) tokens.brand.copy(alpha = 0.35f) else tokens.emeraldBorder, CircleShape)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }

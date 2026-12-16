@@ -35,9 +35,18 @@ internal object LocalInteractions {
     /** The catalogue's own id for a legacy row number, or null when the static pack has no such row. */
     fun productUuidForRow(ctx: Context, rowNo: Long): String? {
         val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-        return try {
+        val viaLegacy = try {
             staticDb.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        if (!viaLegacy.isNullOrBlank()) return viaLegacy
+        return try {
+            staticDb.rawQuery(
+                "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (_: Exception) {
@@ -61,6 +70,10 @@ internal object LocalInteractions {
                     "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                     arrayOf(rowNo.toString()),
                 ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    ?: staticDb.rawQuery(
+                        "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
+                        arrayOf(rowNo.toString()),
+                    ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
                 if (pid.isNullOrBlank()) {
                     unresolved.add(rowNo)

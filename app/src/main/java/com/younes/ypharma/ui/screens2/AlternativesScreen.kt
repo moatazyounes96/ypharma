@@ -66,7 +66,8 @@ fun AlternativesScreen(
     arabic: Boolean = false,
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {},
-    onOpenDetail: (Long, String) -> Unit = { _, _ -> }
+    onOpenDetail: (Long, String) -> Unit = { _, _ -> },
+    onOpenDetailWithId: ((Long, String, String?) -> Unit)? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -92,11 +93,9 @@ fun AlternativesScreen(
         delay(300)
         // Any department: a biological product's alternatives are biological products, and the
         // picker used to ask for "drugs" only, so it could never find them (M-14).
-        val r = CloudCatalogRepository.searchLocal(query.trim(), null, 20)
-        // A search that failed is not a search that found nothing: the screen says so, the way Home
-        // does with its "Unable to load catalog" card and the way Interactions puts it in words.
+        val r = loadCatalogResults(query.trim(), null, localContext = ctx)
         hitsFailed = r !is Resource.Success
-        hits = if (r is Resource.Success) r.data else emptyList()
+        hits = if (r is Resource.Success) r.data.take(20) else emptyList()
         loading = false
     }
     LaunchedEffect(picked) {
@@ -104,6 +103,7 @@ fun AlternativesScreen(
         val detail = PackageDetail(
             category = p.category,
             rowNo = p.rowNo,
+            productId = p.productId,
             tradeNameEn = p.tradeNameEn,
             tradeNameAr = p.tradeNameAr,
             activeIngredientEn = p.ingredientEn,
@@ -112,21 +112,18 @@ fun AlternativesScreen(
             dosageFormShortAr = p.shortFormAr
         )
         atcLoading = true; atcLoaded = false; atcFailed = false
-        // The picked row carries a row number; the file is keyed by product_id. Without this the
-        // local reads were never asked at all, and the screen claimed the catalog was empty.
-        val pid = detail.productId
-            ?: com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, detail.rowNo)
+        val pid = detail.productId?.takeIf { it.isNotBlank() }
+            ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, detail.rowNo)
+            }
         val pov = AlternativesPeersOverride
         if (pov != null) {
-            // A test frame supplies both lists; the live path asks the catalogue for each.
             peers = pov; peersLoading = false; peersLoaded = true
         } else {
             peersLoading = true; peersLoaded = false
-            // Same ATC code, from the catalogue file - the sheet and the medicine page now share one
-            // source, so they cannot disagree (owner's rule: nothing on a screen asks a server).
-            val fetched = pid?.let { com.younes.ypharma.data.LocalDetail.altRows(ctx, it, detail.category) }
-            // A failed request is not an empty answer: the card says it could not check, the way the
-            // Availability card does, instead of claiming there are no similar medicines.
+            val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                pid?.let { com.younes.ypharma.data.LocalDetail.altRows(ctx, it, detail.category) }
+            }
             peersFailed = fetched == null
             peers = fetched ?: emptyList()
             peersLoading = false; peersLoaded = true
@@ -135,9 +132,9 @@ fun AlternativesScreen(
         if (aov != null) {
             atc = aov
         } else {
-            // The ATC group comes from the phone's own file: the product's code, then its level-3
-            // prefix. Null here means the catalogue file is not installed, not that the group is empty.
-            val r = pid?.let { com.younes.ypharma.data.LocalDetail.atcAlternatives(ctx, it) }
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                pid?.let { com.younes.ypharma.data.LocalDetail.atcAlternatives(ctx, it) }
+            }
             atcFailed = r == null
             atc = r
         }
@@ -321,7 +318,7 @@ fun AlternativesScreen(
                 }
                 val refPrice = picked?.price?.toDoubleOrNull()
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
-                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L) ({ onOpenDetail(a.rowNo, cat) }) else null) }
+                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
             }
 
             // البدائل العلاجية: the same ATC group, which is a different molecule with the same
@@ -384,7 +381,7 @@ fun AlternativesScreen(
                 val refPrice = picked?.price?.toDoubleOrNull()
                 // No saving badge here: a cheaper different molecule is not a discount on this one.
                 val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
-                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic, onClick = if (peer.rowNo > 0L) ({ onOpenDetail(peer.rowNo, cat) }) else null) }
+                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic, onClick = if (peer.rowNo > 0L || !peer.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(peer.rowNo, cat, peer.productId) ?: onOpenDetail(peer.rowNo, cat) }) else null) }
             }
         }
     }
