@@ -122,15 +122,21 @@ internal object LocalInteractions {
             // The product keeps its own ingredient rows for display, so nothing is renamed on screen.
             val queryIdOf = IngredientBaseMap.resolve(staticDb, allIngIds)
             fun queryId(id: String): String = queryIdOf[id] ?: id
-            val allQueryIds = allIngIds.map { queryId(it) }.distinct()
+            // Both the row the product is linked to and its base are asked about. Asking only the base
+            // would lose the pairs the dataset records on the salt row itself (calcium carbonate carries
+            // its own pairs), and asking only the row would miss the base's pairs: the union has both.
+            val allQueryIds = allIngIds.flatMap { listOf(it, queryId(it)) }.distinct()
 
             val ingNameById = HashMap<String, String>()
             val productsByIng = HashMap<String, MutableList<ProdInfo>>()
             for (p in resolved) {
                 for (ing in p.ingredients) {
                     ingNameById.putIfAbsent(ing.id, ing.nameEn)
-                    // Keyed by the base id, so a product linked to a salt is found under its base.
-                    productsByIng.getOrPut(queryId(ing.id)) { ArrayList() }.add(p)
+                    // Keyed by the row and by its base: a product linked to a salt is found under both,
+                    // so a pair on either side names the right products.
+                    productsByIng.getOrPut(ing.id) { ArrayList() }.add(p)
+                    val baseId = queryId(ing.id)
+                    if (baseId != ing.id) productsByIng.getOrPut(baseId) { ArrayList() }.add(p)
                 }
             }
 
@@ -275,7 +281,7 @@ internal object LocalInteractions {
 
             val productResults = resolved.map { p ->
                 val mappedIngs = p.ingredients.map { ing ->
-                    val cov = coveredIngIds.contains(queryId(ing.id))
+                    val cov = coveredIngIds.contains(ing.id) || coveredIngIds.contains(queryId(ing.id))
                     InteractionIngredient(
                         name = ing.nameEn,
                         nameAr = ing.nameAr,
