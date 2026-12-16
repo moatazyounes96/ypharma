@@ -44,6 +44,11 @@ internal object OfflineBundle {
         val atc: String?,
         val ingEn: String?,
         val ingAr: String?,
+        /** The company, so the search card can name it beside the form (owner, 16 Dec 2026). */
+        val companyEn: String? = null,
+        val companyAr: String? = null,
+        /** The cheapest current pack price, which is the price the card shows. */
+        val priceEgp: Double? = null,
     ) {
         /**
          * The lowercase name and ingredient, computed once when the bundle is parsed.
@@ -54,6 +59,8 @@ internal object OfflineBundle {
          * strings `lowercase()` produced; only the moment they are produced moved.
          */
         val nameEnLower: String = nameEn.lowercase()
+        /** The Arabic name lowercased once, so an Arabic query can rank like an English one. */
+        val nameArLower: String? = nameAr?.lowercase()
         val ingEnLower: String? = ingEn?.lowercase()
     }
 
@@ -129,6 +136,9 @@ internal object OfflineBundle {
                 atc = p[9].trim().takeIf { it.isNotEmpty() },
                 ingEn = p[10].trim().takeIf { it.isNotEmpty() },
                 ingAr = p[11].trim().takeIf { it.isNotEmpty() },
+                companyEn = p.getOrNull(12)?.trim()?.takeIf { it.isNotEmpty() },
+                companyAr = p.getOrNull(13)?.trim()?.takeIf { it.isNotEmpty() },
+                priceEgp = p.getOrNull(14)?.trim()?.toDoubleOrNull(),
             )
         }
         return out
@@ -202,6 +212,9 @@ internal object OfflineBundle {
                         atc = if (c.isNull(9)) null else c.getString(9),
                         ingEn = if (c.isNull(10)) null else c.getString(10),
                         ingAr = if (c.isNull(11)) null else c.getString(11),
+                        companyEn = if (c.isNull(12)) null else c.getString(12),
+                        companyAr = if (c.isNull(13)) null else c.getString(13),
+                        priceEgp = if (c.isNull(14)) null else c.getDouble(14),
                     )
                 )
             }
@@ -217,10 +230,14 @@ internal object OfflineBundle {
     private const val ALL_ROWS_SQL = """
         SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
                df.name_en, df.name_ar, p.company_id, p.atc_code,
-               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | ')
+               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
+               co.name_en, co.name_ar,
+               (SELECT min(pk.price_egp) FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0)
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN company co ON co.company_id = p.company_id
         LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
         LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
         GROUP BY p.product_id
@@ -233,7 +250,10 @@ internal object OfflineBundle {
     fun search(query: String, dept: String?, limit: Int = 40): List<SearchIdxRow>? {
         if (rows.isEmpty()) return null
         val q = query.trim()
-        if (q.length < 2) return null
+        // One character is a search. The owner, 16 Dec 2026: «متربطش البحث باول حرفين خليها من اول
+        // حرف عادى». A one-letter query scans the same rows as a two-letter one, so the cost is the
+        // same and the list is capped at [limit] either way.
+        if (q.isEmpty()) return null
         val ql = q.lowercase()
         val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
         val scored = ArrayList<Pair<Int, Row>>()
@@ -266,6 +286,14 @@ internal object OfflineBundle {
                 shortFormAr = r.formAr,
                 ingredientEn = r.ingEn,
                 ingredientAr = r.ingAr,
+                companyEn = r.companyEn,
+                companyAr = r.companyAr,
+                // The card pulls the first number out of this string, so a plain two-decimal value is
+                // what it wants. Null when the product has no current price, and the card shows none.
+                price = r.priceEgp?.let { v ->
+                    if (v % 1.0 == 0.0) String.format(java.util.Locale.US, "%.0f", v)
+                    else String.format(java.util.Locale.US, "%.2f", v)
+                },
             )
         }
         Perf.end("search-build")
@@ -275,13 +303,20 @@ internal object OfflineBundle {
     /** The same five literal tiers the name index uses, and nothing else. */
     internal fun tier(ql: String, r: Row): Int? {
         val en = r.nameEnLower
+        val ar = r.nameArLower
         return when {
             en == ql -> 0
+            // An Arabic exact match ranks with an English one. Before this, the Arabic name was only
+            // ever tested with `contains` at tier 4, so an Arabic search for a name the catalogue has
+            // exactly was ranked below every English name that merely contained the letters.
+            ar == ql -> 0
             en.startsWith(ql) -> 1
+            ar?.startsWith(ql) == true -> 1
             startsWord(en, ql) -> 2
+            ar != null && startsWord(ar, ql) -> 2
             r.ingEnLower?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
             en.contains(ql) -> 4
-            r.nameAr?.contains(ql) == true -> 4
+            ar?.contains(ql) == true -> 4
             else -> null
         }
     }

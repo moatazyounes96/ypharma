@@ -131,12 +131,16 @@ internal fun CatalogResultCard(
                 tradeNameEn = item.tradeNameEn,
                 tradeNameAr = if (isArabicView) arName else null,
                 category = item.category,
-                manufacturer = null,
+                // The company, beside the form: the owner asked for it on the search card on 16 Dec,
+                // and it is the field that tells two products with one trade name apart.
+                manufacturer = if (isArabicView) (item.companyAr ?: item.companyEn) else item.companyEn,
                 activeIngredient = activeIng,
                 strength = strengthStr,
                 packSize = null,
                 form = form,
-                route = route,
+                // The route stays off the search card (owner, 16 Dec: «فكك من طريقة التناول حط الشكل
+                // الدوائى بايقونته»). The form and its icon are what the card carries.
+                route = null,
                 price = item.price?.lineSequence()?.firstOrNull()?.let { cleanLeafletLine(it) }?.let { Regex("[0-9]+(?:\\.[0-9]+)?").find(it)?.value }?.takeIf { it.isNotEmpty() }?.let { raw -> raw.toDoubleOrNull()?.let { v -> if (v % 1.0 == 0.0) java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(v.toLong()) else java.text.NumberFormat.getNumberInstance(java.util.Locale.US).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(v) } ?: raw },
                 arabicView = isArabicView,
                 onClick = onClick,
