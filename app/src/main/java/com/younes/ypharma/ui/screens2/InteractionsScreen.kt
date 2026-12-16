@@ -532,9 +532,9 @@ fun InteractionsScreen(
                                 }
 
                                 d.ingredientCount == 0 -> Text(
-                                    if (arabic) (if (d.rolesKnown) "لا توجد أي مادة فعالة مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة."
+                                    if (arabic) (if (d.rolesKnown) "لا يوجد ربط لمادة فعالة على هذا المستحضر في الملف، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. هذا نقص في البيانات وليس نتيجة، ولا يعني أن المستحضر بلا مادة فعالة."
                                                  else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
-                                    else (if (d.rolesKnown) "No active ingredients are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."
+                                    else (if (d.rolesKnown) "No active ingredient is linked to this product in the file, so there is nothing to compare with the interaction dataset. That is a gap in the data, not a result, and it does not mean the product has no active substance."
                                           else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
                                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                     else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)

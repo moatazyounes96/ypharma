@@ -362,6 +362,25 @@ private fun strengthParts(p: PackageDetail): List<String> =
     )
 
 /**
+ * The strength token with its substance name in Arabic, taken from the product's own ingredient row.
+ *
+ * Ringer's strength is "Sodium Chloride 8.6 g per litre + Potassium Chloride 0.3 g per litre + ...",
+ * and the Arabic screen printed those names in Latin while the ingredient card right below showed
+ * «كلوريد الصوديوم» from the same product's ingredient rows (owner, 16 Dec 2026). The token order and
+ * the ingredient order come from the same composition sentence, so the name is swapped by position
+ * and only when the token actually starts with a Latin name. A token with no matching Arabic name
+ * keeps its number and unit and loses the Latin name: a bare figure is better than English in an
+ * Arabic line.
+ */
+internal fun arabicStrengthToken(token: String, arabicName: String?): String {
+    val latin = Regex("^([A-Za-z][A-Za-z0-9 (),.'\\-]*?)\\s+(?=\\d)")
+    val m = latin.find(token) ?: return token
+    val name = arabicName?.trim().orEmpty()
+    return if (name.isNotEmpty()) token.replaceRange(m.range, name + " ")
+    else token.removeRange(m.range)
+}
+
+/**
  * Drops a token that is only a volume: "5 ml" with no mass in it is the pack size, not a strength.
  *
  * The Augmentin 156 mg/5 ml row stores its strength as "156 mg/5 ml + 5 ml + 125 mg + ...", and the
@@ -435,6 +454,8 @@ internal fun dropSaltEquivalents(doses: List<String>, evidence: String?): List<S
  */
 internal fun localizeDose(d: String): String {
     var r = d
+    // "per litre" is a unit written as words, not a substance: it becomes «/لتر» (owner, 16 Dec 2026).
+    r = Regex("(?i)\\s*per\\s+lit(?:re|er)\\b").replace(r, "/لتر")
     val units = listOf(
         "mcg" to "ميكروجرام", "µg" to "ميكروجرام", "mg" to "مجم", "ml" to "مل",
         "iu" to "وحدة دولية", "g" to "جم", "l" to "لتر"
@@ -793,7 +814,9 @@ fun DetailScreen(
                         // take the same Arabic-Indic digits the rest of the card uses.
                         val ddRows = ingredientRows(p, ar)
                         // Same rule as the ingredient rows: the unit is worded for the screen.
-                        val ddConc = strengthParts(p).map { if (ar) localizeDose(it) else it }
+                        val ddConc = strengthParts(p).mapIndexed { i, t ->
+                            if (ar) localizeDose(arabicStrengthToken(t, ddRows.getOrNull(i)?.first)) else t
+                        }
                         DdHeroCard(
                             model = DdHeroModel(
                                 name = ddName,
