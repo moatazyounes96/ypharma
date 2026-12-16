@@ -46,4 +46,11 @@ jobs:
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
           aws s3 cp ci/logos/logos.version.txt "s3://${R2_BUCKET}/logos.version.txt" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
-          echo "served: https://ypharma-leaflet.moatazyounes96.workers.dev/logos.version.txt"
+          # The Worker proxies a fixed list of root names (static, changing, leaflet) plus releases/,
+          # so the same two files also go under releases/ where the route already exists. Whichever
+          # path the Worker answers, the pack is there.
+          aws s3 cp ci/logos/logos.v1.db.xz.ypenc "s3://${R2_BUCKET}/releases/logos.v1.db.xz.ypenc" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          aws s3 cp ci/logos/logos.version.txt "s3://${R2_BUCKET}/releases/logos.version.txt" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "tried: https://ypharma-leaflet.moatazyounes96.workers.dev/logos.version.txt and /releases/logos.version.txt"
