@@ -1,8 +1,8 @@
-request: batch-1283-d 2026-12-16T15:35:27Z
-commit: 47d53a4
+request: batch-1284-strength 2026-12-16T16:58:58Z
+commit: db0bf38
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 1m 21s
+BUILD SUCCESSFUL in 1m 49s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -10,8 +10,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues FROM-CACHE
-> Task :app:checkDebugAarMetadata
 > Task :app:processDebugGoogleServices FROM-CACHE
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -29,7 +29,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1514:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797435374617.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797440362111.json
 
-BUILD SUCCESSFUL in 1m 21s
+BUILD SUCCESSFUL in 1m 49s
 17 actionable tasks: 14 executed, 3 from cache
