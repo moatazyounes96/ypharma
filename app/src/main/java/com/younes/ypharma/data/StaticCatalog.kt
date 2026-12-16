@@ -43,6 +43,8 @@ internal object StaticCatalog {
         val formAr: String?,
         val companyId: String?,
         val atc: String?,
+        /** The cheapest current price, or null when the catalogue has none. Ranking only. */
+        val priceFrom: Double? = null,
     ) {
         val nameEnLower: String = nameEn.lowercase()
         val nameArLower: String? = nameAr?.lowercase()
@@ -50,7 +52,7 @@ internal object StaticCatalog {
 
     private const val COLUMNS = """
         p.product_id, d.code, p.trade_name_en, p.trade_name_ar, p.name_key, p.name_key_ar,
-        p.strength_display, df.name_en, df.name_ar, p.company_id, p.atc_code
+        p.strength_display, df.name_en, df.name_ar, p.company_id, p.atc_code, p.price_from_egp
     """
 
     private const val FROM = """
@@ -71,6 +73,7 @@ internal object StaticCatalog {
         formAr = if (c.isNull(8)) null else c.getString(8),
         companyId = if (c.isNull(9)) null else c.getString(9),
         atc = if (c.isNull(10)) null else c.getString(10),
+        priceFrom = if (c.columnCount > 11 && !c.isNull(11)) c.getDouble(11) else null,
     )
 
     /**
@@ -151,17 +154,24 @@ internal object StaticCatalog {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
         val q = query.trim().lowercase()
         if (q.isEmpty()) return emptyList()
-        val out = ArrayList<Row>(limit)
-        val seen = HashSet<String>(limit * 2)
+        // Every hit keeps the tier it came from, so the owner's rule of 16 Dec can be applied at the
+        // end: anything with a price above anything without, and inside each of those two groups the
+        // match order unchanged. Collected up to twice the limit so a priced row found at a later
+        // tier can still rise above an unpriced row from an earlier one.
+        val cap = limit * 2
+        val out = ArrayList<Pair<Int, Row>>(cap)
+        val seen = HashSet<String>(cap * 2)
         val deptClause = if (dept != null) " AND d.code = ?" else ""
 
+        var tier = 0
         fun run(sql: String, args: List<String>) {
-            if (out.size >= limit) return
+            val thisTier = tier++
+            if (out.size >= cap) return
             try {
                 db.rawQuery(sql, args.toTypedArray()).use { c ->
-                    while (c.moveToNext() && out.size < limit) {
+                    while (c.moveToNext() && out.size < cap) {
                         val r = row(c)
-                        if (seen.add(r.productId)) out.add(r)
+                        if (seen.add(r.productId)) out.add(thisTier to r)
                     }
                 }
             } catch (_: Exception) {
@@ -201,7 +211,12 @@ internal object StaticCatalog {
         // 5. the name contains it
         run("SELECT $COLUMNS $FROM WHERE (p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')$deptClause LIMIT ${limit * 8}",
             args("%$qLike%", "%$qLike%"))
+        // Priced first, then unpriced; inside each group the tier order, and inside a tier the order
+        // the queries returned. sortedWith is stable, so nothing else moves.
         return out
+            .sortedWith(compareBy({ if (it.second.priceFrom == null) 1 else 0 }, { it.first }))
+            .map { it.second }
+            .take(limit)
     }
 
     /** How many products the file holds, for the updates page and for a sanity check. */
