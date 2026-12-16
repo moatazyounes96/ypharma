@@ -347,10 +347,12 @@ internal object OfflineBundle {
         // 1: the name starts with it - a range on the indexed key, never a LIKE
         run("((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))",
             listOf(ql, hi, ql, hi), limit * 2)
-        // 2: a word in the name starts with it
-        val wordLikes = WORD_DELIMS.map { "%$it$like%" }
-        run("(" + WORD_DELIMS.joinToString(" OR ") { "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')" } + ")",
-            WORD_DELIMS.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
+        // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
+        val delims = listOf(' ', '-', '/', '(')
+        val wordClause = delims.joinToString(" OR ") {
+            "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')"
+        }
+        run("($wordClause)", delims.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
         // 3: an active ingredient contains it
         run("(i.name_key LIKE ? ESCAPE '\\' OR i.inn_name_ar LIKE ? ESCAPE '\\')",
             listOf("%$like%", "%$like%"), limit * 2)
