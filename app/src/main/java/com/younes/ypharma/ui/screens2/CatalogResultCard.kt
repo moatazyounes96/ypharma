@@ -63,8 +63,18 @@ internal suspend fun loadCatalogResults(
             local.load(localContext.applicationContext)
         }
     }
-    // The scan runs over every row in the file (81k), so it must not sit on the frame thread:
-    // the keystroke used to pay for it on the main dispatcher (1279).
+    // Straight out of the catalogue file first: the in-memory path has to load all 81,091 rows
+    // before it can scan them, and that load - not the scan - is what made the first search after
+    // launch sit on a skeleton (measured 16 Dec 2026: 556 ms for the load query alone on a desktop,
+    // several times that through SQLCipher on a phone, against ~1 ms for the indexed tiers).
+    val fromDb = if (localContext != null) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
+        }
+    } else null
+    if (fromDb != null) return Resource.Success(fromDb)
+    // The in-memory copy stays as the fallback: if the database path fails for any reason the user
+    // still sees results instead of an empty screen.
     val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         local.search(query, dept)
     }
