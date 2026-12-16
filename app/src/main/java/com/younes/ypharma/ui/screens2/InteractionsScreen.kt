@@ -514,10 +514,8 @@ fun InteractionsScreen(
                                     if (d.ingredientCount == 1) {
                                         if (arabic) "لهذا المستحضر مادة فعالة واحدة في قاعدة البيانات، فلا يوجد زوج داخله. تظهر تداخلاته مع دواء آخر عند إضافته."
                                         else "This product has one active ingredient in the dataset, so there is no pair inside it. Its interactions with another medicine appear when you add that medicine."
-                                    } else if (arabic) (if (d.rolesKnown) "المواد الفعالة المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
-                                                 else "المكوّنات المسجّلة: ${d.coveredCount} من ${d.ingredientCount} في قاعدة البيانات. لا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة.")
-                                    else (if (d.rolesKnown) "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "active ingredient", "active ingredients")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."
-                                          else "The dataset covers ${d.coveredCount} of this product's ${d.ingredientCount} ${plural(d.ingredientCount, "recorded component", "recorded components")} and records no interaction between them. A missing record is a gap in the data, not a confirmation of safety."),
+                                    } else if (arabic) "هذا المستحضر ${d.ingredientCount} مكوّنًا في الملف، ${d.coveredCount} منها لها سجل تداخل فيه، ولا يحتوي السجل على تداخل بينها. غياب السجل نقص في البيانات، وليس تأكيدًا للسلامة."
+                                    else "This product has ${d.ingredientCount} ${plural(d.ingredientCount, "component", "components")} in the file, ${d.coveredCount} of which have interaction records there, and the file records no interaction between them. A missing record is a gap in the data, not a confirmation of safety.",
                                     style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                                     else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                                 )
@@ -759,16 +757,27 @@ private fun sameAsQuotedSentence(citation: String, quote: String?): Boolean {
 /** Which of the product's ingredients the dataset knows, in the catalog's own Arabic name when available. */
 @Composable
 private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, arabic: Boolean) {
+    // The file records every component of the product, actives and excipients alike, so the heading
+    // says components. Calling the list "active ingredients" made dextrose and water read as
+    // ingredients that should have had interactions (owner, 16 Dec 2026).
     Text(
-        if (d.rolesKnown) (if (arabic) "المواد الفعالة" else "Active ingredients")
-        else (if (arabic) "المكوّنات المسجّلة" else "Recorded components"),
+        if (arabic) "المكوّنات المسجّلة في الملف" else "Components recorded in the file",
         style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ddTokens().textSecondary)
         else YpType.Body.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ddTokens().textSecondary)
     )
+    Text(
+        if (arabic) "ليست كلها مواد فعالة: الملف يسرد ما في المستحضر كما ورد في مصدره."
+        else "Not all of them are active substances: the file lists what the product contains, as its source states it.",
+        style = if (arabic) YpType.Body.ar().copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+        else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
+    )
     d.ingredients.forEach { ing ->
         val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
-        val tag = if (ing.covered) (if (arabic) "مشمولة" else "in dataset")
-        else (if (arabic) "غير مشمولة" else "not covered")
+        // "has records in this file" / "no record in this file". Not "not an interaction substance":
+        // an ingredient can be absent from the dataset because it was never sourced, which is a
+        // different fact from having been checked and found clean (owner, 16 Dec 2026).
+        val tag = if (ing.covered) (if (arabic) "له سجل تداخل" else "has interaction records")
+        else (if (arabic) "لا يوجد له سجل في الملف" else "no record in this file")
         // The row's order is written out per language instead of being mirrored by the layout
         // direction, and the weight sits between the name and the tag. Both ways this row has been
         // wrong are on record: run 48483158344 put the bullet on the left with the tag jammed
