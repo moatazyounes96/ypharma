@@ -227,6 +227,26 @@ fun UpdatesScreen(
         bottomBar = null,
     ) {
         if (dbSetupMode) {
+            // First run with nothing on the phone: say plainly that one download needs a network,
+            // above the per-file rows, so the state is not a bare list of files. The rows below it
+            // carry the progress and the failure text for each file.
+            DdCard(
+                tokens = tokens,
+                radius = 20.dp,
+                watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) },
+            ) {
+                Text(
+                    if (arabic) "التطبيق يحتاج اتصالاً بالإنترنت مرة واحدة لتنزيل بيانات الأدوية"
+                    else "The app needs an internet connection once to download the medicine data",
+                    style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (arabic) "بعد اكتمال التنزيل يعمل البحث والأدوات بدون إنترنت. البحث لا يعمل قبل ذلك."
+                    else "Once the download finishes, search and the tools work offline. Until then search does not work.",
+                    style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                )
+            }
             DbSectionCard(
                 arabic = arabic,
                 tokens = tokens,
@@ -259,7 +279,7 @@ fun UpdatesScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (arabic) "تخطي والمتابعة لاحقاً" else "Skip and continue later",
+                            if (arabic) "المتابعة بدون بيانات (البحث لن يعمل)" else "Continue without data (search will not work)",
                             style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
                         )
                     }
