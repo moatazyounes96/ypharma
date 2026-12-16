@@ -939,8 +939,8 @@ object DeviceDb {
     }
 
     /**
-     * Each of the three files proves itself by the table it exists for: the static file by products,
-     * the changing file by interaction pairs, the leaflet file by leaflet blobs. Only the static file
+     * Each file proves itself by the table it exists for: the static file by products, the changing
+     * file by interaction pairs, the logos file by its logo rows, the leaflet file by leaflet blobs. Only the static file
      * carries `build_info`, so that marker is checked where it exists and the row count is the test
      * that works for all three. The sha256 is the real check; this one catches a file that is our
      * shape but the wrong file, which is what a mislabelled upload looks like.
@@ -949,6 +949,7 @@ object DeviceDb {
         val table = when (part) {
             Part.Static -> "product"
             Part.Changing -> "interaction_pair"
+            Part.Logos -> "logo"
             Part.Leaflet -> "leaflet"
         }
         return try {
