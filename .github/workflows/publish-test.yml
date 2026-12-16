@@ -183,53 +183,14 @@ jobs:
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
           echo "copied to the bucket: https://ypharma-leaflet.moatazyounes96.workers.dev/releases/$name"
 
-      # cPanel refuses to overwrite and this build has no delete function that works, so every run
-      # writes its own file name. The version row points at the exact name, so the URL never needs
-      # to be rewritten in place.
-      - name: Upload the signed APK (test copy and live copy)
-        env:
-          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-          CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
-          CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
-        run: |
-          set -euo pipefail
-          [ -n "${CPANEL_TOKEN:-}" ] || { echo "::error::CPANEL_TOKEN is not set"; exit 1; }
-          name="ypharma-${YPHARMA_VC}-r${GITHUB_RUN_NUMBER}.apk"
-          cp app-release-signed.apk "/tmp/$name"
-          echo "uploading $name ($(stat -c%s "/tmp/$name") bytes)"
-          for dir in /public_html/ypharma.kineticegypt.com/releases/test /public_html/ypharma.kineticegypt.com/releases; do
-            echo "-> $dir"
-            # This endpoint intermittently answers "You must specify at least one file to upload"
-            # for a body it has accepted before (leaflet seal run 49580187991, publish run 49605274124),
-            # so each directory gets three attempts before the step gives up.
-            ok=""
-            # Run 36 for 1271 failed all three attempts on the first directory while the same token
-            # answered the file list from outside, so the refusal is the endpoint's, not the token's:
-            # more attempts, spaced further apart.
-            for attempt in 1 2 3 4 5 6; do
-              resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
-                -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-                -F "dir=$dir" \
-                -F "file-1=@/tmp/$name") || { echo "attempt $attempt: request failed for $dir"; sleep 5; continue; }
-              echo "$resp" | head -c 800
-              echo
-              if echo "$resp" | grep -q '"status":1'; then ok="yes"; break; fi
-              echo "attempt $attempt: cPanel refused $dir, retrying"
-              sleep 10
-            done
-            [ -n "$ok" ] || { echo "::error::cPanel refused the upload to $dir after six attempts"; exit 1; }
-          done
-          echo "uploaded $name to /releases/test and /releases"
-          echo "https://ypharma.kineticegypt.com/releases/test/$name"
-          echo "https://ypharma.kineticegypt.com/releases/$name"
-
-      # The numbers the release row needs, read from the host rather than from the build directory,
-      # and written to the job summary so they are readable without downloading a 24 MB file.
-      - name: Prove the published APK from the host
+      # The numbers the release row needs, read from what actually serves the file - the bucket behind
+      # the Worker, which is the only release path left now that the host copy is gone - and written to
+      # the job summary so they are readable without downloading a 24 MB file.
+      - name: Prove the published APK from the bucket
         run: |
           set -euo pipefail
           name="ypharma-${YPHARMA_VC}-r${GITHUB_RUN_NUMBER}.apk"
-          url="https://ypharma.kineticegypt.com/releases/$name"
+          url="https://ypharma-leaflet.moatazyounes96.workers.dev/releases/$name"
           local_bytes=$(stat -c%s app-release-signed.apk)
           local_sha=$(sha256sum app-release-signed.apk | cut -d' ' -f1)
           curl -fsS -o /tmp/published.apk "$url"
