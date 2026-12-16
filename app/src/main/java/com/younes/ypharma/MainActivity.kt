@@ -186,11 +186,12 @@ class MainActivity : ComponentActivity() {
                 messageId = msgId,
                 title = title ?: "ypharma",
                 body = body.orEmpty(),
-                kind = kind,
+                kind = kind ?: "",
                 target = target,
                 versionCode = versionCode,
             )
-            val idToRead = pushId ?: recorded?.id
+            // record() answers whether it inserted a row, not the row: the id to read is the push id.
+            val idToRead = pushId
             if (!idToRead.isNullOrBlank()) {
                 com.younes.ypharma.data.LocalPushInbox.markRead(applicationContext, idToRead)
             }
