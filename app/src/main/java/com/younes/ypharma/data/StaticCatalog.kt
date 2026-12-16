@@ -84,6 +84,9 @@ internal object StaticCatalog {
         val companyAr: String?,
         val packEn: String?,
         val packAr: String?,
+        /** The route in the file's own canonical wording: Oral, Topical, Inhalation. */
+        val routeEn: String? = null,
+        val routeAr: String? = null,
     )
 
     fun identityFor(ctx: Context, productId: String): Identity? {
@@ -91,10 +94,12 @@ internal object StaticCatalog {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
         return try {
             db.rawQuery(
-                """SELECT c.name_en, c.name_ar, pk.pack_description_en, pk.pack_description_ar
+                """SELECT c.name_en, c.name_ar, pk.pack_description_en, pk.pack_description_ar,
+                          r.route_std_en, r.route_std_ar
                    FROM product p
                    LEFT JOIN company c ON c.company_id = p.company_id
                    LEFT JOIN pack pk ON pk.product_id = p.product_id AND pk.is_current = 1
+                   LEFT JOIN product_form_route r ON r.product_id = p.product_id
                    WHERE p.product_id = ? LIMIT 1""",
                 arrayOf(productId),
             ).use { cur ->
@@ -104,6 +109,8 @@ internal object StaticCatalog {
                         companyAr = if (cur.isNull(1)) null else cur.getString(1),
                         packEn = if (cur.isNull(2)) null else cur.getString(2),
                         packAr = if (cur.isNull(3)) null else cur.getString(3),
+                        routeEn = if (cur.isNull(4)) null else cur.getString(4),
+                        routeAr = if (cur.isNull(5)) null else cur.getString(5),
                     )
                 } else null
             }

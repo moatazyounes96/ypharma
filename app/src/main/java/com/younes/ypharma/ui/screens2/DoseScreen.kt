@@ -9,10 +9,15 @@ private class ShownSuggestion(
     val name: String,
     val strength: String?,
     val form: String?,
+    val route: String?,
     val company: String?,
     val pack: String?,
 ) {
-    val key: String = listOf(name, strength ?: "", form ?: "", company ?: "", pack ?: "").joinToString("|")
+    /** What the row shows. Two lines that match on this look identical to the reader. */
+    val displayKey: String = listOf(name, strength ?: "", form ?: "", route ?: "", company ?: "").joinToString("|")
+
+    /** What decides whether two catalogue rows are the same row: the pack counts too. */
+    val key: String = displayKey + "|" + (pack ?: "")
 }
 
 
@@ -524,8 +529,16 @@ fun DoseScreen(
                         ?.takeIf { it.isNotBlank() }
                     val pack = (if (arabic) (ident?.packAr ?: ident?.packEn) else ident?.packEn)
                         ?.takeIf { it.isNotBlank() }
-                    ShownSuggestion(row, name, strength, form, company, pack)
+                    // The route in the file's own canonical wording, so every row says Oral or Topical
+                    // the same way the rest of the app does (owner, 16 Dec: «وخلي طريقة التناول تظهر»).
+                    val route = (if (arabic) (ident?.routeAr ?: ident?.routeEn) else ident?.routeEn)
+                        ?.takeIf { it.isNotBlank() }
+                    ShownSuggestion(row, name, strength, form, route, company, pack)
                 }.distinctBy { it.key }
+                // If two lines still read the same - same name, strength, form, route and company, a
+                // different pack - the pack joins those two lines, because a difference the reader
+                // cannot see is the bug he reported.
+                val perDisplay = shownRows.groupingBy { it.displayKey }.eachCount()
                 shownRows.forEach { shown ->
                     val row = shown.row
                     val sugStrength = shown.strength
@@ -561,8 +574,9 @@ fun DoseScreen(
                         val beside = listOfNotNull(
                             sugStrength,
                             sugForm?.takeIf { it.isNotBlank() },
+                            shown.route,
                             shown.company,
-                            shown.pack,
+                            if ((perDisplay[shown.displayKey] ?: 0) > 1) shown.pack else null,
                         ).joinToString(" · ")
                         if (beside.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
