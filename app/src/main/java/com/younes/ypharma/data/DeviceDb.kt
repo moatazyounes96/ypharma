@@ -120,22 +120,9 @@ object DeviceDb {
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
         ),
-        /**
-         * The company logos, one row per normalised company key. Optional until the pack is on the
-         * worker: a build that shipped it as required would make every phone try to download a file
-         * that does not exist yet. It flips to required in the build after the pack is published.
-         */
-        Logos(
-            key = "logos",
-            labelAr = "شعارات الشركات",
-            labelEn = "Company logos",
-            codec = "xz",
-            dbName = "logos.v1.db",
-            partName = "logos.v1.db.part",
-            versionName = "logos.v1.version",
-            metaName = "logos.v1.meta",
-            optional = true,
-        ),
+        // The company logos are NOT a downloadable part. Moa, 16 Dec 2026: «ماتعملهم» - the logos
+        // come from the hosted PNG table exactly as they did before, and nothing on the phone waits
+        // for a logos pack that will never be published.
         Leaflet(
             key = "leaflet",
             labelAr = "نشرات الأدوية",
@@ -1025,7 +1012,6 @@ object DeviceDb {
         val table = when (part) {
             Part.Static -> "product"
             Part.Changing -> "interaction_pair"
-            Part.Logos -> "logo"
             Part.Leaflet -> "leaflet"
         }
         return try {
