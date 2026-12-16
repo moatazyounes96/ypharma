@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.AppUpdate
 import com.younes.ypharma.AppUpdater
+import com.younes.ypharma.data.CatalogueAutoUpdate
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
@@ -127,6 +128,32 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
     } else {
         val shape = RoundedCornerShape(12.dp)
         DdCard(tokens, radius = 24.dp, padding = 16.dp) {
+            // A newer data file, before he opens التحديثات at all (owner, 16 Dec: an update that only
+            // shows inside that page is an update he never sees). Tapping it opens the page; nothing
+            // downloads from here.
+            val dataOffer = CatalogueAutoUpdate.offer
+            if (dataOffer != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tokens.recessed)
+                        .clickable { onOpenUpdates() }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        (if (arabic) "تحديث بيانات متاح · " else "Data update available · ") + mb(dataOffer.bytes, arabic),
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        if (arabic) "عرض" else "View",
+                        style = ddSt(11.5f, FontWeight.Bold, tokens.accentLookalike),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

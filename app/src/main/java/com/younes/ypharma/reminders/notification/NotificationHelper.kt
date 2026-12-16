@@ -20,6 +20,18 @@ object NotificationHelper {
     const val CHANNEL_REFILL = "channel_refill"
     const val CHANNEL_SUMMARY = "channel_summary"
 
+    /**
+     * Data updates: a newer catalogue file exists. Its own channel at default importance, because a
+     * data file is worth knowing about and not worth an alarm sound. The release notifications come
+     * down the push channel instead (PushService.CHANNEL_ADMIN); this one is local, raised by the
+     * launch check, and needs no server and no new permission - POST_NOTIFICATIONS is already asked
+     * for because push exists.
+     */
+    const val CHANNEL_DATA = "channel_data_updates"
+
+    /** One id, so a second check for the same version replaces the notification instead of stacking. */
+    const val DATA_UPDATE_NOTIFICATION_ID = 0x20000000
+
     const val GROUP_DOSES = "com.younes.ypharma.DOSES_GROUP"
 
     /**
@@ -98,7 +110,16 @@ object NotificationHelper {
                     AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
             }
-            manager.createNotificationChannels(listOf(dosesChannel, refillChannel, summaryChannel, pushChannel))
+            // Data updates: default importance, no alarm sound, its own row in the system settings.
+            val dataChannel = NotificationChannel(
+                CHANNEL_DATA,
+                if (context.getString(R.string.channel_doses_name).any { it in '\u0600'..'\u06FF' }) "تحديثات البيانات" else "Data updates",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = if (context.getString(R.string.channel_doses_name).any { it in '\u0600'..'\u06FF' })
+                    "عند توفر نسخة أحدث من بيانات التفاعلات والجرعات" else "When a newer copy of the interactions and doses data exists"
+            }
+            manager.createNotificationChannels(listOf(dosesChannel, refillChannel, summaryChannel, pushChannel, dataChannel))
         }
     }
 
@@ -204,5 +225,46 @@ object NotificationHelper {
             .setAutoCancel(true)
 
         manager.notify(notificationId, builder.build())
+    }
+
+    /**
+     * Tell the user a newer data file exists, once per version.
+     *
+     * The owner, 16 Dec: an update that only shows inside التحديثات is an update he never sees
+     * ("مش بيظهر في الاشعارات ولا في صفحة الاعدادات"). This is the notification half; the settings
+     * line and the offer bar are the other two. Tapping it opens the app, where the offer bar carries
+     * the download - this notification never downloads anything by itself.
+     */
+    fun showDataUpdateNotification(context: Context, version: Long, sizeText: String, arabic: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            DATA_UPDATE_NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_DATA)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (arabic) "تحديث بيانات جديد" else "New data update")
+            .setContentText(
+                (if (arabic) "التفاعلات والجرعات · " else "Interactions and doses · ") + sizeText +
+                    (if (arabic) " · افتح التطبيق للتنزيل" else " · open the app to download")
+            )
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                (if (arabic) "نسخة أحدث من بيانات التفاعلات والجرعات جاهزة (" else "A newer copy of the interactions and doses data is ready (") +
+                    sizeText + (if (arabic) "). لا شيء يُنزَّل حتى توافق." else "). Nothing downloads until you agree.")
+            ))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        manager.notify(DATA_UPDATE_NOTIFICATION_ID, notification)
     }
 }

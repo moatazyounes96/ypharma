@@ -44,6 +44,7 @@ object CatalogueAutoUpdate {
     private const val K_OK_VERSION = "last_ok_version"
     private const val K_OK_AT = "last_ok_at"
     private const val K_FAIL_AT = "last_fail_at"
+    private const val K_NOTIFIED = "notified_version"
 
     /** One check an hour at most: three small requests, on a phone that may launch often. */
     const val MIN_CHECK_INTERVAL_MS = 60L * 60L * 1000L
@@ -130,6 +131,18 @@ object CatalogueAutoUpdate {
         if (failed) recordFailure(app, now)
         val declined = prefs.getLong(K_DECLINED, 0L)
         val fresh = pending.filter { it.meta.version > declined }
-        offer = if (fresh.isEmpty()) null else Offer(fresh)
+        val next = if (fresh.isEmpty()) null else Offer(fresh)
+        offer = next
+        // One notification per version, and none for a version the user already put off. The
+        // notification says the update exists; it never starts a download.
+        if (next != null && next.newest > prefs.getLong(K_NOTIFIED, 0L)) {
+            val arabic = com.younes.ypharma.AppSettings.language == com.younes.ypharma.AppLanguage.ARABIC
+            val sizeText = String.format(java.util.Locale.US, "%.1f", next.bytes / 1048576.0) +
+                (if (arabic) " ميجابايت" else " MB")
+            com.younes.ypharma.reminders.notification.NotificationHelper.showDataUpdateNotification(
+                app, next.newest, sizeText, arabic,
+            )
+            prefs.edit().putLong(K_NOTIFIED, next.newest).apply()
+        }
     }
 }
