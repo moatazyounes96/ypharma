@@ -176,6 +176,32 @@ object AppSettings {
  */
 fun ltrRun(s: String): String = "\u2066" + s + "\u2069"
 
+/**
+ * Does this text carry Arabic letters at all? A catalogue column can hold English in both of its
+ * columns ("Oral suspension" as the Arabic form, 127 products), and English is not an Arabic name:
+ * screens use this to tell a real Arabic value from a copied Latin one (owner, 16 Dec 2026).
+ */
+fun hasArabicLetters(s: String?): Boolean = s != null && s.any { it in '\u0600'..'\u06FF' }
+
+// A unit word a number can be followed by, in either script. Longest first: "gm" before "g".
+private const val NUM_UNIT = "mcg|µg|mg|gm|kg|ml|iu|meq|mmol|unit|g|l|%|ميكروجرام|وحدة دولية|مجم|كجم|مل|جم|لتر"
+private val NUM_RUN = Regex(
+    "\\d+(?:[.,]\\d+)?(?:\\s*(?:$NUM_UNIT)(?![A-Za-z]))?" +
+        "(?:\\s*(?:/|\\+|×)\\s*\\d+(?:[.,]\\d+)?(?:\\s*(?:$NUM_UNIT)(?![A-Za-z]))?)*",
+    RegexOption.IGNORE_CASE
+)
+
+/**
+ * Every number-and-unit run in a mixed line, isolated as its own left-to-right run.
+ *
+ * In an Arabic paragraph a bare number is a weak run and the unit is an Arabic word, so "457 مجم/5 مل"
+ * reorders around the slash and the digits land on the wrong side of the unit - a pharmacist reads the
+ * dose backwards, or reads "5 مل" where "457 مجم" belongs (owner, 16 Dec 2026, Augmentin). Wrapping
+ * each run in LRI...PDI fixes the order without changing the data or the wording. This is the one
+ * place a screen may pass a mixed line through; do not rewrite the string into a different shape.
+ */
+fun isolateNumbers(s: String): String = NUM_RUN.replace(s) { ltrRun(it.value) }
+
 /** A number and a unit that keep their order, whichever script the unit is written in. */
 fun ltrAmount(amount: String, unit: String): String =
     if (unit.any { it.code in 65..90 || it.code in 97..122 }) ltrRun("$amount $unit")

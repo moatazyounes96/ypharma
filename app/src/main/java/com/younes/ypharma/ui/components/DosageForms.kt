@@ -165,10 +165,15 @@ object DosageForms {
      */
     fun display(shortEn: String?, shortAr: String?, arabic: Boolean): String? {
         val en = shortEn?.takeIf { it.isNotBlank() }
-        val ar = shortAr?.takeIf { it.isNotBlank() }
-        if (en == null && ar == null) return null
-        return if (arabic) ar ?: kindOf(en)?.ar
-        else en?.let { expandEn(it) } ?: kindOf(ar)?.en
+        val arRaw = shortAr?.takeIf { it.isNotBlank() }
+        if (en == null && arRaw == null) return null
+        // A Latin string in the Arabic column is not an Arabic name: five forms carry their English
+        // name in both columns (127 products), and that is how "Oral suspension" reached the Arabic
+        // screen (owner, 16 Dec 2026). Map the form through its kind instead; when the kind is
+        // unknown the Arabic screen draws no form rather than an English one.
+        val ar = arRaw?.takeIf { com.younes.ypharma.hasArabicLetters(it) } ?: kindOf(en ?: arRaw)?.ar
+        return if (arabic) ar
+        else en?.let { expandEn(it) } ?: kindOf(arRaw)?.en
     }
 }
 

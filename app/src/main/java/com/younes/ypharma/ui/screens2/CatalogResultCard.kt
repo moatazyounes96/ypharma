@@ -433,9 +433,14 @@ internal fun CatalogResultCard(
     val name = if (isArabicView) (item.tradeNameAr?.takeIf { hasAr(it) } ?: item.tradeNameEn) else item.tradeNameEn
     val rawStrength = (if (isArabicView) item.sAr?.takeIf { hasAr(it) } ?: item.sEn else item.sEn)
         ?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { isRealStrength(it) }
+    // The Arabic card words the unit itself and isolates the number-and-unit run: "457مجم/5مل" in an
+    // RTL line otherwise reorders around the slash (owner, 16 Dec 2026).
     val strength = rawStrength?.let { totalStrength(it) ?: it }
-    val form = (if (isArabicView) item.shortFormAr?.takeIf { hasAr(it) } ?: item.shortFormEn else item.shortFormEn)?.trim()?.takeIf { it.isNotEmpty() }
-    val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView) com.younes.ypharma.isolateNumbers(localizeDose(it)) else it }
+    val form = com.younes.ypharma.ui.components.DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
+    val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)
+        ?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView) com.younes.ypharma.isolateNumbers(it) else it }
     val company = (if (isArabicView) item.companyAr?.takeIf { hasAr(it) } ?: item.companyEn else item.companyEn)?.trim()?.takeIf { it.isNotEmpty() }
     val metaLine = listOfNotNull(form, pack, company).joinToString(" · ")
     val ing = (if (isArabicView) item.ingredientAr?.takeIf { hasAr(it) } ?: item.ingredientEn else item.ingredientEn)?.trim()?.takeIf { it.isNotEmpty() }
