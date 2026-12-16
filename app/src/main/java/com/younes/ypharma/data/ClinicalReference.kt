@@ -433,6 +433,13 @@ data class ProductInteractions(
     val coveredCount: Int,
     val ingredients: List<InteractionIngredient>,
     val pairs: List<InteractionPair>,
+    /**
+     * Why the catalogue has no ingredient link for this product, as recorded by the data build
+     * (`product_ingredient_gap.reason`): leaflet_names_several, no_leaflet or
+     * leaflet_names_nothing_known. Null when the product is linked, and null on a pack that predates
+     * the gap table. It explains a gap; it is never a statement about the medicine.
+     */
+    val gapReason: String? = null,
     val dataset: String,
     val license: String,
     val attribution: String
