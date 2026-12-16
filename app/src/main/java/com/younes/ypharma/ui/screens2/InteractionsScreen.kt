@@ -531,14 +531,27 @@ fun InteractionsScreen(
                                     own.forEach { p -> PairBlock(p, arabic) }
                                 }
 
-                                d.ingredientCount == 0 -> Text(
-                                    if (arabic) (if (d.rolesKnown) "لا يوجد ربط لمادة فعالة على هذا المستحضر في الملف، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. هذا نقص في البيانات وليس نتيجة، ولا يعني أن المستحضر بلا مادة فعالة."
-                                                 else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
-                                    else (if (d.rolesKnown) "No active ingredient is linked to this product in the file, so there is nothing to compare with the interaction dataset. That is a gap in the data, not a result, and it does not mean the product has no active substance."
-                                          else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
-                                    style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
-                                    else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
-                                )
+                                d.ingredientCount == 0 -> Column {
+                                    Text(
+                                        if (arabic) (if (d.rolesKnown) "لا يوجد ربط لمادة فعالة على هذا المستحضر في الملف، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. هذا نقص في البيانات وليس نتيجة، ولا يعني أن المستحضر بلا مادة فعالة."
+                                                     else "لا توجد مكوّنات مسجّلة لهذا المستحضر، فلا يوجد ما يُقارن بقاعدة بيانات التداخلات. غياب السجل نقص في البيانات، وليس نتيجة.")
+                                        else (if (d.rolesKnown) "No active ingredient is linked to this product in the file, so there is nothing to compare with the interaction dataset. That is a gap in the data, not a result, and it does not mean the product has no active substance."
+                                              else "No components are recorded for this product, so there is nothing to compare with the interaction dataset. A missing record is a gap in the data, not a result."),
+                                        style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
+                                        else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                                    )
+                                    // The build records why it left a product unlinked. Saying which of the
+                                    // three reasons applies turns "we know nothing" into a fact the reader
+                                    // can act on (a missing leaflet is our gap, not the medicine's).
+                                    gapReasonLine(d.gapReason, arabic)?.let { line ->
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            line,
+                                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                                            else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                                        )
+                                    }
+                                }
 
                                 d.inDataset -> Text(
                                     // One ingredient has no "them" to be between, and no pair inside the
@@ -918,4 +931,22 @@ private fun severityColor(severity: String): Color {
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     val tokens = ddTokens()
     DdCard(tokens = tokens, radius = 16.dp, padding = 14.dp) { content() }
+}
+
+/**
+ * Why the catalogue has no ingredient link for a product, in one plain sentence, or null when the
+ * build recorded no reason (a linked product, or a pack that predates the gap table). Each sentence
+ * says what is missing from our data. None of them says anything about the medicine itself.
+ */
+private fun gapReasonLine(reason: String?, arabic: Boolean): String? = when (reason) {
+    "leaflet_names_several" -> if (arabic)
+        "سبب عدم الربط: نص النشرة يسمّي أكثر من مادة في سطر التركيب، ولم نحدد أيّها المادة الفعالة."
+    else "Why nothing is linked: the leaflet names more than one substance in its composition line, and we could not tell which one is the active ingredient."
+    "no_leaflet" -> if (arabic)
+        "سبب عدم الربط: لا يوجد نص نشرة لهذا المستحضر في الملف، فلم يكن هناك نص نربط منه."
+    else "Why nothing is linked: the file holds no leaflet text for this product, so there was no text to link from."
+    "leaflet_names_nothing_known" -> if (arabic)
+        "سبب عدم الربط: نص النشرة يذكر مواد ليست في قائمة المواد المعروفة في الملف."
+    else "Why nothing is linked: the leaflet names substances that are not in the file's list of known ingredients."
+    else -> null
 }

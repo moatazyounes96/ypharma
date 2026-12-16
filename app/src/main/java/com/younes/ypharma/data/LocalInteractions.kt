@@ -17,6 +17,7 @@ internal object LocalInteractions {
         val productId: String,
         val nameEn: String,
         val ingredients: List<IngInfo>,
+        val gapReason: String? = null,
     )
 
     private data class IngInfo(
@@ -102,7 +103,17 @@ internal object LocalInteractions {
                         ings.add(IngInfo(id, nEn, nAr))
                     }
                 }
-                resolved.add(ProdInfo(rowNo, pid, nameEn, ings))
+                // Why the build left this product unlinked. The table arrives with the same pack as
+                // the links themselves, so a pack that predates it simply answers null here.
+                val gapReason = try {
+                    staticDb.rawQuery(
+                        "SELECT reason FROM product_ingredient_gap WHERE product_id = ? LIMIT 1",
+                        arrayOf(pid),
+                    ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
+                } catch (_: Exception) {
+                    null
+                }
+                resolved.add(ProdInfo(rowNo, pid, nameEn, ings, gapReason))
             }
 
             val allIngIds = resolved.flatMap { it.ingredients.map { ing -> ing.id } }.distinct()
@@ -251,6 +262,7 @@ internal object LocalInteractions {
                     coveredCount = covCount,
                     ingredients = mappedIngs,
                     pairs = withinByRow[p.rowNo].orEmpty(),
+                    gapReason = p.gapReason,
                     dataset = datasetName,
                     license = datasetLicense,
                     attribution = datasetAttribution,
