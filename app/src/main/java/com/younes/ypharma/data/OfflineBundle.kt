@@ -318,8 +318,8 @@ internal object OfflineBundle {
                 ingredientAr = r.ingAr,
                 companyEn = r.companyEn,
                 companyAr = r.companyAr,
-                packSizeEn = r.packEn?.let { PackSize.of(it) },
-                packSizeAr = r.packAr?.let { PackSize.of(it) },
+                packSizeEn = r.packEn?.let { PackSize.of(it, r.formEn) },
+                packSizeAr = r.packAr?.let { PackSize.of(it, r.formAr ?: r.formEn) },
                 // The card pulls the first number out of this string, so a plain two-decimal value is
                 // what it wants. Null when the product has no current price, and the card shows none.
                 price = r.priceEgp?.let { v ->

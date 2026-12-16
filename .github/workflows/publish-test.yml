@@ -236,8 +236,24 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
+            set +e
             adb install -r -d app/build/outputs/apk/debug/app-debug.apk
-            python3 ci/dose_offline_frame.py https://ypharma.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc https://ypharma.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc https://ypharma.kineticegypt.com/db/v2 out
+            python3 ci/dose_offline_frame.py \
+              https://ypharma.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc \
+              https://ypharma.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc \
+              https://ypharma.kineticegypt.com/db/v2 out > /tmp/dose-frame.log 2>&1
+            rc=$?
+            {
+              echo "## Dose-offline frame"
+              echo ""
+              echo "exit code: $rc"
+              echo ""
+              echo '```'
+              tail -40 /tmp/dose-frame.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "dose frame exit code: $rc"
+            exit $rc
 
       - name: Upload the frames
         if: always()

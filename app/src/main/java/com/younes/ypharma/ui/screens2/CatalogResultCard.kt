@@ -61,7 +61,12 @@ internal suspend fun loadCatalogResults(
             local.load(localContext.applicationContext)
         }
     }
-    local.search(query, dept)?.let { return Resource.Success(it) }
+    // The scan runs over every row in the file (81k), so it must not sit on the frame thread:
+    // the keystroke used to pay for it on the main dispatcher (1279).
+    val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        local.search(query, dept)
+    }
+    found?.let { return Resource.Success(it) }
     return networkSearch(query, dept, onPartial)
 }
 
@@ -552,7 +557,7 @@ internal fun CatalogResultCard(
                                     text = priceText,
                                     style = TextStyle(
                                         fontFamily = YpFont.Quicksand,
-                                        fontSize = 15.sp,
+                                        fontSize = 18.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = tokens.textPrimary,
                                         lineHeight = 16.sp,

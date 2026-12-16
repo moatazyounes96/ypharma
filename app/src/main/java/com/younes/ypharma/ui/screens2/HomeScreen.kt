@@ -533,7 +533,8 @@ fun HomeScreen(
                         Spacer(Modifier.height(22.dp))
                         // The department chips are page content, not header: they scroll up and away
                         // with everything below the grey header.
-                        YpDepartmentRail(tokens = tokens, ar = ar, selected = category, onSelect = { selectCategory(it) })
+                        // The department rail was removed in 1279: the section dropdown above already
+                        // switches department, and the owner asked for the pill row to go (16 Dec).
                         HomeSlideSection(arabic = ar, onOpenTarget = { target ->
                             when {
                                 target == "feature:drug_search" -> activateInlineSearch()
