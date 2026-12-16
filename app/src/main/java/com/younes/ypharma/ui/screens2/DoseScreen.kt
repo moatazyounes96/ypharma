@@ -9,12 +9,11 @@ private class ShownSuggestion(
     val name: String,
     val strength: String?,
     val form: String?,
-    val route: String?,
     val company: String?,
     val pack: String?,
 ) {
     /** What the row shows. Two lines that match on this look identical to the reader. */
-    val displayKey: String = listOf(name, strength ?: "", form ?: "", route ?: "", company ?: "").joinToString("|")
+    val displayKey: String = listOf(name, strength ?: "", form ?: "", company ?: "").joinToString("|")
 
     /** What decides whether two catalogue rows are the same row: the pack counts too. */
     val key: String = displayKey + "|" + (pack ?: "")
@@ -520,22 +519,21 @@ fun DoseScreen(
                     val ident = row.productId?.let { com.younes.ypharma.data.StaticCatalog.identityFor(ctx, it) }
                     val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                     val strength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
+                    // The product's own form first, then the canonical form the file keeps for it:
+                    // Augmentin's own form row is empty, which is why the screenshot had no form on
+                    // that line at all (owner, 16 Dec: the form is «الشكل الدوائى», not the route).
                     val form = com.younes.ypharma.ui.components.DosageForms.display(
-                        fileRow?.formEn ?: row.shortFormEn,
-                        fileRow?.formAr ?: row.shortFormAr,
+                        fileRow?.formEn ?: ident?.formStdEn ?: row.shortFormEn,
+                        fileRow?.formAr ?: ident?.formStdAr ?: row.shortFormAr,
                         arabic,
                     )
                     val company = (if (arabic) (ident?.companyAr ?: ident?.companyEn) else ident?.companyEn)
                         ?.takeIf { it.isNotBlank() }
                     val pack = (if (arabic) (ident?.packAr ?: ident?.packEn) else ident?.packEn)
                         ?.takeIf { it.isNotBlank() }
-                    // The route in the file's own canonical wording, so every row says Oral or Topical
-                    // the same way the rest of the app does (owner, 16 Dec: «وخلي طريقة التناول تظهر»).
-                    val route = (if (arabic) (ident?.routeAr ?: ident?.routeEn) else ident?.routeEn)
-                        ?.takeIf { it.isNotBlank() }
-                    ShownSuggestion(row, name, strength, form, route, company, pack)
+                    ShownSuggestion(row, name, strength, form, company, pack)
                 }.distinctBy { it.key }
-                // If two lines still read the same - same name, strength, form, route and company, a
+                // If two lines still read the same - same name, strength, form and company, a
                 // different pack - the pack joins those two lines, because a difference the reader
                 // cannot see is the bug he reported.
                 val perDisplay = shownRows.groupingBy { it.displayKey }.eachCount()
@@ -574,7 +572,6 @@ fun DoseScreen(
                         val beside = listOfNotNull(
                             sugStrength,
                             sugForm?.takeIf { it.isNotBlank() },
-                            shown.route,
                             shown.company,
                             if ((perDisplay[shown.displayKey] ?: 0) > 1) shown.pack else null,
                         ).joinToString(" · ")
