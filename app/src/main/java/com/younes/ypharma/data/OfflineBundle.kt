@@ -49,6 +49,9 @@ internal object OfflineBundle {
         val companyAr: String? = null,
         /** The cheapest current pack price, which is the price the card shows. */
         val priceEgp: Double? = null,
+        /** The size of that same pack, so the price and the size describe one box. */
+        val packEn: String? = null,
+        val packAr: String? = null,
     ) {
         /**
          * The lowercase name and ingredient, computed once when the bundle is parsed.
@@ -139,6 +142,8 @@ internal object OfflineBundle {
                 companyEn = p.getOrNull(12)?.trim()?.takeIf { it.isNotEmpty() },
                 companyAr = p.getOrNull(13)?.trim()?.takeIf { it.isNotEmpty() },
                 priceEgp = p.getOrNull(14)?.trim()?.toDoubleOrNull(),
+                packEn = p.getOrNull(15)?.trim()?.takeIf { it.isNotEmpty() },
+                packAr = p.getOrNull(16)?.trim()?.takeIf { it.isNotEmpty() },
             )
         }
         return out
@@ -215,6 +220,8 @@ internal object OfflineBundle {
                         companyEn = if (c.isNull(12)) null else c.getString(12),
                         companyAr = if (c.isNull(13)) null else c.getString(13),
                         priceEgp = if (c.isNull(14)) null else c.getDouble(14),
+                        packEn = if (c.isNull(15)) null else c.getString(15),
+                        packAr = if (c.isNull(16)) null else c.getString(16),
                     )
                 )
             }
@@ -233,7 +240,13 @@ internal object OfflineBundle {
                group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
                co.name_en, co.name_ar,
                (SELECT min(pk.price_egp) FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0)
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
+               (SELECT pk.pack_description_en FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1),
+               (SELECT pk.pack_description_ar FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1)
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
@@ -288,6 +301,8 @@ internal object OfflineBundle {
                 ingredientAr = r.ingAr,
                 companyEn = r.companyEn,
                 companyAr = r.companyAr,
+                packSizeEn = r.packEn?.let { PackSize.of(it) },
+                packSizeAr = r.packAr?.let { PackSize.of(it) },
                 // The card pulls the first number out of this string, so a plain two-decimal value is
                 // what it wants. Null when the product has no current price, and the card shows none.
                 price = r.priceEgp?.let { v ->

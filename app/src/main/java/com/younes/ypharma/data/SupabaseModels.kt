@@ -25,6 +25,9 @@ data class SearchIdxRow(
     // Company name, filled from the catalogue for the search card (not a search_idx column)
     @SerialName("company_en") val companyEn: String? = null,
     @SerialName("company_ar") val companyAr: String? = null,
+    // The size of the pack the price belongs to, so the two describe one box (not a search_idx column)
+    val packSizeEn: String? = null,
+    val packSizeAr: String? = null,
     @SerialName("dosage_form_short_en") val shortFormEn: String? = null,
     // Active substance names, filled in from packages.active_ingredient_* after the search (search_idx has only strengths)
     @SerialName("active_ingredient_en") val ingredientEn: String? = null,

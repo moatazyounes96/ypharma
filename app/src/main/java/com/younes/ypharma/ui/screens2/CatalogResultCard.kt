@@ -136,7 +136,10 @@ internal fun CatalogResultCard(
                 manufacturer = if (isArabicView) (item.companyAr ?: item.companyEn) else item.companyEn,
                 activeIngredient = activeIng,
                 strength = strengthStr,
-                packSize = null,
+                // The size of the pack the price comes from, so the two describe one box. Null when
+                // the file records no size for that pack, and the card then says so rather than
+                // showing a zero (owner, 16 Dec 2026: «عاوزه كمان يظهر حجم العبوه»).
+                packSize = if (isArabicView) (item.packSizeAr ?: item.packSizeEn) else item.packSizeEn,
                 form = form,
                 // The route stays off the search card (owner, 16 Dec: «فكك من طريقة التناول حط الشكل
                 // الدوائى بايقونته»). The form and its icon are what the card carries.
