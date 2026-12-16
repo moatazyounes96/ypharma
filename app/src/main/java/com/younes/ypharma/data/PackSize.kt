@@ -13,7 +13,9 @@ package com.younes.ypharma.data
 object PackSize {
 
     private val UNITS = listOf(
-        "أقراص", "قرص", "كبسولات", "كبسولة", "لبوس", "أكياس", "كيس", "قطعة", "قطع",
+        // Bare-alef spellings are as common as the hamza ones in this catalogue ("20 اقراص",
+        // "5 اكياس"); without them a real count was dropped (1279).
+        "أقراص", "اقراص", "قرص", "كبسولات", "كبسولة", "لبوس", "أكياس", "اكياس", "كيس", "قطعة", "قطع",
         "مل", "مجم", "جرام", "جم", "لتر",
         "tablets", "tablet", "capsules", "capsule", "suppositories", "sachets", "sachet",
         "ml", "g", "l",
@@ -26,10 +28,10 @@ object PackSize {
 
     /** Units that say which form a count belongs to. */
     private val FORM_UNITS = mapOf(
-        "tablet" to setOf("قرص", "أقراص", "tablet", "tablets"),
+        "tablet" to setOf("قرص", "أقراص", "اقراص", "tablet", "tablets"),
         "capsule" to setOf("كبسولة", "كبسولات", "capsule", "capsules"),
         "suppository" to setOf("لبوس", "suppositories", "suppository"),
-        "sachet" to setOf("كيس", "أكياس", "sachet", "sachets"),
+        "sachet" to setOf("كيس", "أكياس", "اكياس", "sachet", "sachets"),
         "liquid" to setOf("مل", "ml"),
     )
 
