@@ -120,6 +120,22 @@ object DeviceDb {
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
         ),
+        /**
+         * The company logos, one row per normalised company key. Optional until the pack is on the
+         * worker: a build that shipped it as required would make every phone try to download a file
+         * that does not exist yet. It flips to required in the build after the pack is published.
+         */
+        Logos(
+            key = "logos",
+            labelAr = "شعارات الشركات",
+            labelEn = "Company logos",
+            codec = "xz",
+            dbName = "logos.v1.db",
+            partName = "logos.v1.db.part",
+            versionName = "logos.v1.version",
+            metaName = "logos.v1.meta",
+            optional = true,
+        ),
         Leaflet(
             key = "leaflet",
             labelAr = "نشرات الأدوية",
