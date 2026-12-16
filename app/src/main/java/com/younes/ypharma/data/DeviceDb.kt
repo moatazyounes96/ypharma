@@ -50,18 +50,10 @@ import java.util.zip.GZIPInputStream
  */
 object DeviceDb {
 
-    private const val BASE = "https://ypharma.kineticegypt.com/db"
-
     /**
-     * The signed, sealed release lives beside the current one, under its own paths, so the copy that
-     * 1.0.1268 reads stays exactly where it is and keeps working. A build that carries the publisher's
-     * key reads these; a build that does not never asks for them.
-     */
-    private const val BASE_V2 = "https://ypharma.kineticegypt.com/db/v2"
-
-    /**
-     * The same files, served from Cloudflare R2 through the Worker. Tried first, with the host
-     * above as the fallback: one host being down must never leave a phone with nothing.
+     * The one source. The packs are served from Cloudflare R2 through the Worker and from nowhere
+     * else: the host path that used to be the fallback is gone, by the owner's decision on 16 Dec,
+     * so a phone can never end up on a copy of the catalogue that is a day old.
      */
     private const val WORKER_BASE = "https://ypharma-leaflet.moatazyounes96.workers.dev"
 
@@ -106,7 +98,6 @@ object DeviceDb {
         val partName: String,
         val versionName: String,
         val metaName: String,
-        val versionUrl: String,
         val optional: Boolean = false,
     ) {
         Static(
@@ -118,7 +109,6 @@ object DeviceDb {
             partName = "catalogue-static.v1.db.part",
             versionName = "catalogue-static.v1.version",
             metaName = "catalogue-static.v1.meta",
-            versionUrl = "$BASE/catalogue-static.version.txt",
         ),
         Changing(
             key = "changing",
@@ -129,7 +119,6 @@ object DeviceDb {
             partName = "catalogue-changing.v1.db.part",
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
-            versionUrl = "$BASE/catalogue-changing.version.txt",
         ),
         Leaflet(
             key = "leaflet",
@@ -140,24 +129,14 @@ object DeviceDb {
             partName = "leaflet.v1.db.part",
             versionName = "leaflet.v1.version",
             metaName = "leaflet.v1.meta",
-            versionUrl = "$BASE/leaflet.version.txt",
             optional = true,
         );
 
-        /** The signed release's version file, beside the current one. */
-        val versionUrlV2: String get() = "$BASE_V2/${key}.version.txt"
-
-        /** Worker first, then the host. */
-        val versionUrlsV2: List<String> get() = listOf("$WORKER_BASE/${key}.version.txt", versionUrlV2)
+        /** The version file, on the only host that serves the packs. */
+        val versionUrl: String get() = "$WORKER_BASE/${key}.version.txt"
 
         /** The URL of the file itself, as the version file names it. */
-        fun urlFor(file: String): String = "$BASE/$file"
-
-        /** The same, for the signed release. */
-        fun urlForV2(file: String): String = "$BASE_V2/$file"
-
-        /** Worker first, then the host. */
-        fun urlsForV2(file: String): List<String> = listOf("$WORKER_BASE/$file", urlForV2(file))
+        fun urlFor(file: String): String = "$WORKER_BASE/$file"
     }
 
     /** What a version file says. Only `version` and `sha256` are required to act. */
@@ -320,14 +299,10 @@ object DeviceDb {
         sealed: Boolean = MANIFEST_PUBLIC_KEY_B64.isNotEmpty(),
     ): Check =
         withContext(Dispatchers.IO) {
-            val text = if (sealed) {
-                firstText(transport, part.versionUrlsV2)
-            } else {
-                try {
-                    transport.text(part.versionUrl)
-                } catch (_: Exception) {
-                    null
-                }
+            val text = try {
+                transport.text(part.versionUrl)
+            } catch (_: Exception) {
+                null
             }
             val meta = parseMeta(text) ?: return@withContext Check.Failed
             // A cleared cache, a killed install or a restore can leave the database on the phone
@@ -380,7 +355,7 @@ object DeviceDb {
         // database name plus the codec's extension, which is how the build has always named them.
         val file = meta.file?.takeIf { it.isNotBlank() } ?: (part.dbName + "." + codec)
         val sealed = CatalogueSealing.isSealed(file)
-        val urls = if (sealed) part.urlsForV2(file) else listOf(part.urlFor(file))
+        val urls = listOf(part.urlFor(file))
         // The new file lands beside the old one, so both have to fit for the length of the swap.
         if (freeBytes() < neededBytes(meta, if (target.exists()) target.length() else 0L)) {
             return@withContext Download.NoSpace
@@ -1011,19 +986,6 @@ object DeviceDb {
      * in a JVM test without a network: a 404, a body that stops halfway, a body that is not the
      * codec it claims, a sha256 that does not match.
      */
-    /** The first URL that answers with text: the Worker, then the host. */
-    private fun firstText(transport: Transport, urls: List<String>): String? {
-        for (u in urls) {
-            val t = try {
-                transport.text(u)
-            } catch (_: Exception) {
-                null
-            }
-            if (t != null) return t
-        }
-        return null
-    }
-
     interface Transport {
         fun text(url: String): String?
         fun open(url: String): Stream?
