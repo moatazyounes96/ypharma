@@ -53,6 +53,8 @@ def main():
           'original_name_ar', 'final_name_ar', 'patch 1+2')
     apply(c, patches / 'company_fix3-1f19dd42.csv', 'name_en_before', 'name_en_after', label='patch 3')
     apply(c, patches / 'company_fix4-fc56dc6e.csv', 'name_en_before', 'name_en_after', label='patch 4')
+    apply(c, patches / 'company_fix6-5a9c6bce.csv', 'name_en_before', 'name_en_after', label='patch 6')
+
     # Arabic names last: the guard is the row's own Arabic, because patches 1 to 4 moved the English
     # on 29 of these rows and the Arabic is what this patch is about.
     ar_rows = list(csv.DictReader(open(patches / 'company_fix5_arabic-6f4186a5.csv', encoding='utf-8')))
@@ -66,6 +68,19 @@ def main():
         ar_ok += 1
     c.commit()
     print(f"patch 5 (Arabic): {len(ar_rows)} rows, applied {ar_ok}, skipped {ar_skip}")
+
+    # patch 7: English text that had been sitting in the Arabic column, and the two rows where the
+    # name was in the wrong column entirely. It sets both sides, so it guards both.
+    r7 = list(csv.DictReader(open(patches / 'company_fix7_arabic-30a82bc6.csv', encoding='utf-8')))
+    ok7 = skip7 = 0
+    for r in r7:
+        cur = c.execute("""UPDATE company SET name_en=?, name_ar=?, name_key=?
+                            WHERE company_id=? AND IFNULL(name_en,'')=? AND IFNULL(name_ar,'')=?""",
+                        (r['name_en_after'], r['name_ar_after'], key_of(r['name_en_after']),
+                         int(r['company_id']), r['name_en_before'], r['name_ar_before']))
+        ok7 += cur.rowcount == 1; skip7 += cur.rowcount != 1
+    c.commit()
+    print(f"patch 7 (Arabic column): {len(r7)} rows, applied {ok7}, skipped {skip7}")
 
     # The variant merge was written against a build that had not seen patches 1-3, so a row whose
     # value has already moved is expected to miss. One that already holds the canonical value is

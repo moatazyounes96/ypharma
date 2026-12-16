@@ -1,0 +1,97 @@
+company_id,name_en_before,name_en_after,products,action,category,reason
+22981,"The holding company for biological products and vaccines - Egyptian Company for Production of Vaccines, Sera and Drugs (EGYVAC)","The holding company for biological products and vaccines - Egyptian Company for Production of Vaccines, Sera and Drugs (EGYVAC)",14,keep,residue reviewed,"kept: full legal name of EGYVAC, already a clean company name"
+19408,"Islamic Company for Pharmaceuticals, Chemicals and Medical Appliances (Pharco)","Islamic Company for Pharmaceuticals, Chemicals and Medical Appliances (Pharco)",5,keep,residue reviewed,kept: clean company name
+16760,Hikma for importation كبسولات صلبة ممتدة المفعول Orally عن طريق الفم,Hikma For Importation,5,trim,residue reviewed,Arabic leaflet words appended after the name
+13255,Arab Company for Pharmaceuticals and Medicinal Plants - Mepaco- Medi Food,Arab Company for Pharmaceuticals and Medicinal Plants - Mepaco- Medi Food,4,keep,residue reviewed,kept: clean company name (Mepaco / Medi Food)
+19853,"Pharaonia Pharmaceuticals (Pharo Pharma), New Burg El Arab city, 3rd Industrial zone, block no",Pharaonia Pharmaceuticals (Pharo Pharma),4,trim,residue reviewed,address and pack text appended
+21791,Sigma Pharmaceutical Industries Printed Page 2,Sigma Pharmaceutical Industries,4,trim,residue reviewed,"""Printed Page 2"" appended"
+13134,Amoun Pharmaceutical Company Tablets (oral),Amoun Pharmaceutical Company,3,trim,residue reviewed,dosage form appended
+14261,"Chemical Industrial Development Co. (CID) for El-Nile Co. for Pharmaceutical and Chemical Industries, El-Sawah, El-Ameria, Cairo, Egypt",Chemical Industrial Development Co. (CID),3,trim,residue reviewed,"""for El-Nile Co..."" contract-manufacture note and address appended"
+15724,Eva pharma for Pharmaceuticals and Medical Appliances - Eva Pharma Local,Eva Pharma for Pharmaceuticals and Medical Appliances,3,trim,residue reviewed,"""Eva Pharma Local"" market tag appended"
+15730,Eva pharma for Pharmaceuticals and Medical Appliances - Eva Pharma Topical spray solution,Eva Pharma for Pharmaceuticals and Medical Appliances,3,trim,residue reviewed,"""Eva Pharma Topical spray solution"" appended"
+15725,Eva pharma for Pharmaceuticals and Medical Appliances - Eva Pharma Local Marketed,Eva Pharma for Pharmaceuticals and Medical Appliances,2,trim,residue reviewed,"""Eva Pharma Local Marketed"" tag appended"
+15728,Eva pharma for Pharmaceuticals and Medical Appliances - Eva Pharma Physical character:,Eva Pharma for Pharmaceuticals and Medical Appliances,2,trim,residue reviewed,"""Eva Pharma Physical character:"" leaflet text appended"
+12619,According To: Pharmacology Committee,,2,blank,residue reviewed,"""According To: Pharmacology Committee"" is not a company"
+12779,Al Andalous For Pharmaceutical Industries Manufacturer &,Al Andalous For Pharmaceutical Industries,2,trim,residue reviewed,"""Manufacturer &"" appended"
+13211,Approximately 9 Mm X 7 Mm,,2,blank,residue reviewed,"pack dimensions, not a company"
+14817,"Digital Rectal Examination And, When Necessary, Determination Of Prostate Specific…",,2,blank,residue reviewed,"leaflet examination text, not a company"
+15353,El Delta for Pharmaceutical Industries - Delta Pharma In Dolphin k the sodium ion of diclofenac sodium has been replaced by a potassium ion,El Delta for Pharmaceutical Industries,2,trim,residue reviewed,"leaflet prose appended after ""Delta Pharma"""
+16416,Gypto Pharma for Pharmaceutical Manufacturing and Trading - GYPTO For Tender only,Gypto Pharma for Pharmaceutical Manufacturing and Trading,2,trim,residue reviewed,"""GYPTO For Tender only"" market tag appended"
+17234,"Jedco International Pharmaceuticals, Egypt",Jedco International Pharmaceuticals,2,trim,residue reviewed,country appended
+18028,Marcyrl pharmaceutical industries - MPI ATOREZA 10/10 ATOREZA 10/20 ATOREZA 10/40 ATOREZA 10/80,Marcyrl Pharmaceutical Industries,2,trim,residue reviewed,product names appended after MPI
+18032,Marcyrl pharmaceutical industries - MPI Solution for I.M. injection in ampoules,Marcyrl Pharmaceutical Industries,2,trim,residue reviewed,dosage form appended
+18298,Medical Inserts Administration According To: Switzerland,,2,blank,residue reviewed,"""Medical Inserts Administration According To: Switzerland"" is not a company"
+19366,Ophthalmic Solution pharaonia pharmaceuticals (pharo pharma),Pharaonia Pharmaceuticals (Pharo Pharma),2,trim,residue reviewed,dosage form before the name
+23018,"The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents ""RAMEDA"" For number of",The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents (RAMEDA),2,trim,residue reviewed,"""For number of"" appended"
+23234,Topical Gel Al Andalous For Pharmaceutical Industries,Al Andalous For Pharmaceutical Industries,2,trim,residue reviewed,dosage form before the name
+23236,Topical Ointment Zad Industrial Pharma,Zad Industrial Pharma,2,trim,residue reviewed,dosage form before the name
+16777,Hikma pharma; The Tenth of Ramadan for Pharmaceutical Industries and Diagnostic Reagents (RAMEDA); Global Napi Pharmaceutical (G.N.P),Hikma pharma; The Tenth of Ramadan for Pharmaceutical Industries and Diagnostic Reagents (RAMEDA); Global Napi Pharmaceutical (G.N.P),1,keep,residue reviewed,kept: names three manufacturers; left as is rather than picking one
+22942,The Arab Drug Company For Pharmaceuticals and Chemical Industries (ADCO),The Arab Drug Company For Pharmaceuticals and Chemical Industries (ADCO),1,keep,residue reviewed,kept: clean company name
+15722,Eva pharma for Pharmaceuticals and Medical Appliances - Eva Pharma Granules for oral suspension (100 mg/5 ml after reconstitution),Eva Pharma for Pharmaceuticals and Medical Appliances,1,trim,residue reviewed,dosage form appended
+12620,According To: Pharmacology Committee Universal Pharmaceutical Industries (unipharma),Universal Pharmaceutical Industries (Unipharma),1,trim,residue reviewed,label prefix before the name
+12697,أدويا (Adwia) احفظ الدواء بعيدًا عن متناول الأطفال صُنع بواسطة صيدلة مصر العليا (UP Pharma) لصالح أدويا (Adwia) مدينة العاشر من رمضان مصر STATUS: VERIFIED ملاحظة معالجة: احتُفظ بصفحات المصدر الإنجليزية 1-15,Adwia,1,trim,residue reviewed,"Arabic leaflet text; the row names UP Pharma manufacturing for Adwia, Adwia is the licence holder"
+12776,Al Andalous For Pharmaceutical Industies Al Andalous For Pharmaceutical Industries,Al Andalous For Pharmaceutical Industries,1,trim,residue reviewed,"name repeated, ""Industies"" typo dropped"
+12777,"al andalous for pharmaceutical industries Coating material: Hydroxypropyl methylcellouse E15, polyethylene glycol 6000, titanium dioxide C.I",Al Andalous For Pharmaceutical Industries,1,trim,residue reviewed,coating-material list appended
+13187,Apex Pharma E-mail: Pharmacovigilance@apexpharmaeg.com,Apex Pharma,1,trim,residue reviewed,e-mail address appended
+13399,Astrazeneca Egypt For Pharmaceutical Industries Not All Concentrations Are Marketed,AstraZeneca Egypt for Pharmaceutical Industries,1,trim,residue reviewed,"""Not All Concentrations Are Marketed"" note appended"
+13450,AUG Pharma Tablets (oral),AUG Pharma,1,trim,residue reviewed,dosage form appended
+13490,AVERROES PHARMA for pharmaceutical industries site for addition of medicinal products,Averroes Pharma for Pharmaceutical Industries,1,trim,residue reviewed,"""site for addition of medicinal products"" note appended"
+13491,Averroes Pharma For Pharmaceutical Industries Tablets (oral),Averroes Pharma for Pharmaceutical Industries,1,trim,residue reviewed,dosage form appended
+13986,"Boehringer Ingelheim International Gmbh, Binger Strasse 173",Boehringer Ingelheim International GmbH,1,trim,residue reviewed,street address appended
+14274,Chemipharm Limited for trading and distribution contains 1 mg prucalopride (equivalent to 1.321 mg prucalopride succinate),Chemipharm Limited for Trading and Distribution,1,trim,residue reviewed,leaflet sentence appended
+14281,Chemipharm Pharmaceutical Industries beta-blocking agents with sotalol may result in additive Class II effects,Chemipharm Pharmaceutical Industries,1,trim,residue reviewed,leaflet sentence appended
+14284,"Chemipharm Pharmaceutical Industries KEMOXETIN 10mg, 18mg, 25mg, 60mg, 80mg, or 100mg Prescribing Information",Chemipharm Pharmaceutical Industries,1,trim,residue reviewed,product strengths and document title appended
+14702,"Delta Grand Pharma for Pharmaceutical Industries for Global Modern, distinct roles",Delta Grand Pharma For Pharmaceutical Industries,1,trim,residue reviewed,contract-manufacture note appended
+15266,"Egyptian Group for Pharmaceutical Industries - EGPI Egyptian Group for Pharmaceutical Industries (EGPI), Egypt",Egyptian Group for Pharmaceutical Industries (EGPI),1,trim,residue reviewed,name repeated with address
+15287,Egyptian International Pharmaceutical Industries Company (eipico) For Tender And Export,Egyptian International Pharmaceutical Industries Company (EIPICO),1,trim,residue reviewed,"""For Tender And Export"" market tag appended"
+15294,"Egyptian International Pharmaceutical Industries Company (EIPICO), Tenth of Ramadan City, Industrial Area B1",Egyptian International Pharmaceutical Industries Company (EIPICO),1,trim,residue reviewed,address appended
+15365,El Fath for Drugs and Cosmetics Industry (FIPCO) Fresenius Kabi Limited Cestrian Court Eastgate Way Manor Park Runcorn Cheshire,El Fath for Drugs and Cosmetics Industry (FIPCO),1,trim,residue reviewed,Fresenius Kabi address appended after the name
+15441,El-Nile Company for Pharmaceuticals and Chemical Industries (El-Nile). For number of ampoules,El-Nile Company for Pharmaceuticals and Chemical Industries,1,trim,residue reviewed,"""For number of ampoules"" appended"
+16009,"Fresenius Kabi Deutschland Gmbh, Pfingstweide 53, 61169 Friedberg, Germany",Fresenius Kabi Deutschland GmbH,1,trim,residue reviewed,street address appended
+16013,"Fresenius Kabi Oncology Limited, Village Kishanpura, P.O",Fresenius Kabi Oncology Limited,1,trim,residue reviewed,village address appended
+16055,FUTURE PHARMACEUTICAL INDUSTRIES-EGYPT Each 5ml contains 100 mg nitazoxanide,Future Pharmaceutical Industries-Egypt,1,trim,residue reviewed,leaflet sentence appended
+16205,"GlaxoSmithKline, Marketing licencee: Laboratoire GlaxoSmithKline, 100 route de Versailles, 78163 Marly-le-Roi Cedex, France",GlaxoSmithKline,1,trim,residue reviewed,marketing licencee address appended
+16420,Gypto Pharma For Pharmaceutical Manufacturing & Trading (gypto) – Egypt,Gypto Pharma for Pharmaceutical Manufacturing and Trading,1,trim,residue reviewed,country and duplicate name appended
+16738,"Hi Pharm for Manufacturing Pharmaceuticals and Chemicals, El-Obour City, 1st Industrial Zone, Piece No. 8, Block No. 13019, Egypt",Hi Pharm for Manufacturing Pharmaceuticals and Chemicals,1,trim,residue reviewed,address appended
+16758,"Hikma for Importation, 2nd Industrial Zone, Plot No. 1, 6th of October City, Giza, Egypt",Hikma for Importation,1,trim,residue reviewed,address appended
+16774,Hikma Pharma Manufacturer &,Hikma Pharma,1,trim,residue reviewed,"""Manufacturer &"" appended"
+17055,International Drug Agency For Pharmaceutical Industry For Sina Pharm,International Drug Agency for Pharmaceutical Industry,1,trim,residue reviewed,"""For Sina Pharm"" contract note appended"
+17119,"Islamic Company for Pharmaceuticals, Chemicals and Medical Appliances (Pharco Pharmaceuticals) (license holder)","Islamic Company for Pharmaceuticals, Chemicals and Medical Appliances (Pharco Pharmaceuticals)",1,trim,residue reviewed,"""(license holder)"" appended"
+17212,"Janssen pharmaceutica NV, Janssen-Cilag International NV Turnhoutseweg 30 B-2340 Beerse Belgium",Janssen Pharmaceutica NV,1,trim,residue reviewed,second company and address appended
+17993,"Manufacturer / primary packager: Laboratorios Farmalan S.A., Calle La Vallina s/n, Edificio 2, Poligono Industrial Navatejera, 24193 Villaquilambre, Leon",Laboratorios Farmalan S.A.,1,trim,residue reviewed,"""Manufacturer / primary packager:"" label and address"
+18088,Mash for pharmaceutical Industries and cosmetic - mash premiere CLINICAL INFORMATION,Mash for Pharmaceutical Industries and Cosmetic (Mash Premiere),1,trim,residue reviewed,"""CLINICAL INFORMATION"" appended"
+18091,"Mash for pharmaceutical industries and cosmetic (Mash premiere) - the product is toll-manufactured: ""7",Mash for Pharmaceutical Industries and Cosmetic (Mash Premiere),1,trim,residue reviewed,toll-manufacture note appended
+18573,"Misr company for Pharmaceuticals, Belbis desert road, Km 4 El Resoom station, Elkhanka, Abouzaabal, Kaliobia, Egypt",Misr Company for Pharmaceuticals,1,trim,residue reviewed,address appended
+19109,"Novartis Pharma; Novartis Pharma Schweiz AG, Basel - Switzerland",Novartis Pharma Schweiz AG,1,trim,residue reviewed,second name and address appended
+19293,October Pharma Manufacturer &,October Pharma,1,trim,residue reviewed,"""Manufacturer & License Holder: October Pharma"" repeated"
+19435,"Orchidia Pharmaceutical Industries - Egypt, Industrial Zone - Obour City",Orchidia Pharmaceutical Industries,1,trim,residue reviewed,address appended
+19438,"Orchidia Pharmaceutical Industries, S.A.E, Industrial zone, Al-Obour City, Egypt - matches the registry (ORCHIDIA PHARMACEUTICAL INDUSTRIES-EGYPT)",Orchidia Pharmaceutical Industries,1,trim,residue reviewed,address and registry note appended
+19666,P and C Labs - Pellets and CR Products,P and C Labs,1,trim,residue reviewed,"""Pellets and CR Products"" appended"
+19842,"Pharaonia Pharmaceuticals (Pharo Pharma), New Borg El Arab City, 3rd Industrial Zone, Alexandria, Egypt",Pharaonia Pharmaceuticals (Pharo Pharma),1,trim,residue reviewed,address appended
+19856,Pharaonia Pharmaceuticals (pharo Pharma) Tablets (oral),Pharaonia Pharmaceuticals (Pharo Pharma),1,trim,residue reviewed,dosage form appended
+19859,"Pharaonia Pharmaceuticals (Pharopharma), New Borg El Arab City - 3rd Industrial Zone, Alexandria, Egypt",Pharaonia Pharmaceuticals (Pharo Pharma),1,trim,residue reviewed,address appended
+20012,Pharmaceutical for Arab Company for Pharmaceuticals and Medicinal Plants _ Mepaco- Medi Food,Arab Company for Pharmaceuticals and Medicinal Plants - Mepaco,1,trim,residue reviewed,"""Pharmaceutical for"" label prefix and Medi Food tag"
+20359,(printed): Hikma For Importation,Hikma for Importation,1,trim,residue reviewed,"""(printed):"" label prefix"
+20360,Printed: S&S Pharmaceuticals And Chemicals,S&S Pharmaceuticals and Chemicals,1,trim,residue reviewed,"""Printed:"" label and ""(license Holder)"" appended"
+20786,Rocuronium Kabi Will Be Given To You By Your Anaesthetist,,1,blank,residue reviewed,"leaflet sentence about rocuronium, not a company"
+21158,"Sandoz Egypt pharma; Ebewe Pharma Ges.m.b.H. Nfg.KG, A-4866 Unterach, Austria",Sandoz Egypt Pharma,1,trim,residue reviewed,second company and address appended
+21160,"Sandoz Egypt pharma Sandoz GmbH Biochemiestraβe 10 6250 Kundl, Austria 8",Sandoz Egypt Pharma,1,trim,residue reviewed,second company and address appended
+21190,Sanofi Scientific Office 82 Avenue Raspail France 94250 Gentilly,Sanofi Scientific Office,1,trim,residue reviewed,address appended
+21805,SIGMA TEC PHARMACEUTICAL INDUSTRIES-EGYPT Sigmatec Pharmaceutical Industries- Egypt- S.A.E. Manufacturer for WFI solvent: Sigmatec Pharmaceutical Industries- Egypt- S.A.E. Manufacturer for lidocaine 1% solvent: Ramepharma for The tenth of Ramadan of Pharmaceutical Industries and Diagnostic Reagents (RAMEDA),Sigmatec Pharmaceutical Industries-Egypt,1,trim,residue reviewed,name repeated in caps and spelled out
+22198,Solution for Deep I.M injection and slow I.V Injection after dilution rotabiogen for Pharmaceutical Investments and Chemicals,Rotabiogen for Pharmaceutical Investments and Chemicals,1,trim,residue reviewed,dosage form before the name
+22201,solution for intravenous injection pharaonia pharmaceuticals (pharo pharma),Pharaonia Pharmaceuticals (Pharo Pharma),1,trim,residue reviewed,dosage form before the name
+22278,"South Egypt Drug Industries Co (SEDICO), 6 October City, First Industrial Zone",South Egypt Drug Industries Co (SEDICO),1,trim,residue reviewed,address appended
+22318,Spimaco Misr for pharmaceutical industries Solution for I.V. infusion (1.6 mg/ml),Spimaco Misr for Pharmaceutical Industries,1,trim,residue reviewed,dosage form appended
+22373,STATUKAST 4-mg Oral Granules,,1,blank,residue reviewed,"product name, not a company"
+22612,"Sunny Pharmaceutical-egypt, Badr City, Cairo, Egypt",Sunny Pharmaceutical-Egypt,1,trim,residue reviewed,address appended
+22615,"Sunny pharmaceutical, for: Marcyrl Pharmaceutical Industries - El Obour city - Egypt (MPI)",Sunny Pharmaceutical-Egypt,1,trim,residue reviewed,"""for: Marcyrl..."" contract note and address appended"
+22706,Tabuk Pharmaceutical Manufacturing Company / Al Ansar For Marketing,Tabuk Pharmaceutical Manufacturing Company,1,trim,residue reviewed,"""/ Al Ansar For Marketing"" partner appended"
+22763,Talk to your physician or pharmacist if you believe that the medicine acts too mildly or…,,1,blank,residue reviewed,"leaflet sentence, not a company"
+22869,"Telmisartan The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents ""RAMEDA"" Tablets (oral)",The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents (RAMEDA),1,trim,residue reviewed,product name before the company
+22943,The Arab drug company for pharmaceuticals and chemical industries Manufacturer &,The Arab Drug Company for Pharmaceuticals and Chemical Industries (ADCO),1,trim,residue reviewed,"""Manufacturer &"" appended"
+22945,The Arab drug company for pharmaceuticals and chemical industries The score line is only to facilitate breaking for ease of swallowing and not to divide into equal doses,The Arab Drug Company for Pharmaceuticals and Chemical Industries (ADCO),1,trim,residue reviewed,leaflet sentence appended
+23017,The Tenth of Ramadan For Pharmaceutical Industries&Diagnostic Reagents (RAMEDA) For Incandesce,The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents (RAMEDA),1,trim,residue reviewed,"""For Incandesce"" appended"
+23025,"The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents ""RAMEDA"" Scoring is non-functional",The Tenth of Ramadan for Pharmaceutical Industries & Diagnostic Reagents (RAMEDA),1,trim,residue reviewed,"""Scoring is non-functional"" appended"
+23109,Tigris pharm Solution for I.V. infusion (10 ml ampoules),Tigris Pharm,1,trim,residue reviewed,dosage form appended
+23726,universal pharmaceutical industries (unipharma) .Break line is just for facilitate sowalwing not for giving devided doses,Universal Pharmaceutical Industries (Unipharma),1,trim,residue reviewed,leaflet sentence appended
+24635,What Aspect Of Losartan Bluepharma And Contents Of The Pack,,1,blank,residue reviewed,"leaflet question, not a company"
