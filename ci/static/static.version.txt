@@ -1,15 +1,15 @@
 {
  "alg": "ES256",
  "built": "2026-12-16",
- "bytes": 24241452,
+ "bytes": 24426972,
  "codec": "xz",
- "db_bytes": 209592320,
- "db_sha256": "f2467d7bc85d606f2c11d68767e71c7f47887f9933d375d5f5190f0a942fe8dd",
+ "db_bytes": 212205568,
+ "db_sha256": "c379be39f6b7bc6bed5da807f2c0acccaba67d9ba12fa96f51fd2e20eb09533f",
  "file": "catalogue-static.v1.db.xz.ypenc",
  "key_id": "ypharma-db-2026a",
  "part": "static",
  "products": 81091,
- "sha256": "58d3178d654ee816e168cbefbb185e3f3e41d47b8098b44fd51949b433fa5022",
- "sig": "MEYCIQCC60KGgojCEIzUqtllJglFwK_JBT2xwgukyEZitCXxVgIhAJmEyfBFvAUKoF4g3T-Pb70M34lr5VBqUXFkax-jRv3U",
- "version": 2026121608
+ "sha256": "3f8d1ec0a68165a4e986affcc3618c5241b107ddb9235fe13f2875c543b90ba6",
+ "sig": "MEQCIEYn68zda6Y3LI2jdlNpxHoMxSOY--_9nG4KpdmghbHxAiBOuFOtjGzYzXB0thtiyjp1934Jn4XvEtivJSfjBkN6xQ",
+ "version": 2026121610
 }
