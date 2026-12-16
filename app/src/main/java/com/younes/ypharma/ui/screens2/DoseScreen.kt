@@ -1,5 +1,20 @@
 package com.younes.ypharma.ui.screens2
 
+/**
+ * One suggestion line, built once so the five things that tell two medicines apart are the same
+ * five things that decide whether two lines are the same line.
+ */
+private class ShownSuggestion(
+    val row: com.younes.ypharma.data.SearchIdxRow,
+    val name: String,
+    val strength: String?,
+    val form: String?,
+    val company: String?,
+    val pack: String?,
+) {
+    val key: String = listOf(name, strength ?: "", form ?: "", company ?: "", pack ?: "").joinToString("|")
+}
+
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -490,21 +505,34 @@ fun DoseScreen(
                         style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
                     )
                 }
-                results.forEach { row ->
-                    Spacer(Modifier.height(8.dp))
-                    DdDivider(tokens)
-                    Spacer(Modifier.height(8.dp))
-                    // A suggestion carries its own product id, and the tap opens exactly that row. The
-                    // list can hold six products under one trade name; opening by name landed on the
-                    // first of them, which is how a tap on one medicine drew another (owner, 16 Dec).
-                    // Strength and form sit beside the name so the six can be told apart before a tap.
+                // One line per medicine, not one per catalogue row. The list can hold two products
+                // that agree on name, strength and form and differ only in company or pack, and two
+                // lines that look the same are a bug he hit on 16 Dec ("ليه نفس التركيز مكرر مرتين").
+                // So the company and the pack join the line, and rows identical in all five collapse
+                // into one. The first of them keeps its product id, so the tap still opens a real row.
+                val shownRows = results.map { row ->
                     val fileRow = row.productId?.let { com.younes.ypharma.data.StaticCatalog.rowFor(ctx, it) }
-                    val sugStrength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
-                    val sugForm = com.younes.ypharma.ui.components.DosageForms.display(
+                    val ident = row.productId?.let { com.younes.ypharma.data.StaticCatalog.identityFor(ctx, it) }
+                    val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
+                    val strength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
+                    val form = com.younes.ypharma.ui.components.DosageForms.display(
                         fileRow?.formEn ?: row.shortFormEn,
                         fileRow?.formAr ?: row.shortFormAr,
                         arabic,
                     )
+                    val company = (if (arabic) (ident?.companyAr ?: ident?.companyEn) else ident?.companyEn)
+                        ?.takeIf { it.isNotBlank() }
+                    val pack = (if (arabic) (ident?.packAr ?: ident?.packEn) else ident?.packEn)
+                        ?.takeIf { it.isNotBlank() }
+                    ShownSuggestion(row, name, strength, form, company, pack)
+                }.distinctBy { it.key }
+                shownRows.forEach { shown ->
+                    val row = shown.row
+                    val sugStrength = shown.strength
+                    val sugForm = shown.form
+                    Spacer(Modifier.height(8.dp))
+                    DdDivider(tokens)
+                    Spacer(Modifier.height(8.dp))
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -529,7 +557,13 @@ fun DoseScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val beside = listOfNotNull(sugStrength, sugForm?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        // Company and pack only when they exist: a line of separators says nothing.
+                        val beside = listOfNotNull(
+                            sugStrength,
+                            sugForm?.takeIf { it.isNotBlank() },
+                            shown.company,
+                            shown.pack,
+                        ).joinToString(" · ")
                         if (beside.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(

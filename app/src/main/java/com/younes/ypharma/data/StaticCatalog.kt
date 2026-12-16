@@ -73,6 +73,45 @@ internal object StaticCatalog {
         atc = if (c.isNull(10)) null else c.getString(10),
     )
 
+    /**
+     * What tells two products with the same trade name, strength and form apart: the company and the
+     * pack. The owner's report on 16 Dec - "ليه نفس التركيز مكرر مرتين" - was two rows of Augmentin
+     * 156 mg / 5 ml that differed only here, so a suggestion list that leaves this out shows two lines
+     * that look identical and lets him tap either.
+     */
+    class Identity(
+        val companyEn: String?,
+        val companyAr: String?,
+        val packEn: String?,
+        val packAr: String?,
+    )
+
+    fun identityFor(ctx: Context, productId: String): Identity? {
+        if (productId.isBlank()) return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            db.rawQuery(
+                """SELECT c.name_en, c.name_ar, pk.pack_description_en, pk.pack_description_ar
+                   FROM product p
+                   LEFT JOIN company c ON c.company_id = p.company_id
+                   LEFT JOIN pack pk ON pk.product_id = p.product_id AND pk.is_current = 1
+                   WHERE p.product_id = ? LIMIT 1""",
+                arrayOf(productId),
+            ).use { cur ->
+                if (cur.moveToFirst()) {
+                    Identity(
+                        companyEn = if (cur.isNull(0)) null else cur.getString(0),
+                        companyAr = if (cur.isNull(1)) null else cur.getString(1),
+                        packEn = if (cur.isNull(2)) null else cur.getString(2),
+                        packAr = if (cur.isNull(3)) null else cur.getString(3),
+                    )
+                } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** True when the static file is on the phone and open. */
     fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Static) != null
 
