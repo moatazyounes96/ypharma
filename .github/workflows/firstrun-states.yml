@@ -89,9 +89,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             cd "$GITHUB_WORKSPACE"
+            mkdir -p out
             adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
             adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt || true
-            mkdir -p out
             python3 ci/firstrun_states.py out/firstrun > out/firstrun.log 2>&1; echo "states exit $?" | tee out/states-exit.txt
             tail -40 out/firstrun.log || true
       - name: Publish the frames to the bucket
@@ -104,8 +104,28 @@ jobs:
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"
-          { echo "## First-run states"; echo; echo "install:"; cat out/install.txt 2>/dev/null; echo; cat out/states-exit.txt 2>/dev/null; echo; tail -40 out/firstrun.log 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
-          find out -type f \( -name '*.png' -o -name '*.log' -o -name '*.txt' \) -print0 |
-            while IFS= read -r -d '' f; do
-              aws s3 cp "$f" "s3://${R2_BUCKET}/releases/diag/firstrun-1281/${f#out/}" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors && echo "published ${f#out/}"
-            done
+          mkdir -p out
+          # Always leave something readable behind: if the driver produced no frame, this file says
+          # what the run looked like instead of the bucket staying empty with no explanation.
+          {
+            echo "run ${GITHUB_RUN_NUMBER} at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "files under out: $(find out -type f | wc -l)"
+            find out -type f | sed 's/^/  /'
+            echo "--- driver log tail ---"
+            tail -60 out/firstrun.log 2>/dev/null || echo "(no driver log)"
+            echo "--- adb state ---"
+            adb devices 2>&1 | head -5
+          } > out/run-report.txt 2>&1
+          cat out/run-report.txt
+          { echo "## First-run states"; echo '```'; cat out/run-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          uploaded=0
+          while IFS= read -r -d '' f; do
+            key="releases/diag/firstrun-1281/${f#out/}"
+            if aws s3 cp "$f" "s3://${R2_BUCKET}/${key}" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors; then
+              echo "published $key"; uploaded=$((uploaded+1))
+            else
+              echo "::warning::upload failed for $key"
+            fi
+          done < <(find out -type f \( -name '*.png' -o -name '*.log' -o -name '*.txt' \) -print0)
+          echo "uploaded $uploaded files"
+          [ "$uploaded" -gt 0 ] || { echo "::error::nothing was uploaded"; exit 1; }
