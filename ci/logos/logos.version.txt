@@ -1,0 +1,15 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-16",
+ "bytes": 8290324,
+ "codec": "xz",
+ "db_bytes": 10993664,
+ "db_sha256": "4b0de172fde024beef7eae465a39c9443f6644e540aba494037930d441f92f4c",
+ "file": "logos.v1.db.xz.ypenc",
+ "key_id": "ypharma-db-2026a",
+ "logos": 623,
+ "part": "logos",
+ "sha256": "5e68d7199ffbae4d4dde528262514771b155529c163fafc4f6d6bb205ded2dea",
+ "sig": "MEYCIQD7uPfBQjYLsls4JPg3VL62nJMam-vEsAqHuEcNuHeQ3AIhAOoECvR4vRBJ44plU7xJr3qQzBTAnrLTh35M0byiFELB",
+ "version": 2026121601
+}

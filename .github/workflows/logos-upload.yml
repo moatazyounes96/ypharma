@@ -1,0 +1,49 @@
+name: Logos upload
+
+# Uploads the sealed company-logo pack and its signed version file to the R2 bucket behind the
+# Worker, file first and manifest second, the same order the other two packs use.
+on:
+  push:
+    paths: [ 'ci/logos/upload-request.txt' ]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upload:
+    name: Upload the sealed logos file and its version file
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+      R2_BUCKET: ypharma-leaflet
+    steps:
+      - uses: actions/checkout@v4
+      - name: Refuse to upload without a signature, or on a hash that does not match
+        run: |
+          set -euo pipefail
+          f=ci/logos/logos.v1.db.xz.ypenc
+          m=ci/logos/logos.version.txt
+          test -f "$f" || { echo "missing $f"; exit 1; }
+          test -f "$m" || { echo "missing $m"; exit 1; }
+          grep -q '"sig"' "$m" || { echo "version file has no sig"; exit 1; }
+          bytes=$(stat -c%s "$f"); sha=$(sha256sum "$f" | cut -d' ' -f1)
+          python3 - "$m" "$bytes" "$sha" <<'PY'
+          import json, sys
+          m = json.load(open(sys.argv[1]))
+          assert m["bytes"] == int(sys.argv[2]), (m["bytes"], sys.argv[2])
+          assert m["sha256"] == sys.argv[3], (m["sha256"], sys.argv[3])
+          assert m["file"] == "logos.v1.db.xz.ypenc", m["file"]
+          print("version file agrees with the committed file:", m["version"], m["logos"], "logos")
+          PY
+      - name: Upload the file, then the manifest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws s3 cp ci/logos/logos.v1.db.xz.ypenc "s3://${R2_BUCKET}/logos.v1.db.xz.ypenc" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          aws s3 cp ci/logos/logos.version.txt "s3://${R2_BUCKET}/logos.version.txt" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "served: https://ypharma-leaflet.moatazyounes96.workers.dev/logos.version.txt"
