@@ -117,20 +117,50 @@ internal object LocalInteractions {
             }
 
             val allIngIds = resolved.flatMap { it.ingredients.map { ing -> ing.id } }.distinct()
+            // The interaction tables are asked about base substances, not about the exact row the
+            // leaflet named: a pair recorded on calcium reaches a product linked to calcium carbonate.
+            // The product keeps its own ingredient rows for display, so nothing is renamed on screen.
+            val queryIdOf = IngredientBaseMap.resolve(staticDb, allIngIds)
+            fun queryId(id: String): String = queryIdOf[id] ?: id
+            val allQueryIds = allIngIds.map { queryId(it) }.distinct()
+
             val ingNameById = HashMap<String, String>()
             val productsByIng = HashMap<String, MutableList<ProdInfo>>()
             for (p in resolved) {
                 for (ing in p.ingredients) {
                     ingNameById.putIfAbsent(ing.id, ing.nameEn)
-                    productsByIng.getOrPut(ing.id) { ArrayList() }.add(p)
+                    // Keyed by the base id, so a product linked to a salt is found under its base.
+                    productsByIng.getOrPut(queryId(ing.id)) { ArrayList() }.add(p)
+                }
+            }
+
+            // A pair is keyed by the base id, which may be a row none of these products is linked to
+            // (a product linked only to calcium carbonate still meets a pair recorded on calcium), so
+            // the base rows' own names are read once for the pair headings.
+            val missingBaseNames = allQueryIds.filter { !ingNameById.containsKey(it) }
+            if (missingBaseNames.isNotEmpty()) {
+                try {
+                    staticDb.rawQuery(
+                        "SELECT ingredient_id, inn_name FROM ingredient WHERE ingredient_id IN (" +
+                            missingBaseNames.joinToString(",") { "?" } + ")",
+                        missingBaseNames.toTypedArray(),
+                    ).use { c ->
+                        while (c.moveToNext()) {
+                            val id = c.getString(0) ?: continue
+                            val name = c.getString(1) ?: continue
+                            ingNameById[id] = name
+                        }
+                    }
+                } catch (_: Exception) {
+                    // names stay as the product's own rows named them
                 }
             }
 
             // Determine which ingredients are covered in interaction_pair at all
             val coveredIngIds = HashSet<String>()
-            if (allIngIds.isNotEmpty()) {
-                val placeholders = allIngIds.joinToString(",") { "?" }
-                val args = (allIngIds + allIngIds).toTypedArray()
+            if (allQueryIds.isNotEmpty()) {
+                val placeholders = allQueryIds.joinToString(",") { "?" }
+                val args = (allQueryIds + allQueryIds).toTypedArray()
                 changingDb.rawQuery(
                     "SELECT DISTINCT ingredient_a_id FROM interaction_pair WHERE ingredient_a_id IN ($placeholders) " +
                         "UNION SELECT DISTINCT ingredient_b_id FROM interaction_pair WHERE ingredient_b_id IN ($placeholders)",
@@ -149,9 +179,9 @@ internal object LocalInteractions {
             var datasetLicense = ""
             var datasetAttribution = ""
 
-            if (allIngIds.size >= 2) {
-                val placeholders = allIngIds.joinToString(",") { "?" }
-                val args = (allIngIds + allIngIds).toTypedArray()
+            if (allQueryIds.size >= 2) {
+                val placeholders = allQueryIds.joinToString(",") { "?" }
+                val args = (allQueryIds + allQueryIds).toTypedArray()
                 changingDb.rawQuery(
                     """
                     SELECT p.ingredient_a_id, p.ingredient_b_id, p.low_evidence,
@@ -245,7 +275,7 @@ internal object LocalInteractions {
 
             val productResults = resolved.map { p ->
                 val mappedIngs = p.ingredients.map { ing ->
-                    val cov = coveredIngIds.contains(ing.id)
+                    val cov = coveredIngIds.contains(queryId(ing.id))
                     InteractionIngredient(
                         name = ing.nameEn,
                         nameAr = ing.nameAr,

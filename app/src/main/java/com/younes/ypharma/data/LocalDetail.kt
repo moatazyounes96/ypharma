@@ -431,12 +431,16 @@ internal object LocalDetail {
             emptyList()
         }
         if (ids.isEmpty()) return 0
-        val marks = ids.joinToString(",") { "?" }
+        // Same base-map step the interactions screen uses, so the count on the product page and the
+        // list on the interactions screen cannot disagree about which pairs a product has.
+        val mapped = IngredientBaseMap.resolve(static, ids)
+        val queryIds = ids.map { mapped[it] ?: it }.distinct()
+        val marks = queryIds.joinToString(",") { "?" }
         return try {
             changing.rawQuery(
                 "SELECT count(DISTINCT pair_id) FROM interaction_pair WHERE status = 'ok' " +
                     "AND (ingredient_a_id IN ($marks) OR ingredient_b_id IN ($marks))",
-                (ids + ids).toTypedArray(),
+                (queryIds + queryIds).toTypedArray(),
             ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
         } catch (_: Exception) {
             null
