@@ -632,13 +632,13 @@ fun DoseScreen(
                             ) {
                             androidx.compose.material3.Slider(
                                 modifier = Modifier.testTag("weight-slider"),
-                                value = (weight ?: 10.0).toFloat().coerceIn(5f, 45f),
+                                value = (weight ?: 10.0).toFloat().coerceIn(2f, 150f),
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
                                     else String.format(Locale.US, "%.1f", v)
                                     weightConfirmed = false
                                 },
-                                valueRange = 5f..45f,
+                                valueRange = 2f..150f,
                                 colors = androidx.compose.material3.SliderDefaults.colors(
                                     thumbColor = brand,
                                     activeTrackColor = brand,
@@ -646,7 +646,7 @@ fun DoseScreen(
                                 ),
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("5", "25", "45").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
+                                listOf("2", "50", "150").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
                                     DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
                                 }
                             }
@@ -665,8 +665,8 @@ fun DoseScreen(
                     if (weightOutOfRange) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (arabic) "الوزن المدعوم في الحاسبة بين 5 و 45 كجم"
-                            else "Supported weight range in calculator is 5–45 kg",
+                            if (arabic) "الوزن المدعوم في الحاسبة بين 2 و 150 كجم"
+                            else "Supported weight range in calculator is 2–150 kg",
                             style = ddSt(10.5f, FontWeight.SemiBold, tokens.accentDanger),
                         )
                     }
@@ -752,7 +752,7 @@ fun DoseScreen(
                     }
                     Spacer(Modifier.height(GapInGroup))
                     NumberField(
-                        label = if (arabic) "أو اكتب العمر بالسنين" else "Or type the age in years",
+                        label = if (arabic) "أو اكتب العمر بالسنين (عمر البالغ يُكتب هنا)" else "Or type the age in years (an adult age goes here)",
                         value = ageYearsText,
                         onValue = { t ->
                             ageYearsText = t
