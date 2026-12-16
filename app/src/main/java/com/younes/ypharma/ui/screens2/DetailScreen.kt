@@ -349,9 +349,39 @@ private fun splitIngredients(blob: String?): List<String> =
     blob?.trim().orEmpty().split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
 
 private fun strengthParts(p: PackageDetail): List<String> =
-    p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
-        .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
-        .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+    dropSaltEquivalents(
+        p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
+            .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
+            .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+    )
+
+/**
+ * Drops a token that is the salt form of the token before it.
+ *
+ * The catalogue's strength blob sometimes carries the base amount and its salt equivalent as two
+ * tokens: Augmentin 156 mg/5 ml stores "156 mg/5 ml + 5 ml + 125 mg + 143.49 mg", where 143.49 mg is
+ * "amoxicillin 125 mg (as amoxicillin trihydrate 143.49 mg)" in the leaflet's own wording. Shown as a
+ * bare strength it reads as a mystery number nobody can source (owner, 16 Dec 2026), so the salt
+ * token is dropped from the chips and from the unpaired line. The leaflet paragraph keeps it, with
+ * the wording that explains it.
+ */
+internal fun dropSaltEquivalents(doses: List<String>): List<String> {
+    if (doses.size < 2) return doses
+    val numRe = Regex("(\\d+(?:[.,]\\d+)?)")
+    val unitRe = Regex("(?i)(mg|mcg|gm|g|ml|l|iu|%)")
+    fun num(t: String) = numRe.find(t)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+    fun unit(t: String) = unitRe.findAll(t).lastOrNull()?.groupValues?.get(1)?.lowercase()
+    val out = ArrayList<String>(doses.size)
+    for (d in doses) {
+        val n = num(d); val u = unit(d)
+        val salt = out.asReversed().any { prev ->
+            val pn = num(prev); val pu = unit(prev)
+            pn != null && pn > 0 && n != null && u != null && u == pu && n / pn in 1.03..1.25
+        }
+        if (!salt) out.add(d)
+    }
+    return out
+}
 
 /**
  * English strength text shown with Arabic unit words and Western digits.
