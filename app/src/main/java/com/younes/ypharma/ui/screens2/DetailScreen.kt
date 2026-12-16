@@ -945,7 +945,10 @@ fun DetailScreen(
                                     allowNameLookup = true,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                    bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
+                                    // Nothing is bundled any more (owner, 16 Dec: no images in the APK).
+                                    // A company's mark comes from the logo pack, or from our hosting
+                                    // through the name lookup, or the card draws none.
+                                    bundled = { null },
                                 )
                             }
                         }
