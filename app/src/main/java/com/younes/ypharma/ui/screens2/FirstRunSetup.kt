@@ -95,7 +95,7 @@ internal fun FirstRunSetupScreen(
         DdCard(
             tokens = tokens,
             radius = 24.dp,
-            watermark = { DdWatermark(YpIcons.Package, tokens.brand.copy(alpha = 0.10f)) },
+            watermark = { DdWatermark(YpIcons.Download, tokens.brand.copy(alpha = 0.10f)) },
         ) {
             when (state) {
                 FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, served, totalBytes) {
@@ -148,7 +148,7 @@ private fun BeforeBody(
                 .background(tokens.recessed),
             contentAlignment = Alignment.Center,
         ) {
-            YpIcon(YpIcons.Package, null, tint = tokens.textPrimary, size = 22.dp)
+            YpIcon(YpIcons.Download, null, tint = tokens.textPrimary, size = 22.dp)
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
@@ -303,7 +303,7 @@ private fun LostBody(
             .background(amber(tokens).copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) {
-        YpIcon(YpIcons.Refresh, null, tint = amber(tokens), size = 22.dp)
+        YpIcon(YpIcons.WifiOff, null, tint = amber(tokens), size = 22.dp)
     }
     Spacer(Modifier.height(10.dp))
     Text(

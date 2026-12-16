@@ -237,10 +237,12 @@ fun UpdatesScreen(
                 onReady = { onContinueToHome?.invoke() },
             )
         }
-        DdCard(
+        // On a first run with no data this screen is the only thing shown: no app-update card.
+        if (!dbSetupMode)         DdCard(
             tokens = tokens,
             radius = 24.dp,
-            watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) },
+            watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) }
+,
         ) {
             val u = update
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

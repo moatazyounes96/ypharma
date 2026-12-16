@@ -96,6 +96,36 @@ def main():
     shot("04-connection-lost.png")
     adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
     adb("shell", "svc", "wifi", "enable")
+    time.sleep(3)
+    # The download resumes from the byte it reached and finishes; then the dose card leg, on a
+    # product that got one of the 397 new rules (Holdiprotect, atorvastatin 80 mg tablets).
+    if tap(r"^(استئناف التنزيل|Resume the download)$", settle=3.0):
+        for _ in range(60):
+            body = " ".join(texts(dump()))
+            if not re.search(r"بدء التنزيل|Start the download|جارٍ تنزيل|Downloading|استئناف التنزيل", body):
+                break
+            time.sleep(5)
+    shot("05-after-download.png")
+    opened = False
+    for _ in range(3):
+        if tap(r"^(الأدوات|Tools|المزيد|More)$", settle=3.0):
+            if tap(r"^(حاسبة الجرعات|Dose calc|حاسبة الجرعة)$", settle=4.0):
+                opened = True
+                break
+        launch()
+    if opened:
+        adb("shell", "input", "text", "Holdiprotect"); time.sleep(5)
+        if tap(r"^Holdiprotect", settle=5.0):
+            time.sleep(3)
+            body = " ".join(texts(dump()))
+            print("DOSE CARD TEXT:", body[:600])
+            print("LEAK CHECK '@':", "LEAKED" if "@" in body else "clean")
+            shot("06-dose-card-new-rule.png")
+        else:
+            shot("06-no-result.png")
+            print("Holdiprotect not in the results")
+    else:
+        print("dose calculator not reachable after the download")
     print("done")
 
 
