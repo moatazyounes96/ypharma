@@ -38,29 +38,25 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile
+      # One step on purpose: whatever happens to the compile, the log and the commit still happen,
+      # because a workflow that fails before it reports is the same as no workflow at all.
+      - name: Compile and write the log back
         run: |
-          set -o pipefail
+          echo "compile check started at $(date -u +%H:%M:%SZ) on $(git rev-parse --short HEAD)"
           ./gradlew :app:compileDebugKotlin --console=plain > /tmp/compile.log 2>&1
           status=$?
           {
             echo "request: $(cat ci/compile-check.txt)"
             echo "commit: $(git rev-parse --short HEAD)"
             echo "gradle exit: $status"
-            echo "----"
-            grep -E "^e: |error:|warning: unable|FAILED|BUILD SUCCESSFUL|BUILD FAILED" /tmp/compile.log | head -60
-            echo "----"
-            tail -25 /tmp/compile.log
+            echo "---- errors ----"
+            grep -E "^e: |error:|FAILED|BUILD SUCCESSFUL|BUILD FAILED" /tmp/compile.log | head -80 || true
+            echo "---- tail ----"
+            tail -30 /tmp/compile.log
           } > compile-log.txt
-          exit $status
-        continue-on-error: true
-
-      - name: Write the log back to the branch
-        run: |
-          set -euo pipefail
-          if [ ! -f compile-log.txt ]; then echo "no log" > compile-log.txt; fi
           git config user.name "compile-check"
           git config user.email "compile-check@users.noreply.github.com"
-          git add compile-log.txt
-          git diff --cached --quiet || git commit -m "Compile log for $(git rev-parse --short HEAD)"
-          git push
+          git add -f compile-log.txt
+          git commit -m "Compile log for $(git rev-parse --short HEAD): exit $status" || true
+          git push || echo "push failed"
+          exit 0
