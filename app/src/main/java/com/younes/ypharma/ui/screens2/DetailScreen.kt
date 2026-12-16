@@ -694,7 +694,12 @@ fun DetailScreen(
                         // here as it does for drugs. The Egypt-only rule and the 25-second throttle stay in
                         // the worker, not here.
                         val priceCat = p.category
-                        val canCheck = rowNo > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
+                        // The script is keyed by the catalogue's legacy row number, and a page opened by
+                        // product id carries none: rowNo was 0, canCheck was false, and the tile never
+                        // asked the script at all. Resolve it from the phone's own identifier table.
+                        val priceSeq = if (rowNo > 0L) rowNo
+                            else (localId?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(localCtx, it) } ?: 0L)
+                        val canCheck = priceSeq > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
                                 priceCat.equals("biological", true) || priceCat.equals("biocides", true))
                         if (canCheck) {
                             if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
@@ -709,10 +714,10 @@ fun DetailScreen(
                             val forSheet = sheet == 2
                             if (forSheet) liveLoading = true else availChecking = true
                             liveFailed = false
-                            var res = CloudCatalogRepository.fetchLivePrices(rowNo, liveTick > 0)
+                            var res = CloudCatalogRepository.fetchLivePrices(priceSeq, liveTick > 0)
                             if (res != null && res.state == "busy") {
                                 kotlinx.coroutines.delay(if (forSheet) 60_000L else 20_000L)
-                                res = CloudCatalogRepository.fetchLivePrices(rowNo, false)
+                                res = CloudCatalogRepository.fetchLivePrices(priceSeq, false)
                             }
                             if (res == null || res.state == "busy" || res.state == "error") liveFailed = true else live = res
                             liveLoading = false; availChecking = false
