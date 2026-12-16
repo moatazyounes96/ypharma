@@ -1,35 +1,38 @@
-request: ingredient-layout-salt 2026-12-16T15:04:18Z
-commit: a72db74
-gradle exit: 0
+request: batch-1283-c 2026-12-16T15:33:38Z
+commit: 923163f
+gradle exit: 1
 ---- errors ----
-BUILD SUCCESSFUL in 1m 13s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/OfflineBundle.kt:352:31 Unresolved reference 'joinToString'.
+BUILD FAILED in 56s
 ---- tail ----
-Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues FROM-CACHE
-> Task :app:processDebugGoogleServices FROM-CACHE
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug FROM-CACHE
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugResources
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/BiometricVault.kt:44:14 'fun setUserAuthenticationValidityDurationSeconds(p0: Int): KeyGenParameterSpec.Builder' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1514:25 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797433496891.json
 
-BUILD SUCCESSFUL in 1m 13s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/OfflineBundle.kt:352:31 Unresolved reference 'joinToString'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797435239560.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 56s
 17 actionable tasks: 14 executed, 3 from cache
