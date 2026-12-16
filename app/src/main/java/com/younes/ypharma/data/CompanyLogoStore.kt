@@ -128,7 +128,17 @@ object CompanyLogoStore {
     /** Blocking (network/disk): the hosted logo URL for a manufacturer name. Null when none matches. */
     fun hostedUrlFor(ctx: Context, name: String?): String? {
         val m = ensureMap(ctx)
-        return pickLogoKey(m, name)?.let { m[it] }
+        pickLogoKey(m, name)?.let { return m[it] }
+        // A miss is worth one fresh read of the catalogue file before the answer is "no logo". The
+        // cached lookup file is a day old at most, but the catalogue it came from can be newer than
+        // that, and a company added since then had no key here - which is how a card showed no
+        // watermark while the same company's logo was in the file and served (owner, 16 Dec 2026).
+        if (lookupOverride == null) {
+            map = null
+            val fresh = ensureMap(ctx)
+            if (fresh !== m) pickLogoKey(fresh, name)?.let { return fresh[it] }
+        }
+        return null
     }
 
     /**
