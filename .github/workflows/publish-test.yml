@@ -255,8 +255,9 @@ jobs:
             echo "dose frame exit code: $rc"
             exit $rc
 
-      # The step summary is not readable without a token, but the bucket is. On failure the frame
-      # script's own log goes to releases/diag/dose-frame.log, which anyone can fetch (1279/1280).
+      # The step summary is not readable without a token, but the bucket is. On failure this always
+      # writes a diagnostic file and uploads it, so the URL is never a 404: if the frame script never
+      # wrote its log (emulator failed before the script ran) the file says so instead of being absent.
       - name: Keep the dose frame log where it can be read
         if: failure()
         env:
@@ -265,11 +266,24 @@ jobs:
           R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
           R2_BUCKET: ypharma-leaflet
         run: |
-          set -euo pipefail
-          if [ ! -f /tmp/dose-frame.log ]; then echo "no /tmp/dose-frame.log on this runner"; exit 0; fi
-          aws s3 cp /tmp/dose-frame.log "s3://${R2_BUCKET}/releases/diag/dose-frame.log" \
+          set -uo pipefail
+          diag=/tmp/dose-diag.log
+          {
+            echo "run ${GITHUB_RUN_NUMBER} at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            if [ -f /tmp/dose-frame.log ]; then
+              echo "dose-frame.log: $(wc -c < /tmp/dose-frame.log) bytes"
+            else
+              echo "dose-frame.log: MISSING on this runner - the emulator step failed before ci/dose_offline_frame.py wrote it"
+            fi
+            if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then echo "debug apk: present"; else echo "debug apk: MISSING"; fi
+            echo "adb devices:"
+            adb devices 2>&1 | head -5
+            echo "--- tail of /tmp/dose-frame.log ---"
+            if [ -f /tmp/dose-frame.log ]; then tail -120 /tmp/dose-frame.log; else echo "(no log)"; fi
+          } > "$diag" 2>&1
+          aws s3 cp "$diag" "s3://${R2_BUCKET}/releases/diag/dose-frame.log" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
-          echo "dose frame log: https://ypharma-leaflet.moatazyounes96.workers.dev/releases/diag/dose-frame.log"
+          echo "dose diag: https://ypharma-leaflet.moatazyounes96.workers.dev/releases/diag/dose-frame.log"
 
       - name: Upload the frames
         if: always()
