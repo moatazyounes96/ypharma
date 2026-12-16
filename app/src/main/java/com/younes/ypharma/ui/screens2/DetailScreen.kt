@@ -281,8 +281,19 @@ internal fun totalStrength(raw: String?): String? {
             if (r1 in 1.03..1.5 && r2 in 1.03..1.5) total = toks[0] + " + " + toks[2]
         }
     }
-    // One spacing rule for every strength chip: "312 mg/5ml" and "156 mg/5 ml" are the same field and must look it.
-    val tidy = total.replace(Regex("(\\d)\\s*(ml)\\b", RegexOption.IGNORE_CASE), "$1 ml").replace(Regex("\\s+"), " ").trim()
+    // One canonical written form for every strength, on every screen (owner, 16 Dec 2026):
+    //   amount:        "<number> <unit>"            -> "1000 mg", "125 mg"
+    //   concentration: "<amount> <unit> / <volume> <unit>" -> "120 mg / 5 ml", "3 g / 125 ml"
+    // A single space between number and unit, one space either side of the slash, lower-case
+    // units, no doubled spaces. "120mg/5ml" and "120 mg / 5 ml" are the same field and must read
+    // the same way wherever they appear.
+    var tidy = total
+        .replace(Regex("(?i)\\s*/\\s*"), " / ")
+        .replace(Regex("(?i)(\\d)\\s*(mg|mcg|gm|g|ml|iu|meq|mmol|unit|%)\\b"), "$1 $2")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    // A unit that follows a slash reads the same as one that follows a number.
+    tidy = tidy.replace(Regex("(?i)/\\s*(\\d)\\s*(mg|mcg|gm|g|ml|iu|meq|mmol|unit|%)"), "/ $1 $2")
     return tidy.takeIf { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
 }
 
@@ -1648,7 +1659,7 @@ private fun AlternativesSheet(items: List<CloudCatalogRepository.AltRow>, ar: Bo
                 Row(Modifier.fillMaxWidth().clickable { onClose(); onOpen(a.rowNo, category) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text((if (ar) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—", style = st(14f, FontWeight.Bold, DC.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr, if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).filter { it.isNotBlank() }.joinToString(" · "),
+                        Text(listOfNotNull(totalStrength(if (ar) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr), if (ar) a.formAr ?: a.formEn else a.formEn ?: a.formAr).filter { it.isNotBlank() }.joinToString(" · "),
                             style = st(12f, FontWeight.Normal, DC.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(egp(a.price, ar), style = st(13f, FontWeight.SemiBold, DC.Ink))

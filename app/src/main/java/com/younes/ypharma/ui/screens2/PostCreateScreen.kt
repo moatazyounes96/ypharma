@@ -280,7 +280,7 @@ private fun DrugPickerDialog(
         if (query.length < 2) { rows = emptyList(); busy = false; return@LaunchedEffect }
         kotlinx.coroutines.delay(250)
         busy = true
-        val res = try { com.younes.ypharma.data.CloudCatalogRepository.search(query, category = null, limit = 12) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        val res = try { com.younes.ypharma.data.CloudCatalogRepository.searchLocal(query, category = null, limit = 12) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         rows = when (res) {
             is com.younes.ypharma.data.Resource.Success -> res.data
             else -> emptyList()

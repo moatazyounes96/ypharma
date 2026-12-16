@@ -280,6 +280,10 @@ fun DoseScreen(
                 com.younes.ypharma.data.LocalDetail.detail(ctx, it, cat, id, if (arabic) "ar" else "en")
             }
             leaflet = detail
+            // The title, the ingredient and the form come from the same row. The card used to show
+            // the name the screen was opened with beside another product's ingredient.
+            val resolvedName = if (arabic) (detail?.tradeNameAr ?: detail?.tradeNameEn) else detail?.tradeNameEn
+            if (!resolvedName.isNullOrBlank()) selectedName = resolvedName
             selectedName?.takeIf { it.isNotBlank() }?.let { n ->
                 val pkg = detail
                 DoseLastUsed.save(ctx, id, cat, pkg?.tradeNameEn ?: n, pkg?.tradeNameAr)
@@ -300,6 +304,12 @@ fun DoseScreen(
                 val localRow = com.younes.ypharma.data.StaticCatalog.rowFor(ctx, pid)
                 val enName = localRow?.nameEn?.takeIf { it.isNotBlank() } ?: selectedName.orEmpty()
                 val arName = localRow?.nameAr
+                // A pick that carries a product_id but no row number used to leave the old title in
+                // place while the ingredient came from the new product. The file's own name wins.
+                val fileEn = localRow?.nameEn?.takeIf { it.isNotBlank() }
+                val fileAr = localRow?.nameAr?.takeIf { it.isNotBlank() }
+                val shown = if (arabic) (fileAr ?: fileEn) else (fileEn ?: fileAr)
+                if (!shown.isNullOrBlank()) selectedName = shown
                 if (enName.isNotBlank()) {
                     DoseLastUsed.save(ctx, localRowNo, cat, enName, arName)
                     lastUsed = DoseLastUsed.Entry(localRowNo, cat, enName, arName)
@@ -380,6 +390,7 @@ fun DoseScreen(
         // form that has rules at all is a form whose rules are all approved.
         is DoseLookup.Rules -> !(!reviewPending && st.rules.isNotEmpty() && st.rules.all { it.isApproved })
         is DoseLookup.Failed -> false
+        is DoseLookup.NotInstalled -> false
     }
 
     val tokens = ddTokens()
@@ -885,6 +896,17 @@ fun DoseScreen(
                                 else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
                             )
                         }
+                    }
+
+                    is DoseLookup.NotInstalled -> Card {
+                        Text(
+                            if (arabic) "ملف التفاعلات والجرعات مش منزّل على هذا الهاتف بعد، فمفيش قاعدة جرعات نقراها."
+                            else "The interactions and doses file is not on this phone yet, so there is no dosing rule to read.",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        DdQuietButton(if (arabic) "نزّل الملف" else "Download the file", tokens, onClick = { onSelectTab("updates") })
                     }
 
                     is DoseLookup.Failed -> Card {

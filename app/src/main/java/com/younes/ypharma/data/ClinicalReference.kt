@@ -266,6 +266,8 @@ sealed class DoseLookup {
         val detail: String? = null
     ) : DoseLookup()
 
+    /** The catalogue packs the dose read needs are not on this phone yet. */
+    data object NotInstalled : DoseLookup()
     data class Failed(val message: String) : DoseLookup()
 }
 
@@ -287,6 +289,8 @@ sealed class LabelInteraction {
     /** The product is not in the leaflet dataset at all. */
     data object NotCovered : LabelInteraction()
     data class Failed(val message: String) : LabelInteraction()
+    /** The leaflet file is not on this phone yet. */
+    data object NotDownloaded : LabelInteraction()
 }
 
 /** One active ingredient of a product, as the interaction dataset sees it. */
@@ -409,6 +413,8 @@ data class SelectionInteractions(
 sealed class SelectionLookup {
     data class Loaded(val data: SelectionInteractions) : SelectionLookup()
     data class Failed(val message: String) : SelectionLookup()
+    /** The catalogue packs this read needs are not on this phone yet. */
+    data object NotInstalled : SelectionLookup()
 }
 /**
  * What the interaction dataset records for one product.
@@ -435,150 +441,29 @@ data class ProductInteractions(
 sealed class InteractionsLookup {
     data class Loaded(val data: ProductInteractions) : InteractionsLookup()
     data class Failed(val message: String) : InteractionsLookup()
+    /** The catalogue packs this read needs are not on this phone yet. */
+    data object NotInstalled : InteractionsLookup()
 }
 
 object ClinicalReference {
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
-
     /**
-     * [profile] is the PostgREST schema to read through. The clinical project exposes `api`, but the
-     * details project exposes only `public`, and it answers 406 PGRST106 "Invalid schema: api" to a
-     * request that carries the clinical profile. A 406 reads here as a failed read, so the leaflet
-     * panel said "The leaflet text could not be loaded" for every product (run 48469166478, Cetal).
-     * Details reads therefore pass null and send no profile at all.
+     * Recorded interactions for one catalog product, read from the phone. The row number is the id
+     * the search results and the selected list are keyed by; [LocalInteractions] resolves it through
+     * product_identifier's legacy_row_id and answers with the same states the screen renders.
      */
-    private fun get(url: String, key: String, profile: String? = CLINICAL_PROFILE): String? {
-        val req = Request.Builder()
-            .url(url)
-            .addHeader("apikey", key)
-            .addHeader("Authorization", "Bearer $key")
-            .addHeader("Accept", "application/json")
-            .apply { if (profile != null) addHeader("Accept-Profile", profile) }
-            .get().build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            return resp.body?.string()
+    suspend fun productInteractions(productId: Long, ctx: Context? = null): InteractionsLookup =
+        withContext(Dispatchers.IO) {
+            if (ctx == null) return@withContext InteractionsLookup.NotInstalled
+            val sel = LocalInteractions.interactionsForProducts(ctx, listOf(productId))
+                ?: return@withContext InteractionsLookup.NotInstalled
+            if (sel is SelectionLookup.NotInstalled) return@withContext InteractionsLookup.NotInstalled
+            if (sel is SelectionLookup.Failed) return@withContext InteractionsLookup.Failed(sel.message)
+            sel as SelectionLookup.Loaded
+            val own = sel.data.products.firstOrNull { it.productId == productId }
+                ?: return@withContext InteractionsLookup.Failed("row $productId is not a product in the catalogue")
+            InteractionsLookup.Loaded(own)
         }
-    }
-
-    private fun catalogUrl(path: String): String =
-        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
-
-    /**
-     * Dose rules and interaction pairs live in the unified project's api schema, and CLINICAL_URL
-     * names that project. The schema header and the credential that make it reachable are in
-     * get() and post(), because the URL alone answers 404 or 401 with the data sitting there.
-     */
-    private fun clinicalUrl(path: String): String =
-        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
-
-    /** The schema every clinical read must name. Measured 2026-12-10 on the unified project:
-     *  without it PostgREST resolves to public and answers 404 "Could not find the table", which
-     *  reads as "no rules written" rather than "wrong schema", and an RPC also needs
-     *  Content-Profile or it answers 404 PGRST202 for a function that exists. */
-    private const val CLINICAL_PROFILE = "api"
-
-    /** The credential of the project these views live in. Measured 2026-12-10: api.dose_product_public
-     *  answers 200 with YP_API_KEY and 401 "Invalid API key" with the retired clinical project's key,
-     *  so the base URL and the key have to come from the same project. Not a fallback chain. */
-    private val clinicalKey: String get() = RetiredHosts.KEY
-
-    /** L-03: any value that reaches a PostgREST filter is percent-encoded, never interpolated raw.
-     *  A rule key is ASCII today, but a key with an ampersand or a space would otherwise end the
-     *  filter early and the request would quietly match the wrong rows instead of failing. */
-    private fun enc(v: String): String =
-        URLEncoder.encode(v, StandardCharsets.UTF_8.toString())
-
-    private fun detailsUrl(path: String): String =
-        RetiredHosts.BASE.trimEnd('/') + "/rest/v1/" + path
-
-    private fun post(url: String, body: String, key: String): String? {
-        val req = Request.Builder()
-            .url(url)
-            .addHeader("apikey", key)
-            .addHeader("Authorization", "Bearer $key")
-            .addHeader("Accept", "application/json")
-            .addHeader("Accept-Profile", CLINICAL_PROFILE)
-            .addHeader("Content-Profile", CLINICAL_PROFILE)
-            .post(body.toRequestBody("application/json".toMediaType()))
-            .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            return resp.body?.string()
-        }
-    }
-
-    /**
-     * Recorded interactions for one catalog product, read through api.product_interactions_for on
-     * the unified project. The function takes the catalogue row number, which is the id the search
-     * results and the selected list are keyed by, resolves the product's own ingredient names (salt
-     * spellings included) and returns exactly the three states the screen renders.
-     */
-    suspend fun productInteractions(productId: Long): InteractionsLookup = withContext(Dispatchers.IO) {
-        try {
-            val body = "{\"p_product_id\":$productId}"
-            val json = post(clinicalUrl("rpc/product_interactions_for"), body, clinicalKey)
-                ?: return@withContext InteractionsLookup.Failed("interaction dataset unavailable")
-            val o = JSONObject(json)
-            // The function says so when the row number is not a product at all, and that is
-            // reported: a product with no interactions and a product that does not exist look
-            // identical on this screen and there is no other error to catch.
-            if (!o.optBoolean("applies", true) && o.s("reason") == "product_not_found") {
-                return@withContext InteractionsLookup.Failed("row $productId is not a product in the catalogue")
-            }
-            // A response that does not state coverage at all must never be read as non-coverage.
-            if (!o.has("in_dataset")) {
-                return@withContext InteractionsLookup.Failed("the interaction dataset did not report coverage for this product")
-            }
-            val ingArr = o.optJSONArray("ingredients") ?: JSONArray()
-            val pairArr = o.optJSONArray("pairs") ?: JSONArray()
-            InteractionsLookup.Loaded(
-                ProductInteractions(
-                    productId = productId,
-                    inDataset = o.optBoolean("in_dataset", false),
-                    ingredientCount = o.optInt("ingredient_count", 0),
-                    rolesKnown = o.optBoolean("ingredient_roles_known", true),
-                    coveredCount = o.optInt("covered_count", 0),
-                    ingredients = (0 until ingArr.length()).map { i ->
-                        val x = ingArr.getJSONObject(i)
-                        InteractionIngredient(
-                            name = x.optString("name"),
-                            nameAr = x.s("name_ar"),
-                            covered = x.optBoolean("covered", false),
-                            datasetName = x.s("dataset_name")
-                        )
-                    },
-                    pairs = (0 until pairArr.length()).map { i ->
-                        val x = pairArr.getJSONObject(i)
-                        InteractionPair(
-                            a = x.optString("a"),
-                            b = x.optString("b"),
-                            severity = x.optString("severity"),
-                            mechanism = x.s("mechanism"),
-                            management = x.s("management"),
-                            citation = x.s("citation"),
-                            sourceName = x.optString("source_name"),
-                            sourceVersion = x.optString("source_version"),
-                            sourceSetId = x.s("source_setid"),
-                            evidenceLevel = x.s("evidence_level"),
-                            sourceKind = x.optString("source_kind", "label_via_dataset").ifBlank { "label_via_dataset" },
-                            sourceLicence = x.s("source_licence"),
-                            sourceAttribution = x.s("source_attribution")
-                        )
-                    },
-                    dataset = o.optString("dataset"),
-                    license = o.optString("license"),
-                    attribution = o.optString("attribution")
-                )
-            )
-        } catch (e: Exception) {
-            InteractionsLookup.Failed(e.localizedMessage ?: "interaction lookup failed")
-        }
-    }
 
     /**
      * Every pair the selected medicines share, in one call. api.interactions_for_products takes the
@@ -595,117 +480,15 @@ object ClinicalReference {
         productIds: List<Long>,
         ctx: android.content.Context? = null,
     ): SelectionLookup = withContext(Dispatchers.IO) {
-        try {
-            if (productIds.isEmpty()) {
-                return@withContext SelectionLookup.Loaded(
-                    SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
-            }
-            // Offline-first: query Part.Static + Part.Changing locally with zero network calls when installed.
-            if (ctx != null) {
-                LocalInteractions.interactionsForProducts(ctx, productIds)?.let { return@withContext it }
-            }
-            val body = "{\"p_product_ids\":[${productIds.joinToString(",")}]}"
-            val json = post(clinicalUrl("rpc/interactions_for_products"), body, clinicalKey)
-                ?: return@withContext SelectionLookup.Failed("interaction dataset unavailable")
-            val o = JSONObject(json)
-            // A response that does not state coverage at all must never be read as non-coverage.
-            if (!o.has("products") || !o.has("pairs")) {
-                return@withContext SelectionLookup.Failed("the interaction dataset did not report coverage for this selection")
-            }
-            val prodArr = o.optJSONArray("products") ?: JSONArray()
-            val pairArr = o.optJSONArray("pairs") ?: JSONArray()
-            val unresArr = o.optJSONArray("unresolved") ?: JSONArray()
-            val rowOfUuid = HashMap<String, Long>()
-            for (i in 0 until prodArr.length()) {
-                val r = prodArr.getJSONObject(i)
-                val uuid = r.optString("product_id")
-                if (uuid.isNotBlank()) rowOfUuid[uuid] = r.optLong("legacy_row_id", 0L)
-            }
-            // Pairs inside one product belong on that product's card; a pair that is also between
-            // two selected medicines belongs in the selection section and only there, so it is not
-            // shown twice.
-            val withinByRow = HashMap<Long, MutableList<InteractionPair>>()
-            val selectionPairs = ArrayList<SelectionPair>()
-            for (i in 0 until pairArr.length()) {
-                val p = pairArr.getJSONObject(i)
-                val scope = p.optString("pair_scope")
-                val pair = parseSelectionPair(p)
-                val within = p.optJSONArray("within_products") ?: JSONArray()
-                if (scope == "within_product") {
-                    for (k in 0 until within.length()) {
-                        val row = rowOfUuid[within.getJSONObject(k).optString("product_id")] ?: continue
-                        withinByRow.getOrPut(row) { ArrayList() }.add(pair.asPair())
-                    }
-                } else {
-                    selectionPairs.add(pair)
-                }
-            }
-            val products = (0 until prodArr.length()).map { i ->
-                val r = prodArr.getJSONObject(i)
-                val row = r.optLong("legacy_row_id", 0L)
-                val ingArr = r.optJSONArray("ingredients") ?: JSONArray()
-                ProductInteractions(
-                    productId = row,
-                    inDataset = r.optBoolean("in_dataset", false),
-                    ingredientCount = r.optInt("ingredient_count", 0),
-                    rolesKnown = r.optBoolean("ingredient_roles_known", true),
-                    coveredCount = r.optInt("covered_count", 0),
-                    ingredients = (0 until ingArr.length()).map { k ->
-                        val x = ingArr.getJSONObject(k)
-                        InteractionIngredient(
-                            name = x.optString("name"),
-                            nameAr = x.s("name_ar"),
-                            covered = x.optBoolean("covered", false),
-                            datasetName = x.s("dataset_name")
-                        )
-                    },
-                    pairs = withinByRow[row].orEmpty(),
-                    dataset = o.optString("dataset"),
-                    license = o.optString("license"),
-                    attribution = o.optString("attribution")
-                )
-            }
-            val unresolved = (0 until unresArr.length()).map { unresArr.optLong(it, 0L) }
-            SelectionLookup.Loaded(SelectionInteractions(
-                products = products,
-                pairs = selectionPairs,
-                unresolved = unresolved,
-                dataset = o.optString("dataset"),
-                license = o.optString("license"),
-                attribution = o.optString("attribution")
-            ))
-        } catch (e: Exception) {
-            SelectionLookup.Failed(e.localizedMessage ?: "interaction lookup failed")
+        if (productIds.isEmpty()) {
+            return@withContext SelectionLookup.Loaded(
+                SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
         }
-    }
-
-    private fun parseSelectionPair(p: JSONObject): SelectionPair {
-        fun names(key: String): List<String> {
-            val arr = p.optJSONArray(key) ?: return emptyList()
-            return (0 until arr.length()).mapNotNull { i ->
-                arr.optJSONObject(i)?.optString("trade_name")?.takeIf { it.isNotBlank() }
-            }
-        }
-        return SelectionPair(
-            a = p.optString("a"),
-            b = p.optString("b"),
-            aProducts = names("a_products"),
-            bProducts = names("b_products"),
-            withinProducts = names("within_products"),
-            scope = p.optString("pair_scope"),
-            severity = p.optString("severity"),
-            mechanism = p.s("mechanism"),
-            management = p.s("management"),
-            citation = p.s("citation"),
-            sourceName = p.optString("source_name"),
-            sourceVersion = p.s("source_version"),
-            sourceSetId = p.s("source_setid"),
-            evidenceLevel = p.s("evidence_level"),
-            sourceKind = p.optString("source_kind", "label_via_dataset").ifBlank { "label_via_dataset" },
-            sourceLicence = p.s("source_licence"),
-            sourceAttribution = p.s("source_attribution"),
-            lowEvidence = p.optBoolean("low_evidence", false)
-        )
+        // The only read path: Part.Static + Part.Changing on the phone. There is no host left to
+        // fall back to, and a phone without the files gets its own state instead of an exception.
+        if (ctx == null) return@withContext SelectionLookup.NotInstalled
+        LocalInteractions.interactionsForProducts(ctx, productIds)
+            ?: return@withContext SelectionLookup.NotInstalled
     }
 
     /**
@@ -713,89 +496,18 @@ object ClinicalReference {
      * were written for. The map row carries the product's route, form and (for amoxicillin with
      * clavulanate) the strength ratio, so an injection rule never lands on a tablet.
      */
-    suspend fun doseRulesForProduct(productId: Long, ctx: Context? = null): DoseLookup = withContext(Dispatchers.IO) {
-        // The rules are in the changing catalogue on the phone. Read them there first: a card that
-        // cannot be answered is then a missing row, not a missing network. The host path stays
-        // below for a phone that has not got the files yet, and goes when the local read is proven.
-        if (ctx != null) {
+    suspend fun doseRulesForProduct(productId: Long, ctx: Context? = null): DoseLookup =
+        withContext(Dispatchers.IO) {
+            // The rules are in the changing catalogue on the phone, and there is no host path left
+            // to fall back to: a read that cannot be answered says which file is missing.
+            if (ctx == null) return@withContext DoseLookup.NotInstalled
             try {
                 LocalDose.lookup(ctx, productId)?.let { return@withContext it }
             } catch (_: Exception) {
-                // A local read that cannot run leaves the path that worked before in place.
+                // A local read that cannot run is a missing answer, not a reason to build a URL.
             }
+            DoseLookup.NotInstalled
         }
-        try {
-            val mapJson = get(clinicalUrl("dose_product_public?product_id=eq.$productId&select=rule_key,ingredient_count,is_combo,rule_applies,route_class,form_class,strength_ratio,strength_mg_per_unit,concentration_mg_per_ml,form_note,dose_concentration_component_en"),
-                clinicalKey)
-                ?: return@withContext DoseLookup.Failed("dose map unavailable")
-            val mapArr = JSONArray(mapJson)
-            if (mapArr.length() == 0) return@withContext DoseLookup.NotCovered
-            val mapRow = mapArr.getJSONObject(0)
-            val key = mapRow.optString("rule_key")
-            if (key.isBlank()) return@withContext DoseLookup.NotCovered
-            // A product whose catalog form contradicts its own strength text is a data conflict,
-            // not a dosing decision: nothing is applied and the screen says which two fields clash.
-            val formNote = mapRow.s("form_note")
-            if (!mapRow.optBoolean("rule_applies", false)) {
-                val why = when {
-                    mapRow.optInt("ingredient_count", 1) > 1 -> "multi_ingredient"
-                    formNote != null -> "form_conflict"
-                    else -> "form_not_covered"
-                }
-                return@withContext DoseLookup.NotApplicable(key, why, formNote)
-            }
-            val rulesJson = get(clinicalUrl("dose_rule_public?ingredient_key=eq." + enc(key) + "&order=id"),
-                clinicalKey)
-                ?: return@withContext DoseLookup.Failed("dose rules unavailable")
-            val arr = JSONArray(rulesJson)
-            val formClass = mapRow.optString("form_class")
-            val ratio = if (mapRow.isNull("strength_ratio")) null else mapRow.optString("strength_ratio")
-            val unitStrength = mapRow.d("strength_mg_per_unit")?.takeIf { it > 0.0 }
-            val concentration = mapRow.d("concentration_mg_per_ml")?.takeIf { it > 0.0 }
-            val concentrationComponent = mapRow.s("dose_concentration_component_en")?.takeIf { it.isNotBlank() }
-            val allRules = (0 until arr.length()).map { parseRule(arr.getJSONObject(it)) }
-            // dose_rule_public is a bare select: a suspended rule arrives beside an approved one, and
-            // until now nothing read review_status on the way to a dose. A rule that is not approved
-            // may never produce a number, whatever the ingredient's own approval says.
-            val approvedRules = allRules.filter { it.isApproved }
-            val rules = selectRules(approvedRules, formClass, unitStrength, ratio)
-            if (rules.isEmpty()) {
-                // Rules for this form exist but none of them is approved. That is a different fact
-                // from "no rule was written", so it gets its own state and quotes the rule's own
-                // note - Arabic first, because the Arabic note is what a pharmacist reads.
-                val suspended = selectRules(allRules.filter { !it.isApproved }, formClass, unitStrength, ratio)
-                if (suspended.isNotEmpty()) {
-                    val note = suspended.firstNotNullOfOrNull { r ->
-                        r.noteAr?.takeIf { it.isNotBlank() } ?: r.noteEn?.takeIf { it.isNotBlank() }
-                    }
-                    return@withContext DoseLookup.NotApplicable(key, "rule_suspended", note)
-                }
-                // A rule exists for this ingredient and this form, but none for this product's
-                // strength: 600 mg tablets must not be dosed from a 400 mg tablet rule.
-                val strengths = allRules.mapNotNull { it.unitStrengthMg }.distinct().sorted()
-                if (formNote == null && allRules.any { r -> formAllowed(r.formFilter, formClass) } && strengths.isNotEmpty()) {
-                    return@withContext DoseLookup.NotApplicable(
-                        key,
-                        "strength_not_matched",
-                        strengths.joinToString(", ") { s -> if (s % 1.0 == 0.0) "${s.toLong()} mg" else "$s mg" }
-                    )
-                }
-                return@withContext DoseLookup.NotApplicable(
-                    key,
-                    if (formNote != null) "form_conflict" else "form_not_covered",
-                    formNote
-                )
-            }
-            val approval = approvalFor(key)
-            DoseLookup.Rules(
-                key, rules.first().ingredientLabel, rules, approval, concentration,
-                ingredientCount = if (mapRow.isNull("ingredient_count")) null else mapRow.optInt("ingredient_count"),
-                concentrationComponent = concentrationComponent,
-            )
-        } catch (e: Exception) {
-            DoseLookup.Failed(e.localizedMessage ?: "dose lookup failed")
-        }
-    }
 
     /** Form filters met in the data that this build does not recognise. Fails closed, keeps a trace. */
     private val unknownFormFilters = java.util.Collections.synchronizedSet(mutableSetOf<String>())
@@ -865,41 +577,6 @@ object ClinicalReference {
         }
     }
 
-    suspend fun approvalFor(ingredientKey: String): IngredientApproval? = withContext(Dispatchers.IO) {
-        try {
-            val json = get(clinicalUrl("dose_approval_public?ingredient_key=eq." + enc(ingredientKey) + "&limit=1"),
-                clinicalKey) ?: return@withContext null
-            val arr = JSONArray(json)
-            if (arr.length() == 0) return@withContext null
-            val o = arr.getJSONObject(0)
-            IngredientApproval(
-                ingredientKey = ingredientKey,
-                approvedBy = if (o.isNull("approved_by")) null else o.optString("approved_by"),
-                approvedAt = if (o.isNull("approved_at")) null else o.optString("approved_at"),
-                rulesVersion = o.optInt("rules_version", 0),
-                approvedCount = o.optInt("approved_count", 0),
-                ruleCount = o.optInt("rule_count", 0)
-            )
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    /**
-     * The single switch that turns the calculator on for the whole screen. Per-ingredient approval
-     * is the clinical record; this flag is the release switch.
-     */
-    suspend fun reviewStatus(): String? = withContext(Dispatchers.IO) {
-        try {
-            val json = get(clinicalUrl("dose_calc_status?select=status&limit=1"),
-                clinicalKey) ?: return@withContext null
-            val arr = JSONArray(json)
-            if (arr.length() == 0) null else arr.getJSONObject(0).optString("status").takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     private fun JSONObject.d(k: String): Double? =
         if (isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
 
@@ -957,30 +634,36 @@ object ClinicalReference {
     )
 
     /**
-     * The drug's own interactions text, straight from the official leaflet dataset. Three outcomes
-     * are kept apart on purpose: text, "the label has no such section", and "this product is not in
-     * the leaflet dataset".
+     * The drug's own interactions text, from the leaflet file on the phone. Three outcomes are kept
+     * apart on purpose: text, "the label has no such section", and "this product is not in the
+     * leaflet dataset". A fourth says the leaflet file itself is not installed, so the screen asks
+     * for it instead of blaming the data.
      */
-    suspend fun labelInteractions(productId: Long, arabic: Boolean): LabelInteraction = withContext(Dispatchers.IO) {
-        try {
-            val json = get(detailsUrl("package_details?row_no=eq.$productId&limit=1"),
-                RetiredHosts.KEY, profile = null)
-                ?: return@withContext LabelInteraction.Failed("leaflet service unavailable")
-            val arr = JSONArray(json)
-            if (arr.length() == 0) return@withContext LabelInteraction.NotCovered
-            val o = arr.getJSONObject(0)
-            val en = if (o.isNull("interactions_en")) null else o.optString("interactions_en").takeIf { it.isNotBlank() }
-            val ar = if (o.isNull("interactions_ar")) null else o.optString("interactions_ar").takeIf { it.isNotBlank() }
-            when {
-                arabic && ar != null -> LabelInteraction.Text(ar, "ar")
-                !arabic && en != null -> LabelInteraction.Text(en, "en")
-                ar != null -> LabelInteraction.Text(ar, "ar")
-                en != null -> LabelInteraction.Text(en, "en")
-                else -> LabelInteraction.NoSection
-            }
-        } catch (e: Exception) {
-            LabelInteraction.Failed(e.localizedMessage ?: "leaflet lookup failed")
+    suspend fun labelInteractions(
+        productId: Long,
+        arabic: Boolean,
+        ctx: Context? = null,
+    ): LabelInteraction = withContext(Dispatchers.IO) {
+        if (ctx == null || !LocalLeaflet.isInstalled(ctx)) return@withContext LabelInteraction.NotDownloaded
+        val uuid = LocalInteractions.productUuidForRow(ctx, productId)
+            ?: return@withContext LabelInteraction.NotCovered
+        val want = if (arabic) "ar" else "en"
+        val other = if (arabic) "en" else "ar"
+        val own = LocalLeaflet.load(ctx, uuid, want)
+        own?.firstOrNull { it.code.equals("interactions", true) }?.let {
+            return@withContext sectionText(it, want)
         }
+        val second = LocalLeaflet.load(ctx, uuid, other)
+        second?.firstOrNull { it.code.equals("interactions", true) }?.let {
+            return@withContext sectionText(it, other)
+        }
+        if (own == null && second == null) return@withContext LabelInteraction.NotCovered
+        LabelInteraction.NoSection
+    }
+
+    private fun sectionText(sec: com.younes.ypharma.data.v3.LeafletSection, lang: String): LabelInteraction {
+        val text = sec.blocks.joinToString("\n") { it.text }.trim()
+        return if (text.isEmpty()) LabelInteraction.NoSection else LabelInteraction.Text(text, lang)
     }
 
     /**

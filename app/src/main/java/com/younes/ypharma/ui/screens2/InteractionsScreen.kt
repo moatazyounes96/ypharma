@@ -82,6 +82,8 @@ fun InteractionsScreen(
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
     var searchError by remember { mutableStateOf<String?>(null) }
+    // True when the catalogue file itself is missing, which is a different fact from a failed search.
+    var indexMissing by remember { mutableStateOf(false) }
     var searchRetry by remember { mutableStateOf(0) }
     var selected by remember(initialProductId) {
         mutableStateOf(
@@ -115,7 +117,7 @@ fun InteractionsScreen(
 
     LaunchedEffect(query, searchRetry) {
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); searchError = null; searching = false; return@LaunchedEffect }
+        if (q.length < 2) { results = emptyList(); searchError = null; indexMissing = false; searching = false; return@LaunchedEffect }
         // A test that forces a failure has to be able to reach the error state without a network
         // call: this hook used to sit after the search, so a test run with no network threw inside
         // the effect and never drew the error it was asserting on (InteractionsSearchFrameTest,
@@ -128,9 +130,14 @@ fun InteractionsScreen(
             // index cannot answer. This screen used to call the server path alone, which is how it could
             // be broken for as long as it was while the main search kept working: two surfaces over one
             // catalogue, and only one of them was ever exercised.
-            val local = try { CloudCatalogRepository.searchLocal(q, null, 6) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-            val r = if (local is Resource.Success && local.data.isNotEmpty()) local
-                    else CloudCatalogRepository.search(q, limit = 6)
+            // The phone's own index is the only search source now: there is no host behind it any
+            // more, so a miss is a miss and a phone without the file says which file it needs.
+            if (!com.younes.ypharma.data.NameIndex.ready) {
+                results = emptyList(); indexMissing = true; searchError = null
+                return@LaunchedEffect
+            }
+            indexMissing = false
+            val r = try { CloudCatalogRepository.searchLocal(q, null, 6) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             results = if (r is Resource.Success) r.data else emptyList()
             // A failure is never drawn as an empty result: "nothing matches" and "we could not ask" are
             // different facts and the reader is owed the difference.
@@ -150,7 +157,7 @@ fun InteractionsScreen(
         // interaction pairs, and it is quoted per product.
         selected.forEach { (id, _) ->
             if (!labelStates.containsKey(id)) {
-                labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic))
+                labelStates = labelStates + (id to ClinicalReference.labelInteractions(id, arabic, ctx))
             }
         }
     }
@@ -158,6 +165,7 @@ fun InteractionsScreen(
     /** The selection's answer, cut down to one product, so a card keeps its three states. */
     fun lookupFor(id: Long): InteractionsLookup? {
         val sel = selection ?: return null
+        if (sel is SelectionLookup.NotInstalled) return InteractionsLookup.NotInstalled
         if (sel is SelectionLookup.Failed) return InteractionsLookup.Failed(sel.message)
         sel as SelectionLookup.Loaded
         val own = sel.data.products.firstOrNull { it.productId == id }
@@ -212,6 +220,15 @@ fun InteractionsScreen(
                 )
                 // Distinct states, in this order: a failure we can name and retry, then a genuine
                 // miss, then the rows. Before this, both of the first two drew nothing at all.
+                if (indexMissing) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (arabic) "ملف الفهرس مش منزّل على هذا الهاتف بعد، فمفيش بحث محلي. نزّله من الإعدادات ثم التحديثات."
+                        else "The catalogue file is not on this phone yet, so there is nothing local to search. Download it from Settings, then Updates.",
+                        style = ddSt(11.5f, FontWeight.SemiBold, tokens.brandInk, lh = 17f),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 val err = searchError
                 if (err != null) {
                     Spacer(Modifier.height(8.dp))
@@ -430,6 +447,17 @@ fun InteractionsScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().textSecondary)
                             else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().textSecondary))
 
+                        is InteractionsLookup.NotInstalled -> Column {
+                            Text(
+                                if (arabic) "ملف التفاعلات والجرعات مش منزّل على هذا الهاتف بعد، فمفيش قاعدة تداخلات نقراها."
+                                else "The interactions and doses file is not on this phone yet, so there is no interaction record to read.",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                                else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            DdQuietButton(if (arabic) "نزّل الملف" else "Download the file", ddTokens(), onClick = { onSelectTab("updates") })
+                        }
+
                         is InteractionsLookup.Failed -> Text(
                             if (arabic) "تعذر تحميل بيانات التداخلات. حاول مرة أخرى."
                             else "Interaction data could not be loaded: ${s.message}",
@@ -548,6 +576,17 @@ fun InteractionsScreen(
                             style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                             else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
                         )
+
+                        is LabelInteraction.NotDownloaded -> Column {
+                            Text(
+                                if (arabic) "ملف النشرات مش منزّل على هذا الهاتف بعد، فنص النشرة الرسمي مش موجود."
+                                else "The leaflet file is not on this phone yet, so the official leaflet text is not here.",
+                                style = if (arabic) YpType.Body.ar().copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                                else YpType.Body.copy(fontSize = 12.sp, color = ddTokens().accentLookalike)
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            DdQuietButton(if (arabic) "نزّل الملف" else "Download the file", ddTokens(), onClick = { onSelectTab("updates") })
+                        }
 
                         is LabelInteraction.Failed -> Text(
                             if (arabic) "تعذر تحميل نص النشرة" else "The leaflet text could not be loaded",

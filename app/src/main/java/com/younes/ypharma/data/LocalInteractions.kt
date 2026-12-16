@@ -25,6 +25,26 @@ internal object LocalInteractions {
         val nameAr: String?,
     )
 
+    /** Which local pack an interaction read needs and does not have, or null when both are open. */
+    fun missingPart(ctx: Context): DeviceDb.Part? {
+        if (DeviceDb.open(ctx, DeviceDb.Part.Static) == null) return DeviceDb.Part.Static
+        if (DeviceDb.open(ctx, DeviceDb.Part.Changing) == null) return DeviceDb.Part.Changing
+        return null
+    }
+
+    /** The catalogue's own id for a legacy row number, or null when the static pack has no such row. */
+    fun productUuidForRow(ctx: Context, rowNo: Long): String? {
+        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        return try {
+            staticDb.rawQuery(
+                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                arrayOf(rowNo.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun interactionsForProducts(ctx: Context, productIds: List<Long>): SelectionLookup? {
         if (productIds.isEmpty()) {
             return SelectionLookup.Loaded(SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
@@ -55,7 +75,7 @@ internal object LocalInteractions {
                 val ings = ArrayList<IngInfo>()
                 staticDb.rawQuery(
                     """
-                    SELECT DISTINCT i.ingredient_id, i.name_en, i.name_ar
+                    SELECT DISTINCT i.ingredient_id, i.inn_name, i.inn_name_ar
                     FROM product_ingredient pi
                     JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
                     WHERE pi.product_id = ?
@@ -234,8 +254,10 @@ internal object LocalInteractions {
                     attribution = datasetAttribution,
                 )
             )
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            // A read that fails on installed files is not "the files are missing": returning null
+            // here made the screen fall through to a host that no longer exists and show its error.
+            SelectionLookup.Failed("the interaction read failed on this phone: " + (e.message ?: e.javaClass.simpleName))
         }
     }
 

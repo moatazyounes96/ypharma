@@ -273,6 +273,74 @@ internal object LocalDetail {
         }
     }
 
+    /**
+     * The ATC group this product belongs to and its peers in it, read from the phone. [prefixLen] 4
+     * is ATC level 3, the group the Alternatives screen shows. Null only when the static pack is not
+     * installed; a product with no code comes back with a null [CloudCatalogRepository.AtcAlternatives.atcCode],
+     * which the screen renders as "no classification recorded", not as a failure.
+     */
+    fun atcAlternatives(
+        ctx: Context,
+        productId: String,
+        prefixLen: Int = 4,
+        limit: Int = 24,
+    ): CloudCatalogRepository.AtcAlternatives? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val raw = try {
+            db.rawQuery("SELECT atc_code FROM product WHERE product_id = ? LIMIT 1", arrayOf(productId))
+                .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        val code = raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) }
+        if (code == null) return CloudCatalogRepository.AtcAlternatives(null, null, emptyList())
+        val prefix = code.take(prefixLen.coerceAtLeast(1))
+        val ids = try {
+            db.rawQuery(
+                "SELECT product_id FROM product WHERE atc_code LIKE ? AND atc_code <> ? AND product_id <> ? LIMIT ?",
+                arrayOf("$prefix%", code, productId, limit.toString()),
+            ).use { c ->
+                val out = ArrayList<String>()
+                while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+                out
+            }
+        } catch (_: Exception) {
+            emptyList<String>()
+        }
+        val reference = StaticCatalog.rowFor(ctx, productId)
+        val rows = ids.mapNotNull { id ->
+            val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
+            CloudCatalogRepository.AltRow(
+                rowNo = legacyRowFor(ctx, id) ?: 0L,
+                nameEn = row.nameEn,
+                nameAr = row.nameAr,
+                formEn = row.formEn,
+                formAr = row.formAr,
+                price = lowestPrice(ctx, id)?.priceEgp,
+                availability = null,
+                sameForm = row.formEn != null && row.formEn.equals(reference?.formEn, true),
+                strengthEn = row.strength,
+                strengthAr = row.strength,
+                badge = false,
+            )
+        }
+        return CloudCatalogRepository.AtcAlternatives(code, prefix, rows)
+    }
+
+    /**
+     * The cheapest current pack price on the phone, or null when no pack is priced. The search card
+     * shows a price only when this answers: no dash, no zero, no placeholder.
+     */
+    fun cheapestPrice(productId: String?): Double? {
+        val c = app ?: return null
+        if (productId.isNullOrBlank()) return null
+        return try {
+            lowestPrice(c, productId)?.priceEgp
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** The price sheet: one row per priced pack, the date that price was read beside it. */
     fun pharmacyPrices(ctx: Context, productId: String): List<CloudCatalogRepository.PharmacyPrice> =
         packs(ctx, productId).filter { it.priceEgp != null }.map { pack ->

@@ -112,6 +112,10 @@ fun AlternativesScreen(
             dosageFormShortAr = p.shortFormAr
         )
         atcLoading = true; atcLoaded = false; atcFailed = false
+        // The picked row carries a row number; the file is keyed by product_id. Without this the
+        // local reads were never asked at all, and the screen claimed the catalog was empty.
+        val pid = detail.productId
+            ?: com.younes.ypharma.data.LocalDetail.productIdForLegacyRow(ctx, detail.rowNo)
         val pov = AlternativesPeersOverride
         if (pov != null) {
             // A test frame supplies both lists; the live path asks the catalogue for each.
@@ -120,10 +124,7 @@ fun AlternativesScreen(
             peersLoading = true; peersLoaded = false
             // Same ATC code, from the catalogue file - the sheet and the medicine page now share one
             // source, so they cannot disagree (owner's rule: nothing on a screen asks a server).
-            val pid = detail.productId
-            val fetched = if (pid != null) {
-                com.younes.ypharma.data.LocalDetail.altRows(ctx, pid, detail.category)
-            } else emptyList<CloudCatalogRepository.AltRow>()
+            val fetched = pid?.let { com.younes.ypharma.data.LocalDetail.altRows(ctx, it, detail.category) }
             // A failed request is not an empty answer: the card says it could not check, the way the
             // Availability card does, instead of claiming there are no similar medicines.
             peersFailed = fetched == null
@@ -134,8 +135,9 @@ fun AlternativesScreen(
         if (aov != null) {
             atc = aov
         } else {
-            val r = CloudCatalogRepository.fetchAtcAlternatives(detail)
-            // A failed call is not an empty list: the screen says the list is unavailable.
+            // The ATC group comes from the phone's own file: the product's code, then its level-3
+            // prefix. Null here means the catalogue file is not installed, not that the group is empty.
+            val r = pid?.let { com.younes.ypharma.data.LocalDetail.atcAlternatives(ctx, it) }
             atcFailed = r == null
             atc = r
         }
@@ -336,8 +338,8 @@ fun AlternativesScreen(
             if (atcLoaded && atcFailed) {
                 DdCard(tokens = tokens, radius = 24.dp) {
                     Text(
-                        if (arabic) "تعذّر تحميل البدائل العلاجية دلوقتي. جرّب تاني بعد شوية."
-                        else "The therapeutic alternatives could not be loaded just now. Try again in a moment.",
+                        if (arabic) "ملف الفهرس مش منزّل على هذا الهاتف بعد، فمش قادرين نقرا مجموعة ATC. نزّله من الإعدادات ثم التحديثات."
+                        else "The catalogue file is not on this phone yet, so the ATC group cannot be read. Download it from Settings, then Updates.",
                         style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
                     )
                 }
@@ -406,7 +408,7 @@ private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tok
                     overflow = TextOverflow.Ellipsis,
                 )
                 val line = listOfNotNull(
-                    if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr,
+                    totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr),
                     if (arabic) a.formAr ?: a.formEn else a.formEn ?: a.formAr,
                 ).filter { it.isNotBlank() }.joinToString(" · ")
                 if (line.isNotBlank()) {

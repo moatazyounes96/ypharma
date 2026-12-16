@@ -441,7 +441,13 @@ object CloudCatalogRepository {
                 sourceDb = h.entry.sourceDb
             )
         }
-        val rows = withPriceFinal(SearchDedupe.group(withStrengths(withShortForms(stubs))))
+        // Prices come from the pack rows on the phone. price_final lived on the retired catalogue
+        // host, so the card had nothing to show; a product with no priced pack keeps a null price
+        // and the card draws nothing for it.
+        val rows = SearchDedupe.group(withStrengths(withShortForms(stubs))).map { r ->
+            val p = com.younes.ypharma.data.LocalDetail.cheapestPrice(r.productId)
+            if (p == null) r else r.copy(price = String.format(java.util.Locale.US, "%.2f", p))
+        }
         val nearKeys = hits.filter { it.near }.map {
             val cat = com.younes.ypharma.CategoryLabels.normalizeDepartment(it.entry.dept ?: it.entry.category)
             it.entry.productId ?: "$cat-${it.entry.rowNo}"
