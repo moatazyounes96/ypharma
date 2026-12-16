@@ -489,6 +489,7 @@ object DeviceDb {
         // of the length the version file states, and calling that a hash mismatch would report a
         // network fault as an attack. Only a body of the full stated length whose digest differs
         // is a mismatch.
+        val tVerify0 = System.currentTimeMillis()
         if (meta.bytes > 0 && partFile.length() < meta.bytes) {
             // Short of the stated length: keep what arrived and resume next time.
             return@withContext Download.Failed
@@ -498,6 +499,7 @@ object DeviceDb {
             partFile.delete()
             return@withContext Download.HashMismatch
         }
+        android.util.Log.i("YpDbPhase", "${part.key}: sha256 ${System.currentTimeMillis() - tVerify0}ms")
         // The ciphertext is proven; now open it. A wrong key, a broken xz stream or a short
         // plaintext all end here with nothing swapped in.
         val plain = File(ctx.filesDir, part.partName + ".plain")
@@ -510,6 +512,7 @@ object DeviceDb {
             } else {
                 raw
             }
+            val tUnpack0 = System.currentTimeMillis()
             val plainTotal = meta.dbBytes.takeIf { it > 0L } ?: 0L
             var plainDone = 0L
             var lastPhaseTick = 0L
@@ -531,6 +534,7 @@ object DeviceDb {
                 }
             }
             onPhase("unpack", plainDone, plainTotal)
+            android.util.Log.i("YpDbPhase", "${part.key}: unpack ${plainDone}B in ${System.currentTimeMillis() - tUnpack0}ms")
         } catch (_: Exception) {
             plain.delete()
             partFile.delete()
@@ -553,7 +557,9 @@ object DeviceDb {
         // bytes had already arrived. The reason is written beside the database and the updates page
         // says the copy is stored without encryption, so this is never silent.
         var staged = plain
+        var tSecure0 = 0L
         if (isSqlCipherAvailable()) {
+            tSecure0 = System.currentTimeMillis()
             onPhase("secure", 0L, 0L)
             val pass = getOrCreateDbPassphrase(ctx)
             if (pass != null) {
@@ -570,6 +576,9 @@ object DeviceDb {
             } else {
                 notePlainAtRest(ctx, part, "no_passphrase")
             }
+        }
+        if (tSecure0 > 0L) {
+            android.util.Log.i("YpDbPhase", "${part.key}: secure ${System.currentTimeMillis() - tSecure0}ms")
         }
         if (!staged.renameTo(target)) {
             // Some filesystems refuse to rename over an existing file. Never delete the installed
