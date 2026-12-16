@@ -4,6 +4,11 @@
 name: Changing upload
 
 on:
+  # Same pattern as the app publish: the request file is the switch, so a push can start it and the
+  # sandbox needs no API token to dispatch. It fires only when that file changes.
+  push:
+    paths:
+      - ci/changing/upload-request.txt
   workflow_dispatch:
 
 jobs:
