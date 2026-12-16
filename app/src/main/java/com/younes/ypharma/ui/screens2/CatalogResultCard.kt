@@ -460,8 +460,12 @@ internal fun CatalogResultCard(
     // blocks layout: the card draws without it and the watermark appears when the bytes are there.
     // A product whose company has no hosted logo draws nothing at all.
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val logoName = (if (isArabicView) item.companyAr?.takeIf { it.isNotBlank() } else null)
-        ?: item.companyEn?.takeIf { it.isNotBlank() }
+    // The logo store's keys are the catalogue's company name_key, which is the English name, so the
+    // English name is what is asked for first - the detail page has always done it that way and its
+    // watermark works. Asking with the Arabic name found nothing and every card drew the placeholder
+    // (owner's screenshot, 16 Dec 2026).
+    val logoName = item.companyEn?.takeIf { it.isNotBlank() }
+        ?: item.companyAr?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
         value = if (logoName == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
