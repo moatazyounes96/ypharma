@@ -259,20 +259,18 @@ fun InteractionsScreen(
                         style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
                     )
                 }
-                results.forEach { row ->
+                // The same rule as the dose picker, from the same helper: name, then strength,
+                // dosage form and company, with the pack only when two lines would still read the
+                // same, and one line per medicine rather than one per catalogue row.
+                val shownRows = shownSuggestions(ctx, results, arabic)
+                val perDisplay = displayCounts(shownRows)
+                shownRows.forEach { shown ->
+                    val row = shown.row
+                    val sugStrength = shown.strength
+                    val sugForm = shown.form
                     Spacer(Modifier.height(8.dp))
                     DdDivider(tokens)
                     Spacer(Modifier.height(8.dp))
-                    // The same rule as the dose picker: the row that was tapped is the row that is added
-                    // (by its own product id, resolving the catalogue row number from the phone when the
-                    // hit carries none), and the strength and form are shown so identical names differ.
-                    val fileRow = row.productId?.let { com.younes.ypharma.data.StaticCatalog.rowFor(ctx, it) }
-                    val sugStrength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
-                    val sugForm = com.younes.ypharma.ui.components.DosageForms.display(
-                        fileRow?.formEn ?: row.shortFormEn,
-                        fileRow?.formAr ?: row.shortFormAr,
-                        arabic,
-                    )
                     Column(
                         Modifier.fillMaxWidth().clickable {
                             val pid = row.productId?.takeIf { it.isNotBlank() }
@@ -285,7 +283,7 @@ fun InteractionsScreen(
                         }.padding(vertical = 4.dp)
                     ) {
                         Text(
-                            cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
+                            shown.name,
                             style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
                             // A search row could carry a 299-character catalogue name with no limit here, so
                             // it wrapped until the card gave up. Two lines and an ellipsis, like every other
@@ -293,7 +291,12 @@ fun InteractionsScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val beside = listOfNotNull(sugStrength, sugForm?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        val beside = listOfNotNull(
+                            sugStrength,
+                            sugForm?.takeIf { it.isNotBlank() },
+                            shown.company,
+                            if ((perDisplay[shown.displayKey] ?: 0) > 1) shown.pack else null,
+                        ).joinToString(" · ")
                         if (beside.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(beside, style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f))

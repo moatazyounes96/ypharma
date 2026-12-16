@@ -495,29 +495,8 @@ fun DoseScreen(
                 // lines that look the same are a bug he hit on 16 Dec ("ليه نفس التركيز مكرر مرتين").
                 // So the company and the pack join the line, and rows identical in all five collapse
                 // into one. The first of them keeps its product id, so the tap still opens a real row.
-                val shownRows = results.map { row ->
-                    val fileRow = row.productId?.let { com.younes.ypharma.data.StaticCatalog.rowFor(ctx, it) }
-                    val ident = row.productId?.let { com.younes.ypharma.data.StaticCatalog.identityFor(ctx, it) }
-                    val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                    val strength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
-                    // The product's own form first, then the canonical form the file keeps for it:
-                    // Augmentin's own form row is empty, which is why the screenshot had no form on
-                    // that line at all (owner, 16 Dec: the form is «الشكل الدوائى», not the route).
-                    val form = com.younes.ypharma.ui.components.DosageForms.display(
-                        fileRow?.formEn ?: ident?.formStdEn ?: row.shortFormEn,
-                        fileRow?.formAr ?: ident?.formStdAr ?: row.shortFormAr,
-                        arabic,
-                    )
-                    val company = (if (arabic) (ident?.companyAr ?: ident?.companyEn) else ident?.companyEn)
-                        ?.takeIf { it.isNotBlank() }
-                    val pack = (if (arabic) (ident?.packAr ?: ident?.packEn) else ident?.packEn)
-                        ?.takeIf { it.isNotBlank() }
-                    ShownSuggestion(row, name, strength, form, company, pack)
-                }.distinctBy { it.key }
-                // If two lines still read the same - same name, strength, form and company, a
-                // different pack - the pack joins those two lines, because a difference the reader
-                // cannot see is the bug he reported.
-                val perDisplay = shownRows.groupingBy { it.displayKey }.eachCount()
+                val shownRows = shownSuggestions(ctx, results, arabic)
+                val perDisplay = displayCounts(shownRows)
                 shownRows.forEach { shown ->
                     val row = shown.row
                     val sugStrength = shown.strength
@@ -1760,22 +1739,4 @@ internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
     return if (v in 5.0..maxKg) v else null
-}
-/**
- * One suggestion line, built once so the five things that tell two medicines apart are the same
- * five things that decide whether two lines are the same line.
- */
-private class ShownSuggestion(
-    val row: com.younes.ypharma.data.SearchIdxRow,
-    val name: String,
-    val strength: String?,
-    val form: String?,
-    val company: String?,
-    val pack: String?,
-) {
-    /** What the row shows. Two lines that match on this look identical to the reader. */
-    val displayKey: String = listOf(name, strength ?: "", form ?: "", company ?: "").joinToString("|")
-
-    /** What decides whether two catalogue rows are the same row: the pack counts too. */
-    val key: String = displayKey + "|" + (pack ?: "")
 }
