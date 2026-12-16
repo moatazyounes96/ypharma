@@ -255,6 +255,22 @@ jobs:
             echo "dose frame exit code: $rc"
             exit $rc
 
+      # The step summary is not readable without a token, but the bucket is. On failure the frame
+      # script's own log goes to releases/diag/dose-frame.log, which anyone can fetch (1279/1280).
+      - name: Keep the dose frame log where it can be read
+        if: failure()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+          R2_BUCKET: ypharma-leaflet
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/dose-frame.log ]; then echo "no /tmp/dose-frame.log on this runner"; exit 0; fi
+          aws s3 cp /tmp/dose-frame.log "s3://${R2_BUCKET}/releases/diag/dose-frame.log" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "dose frame log: https://ypharma-leaflet.moatazyounes96.workers.dev/releases/diag/dose-frame.log"
+
       - name: Upload the frames
         if: always()
         uses: actions/upload-artifact@v4

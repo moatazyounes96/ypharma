@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -438,6 +440,18 @@ internal fun CatalogResultCard(
     val metaLine = listOfNotNull(form, pack, company).joinToString(" · ")
     val ing = (if (isArabicView) item.ingredientAr?.takeIf { hasAr(it) } ?: item.ingredientEn else item.ingredientEn)?.trim()?.takeIf { it.isNotEmpty() }
     val priceText = (item.finalPrice?.takeIf { it.isNotBlank() } ?: item.price?.takeIf { it.isNotBlank() })?.trim()
+    // Company logo, faint, bottom-end corner, behind the text (owner, 16 Dec: "خليها خلفية باهتة").
+    // The store is already a disk cache with an LRU over bitmaps (CompanyLogoStore), so this never
+    // blocks layout: the card draws without it and the watermark appears when the bytes are there.
+    // A product whose company has no hosted logo draws nothing at all.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val logoName = (if (isArabicView) item.companyAr?.takeIf { it.isNotBlank() } else null)
+        ?: item.companyEn?.takeIf { it.isNotBlank() }
+    val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
+        value = if (logoName == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
+        }
+    }
     val cs = CategoryStyles.of(item.category)
     val halo = categoryHaloColor(item.category, tokens.isDark)
     val outerShape = RoundedCornerShape(18.dp)
@@ -466,6 +480,23 @@ internal fun CatalogResultCard(
                     .background(tokens.card)
                     .border(1.dp, tokens.cardBorder, innerShape)
                     .clickable(onClick = onClick)
+                    .then(
+                        if (companyLogo == null) Modifier else Modifier.drawWithContent {
+                            val bmp = companyLogo!!
+                            val w = 64.dp.toPx()
+                            val h = w * bmp.height / bmp.width.coerceAtLeast(1)
+                            drawImage(
+                                image = bmp.asImageBitmap(),
+                                dstOffset = androidx.compose.ui.unit.IntOffset(
+                                    (size.width - w).toInt(),
+                                    (size.height - h).toInt(),
+                                ),
+                                dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()),
+                                alpha = 0.09f,
+                            )
+                            drawContent()
+                        }
+                    )
             ) {
                 // Compact Top Row: Unified Recessed Icon + Single-Line Info + Dedicated Aligned Price Cell
                 Row(
