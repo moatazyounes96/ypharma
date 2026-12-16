@@ -226,6 +226,18 @@ fun AppRoot() {
             com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
         }
     }
+    // The quiet data-update check. It waits for the first screen and the catalogue load above, then
+    // asks the three version files a question and nothing else: the download waits for the tap on
+    // the offer bar (16 Dec: the app checks on its own, the user agrees to the bytes). No dialog, no
+    // main-thread work, and a failed check is a line on the updates screen rather than an interrupt.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(6_000)
+        val app = baseCtx.applicationContext
+        com.younes.ypharma.data.CatalogueAutoUpdate.checkAtStart(
+            app,
+            skipWhile = { com.younes.ypharma.ui.screens2.DbRun.running },
+        )
+    }
     val localeCtx = remember(lang, baseCtx) {
         val loc = when (lang) {
             AppLanguage.ARABIC -> java.util.Locale("ar")

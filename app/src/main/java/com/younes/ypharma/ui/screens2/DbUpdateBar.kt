@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.younes.ypharma.data.CatalogueAutoUpdate
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.theme.LocalAppTheme
 import com.younes.ypharma.ui.theme.YpSpace
@@ -127,6 +128,11 @@ internal object DbRun {
                     onResult = { result ->
                         if (result.part == DeviceDb.Part.Static && result.download is DeviceDb.Download.Ready) {
                             staticGeneration++
+                        }
+                        // What the updates screen reports afterwards: which file, which version, what
+                        // day. Recorded only for a file that actually landed and passed its checks.
+                        (result.download as? DeviceDb.Download.Ready)?.let {
+                            CatalogueAutoUpdate.recordInstalled(app, result.part, it.version)
                         }
                         if (result.download is DeviceDb.Download.Ready &&
                             DeviceDb.plainAtRest(app, result.part) != null
@@ -358,3 +364,84 @@ internal fun progressLine(fraction: Float, bytes: Long, arabic: Boolean): String
  */
 internal fun mb(bytes: Long, arabic: Boolean): String =
     ArNum.measure(String.format(Locale.US, "%.1f", bytes / 1048576.0), "MB", arabic)
+
+
+/**
+ * The offer bar: a newer data file exists and nothing has been downloaded.
+ *
+ * The check is automatic; the download is not. The owner's rule on 16 Dec 2026: the app checks on
+ * its own and downloads only after the user agrees - "لا خليه ينزل بعد موافقه المستخدم". So this bar
+ * carries the size, and its download button is that agreement. "Later" keeps the offer away until a
+ * version newer than the one declined appears.
+ */
+@Composable
+internal fun DbOfferBar(
+    offer: CatalogueAutoUpdate.Offer,
+    arabic: Boolean,
+    onDownload: () -> Unit,
+    onLater: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    val onAccent = if (theme.accent.luminance() > 0.55f) androidx.compose.ui.graphics.Color(0xFF1A1A1A)
+    else androidx.compose.ui.graphics.Color.White
+    val names = offer.pending.joinToString(if (arabic) " و" else " and ") {
+        if (arabic) it.part.labelAr else it.part.labelEn
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(com.younes.ypharma.ui.theme.YpRadius.Input))
+            .background(if (theme.isDark) theme.bgCard else androidx.compose.ui.graphics.Color.White)
+            .padding(horizontal = YpSpace.S14, vertical = 10.dp)
+            .testTag("db-offer-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(
+                (if (arabic) "تحديث بيانات متاح: " else "Data update available: ") + names,
+                style = if (arabic) YpType.Body.ar().copy(color = theme.textMain)
+                else YpType.Body.copy(color = theme.textMain),
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                (if (arabic) "الحجم " else "Size ") + mb(offer.bytes, arabic) +
+                    (if (arabic) " · لا شيء يُنزَّل قبل موافقتك" else " · nothing downloads until you agree"),
+                style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
+                else YpType.Caption.copy(color = theme.textMuted),
+            )
+        }
+        Spacer(Modifier.width(YpSpace.S8))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable { onLater() }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) "لاحقاً" else "Later",
+                style = if (arabic) YpType.Caption.ar().copy(color = theme.textMuted)
+                else YpType.Caption.copy(color = theme.textMuted),
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(theme.accent)
+                .clickable { onDownload() }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) "تنزيل" else "Download",
+                style = if (arabic) YpType.Caption.ar().copy(color = onAccent)
+                else YpType.Caption.copy(color = onAccent),
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}

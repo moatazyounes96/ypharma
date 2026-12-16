@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.younes.ypharma.data.CatalogueAutoUpdate
 import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.ui.components.YpIcons
 import kotlinx.coroutines.Dispatchers
@@ -423,6 +424,29 @@ internal fun DbSectionCard(
         message?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary))
+        }
+
+        // What the app itself updated, and when. The check runs at launch and the download waits for
+        // the user's yes, so this is the record he asked for on 16 Dec: which file, which version,
+        // what day. Read from the phone alone, so it reads the same with no network.
+        val lastAuto = CatalogueAutoUpdate.lastUpdate(ctx)
+        if (lastAuto != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                (if (arabic) "تحديث تلقائي: " else "Automatic update: ") +
+                    (if (arabic) lastAuto.part.labelAr else lastAuto.part.labelEn) +
+                    " · v" + lastAuto.version + " · " +
+                    com.younes.ypharma.DateText.format(lastAuto.atMillis, "d MMMM yyyy", arabic),
+                style = ddSt(11f, FontWeight.Medium, tokens.emerald),
+            )
+        }
+        if (CatalogueAutoUpdate.lastFailureAt(ctx) > (lastAuto?.atMillis ?: 0L)) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "آخر محاولة تحديث فشلت. النسخة الحالية لم تتغير."
+                else "The last update attempt failed. The copy on the phone is unchanged.",
+                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+            )
         }
 
         Spacer(Modifier.height(12.dp))

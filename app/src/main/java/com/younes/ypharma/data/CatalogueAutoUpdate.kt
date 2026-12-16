@@ -1,0 +1,135 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The quiet check at app start, and the offer it produces.
+ *
+ * The owner's rule, 16 Dec 2026: the app checks on its own, and downloads only after the user says
+ * yes - "لا خليه ينزل بعد موافقه المستخدم". So this object never downloads anything. It asks the
+ * three version files whether a newer copy exists, keeps the answer in [offer] for a bar to draw,
+ * and remembers what was installed and when so the updates screen can say it.
+ *
+ * The bytes move on the existing [com.younes.ypharma.ui.screens2.DbRun] path, started by the tap on
+ * that bar. That path verifies the sha256 and the publisher's signature before it touches the file
+ * on the phone, and leaves the current copy alone when either fails.
+ *
+ * Nothing here shows a dialog and nothing here runs on the main thread: a failed check is a line on
+ * the updates screen, not an interruption.
+ */
+object CatalogueAutoUpdate {
+
+    /** One file with a newer copy waiting, and the version file that says so. */
+    class Pending(val part: DeviceDb.Part, val meta: DeviceDb.Meta)
+
+    /** What a bar draws: the files waiting, their sizes, and the newest version among them. */
+    class Offer(val pending: List<Pending>) {
+        val bytes: Long = pending.sumOf { it.meta.bytes }
+        val newest: Long = pending.maxOfOrNull { it.meta.version } ?: 0L
+    }
+
+    /** The offer to draw, or null. Snapshot state: written off the main thread, read by a screen. */
+    var offer by mutableStateOf<Offer?>(null)
+        private set
+
+    private const val PREFS = "catalogue_auto_update"
+    private const val K_LAST_CHECK = "last_check_at"
+    private const val K_DECLINED = "declined_version"
+    private const val K_OK_PART = "last_ok_part"
+    private const val K_OK_VERSION = "last_ok_version"
+    private const val K_OK_AT = "last_ok_at"
+    private const val K_FAIL_AT = "last_fail_at"
+
+    /** One check an hour at most: three small requests, on a phone that may launch often. */
+    const val MIN_CHECK_INTERVAL_MS = 60L * 60L * 1000L
+
+    /** The last file this app installed on its own, with the day it landed. */
+    class LastUpdate(val part: DeviceDb.Part, val version: Long, val atMillis: Long)
+
+    fun lastUpdate(ctx: Context): LastUpdate? {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val version = p.getLong(K_OK_VERSION, 0L)
+        val at = p.getLong(K_OK_AT, 0L)
+        if (version <= 0L || at <= 0L) return null
+        val part = DeviceDb.Part.values().firstOrNull { it.key == p.getString(K_OK_PART, null) }
+            ?: DeviceDb.Part.Changing
+        return LastUpdate(part, version, at)
+    }
+
+    /** When the last automatic check failed, or 0. The card compares it with [lastUpdate]. */
+    fun lastFailureAt(ctx: Context): Long =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(K_FAIL_AT, 0L)
+
+    /** The user said later: keep this offer away until a version newer than it appears. */
+    fun decline(ctx: Context) {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val newest = offer?.newest ?: return
+        p.edit().putLong(K_DECLINED, newest).apply()
+        offer = null
+    }
+
+    /** The offer is being taken: clear it so the bar gives way to the transfer bar. */
+    fun clearOffer() {
+        offer = null
+    }
+
+    /** One file finished and is on the phone. Called from the download path, on its own thread. */
+    fun recordInstalled(
+        ctx: Context,
+        part: DeviceDb.Part,
+        version: Long,
+        atMillis: Long = System.currentTimeMillis(),
+    ) {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit()
+            .putString(K_OK_PART, part.key)
+            .putLong(K_OK_VERSION, version)
+            .putLong(K_OK_AT, atMillis)
+            .apply()
+    }
+
+    /** A check or a download failed. The file on the phone is unchanged; the card says so. */
+    fun recordFailure(ctx: Context, atMillis: Long = System.currentTimeMillis()) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(K_FAIL_AT, atMillis).apply()
+    }
+
+    /**
+     * Ask each file whether a newer copy exists. Never downloads.
+     *
+     * Called once after the first screen is up. [skipWhile] is the caller's way of saying a transfer
+     * is already running, in which case this check waits for the next launch rather than competing.
+     */
+    suspend fun checkAtStart(
+        ctx: Context,
+        skipWhile: () -> Boolean = { false },
+        now: Long = System.currentTimeMillis(),
+    ) = withContext(Dispatchers.IO) {
+        val app = ctx.applicationContext
+        // A phone with no catalogue is in the first-run flow, which owns its own download.
+        if (!DeviceDb.isCoreDatabaseReady(app)) return@withContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (skipWhile()) return@withContext
+        if (now - prefs.getLong(K_LAST_CHECK, 0L) < MIN_CHECK_INTERVAL_MS) return@withContext
+        prefs.edit().putLong(K_LAST_CHECK, now).apply()
+
+        val pending = ArrayList<Pending>()
+        var failed = false
+        for (part in DeviceDb.Part.values()) {
+            when (val r = DeviceDb.check(app, part)) {
+                is DeviceDb.Check.Newer -> pending.add(Pending(part, r.meta))
+                DeviceDb.Check.UpToDate -> Unit
+                DeviceDb.Check.Failed -> if (!part.optional) failed = true
+            }
+        }
+        if (failed) recordFailure(app, now)
+        val declined = prefs.getLong(K_DECLINED, 0L)
+        val fresh = pending.filter { it.meta.version > declined }
+        offer = if (fresh.isEmpty()) null else Offer(fresh)
+    }
+}

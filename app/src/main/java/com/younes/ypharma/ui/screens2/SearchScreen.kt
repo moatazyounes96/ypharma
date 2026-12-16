@@ -37,6 +37,7 @@ import com.younes.ypharma.AppSettings
 import com.younes.ypharma.ErrorReporter
 import com.younes.ypharma.ReportErrorDialog
 import com.younes.ypharma.dbFailureMessage
+import com.younes.ypharma.data.CatalogueAutoUpdate
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.NameIndex
 import com.younes.ypharma.data.Resource
@@ -285,6 +286,24 @@ fun SearchScreen(
             if (DbRun.stage != DbStage.Idle) {
                 Spacer(Modifier.height(8.dp))
                 DbSearchProgress(isArabicView, onOpenUpdates)
+            } else {
+                // A newer data file is waiting and nothing is transferring. The check that found it
+                // ran on its own at launch; this bar is where the download gets its yes (16 Dec:
+                // "لا خليه ينزل بعد موافقه المستخدم"). It sits exactly where the transfer bar sits, so
+                // it can never cover a result, and dismissing it is not a modal.
+                val offer = CatalogueAutoUpdate.offer
+                if (offer != null) {
+                    Spacer(Modifier.height(8.dp))
+                    DbOfferBar(
+                        offer = offer,
+                        arabic = isArabicView,
+                        onDownload = {
+                            CatalogueAutoUpdate.clearOffer()
+                            DbRun.start(dbCtx.applicationContext, offer.pending.map { it.part })
+                        },
+                        onLater = { CatalogueAutoUpdate.decline(dbCtx.applicationContext) },
+                    )
+                }
             }
 
             // Instant suggestions from the encrypted on-device name list
