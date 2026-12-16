@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
                 title = title ?: "ypharma",
                 body = body.orEmpty(),
                 kind = kind ?: "",
-                target = target,
+                target = target ?: "",
                 versionCode = versionCode,
             )
             // record() answers whether it inserted a row, not the row: the id to read is the push id.
