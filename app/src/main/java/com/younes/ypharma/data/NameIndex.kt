@@ -153,6 +153,36 @@ object NameIndex {
      * Test-only: load a real index file through the same parser the download uses, so a proof runs
      * the shipped ranking over the shipped corpus instead of a hand-built list.
      */
+    /**
+     * The name index as a table inside the static pack. Empty when this pack predates it or the read
+     * fails, which sends the caller down the older download path unchanged.
+     */
+    private fun readFromPack(ctx: Context): List<Entry> = try {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        db.rawQuery(
+            "SELECT db, category, row_no, name_en, name_ar, ing_en, ing_ar FROM name_index",
+            null,
+        ).use { c ->
+            val out = ArrayList<Entry>(c.count)
+            while (c.moveToNext()) {
+                out.add(
+                    Entry(
+                        en = c.getString(3) ?: "",
+                        ar = if (c.isNull(4)) null else c.getString(4)?.takeIf { it.isNotBlank() },
+                        category = c.getString(1) ?: "",
+                        rowNo = if (c.isNull(2)) 0L else c.getLong(2),
+                        sourceDb = c.getString(0) ?: "",
+                        ingEn = if (c.isNull(5)) null else c.getString(5)?.takeIf { it.isNotBlank() },
+                        ingAr = if (c.isNull(6)) null else c.getString(6)?.takeIf { it.isNotBlank() },
+                    )
+                )
+            }
+            out
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     internal fun seedFromBytesForTest(gz: ByteArray) { entries = parse(gz) }
 
     /**
@@ -225,6 +255,16 @@ object NameIndex {
     suspend fun ensure(ctx: Context) = withContext(Dispatchers.IO) {
         ensureMutex.lock()
         try {
+            // The catalogue pack carries the name index from static 2026121607 onwards, so the app
+            // reads it out of the file it has already opened: no second download, no separate
+            // version check, no encrypted copy to age out, and nothing left on the host.
+            if (entries.isEmpty()) {
+                val fromPack = readFromPack(ctx)
+                if (fromPack.isNotEmpty()) {
+                    entries = fromPack
+                    return@withContext
+                }
+            }
             val f = File(ctx.filesDir, FILE)
             if (entries.isEmpty() && f.exists()) {
                 try {
