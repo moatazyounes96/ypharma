@@ -41,10 +41,8 @@ import java.util.Locale
  * it runs, and with the connection lost. Everything the user reads about size and progress comes
  * from the served manifests and the bytes on disk, never from a number written into the layout.
  *
- * The parts are the medicine data and the interactions and doses file - the two required parts, taken
- * from the enum rather than written out, so a part that is removed cannot leave a phantom row or a
- * total that counts it. A part that is not served yet has no size and is left out rather than shown
- * as zero. (The company logos are not a part: they come from the hosted PNG table.)
+ * The three parts are the medicine data, the interactions and doses file, and the company logos.
+ * A part that is not served yet has no size and is left out rather than shown as zero.
  */
 private enum class FirstRunState { Before, Downloading, Paused, Lost }
 
@@ -56,7 +54,7 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val parts = remember { DeviceDb.Part.values().filter { !it.optional } }
+    val parts = remember { listOf(DeviceDb.Part.Static, DeviceDb.Part.Changing, DeviceDb.Part.Logos) }
     var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
     var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 
