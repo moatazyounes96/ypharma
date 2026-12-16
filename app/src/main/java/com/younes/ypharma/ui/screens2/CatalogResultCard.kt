@@ -76,7 +76,13 @@ internal fun CatalogResultCard(
     val dark = AppThemeState.isDark
     val hasAr = { s: String? -> s != null && s.any { it in '\u0600'..'\u06FF' } }
     val name = if (isArabicView) (item.tradeNameAr?.takeIf { hasAr(it) } ?: item.tradeNameEn) else item.tradeNameEn
-    val strength = (if (isArabicView) item.sAr?.takeIf { hasAr(it) } ?: item.sEn else item.sEn)?.trim()?.takeIf { it.isNotEmpty() }
+    // The strength chip only shows a real strength: a number with a unit, or a percentage.
+    // Many rows carry ingredient words in the strength field ("Multivitamins + Minerals",
+    // "Cod Liver Oil", "unspecified"); those already sit in the ingredient strip, so the
+    // chip stays hidden instead of repeating them. A percentage counts, and no word-boundary
+    // test is applied to it, so "3%" and "0.025%" pass.
+    val strength = (if (isArabicView) item.sAr?.takeIf { hasAr(it) } ?: item.sEn else item.sEn)
+        ?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { isRealStrength(it) }
     val form = (if (isArabicView) item.shortFormAr?.takeIf { hasAr(it) } ?: item.shortFormEn else item.shortFormEn)?.trim()?.takeIf { it.isNotEmpty() }
     val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)?.trim()?.takeIf { it.isNotEmpty() }
     val company = (if (isArabicView) item.companyAr?.takeIf { hasAr(it) } ?: item.companyEn else item.companyEn)?.trim()?.takeIf { it.isNotEmpty() }
@@ -206,6 +212,15 @@ internal fun CatalogResultCard(
         }
     }
 }
+
+private val STRENGTH_RE = Regex(
+    """^\s*\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
+        """(?:%|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b)""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** True only for a value that reads as a strength: 500 mg, 0.5%, 10,000 IU, 250-500 mg. */
+internal fun isRealStrength(value: String): Boolean = STRENGTH_RE.containsMatchIn(value)
 
 /** Dosage-form icon for the card's icon box, chosen from the form's short name. */
 private fun formIcon(form: String?): ImageVector {
