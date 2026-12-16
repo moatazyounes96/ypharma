@@ -1,0 +1,439 @@
+package com.younes.ypharma.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.younes.ypharma.data.DeviceDb
+import com.younes.ypharma.ui.components.YpIcon
+import com.younes.ypharma.ui.components.YpIcons
+import com.younes.ypharma.ui.theme.YpSpace
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+/**
+ * The first run, in the three states the owner approved on 16 Dec 2026: before the download, while
+ * it runs, and with the connection lost. Everything the user reads about size and progress comes
+ * from the served manifests and the bytes on disk, never from a number written into the layout.
+ *
+ * The three parts are the medicine data, the interactions and doses file, and the company logos.
+ * A part that is not served yet has no size and is left out rather than shown as zero.
+ */
+private enum class FirstRunState { Before, Downloading, Paused, Lost }
+
+@Composable
+internal fun FirstRunSetupScreen(
+    arabic: Boolean,
+    tokens: DdTokens,
+    onLater: () -> Unit,
+    onReady: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    // The parts the first run installs: the required data parts plus the logo pack. Expressed as a rule
+    // over the enum, never a list of names, and every row and the total below come from the parts that
+    // actually answer their manifest - so a part the Worker does not serve is absent, not "waiting".
+    val parts = remember { DeviceDb.Part.values().filter { !it.optional || it == DeviceDb.Part.Logos } }
+    var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
+    var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
+
+    // The sizes come from the manifests the app would download from: one small request per part,
+    // off the main thread, and a part that does not answer is simply not offered.
+    LaunchedEffect(Unit) {
+        val found = withContext(Dispatchers.IO) {
+            val out = LinkedHashMap<DeviceDb.Part, Long>()
+            for (p in parts) {
+                val check = runCatching { DeviceDb.check(ctx.applicationContext, p) }.getOrNull()
+                if (check is DeviceDb.Check.Newer) out[p] = check.meta.bytes
+            }
+            out
+        }
+        sizes = found
+        served = found.keys.toList()
+    }
+
+    val running = DbRun.running
+    val onDisk = parts.associateWith { p -> File(ctx.filesDir, p.partName).length() }
+    val received = parts.sumOf { p ->
+        val prog = DbRun.progressOf(p)?.done ?: 0L
+        maxOf(prog, onDisk[p] ?: 0L)
+    }
+    // Only the parts that exist here: served by the Worker, or already partly on the phone.
+    val rows = parts.filter { (sizes[it] ?: 0L) > 0L || (onDisk[it] ?: 0L) > 0L }
+    val totalBytes = served.sumOf { sizes[it] ?: 0L }
+    val state = when {
+        running -> FirstRunState.Downloading
+        DbRun.stage == DbStage.Failed && received > 0L -> FirstRunState.Lost
+        received > 0L && totalBytes > 0L && received < totalBytes -> FirstRunState.Paused
+        else -> FirstRunState.Before
+    }
+
+    LaunchedEffect(DbRun.stage, DbRun.anyGeneration) {
+        if (!DbRun.running && DbRun.stage == DbStage.Ready) onReady()
+    }
+
+    Column(Modifier.padding(horizontal = YpSpace.ScreenPadding, vertical = 16.dp)) {
+        DdCard(
+            tokens = tokens,
+            radius = 24.dp,
+            watermark = { DdWatermark(YpIcons.Download, tokens.brand.copy(alpha = 0.10f)) },
+        ) {
+            when (state) {
+                FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, rows, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
+                }
+                FirstRunState.Downloading -> DownloadingBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.stop()
+                }
+                FirstRunState.Paused -> PausedBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
+                }
+                FirstRunState.Lost -> LostBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onLater),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (arabic) "التنزيل لاحقًا" else "Download later",
+                    style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BeforeBody(
+    arabic: Boolean,
+    tokens: DdTokens,
+    sizes: Map<DeviceDb.Part, Long>,
+    served: List<DeviceDb.Part>,
+    totalBytes: Long,
+    onStart: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(tokens.recessed),
+            contentAlignment = Alignment.Center,
+        ) {
+            YpIcon(YpIcons.Download, null, tint = tokens.textPrimary, size = 22.dp)
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (arabic) "تجهيز التطبيق لأول مرة" else "Setting the app up for the first time",
+                style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (arabic) "ستنزّل بيانات الأدوية على هاتفك، وبعدها يمكنك البحث في أي وقت دون اتصال بالإنترنت."
+                else "The medicine data is downloaded to your phone once. After that you can search at any time, offline.",
+                style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    PartRows(arabic, tokens, served, sizes, emptyMap(), null)
+    Spacer(Modifier.height(8.dp))
+    TotalRow(arabic, tokens, totalBytes)
+    Spacer(Modifier.height(14.dp))
+    DdPrimaryButton(
+        label = if (arabic) "بدء التنزيل" else "Start the download",
+        tokens = tokens,
+        onClick = onStart,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        if (arabic) "يُفضّل استخدام شبكة Wi-Fi" else "A Wi-Fi connection is preferred",
+        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun DownloadingBody(
+    arabic: Boolean,
+    tokens: DdTokens,
+    parts: List<DeviceDb.Part>,
+    sizes: Map<DeviceDb.Part, Long>,
+    received: Long,
+    totalBytes: Long,
+    onPause: () -> Unit,
+) {
+    val pct = if (totalBytes > 0L) (received * 100 / totalBytes).toInt() else 0
+    Text(
+        "$pct%",
+        style = ddSt(34f, FontWeight.ExtraBold, tokens.brand),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Text(
+        if (arabic) "جارٍ تنزيل البيانات" else "Downloading the data",
+        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (arabic) "تم تنزيل ${mb(received)} من ${mb(totalBytes)} م.ب"
+        else "${mb(received)} of ${mb(totalBytes)} MB downloaded",
+        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(12.dp))
+    LinearProgressIndicator(
+        progress = { if (totalBytes > 0L) (received.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp)),
+        color = tokens.brand,
+        trackColor = tokens.recessed,
+    )
+    Spacer(Modifier.height(14.dp))
+    PartRows(arabic, tokens, parts, sizes, DbRun.parts.mapValues { it.value.done }, null)
+    Spacer(Modifier.height(12.dp))
+    DdSecondaryButton(if (arabic) "إيقاف مؤقت" else "Pause", tokens, onPause)
+    Spacer(Modifier.height(8.dp))
+    Note(arabic, tokens, if (arabic) "إذا انقطع التنزيل، سيُستكمل من حيث توقف." else "If the download is interrupted, it continues from where it stopped.")
+}
+
+@Composable
+private fun PausedBody(
+    arabic: Boolean,
+    tokens: DdTokens,
+    parts: List<DeviceDb.Part>,
+    sizes: Map<DeviceDb.Part, Long>,
+    received: Long,
+    totalBytes: Long,
+    onResume: () -> Unit,
+) {
+    val pct = if (totalBytes > 0L) (received * 100 / totalBytes).toInt() else 0
+    Text(
+        "$pct%",
+        style = ddSt(34f, FontWeight.ExtraBold, tokens.textPrimary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Text(
+        if (arabic) "التنزيل متوقف مؤقتًا" else "Download paused",
+        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (arabic) "تم تنزيل ${mb(received)} من ${mb(totalBytes)} م.ب"
+        else "${mb(received)} of ${mb(totalBytes)} MB downloaded",
+        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+    Spacer(Modifier.height(12.dp))
+    LinearProgressIndicator(
+        progress = { if (totalBytes > 0L) (received.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp)),
+        color = tokens.brand,
+        trackColor = tokens.recessed,
+    )
+    Spacer(Modifier.height(14.dp))
+    PartRows(arabic, tokens, parts, sizes, emptyMap(), null)
+    Spacer(Modifier.height(12.dp))
+    DdPrimaryButton(
+        label = if (arabic) "استئناف التنزيل" else "Resume the download",
+        tokens = tokens,
+        onClick = onResume,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun LostBody(
+    arabic: Boolean,
+    tokens: DdTokens,
+    parts: List<DeviceDb.Part>,
+    sizes: Map<DeviceDb.Part, Long>,
+    received: Long,
+    totalBytes: Long,
+    onResume: () -> Unit,
+) {
+    val pct = if (totalBytes > 0L) (received * 100 / totalBytes).toInt() else 0
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(amber(tokens).copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        YpIcon(YpIcons.WifiOff, null, tint = amber(tokens), size = 22.dp)
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        if (arabic) "انقطع الاتصال بالإنترنت" else "The internet connection dropped",
+        style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        if (arabic) "تحقّق من اتصالك ثم أعد المحاولة. لن تفقد ما تم تنزيله."
+        else "Check your connection and try again. Nothing already downloaded is lost.",
+        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+    )
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (arabic) "توقّف التنزيل عند $pct٪" else "Stopped at $pct%",
+            style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            if (arabic) "${mb(received)} م.ب" else "${mb(received)} MB",
+            style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    LinearProgressIndicator(
+        progress = { if (totalBytes > 0L) (received.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp)),
+        color = amber(tokens),
+        trackColor = tokens.recessed,
+    )
+    Spacer(Modifier.height(14.dp))
+    PartRows(arabic, tokens, parts, sizes, emptyMap(), null)
+    Spacer(Modifier.height(12.dp))
+    DdPrimaryButton(
+        label = if (arabic) "استئناف التنزيل" else "Resume the download",
+        tokens = tokens,
+        onClick = onResume,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** The three files, each with its own size or its own percentage, as the owner asked on 15 Dec. */
+@Composable
+private fun PartRows(
+    arabic: Boolean,
+    tokens: DdTokens,
+    parts: List<DeviceDb.Part>,
+    sizes: Map<DeviceDb.Part, Long>,
+    done: Map<DeviceDb.Part, Long>,
+    unused: Nothing?,
+) {
+    parts.forEach { p ->
+        val total = sizes[p] ?: 0L
+        val got = done[p] ?: 0L
+        val pct = if (total > 0L && got > 0L) (got * 100 / total).toInt() else null
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (arabic) p.labelAr else p.labelEn,
+                style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                when {
+                    pct != null && pct > 0 -> "$pct%"
+                    total > 0L -> "${mb(total)} م.ب".let { if (arabic) it else "${mb(total)} MB" }
+                    else -> if (arabic) "في الانتظار" else "Waiting"
+                },
+                style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TotalRow(arabic: Boolean, tokens: DdTokens, totalBytes: Long) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (arabic) "الحجم الإجمالي" else "Total size",
+            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            if (arabic) "${mb(totalBytes)} م.ب" else "${mb(totalBytes)} MB",
+            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+        )
+    }
+}
+
+@Composable
+private fun Note(arabic: Boolean, tokens: DdTokens, text: String) {
+    Text(
+        text,
+        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun DdSecondaryButton(label: String, tokens: DdTokens, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tokens.recessed)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary))
+    }
+}
+
+/** Megabytes with one decimal, western digits in both languages, as the owner asked. */
+private fun mb(bytes: Long): String =
+    if (bytes <= 0L) "0" else String.format(Locale.US, "%.1f", bytes / (1024.0 * 1024.0))
+
+/** The amber the board uses for the lost-connection state. */
+private fun amber(tokens: DdTokens) = tokens.accentLookalike

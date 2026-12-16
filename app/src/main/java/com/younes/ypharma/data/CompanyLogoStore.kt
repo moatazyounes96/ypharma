@@ -131,11 +131,33 @@ object CompanyLogoStore {
         return pickLogoKey(m, name)?.let { m[it] }
     }
 
-    /** Blocking (network/disk): call from Dispatchers.IO. Null when the company has no hosted logo. */
+    /**
+     * Blocking (network/disk): call from Dispatchers.IO. Null when the company has no logo at all.
+     *
+     * The logo pack comes first: it is one sealed file downloaded with the catalogue, so a card
+     * resolves its logo from the phone with no request at all. The hosted image stays as the path for
+     * a company the pack does not carry yet, and the bundled set is the last resort.
+     */
     fun forManufacturer(ctx: Context, name: String?): Bitmap? {
-        val url = hostedUrlFor(ctx, name) ?: return null
+        val m = ensureMap(ctx)
+        val key = pickLogoKey(m, name)
+        if (key != null) {
+            bitmaps.get("pack:$key")?.let { return it }
+            logoFromPack(ctx, key)?.let { bitmaps.put("pack:$key", it); return it }
+        }
+        val url = key?.let { m[it] } ?: return null
         return forUrl(ctx, url)
     }
+
+    /** One logo's bytes out of the logo pack, decoded. Null when the pack is absent or has no row. */
+    private fun logoFromPack(ctx: Context, key: String): Bitmap? = runCatching {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Logos) ?: return null
+        db.rawQuery("SELECT png FROM logo WHERE name_key = ? LIMIT 1", arrayOf(key)).use { c ->
+            if (!c.moveToNext()) return null
+            val b = c.getBlob(0) ?: return null
+            BitmapFactory.decodeByteArray(b, 0, b.size)
+        }
+    }.getOrNull()
 
     /**
      * Blocking (network/disk): any remote product image, cached on disk by URL. Null when it cannot be loaded.

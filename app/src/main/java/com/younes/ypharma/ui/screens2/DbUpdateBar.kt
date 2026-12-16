@@ -58,9 +58,9 @@ internal class PartProgress(
  * 300 MiB file half way or hide its progress.
  *
  * On 15 Dec he asked each file row for its own progress, its own size, and a control that stops it.
- * Stopping is a cancel, not a pause: the part file is deleted and the next attempt starts from zero.
- * The host answers a byte range, but the download streams compressed bytes straight through the
- * decompressor and the digest, so a resumed body could not be trusted without rebuilding both.
+ * Stopping is a pause now, not a cancel (16 Dec): the part file keeps the bytes it reached, the next
+ * attempt resumes with a byte range and rebuilds the digest over what is on disk, and the full sha256
+ * is still checked before anything is swapped in. See DeviceDb.download.
  */
 internal object DbRun {
     // Not a composition scope: the download outlives whichever screen started it.
@@ -82,6 +82,20 @@ internal object DbRun {
 
     /** True while this file, and only this file, is transferring. */
     fun isRunning(p: DeviceDb.Part): Boolean = activeParts.contains(p)
+
+    /**
+     * What the running download is doing after the bytes arrived: null while bytes are streaming,
+     * "unpack" while the sealed file is opened and decompressed, "secure" while the encrypted copy is
+     * written. The bar reaches 100% long before the file is usable, so the label has to move.
+     */
+    var phase by mutableStateOf<String?>(null)
+        private set
+
+    /** Unpacked bytes so far, for the phase's own progress. Zero when the phase has no count. */
+    var phaseDone by mutableStateOf(0L)
+        private set
+    var phaseTotal by mutableStateOf(0L)
+        private set
 
     /** Every file in the current run, with its own progress. Empty when nothing is running. */
     var parts by mutableStateOf<Map<DeviceDb.Part, PartProgress>>(emptyMap())
@@ -127,6 +141,11 @@ internal object DbRun {
                         }
                         this@DbRun.parts = this@DbRun.parts + (part to PartProgress(PartStage.Active, d, t))
                     },
+                    onPhase = { _, phase, d, t ->
+                        this@DbRun.phase = phase
+                        this@DbRun.phaseDone = d
+                        this@DbRun.phaseTotal = t
+                    },
                     onResult = { result ->
                         if (result.download is DeviceDb.Download.Ready) {
                             if (result.part == DeviceDb.Part.Static) {
@@ -155,6 +174,9 @@ internal object DbRun {
                             else -> PartProgress(PartStage.Failed)
                         }
                         this@DbRun.parts = this@DbRun.parts + (result.part to own)
+                        this@DbRun.phase = null
+                        this@DbRun.phaseDone = 0L
+                        this@DbRun.phaseTotal = 0L
                     },
                     shouldStop = { stopRequested.contains(p) },
                 )

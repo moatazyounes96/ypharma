@@ -369,7 +369,9 @@ internal fun localizeDose(d: String): String {
     for ((en, arU) in units) {
         r = Regex("(?<=[0-9.,\\s/])" + Regex.escape(en) + "(?![A-Za-z])", RegexOption.IGNORE_CASE).replace(r, arU)
     }
-    return r
+    // Arabic unit words next to Latin digits are exactly the line that reorders in an RTL paragraph,
+    // so each number-and-unit run leaves here as its own left-to-right run (owner, 16 Dec 2026).
+    return com.younes.ypharma.isolateNumbers(r)
 }
 
 /**
@@ -383,7 +385,8 @@ internal fun packLineText(p: PackageDetail, ar: Boolean): String? {
         !Regex("^(price|السعر)\\s*[:：]", RegexOption.IGNORE_CASE).containsMatchIn(it) &&
             !it.matches(Regex("^[0-9]+(?:[.,][0-9]+)?\\s*(جنيه|ج\\.م|egp|EGP)?$"))
     }
-    return packLines.joinToString(" · ").takeIf { it.isNotBlank() }
+    val joined = packLines.joinToString(" · ").takeIf { it.isNotBlank() } ?: return null
+    return if (ar) com.younes.ypharma.isolateNumbers(joined) else joined
 }
 
 private fun Modifier.pullUp(amount: Dp) = layout { m, c ->
@@ -945,7 +948,10 @@ fun DetailScreen(
                                     allowNameLookup = true,
                                     hosted = { u -> com.younes.ypharma.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.ypharma.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                    bundled = { n -> com.younes.ypharma.data.CompanyLogos.forManufacturer(logoCtx, n) },
+                                    // Nothing is bundled any more (owner, 16 Dec: no images in the APK).
+                                    // A company's mark comes from the logo pack, or from our hosting
+                                    // through the name lookup, or the card draws none.
+                                    bundled = { null },
                                 )
                             }
                         }

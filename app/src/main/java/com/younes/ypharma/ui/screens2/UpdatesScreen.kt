@@ -227,49 +227,22 @@ fun UpdatesScreen(
         bottomBar = null,
     ) {
         if (dbSetupMode) {
-            DbSectionCard(
+            // The approved board (16 Dec): before the download, while it runs, paused, and with the
+            // connection lost. It reads its own sizes from the served manifests and its progress
+            // from DbRun, so nothing on it is a number written into the layout.
+            FirstRunSetupScreen(
                 arabic = arabic,
                 tokens = tokens,
-                autoCheck = true,
-                onDatabaseChanged = {
-                    scope.launch {
-                        val missing = withContext(Dispatchers.IO) { DeviceDb.missingCoreParts(ctx) }
-                        missingParts = missing
-                        coreDbReady = missing.isEmpty()
-                    }
-                },
+                onLater = { onContinueToHome?.invoke() },
+                onReady = { onContinueToHome?.invoke() },
             )
-            if (onContinueToHome != null) {
-                if (coreDbReady) {
-                    DdPrimaryButton(
-                        label = if (arabic) "الدخول إلى التطبيق" else "Enter the app",
-                        tokens = tokens,
-                        onClick = onContinueToHome,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(tokens.recessed)
-                            .clickable(onClick = onContinueToHome),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (arabic) "تخطي والمتابعة لاحقاً" else "Skip and continue later",
-                            style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
-                        )
-                    }
-                }
-            }
         }
-        DdCard(
+        // On a first run with no data this screen is the only thing shown: no app-update card.
+        if (!dbSetupMode)         DdCard(
             tokens = tokens,
             radius = 24.dp,
-            watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) },
+            watermark = { DdWatermark(YpIcons.Refresh, tokens.brand.copy(alpha = 0.12f)) }
+,
         ) {
             val u = update
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

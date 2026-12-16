@@ -455,7 +455,14 @@ internal fun DbSectionCard(
         Spacer(Modifier.height(12.dp))
         DdPrimaryButton(
             label = when {
-                downloading -> if (arabic) "جارٍ التحميل…" else "Downloading…"
+                // At 100% the work is not done: the sealed file is checked, opened and decompressed,
+                // then copied into its encrypted form. Naming the phase is what stops the screen
+                // looking frozen (his report, 16 Dec).
+                downloading -> when (DbRun.phase) {
+                    "unpack" -> if (arabic) "جارٍ التحقق من الملف وفتحه…" else "Checking and opening the file…"
+                    "secure" -> if (arabic) "جارٍ تأمين النسخة على الهاتف…" else "Securing the copy on the phone…"
+                    else -> if (arabic) "جارٍ التحميل…" else "Downloading…"
+                }
                 anyMissing -> if (arabic) "تحميل قاعدة البيانات" else "Download the database"
                 newer.isNotEmpty() -> if (arabic) "تحميل التحديث" else "Download update"
                 else -> if (arabic) "تحقق من تحديث القاعدة" else "Check for database update"
