@@ -32,19 +32,25 @@ jobs:
       YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
     steps:
       - uses: actions/checkout@v4
+        continue-on-error: true
       - uses: actions/setup-java@v5
+        continue-on-error: true
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        continue-on-error: true
 
       # One step on purpose: whatever happens to the compile, the log and the commit still happen,
       # because a workflow that fails before it reports is the same as no workflow at all.
       - name: Compile and write the log back
+        if: always()
         run: |
+          set +e
           echo "compile check started at $(date -u +%H:%M:%SZ) on $(git rev-parse --short HEAD)"
           ./gradlew :app:compileDebugKotlin --console=plain > /tmp/compile.log 2>&1
           status=$?
+          echo "gradle finished with $status after $(date -u +%H:%M:%SZ)" 
           {
             echo "request: $(cat ci/compile-check.txt)"
             echo "commit: $(git rev-parse --short HEAD)"
