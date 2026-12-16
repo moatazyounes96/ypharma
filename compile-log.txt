@@ -1,56 +1,35 @@
-request: 20261216-094357
-commit: c5caabd
-gradle exit: 1
+request: 20261216-094747
+commit: 8f68d02
+gradle exit: 0
 ---- errors ----
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:67:1 This annotation is not repeatable.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:96:104 Unresolved reference 'TextMuted'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:108:49 Unresolved reference 'Surface'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:108:62 Unresolved reference 'Color'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:116:95 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:118:67 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:124:118 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:132:94 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:137:123 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:147:117 Unresolved reference 'TextMuted'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:156:100 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:162:118 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:169:114 Unresolved reference 'Mint'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:176:53 Unresolved reference 'BorderOutline'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:182:114 Unresolved reference 'TextMuted'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:192:57 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:192:76 Unresolved reference 'Color'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:196:69 Unresolved reference 'Mint'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:200:113 Unresolved reference 'TextMuted'.
-BUILD FAILED in 1m 22s
+BUILD SUCCESSFUL in 1m 48s
 ---- tail ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:124:118 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:132:94 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:137:123 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:147:117 Unresolved reference 'TextMuted'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:156:100 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:162:118 Unresolved reference 'Text'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:169:114 Unresolved reference 'Mint'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:176:53 Unresolved reference 'BorderOutline'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:182:114 Unresolved reference 'TextMuted'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:192:57 Unresolved reference 'SurfaceSubtle'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:192:76 Unresolved reference 'Color'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:196:69 Unresolved reference 'Mint'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:200:113 Unresolved reference 'TextMuted'.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797414271983.json
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:processDebugGoogleServices FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/BiometricVault.kt:44:14 'fun setUserAuthenticationValidityDurationSeconds(p0: Int): KeyGenParameterSpec.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1525:25 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797414496661.json
 
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 1m 22s
+BUILD SUCCESSFUL in 1m 48s
 17 actionable tasks: 14 executed, 3 from cache
