@@ -92,6 +92,17 @@ object CatalogueAutoUpdate {
             .putLong(K_OK_VERSION, version)
             .putLong(K_OK_AT, atMillis)
             .apply()
+        // The offer was computed before this file landed, so it is stale the moment the file is
+        // installed: the banner offered 1.6 MB for a changing file the phone already held (his
+        // screenshot, 16 Dec). Drop the part that just installed, and any part whose offered
+        // version is not strictly newer than what is on the phone now. Versions are numeric dates
+        // and are compared as numbers, never as strings.
+        offer = offer?.let { o ->
+            val left = o.pending.filter {
+                it.part != part && it.meta.version > DeviceDb.storedVersion(ctx, it.part)
+            }
+            if (left.isEmpty()) null else Offer(left)
+        }
     }
 
     /** A check or a download failed. The file on the phone is unchanged; the card says so. */
@@ -130,7 +141,11 @@ object CatalogueAutoUpdate {
         }
         if (failed) recordFailure(app, now)
         val declined = prefs.getLong(K_DECLINED, 0L)
-        val fresh = pending.filter { it.meta.version > declined }
+        // Two filters, both numeric: never offer what the phone already has or anything older, and
+        // never re-offer a version the user declined.
+        val fresh = pending.filter {
+            it.meta.version > declined && it.meta.version > DeviceDb.storedVersion(app, it.part)
+        }
         val next = if (fresh.isEmpty()) null else Offer(fresh)
         offer = next
         // One notification per version, and none for a version the user already put off. The

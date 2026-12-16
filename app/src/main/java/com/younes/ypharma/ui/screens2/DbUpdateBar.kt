@@ -83,6 +83,20 @@ internal object DbRun {
     /** True while this file, and only this file, is transferring. */
     fun isRunning(p: DeviceDb.Part): Boolean = activeParts.contains(p)
 
+    /**
+     * What the running download is doing after the bytes arrived: null while bytes are streaming,
+     * "unpack" while the sealed file is opened and decompressed, "secure" while the encrypted copy is
+     * written. The bar reaches 100% long before the file is usable, so the label has to move.
+     */
+    var phase by mutableStateOf<String?>(null)
+        private set
+
+    /** Unpacked bytes so far, for the phase's own progress. Zero when the phase has no count. */
+    var phaseDone by mutableStateOf(0L)
+        private set
+    var phaseTotal by mutableStateOf(0L)
+        private set
+
     /** Every file in the current run, with its own progress. Empty when nothing is running. */
     var parts by mutableStateOf<Map<DeviceDb.Part, PartProgress>>(emptyMap())
         private set
@@ -127,6 +141,11 @@ internal object DbRun {
                         }
                         this@DbRun.parts = this@DbRun.parts + (part to PartProgress(PartStage.Active, d, t))
                     },
+                    onPhase = { _, phase, d, t ->
+                        this@DbRun.phase = phase
+                        this@DbRun.phaseDone = d
+                        this@DbRun.phaseTotal = t
+                    },
                     onResult = { result ->
                         if (result.download is DeviceDb.Download.Ready) {
                             if (result.part == DeviceDb.Part.Static) {
@@ -155,6 +174,9 @@ internal object DbRun {
                             else -> PartProgress(PartStage.Failed)
                         }
                         this@DbRun.parts = this@DbRun.parts + (result.part to own)
+                        this@DbRun.phase = null
+                        this@DbRun.phaseDone = 0L
+                        this@DbRun.phaseTotal = 0L
                     },
                     shouldStop = { stopRequested.contains(p) },
                 )

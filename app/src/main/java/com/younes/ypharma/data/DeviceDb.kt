@@ -356,6 +356,13 @@ object DeviceDb {
         pinned: CatalogueManifest.Pinned? = null,
         /** The key that opens a sealed (compressed-then-encrypted) file. Null for the plain names. */
         fileKey: ByteArray? = null,
+        /**
+         * What the download is doing once the bytes have all arrived. The screen sat at 100% with a
+         * spinner through the sha256, the unseal and a ~196 MB decompression, then a SQLCipher copy,
+         * and none of it reported anything (his report, 16 Dec). Phase is "unpack" with the plain
+         * bytes written so far, "secure" with no count, and "done" at the end.
+         */
+        onPhase: (phase: String, done: Long, total: Long) -> Unit = { _, _, _ -> },
     ): Download = withContext(Dispatchers.IO) {
         // The signature is checked before anything is fetched: a file we cannot prove is ours is not
         // worth a single byte of the user's data, and refusing here means a tampered version file
@@ -503,6 +510,9 @@ object DeviceDb {
             } else {
                 raw
             }
+            val plainTotal = meta.dbBytes.takeIf { it > 0L } ?: 0L
+            var plainDone = 0L
+            var lastPhaseTick = 0L
             unpackStream(opened).use { body ->
                 plain.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -511,9 +521,16 @@ object DeviceDb {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         dbDigest.update(buf, 0, n)
+                        plainDone += n
+                        val now = System.currentTimeMillis()
+                        if (now - lastPhaseTick > 200) {
+                            lastPhaseTick = now
+                            onPhase("unpack", plainDone, plainTotal)
+                        }
                     }
                 }
             }
+            onPhase("unpack", plainDone, plainTotal)
         } catch (_: Exception) {
             plain.delete()
             partFile.delete()
@@ -537,6 +554,7 @@ object DeviceDb {
         // says the copy is stored without encryption, so this is never silent.
         var staged = plain
         if (isSqlCipherAvailable()) {
+            onPhase("secure", 0L, 0L)
             val pass = getOrCreateDbPassphrase(ctx)
             if (pass != null) {
                 val enc = File(ctx.filesDir, part.partName + ".enc")
@@ -597,6 +615,7 @@ object DeviceDb {
         parts: List<Part> = Part.values().toList(),
         onPart: (index: Int, total: Int, part: Part) -> Unit = { _, _, _ -> },
         onProgress: (part: Part, done: Long, total: Long) -> Unit = { _, _, _ -> },
+        onPhase: (part: Part, phase: String, done: Long, total: Long) -> Unit = { _, _, _, _ -> },
         transport: Transport = HttpTransport,
         freeBytes: (Part) -> Long = { freeBytesOnDevice(ctx) },
         onResult: (PartResult) -> Unit = {},
@@ -618,6 +637,7 @@ object DeviceDb {
                     part = part,
                     meta = check.meta,
                     onProgress = { doneBytes, total -> onProgress(part, doneBytes, total) },
+                    onPhase = { phase, doneBytes, total -> onPhase(part, phase, doneBytes, total) },
                     transport = transport,
                     freeBytes = { freeBytes(part) },
                     shouldStop = shouldStop,
