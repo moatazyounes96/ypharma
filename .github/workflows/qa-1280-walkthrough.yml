@@ -1,0 +1,159 @@
+name: QA walkthrough 1280
+
+# End-to-end walkthrough of the 1280 code on a real Android emulator, with the QA account, one
+# screenshot per step, and every frame published to the bucket so it can be read without a token.
+# Nothing is published to the app: no release, no signing, no app_versions row, nothing on main.
+on:
+  push:
+    branches: [ 'qa/1280-walkthrough' ]
+
+permissions:
+  contents: read
+
+jobs:
+  walkthrough:
+    name: Build 1280 for the emulator and walk the app
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SDKMANAGER="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Write local.properties
+        env:
+          SUPABASE_PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
+          SUPABASE_PRIMARY_ANON_KEY: ${{ secrets.SUPABASE_PRIMARY_ANON_KEY }}
+          SUPABASE_SECONDARY_URL: ${{ secrets.SUPABASE_SECONDARY_URL }}
+          SUPABASE_SECONDARY_ANON_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+          CLINICAL_URL: ${{ vars.CLINICAL_URL }}
+          CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
+          YP_API_URL: ${{ secrets.YP_API_URL }}
+          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+        run: |
+          set -euo pipefail
+          {
+            echo "sdk.dir=${ANDROID_SDK_ROOT}"
+            echo "SUPABASE_PRIMARY_URL=${SUPABASE_PRIMARY_URL}"
+            echo "SUPABASE_PRIMARY_ANON_KEY=${SUPABASE_PRIMARY_ANON_KEY}"
+            echo "SUPABASE_SECONDARY_URL=${SUPABASE_SECONDARY_URL}"
+            echo "SUPABASE_SECONDARY_ANON_KEY=${SUPABASE_SECONDARY_ANON_KEY}"
+            echo "AUTH_URL=${AUTH_URL}"
+            echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
+            echo "CLINICAL_URL=${CLINICAL_URL}"
+            echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
+            echo "YP_API_URL=${YP_API_URL}"
+            echo "YP_API_KEY=${YP_API_KEY}"
+            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+          } > local.properties
+
+      - name: Check the QA account against the auth project
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          AUTH_URL: ${{ secrets.AUTH_URL }}
+          AUTH_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "${QA_EMAIL:-}" ] || [ -z "${QA_PW:-}" ]; then echo "QA secrets are not set"; exit 0; fi
+          echo "qa email domain: ${QA_EMAIL##*@}  email length: ${#QA_EMAIL}  password length: ${#QA_PW}"
+          code=$(curl -s -o /tmp/auth.json -w '%{http_code}' -X POST "${AUTH_URL}/auth/v1/token?grant_type=password" \
+            -H "apikey: ${AUTH_KEY}" -H 'Content-Type: application/json' \
+            -d "{\"email\":\"${QA_EMAIL}\",\"password\":\"${QA_PW}\"}")
+          echo "auth status: $code"
+          jq -r '{error_code: (.error_code // "none"), msg: (.msg // .error_description // "none"), has_access_token: has("access_token")}' /tmp/auth.json || true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle.properties') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+      - name: Make the Gradle wrapper executable
+        run: chmod +x gradlew
+
+      # The published 1280 APK is arm64-only and cannot install on an x86_64 emulator image, so this
+      # builds the same commit (d9ed0378) as a universal debug APK, carrying versionCode 1280 so the
+      # app reports the version the row does. Everything else is the shipped code.
+      - name: Build the emulator APK for 1280
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug -PuniversalApk -PypharmaVersionCode=1280 -PypharmaVersionName=1.0.1280 --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot the emulator, install 1280, walk the app
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          YPHARMA_QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
+          YPHARMA_QA_PASSWORD: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
+          SUITE: full159
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            cd "$GITHUB_WORKSPACE"
+            mkdir -p out/offline
+            adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
+            adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt
+            adb shell svc power stayon true
+            adb shell settings put system screen_off_timeout 1800000
+            echo "--- sweep ---"
+            python3 ci/qa.py > out/qa.log 2>&1; echo "qa exit $?" | tee out/qa-exit.txt
+            echo "--- offline dose proof ---"
+            python3 ci/dose_offline_frame.py \
+              https://ypharma.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc \
+              https://ypharma.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc \
+              https://ypharma.kineticegypt.com/db/v2 out/offline > out/offline.log 2>&1; echo "offline exit $?" | tee out/offline-exit.txt
+            echo "frames: $(find out -name '*.png' | wc -l)"
+
+      - name: Publish every frame and the verdict to the bucket
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+          R2_BUCKET: ypharma-leaflet
+        run: |
+          set -uo pipefail
+          cd "$GITHUB_WORKSPACE"
+          echo "== install =="; cat out/install.txt 2>/dev/null
+          echo "== exits =="; cat out/qa-exit.txt out/offline-exit.txt 2>/dev/null
+          { echo "## Walkthrough 1280"; echo; echo "install:"; cat out/install.txt 2>/dev/null; echo; echo "exits:"; cat out/qa-exit.txt out/offline-exit.txt 2>/dev/null; echo; cat out/summary.md 2>/dev/null || echo "no summary"; echo; echo "offline log tail:"; tail -30 out/offline.log 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+          find out -type f \( -name '*.png' -o -name '*.md' -o -name '*.log' -o -name '*.txt' \) -print0 |
+            while IFS= read -r -d '' f; do
+              key="releases/diag/1280-walkthrough/${f#out/}"
+              aws s3 cp "$f" "s3://${R2_BUCKET}/${key}" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors && echo "published $key"
+            done
+          echo "frames at https://ypharma-leaflet.moatazyounes96.workers.dev/releases/diag/1280-walkthrough/"
