@@ -219,32 +219,56 @@ internal object OfflineBundle {
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
         db.rawQuery(ALL_ROWS_SQL, null).use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    Row(
-                        productId = if (c.isNull(0)) null else c.getString(0),
-                        rowNo = c.getLong(1),
-                        dept = if (c.isNull(2)) null else c.getString(2),
-                        nameEn = c.getString(3) ?: "",
-                        nameAr = if (c.isNull(4)) null else c.getString(4),
-                        strength = if (c.isNull(5)) null else c.getString(5),
-                        formEn = if (c.isNull(6)) null else c.getString(6),
-                        formAr = if (c.isNull(7)) null else c.getString(7),
-                        companyId = if (c.isNull(8)) null else c.getString(8),
-                        atc = if (c.isNull(9)) null else c.getString(9),
-                        ingEn = if (c.isNull(10)) null else c.getString(10),
-                        ingAr = if (c.isNull(11)) null else c.getString(11),
-                        companyEn = if (c.isNull(12)) null else c.getString(12),
-                        companyAr = if (c.isNull(13)) null else c.getString(13),
-                        priceEgp = if (c.isNull(14)) null else c.getDouble(14),
-                        packEn = if (c.isNull(15)) null else c.getString(15),
-                        packAr = if (c.isNull(16)) null else c.getString(16),
-                    )
-                )
-            }
+            while (c.moveToNext()) out.add(rowFrom(c))
         }
         return out
     }
+
+    /** One row of [ALL_ROWS_SQL] or [SEARCH_SQL] - the two projections are the same, in this order. */
+    private fun rowFrom(c: android.database.Cursor): Row = Row(
+        productId = if (c.isNull(0)) null else c.getString(0),
+        rowNo = c.getLong(1),
+        dept = if (c.isNull(2)) null else c.getString(2),
+        nameEn = c.getString(3) ?: "",
+        nameAr = if (c.isNull(4)) null else c.getString(4),
+        strength = if (c.isNull(5)) null else c.getString(5),
+        formEn = if (c.isNull(6)) null else c.getString(6),
+        formAr = if (c.isNull(7)) null else c.getString(7),
+        companyId = if (c.isNull(8)) null else c.getString(8),
+        atc = if (c.isNull(9)) null else c.getString(9),
+        ingEn = if (c.isNull(10)) null else c.getString(10),
+        ingAr = if (c.isNull(11)) null else c.getString(11),
+        companyEn = if (c.isNull(12)) null else c.getString(12),
+        companyAr = if (c.isNull(13)) null else c.getString(13),
+        priceEgp = if (c.isNull(14)) null else c.getDouble(14),
+        packEn = if (c.isNull(15)) null else c.getString(15),
+        packAr = if (c.isNull(16)) null else c.getString(16),
+    )
+
+    /** The card's row for one catalogue row. */
+    private fun toSearchIdxRow(r: Row): SearchIdxRow = SearchIdxRow(
+        category = r.dept ?: "drugs",
+        rowNo = r.rowNo,
+        productId = r.productId,
+        tradeNameEn = r.nameEn,
+        tradeNameAr = r.nameAr,
+        sEn = r.strength,
+        sAr = r.strength,
+        shortFormEn = r.formEn,
+        shortFormAr = r.formAr,
+        ingredientEn = r.ingEn,
+        ingredientAr = r.ingAr,
+        companyEn = r.companyEn,
+        companyAr = r.companyAr,
+        packSizeEn = r.packEn?.let { PackSize.of(it, r.formEn) },
+        packSizeAr = r.packAr?.let { PackSize.of(it, r.formAr ?: r.formEn) },
+        // The card pulls the first number out of this string, so a plain two-decimal value is what it
+        // wants. Null when the product has no current price, and the card shows none.
+        price = r.priceEgp?.let { v ->
+            if (v % 1.0 == 0.0) String.format(java.util.Locale.US, "%.0f", v)
+            else String.format(java.util.Locale.US, "%.2f", v)
+        },
+    )
 
     /**
      * Every product with its department, form and ingredients in one pass. The group-by is faster
@@ -271,6 +295,100 @@ internal object OfflineBundle {
         LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
         LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
         GROUP BY p.product_id
+    """
+
+    /**
+     * The same result list, straight out of the catalogue file.
+     *
+     * The in-memory path needs every one of the 81,091 rows loaded first - the load query alone is
+     * 556 ms on this machine and several times that through SQLCipher on a phone - so the first
+     * keystroke after launch waited seconds for a scan it then finished in tens of milliseconds. The
+     * tiers here are the same tiers in the same order, with the same priced-first ordering, so what
+     * the user sees does not change; only the path does.
+     *
+     * Early exit is safe only in one direction: a later tier can never place a row above an earlier
+     * tier's row, so once the collected set already holds [limit] rows that carry a price, nothing
+     * still to come can enter the top [limit]. Anything short of that keeps running the tiers, which
+     * is what protects a priced row that only appears at the last tier.
+     *
+     * Null when there is no catalogue file, so the caller can fall back to the in-memory copy.
+     */
+    fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val q = query.trim()
+        if (q.isEmpty()) return null
+        val ql = normalizeAr(q)
+        val target = dept?.let { CategoryLabels.normalizeDepartment(it) }
+        val deptClause = if (target != null) " AND d.code = ?" else ""
+        val like = ql.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val hi = ql + "\uFFFF"
+        val out = ArrayList<Pair<Int, Row>>(limit * 2)
+        val seen = HashSet<String>(limit * 4)
+        var tier = 0
+        fun run(where: String, args: List<String>, cap: Int) {
+            val thisTier = tier++
+            if (out.count { it.second.priceEgp != null } >= limit) return
+            val sql = SEARCH_SQL.replace("/*WHERE*/", "WHERE " + where + deptClause)
+                .replace("/*LIMIT*/", "LIMIT $cap")
+            val full = if (target != null) args + target else args
+            try {
+                db.rawQuery(sql, full.toTypedArray()).use { c ->
+                    while (c.moveToNext()) {
+                        val r = rowFrom(c)
+                        if (seen.add(r.productId ?: r.rowNo.toString())) out.add(thisTier to r)
+                    }
+                }
+            } catch (_: Exception) {
+                // A tier that fails must not take the tiers after it with it.
+            }
+        }
+        // 0: the name is the query
+        run("(p.name_key = ? OR p.name_key_ar = ?)", listOf(ql, ql), limit)
+        // 1: the name starts with it - a range on the indexed key, never a LIKE
+        run("((p.name_key >= ? AND p.name_key < ?) OR (p.name_key_ar >= ? AND p.name_key_ar < ?))",
+            listOf(ql, hi, ql, hi), limit * 2)
+        // 2: a word in the name starts with it - one LIKE per delimiter the tier uses
+        val delims = listOf(' ', '-', '/', '(')
+        val wordClause = delims.joinToString(" OR ") {
+            "(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')"
+        }
+        run("($wordClause)", delims.flatMap { listOf("%$it$like%", "%$it$like%") }, limit * 3)
+        // 3: an active ingredient contains it
+        run("(i.name_key LIKE ? ESCAPE '\\' OR i.inn_name_ar LIKE ? ESCAPE '\\')",
+            listOf("%$like%", "%$like%"), limit * 2)
+        // 4: the name contains it
+        run("(p.name_key LIKE ? ESCAPE '\\' OR p.name_key_ar LIKE ? ESCAPE '\\')",
+            listOf("%$like%", "%$like%"), limit * 4)
+        return out
+            .sortedWith(compareBy({ if (it.second.priceEgp == null) 1 else 0 }, { it.first }))
+            .map { (_, r) -> r }
+            .take(limit)
+            .map { toSearchIdxRow(it) }
+    }
+
+    /** The projection the in-memory loader uses, with a WHERE and a LIMIT the caller supplies. */
+    private const val SEARCH_SQL = """
+        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               df.name_en, df.name_ar, p.company_id, p.atc_code,
+               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
+               co.name_en, co.name_ar,
+               (SELECT min(pk.price_egp) FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
+               (SELECT pk.pack_description_en FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1),
+               (SELECT pk.pack_description_ar FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1)
+        FROM product p
+        LEFT JOIN department d ON d.department_id = p.department_id
+        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN company co ON co.company_id = p.company_id
+        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
+        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+        /*WHERE*/
+        GROUP BY p.product_id
+        /*LIMIT*/
     """
 
     /**
@@ -303,33 +421,7 @@ internal object OfflineBundle {
         scored.sortWith(compareBy({ it.first }, { it.second.nameEn.length }))
         Perf.end("search-sort")
         Perf.begin("search-build")
-        val built = scored.take(limit).map { (t, r) ->
-            SearchIdxRow(
-                category = r.dept ?: "drugs",
-                rowNo = r.rowNo,
-                productId = r.productId,
-                tradeNameEn = r.nameEn,
-                tradeNameAr = r.nameAr,
-                sEn = r.strength,
-                sAr = r.strength,
-                shortFormEn = r.formEn,
-                shortFormAr = r.formAr,
-                ingredientEn = r.ingEn,
-                ingredientAr = r.ingAr,
-                companyEn = r.companyEn,
-                companyAr = r.companyAr,
-                packSizeEn = r.packEn?.let { PackSize.of(it, r.formEn) },
-                packSizeAr = r.packAr?.let { PackSize.of(it, r.formAr ?: r.formEn) },
-                // The card pulls the first number out of this string, so a plain two-decimal value is
-                // what it wants. Null when the product has no current price, and the card shows none.
-                price = r.priceEgp?.let { v ->
-                    if (v % 1.0 == 0.0) String.format(java.util.Locale.US, "%.0f", v)
-                    else String.format(java.util.Locale.US, "%.2f", v)
-                },
-            ).apply {
-                nearMatch = t >= 2
-            }
-        }
+        val built = scored.take(limit).map { (t, r) -> toSearchIdxRow(r).apply { nearMatch = t >= 2 } }
         Perf.end("search-build")
         return built
     }

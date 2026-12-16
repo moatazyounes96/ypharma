@@ -63,8 +63,18 @@ internal suspend fun loadCatalogResults(
             local.load(localContext.applicationContext)
         }
     }
-    // The scan runs over every row in the file (81k), so it must not sit on the frame thread:
-    // the keystroke used to pay for it on the main dispatcher (1279).
+    // Straight out of the catalogue file first: the in-memory path has to load all 81,091 rows
+    // before it can scan them, and that load - not the scan - is what made the first search after
+    // launch sit on a skeleton (measured 16 Dec 2026: 556 ms for the load query alone on a desktop,
+    // several times that through SQLCipher on a phone, against ~1 ms for the indexed tiers).
+    val fromDb = if (localContext != null) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
+        }
+    } else null
+    if (fromDb != null) return Resource.Success(fromDb)
+    // The in-memory copy stays as the fallback: if the database path fails for any reason the user
+    // still sees results instead of an empty screen.
     val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         local.search(query, dept)
     }
@@ -450,8 +460,12 @@ internal fun CatalogResultCard(
     // blocks layout: the card draws without it and the watermark appears when the bytes are there.
     // A product whose company has no hosted logo draws nothing at all.
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val logoName = (if (isArabicView) item.companyAr?.takeIf { it.isNotBlank() } else null)
-        ?: item.companyEn?.takeIf { it.isNotBlank() }
+    // The logo store's keys are the catalogue's company name_key, which is the English name, so the
+    // English name is what is asked for first - the detail page has always done it that way and its
+    // watermark works. Asking with the Arabic name found nothing and every card drew the placeholder
+    // (owner's screenshot, 16 Dec 2026).
+    val logoName = item.companyEn?.takeIf { it.isNotBlank() }
+        ?: item.companyAr?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
         value = if (logoName == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
@@ -546,19 +560,21 @@ internal fun CatalogResultCard(
                                         .background(badgeBg)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = strength,
-                                            style = TextStyle(
-                                                fontFamily = YpFont.Quicksand,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = tokens.textPrimary,
-                                                lineHeight = 12.sp,
-                                            ),
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    // No forced LTR here: the strength already leaves isolateNumbers()
+                                    // as its own left-to-right run, and the forced direction put the
+                                    // number at the wrong end of the chip on the Arabic list while the
+                                    // detail card, which has no override, read correctly (owner, 16 Dec).
+                                    Text(
+                                        text = strength,
+                                        style = TextStyle(
+                                            fontFamily = YpFont.Quicksand,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tokens.textPrimary,
+                                            lineHeight = 12.sp,
+                                        ),
+                                        maxLines = 1,
+                                    )
                                 }
                             }
                         }

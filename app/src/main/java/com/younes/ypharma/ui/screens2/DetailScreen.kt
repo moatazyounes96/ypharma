@@ -342,41 +342,84 @@ internal fun unpairedStrengthLine(p: PackageDetail, ar: Boolean): String? {
     if (rows.size < 2 || rows.any { it.second != null }) return null
     val doses = strengthParts(p)
     if (doses.isEmpty()) return null
-    return doses.joinToString(" · ") { if (ar) localizeDose(it) else it }
+    // Joined in logical order, then isolated as one run: isolating each segment and joining the
+    // isolates put them in visual reverse on an RTL line (owner, 16 Dec 2026).
+    val joined = doses.joinToString(" · ")
+    return if (ar) com.younes.ypharma.isolateNumbers(localizeDose(joined)) else joined
 }
 
 private fun splitIngredients(blob: String?): List<String> =
     blob?.trim().orEmpty().split(Regex("\\s*\\+\\s*")).map { it.trim() }.filter { it.isNotBlank() }
 
 private fun strengthParts(p: PackageDetail): List<String> =
-    dropSaltEquivalents(
-        p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
-            .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
-            .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } }
+    dropBareVolumes(
+        dropSaltEquivalents(
+            p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
+                .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
+                .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } },
+            evidence = p.compositionTextEn.orEmpty() + " " + p.compositionTextAr.orEmpty(),
+        )
     )
 
 /**
- * Drops a token that is the salt form of the token before it.
+ * Drops a token that is only a volume: "5 ml" with no mass in it is the pack size, not a strength.
  *
- * The catalogue's strength blob sometimes carries the base amount and its salt equivalent as two
- * tokens: Augmentin 156 mg/5 ml stores "156 mg/5 ml + 5 ml + 125 mg + 143.49 mg", where 143.49 mg is
- * "amoxicillin 125 mg (as amoxicillin trihydrate 143.49 mg)" in the leaflet's own wording. Shown as a
- * bare strength it reads as a mystery number nobody can source (owner, 16 Dec 2026), so the salt
- * token is dropped from the chips and from the unpaired line. The leaflet paragraph keeps it, with
- * the wording that explains it.
+ * The Augmentin 156 mg/5 ml row stores its strength as "156 mg/5 ml + 5 ml + 125 mg + ...", and the
+ * bare "5 ml" was drawn as a concentration chip beside the real ones (owner's screenshot, 16 Dec
+ * 2026). The pack size already carries the volume, so it leaves here and nowhere else changes.
  */
-internal fun dropSaltEquivalents(doses: List<String>): List<String> {
+internal fun dropBareVolumes(doses: List<String>): List<String> {
+    val bare = Regex("^\\s*\\d+(?:[.,]\\d+)?\\s*(?:ml|l|مل|لتر)\\s*$", RegexOption.IGNORE_CASE)
+    return doses.filterNot { bare.matches(it) }
+}
+
+/**
+ * Drops a token that is the salt form of the token before it - but only where the product's own
+ * wording says so.
+ *
+ * The catalogue sometimes stores a base amount and its salt equivalent as two strength tokens:
+ * Augmentin 156 mg/5 ml is "156 mg/5 ml + 5 ml + 125 mg + 143.49 mg", and the leaflet's own sentence
+ * is "amoxicillin 125 mg (as amoxicillin trihydrate 143.49 mg)". Shown as a bare strength the salt
+ * token reads as a mystery number, so it is dropped from the chips (owner, 16 Dec 2026).
+ *
+ * A ratio cannot tell a salt pair from two genuinely different amounts that happen to sit next to
+ * each other - 245 mg beside 200 mg is tenofovir disoproxil fumarate and its base, while 12.5 mg
+ * beside 10 mg is two different ingredients - so the rule no longer fires on the number alone. It
+ * fires only when the composition or leaflet text links the two amounts with "as", "equivalent to",
+ * "في صورة", "يعادل" or "على هيئة". Where that sentence is absent, both tokens stay on screen: an
+ * extra number the reader can see is better than a deleted one nobody can check.
+ *
+ * This is a display rule. No stored strength or dose value is changed by it.
+ */
+internal fun dropSaltEquivalents(doses: List<String>, evidence: String?): List<String> {
     if (doses.size < 2) return doses
+    val txt = evidence.orEmpty()
+    if (txt.isBlank()) return doses
     val numRe = Regex("(\\d+(?:[.,]\\d+)?)")
     val unitRe = Regex("(?i)(mg|mcg|gm|g|ml|l|iu|%)")
     fun num(t: String) = numRe.find(t)?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
     fun unit(t: String) = unitRe.findAll(t).lastOrNull()?.groupValues?.get(1)?.lowercase()
+    fun numText(v: Double): String =
+        java.math.BigDecimal.valueOf(v).stripTrailingZeros().toPlainString()
+    val stated = Regex("(?i)\\bas\\b|equivalent to|في صورة|يعادل|على هيئة|مكافئ")
+    // The sentence that names both amounts and says one is the other's salt form.
+    fun wordingStates(base: Double, salt: Double): Boolean {
+        val b = numText(base); val s = numText(salt)
+        var i = txt.indexOf(s)
+        while (i >= 0) {
+            val w = txt.substring(maxOf(0, i - 140), minOf(txt.length, i + s.length + 140))
+            if (w.contains(b) && stated.containsMatchIn(w)) return true
+            i = txt.indexOf(s, i + 1)
+        }
+        return false
+    }
     val out = ArrayList<String>(doses.size)
     for (d in doses) {
         val n = num(d); val u = unit(d)
         val salt = out.asReversed().any { prev ->
             val pn = num(prev); val pu = unit(prev)
-            pn != null && pn > 0 && n != null && u != null && u == pu && n / pn in 1.03..1.25
+            pn != null && pn > 0 && n != null && u != null && u == pu &&
+                n / pn in 1.03..1.25 && wordingStates(pn, n)
         }
         if (!salt) out.add(d)
     }
@@ -1403,10 +1446,9 @@ private fun LeafletAccordion(
                 softWrap = true,
             )
             Spacer(Modifier.width(12.dp))
-            if (fellBackToEnglish) {
-                EnTag()
-                Spacer(Modifier.width(8.dp))
-            }
+            // No "EN" chip on a leaflet header (owner, 16 Dec 2026: it must go). The body still
+            // falls back to the English text when the leaflet has no Arabic for that section; the
+            // header simply no longer carries a marker.
             YpIcon(YpIcons.ChevronDown, null, dd.textSecondary, size = 16.dp, modifier = Modifier.rotate(if (open) 180f else 0f))
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
