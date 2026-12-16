@@ -429,11 +429,15 @@ internal fun DdHeroCard(
                     }
                     model.ingredients.forEachIndexed { index, row ->
                         if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.emeraldDivider))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The name gets the full width and the dose chip sits under it. Side by side, a
+                        // long chip ("156 مجم/5 مل + 125 مجم + 143.49 مجم") measured at its own width
+                        // first, took the whole row and squeezed the ingredient name to one character
+                        // per line, then drew outside the card (owner's screenshot, 16 Dec 2026).
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 row.first,
                                 style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 softWrap = true,
                             )
                             row.second?.let { dose ->
@@ -444,8 +448,8 @@ internal fun DdHeroCard(
                                     Text(
                                         dose,
                                         style = ddSt(12f, FontWeight.ExtraBold, tokens.emerald),
-                                        softWrap = false,
-                                        maxLines = 1,
+                                        softWrap = true,
+                                        maxLines = 2,
                                         modifier = Modifier
                                             .background(if (tokens.isDark) tokens.recessed else Color.White, RoundedCornerShape(8.dp))
                                             .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(8.dp))
