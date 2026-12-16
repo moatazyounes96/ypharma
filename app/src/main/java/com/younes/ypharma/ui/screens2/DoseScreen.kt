@@ -1,24 +1,5 @@
 package com.younes.ypharma.ui.screens2
 
-/**
- * One suggestion line, built once so the five things that tell two medicines apart are the same
- * five things that decide whether two lines are the same line.
- */
-private class ShownSuggestion(
-    val row: com.younes.ypharma.data.SearchIdxRow,
-    val name: String,
-    val strength: String?,
-    val form: String?,
-    val company: String?,
-    val pack: String?,
-) {
-    /** What the row shows. Two lines that match on this look identical to the reader. */
-    val displayKey: String = listOf(name, strength ?: "", form ?: "", company ?: "").joinToString("|")
-
-    /** What decides whether two catalogue rows are the same row: the pack counts too. */
-    val key: String = displayKey + "|" + (pack ?: "")
-}
-
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1779,4 +1760,22 @@ internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
     return if (v in 5.0..maxKg) v else null
+}
+/**
+ * One suggestion line, built once so the five things that tell two medicines apart are the same
+ * five things that decide whether two lines are the same line.
+ */
+private class ShownSuggestion(
+    val row: com.younes.ypharma.data.SearchIdxRow,
+    val name: String,
+    val strength: String?,
+    val form: String?,
+    val company: String?,
+    val pack: String?,
+) {
+    /** What the row shows. Two lines that match on this look identical to the reader. */
+    val displayKey: String = listOf(name, strength ?: "", form ?: "", company ?: "").joinToString("|")
+
+    /** What decides whether two catalogue rows are the same row: the pack counts too. */
+    val key: String = displayKey + "|" + (pack ?: "")
 }
