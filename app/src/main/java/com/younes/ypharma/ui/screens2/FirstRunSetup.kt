@@ -54,7 +54,10 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val parts = remember { listOf(DeviceDb.Part.Static, DeviceDb.Part.Changing, DeviceDb.Part.Logos) }
+    // The parts the first run installs: the required data parts plus the logo pack. Expressed as a rule
+    // over the enum, never a list of names, and every row and the total below come from the parts that
+    // actually answer their manifest - so a part the Worker does not serve is absent, not "waiting".
+    val parts = remember { DeviceDb.Part.values().filter { !it.optional || it == DeviceDb.Part.Logos } }
     var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
     var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 
@@ -79,6 +82,8 @@ internal fun FirstRunSetupScreen(
         val prog = DbRun.progressOf(p)?.done ?: 0L
         maxOf(prog, onDisk[p] ?: 0L)
     }
+    // Only the parts that exist here: served by the Worker, or already partly on the phone.
+    val rows = parts.filter { (sizes[it] ?: 0L) > 0L || (onDisk[it] ?: 0L) > 0L }
     val totalBytes = served.sumOf { sizes[it] ?: 0L }
     val state = when {
         running -> FirstRunState.Downloading
@@ -98,17 +103,17 @@ internal fun FirstRunSetupScreen(
             watermark = { DdWatermark(YpIcons.Download, tokens.brand.copy(alpha = 0.10f)) },
         ) {
             when (state) {
-                FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, served, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { parts })
+                FirstRunState.Before -> BeforeBody(arabic, tokens, sizes, rows, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
                 }
-                FirstRunState.Downloading -> DownloadingBody(arabic, tokens, parts, sizes, received, totalBytes) {
+                FirstRunState.Downloading -> DownloadingBody(arabic, tokens, rows, sizes, received, totalBytes) {
                     DbRun.stop()
                 }
-                FirstRunState.Paused -> PausedBody(arabic, tokens, parts, sizes, received, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { parts })
+                FirstRunState.Paused -> PausedBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
                 }
-                FirstRunState.Lost -> LostBody(arabic, tokens, parts, sizes, received, totalBytes) {
-                    DbRun.start(ctx, served.ifEmpty { parts })
+                FirstRunState.Lost -> LostBody(arabic, tokens, rows, sizes, received, totalBytes) {
+                    DbRun.start(ctx, served.ifEmpty { rows })
                 }
             }
             Spacer(Modifier.height(10.dp))
