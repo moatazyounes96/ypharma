@@ -263,21 +263,42 @@ fun InteractionsScreen(
                     Spacer(Modifier.height(8.dp))
                     DdDivider(tokens)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
-                        style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                        // A search row could carry a 299-character catalogue name with no limit here, so
-                        // it wrapped until the card gave up. Two lines and an ellipsis, like every other
-                        // place a name is drawn.
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            val name = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                            if (row.rowNo > 0L && selected.none { it.first == row.rowNo }) selected = selected + (row.rowNo to name)
+                    // The same rule as the dose picker: the row that was tapped is the row that is added
+                    // (by its own product id, resolving the catalogue row number from the phone when the
+                    // hit carries none), and the strength and form are shown so identical names differ.
+                    val fileRow = row.productId?.let { com.younes.ypharma.data.StaticCatalog.rowFor(ctx, it) }
+                    val sugStrength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
+                    val sugForm = com.younes.ypharma.ui.components.DosageForms.display(
+                        fileRow?.formEn ?: row.shortFormEn,
+                        fileRow?.formAr ?: row.shortFormAr,
+                        arabic,
+                    )
+                    Column(
+                        Modifier.fillMaxWidth().clickable {
+                            val pid = row.productId?.takeIf { it.isNotBlank() }
+                            val rn = row.rowNo.takeIf { it > 0L }
+                                ?: pid?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, it) }
+                            val name = cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn)
+                            if (rn != null && selected.none { it.first == rn }) selected = selected + (rn to name)
                             query = ""; results = emptyList()
                             dismissKeyboard()
                         }.padding(vertical = 4.dp)
-                    )
+                    ) {
+                        Text(
+                            cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn),
+                            style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                            // A search row could carry a 299-character catalogue name with no limit here, so
+                            // it wrapped until the card gave up. Two lines and an ellipsis, like every other
+                            // place a name is drawn.
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val beside = listOfNotNull(sugStrength, sugForm?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if (beside.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(beside, style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f))
+                        }
+                    }
                 }
             }
 

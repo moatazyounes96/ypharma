@@ -494,24 +494,50 @@ fun DoseScreen(
                     Spacer(Modifier.height(8.dp))
                     DdDivider(tokens)
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn,
-                        style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
+                    // A suggestion carries its own product id, and the tap opens exactly that row. The
+                    // list can hold six products under one trade name; opening by name landed on the
+                    // first of them, which is how a tap on one medicine drew another (owner, 16 Dec).
+                    // Strength and form sit beside the name so the six can be told apart before a tap.
+                    val fileRow = row.productId?.let { com.younes.ypharma.data.StaticCatalog.rowFor(ctx, it) }
+                    val sugStrength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
+                    val sugForm = com.younes.ypharma.ui.components.DosageForms.display(
+                        fileRow?.formEn ?: row.shortFormEn,
+                        fileRow?.formAr ?: row.shortFormAr,
+                        arabic,
+                    )
+                    Column(
+                        Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (row.rowNo > 0L || !row.productId.isNullOrBlank()) {
+                                val pid = row.productId?.takeIf { it.isNotBlank() }
+                                val rn = row.rowNo.takeIf { it > 0L }
+                                    ?: pid?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, it) }
+                                if (pid != null || rn != null) {
                                     selectedCategory = row.category.ifBlank { "drugs" }
-                                    selectedProductId = row.productId
-                                    selectedId = row.rowNo.takeIf { it > 0L }
+                                    // Product id first, so the row that was tapped is the row that opens.
+                                    selectedProductId = pid
+                                    selectedId = if (pid == null) rn else null
                                     selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
                                     query = ""; results = emptyList()
                                 }
                             }
-                            .padding(vertical = 2.dp),
-                    )
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Text(
+                            if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn,
+                            style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val beside = listOfNotNull(sugStrength, sugForm?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if (beside.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                beside,
+                                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
+                            )
+                        }
+                    }
                 }
             }
         }
