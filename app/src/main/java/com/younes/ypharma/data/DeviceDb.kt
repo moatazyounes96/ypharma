@@ -377,16 +377,59 @@ object DeviceDb {
             return@withContext Download.NoSpace
         }
 
-        partFile.delete()
+        // A paused download, or one the network cut, keeps the bytes it reached. The next attempt
+        // asks for the rest with a Range request, appends to the same .part, and rebuilds the digest
+        // over what is already on disk, so the final sha256 still covers the whole file and a resumed
+        // file is never trusted on its own. A .part that is empty, longer than the manifest states,
+        // or that the server will not range is discarded and fetched from zero.
+        var resumedFrom = 0L
+        if (partFile.isFile) {
+            val have = partFile.length()
+            if (have > 0L && (meta.bytes <= 0L || have < meta.bytes)) resumedFrom = have else partFile.delete()
+        }
         val digest = MessageDigest.getInstance("SHA-256")
-        var opened: Stream? = null
-        for (candidate in urls) {
-            opened = try {
-                transport.open(candidate)
+        if (resumedFrom > 0L) {
+            try {
+                partFile.inputStream().use { s ->
+                    val b = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = s.read(b)
+                        if (n < 0) break
+                        digest.update(b, 0, n)
+                    }
+                }
             } catch (_: Exception) {
-                null
+                resumedFrom = 0L
+                partFile.delete()
+                digest.reset()
             }
-            if (opened != null) break
+        }
+        var opened: Stream? = null
+        if (resumedFrom > 0L) {
+            for (candidate in urls) {
+                opened = try {
+                    transport.openRange(candidate, resumedFrom)
+                } catch (_: Exception) {
+                    null
+                }
+                if (opened != null) break
+            }
+            if (opened == null) {
+                // No range support on the other end: start the file again rather than append to it.
+                resumedFrom = 0L
+                partFile.delete()
+                digest.reset()
+            }
+        }
+        if (opened == null) {
+            for (candidate in urls) {
+                opened = try {
+                    transport.open(candidate)
+                } catch (_: Exception) {
+                    null
+                }
+                if (opened != null) break
+            }
         }
         val stream = opened ?: return@withContext Download.Failed
 
@@ -401,16 +444,20 @@ object DeviceDb {
                 // before the hash was ever compared, which reported a tampered file as a dropped
                 // connection. Hash first, then open what the manifest proved.
                 val counting = DigestingStream(s.input, digest)
-                val total = s.contentLength.takeIf { it > 0 } ?: meta.bytes
-                partFile.outputStream().use { out ->
+                // The bar is the whole file, not the rest of it: a resumed stream states only what is
+                // left, so the full size comes from the manifest and the resumed bytes are added in.
+                val total = meta.bytes.takeIf { it > 0L }
+                    ?: (resumedFrom + (s.contentLength.takeIf { it > 0L } ?: 0L))
+                java.io.FileOutputStream(partFile, resumedFrom > 0L).use { out ->
                     val buf = ByteArray(64 * 1024)
                     var lastTick = 0L
                     while (true) {
                         // Stopping is checked between chunks, so a tap on stop ends the file
                         // within one read rather than at the end of 300 MiB.
                         if (shouldStop()) {
+                            // Paused, not thrown away: the bytes stay in the .part so the next tap
+                            // resumes from here. The screen keeps its percentage for the same reason.
                             out.flush()
-                            partFile.delete()
                             return@withContext Download.Cancelled
                         }
                         val n = counting.read(buf)
@@ -419,15 +466,15 @@ object DeviceDb {
                         val now = System.currentTimeMillis()
                         if (now - lastTick > 200) {
                             lastTick = now
-                            onProgress(counting.count, total)
+                            onProgress(resumedFrom + counting.count, total)
                         }
                     }
-                    onProgress(counting.count, total)
+                    onProgress(resumedFrom + counting.count, total)
                 }
             }
         } catch (_: Exception) {
-            // Short body, broken stream, dropped connection: all the same answer.
-            partFile.delete()
+            // Short body, broken stream, dropped connection: all the same answer, and the bytes
+            // already received stay on disk so the next attempt continues from them.
             return@withContext Download.Failed
         }
 
@@ -436,7 +483,7 @@ object DeviceDb {
         // network fault as an attack. Only a body of the full stated length whose digest differs
         // is a mismatch.
         if (meta.bytes > 0 && partFile.length() < meta.bytes) {
-            partFile.delete()
+            // Short of the stated length: keep what arrived and resume next time.
             return@withContext Download.Failed
         }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
@@ -1006,6 +1053,12 @@ object DeviceDb {
     interface Transport {
         fun text(url: String): String?
         fun open(url: String): Stream?
+
+        /**
+         * The same file, from [from] bytes in. Null when the transport cannot resume (the default),
+         * and the caller then restarts the file from zero rather than trusting a short body.
+         */
+        fun openRange(url: String, from: Long): Stream? = null
     }
 
     object HttpTransport : Transport {
@@ -1029,6 +1082,26 @@ object DeviceDb {
                 requestMethod = "GET"
             }
             if (c.responseCode !in 200..299) {
+                c.disconnect()
+                return null
+            }
+            return Stream(c.inputStream, c.contentLengthLong) { c.disconnect() }
+        }
+
+        /**
+         * A Range request for the rest of the file. A 206 answers it; a 200 means the server ignored
+         * the header and is sending the whole file again, which is not a resume, so that answer is
+         * refused and the caller restarts from zero. The stream's length is what is left, so progress
+         * stays in the same unit as the version file states.
+         */
+        override fun openRange(url: String, from: Long): Stream? {
+            val c = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 30_000
+                requestMethod = "GET"
+                setRequestProperty("Range", "bytes=$from-")
+            }
+            if (c.responseCode != 206) {
                 c.disconnect()
                 return null
             }
