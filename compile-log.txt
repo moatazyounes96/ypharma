@@ -40,13 +40,23 @@ gate c745238 2026-12-17T23:46:19Z
 gate 9cbbc75 2026-12-17T23:48:41Z
 gate 83940ac 2026-12-17T23:51:16Z
 gate 07869e2 2026-12-17T23:53:28Z
-commit: 96a8ae0
-gradle exit: 1
+gate 59fa7b8 2026-12-17T23:55:35Z
+commit: 2684c0c
+gradle exit: 0
 ---- errors ----
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 Argument type mismatch: actual type is 'kotlin.Function0<kotlin.Unit>', but 'kotlin.collections.List<androidx.compose.ui.graphics.vector.PathNode>' was expected.
-> Task :app:compileDebugKotlin FAILED
-BUILD FAILED in 1m 19s
+BUILD SUCCESSFUL in 2m 18s
 ---- tail ----
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:processDebugGoogleServices
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
@@ -57,23 +67,12 @@ BUILD FAILED in 1m 19s
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 Argument type mismatch: actual type is 'kotlin.Function0<kotlin.Unit>', but 'kotlin.collections.List<androidx.compose.ui.graphics.vector.PathNode>' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/BiometricVault.kt:44:14 'fun setUserAuthenticationValidityDurationSeconds(p0: Int): KeyGenParameterSpec.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbUpdateBar.kt:133:55 Java type mismatch: inferred type is 'com.younes.ypharma.data.DeviceDb.Part?', but 'com.younes.ypharma.data.DeviceDb.Part' was expected.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1587:25 Condition is always 'true'.
+w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797551771374.json
 
-> Task :app:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797551630568.json
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 1m 19s
+BUILD SUCCESSFUL in 2m 18s
 17 actionable tasks: 17 executed
