@@ -34,50 +34,67 @@ internal object LocalInteractionsFivePack {
         false
     }
 
-    private fun rowProductId(catalogue: DeviceDb.DbHandle, rowNo: Long): String? {
-        try {
+    /**
+     * The product's key in the interactions file, from the search row number.
+     *
+     * Two catalogue shapes exist: the medicines pack keys product_identifier by yp_med (its value is
+     * the legacy row id), the static pack keys it by product_id. Both are answered here; the legacy
+     * row id is never assumed to equal a rowid.
+     */
+    private fun medCodeForRow(catalogue: DeviceDb.DbHandle, rowNo: Long): String? {
+        val byCode = hasColumn(catalogue, "product_identifier", "yp_med")
+        if (byCode) {
+            return try {
+                catalogue.rawQuery(
+                    "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                    arrayOf(rowNo.toString()),
+                ).use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val pid = try {
             catalogue.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
-            ).use { c ->
-                val v = if (c.moveToFirst()) c.getString(0) else null
-                if (!v.isNullOrBlank()) return v
-            }
-        } catch (_: Exception) {
-            // A pack without the identifier table still answers from the row id below.
-        }
-        return try {
-            catalogue.rawQuery("SELECT product_id FROM product WHERE rowid = ? LIMIT 1", arrayOf(rowNo.toString()))
-                .use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
+            ).use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
         } catch (_: Exception) {
             null
-        }
+        } ?: return null
+        return try {
+            catalogue.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(pid))
+                .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.takeIf { it.isNotBlank() } else null }
+        } catch (_: Exception) {
+            null
+        } ?: pid
     }
-
-    private class Head(val medCode: String, val name: String, val gapReason: String?)
 
     private fun head(ctx: Context, rowNo: Long): Head? {
         val catalogue = DeviceDb.catalogueDb(ctx) ?: return null
-        val pid = rowProductId(catalogue, rowNo) ?: return null
-        var med = pid
+        val med = medCodeForRow(catalogue, rowNo) ?: return null
         var name = ""
+        val byCode = hasColumn(catalogue, "product", "yp_med")
         try {
-            catalogue.rawQuery("SELECT yp_med, trade_name_en FROM product WHERE product_id = ? LIMIT 1", arrayOf(pid))
-                .use { c ->
-                    if (c.moveToFirst()) {
-                        val code = if (c.isNull(0)) null else c.getString(0)
-                        if (!code.isNullOrBlank()) med = code
-                        name = c.getString(1) ?: ""
-                    }
-                }
+            val sql = if (byCode) {
+                "SELECT trade_name_en FROM product WHERE yp_med = ? LIMIT 1"
+            } else {
+                "SELECT trade_name_en FROM product WHERE product_id = ? LIMIT 1"
+            }
+            catalogue.rawQuery(sql, arrayOf(med)).use { c ->
+                if (c.moveToFirst()) name = c.getString(0) ?: ""
+            }
         } catch (_: Exception) {
-            // No yp_med column: the product id is the key the interactions file uses for it.
+            // The name is cosmetic here; the codes below are what the read needs.
         }
         val gap = try {
-            catalogue.rawQuery(
-                "SELECT reason FROM product_ingredient_gap WHERE product_id = ? LIMIT 1",
-                arrayOf(pid),
-            ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
+            val sql = if (hasColumn(catalogue, "product_ingredient_gap", "yp_med")) {
+                "SELECT reason FROM product_ingredient_gap WHERE yp_med = ? LIMIT 1"
+            } else {
+                "SELECT reason FROM product_ingredient_gap WHERE product_id = ? LIMIT 1"
+            }
+            catalogue.rawQuery(sql, arrayOf(med)).use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+            }
         } catch (_: Exception) {
             null
         }
@@ -155,48 +172,66 @@ internal object LocalInteractionsFivePack {
         val source: String?,
     )
 
+    /**
+     * The pairs recorded against a product, one row per partner substance.
+     *
+     * The pack's own v_medicine_interactions view joins medicine_ingredients to interaction_pair on
+     * both sides and multiplies: one product answers 5,047 rows there for a few hundred partners, and
+     * the view has no index on med_code, so asking it by product scans 15.6 million rows. This asks
+     * the base tables instead, on the two indexes the pack does carry (medicine_ingredients.med_code,
+     * interaction_pair.yp_ing_a / yp_ing_b), and collapses the duplicates with DISTINCT.
+     */
     private fun pairs(db: DeviceDb.DbHandle, medCode: String): List<PairRow> {
-        val out = ArrayList<PairRow>()
+        val out = LinkedHashMap<String, PairRow>()
+        val sql =
+            "SELECT p.yp_ing_b AS code, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+                "FROM medicine_ingredients mi " +
+                "JOIN interaction_pair p ON p.yp_ing_a = mi.ing_code " +
+                "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
+                "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
+                "WHERE mi.med_code = ? " +
+                "UNION " +
+                "SELECT p.yp_ing_a, t.severity_code, t.display_grade, t.mechanism, t.management, s.source_name " +
+                "FROM medicine_ingredients mi " +
+                "JOIN interaction_pair p ON p.yp_ing_b = mi.ing_code " +
+                "LEFT JOIN interaction_text t ON t.text_id = p.text_id " +
+                "LEFT JOIN interaction_source s ON s.source_id = t.source_id " +
+                "WHERE mi.med_code = ?"
         try {
-            db.rawQuery(
-                "SELECT interacting_code, interacting_name, severity_std, severity_ar, description, " +
-                    "recommendation, source FROM v_medicine_interactions WHERE med_code = ?",
-                arrayOf(medCode),
-            ).use { c ->
+            db.rawQuery(sql, arrayOf(medCode, medCode)).use { c ->
                 while (c.moveToNext()) {
                     val code = c.getString(0) ?: continue
-                    out.add(
-                        PairRow(
-                            code = code,
-                            nameAr = if (c.isNull(1)) null else c.getString(1),
-                            severityStd = if (c.isNull(2)) null else c.getString(2),
-                            severityAr = if (c.isNull(3)) null else c.getString(3),
-                            description = if (c.isNull(4)) null else c.getString(4),
-                            recommendation = if (c.isNull(5)) null else c.getString(5),
-                            source = if (c.isNull(6)) null else c.getString(6),
-                        ),
+                    if (out.containsKey(code)) continue
+                    out[code] = PairRow(
+                        code = code,
+                        nameAr = null,
+                        severityStd = if (c.isNull(1)) null else c.getString(1),
+                        severityAr = if (c.isNull(2)) null else c.getString(2),
+                        description = if (c.isNull(3)) null else c.getString(3),
+                        recommendation = if (c.isNull(4)) null else c.getString(4),
+                        source = if (c.isNull(5)) null else c.getString(5),
                     )
                 }
             }
         } catch (_: Exception) {
             return emptyList()
         }
-        return out
+        return out.values.toList()
     }
 
-    /** English names for the partner codes, which the view carries only in Arabic. */
-    private fun englishNames(db: DeviceDb.DbHandle, codes: List<String>): Map<String, String> {
+    /** The partner substance's own names, which the pair table does not carry. */
+    private fun substanceNames(db: DeviceDb.DbHandle, codes: List<String>): Map<String, Pair<String?, String?>> {
         if (codes.isEmpty()) return emptyMap()
-        val out = HashMap<String, String>()
+        val out = HashMap<String, Pair<String?, String?>>()
         val placeholders = codes.joinToString(",") { "?" }
         try {
             db.rawQuery(
-                "SELECT code, name_en FROM interaction_substance WHERE code IN ($placeholders)",
+                "SELECT code, name_en, name_ar FROM interaction_substance WHERE code IN ($placeholders)",
                 codes.toTypedArray(),
             ).use { c ->
                 while (c.moveToNext()) {
                     val code = c.getString(0) ?: continue
-                    out[code] = c.getString(1) ?: ""
+                    out[code] = (c.getString(1) ?: "") to (if (c.isNull(2)) null else c.getString(2))
                 }
             }
         } catch (_: Exception) {
@@ -227,7 +262,7 @@ internal object LocalInteractionsFivePack {
 
         val own = ownIngredients(ctx, h.medCode)
         val rows = pairs(db, h.medCode)
-        val names = englishNames(db, rows.map { it.code }.distinct())
+        val names = substanceNames(db, rows.map { it.code })
         val (dataset, licence, attribution) = sourceFacts(db)
 
         var checkedNoneReason: String? = null
@@ -240,8 +275,8 @@ internal object LocalInteractionsFivePack {
         val partners = rows.map { p ->
             InteractionPartner(
                 ingredientId = p.code,
-                nameEn = names[p.code] ?: "",
-                nameAr = p.nameAr,
+                nameEn = names[p.code]?.first ?: "",
+                nameAr = p.nameAr ?: names[p.code]?.second,
                 code = p.code,
                 severity = p.severityAr?.takeIf { it.isNotBlank() } ?: p.severityStd ?: "",
                 mechanism = p.description,
