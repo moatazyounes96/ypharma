@@ -373,29 +373,27 @@ internal object OfflineBundle {
      * under audit, and a wrong glyph is worse than a stale one. The form is never blank.
      */
     private const val CATALOGUE_SQL = """
-        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
-               coalesce(mf.name_en, df.name_en),
-               coalesce(mf.name_ar, df.name_ar),
+        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               coalesce(p.dosage_form_std_en, df.name_en),
+               coalesce(p.dosage_form_std_ar, df.name_ar),
                p.company_id, p.atc_code,
                group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
                co.name_en, co.name_ar,
                (SELECT ps.price_from_egp FROM prices.product_price_summary ps
-                 WHERE ps.yp_med = q.yp_med),
+                 WHERE ps.yp_med = p.yp_med),
                (SELECT pk.pack_description_en FROM prices.product_pack_price pk
-                 WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
+                 WHERE pk.yp_med = p.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1),
                (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
-                 WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
+                 WHERE pk.yp_med = p.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1),
-               coalesce(mf.code, df.code)
+               df.code
         FROM product p
-        JOIN medicines.product q ON q.product_id = p.product_id
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
-        LEFT JOIN medicines.dosage_form mf ON mf.dosage_form_id = q.dosage_form_id
         LEFT JOIN company co ON co.company_id = p.company_id
-        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
-        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+        LEFT JOIN product_ingredient pi ON pi.yp_med = p.yp_med
+        LEFT JOIN ingredient i ON i.yp_ing = pi.yp_ing
         /*WHERE*/
         GROUP BY p.product_id
         /*LIMIT*/
