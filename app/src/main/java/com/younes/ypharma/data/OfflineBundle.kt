@@ -405,26 +405,8 @@ internal object OfflineBundle {
 
     private const val CATALOGUE_SQL = """
         SELECT p.product_id, p.rowid, d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
-               CASE
-                 WHEN df.code IS NULL THEN mf.name_en
-                 WHEN mf.code IS NULL THEN df.name_en
-                 WHEN mf.code = df.code THEN mf.name_en
-                 WHEN df.code || '>' || mf.code IN (
-                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
-                     'liquid>solution', 'injection infusion solution>injection') THEN mf.name_en
-                 WHEN instr(mf.code, df.code) > 0 THEN mf.name_en
-                 ELSE df.name_en
-               END,
-               CASE
-                 WHEN df.code IS NULL THEN mf.name_ar
-                 WHEN mf.code IS NULL THEN df.name_ar
-                 WHEN mf.code = df.code THEN mf.name_ar
-                 WHEN df.code || '>' || mf.code IN (
-                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
-                     'liquid>solution', 'injection infusion solution>injection') THEN mf.name_ar
-                 WHEN instr(mf.code, df.code) > 0 THEN mf.name_ar
-                 ELSE df.name_ar
-               END,
+               coalesce(mf.name_en, df.name_en),
+               coalesce(mf.name_ar, df.name_ar),
                p.company_id, p.atc_code,
                group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
                co.name_en, co.name_ar,
@@ -436,16 +418,7 @@ internal object OfflineBundle {
                (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
                  WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1),
-               CASE
-                 WHEN df.code IS NULL THEN mf.code
-                 WHEN mf.code IS NULL THEN df.code
-                 WHEN mf.code = df.code THEN mf.code
-                 WHEN df.code || '>' || mf.code IN (
-                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
-                     'liquid>solution', 'injection infusion solution>injection') THEN mf.code
-                 WHEN instr(mf.code, df.code) > 0 THEN mf.code
-                 ELSE df.code
-               END
+               coalesce(mf.code, df.code)
         FROM product p
         JOIN medicines.product q ON q.product_id = p.product_id
         LEFT JOIN department d ON d.department_id = p.department_id
