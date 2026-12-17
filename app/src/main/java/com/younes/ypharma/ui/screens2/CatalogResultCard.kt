@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -677,6 +678,10 @@ internal fun CatalogResultCard(
         }
     }
 
+    // The price cell's measured width, so the logo overlay can sit beside it. Measured, not assumed:
+    // the cell is widthIn(66..80).dp and its width follows the price text.
+    var priceCellWidth by remember { mutableStateOf(0) }
+
     val cs = CategoryStyles.of(item.category)
     val halo = categoryHaloColor(item.category, tokens.isDark)
     val outerShape = RoundedCornerShape(18.dp)
@@ -705,6 +710,40 @@ internal fun CatalogResultCard(
                     .background(tokens.card)
                     .border(1.dp, tokens.cardBorder, innerShape)
                     .clickable(onClick = onClick)
+                    // The company logo is a background layer: it takes no layout space, so the name, the
+                    // form chip, the meta line and the price lay out exactly as they do with no logo at all.
+                    // Drawn behind the content (drawContent comes after), on the leading side of the price
+                    // cell, 30% opacity, 84dp wide cap. No logo in the pack: nothing is drawn.
+                    .drawWithContent {
+                        val bmp = companyLogo
+                        if (bmp != null && priceCellWidth > 0) {
+                            val maxW = 84.dp.toPx()
+                            val maxH = 56.dp.toPx()
+                            val aspect = bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()
+                            var w = maxW
+                            var h = w / aspect.coerceAtLeast(0.01f)
+                            if (h > maxH) {
+                                h = maxH
+                                w = h * aspect
+                            }
+                            val pad = 12.dp.toPx()
+                            val gap = 8.dp.toPx()
+                            val x = if (layoutDirection == LayoutDirection.Rtl) {
+                                pad + priceCellWidth + gap
+                            } else {
+                                size.width - pad - priceCellWidth - gap - w
+                            }
+                            val rowCenterY = 10.dp.toPx() + 20.dp.toPx()
+                            val y = (rowCenterY - h / 2f).coerceAtLeast(0f)
+                            drawImage(
+                                image = bmp.asImageBitmap(),
+                                dstOffset = IntOffset(x.toInt(), y.toInt()),
+                                dstSize = IntSize(w.toInt(), h.toInt()),
+                                alpha = 0.30f,
+                            )
+                        }
+                        drawContent()
+                    }
             ) {
                 // Top Row: Form Icon + Name/Strength/Meta + Price Cell
                 Row(
@@ -771,37 +810,11 @@ internal fun CatalogResultCard(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Owner-approved card (17 Dec 2026): the company logo sits beside the price cell on its
-                    // leading side - right of it in Arabic, left of it in English - at full row height,
-                    // 30% opacity, width capped at 84dp so a wide wordmark cannot eat the drug name.
-                    // No logo in the pack: nothing is drawn at all - no badge, no placeholder, no gap.
-                    if (companyLogo != null) {
-                        Box(
-                            Modifier.width(84.dp).height(40.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                Modifier
-                                    .wrapContentSize(unbounded = true)
-                                    .size(width = 84.dp, height = 56.dp)
-                                    .graphicsLayer(alpha = 0.30f),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    bitmap = companyLogo!!.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-
                     CatalogPriceCell(
                         priceText = priceText,
                         isArabicView = isArabicView,
                         tokens = tokens,
+                        modifier = Modifier.onSizeChanged { priceCellWidth = it.width },
                     )
                 }
 
@@ -836,6 +849,7 @@ private fun CatalogPriceCell(
     priceText: String?,
     isArabicView: Boolean,
     tokens: DdTokens,
+    modifier: Modifier = Modifier,
 ) {
     val priceShape = RoundedCornerShape(12.dp)
     if (priceText != null) {
@@ -846,6 +860,7 @@ private fun CatalogPriceCell(
         }
         Column(
             Modifier
+                .then(modifier)
                 .widthIn(min = 66.dp, max = 80.dp)
                 .clip(priceShape)
                 .background(tokens.recessed)
@@ -879,6 +894,7 @@ private fun CatalogPriceCell(
         val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
         Box(
             Modifier
+                .then(modifier)
                 .widthIn(min = 66.dp, max = 80.dp)
                 .clip(priceShape)
                 .drawBehind {
