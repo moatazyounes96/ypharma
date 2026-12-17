@@ -39,27 +39,28 @@ gate 2665899 2026-12-17T23:11:51Z
 gate c745238 2026-12-17T23:46:19Z
 gate 9cbbc75 2026-12-17T23:48:41Z
 gate 83940ac 2026-12-17T23:51:16Z
-commit: 25c7005
+gate 07869e2 2026-12-17T23:53:28Z
+commit: 96a8ae0
 gradle exit: 1
 ---- errors ----
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 Argument type mismatch: actual type is 'kotlin.Function0<kotlin.Unit>', but 'kotlin.collections.List<androidx.compose.ui.graphics.vector.PathNode>' was expected.
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 No parameter with name 'block' found.
-BUILD FAILED in 1m 5s
+BUILD FAILED in 1m 19s
 ---- tail ----
-> Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 Argument type mismatch: actual type is 'kotlin.Function0<kotlin.Unit>', but 'kotlin.collections.List<androidx.compose.ui.graphics.vector.PathNode>' was expected.
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/components/YpFormIcons.kt:732:66 No parameter with name 'block' found.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797551528355.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797551630568.json
 
 FAILURE: Build failed with an exception.
 
@@ -74,5 +75,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 5s
+BUILD FAILED in 1m 19s
 17 actionable tasks: 17 executed
