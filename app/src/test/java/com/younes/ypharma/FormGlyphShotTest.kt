@@ -72,21 +72,25 @@ class FormGlyphShotTest {
 
     @Test fun foamDrug() {
         render(regaine, arabic = true)
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-form-foam-drug-rtl.png")
     }
 
     @Test fun foamCosmetic() {
         render(cerave, arabic = true)
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-form-foam-cosmetic-rtl.png")
     }
 
     @Test fun vaginalTabletArabic() {
         render(locasten, arabic = true)
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-form-vaginal-rtl.png")
     }
 
     @Test fun vaginalTabletEnglish() {
         render(locasten, arabic = false)
+        rule.settleForShot()
         rule.onRoot().captureRoboImage("vr-form-vaginal-en.png")
     }
 }
