@@ -1075,7 +1075,9 @@ object DeviceDb {
 
     fun interactionPairCount(ctx: Context): Long = tableCountIn(interactionsDb(ctx), "interaction_pair")
 
-    fun doseRuleCount(ctx: Context): Long = tableCountIn(dosesDb(ctx), "dose_rule")
+    // The owner's answer on 17 Dec 2026: the dose truth is dose_rule_generic (34,956 rows) with
+    // product_dose_link for the per-product link; dose_rule's 27 rows are legacy and are not counted.
+    fun doseRuleCount(ctx: Context): Long = tableCountIn(dosesDb(ctx), "dose_rule_generic")
 
     // ---------------------------------------------------------------- pure pieces, tested
 
@@ -1194,7 +1196,7 @@ object DeviceDb {
             Part.Medicines -> "product"
             Part.Leaflets -> "leaflet"
             Part.Interactions -> "interaction_pair"
-            Part.Doses -> "dose_rule"
+            Part.Doses -> "dose_rule_generic"
             // The prices pack carries product_pack_price and product_price_summary, not price_market:
             // proving it by a table it never had failed every prices download at the last step, which
             // is what "فشل التحقق من سلامة الملف" on his phone was.
