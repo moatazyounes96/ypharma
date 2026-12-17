@@ -467,50 +467,6 @@ sealed class InteractionsLookup {
 object ClinicalReference {
 
     /**
-     * Recorded interactions for one catalog product, read from the phone. The row number is the id
-     * the search results and the selected list are keyed by; [LocalInteractions] resolves it through
-     * product_identifier's legacy_row_id and answers with the same states the screen renders.
-     */
-    suspend fun productInteractions(productId: Long, ctx: Context? = null): InteractionsLookup =
-        withContext(Dispatchers.IO) {
-            if (ctx == null) return@withContext InteractionsLookup.NotInstalled
-            val sel = LocalInteractions.interactionsForProducts(ctx, listOf(productId))
-                ?: return@withContext InteractionsLookup.NotInstalled
-            if (sel is SelectionLookup.NotInstalled) return@withContext InteractionsLookup.NotInstalled
-            if (sel is SelectionLookup.Failed) return@withContext InteractionsLookup.Failed(sel.message)
-            sel as SelectionLookup.Loaded
-            val own = sel.data.products.firstOrNull { it.productId == productId }
-                ?: return@withContext InteractionsLookup.Failed("row $productId is not a product in the catalogue")
-            InteractionsLookup.Loaded(own)
-        }
-
-    /**
-     * Every pair the selected medicines share, in one call. api.interactions_for_products takes the
-     * whole list of catalogue row numbers and answers with the pairs whose two sides come from two
-     * different selected medicines, the pairs inside one combination product, and the pairs reached
-     * both ways, each once: the database dedupes by ingredient pair, so one warning cannot appear
-     * twice on a screen a pharmacist reads.
-     *
-     * This is the selection's only read path. Per-product coverage arrives in the same answer,
-     * computed by the same function the product page uses, so the two screens cannot disagree about
-     * the same product.
-     */
-    suspend fun interactionsForProducts(
-        productIds: List<Long>,
-        ctx: android.content.Context? = null,
-    ): SelectionLookup = withContext(Dispatchers.IO) {
-        if (productIds.isEmpty()) {
-            return@withContext SelectionLookup.Loaded(
-                SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
-        }
-        // The only read path: Part.Static + Part.Changing on the phone. There is no host left to
-        // fall back to, and a phone without the files gets its own state instead of an exception.
-        if (ctx == null) return@withContext SelectionLookup.NotInstalled
-        LocalInteractions.interactionsForProducts(ctx, productIds)
-            ?: return@withContext SelectionLookup.NotInstalled
-    }
-
-    /**
      * Dose rules for a catalog product, already narrowed to the forms and ingredient sets the rules
      * were written for. The map row carries the product's route, form and (for amoxicillin with
      * clavulanate) the strength ratio, so an injection rule never lands on a tablet.
