@@ -1052,6 +1052,10 @@ object DeviceDb {
     fun dosesDb(ctx: Context): DbHandle? =
         open(ctx, Part.Doses) ?: open(ctx, Part.Changing)
 
+    /** The leaflets pack, with the old single leaflet file as the fallback for an older phone. */
+    fun leafletsDb(ctx: Context): DbHandle? =
+        open(ctx, Part.Leaflets) ?: open(ctx, Part.Leaflet)
+
     /** The pack that carries yp_med and yp_ing: the medicines file when present, the static one otherwise. */
     fun catalogueDb(ctx: Context): DbHandle? =
         open(ctx, Part.Medicines) ?: open(ctx, Part.Static)

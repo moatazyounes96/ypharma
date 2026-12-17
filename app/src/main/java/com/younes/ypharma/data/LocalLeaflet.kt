@@ -6,7 +6,9 @@ import com.younes.ypharma.data.v3.LeafletSection
 import com.younes.ypharma.data.v3.YpLeaflet
 
 /**
- * Reads product leaflet sections directly from the local [DeviceDb.Part.Leaflet] SQLite pack
+ * Reads product leaflet sections directly from the local leaflets pack ([DeviceDb.Part.Leaflets]),
+ * with the old single leaflet file as the fallback. The five-pack build downloads leaflets.v1.db, so
+ * asking for the old part by name made a phone holding 301 MB of leaflets read as "not installed".
  * (`leaflet.v1.db`), avoiding network requests whenever the leaflet pack is installed on the device.
  *
  * Schema (from `db/build_leaflet_pack.py`):
@@ -32,7 +34,7 @@ internal object LocalLeaflet {
     )
 
     /** True when the local leaflet database is installed and readable. */
-    fun isInstalled(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Leaflet) != null
+    fun isInstalled(ctx: Context): Boolean = DeviceDb.leafletsDb(ctx) != null
 
     /**
      * Loads sections for [productId] and [lang] ("ar" or "en") from the local leaflet pack.
@@ -40,7 +42,7 @@ internal object LocalLeaflet {
      */
     fun load(ctx: Context, productId: String, lang: String): List<LeafletSection>? {
         if (productId.isBlank()) return null
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Leaflet) ?: return null
+        val db = DeviceDb.leafletsDb(ctx) ?: return null
         val blob = try {
             db.rawQuery(
                 "SELECT blob FROM leaflet WHERE product_id = ? LIMIT 1",
