@@ -669,6 +669,28 @@ object ClinicalReference {
      * leaflet dataset". A fourth says the leaflet file itself is not installed, so the screen asks
      * for it instead of blaming the data.
      */
+    /**
+     * One product's interaction profile: every substance the pair file records against its own
+     * ingredients, with the coverage facts around it. Read from the phone, like the selection read
+     * above, and answered with the same three states so the screen never has to guess.
+     */
+    suspend fun profileForRow(
+        productId: Long,
+        ctx: android.content.Context? = null,
+    ): ProfileLookup = withContext(Dispatchers.IO) {
+        if (ctx == null) return@withContext ProfileLookup.NotInstalled
+        LocalInteractions.profileForRow(ctx, productId) ?: return@withContext ProfileLookup.NotInstalled
+    }
+
+    /** The one number a search row shows: how many substances the file records against a product. */
+    suspend fun interactionSummary(
+        productId: Long,
+        ctx: android.content.Context? = null,
+    ): RowInteractionSummary? = withContext(Dispatchers.IO) {
+        if (ctx == null) return@withContext null
+        LocalInteractions.summaryForRow(ctx, productId)
+    }
+
     suspend fun labelInteractions(
         productId: Long,
         arabic: Boolean,
