@@ -34,6 +34,10 @@ on:
         description: 'Boot an emulator, cut its network, and prove a dose card answers from the catalogue on the phone'
         type: boolean
         default: false
+      publish:
+        description: 'Publish the signed APK to the release path on the site. Off by default, so a dispatch nobody thought about cannot deploy; a push to main keeps publishing as it always has'
+        type: boolean
+        default: false
   push:
     branches: [ main, master ]
 
@@ -427,6 +431,9 @@ jobs:
       # itself when the token secret is absent, so a build without it still goes green and nothing
       # is published by accident.
       - name: Upload the signed APK to the release path
+        # A dispatch publishes only when the publish input is on. A push to main is unchanged: it
+        # publishes as it always has, because this workflow's push behaviour is not ours to alter.
+        if: ${{ github.event_name == 'push' || inputs.publish }}
         env:
           CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
           CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
