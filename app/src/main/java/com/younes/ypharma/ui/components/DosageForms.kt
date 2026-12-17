@@ -54,23 +54,24 @@ object DosageForms {
         Regex("\\bodt\\b|disintegrat|dispers|تذوب|منتشر", RegexOption.IGNORE_CASE) to FormKind.ODT,
         Regex("\\b(er|sr|xr|mr|cr|xl)\\b|extended|sustained|modified|prolonged|ممتد|متأخر|بطيء", RegexOption.IGNORE_CASE) to FormKind.EXTENDED,
         Regex("f\\.?c\\.?\\s*tab|film|مغلف", RegexOption.IGNORE_CASE) to FormKind.FC_TABLET,
+        // Before TABLET: «لبوس / أقراص مهبلية» names a suppository and also contains «أقراص».
+        Regex("supp|pessar|ovule|enema|لبوس|تحاميل|تحميلة", RegexOption.IGNORE_CASE) to FormKind.SUPPOSITORY,
         Regex("\\btabs?\\b|tablet|قرص|أقراص|اقراص", RegexOption.IGNORE_CASE) to FormKind.TABLET,
         Regex("\\bcaps?\\b|capsule|كبسول", RegexOption.IGNORE_CASE) to FormKind.CAPSULE,
         Regex("susp|معلق", RegexOption.IGNORE_CASE) to FormKind.SUSPENSION,
         Regex("syrup|elixir|شراب", RegexOption.IGNORE_CASE) to FormKind.SYRUP,
         Regex("drop|نقط|قطر", RegexOption.IGNORE_CASE) to FormKind.DROPS,
-        Regex("ampoule|ampule|\\bvials?\\b|أمبول|امبول|فيال", RegexOption.IGNORE_CASE) to FormKind.AMPOULE,
         Regex("inject|\\binj\\b|infus|syringe|\\bi\\.?v\\b|\\bi\\.?m\\b|حقن|تسريب|محقن", RegexOption.IGNORE_CASE) to FormKind.INJECTION,
-        Regex("inhal|nasal spray|oral spray|mouth spray|oromucosal|metered|nebul|بخاخ|استنشاق", RegexOption.IGNORE_CASE) to FormKind.INHALER,
         Regex("solution|\\bsol\\b|محلول", RegexOption.IGNORE_CASE) to FormKind.SOLUTION,
-        Regex("supp|pessar|ovule|enema|لبوس|تحاميل|تحميلة", RegexOption.IGNORE_CASE) to FormKind.SUPPOSITORY,
         Regex("aerosol|areosol|إيروسول|ايروسول|ضاغط", RegexOption.IGNORE_CASE) to FormKind.AEROSOL,
         Regex("spray|mist|رذاذ", RegexOption.IGNORE_CASE) to FormKind.SPRAY,
         Regex("oint|مرهم", RegexOption.IGNORE_CASE) to FormKind.OINTMENT,
         Regex("cream|كريم", RegexOption.IGNORE_CASE) to FormKind.CREAM,
         Regex("\\bgel\\b|emulgel|jelly|جل", RegexOption.IGNORE_CASE) to FormKind.GEL,
-        Regex("lotion|viscous|لوشن", RegexOption.IGNORE_CASE) to FormKind.LOTION,
+        Regex("lotion|لوشن", RegexOption.IGNORE_CASE) to FormKind.LOTION,
         Regex("emulsion|milk(?! formula)|مستحلب|استحلاب", RegexOption.IGNORE_CASE) to FormKind.EMULSION,
+        // Before SERUM: «سائل كثيف / سيروم» is a viscous liquid, and «سائل» must win over «سيروم».
+        Regex("liquid|fluid|tincture|extract|سائل", RegexOption.IGNORE_CASE) to FormKind.LIQUID,
         Regex("serum|سيروم|مصل", RegexOption.IGNORE_CASE) to FormKind.SERUM,
         Regex("\\boil|oily|زيت", RegexOption.IGNORE_CASE) to FormKind.OIL,
         Regex("wipe|\\bstrips?\\b|\\bpads?\\b|\\bmask\\b|\\bsheet|cloth|tissue|plaster|dressing|gauze|مناديل|قناع|ماسك", RegexOption.IGNORE_CASE) to FormKind.WIPES,
@@ -78,14 +79,84 @@ object DosageForms {
         Regex("shampoo|wash|douche|gargle|scrub|soap|شامبو|غسول|صابون|غرغرة", RegexOption.IGNORE_CASE) to FormKind.WASH,
         Regex("balm|stick|roll-?on|\\bbar\\b|wax|butter|semi-?so\\w*|solid|بلسم", RegexOption.IGNORE_CASE) to FormKind.BALM,
         Regex("paste|toothpaste|paint|clay|\\bmud\\b|معجون", RegexOption.IGNORE_CASE) to FormKind.PASTE,
-        Regex("foam|رغوة", RegexOption.IGNORE_CASE) to FormKind.FOAM,
+        Regex("foam|فوم|رغوة", RegexOption.IGNORE_CASE) to FormKind.FOAM,
         Regex("pwd|powder|formula|salts?\\b|بودرة|مسحوق", RegexOption.IGNORE_CASE) to FormKind.POWDER,
         Regex("\\btea\\b|filter bag|شاي", RegexOption.IGNORE_CASE) to FormKind.TEA,
         Regex("sachet|granule|effervescent|كيس|أكياس|حبيبات|فوار", RegexOption.IGNORE_CASE) to FormKind.SACHET,
-        Regex("liquid|fluid|tincture|extract|سائل", RegexOption.IGNORE_CASE) to FormKind.LIQUID,
         Regex("biolog|vaccine|لقاح", RegexOption.IGNORE_CASE) to FormKind.BIOLOGICAL,
         Regex("device|\\bkit\\b|insulin pen|irrigation|intrauterine|\\biud\\b|جهاز", RegexOption.IGNORE_CASE) to FormKind.DEVICE
     )
+
+    /**
+     * The canonical dosage-form code, as the medicines file stores it, mapped to its glyph.
+     *
+     * This is the authority: the code is one value per form and it does not drift with spelling, while a
+     * name match has to be re-tuned every time the owner renames a form («فوم» for foam, «لبوس مهبلي» for a
+     * vaginal tablet, «سائل لزج» for a viscous liquid all broke the name rules in December 2026). Names are
+     * kept only as the fallback for rows whose form carries no code.
+     */
+    private val byCode: Map<String, FormKind> = mapOf(
+        "aerosol" to FormKind.AEROSOL,
+        "capsule" to FormKind.CAPSULE,
+        "soft capsule" to FormKind.CAPSULE,
+        "chewable tablet" to FormKind.CHEWABLE,
+        "chewing gum" to FormKind.LOZENGE,
+        "cream" to FormKind.CREAM,
+        "drops" to FormKind.DROPS,
+        "ear drops" to FormKind.DROPS,
+        "eye drops ophthalmic" to FormKind.DROPS,
+        "ophthalmic" to FormKind.DROPS,
+        "effervescent tablet" to FormKind.SACHET,
+        "emulsion" to FormKind.EMULSION,
+        "extended release capsule" to FormKind.EXTENDED,
+        "extended release tablet" to FormKind.EXTENDED,
+        "film coated tablet" to FormKind.FC_TABLET,
+        "foam" to FormKind.FOAM,
+        "gel" to FormKind.GEL,
+        "granules" to FormKind.SACHET,
+        "inhalation" to FormKind.INHALER,
+        "metered dose inhaler" to FormKind.INHALER,
+        "nebuliser solution" to FormKind.INHALER,
+        "nasal preparation" to FormKind.INHALER,
+        "injection infusion solution" to FormKind.INJECTION,
+        "powder for injection infusion" to FormKind.INJECTION,
+        "liquid" to FormKind.LIQUID,
+        "viscous liquid" to FormKind.LIQUID,
+        "lotion" to FormKind.LOTION,
+        "lozenge" to FormKind.LOZENGE,
+        "mouthwash" to FormKind.WASH,
+        "oil" to FormKind.OIL,
+        "ointment" to FormKind.OINTMENT,
+        "oral solution" to FormKind.SOLUTION,
+        "solution" to FormKind.SOLUTION,
+        "oral suspension" to FormKind.SUSPENSION,
+        "suspension" to FormKind.SUSPENSION,
+        "powder for oral suspension" to FormKind.SUSPENSION,
+        "orodispersible dispersible tablet" to FormKind.ODT,
+        "paste" to FormKind.PASTE,
+        "patch" to FormKind.PATCH,
+        "powder" to FormKind.POWDER,
+        "sachet" to FormKind.SACHET,
+        "semisolid" to FormKind.BALM,
+        "solid" to FormKind.BALM,
+        "stick balm" to FormKind.BALM,
+        "shampoo" to FormKind.WASH,
+        "wash soap" to FormKind.WASH,
+        "spray" to FormKind.SPRAY,
+        "sublingual tablet" to FormKind.TABLET,
+        "tablet" to FormKind.TABLET,
+        "suppository" to FormKind.SUPPOSITORY,
+        "vaginal tablet pessary" to FormKind.SUPPOSITORY,
+        "syrup" to FormKind.SYRUP,
+        "wipes" to FormKind.WIPES
+    )
+
+    /** The glyph for a canonical code, or null when the row carries no code or an unknown one. */
+    fun kindOfCode(code: String?): FormKind? {
+        val c = code?.trim()?.lowercase()?.replace('_', ' ')?.replace(Regex("\\s+"), " ") ?: return null
+        if (c.isEmpty()) return null
+        return byCode[c]
+    }
 
     fun kindOf(text: String?): FormKind? {
         val t = text?.trim().orEmpty()
@@ -100,8 +171,11 @@ object DosageForms {
      * and the detail resolve through this one function, so the card and the Drug details screen cannot
      * draw different glyphs. Medicines keep their own glyph: Moa's direction, 2026-12-05.
      */
-    fun kindFor(form: String?, category: String?): FormKind? {
-        val k = kindOf(form)
+    /** Callers that have only the form text (a search row, a suggestion) go through here. */
+    fun kindFor(form: String?, category: String?): FormKind? = kindFor(null, form, category)
+
+    fun kindFor(code: String?, form: String?, category: String?): FormKind? {
+        val k = kindOfCode(code) ?: kindOf(form)
         val cat = category.orEmpty().lowercase()
         val biocide = cat.contains("biocide") || cat.contains("pesticide") || cat.contains("insecticide") || cat.contains("مبيد")
         val sprayish = k == FormKind.INHALER || k == FormKind.SPRAY || k == FormKind.AEROSOL ||
