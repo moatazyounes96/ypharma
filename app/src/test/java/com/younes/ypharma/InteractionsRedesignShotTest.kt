@@ -1,0 +1,211 @@
+package com.younes.ypharma
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.younes.ypharma.data.InteractionPartner
+import com.younes.ypharma.data.InteractionProfile
+import com.younes.ypharma.data.InteractionSubstance
+import com.younes.ypharma.data.ProfileLookup
+import com.younes.ypharma.AppLanguage
+import com.younes.ypharma.AppSettings
+import com.younes.ypharma.ui.screens2.BgStyle
+import com.younes.ypharma.ui.screens2.ChosenDrug
+import com.younes.ypharma.ui.screens2.InteractionsFrameChosen
+import com.younes.ypharma.ui.screens2.InteractionsFrameOpenPartner
+import com.younes.ypharma.ui.screens2.InteractionsProfileOverride
+import com.younes.ypharma.ui.screens2.InteractionsScreen
+import com.younes.ypharma.ui.theme.AppThemeState
+import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
+import com.younes.ypharma.ui.theme.ThemeStyle
+import com.younes.ypharma.ui.theme.YpharmaTheme
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Frames for the redesigned interactions screen, one per theme and per step.
+ *
+ * The profile is seeded through the screen's own test hooks, so these frames prove the layout, the
+ * theming and the five grade buckets, not the SQL. The sample grades and sentences below are the
+ * shapes the shipped file carries (Arabic grades, a class-template row, a spacing sentence with a
+ * number in words) and are labelled as sample text inside the test, never shipped.
+ */
+private fun partner(
+    id: String,
+    name: String,
+    severity: String,
+    management: String?,
+    mechanism: String?,
+    code: String?,
+    within: Boolean = false,
+    provenance: String? = null,
+    classes: List<String> = emptyList(),
+) = InteractionPartner(
+    ingredientId = id,
+    nameEn = name,
+    nameAr = null,
+    code = code,
+    ownIngredientName = "Warfarin",
+    ownCode = "YP-ING-3124",
+    severity = severity,
+    mechanism = mechanism,
+    management = management,
+    citation = null,
+    sourceName = "sample",
+    sourceUrl = null,
+    evidenceLevel = null,
+    provenance = provenance,
+    lowEvidence = false,
+    classWarnings = classes,
+    withinProduct = within,
+)
+
+private fun sampleProfile(covered: Boolean = true) = InteractionProfile(
+    productId = 1L,
+    productName = "Marevan",
+    productCode = "YP-MED-03124",
+    ingredients = listOf(
+        InteractionSubstance(
+            ingredientId = "i-warfarin",
+            nameEn = "Warfarin",
+            nameAr = "وارفارين",
+            code = "YP-ING-3124",
+            covered = covered,
+            checkedNone = false,
+        ),
+    ),
+    partners = if (!covered) emptyList() else listOf(
+        partner(
+            "i-amiodarone", "Amiodarone", "contraindicated",
+            "يُمنع الجمع بالجرعة المعتادة، وعند الضرورة تُخفّض جرعة الوارفارين مع متابعة أسبوعية.",
+            "يثبّط الأميودارون إنزيمات الكبد المسؤولة عن تكسير الوارفارين.",
+            "YP-ING-0131",
+        ),
+        partner(
+            "i-aspirin", "Aspirin", "عالي",
+            "يُتجنّب الجمع إلا بتوجيه طبي، مع أقل جرعة ممكنة ومتابعة دورية.",
+            "تثبيط الصفائح مع إضعاف بطانة المعدة يرفع احتمال النزيف.",
+            "YP-ING-0210",
+        ),
+        partner(
+            "i-ibuprofen", "Ibuprofen", "major",
+            "تجنّب مضادات الالتهاب غير الستيرويدية قدر الإمكان.",
+            "تزيد مضادات الالتهاب احتمال التقرّح والنزيف الهضمي.",
+            "YP-ING-1459",
+        ),
+        partner(
+            "i-iron", "Ferrous sulfate", "متوسط",
+            "الفصل بينهما بساعتين على الأقل.",
+            "يرتبط الحديد بالدواء في المعدة فيقلّ امتصاصه.",
+            "YP-ING-1140",
+        ),
+        partner(
+            "i-omeprazole", "Omeprazole", "moderate",
+            "مراقبة تحليل INR عند بدء الأوميبرازول أو إيقافه.",
+            "قد يُبطئ الأوميبرازول تكسير الوارفارين عبر CYP2C19.",
+            "YP-ING-2114",
+            provenance = "class_template",
+            classes = listOf("مثبطات CYP2C19"),
+        ),
+        partner(
+            "i-paracetamol", "Paracetamol", "منخفض",
+            "الاكتفاء بأقل جرعة فعّالة ولأقصر مدة ممكنة.",
+            "الاستخدام اليومي بجرعات مرتفعة قد يرفع INR بصورة طفيفة.",
+            "YP-ING-2207",
+        ),
+        partner(
+            "i-ginkgo", "Ginkgo biloba", "unknown",
+            "غياب تصنيف الشدة لا يعني الأمان.",
+            "قد يؤثر المستخلص على تراكم الصفائح الدموية، والمصدر لم يحدّد الشدة.",
+            "YP-ING-1280",
+        ),
+        partner(
+            "i-vitk", "Vitamin K", "غير محددة",
+            "مراجعة الطبيب قبل أي مكمّل.",
+            "مضاد مباشر لعمل الوارفارين، والمصدر لم يصنّف الشدة.",
+            "YP-ING-1201",
+        ),
+    ),
+    gapReason = if (covered) null else "leaflet_names_several",
+    dataset = "sample dataset",
+    licence = "CC BY 4.0",
+    attribution = "sample attribution line for the frame",
+    checkedNoneReason = null,
+)
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "ar-rEG-w390dp-h1600dp-port-mdpi-keyshidden-nonav")
+class InteractionsRedesignShotTest {
+
+    @get:Rule val rule = createComposeRule()
+
+    @After fun reset() {
+        InteractionsProfileOverride = null
+        InteractionsFrameChosen = null
+        InteractionsFrameOpenPartner = null
+        AppSettings.language = AppLanguage.ENGLISH
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.setBg(0)
+    }
+
+    private fun shoot(name: String, glass: Boolean, dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
+        AppSettings.language = AppLanguage.ARABIC
+        AppThemeState.style = if (glass) ThemeStyle.GLASS else ThemeStyle.STANDARD
+        AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
+            }
+        }
+        rule.waitForIdle()
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("$name.png")
+    }
+
+    /** Step 1, the empty search: the screen a pharmacist sees first. */
+    @Test fun stepOneLight() = shoot("int-step1-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+
+    @Test fun stepOneDark() = shoot("int-step1-dark", glass = false, dark = true) { InteractionsScreen(arabic = true) }
+
+    /** Step 2 with a profile that carries all five grades. */
+    private fun stepTwo(name: String, glass: Boolean, dark: Boolean) {
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile())
+        shoot(name, glass, dark) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test fun stepTwoLight() = stepTwo("int-step2-light", glass = false, dark = false)
+
+    @Test fun stepTwoDark() = stepTwo("int-step2-dark", glass = false, dark = true)
+
+    @Test fun stepTwoGlassDark() = stepTwo("int-step2-glass-dark", glass = true, dark = true)
+
+    @Test fun stepTwoGlassLight() = stepTwo("int-step2-glass-light", glass = true, dark = false)
+
+    /** A product the file does not cover: the honest "غير مشمول" state, not a zero. */
+    @Test fun stepTwoNoCoverage() {
+        InteractionsFrameChosen = ChosenDrug(2L, "مستحضر غير مربوط", null, null)
+        InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile(covered = false))
+        shoot("int-step2-no-coverage", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+    }
+
+    /** Step 3: one interaction in the sheet, with the interval the sentence states. */
+    @Test fun stepThreeLight() {
+        val profile = sampleProfile()
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
+        InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
+        shoot("int-step3-sheet-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+    }
+}
