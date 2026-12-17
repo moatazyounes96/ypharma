@@ -20,7 +20,10 @@ import java.net.URL
 @Category(NetworkTest::class)
 class RealPublishedFileTest {
 
-    private val url = "https://ypharma-leaflet.moatazyounes96.workers.dev/catalogue-static.v1.db.xz.ypenc"
+    // The pack that is actually served: the medicines one. The static and changing objects are gone
+    // from the bucket (deleted 17 Dec 2026, when both parts became optional and unread), so a test
+    // pointed at them 404s before it asserts anything.
+    private val url = "https://ypharma-leaflet.moatazyounes96.workers.dev/yp_medicines.db.xz.ypenc"
 
     // The file key the build pins, so this reads the release exactly as the app does.
     private val key = java.util.Base64.getDecoder()
@@ -68,11 +71,11 @@ class RealPublishedFileTest {
         java.io.File("build/chain-steps.log").appendText(line + "\n")
     }
 
+    // The static and changing chains are gone with their files: both parts are optional and unread
+    // since the five-pack split, and their objects were deleted from the bucket on 17 Dec 2026, so a
+    // chain over them could only prove that a 404 is a 404. The medicines chain is the live one.
     @Test
-    fun staticChain() = chain("static", com.younes.ypharma.data.DeviceDb.Part.Static)
-
-    @Test
-    fun changingChain() = chain("changing", com.younes.ypharma.data.DeviceDb.Part.Changing)
+    fun medicinesChain() = chain("medicines", com.younes.ypharma.data.DeviceDb.Part.Medicines)
 
     private fun chain(key: String, part: com.younes.ypharma.data.DeviceDb.Part) {
         note("== $key ==")
@@ -86,8 +89,13 @@ class RealPublishedFileTest {
 
         val pinned = com.younes.ypharma.data.DeviceDb.pinnedManifestKey()
         assertEquals("STEP 2: this build carries no pinned key", true, pinned != null)
-        val verdict = com.younes.ypharma.data.CatalogueManifest.verify(manifest, pinned!!, 2026121401L)
-        note("STEP 2 verdict against installed 2026121401: " + verdict)
+        // The installed copy this compares against is the served file's own version minus one: the
+        // question is "is this manifest trusted as an update over the copy a phone would already
+        // hold", and a fixed date-number answered a different question - it read as a rollback
+        // against anything newer than the day it was written.
+        val installed = meta.version - 1
+        val verdict = com.younes.ypharma.data.CatalogueManifest.verify(manifest, pinned!!, installed)
+        note("STEP 2 verdict against installed " + installed + ": " + verdict)
         assertEquals("STEP 2: the manifest is not Trusted",
             com.younes.ypharma.data.CatalogueManifest.Verdict.Trusted as Any, verdict as Any)
 
