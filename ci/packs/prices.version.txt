@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-17",
+ "bytes": 5520,
+ "codec": "xz",
+ "db_bytes": 24576,
+ "db_sha256": "a85f311de89802ba23cb376305186cdfd14af1b4bbd4a552e925d4e1bcba969d",
+ "file": "prices.v1.db.xz.ypenc",
+ "key_id": "ypharma-db-2026a",
+ "part": "prices",
+ "sha256": "44805048c606b83b79a5102e848fb67825420b0e9bad567b40069110c3bff3bc",
+ "sig": "MEQCIAG6mQTITZKFFOKt-MYhd0ckLlhgHTphFxLZlo4IdrtvAiBi1NR8QnQoNs7BPZgMxvDs3u1kYo1fCz_cHnwQMvrcXg",
+ "version": 2026121756
+}

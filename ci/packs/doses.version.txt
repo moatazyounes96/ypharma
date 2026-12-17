@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-17",
+ "bytes": 340048,
+ "codec": "xz",
+ "db_bytes": 2641920,
+ "db_sha256": "b781afc66c8545c863d6ec0c3061edc456e33fb21c2d979853e26a7466e4de40",
+ "file": "doses.v1.db.xz.ypenc",
+ "key_id": "ypharma-db-2026a",
+ "part": "doses",
+ "sha256": "20ac4610be7d23da2040956a49409e0e10d08b2dd3402f779246e85d0f8e47b8",
+ "sig": "MEUCIGQMAxJix-1wIPIrt6nFJkDf-svJngYw9g7KNHE_6ILJAiEA6GQlATzv_p_XJjCccwEJWro7XQ8hndjB_kTIWRy75gk",
+ "version": 2026121756
+}

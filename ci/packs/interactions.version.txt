@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-17",
+ "bytes": 28903240,
+ "codec": "xz",
+ "db_bytes": 353341440,
+ "db_sha256": "73751fe006b0fcf386aee5a558c944447b57ff1f71530e0b698c4770a17a41b7",
+ "file": "interactions.v1.db.xz.ypenc",
+ "key_id": "ypharma-db-2026a",
+ "part": "interactions",
+ "sha256": "70bb1612e4f58955256454a36dff5ad519b655edec7d043021742a896f5fd125",
+ "sig": "MEUCIQDgwCh3YIisSWjev2rDANcq7QQmQIzI8h4sh0yrIrP8EgIgEhAt7r9oTe7Gu9cR05sTnapemPwZACHJP0O3xmhmtHA",
+ "version": 2026121756
+}

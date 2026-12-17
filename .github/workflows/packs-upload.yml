@@ -1,0 +1,79 @@
+# Uploads the per-domain packs and their signed version files to the R2 bucket behind the Worker.
+# Each file goes up first, its manifest second, for the same reason as the older uploads: the object
+# name never changes, so a phone downloading between the two must not see a manifest describing a file
+# it does not have yet.
+name: Packs upload
+
+on:
+  push:
+    paths:
+      - ci/packs/upload-request.txt
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload the per-domain packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
+      R2_BUCKET: ypharma-leaflet
+      WORKER_BASE: https://ypharma-leaflet.moatazyounes96.workers.dev
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse to upload anything unsigned or mismatched
+        run: |
+          set -euo pipefail
+          for p in medicines leaflets interactions doses prices; do
+            sealed=""
+            for ext in xz.ypenc gz.ypenc; do
+              f="ci/packs/$p.v1.db.$ext"
+              if [ -f "$f" ]; then sealed="$f"; break; fi
+            done
+            if [ -z "$sealed" ]; then continue; fi
+            m="ci/packs/$p.version.txt"
+            test -f "$m" || { echo "missing $m"; exit 1; }
+            grep -q '"sig"' "$m" || { echo "$m has no sig"; exit 1; }
+            python3 ci/packs/verify_one.py "$m" "$sealed"
+          done
+
+      - name: Upload each pack, then its manifest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws configure set default.s3.multipart_threshold 64MB
+          aws configure set default.s3.multipart_chunksize 64MB
+          for p in medicines leaflets interactions doses prices; do
+            for ext in xz.ypenc gz.ypenc; do
+              f="ci/packs/$p.v1.db.$ext"
+              if [ -f "$f" ]; then
+                aws s3 cp "$f" "s3://${R2_BUCKET}/$p.v1.db.$ext" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+              fi
+            done
+            if [ -f "ci/packs/$p.version.txt" ]; then
+              aws s3 cp "ci/packs/$p.version.txt" "s3://${R2_BUCKET}/$p.version.txt" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+            fi
+          done
+
+      - name: Read every pack back from the Worker and hash it
+        run: |
+          set -euo pipefail
+          for p in medicines leaflets interactions doses prices; do
+            for ext in xz.ypenc gz.ypenc; do
+              f="ci/packs/$p.v1.db.$ext"
+              if [ -f "$f" ]; then
+                curl -sS -o /tmp/back "$WORKER_BASE/$p.v1.db.$ext"
+                test "$(stat -c%s /tmp/back)" = "$(stat -c%s "$f")" || { echo "$p size mismatch"; exit 1; }
+                test "$(sha256sum /tmp/back | cut -d' ' -f1)" = "$(sha256sum "$f" | cut -d' ' -f1)" || { echo "$p hash mismatch"; exit 1; }
+                echo "$p $ext readback ok"
+              fi
+            done
+          done

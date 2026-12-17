@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-17",
+ "bytes": 20725700,
+ "codec": "xz",
+ "db_bytes": 176259072,
+ "db_sha256": "1be55ffac55c4773b311360c2c71fd139c54fef08c7ee7f90b0701a4e1b00c4e",
+ "file": "medicines.v1.db.xz.ypenc",
+ "key_id": "ypharma-db-2026a",
+ "part": "medicines",
+ "sha256": "e50a906e76eb3ceabbc6521a9bf283f2134879fc6438389c533582b10eef6694",
+ "sig": "MEUCIFfejCuq-MjyIFIUOtiJlPnGlG1hcDoLtKCu47NeWFcnAiEA2ltPbLHSHCZtyzLJaVwNHAU0JGJzydpfLSLolubGU5M",
+ "version": 2026121756
+}
