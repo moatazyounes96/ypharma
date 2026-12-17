@@ -133,7 +133,10 @@ internal object LocalInteractions {
             val productsByIng = HashMap<String, MutableList<ProdInfo>>()
             for (p in resolved) {
                 for (ing in p.ingredients) {
-                    ingNameById.putIfAbsent(ing.id, ing.nameEn)
+                    // A pair header is a plain string, so a name that is the owner's own spelling rather than
+                    // an official one carries the same marker here that the ingredient list carries.
+                    val shown = ing.nameEn + if (ing.nameSource == "owner_spelling_unverified") " (unverified spelling)" else ""
+                    ingNameById.putIfAbsent(ing.id, shown)
                     productsByIng.getOrPut(ing.id) { ArrayList() }.add(p)
                 }
             }

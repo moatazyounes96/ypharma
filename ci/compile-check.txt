@@ -1,1 +1,1 @@
-name_source marker: offline interaction names flagged owner_spelling_unverified show a marker
+name_source marker v3: pair headers carry the marker too
