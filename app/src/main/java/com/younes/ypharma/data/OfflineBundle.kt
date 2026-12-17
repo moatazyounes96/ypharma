@@ -216,9 +216,16 @@ internal object OfflineBundle {
         byRowNo = null
     }
 
+    /**
+     * The statement that fits what is on the phone: the three-pack catalogue when the medicines and
+     * prices packs are attached, today's static statement when either is missing.
+     */
+    private fun catalogueSql(): String =
+        if (DeviceDb.hasSearchPacks()) CATALOGUE_SQL else STATIC_SQL
+
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
-        db.rawQuery(CATALOGUE_SQL.replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
+        db.rawQuery(catalogueSql().replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
             while (c.moveToNext()) out.add(rowFrom(c))
         }
         return out
@@ -307,7 +314,7 @@ internal object OfflineBundle {
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
             if (out.count { it.second.priceEgp != null } >= limit) return
-            val sql = CATALOGUE_SQL.replace("/*WHERE*/", "WHERE " + where + deptClause)
+            val sql = catalogueSql().replace("/*WHERE*/", "WHERE " + where + deptClause)
                 .replace("/*LIMIT*/", "LIMIT $cap")
             val full = if (target != null) args + target else args
             try {
@@ -361,6 +368,36 @@ internal object OfflineBundle {
      * specific one, static's form stays: the pack's form assignment has a class of row-offset errors
      * under audit, and a wrong glyph is worse than a stale one. The form is never blank.
      */
+    /**
+     * Today's statement, unchanged, over the static file alone. It is what a phone reads until both
+     * the medicines and the prices packs are on it: the same columns in the same order, so the screen
+     * looks exactly as it does today and a missing pack shows up as no canonical names, never as an
+     * empty result list.
+     */
+    private const val STATIC_SQL = """
+        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               df.name_en, df.name_ar, p.company_id, p.atc_code,
+               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
+               co.name_en, co.name_ar,
+               (SELECT min(pk.price_egp) FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
+               (SELECT pk.pack_description_en FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1),
+               (SELECT pk.pack_description_ar FROM pack pk
+                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+                 ORDER BY pk.price_egp ASC LIMIT 1)
+        FROM product p
+        LEFT JOIN department d ON d.department_id = p.department_id
+        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN company co ON co.company_id = p.company_id
+        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
+        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+        /*WHERE*/
+        GROUP BY p.product_id
+        /*LIMIT*/
+    """
+
     private const val CATALOGUE_SQL = """
         SELECT p.product_id, p.rowid, d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
                CASE

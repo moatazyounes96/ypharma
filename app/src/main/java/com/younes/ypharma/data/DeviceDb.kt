@@ -962,6 +962,15 @@ object DeviceDb {
     /** Parts already attached to the current search handle, so a second call does not re-attach. */
     private val attachedParts = HashSet<Part>()
 
+    /**
+     * True when both packs the catalogue statement joins are on the phone and attached. A phone that
+     * has the static file but has not downloaded medicines or prices yet reads today's statement
+     * instead, so a missing pack costs the canonical names, never the products.
+     */
+    fun hasSearchPacks(): Boolean = synchronized(dbLock) {
+        Part.Medicines in attachedParts && Part.Prices in attachedParts
+    }
+
     private fun attach(handle: DbHandle, ctx: Context, part: Part) {
         if (!attachedParts.add(part)) return
         val f = File(ctx.filesDir, part.dbName)
