@@ -26,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -674,28 +676,28 @@ private fun DbPartTile(
             val verifyIcon: ImageVector
             val verifyLabel: String
             val verifyColor: Color
-            val verifyBg: Color
+            val verifyBg: Brush
             val verifyBorder: Color
             when {
                 active && phase == "unpack" -> {
                     verifyIcon = YpIcons.Shield
                     verifyLabel = if (arabic) "التوثيق: جارٍ التحقق" else "Verify: checking"
                     verifyColor = tokens.accentLookalike
-                    verifyBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    verifyBg = SolidColor(tokens.accentLookalike.copy(alpha = 0.12f))
                     verifyBorder = tokens.accentLookalike.copy(alpha = 0.30f)
                 }
                 failed && (progress?.error == PartError.BadFile || progress?.error == PartError.Untrusted) -> {
                     verifyIcon = YpIcons.ShieldX
                     verifyLabel = if (arabic) "التوثيق: فشل" else "Verify: failed"
                     verifyColor = tokens.brandInk
-                    verifyBg = tokens.brand.copy(alpha = 0.12f)
+                    verifyBg = SolidColor(tokens.brand.copy(alpha = 0.12f))
                     verifyBorder = tokens.brand.copy(alpha = 0.30f)
                 }
                 onDisk || doneNow || (active && phase == "secure") -> {
                     verifyIcon = YpIcons.ShieldCheck
                     verifyLabel = if (arabic) "موثّقة · SHA-256" else "Verified · SHA-256"
                     verifyColor = tokens.emerald
-                    verifyBg = tokens.emeraldSurface
+                    verifyBg = SolidColor(tokens.emeraldSurface)
                     verifyBorder = tokens.emeraldBorder
                 }
                 else -> {
@@ -710,28 +712,28 @@ private fun DbPartTile(
             val encIcon: ImageVector
             val encLabel: String
             val encColor: Color
-            val encBg: Color
+            val encBg: Brush
             val encBorder: Color
             when {
                 active && phase == "secure" -> {
                     encIcon = YpIcons.Padlock
                     encLabel = if (arabic) "التشفير: جارٍ التأمين" else "Encrypt: securing"
                     encColor = tokens.accentLookalike
-                    encBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    encBg = SolidColor(tokens.accentLookalike.copy(alpha = 0.12f))
                     encBorder = tokens.accentLookalike.copy(alpha = 0.30f)
                 }
                 (onDisk || doneNow) && !plainAtRest -> {
                     encIcon = YpIcons.Padlock
                     encLabel = if (arabic) "مشفّرة محليًا" else "Encrypted"
                     encColor = tokens.emerald
-                    encBg = tokens.emeraldSurface
+                    encBg = SolidColor(tokens.emeraldSurface)
                     encBorder = tokens.emeraldBorder
                 }
                 (onDisk || doneNow) && plainAtRest -> {
                     encIcon = YpIcons.AlertCircle
                     encLabel = if (arabic) "بدون تشفير" else "Unencrypted"
                     encColor = tokens.accentLookalike
-                    encBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    encBg = SolidColor(tokens.accentLookalike.copy(alpha = 0.12f))
                     encBorder = tokens.accentLookalike.copy(alpha = 0.30f)
                 }
                 else -> {
@@ -824,7 +826,7 @@ private fun DbSecurityPill(
     icon: ImageVector,
     label: String,
     tint: Color,
-    background: Color,
+    background: Brush,
     border: Color,
     modifier: Modifier = Modifier,
 ) {
