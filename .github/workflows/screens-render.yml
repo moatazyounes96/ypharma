@@ -105,7 +105,7 @@ jobs:
         id: render
         run: |
           set -uo pipefail
-          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest DbUpdateShotTest"
+          classes="AuthFlowTest VerificationFourStateShotTest VerificationScreenShotTest SevenScreensScreenShotTest ScreensScreenShotTest RemindersDesignShotTest ToolsHubShotTest ToolsHubFourThemeShotTest DbUpdateShotTest DoseStage1ShotTest"
           : > render.log
           failed=""
           for c in $classes; do
