@@ -35,6 +35,9 @@ data class SearchIdxRow(
     // Daily market check (price_final), filled after the search; null = never checked.
     val availOk: Int? = null,
     val availChecked: Int? = null,
+    /** The prices pack's availability percentage (0-100). Authoritative when present; the stored
+     *  availOk/availChecked pair is the fallback. Null means nobody measured it. */
+    val availabilityPct: Double? = null,
     val finalPrice: String? = null,
     /** Canonical form code from the medicines pack; null when only the static file is installed. */
     val formCode: String? = null,
@@ -133,6 +136,8 @@ data class PackageDetail(
     @Transient val finalPrice: Double? = null,
     @Transient val availOk: Int? = null,
     @Transient val availChecked: Int? = null,
+    /** The prices pack's availability percentage (0-100), authoritative when present. */
+    @Transient val availabilityPct: Double? = null,
     @Transient val availAt: String? = null,
     @SerialName("ingredients_summary_ar") val ingredientsSummaryAr: String? = null,
     @SerialName("price_egp") val priceEgp: Double? = null,

@@ -835,6 +835,10 @@ fun DetailScreen(
                                 formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
                                 form = f.form,
                                 priceButtonLabel = if (ar) "الأسعار في الصيدليات" else "Pharmacy prices",
+                                availabilityPct = p.availabilityPct
+                                    ?: ((p.availOk ?: 0) to (p.availChecked ?: 0)).let { (ok, n) ->
+                                        if (n > 0 && ok >= 0) ok * 100.0 / n else null
+                                    },
                                 // The cell is drawn only when the local price file has a price for
                                 // this product; until then it is simply absent, not empty and not
                                 // "checking". Removing the pack therefore removes the cell by itself.
