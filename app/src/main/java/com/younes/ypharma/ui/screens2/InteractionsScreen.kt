@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -227,8 +228,11 @@ fun InteractionsScreen(
             },
             bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
         ) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val wide = maxWidth >= 720.dp
+            // Not BoxWithConstraints: its content scope is a Box, and a Box stacks every card on top
+            // of the one before it. The width comes from the configuration and the cards stay in the
+            // frame's Column, which is what lays them out down the page.
+            Column(Modifier.fillMaxWidth()) {
+                val wide = LocalConfiguration.current.screenWidthDp >= 720
                 when (step) {
                     1 -> StepOne(
                         tokens = tokens,
@@ -318,7 +322,17 @@ private fun InteractionsHeader(
             drawCircle(ink, r, c1, style = Stroke(width = r * 0.16f))
             drawCircle(ink, r, c2, style = Stroke(width = r * 0.16f))
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            Modifier.padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                // Step 2's summary card is pulled up 28dp over this header on purpose, so the
+                // header keeps that much empty room at its foot: the dashes and the strength line
+                // stay above the card instead of being covered by it.
+                bottom = if (step >= 2) 40.dp else 12.dp,
+            ),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     Box(
@@ -383,6 +397,7 @@ private fun InteractionsHeader(
                     style = ddSt(17f, FontWeight.ExtraBold, Color.White),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -390,6 +405,8 @@ private fun InteractionsHeader(
                     else "Search by trade name or active substance, then read what the file records for it.",
                     style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.74f)),
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,6 +416,7 @@ private fun InteractionsHeader(
                             style = ddSt(16f, FontWeight.ExtraBold, Color.White),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         val line = listOfNotNull(chosen.strength, chosen.form).filter { it.isNotBlank() }
                         if (line.isNotEmpty()) {

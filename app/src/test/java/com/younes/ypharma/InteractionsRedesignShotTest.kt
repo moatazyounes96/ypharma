@@ -3,7 +3,7 @@ package com.younes.ypharma
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -170,7 +170,10 @@ class InteractionsRedesignShotTest {
         }
         rule.waitForIdle()
         rule.settleForShot()
-        rule.onRoot().captureRoboImage("$name.png")
+        // A bottom sheet is its own window, so the screen has two roots and onRoot() finds neither.
+        // Capture the last one: the sheet sits above the page.
+        val roots = rule.onAllNodes(isRoot())
+        roots[roots.fetchSemanticsNodes().size - 1].captureRoboImage("$name.png")
     }
 
     /** Step 1, the empty search: the screen a pharmacist sees first. */
