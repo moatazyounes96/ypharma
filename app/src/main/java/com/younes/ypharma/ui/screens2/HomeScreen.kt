@@ -398,7 +398,7 @@ fun HomeScreen(
                                 // must not stand in front of them (SearchPanelDismissTest).
                                 val noDb = SearchPreviewOverride == null &&
                                     !com.younes.ypharma.data.DeviceDb.hasDatabase(
-                                        hctx, com.younes.ypharma.data.DeviceDb.Part.Static
+                                        hctx, com.younes.ypharma.data.DeviceDb.Part.Medicines
                                     )
                                 Column(
                                     Modifier

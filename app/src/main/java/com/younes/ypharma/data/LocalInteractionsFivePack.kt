@@ -24,7 +24,7 @@ internal object LocalInteractionsFivePack {
     /** True when the pack this reads is on the phone, so the caller may prefer it over the old path. */
     fun available(ctx: Context): Boolean =
         DeviceDb.hasDatabase(ctx, DeviceDb.Part.Interactions) &&
-            (DeviceDb.hasDatabase(ctx, DeviceDb.Part.Medicines) || DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static))
+            DeviceDb.hasDatabase(ctx, DeviceDb.Part.Medicines)
 
     // ---------------------------------------------------------------- catalogue side
 

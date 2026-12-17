@@ -114,7 +114,7 @@ fun SearchScreen(
     val staticGeneration = DbRun.staticGeneration
     val anyGeneration = DbRun.anyGeneration
     val databaseReady = remember(dbCtx, staticGeneration, anyGeneration) {
-        DeviceDb.hasDatabase(dbCtx, DeviceDb.Part.Static)
+        DeviceDb.hasDatabase(dbCtx, DeviceDb.Part.Medicines)
     }
     val changingMissing = remember(dbCtx, staticGeneration, anyGeneration) {
         databaseReady && DeviceDb.interactionsDb(dbCtx) == null

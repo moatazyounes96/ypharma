@@ -158,7 +158,7 @@ object NameIndex {
      * fails, which sends the caller down the older download path unchanged.
      */
     private fun readFromPack(ctx: Context): List<Entry> = try {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         db.rawQuery(
             "SELECT db, category, row_no, name_en, name_ar, ing_en, ing_ar FROM name_index",
             null,

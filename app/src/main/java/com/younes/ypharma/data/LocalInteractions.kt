@@ -3,7 +3,7 @@ package com.younes.ypharma.data
 import android.content.Context
 
 /**
- * Offline drug-interaction lookup backed by [DeviceDb.Part.Static] (products & active ingredients)
+ * Offline drug-interaction lookup backed by [DeviceDb.Part.Medicines] (products & active ingredients)
  * and [DeviceDb.Part.Changing] (`interaction_pair` + `interaction_text`).
  *
  * Returns null only when the required local databases are not installed on the device, allowing the
@@ -31,14 +31,14 @@ internal object LocalInteractions {
 
     /** Which local pack an interaction read needs and does not have, or null when both are open. */
     fun missingPart(ctx: Context): DeviceDb.Part? {
-        if (DeviceDb.catalogueDb(ctx) == null) return DeviceDb.Part.Static
+        if (DeviceDb.catalogueDb(ctx) == null) return DeviceDb.Part.Medicines
         if (DeviceDb.interactionsDb(ctx) == null) return DeviceDb.Part.Interactions
         return null
     }
 
     /** The catalogue's own id for a legacy row number, or null when the static pack has no such row. */
     fun productUuidForRow(ctx: Context, rowNo: Long): String? {
-        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val viaLegacy = try {
             staticDb.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
@@ -62,7 +62,7 @@ internal object LocalInteractions {
         if (productIds.isEmpty()) {
             return SelectionLookup.Loaded(SelectionInteractions(emptyList(), emptyList(), emptyList(), "", "", ""))
         }
-        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val changingDb = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
 
         return try {
@@ -309,11 +309,11 @@ internal object LocalInteractions {
     }
 
     /**
-     * Resolves active ingredient IDs for a product from local [DeviceDb.Part.Static] without
+     * Resolves active ingredient IDs for a product from local [DeviceDb.Part.Medicines] without
      * making any network request (used by Reminders to avoid leaking user medications).
      */
     fun localIngredientIdsForRow(ctx: Context, rowNo: Long): List<Int>? {
-        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
             val pid = staticDb.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",

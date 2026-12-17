@@ -210,7 +210,7 @@ internal object DbRun {
                     },
                     onResult = { result ->
                         if (result.download is DeviceDb.Download.Ready) {
-                            if (result.part == DeviceDb.Part.Static) {
+                            if (result.part == DeviceDb.Part.Medicines) {
                                 com.younes.ypharma.data.OfflineBundle.load(app)
                                 staticGeneration++
                             }

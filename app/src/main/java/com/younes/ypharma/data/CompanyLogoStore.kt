@@ -50,7 +50,7 @@ object CompanyLogoStore {
         // is read from the phone. The owner's rule, 15 Dec 2026: logos are the only images allowed to
         // come from our hosting, and the table that names them is local.
         runCatching {
-            val db = DeviceDb.open(ctx, DeviceDb.Part.Static)
+            val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines)
             if (db != null) {
                 val m = HashMap<String, String>()
                 db.rawQuery(

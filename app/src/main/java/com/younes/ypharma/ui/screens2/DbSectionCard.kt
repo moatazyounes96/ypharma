@@ -79,7 +79,7 @@ internal fun DbSectionCard(
     }
     var newer by remember {
         mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
-            if (previewNewer != null) mapOf(DeviceDb.Part.Static to previewNewer) else emptyMap()
+            if (previewNewer != null) mapOf(DeviceDb.Part.Medicines to previewNewer) else emptyMap()
         )
     }
     var checking by remember { mutableStateOf(false) }
@@ -214,9 +214,9 @@ internal fun DbSectionCard(
         }
     }
 
-    val installed = metas[DeviceDb.Part.Static]
-    val staticOnDisk = onDiskMap[DeviceDb.Part.Static] == true
-    val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
+    val installed = metas[DeviceDb.Part.Medicines]
+    val staticOnDisk = onDiskMap[DeviceDb.Part.Medicines] == true
+    val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Medicines)
     val coreParts = DeviceDb.Part.values().filter { !it.optional }
     val anyMissing = coreParts.any { onDiskMap[it] != true }
     val nothing = coreParts.none { onDiskMap[it] == true }
@@ -257,7 +257,7 @@ internal fun DbSectionCard(
                     )
                 }
                 val builtLabel = builtDate(installed?.built, arabic)
-                val staticRemote = newer[DeviceDb.Part.Static]
+                val staticRemote = newer[DeviceDb.Part.Medicines]
                 if (builtLabel != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(

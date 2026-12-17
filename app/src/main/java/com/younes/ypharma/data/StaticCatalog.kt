@@ -50,15 +50,23 @@ internal object StaticCatalog {
         val nameArLower: String? = nameAr?.lowercase()
     }
 
+    // The medicines pack is the catalogue: it carries the product row, the department, the dosage
+    // form, the company and the canonical form and route columns, and prices attach beside it. The
+    // static pack's pack and product_form_route tables do not exist here, so the form comes from the
+    // product's own canonical columns with the dosage_form row as the fallback.
     private const val COLUMNS = """
         p.product_id, d.code, p.trade_name_en, p.trade_name_ar, p.name_key, p.name_key_ar,
-        p.strength_display, df.name_en, df.name_ar, p.company_id, p.atc_code, p.price_from_egp
+        p.strength_display,
+        COALESCE(NULLIF(trim(p.dosage_form_std_en), ''), df.name_en),
+        COALESCE(NULLIF(trim(p.dosage_form_std_ar), ''), df.name_ar),
+        p.company_id, p.atc_code, ps.price_from_egp
     """
 
     private const val FROM = """
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN prices.product_price_summary ps ON ps.yp_med = p.yp_med
     """
 
     private fun row(c: android.database.Cursor): Row = Row(
@@ -99,15 +107,14 @@ internal object StaticCatalog {
 
     fun identityFor(ctx: Context, productId: String): Identity? {
         if (productId.isBlank()) return null
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.openSearch(ctx) ?: return null
         return try {
             db.rawQuery(
                 """SELECT c.name_en, c.name_ar, pk.pack_description_en, pk.pack_description_ar,
-                          r.dosage_form_std_en, r.dosage_form_std_ar
+                          p.dosage_form_std_en, p.dosage_form_std_ar
                    FROM product p
                    LEFT JOIN company c ON c.company_id = p.company_id
-                   LEFT JOIN pack pk ON pk.product_id = p.product_id AND pk.is_current = 1
-                   LEFT JOIN product_form_route r ON r.product_id = p.product_id
+                   LEFT JOIN prices.product_pack_price pk ON pk.yp_med = p.yp_med AND pk.is_current = 1
                    WHERE p.product_id = ? LIMIT 1""",
                 arrayOf(productId),
             ).use { cur ->
@@ -128,11 +135,11 @@ internal object StaticCatalog {
     }
 
     /** True when the static file is on the phone and open. */
-    fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Static) != null
+    fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Medicines) != null
 
     /** One product by id, or null. This is what a result card opens. */
     fun rowFor(ctx: Context, productId: String): Row? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
             db.rawQuery("SELECT $COLUMNS $FROM WHERE p.product_id = ? LIMIT 1", arrayOf(productId)).use { c ->
                 if (c.moveToFirst()) row(c) else null
@@ -151,7 +158,7 @@ internal object StaticCatalog {
      * different sentence and a different action.
      */
     fun search(ctx: Context, query: String, dept: String?, limit: Int = 40): List<Row>? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val q = query.trim().lowercase()
         if (q.isEmpty()) return emptyList()
         // Every hit keeps the tier it came from, so the owner's rule of 16 Dec can be applied at the
@@ -224,7 +231,7 @@ internal object StaticCatalog {
 
     /** The ingredients of one product, for the detail screen. Empty when it has none. */
     fun ingredients(ctx: Context, productId: String): List<Pair<String?, String?>> {
-        val db: DeviceDb.DbHandle = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val db: DeviceDb.DbHandle = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         val out = ArrayList<Pair<String?, String?>>(4)
         try {
             db.rawQuery(

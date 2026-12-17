@@ -185,7 +185,7 @@ internal object OfflineBundle {
      */
     suspend fun ensure(ctx: Context): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         load(ctx)
-        DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
+        DeviceDb.storedVersion(ctx, DeviceDb.Part.Medicines)
     }
 
     class Meta(val version: Long, val bytes: Long, val sha256: String)
@@ -219,11 +219,11 @@ internal object OfflineBundle {
     }
 
     /**
-     * The statement that fits what is on the phone: the three-pack catalogue when the medicines and
-     * prices packs are attached, today's static statement when either is missing.
+     * One statement: the catalogue is the medicines pack with prices attached, and there is no static
+     * file to fall back to (owner's decision, 17 Dec 2026). A phone without the medicines pack shows
+     * the download state instead of an older copy.
      */
-    private fun catalogueSql(): String =
-        if (DeviceDb.hasSearchPacks()) CATALOGUE_SQL else STATIC_SQL
+    private fun catalogueSql(): String = CATALOGUE_SQL
 
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
@@ -372,39 +372,8 @@ internal object OfflineBundle {
      * specific one, static's form stays: the pack's form assignment has a class of row-offset errors
      * under audit, and a wrong glyph is worse than a stale one. The form is never blank.
      */
-    /**
-     * Today's statement, unchanged, over the static file alone. It is what a phone reads until both
-     * the medicines and the prices packs are on it: the same columns in the same order, so the screen
-     * looks exactly as it does today and a missing pack shows up as no canonical names, never as an
-     * empty result list.
-     */
-    private const val STATIC_SQL = """
-        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
-               df.name_en, df.name_ar, p.company_id, p.atc_code,
-               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
-               co.name_en, co.name_ar,
-               (SELECT min(pk.price_egp) FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
-               (SELECT pk.pack_description_en FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1),
-               (SELECT pk.pack_description_ar FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1),
-               df.code
-        FROM product p
-        LEFT JOIN department d ON d.department_id = p.department_id
-        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
-        LEFT JOIN company co ON co.company_id = p.company_id
-        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
-        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
-        /*WHERE*/
-        GROUP BY p.product_id
-        /*LIMIT*/
-    """
-
     private const val CATALOGUE_SQL = """
-        SELECT p.product_id, p.rowid, d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
+        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
                coalesce(mf.name_en, df.name_en),
                coalesce(mf.name_ar, df.name_ar),
                p.company_id, p.atc_code,

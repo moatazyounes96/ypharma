@@ -179,7 +179,7 @@ fun InteractionsScreen(
         searching = true
         try {
             delay(300)
-            val hasLocalDb = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Static) ||
+            val hasLocalDb = com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Medicines) ||
                 com.younes.ypharma.data.NameIndex.ready
             if (!hasLocalDb) {
                 results = emptyList(); indexMissing = true; searchError = null

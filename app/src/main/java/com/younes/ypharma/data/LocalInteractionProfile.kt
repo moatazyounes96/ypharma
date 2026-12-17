@@ -12,7 +12,7 @@ import android.content.Context
  * existing read rather than a change to it. Nothing here writes, and no schema is touched.
  */
 internal fun LocalInteractions.profileForRow(ctx: Context, rowNo: Long): ProfileLookup? {
-    val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+    val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
     val changingDb = DeviceDb.interactionsDb(ctx) ?: return null
     val pid = LocalInteractions.productUuidForRow(ctx, rowNo)
         ?: return ProfileLookup.Failed("row $rowNo is not a product in the catalogue")
@@ -277,7 +277,7 @@ internal fun LocalInteractions.profileForRow(ctx: Context, rowNo: Long): Profile
  * count on every row without paying for a full profile per row.
  */
 internal fun LocalInteractions.summaryForRow(ctx: Context, rowNo: Long): RowInteractionSummary? {
-    val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+    val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
     val changingDb = DeviceDb.interactionsDb(ctx) ?: return null
     val pid = LocalInteractions.productUuidForRow(ctx, rowNo) ?: return null
     return try {

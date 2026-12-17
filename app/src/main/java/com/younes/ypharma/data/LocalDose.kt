@@ -22,7 +22,7 @@ internal object LocalDose {
      * the caller should fall back to what it did before.
      */
     fun lookup(ctx: Context, legacyRow: Long): DoseLookup? {
-        val static = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val static = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val productId = productUuid(static, legacyRow) ?: return DoseLookup.NotCovered
         return lookupByProductId(ctx, productId)
     }

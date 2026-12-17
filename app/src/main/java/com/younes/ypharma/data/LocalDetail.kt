@@ -26,12 +26,14 @@ internal object LocalDetail {
 
     /** Every current pack of one product, priced ones first and cheapest first within those. */
     fun packs(ctx: Context, productId: String): List<Pack> {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        // The packs and their prices live in the prices pack now, keyed by the medicine code.
+        val db = DeviceDb.openSearch(ctx) ?: return emptyList()
         return try {
             db.rawQuery(
-                "SELECT pack_id, pack_description_en, pack_description_ar, price_egp, price_date " +
-                    "FROM pack WHERE product_id = ? AND is_current = 1 " +
-                    "ORDER BY price_egp IS NULL, price_egp, pack_id",
+                "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
+                    "FROM product p JOIN prices.product_pack_price pk ON pk.yp_med = p.yp_med " +
+                    "WHERE p.product_id = ? AND pk.is_current = 1 " +
+                    "ORDER BY pk.price_egp IS NULL, pk.price_egp, pk.pack_id",
                 arrayOf(productId),
             ).use { c ->
                 buildList {
@@ -62,7 +64,7 @@ internal object LocalDetail {
      * Empty when the product carries no code: that is "no basis to compare", not "no peers".
      */
     fun alternativeIds(ctx: Context, productId: String, limit: Int = 24): List<String> {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return emptyList()
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         val atc: String
         val strength: String?
         try {
@@ -140,7 +142,7 @@ internal object LocalDetail {
      * product and simply says the leaflet is not downloaded.
      */
     fun detail(ctx: Context, productId: String, category: String, rowNo: Long, lang: String = "en"): PackageDetail? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         var nameEn = ""
         var nameAr: String? = null
         var strength: String? = null
@@ -193,7 +195,7 @@ internal object LocalDetail {
         }
         try {
             db.rawQuery(
-                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product_form_route WHERE product_id = ? LIMIT 1",
+                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product WHERE product_id = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (c.moveToFirst()) {
@@ -273,10 +275,10 @@ internal object LocalDetail {
         )
     }
 
-    /** The product id behind an old numeric row id or SQLite rowid, read offline from Part.Static. */
+    /** The product id behind an old numeric row id or SQLite rowid, read offline from Part.Medicines. */
     fun productIdForLegacyRow(ctx: Context, rowNo: Long): String? {
         if (rowNo <= 0L) return null
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val viaLegacy = try {
             db.rawQuery(
                 "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
@@ -298,7 +300,7 @@ internal object LocalDetail {
 
     /** The numeric id for a product (legacy_row_id when present, otherwise SQLite rowid). */
     fun legacyRowFor(ctx: Context, productId: String): Long? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val viaLegacy = try {
             db.rawQuery(
                 "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
@@ -357,7 +359,7 @@ internal object LocalDetail {
         prefixLen: Int = 4,
         limit: Int = 24,
     ): CloudCatalogRepository.AtcAlternatives? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val raw = try {
             db.rawQuery("SELECT atc_code FROM product WHERE product_id = ? LIMIT 1", arrayOf(productId))
                 .use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -433,7 +435,7 @@ internal object LocalDetail {
      * 0 when the file is there and the product has no pair recorded.
      */
     fun interactionPairCount(ctx: Context, productId: String): Int? {
-        val static = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val static = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val changing = DeviceDb.interactionsDb(ctx) ?: return null
         val ids = try {
             static.rawQuery(
@@ -461,7 +463,7 @@ internal object LocalDetail {
      * order the table gives. Null when the file is not on the phone, so the caller keeps its cache.
      */
     fun homeSlides(ctx: Context): List<CloudCatalogRepository.HomeSlide>? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
             db.rawQuery(
                 "SELECT slide_id, sort_order, title_en, title_ar, body_en, body_ar, image_url, target " +

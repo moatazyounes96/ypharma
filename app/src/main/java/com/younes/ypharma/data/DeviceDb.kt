@@ -109,6 +109,10 @@ object DeviceDb {
             partName = "catalogue-static.v1.db.part",
             versionName = "catalogue-static.v1.version",
             metaName = "catalogue-static.v1.meta",
+            // Optional and unread since 17 Dec 2026: the medicines pack carries product, ingredient,
+            // name_index, department, dosage_form and company, so the static file is no longer part of
+            // the catalogue. It stays in the enum only so a phone that still holds it can clear it.
+            optional = true,
         ),
         Changing(
             key = "changing",
@@ -119,11 +123,8 @@ object DeviceDb {
             partName = "catalogue-changing.v1.db.part",
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
-            // Optional, and the owner decided it on 17 Dec 2026: search is a usable app on the static
-            // file alone, so a phone that has not downloaded the interactions and doses yet must not
-            // read as "not ready" and must not be held behind a download it did not ask for. What
-            // needs this file says so where it is used, in its own words (the interactions screen and
-            // the product page), rather than the whole app pretending to be incomplete.
+            // Optional: the interactions and doses packs carry these tables, and this file is only the
+            // fallback for a phone that still holds the old single-pack data.
             optional = true,
         ),
         /**
@@ -157,7 +158,9 @@ object DeviceDb {
             partName = "medicines.v1.db.part",
             versionName = "medicines.v1.version",
             metaName = "medicines.v1.meta",
-            optional = true,
+            // Required since 17 Dec 2026: this is the catalogue now. A phone without it is not a
+            // working app, and it says so rather than reading an older copy.
+            optional = false,
         ),
         Leaflets(
             key = "leaflets",
@@ -364,7 +367,7 @@ object DeviceDb {
     fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)
 
     /** True when the static file is on disk and open. Search reads this to choose it over the bundle. */
-    val ready: Boolean get() = openDbs[Part.Static]?.isOpen == true
+    val ready: Boolean get() = openDbs[Part.Medicines]?.isOpen == true
 
     // ---------------------------------------------------------------- the check
 
@@ -746,10 +749,10 @@ object DeviceDb {
 
     fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Static)
 
-    fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Static)
+    fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Medicines)
 
     suspend fun check(ctx: Context, transport: Transport = HttpTransport): Check =
-        check(ctx, Part.Static, transport)
+        check(ctx, Part.Medicines, transport)
 
     suspend fun download(
         ctx: Context,
@@ -951,7 +954,7 @@ object DeviceDb {
     }
 
     /** The static file's handle: what the search screen reads. */
-    fun open(ctx: Context): DbHandle? = open(ctx, Part.Static)
+    fun open(ctx: Context): DbHandle? = open(ctx, Part.Medicines)
 
     /**
      * The handle the catalogue search reads: the static file with the medicines and prices packs
@@ -963,8 +966,11 @@ object DeviceDb {
      * already handle.
      */
     fun openSearch(ctx: Context): DbHandle? = synchronized(dbLock) {
-        val base = open(ctx, Part.Static) ?: return null
-        attach(base, ctx, Part.Medicines)
+        // The medicines pack is the catalogue: it carries product, ingredient, name_index, department,
+        // dosage_form and company. Prices attach beside it. There is no static base any more, by the
+        // owner's decision on 17 Dec 2026: a phone without the medicines pack shows the download state
+        // rather than an older copy.
+        val base = open(ctx, Part.Medicines) ?: return null
         attach(base, ctx, Part.Prices)
         base
     }
@@ -978,7 +984,7 @@ object DeviceDb {
      * instead, so a missing pack costs the canonical names, never the products.
      */
     fun hasSearchPacks(): Boolean = synchronized(dbLock) {
-        Part.Medicines in attachedParts && Part.Prices in attachedParts
+        Part.Prices in attachedParts
     }
 
     private fun attach(handle: DbHandle, ctx: Context, part: Part) {
