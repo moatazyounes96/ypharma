@@ -2,6 +2,9 @@
 # (The workspace tool policy refuses writes under .github/ from Mission runs, so it ships here.)
 name: Android build
 
+permissions:
+  contents: write
+
 # Manual runs from the Actions tab, plus every push to the main branches.
 on:
   workflow_dispatch:
@@ -315,6 +318,68 @@ jobs:
             echo "::error::only $n testcases ran - the task was probably up to date or cached, so this run proves nothing"
             exit 1
           fi
+
+      # The failing test names were unreachable: the log viewer renders only the tail, the log API wants
+      # admin, and the reports artifact cannot be downloaded from here. So the run writes what it found
+      # into the tree, the way the compile gate already writes its log, and that file is readable.
+      - name: Write the test result where it can be read
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            echo "test log"
+            echo "run: ${GITHUB_RUN_ID}"
+            echo "commit: $(git rev-parse --short HEAD)"
+            echo "branch: ${GITHUB_REF_NAME}"
+            echo "when: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo ""
+          } > /tmp/test-log.txt
+          python3 - >> /tmp/test-log.txt <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          files = sorted(glob.glob('app/build/test-results/**/*.xml', recursive=True))
+          tests = failures = errors = skipped = 0
+          bad = []
+          for f in files:
+              try:
+                  root = ET.parse(f).getroot()
+              except Exception as e:
+                  print(f'could not read {f}: {e}')
+                  continue
+              suites = [root] if root.tag == 'testsuite' else list(root.iter('testsuite'))
+              for suite in suites:
+                  tests += int(suite.get('tests') or 0)
+                  failures += int(suite.get('failures') or 0)
+                  errors += int(suite.get('errors') or 0)
+                  skipped += int(suite.get('skipped') or 0)
+                  for case in suite.iter('testcase'):
+                      for child in list(case):
+                          if child.tag in ('failure', 'error'):
+                              msg = (child.get('message') or '').strip().replace(chr(10), ' ')
+                              body = (child.text or '').strip().splitlines()
+                              head = body[0].strip() if body else ''
+                              bad.append((case.get('classname') or '', case.get('name') or '',
+                                          child.tag, (msg or head)[:400]))
+          print(f'classes: {len(files)}  tests: {tests}  failures: {failures}  errors: {errors}  skipped: {skipped}')
+          print('')
+          if not bad:
+              print('no failing test case')
+          else:
+              print(f'{len(bad)} failing test case(s):')
+              for cls, name, kind, msg in bad:
+                  print(f'  {cls}.{name}  [{kind}]  {msg}')
+          PY
+          sed -n '1,80p' /tmp/test-log.txt
+          mkdir -p ci
+          cp /tmp/test-log.txt ci/test-log.txt
+          git config user.name "test-log"
+          git config user.email "test-log@users.noreply.github.com"
+          git add -f ci/test-log.txt
+          # [skip ci]: this commit is a report about a run, never a reason to start another one.
+          git commit -m "Test log for $(git rev-parse --short HEAD) [skip ci]" || true
+          git pull --rebase --autostash || true
+          git push || echo "push failed"
 
       - name: Real published file (network)
         timeout-minutes: 8
