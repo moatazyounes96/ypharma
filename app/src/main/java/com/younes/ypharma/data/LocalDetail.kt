@@ -179,6 +179,18 @@ internal object LocalDetail {
 
         var formEn: String? = null
         var formAr: String? = null
+        var formCode: String? = null
+        try {
+            db.rawQuery(
+                "SELECT df.code FROM product p LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id " +
+                    "WHERE p.product_id = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) formCode = c.getString(0)
+            }
+        } catch (_: Exception) {
+            // No code on the row: the glyph falls back to the form text.
+        }
         try {
             db.rawQuery(
                 "SELECT dosage_form_std_en, dosage_form_std_ar FROM product_form_route WHERE product_id = ? LIMIT 1",
@@ -254,6 +266,7 @@ internal object LocalDetail {
             ingredientsSummaryAr = ingAr,
             dosageFormShortEn = formEn,
             dosageFormShortAr = formAr,
+            formCode = formCode,
             manufacturerEn = companyEn,
             manufacturerAr = companyAr,
             priceEgp = lowestPrice(ctx, productId)?.priceEgp,

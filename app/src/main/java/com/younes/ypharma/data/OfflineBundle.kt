@@ -52,6 +52,8 @@ internal object OfflineBundle {
         /** The size of that same pack, so the price and the size describe one box. */
         val packEn: String? = null,
         val packAr: String? = null,
+        /** The canonical form code behind [formEn], so the glyph is chosen by code and not by text. */
+        val formCode: String? = null,
     ) {
         /**
          * The lowercase name and ingredient, computed once when the bundle is parsed.
@@ -250,6 +252,7 @@ internal object OfflineBundle {
         priceEgp = if (c.isNull(14)) null else c.getDouble(14),
         packEn = if (c.isNull(15)) null else c.getString(15),
         packAr = if (c.isNull(16)) null else c.getString(16),
+        formCode = if (c.isNull(17)) null else c.getString(17),
     )
 
     /** The card's row for one catalogue row. */
@@ -269,6 +272,7 @@ internal object OfflineBundle {
         companyAr = r.companyAr,
         packSizeEn = r.packEn?.let { PackSize.of(it, r.formEn) },
         packSizeAr = r.packAr?.let { PackSize.of(it, r.formAr ?: r.formEn) },
+        formCode = r.formCode,
         // The card pulls the first number out of this string, so a plain two-decimal value is what it
         // wants. Null when the product has no current price, and the card shows none.
         price = r.priceEgp?.let { v ->
@@ -386,7 +390,8 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1),
                (SELECT pk.pack_description_ar FROM pack pk
                  WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1)
+                 ORDER BY pk.price_egp ASC LIMIT 1),
+               df.code
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
@@ -430,7 +435,17 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1),
                (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
                  WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1)
+                 ORDER BY pk.price_egp ASC LIMIT 1),
+               CASE
+                 WHEN df.code IS NULL THEN mf.code
+                 WHEN mf.code IS NULL THEN df.code
+                 WHEN mf.code = df.code THEN mf.code
+                 WHEN df.code || '>' || mf.code IN (
+                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
+                     'liquid>solution', 'injection infusion solution>injection') THEN mf.code
+                 WHEN instr(mf.code, df.code) > 0 THEN mf.code
+                 ELSE df.code
+               END
         FROM product p
         JOIN medicines.product q ON q.product_id = p.product_id
         LEFT JOIN department d ON d.department_id = p.department_id

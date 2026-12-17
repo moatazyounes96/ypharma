@@ -1184,7 +1184,7 @@ fun DetailScreen(
 @Composable
 private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle =
     com.younes.ypharma.ui.components.FormStyles.of(
-        com.younes.ypharma.ui.components.DosageForms.kindFor(formText, p.category))
+        com.younes.ypharma.ui.components.DosageForms.kindFor(p.formCode, formText, p.category))
 
 internal data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 

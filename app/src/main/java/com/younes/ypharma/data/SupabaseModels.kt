@@ -36,6 +36,8 @@ data class SearchIdxRow(
     val availOk: Int? = null,
     val availChecked: Int? = null,
     val finalPrice: String? = null,
+    /** Canonical form code from the medicines pack; null when only the static file is installed. */
+    val formCode: String? = null,
     // Tracks which physical database cluster holds this particular item's full package record
     val sourceDb: String = "primary"
 ) {
@@ -109,6 +111,8 @@ internal fun stripCatalogueNotes(text: String?): String? {
 @Serializable
 data class PackageDetail(
     @SerialName("category") val category: String,
+    /** Canonical form code when the medicines pack is installed; null falls back to the name rules. */
+    val formCode: String? = null,
     @SerialName("row_no") val rowNo: Long,
     @SerialName("product_id") val productId: String? = null,
     @SerialName("trade_name_en") val tradeNameEn: String,
