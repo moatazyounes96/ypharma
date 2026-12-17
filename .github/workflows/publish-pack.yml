@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           python3 -m pip install --quiet --disable-pip-version-check gdown
           rm -rf /tmp/drive && mkdir -p /tmp/drive
-          gdown --folder "$FOLDER" -O /tmp/drive --remaining-ok
+          gdown --folder "$FOLDER" -O /tmp/drive
           echo "==== downloaded ===="
           find /tmp/drive -type f -printf '%s\t%p\n' | sort -k2
 
