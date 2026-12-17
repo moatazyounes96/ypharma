@@ -1,12 +1,16 @@
-request: 2026-12-17T10:36:17Z
-commit: 8b17c8a
+request: check 1288 13:28:58
+commit: b091204
 gradle exit: 1
 ---- errors ----
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:368:26 None of the following candidates is applicable:
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:412:18 None of the following candidates is applicable:
-BUILD FAILED in 58s
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:371:49 Unresolved reference 'SolidColor'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:407:21 Unresolved reference 'Brush'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:408:13 Unresolved reference 'SolidColor'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:705:32 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:741:29 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
+BUILD FAILED in 41s
 ---- tail ----
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
@@ -14,13 +18,12 @@ BUILD FAILED in 58s
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:368:26 None of the following candidates is applicable:
-fun Modifier.background(brush: Brush, shape: Shape = ..., alpha: Float = ...): Modifier
-fun Modifier.background(color: Color, shape: Shape = ...): Modifier
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:412:18 None of the following candidates is applicable:
-fun Modifier.background(brush: Brush, shape: Shape = ..., alpha: Float = ...): Modifier
-fun Modifier.background(color: Color, shape: Shape = ...): Modifier
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797503803048.json
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:371:49 Unresolved reference 'SolidColor'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:407:21 Unresolved reference 'Brush'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:408:13 Unresolved reference 'SolidColor'.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:705:32 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:741:29 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797506958778.json
 
 FAILURE: Build failed with an exception.
 
@@ -35,5 +38,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 58s
+BUILD FAILED in 41s
 17 actionable tasks: 14 executed, 3 from cache
