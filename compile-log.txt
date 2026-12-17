@@ -1,35 +1,39 @@
-request: class_template marker: pair rows carry provenance and show «قالب فئة»
-commit: 3240590
-gradle exit: 0
+request: 2026-12-17T10:36:17Z
+commit: 8b17c8a
+gradle exit: 1
 ---- errors ----
-BUILD SUCCESSFUL in 1m 11s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:368:26 None of the following candidates is applicable:
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:412:18 None of the following candidates is applicable:
+BUILD FAILED in 58s
 ---- tail ----
-Starting a Gradle Daemon (subsequent builds will be faster)
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
-> Task :app:generateDebugResValues FROM-CACHE
-> Task :app:processDebugGoogleServices FROM-CACHE
-> Task :app:checkDebugAarMetadata
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:packageDebugResources
-> Task :app:mergeDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug FROM-CACHE
-> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/BiometricVault.kt:44:14 'fun setUserAuthenticationValidityDurationSeconds(p0: Int): KeyGenParameterSpec.Builder' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/reminders/ui/BatteryOptimizationGuideScreen.kt:48:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1514:25 Condition is always 'true'.
-w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797484414786.json
 
-BUILD SUCCESSFUL in 1m 11s
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:368:26 None of the following candidates is applicable:
+fun Modifier.background(brush: Brush, shape: Shape = ..., alpha: Float = ...): Modifier
+fun Modifier.background(color: Color, shape: Shape = ...): Modifier
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:412:18 None of the following candidates is applicable:
+fun Modifier.background(brush: Brush, shape: Shape = ..., alpha: Float = ...): Modifier
+fun Modifier.background(color: Color, shape: Shape = ...): Modifier
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797503803048.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 58s
 17 actionable tasks: 14 executed, 3 from cache
