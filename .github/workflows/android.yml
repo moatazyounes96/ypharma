@@ -427,36 +427,19 @@ jobs:
           fi
           echo "guard refused the unsigned APK, which is the behaviour the publish depends on"
 
-      # Puts the signed APK on the host, at the same release path the update check reads. Skips
-      # itself when the token secret is absent, so a build without it still goes green and nothing
-      # is published by accident.
-      - name: Upload the signed APK to the release path
-        # A dispatch publishes only when the publish input is on. A push to main is unchanged: it
-        # publishes as it always has, because this workflow's push behaviour is not ours to alter.
-        if: ${{ github.event_name == 'push' || inputs.publish }}
+      - name: Publish the signed APK to R2
+        if: ${{ inputs.publish }}
         env:
-          CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
-          CPANEL_USER: ${{ vars.CPANEL_USER || 'kineticegypt' }}
-          CPANEL_HOST: ${{ vars.CPANEL_HOST || 'kineticegypt.com:2083' }}
-          VERSION_NAME: ${{ inputs.version_name }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
         run: |
           set -euo pipefail
-          if [ -z "${CPANEL_TOKEN:-}" ]; then
-            echo "::warning::CPANEL_TOKEN is not set: the signed APK stays in the artifact and nothing is published"
-            exit 0
-          fi
-          [ -f app-release-signed.apk ] || { echo "::error::no signed APK to upload"; exit 1; }
-          name="ypharma-${VERSION_NAME:-$GITHUB_RUN_NUMBER}.apk"
-          cp app-release-signed.apk "/tmp/$name"
-          echo "uploading $name ($(stat -c%s /tmp/$name) bytes) to /releases"
-          resp=$(curl -sS --fail-with-body -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
-            -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "dir=/public_html/ypharma.kineticegypt.com/releases" \
-            -F "file-1=@/tmp/$name") || { echo "::error::cPanel upload request failed"; exit 1; }
-          echo "$resp" | head -c 1500
-          echo
-          echo "$resp" | grep -q '"status":1' || { echo "::error::cPanel refused the upload"; exit 1; }
-          echo "uploaded $name"
+          aws s3 cp app-release-signed.apk \
+            "s3://${{ secrets.R2_BUCKET }}/releases/ypharma-${{ inputs.version_name }}.apk" \
+            --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
+            --content-type application/vnd.android.package-archive \
+            --checksum-algorithm CRC32
 
       - name: Optional x86_64 emulator APK
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.universal_apk }}
