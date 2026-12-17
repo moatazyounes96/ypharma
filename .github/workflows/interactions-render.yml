@@ -76,8 +76,9 @@ jobs:
           n=$(find /tmp/rendered -name '*.png' | wc -l | tr -d ' ')
           echo "frames: $n"
           if [ "$n" -lt 4 ]; then
-            echo "::warning::only $n frames produced; ci/interactions-frames is left untouched"
-            exit 0
+            echo "::error::only $n frames produced; the render step produced no usable output"
+            tail -60 render.log 2>/dev/null || true
+            exit 1
           fi
           cd /tmp/rendered
           git init -q
