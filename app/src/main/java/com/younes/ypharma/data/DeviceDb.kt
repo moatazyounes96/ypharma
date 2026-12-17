@@ -136,6 +136,67 @@ object DeviceDb {
             metaName = "logos.v1.meta",
             optional = true,
         ),
+        /**
+         * The five per-domain packs that replace Static, Changing and Leaflet. Each is its own file
+         * with its own version and signature, so a dose change costs the doses file and nothing else.
+         * They stay optional until their Worker routes exist: a build that required them would make
+         * every phone ask for a path the host does not serve yet.
+         */
+        Medicines(
+            key = "medicines",
+            labelAr = "بيانات الأدوية",
+            labelEn = "Medicine data",
+            codec = "xz",
+            dbName = "medicines.v1.db",
+            partName = "medicines.v1.db.part",
+            versionName = "medicines.v1.version",
+            metaName = "medicines.v1.meta",
+            optional = true,
+        ),
+        Leaflets(
+            key = "leaflets",
+            labelAr = "نشرات الأدوية",
+            labelEn = "Leaflet text",
+            codec = "gzip",
+            dbName = "leaflets.v1.db",
+            partName = "leaflets.v1.db.part",
+            versionName = "leaflets.v1.version",
+            metaName = "leaflets.v1.meta",
+            optional = true,
+        ),
+        Interactions(
+            key = "interactions",
+            labelAr = "التداخلات الدوائية",
+            labelEn = "Interactions",
+            codec = "xz",
+            dbName = "interactions.v1.db",
+            partName = "interactions.v1.db.part",
+            versionName = "interactions.v1.version",
+            metaName = "interactions.v1.meta",
+            optional = true,
+        ),
+        Doses(
+            key = "doses",
+            labelAr = "الجرعات",
+            labelEn = "Dose rules",
+            codec = "xz",
+            dbName = "doses.v1.db",
+            partName = "doses.v1.db.part",
+            versionName = "doses.v1.version",
+            metaName = "doses.v1.meta",
+            optional = true,
+        ),
+        Prices(
+            key = "prices",
+            labelAr = "الأسعار",
+            labelEn = "Prices",
+            codec = "xz",
+            dbName = "prices.v1.db",
+            partName = "prices.v1.db.part",
+            versionName = "prices.v1.version",
+            metaName = "prices.v1.meta",
+            optional = true,
+        ),
         Leaflet(
             key = "leaflet",
             labelAr = "نشرات الأدوية",
