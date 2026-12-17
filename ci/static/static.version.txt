@@ -9,7 +9,7 @@
  "key_id": "ypharma-db-2026a",
  "part": "static",
  "products": 81091,
- "sha256": "039d352b72e85a63776d441426a3f101dad8dfe73042ec4a603d56172d57567a",
- "sig": "MEQCIHAAdS7JrFrk3PYQ4bEuGtaMxTYJbPLGrz__jue6endsAiBm7Slsw7VYV_AxmE9FELCmU4mO2MyuY6Qazl8A3l3YwQ",
- "version": 2026121736
+ "sha256": "8102d5d42ccd8620a7c50a0ee119058724d7a2cc0dd8c13a8ab7f22aa03cf29c",
+ "sig": "MEUCIA0Kof-x-iE_S1reP5nLAiXMMEDt-BnaZyxTPSWHRAp0AiEApduQDrQ8n8Uu4iBgzV1b5txal0izr3Ee3PM6HHngJIU",
+ "version": 2026121737
 }
