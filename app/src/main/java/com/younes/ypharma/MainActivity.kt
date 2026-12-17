@@ -598,6 +598,7 @@ private fun AppNavHost(lang: AppLanguage) {
                         arabic = lang == AppLanguage.ARABIC,
                         onBack = { nav.popBackStack() },
                         onOpenUpdates = { nav.navigate("updates?setup=true") { launchSingleTop = true } },
+                        onOpenReminders = { nav.navigate("add_reminder") { launchSingleTop = true } },
                         onSelectTab = { id ->
                             val r = when (id) {
                                 "interact" -> "interactions"

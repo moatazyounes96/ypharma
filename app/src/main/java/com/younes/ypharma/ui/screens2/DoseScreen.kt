@@ -191,7 +191,8 @@ fun DoseScreen(
     productName: String? = null,
     onBack: () -> Unit = {},
     onSelectTab: (String) -> Unit = {},
-    onOpenUpdates: () -> Unit = {}
+    onOpenUpdates: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
@@ -398,7 +399,11 @@ fun DoseScreen(
             DoseHeaderFour(
                 tokens = four,
                 ar = arabic,
-                title = if (arabic) "حاسبة الجرعة" else "Dose calculator",
+                title = if (doseStep == 1) {
+                    if (arabic) "اختيار الدواء" else "Choose a medicine"
+                } else {
+                    if (arabic) "حاسبة الجرعة" else "Dose calculator"
+                },
                 subtitle = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
                 else "Label-sourced dosing, with the source on every rule",
                 step = doseStep,
@@ -419,8 +424,8 @@ fun DoseScreen(
                     else -> if (arabic) "قواعد الجرعات تحت المراجعة" else "Dosing rules pending clinical review"
                 },
                 body = when {
-                    missingChanging -> if (arabic) "قم بتحميل قاعدة التفاعلات والجرعات من صفحة التحديثات لتشغيل الحاسبة بدون إنترنت."
-                        else "Download the interactions & doses database from Updates to use the calculator offline."
+                    missingChanging -> if (arabic) "قم بتحميل حزمة الجرعات الدوائية من صفحة التحديثات لتشغيل الحاسبة بدون إنترنت."
+                        else "Download the dosing database from Updates to use the calculator offline."
                     releaseUnknown -> if (arabic) "لم يستطع التطبيق التحقق من حالة الإصدار الآن، فلا تُحسب أي جرعة. تحقّق من قاعدة البيانات ثم افتح هذه الشاشة مرة أخرى."
                         else "The app could not check the release state just now, so no dose is calculated. Check the database and open this screen again."
                     else -> if (arabic) "الحاسبة غير مفعّلة. لا تُحسب أي جرعة حتى تُعتمد القواعد المراجعة ويُفتح مفتاح الإصدار."
@@ -1162,6 +1167,8 @@ fun DoseScreen(
                                             showIndication = applicable.size > 1,
                                             singleIngredient = state.ingredientCount == 1,
                                             concentrationComponent = state.concentrationComponent,
+                                            medicineName = selectedName,
+                                            onOpenReminders = onOpenReminders,
                                         )
                                     }
                                 }
@@ -1379,6 +1386,8 @@ private fun RuleCard(
     // talking about the same ingredient. Anything else fails closed (main, 2026-12-13).
     singleIngredient: Boolean = false,
     concentrationComponent: String? = null,
+    medicineName: String? = null,
+    onOpenReminders: () -> Unit = {},
 ) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
@@ -1618,6 +1627,49 @@ private fun RuleCard(
         rule.sourceUrl?.let {
             Spacer(Modifier.height(2.dp))
             Text(it, style = ddSt(9.5f, FontWeight.Medium, emerald))
+        }
+        if (perDose != null) {
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tokens.brand)
+                    .clickable {
+                        val med = medicineName?.takeIf { it.isNotBlank() } ?: ""
+                        val amt = if (Math.abs(perDose.second - perDose.first) < 0.001) {
+                            "${fmt(perDose.first)} $unit"
+                        } else {
+                            "${fmt(perDose.first)} - ${fmt(perDose.second)} $unit"
+                        }
+                        val freq = when (dosesPerDay) {
+                            1 -> if (arabic) "كل 24 ساعة" else "every 24h"
+                            2 -> if (arabic) "كل 12 ساعة" else "every 12h"
+                            3 -> if (arabic) "كل 8 ساعات" else "every 8h"
+                            4 -> if (arabic) "كل 6 ساعات" else "every 6h"
+                            else -> if (arabic) "$dosesPerDay مرات يومياً" else "${dosesPerDay}x/day"
+                        }
+                        val summary = listOfNotNull(
+                            med.takeIf { it.isNotBlank() },
+                            amt,
+                            freq,
+                        ).joinToString(" · ")
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(summary))
+                        onOpenReminders()
+                    }
+                    .padding(vertical = 10.dp, horizontal = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                YpIcon(YpIcons.DoseClock, null, Color.White, size = 16.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (arabic) "إضافة الجرعة إلى التنبيهات" else "Add dose to Reminders",
+                    style = ddSt(12f, FontWeight.ExtraBold, Color.White),
+                    maxLines = 1,
+                )
+            }
         }
         }
     }

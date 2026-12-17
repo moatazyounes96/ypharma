@@ -12,23 +12,6 @@ import android.content.Context
  */
 internal object LocalInteractions {
 
-    private data class ProdInfo(
-        val rowNo: Long,
-        val productId: String,
-        val nameEn: String,
-        val ingredients: List<IngInfo>,
-        val gapReason: String? = null,
-    )
-
-    private data class IngInfo(
-        val id: String,
-        val nameEn: String,
-        val nameAr: String?,
-        // 'owner_spelling_unverified' when the Arabic name is the owner's own spelling rather than an
-        // official Arabic name. Null on packs that predate the column.
-        val nameSource: String? = null,
-    )
-
     /** Which local pack an interaction read needs and does not have, or null when both are open. */
     fun missingPart(ctx: Context): DeviceDb.Part? {
         if (DeviceDb.catalogueDb(ctx) == null) return DeviceDb.Part.Medicines

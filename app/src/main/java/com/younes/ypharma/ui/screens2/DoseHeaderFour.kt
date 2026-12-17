@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +60,33 @@ internal fun DoseHeaderFour(
             .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
             .background(tokens.header),
     ) {
+        // Tilted (-12°) subtle precision-drop watermark at 11% white: never a medical cross (+).
+        Canvas(
+            Modifier
+                .size(100.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = (-10).dp, y = 6.dp)
+                .rotate(-12f),
+        ) {
+            val s = size.width / 100f
+            val ink = Color.White.copy(alpha = 0.11f)
+            val fillInk = Color.White.copy(alpha = 0.032f)
+            drawRoundRect(
+                color = ink,
+                topLeft = Offset(18f * s, 14f * s),
+                size = androidx.compose.ui.geometry.Size(64f * s, 72f * s),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16f * s, 16f * s),
+                style = Stroke(width = 4.5f * s),
+            )
+            drawRoundRect(
+                color = fillInk,
+                topLeft = Offset(30f * s, 26f * s),
+                size = androidx.compose.ui.geometry.Size(40f * s, 14f * s),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * s, 6f * s),
+            )
+            drawLine(ink, Offset(32f * s, 54f * s), Offset(68f * s, 54f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
+            drawLine(ink, Offset(32f * s, 69f * s), Offset(54f * s, 69f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -143,7 +176,7 @@ internal fun DoseStepper(
             Box(
                 Modifier
                     .weight(1f)
-                    .height(3.dp)
+                    .height(4.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         if (on) tokens.accent(Color(0xFFC81E42), Color(0xFFFB7185))

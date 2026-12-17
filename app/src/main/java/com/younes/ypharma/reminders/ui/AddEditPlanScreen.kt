@@ -277,7 +277,7 @@ fun AddEditPlanScreen(
                                             scope.launch {
                                                 resolvingHit = true
                                                 try {
-                                                    // Resolve ingredient IDs locally from Part.Static so personal reminders stay offline.
+                                                    // Resolve ingredient IDs locally from Part.Medicines so personal reminders stay offline.
                                                     val localIds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                                         com.younes.ypharma.data.LocalInteractions.localIngredientIdsForRow(context, hit.rowNo)
                                                     }
