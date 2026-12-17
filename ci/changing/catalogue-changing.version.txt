@@ -1,0 +1,14 @@
+{
+ "alg": "ES256",
+ "built": "2026-12-17",
+ "bytes": 40414732,
+ "codec": "xz",
+ "db_bytes": 560701440,
+ "db_sha256": "7308bae95e72df5b07536bec0c4dda5b83eab331bb156bc7b01aade361bc603a",
+ "file": "catalogue-changing.v1.db.xz",
+ "key_id": "ypharma-db-2026a",
+ "part": "changing",
+ "sha256": "809cb4193d6dee0b786ba9fe1ec3b5bf5c07fca3f028841a5d3b45c19608b480",
+ "sig": "MEQCIFt1RPrccjdYDDxjm6jPWQCqrY7Ov4_8cwv2p7gQIucRAiARQgMYfMpHQgXnX6tVZNoGfwCT1W0YKSk2QhNihkD77g",
+ "version": 2026121746
+}
