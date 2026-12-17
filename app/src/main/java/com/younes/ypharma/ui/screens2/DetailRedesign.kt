@@ -276,8 +276,6 @@ internal data class DdHeroModel(
     val priceButtonLabel: String,
     val priceAvailable: Boolean,
     val priceBusy: Boolean,
-    /** Availability as a percentage (0-100), or null when nothing measured it. */
-    val availabilityPct: Double? = null,
 )
 
 @Composable
@@ -311,7 +309,6 @@ internal fun DdHeroCard(
                             modifier = Modifier.weight(1f).testTag("detail-primary-name"),
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     model.priceNumber?.let { num ->
                         Box(
                             Modifier
@@ -342,8 +339,6 @@ internal fun DdHeroCard(
                                 }
                             }
                         }
-                    }
-                        DdAvailabilityStars(model.availabilityPct, ar = model.currencyLeads, tokens = tokens)
                     }
                 }
 
@@ -910,47 +905,6 @@ private fun DdStar(size: Dp, color: Color) {
         withTransform({ scale(k, k, Offset.Zero) }) {
             drawPath(path, color)
         }
-    }
-}
-
-/**
- * The percentage one full star stands for. Five stars read as 85%, not 100%: Moa's scale, 17 Dec
- * 2026, so one star is 17%. It lives here as one constant because the divisor is the number most
- * likely to change, and nothing else in the composable should have to move with it.
- */
-internal const val AVAILABILITY_PCT_PER_STAR = 17.0
-internal const val AVAILABILITY_STARS = 5
-
-/** Filled stars for a percentage, or null when nothing measured it. */
-internal fun availabilityFilledStars(pct: Double?): Int? {
-    if (pct == null || pct.isNaN()) return null
-    val filled = kotlin.math.round(pct / AVAILABILITY_PCT_PER_STAR).toInt()
-    return filled.coerceIn(0, AVAILABILITY_STARS)
-}
-
-/**
- * The availability row: five stars and the percentage under them. A product nobody measured draws
- * nothing at all, because "we did not measure" is not "unavailable"; a measured zero draws five
- * empty stars and "0%", which is a fact about the product.
- */
-@Composable
-internal fun DdAvailabilityStars(pct: Double?, ar: Boolean, tokens: DdTokens) {
-    val filled = availabilityFilledStars(pct) ?: return
-    val shown = kotlin.math.round(pct ?: 0.0).toInt()
-    Column(horizontalAlignment = Alignment.End) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (n in 1..AVAILABILITY_STARS) {
-                DdStar(
-                    11.dp,
-                    if (n <= filled) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.30f),
-                )
-            }
-        }
-        Text(
-            com.younes.ypharma.ArNum.digits("$shown", ar) + "%",
-            style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
-            modifier = Modifier.testTag("detail-availability-pct"),
-        )
     }
 }
 

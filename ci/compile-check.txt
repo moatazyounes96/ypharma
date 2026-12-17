@@ -8,4 +8,3 @@ fallback commit
 form code plumbing
 form rule flip
 publish gate
-stars
