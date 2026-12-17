@@ -24,6 +24,9 @@ internal object LocalInteractions {
         val id: String,
         val nameEn: String,
         val nameAr: String?,
+        // 'owner_spelling_unverified' when the Arabic name is the owner's own spelling rather than an
+        // official Arabic name. Null on packs that predate the column.
+        val nameSource: String? = null,
     )
 
     /** Which local pack an interaction read needs and does not have, or null when both are open. */
@@ -87,9 +90,17 @@ internal object LocalInteractions {
                 ).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" }
 
                 val ings = ArrayList<IngInfo>()
+                // name_source arrives with static 2026121706. A pack that predates it answers the probe
+                // with an error, and the name is simply read without the flag rather than failing the screen.
+                val hasNameSource = try {
+                    staticDb.rawQuery("SELECT name_source FROM ingredient LIMIT 1", null).use { true }
+                } catch (e: Exception) {
+                    false
+                }
+                val sourceCol = if (hasNameSource) ", i.name_source" else ""
                 staticDb.rawQuery(
                     """
-                    SELECT DISTINCT i.ingredient_id, i.inn_name, i.inn_name_ar
+                    SELECT DISTINCT i.ingredient_id, i.inn_name, i.inn_name_ar$sourceCol
                     FROM product_ingredient pi
                     JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
                     WHERE pi.product_id = ?
@@ -100,7 +111,8 @@ internal object LocalInteractions {
                         val id = c.getString(0) ?: continue
                         val nEn = c.getString(1) ?: ""
                         val nAr = if (c.isNull(2)) null else c.getString(2)
-                        ings.add(IngInfo(id, nEn, nAr))
+                        val nSrc = if (hasNameSource && !c.isNull(3)) c.getString(3) else null
+                        ings.add(IngInfo(id, nEn, nAr, nSrc))
                     }
                 }
                 // Why the build left this product unlinked. The table arrives with the same pack as
@@ -121,7 +133,10 @@ internal object LocalInteractions {
             val productsByIng = HashMap<String, MutableList<ProdInfo>>()
             for (p in resolved) {
                 for (ing in p.ingredients) {
-                    ingNameById.putIfAbsent(ing.id, ing.nameEn)
+                    // A pair header is a plain string, so a name that is the owner's own spelling rather than
+                    // an official one carries the same marker here that the ingredient list carries.
+                    val shown = ing.nameEn + if (ing.nameSource == "owner_spelling_unverified") " (unverified spelling)" else ""
+                    ingNameById.putIfAbsent(ing.id, shown)
                     productsByIng.getOrPut(ing.id) { ArrayList() }.add(p)
                 }
             }
@@ -156,7 +171,8 @@ internal object LocalInteractions {
                     """
                     SELECT p.ingredient_a_id, p.ingredient_b_id, p.low_evidence,
                            t.severity, t.mechanism, t.management, t.evidence_level,
-                           t.source_name, t.source_licence, t.source_attribution, t.citation
+                           t.source_name, t.source_licence, t.source_attribution, t.citation,
+                           t.provenance
                     FROM interaction_pair p
                     JOIN interaction_text t ON t.id = p.rule_id
                     WHERE p.ingredient_a_id IN ($placeholders)
@@ -181,6 +197,9 @@ internal object LocalInteractions {
                         val srcLic = if (c.isNull(8)) null else c.getString(8)?.takeIf { it.isNotBlank() }
                         val srcAttr = if (c.isNull(9)) null else c.getString(9)?.takeIf { it.isNotBlank() }
                         val citation = if (c.isNull(10)) null else c.getString(10)?.takeIf { it.isNotBlank() }
+                        // 'class_template' marks a row whose severity and text came from a class template in the
+                        // owner's review rather than from the drug's own source; the screen labels those rows.
+                        val prov = try { if (c.isNull(11)) null else c.getString(11)?.takeIf { it.isNotBlank() } } catch (_: Exception) { null }
 
                         if (datasetName.isEmpty() && srcName.isNotBlank()) datasetName = srcName
                         if (datasetLicense.isEmpty() && !srcLic.isNullOrBlank()) datasetLicense = srcLic
@@ -211,6 +230,7 @@ internal object LocalInteractions {
                                 sourceKind = "label_via_dataset",
                                 sourceLicence = srcLic,
                                 sourceAttribution = srcAttr,
+                                provenance = prov,
                             )
                             for (wp in withinProds) {
                                 withinByRow.getOrPut(wp.rowNo) { ArrayList() }.add(ip)
@@ -236,6 +256,7 @@ internal object LocalInteractions {
                                     sourceLicence = srcLic,
                                     sourceAttribution = srcAttr,
                                     lowEvidence = lowEv,
+                                    provenance = prov,
                                 )
                             )
                         }
@@ -251,6 +272,7 @@ internal object LocalInteractions {
                         nameAr = ing.nameAr,
                         covered = cov,
                         datasetName = if (cov) datasetName.ifBlank { null } else null,
+                        nameSource = ing.nameSource,
                     )
                 }
                 val covCount = mappedIngs.count { it.covered }

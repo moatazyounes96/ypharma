@@ -1,1 +1,1 @@
-compile request 2026-12-16T18:05:28Z
+class_template marker: pair rows carry provenance and show «قالب فئة»

@@ -298,7 +298,11 @@ data class InteractionIngredient(
     val name: String,
     val nameAr: String?,
     val covered: Boolean,
-    val datasetName: String?
+    val datasetName: String?,
+    // 'owner_spelling_unverified' when the Arabic name is the owner's own spelling from his interaction
+    // sheets and no official Arabic name could be sourced. The screen marks those names; null means the
+    // name comes from the catalogue and is shown as-is.
+    val nameSource: String? = null
 )
 
 /**
@@ -324,6 +328,12 @@ data class InteractionPair(
     val a: String,
     val b: String,
     val severity: String,
+    /**
+     * 'class_template' when the row's severity, text and recommendation come from a class template in the
+     * owner's review rather than from the drug's own source text. The screen marks those rows; null means
+     * the row is the source's own wording.
+     */
+    val provenance: String? = null,
     val mechanism: String?,
     val management: String?,
     val citation: String?,
@@ -389,14 +399,16 @@ data class SelectionPair(
     val sourceKind: String,
     val sourceLicence: String?,
     val sourceAttribution: String?,
-    val lowEvidence: Boolean
+    val lowEvidence: Boolean,
+    val provenance: String? = null
 ) {
     /** The same row in the shape the pair block already renders. */
     fun asPair(): InteractionPair = InteractionPair(
         a = a, b = b, severity = severity, mechanism = mechanism, management = management,
         citation = citation, sourceName = sourceName, sourceVersion = sourceVersion.orEmpty(),
         sourceSetId = sourceSetId, evidenceLevel = evidenceLevel,
-        sourceKind = sourceKind, sourceLicence = sourceLicence, sourceAttribution = sourceAttribution
+        sourceKind = sourceKind, sourceLicence = sourceLicence, sourceAttribution = sourceAttribution,
+        provenance = provenance
     )
 }
 

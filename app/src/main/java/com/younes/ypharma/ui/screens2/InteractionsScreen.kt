@@ -692,6 +692,16 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                     )
                 }
             }
+            // A row whose grade and wording came from a class template says so, so a template-derived severity
+            // is never read as the drug's own source evidence. The provenance stays in the data; this is display only.
+            if (p.provenance == "class_template") {
+                DdPill(
+                    text = if (arabic) "قالب فئة" else "class template",
+                    background = tint.copy(alpha = 0.18f),
+                    foreground = tint,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             Spacer(Modifier.width(8.dp))
             DdPill(
                 text = severityLabel(p.severity, arabic),
@@ -818,7 +828,11 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
         else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
     )
     d.ingredients.forEach { ing ->
-        val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
+        // A name that is the owner's own spelling rather than an official Arabic name says so, in both
+        // languages, so nothing on this row can be read as an official name for the substance.
+        val unverified = ing.nameSource == "owner_spelling_unverified"
+        val label = (if (arabic) (ing.nameAr ?: ing.name) else ing.name) +
+            if (unverified) (if (arabic) " (اسم غير موثّق)" else " (unverified spelling)") else ""
         // "has records in this file" / "no record in this file". Not "not an interaction substance":
         // an ingredient can be absent from the dataset because it was never sourced, which is a
         // different fact from having been checked and found clean (owner, 16 Dec 2026).
