@@ -728,5 +728,11 @@ private fun ImageVector.Builder.mark(d: String) = addPath(
 
 /** A sub-group the sheet rotates (the tilted tablet, the falling drop). */
 private fun ImageVector.Builder.rotated(degrees: Float, pivotX: Float, pivotY: Float,
-    block: ImageVector.Builder.() -> Unit) =
-    addGroup(rotate = degrees, pivotX = pivotX, pivotY = pivotY) { block() }
+    block: ImageVector.Builder.() -> Unit): ImageVector.Builder {
+    // This Compose's addGroup has no block parameter: the group is opened, the paths are added, and
+    // clearGroup() closes it. Same shape as YpRouteIcons.kt, which is the pattern already in the tree.
+    addGroup(rotate = degrees, pivotX = pivotX, pivotY = pivotY)
+    block()
+    clearGroup()
+    return this
+}
