@@ -1,0 +1,295 @@
+package com.younes.ypharma.data
+
+import android.content.Context
+
+/**
+ * The dose rows the shipped packs actually carry, read through the keys they are stored under.
+ *
+ * The packs moved: `product_dose_profile` is now keyed by `yp_med` and has no `product_id` column,
+ * so the older read (`WHERE product_id = ?`) throws "no such column" and the screen said "not
+ * linked" for every product. The rows themselves live in `dose_rule_generic` (34,956 of them) and a
+ * product reaches them through `product_dose_link`, which carries the product's own `yp_med`, the
+ * ingredient code its rules hang on, and - for a fixed combination - the `set_key` that names the
+ * combination's own rules.
+ *
+ * Everything here is read-only and offline. Nothing computes a dose: the file's own sentence is the
+ * dose, and this layer only carries it, with its population, its limits and its source.
+ */
+data class GenericDoseRule(
+    val doseId: String,
+    /** The substance this rule is written for, as the file codes it (YP-ING-…). */
+    val ingredientCode: String,
+    val ingredientNameAr: String?,
+    val ingredientNameEn: String?,
+    /** The file's own word for who the rule is for: adult, child, elderly… */
+    val population: String?,
+    val populationAr: String?,
+    val indication: String?,
+    /** How the file says the dose is worked out: fixed, per kg, per square metre… */
+    val calcMethod: String?,
+    val calcMethodAr: String?,
+    val ageMin: Double?,
+    val ageMax: Double?,
+    val ageUnit: String?,
+    val weightMinKg: Double?,
+    val weightMaxKg: Double?,
+    /** The dose as the source words it. Null when the file has no usable text for this row. */
+    val doseText: String?,
+    val dosePerKg: String?,
+    val frequencyText: String?,
+    val maxSingleText: String?,
+    val maxDailyText: String?,
+    val routeForm: String?,
+    val sourceName: String?,
+    val sourceUrl: String?,
+    val note: String?,
+    /** `is_dose_text_usable`: false on the rows the build knows cannot be shown as a dose. */
+    val usable: Boolean,
+    val status: String?,
+    /** True when the row came from the combination table rather than the per-substance one. */
+    val fromCombination: Boolean = false,
+)
+
+/** One product's dose answer: who it is, what it links to, and the rows in the file's own order. */
+data class ProductDose(
+    val ypMed: String,
+    val tradeNameAr: String?,
+    val tradeNameEn: String?,
+    /** 'منفرد' or the combination kind the build recorded. */
+    val combinationType: String?,
+    val ingredientCodes: String?,
+    val ruleCount: Int,
+    val weightRuleCount: Int,
+    val ageRuleCount: Int,
+    val fixedRuleCount: Int,
+    val rules: List<GenericDoseRule>,
+) {
+    /** The rows a screen may show as a dose: usable text, in the file's order. */
+    val shownRules: List<GenericDoseRule> get() = rules.filter { it.usable && !it.doseText.isNullOrBlank() }
+    /** Rows the file keeps but cannot show as a dose, counted so the screen can say so honestly. */
+    val withheldCount: Int get() = rules.size - shownRules.size
+}
+
+sealed class GenericDoseLookup {
+    data class Loaded(val product: ProductDose) : GenericDoseLookup()
+    /** The product is in the catalogue but the dose file has no link for it. */
+    data object NotCovered : GenericDoseLookup()
+    /** The doses or medicines pack is not on this phone yet. */
+    data object NotInstalled : GenericDoseLookup()
+    data class Failed(val message: String) : GenericDoseLookup()
+}
+
+internal object LocalDoseGeneric {
+
+    fun lookup(ctx: Context, legacyRow: Long): GenericDoseLookup {
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return GenericDoseLookup.NotInstalled
+        val doses = DeviceDb.dosesDb(ctx) ?: return GenericDoseLookup.NotInstalled
+        return read(medicines, doses, legacyRow)
+    }
+
+    fun lookupByMed(ctx: Context, ypMed: String): GenericDoseLookup {
+        val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
+            ?: return GenericDoseLookup.NotInstalled
+        val doses = DeviceDb.dosesDb(ctx) ?: return GenericDoseLookup.NotInstalled
+        return readMed(medicines, doses, ypMed)
+    }
+
+    /** The row number the search and the product page use, resolved to the product's own code. */
+    internal fun ypMedForRow(medicines: DeviceDb.DbHandle, legacyRow: Long): String? {
+        try {
+            medicines.rawQuery("SELECT yp_med FROM product WHERE legacy_row_id = ? LIMIT 1", arrayOf(legacyRow.toString()))
+                .use { c -> if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)?.takeIf { it.isNotBlank() } }
+        } catch (_: Exception) {
+            // A pack that predates the column answers with an error; the identifier table is next.
+        }
+        val uuid = try {
+            medicines.rawQuery(
+                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                arrayOf(legacyRow.toString()),
+            ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        } catch (_: Exception) {
+            null
+        }
+        if (uuid != null) {
+            try {
+                medicines.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(uuid))
+                    .use { c -> if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)?.takeIf { it.isNotBlank() } }
+            } catch (_: Exception) {
+                return null
+            }
+        }
+        return null
+    }
+
+    internal fun read(medicines: DeviceDb.DbHandle, doses: DeviceDb.DbHandle, legacyRow: Long): GenericDoseLookup {
+        val ypMed = ypMedForRow(medicines, legacyRow) ?: return GenericDoseLookup.NotCovered
+        return readMed(medicines, doses, ypMed)
+    }
+
+    internal fun readMed(medicines: DeviceDb.DbHandle, doses: DeviceDb.DbHandle, ypMed: String): GenericDoseLookup {
+        return try {
+            var tradeAr: String? = null
+            var tradeEn: String? = null
+            var combinationType: String? = null
+            var doseKey: String? = null
+            var setKey: String? = null
+            var ingredientCodes: String? = null
+            var ruleCount = 0
+            var weightRules = 0
+            var ageRules = 0
+            var fixedRules = 0
+            val linked = doses.rawQuery(
+                "SELECT trade_ar, trade_en, combination_type, dose_key, set_key, ingredient_codes," +
+                    " rule_count, weight_rule_count, age_rule_count, fixed_rule_count" +
+                    " FROM product_dose_link WHERE yp_med = ? LIMIT 1",
+                arrayOf(ypMed),
+            ).use { c ->
+                if (!c.moveToFirst()) return@use false
+                tradeAr = if (c.isNull(0)) null else c.getString(0)
+                tradeEn = if (c.isNull(1)) null else c.getString(1)
+                combinationType = if (c.isNull(2)) null else c.getString(2)
+                doseKey = if (c.isNull(3)) null else c.getString(3)?.takeIf { it.isNotBlank() }
+                setKey = if (c.isNull(4)) null else c.getString(4)?.takeIf { it.isNotBlank() }
+                ingredientCodes = if (c.isNull(5)) null else c.getString(5)
+                ruleCount = if (c.isNull(6)) 0 else c.getInt(6)
+                weightRules = if (c.isNull(7)) 0 else c.getInt(7)
+                ageRules = if (c.isNull(8)) 0 else c.getInt(8)
+                fixedRules = if (c.isNull(9)) 0 else c.getInt(9)
+                true
+            }
+            if (!linked) return GenericDoseLookup.NotCovered
+
+            // The catalogue's own names are the fallback when the link row carries none.
+            if (tradeAr.isNullOrBlank() || tradeEn.isNullOrBlank()) {
+                try {
+                    medicines.rawQuery(
+                        "SELECT trade_name_ar, trade_name_en FROM product WHERE yp_med = ? LIMIT 1",
+                        arrayOf(ypMed),
+                    ).use { c ->
+                        if (c.moveToFirst()) {
+                            if (tradeAr.isNullOrBlank() && !c.isNull(0)) tradeAr = c.getString(0)
+                            if (tradeEn.isNullOrBlank() && !c.isNull(1)) tradeEn = c.getString(1)
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Names are decoration here; the codes and the rules are the answer.
+                }
+            }
+
+            val rules = ArrayList<GenericDoseRule>()
+            if (doseKey != null) {
+                doses.rawQuery(
+                    "SELECT dose_id, yp_ing, ingredient_name_ar, ingredient_name_en, population, population_ar," +
+                        " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
+                        " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
+                        " route_form, source_name, source_url, note, is_dose_text_usable, status" +
+                        " FROM dose_rule_generic WHERE yp_ing = ?" +
+                        " ORDER BY population, indication, age_min, weight_min_kg",
+                    arrayOf(doseKey),
+                ).use { c ->
+                    while (c.moveToNext()) rules.add(genericRow(c))
+                }
+            }
+            if (setKey != null) {
+                try {
+                    doses.rawQuery(
+                        "SELECT cdose_id, ingredient_codes, name_ar, name_en, population, population_ar," +
+                            " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
+                            " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
+                            " route_form, source_name, source_url, note, is_dose_text_usable, status" +
+                            " FROM combination_dose_rule WHERE set_key = ?" +
+                            " ORDER BY population, indication, age_min, weight_min_kg",
+                        arrayOf(setKey),
+                    ).use { c ->
+                        while (c.moveToNext()) rules.add(combinationRow(c))
+                    }
+                } catch (_: Exception) {
+                    // A pack without the combination table simply has no combination rows.
+                }
+            }
+
+            GenericDoseLookup.Loaded(
+                ProductDose(
+                    ypMed = ypMed,
+                    tradeNameAr = tradeAr,
+                    tradeNameEn = tradeEn,
+                    combinationType = combinationType,
+                    ingredientCodes = ingredientCodes,
+                    ruleCount = ruleCount,
+                    weightRuleCount = weightRules,
+                    ageRuleCount = ageRules,
+                    fixedRuleCount = fixedRules,
+                    rules = rules,
+                ),
+            )
+        } catch (e: Exception) {
+            // A failed read on installed files is not the same fact as the files being absent.
+            GenericDoseLookup.Failed("the dose read failed on this phone: " + (e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    private fun genericRow(c: android.database.Cursor): GenericDoseRule = GenericDoseRule(
+        doseId = c.getString(0) ?: "",
+        ingredientCode = c.getString(1) ?: "",
+        ingredientNameAr = str(c, 2),
+        ingredientNameEn = str(c, 3),
+        population = str(c, 4),
+        populationAr = str(c, 5),
+        indication = str(c, 6),
+        calcMethod = str(c, 7),
+        calcMethodAr = str(c, 8),
+        ageMin = num(c, 9),
+        ageMax = num(c, 10),
+        ageUnit = str(c, 11),
+        weightMinKg = num(c, 12),
+        weightMaxKg = num(c, 13),
+        doseText = str(c, 14),
+        dosePerKg = str(c, 15),
+        frequencyText = str(c, 16),
+        maxSingleText = str(c, 17),
+        maxDailyText = str(c, 18),
+        routeForm = str(c, 19),
+        sourceName = str(c, 20),
+        sourceUrl = str(c, 21),
+        note = str(c, 22),
+        usable = !c.isNull(23) && c.getInt(23) != 0,
+        status = str(c, 24),
+        fromCombination = false,
+    )
+
+    private fun combinationRow(c: android.database.Cursor): GenericDoseRule = GenericDoseRule(
+        doseId = c.getString(0) ?: "",
+        ingredientCode = c.getString(1) ?: "",
+        ingredientNameAr = str(c, 2),
+        ingredientNameEn = str(c, 3),
+        population = str(c, 4),
+        populationAr = str(c, 5),
+        indication = str(c, 6),
+        calcMethod = str(c, 7),
+        calcMethodAr = str(c, 8),
+        ageMin = num(c, 9),
+        ageMax = num(c, 10),
+        ageUnit = str(c, 11),
+        weightMinKg = num(c, 12),
+        weightMaxKg = num(c, 13),
+        doseText = str(c, 14),
+        dosePerKg = str(c, 15),
+        frequencyText = str(c, 16),
+        maxSingleText = str(c, 17),
+        maxDailyText = str(c, 18),
+        routeForm = str(c, 19),
+        sourceName = str(c, 20),
+        sourceUrl = str(c, 21),
+        note = str(c, 22),
+        usable = !c.isNull(23) && c.getInt(23) != 0,
+        status = str(c, 24),
+        fromCombination = true,
+    )
+
+    private fun str(c: android.database.Cursor, i: Int): String? =
+        if (c.isNull(i)) null else c.getString(i)?.takeIf { it.isNotBlank() }
+
+    private fun num(c: android.database.Cursor, i: Int): Double? =
+        if (c.isNull(i)) null else c.getDouble(i)
+}
