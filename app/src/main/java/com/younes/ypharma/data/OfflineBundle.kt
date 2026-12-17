@@ -209,7 +209,7 @@ internal object OfflineBundle {
      */
     fun load(ctx: Context) = synchronized(this) {
         if (rows.isNotEmpty()) return
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return
+        val db = DeviceDb.openSearch(ctx) ?: return
         val loaded = try { readAll(db) } catch (_: Exception) { emptyList() }
         rows = loaded
         byId = null
@@ -218,13 +218,13 @@ internal object OfflineBundle {
 
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
-        db.rawQuery(ALL_ROWS_SQL, null).use { c ->
+        db.rawQuery(CATALOGUE_SQL.replace("/*WHERE*/", "").replace("/*LIMIT*/", ""), null).use { c ->
             while (c.moveToNext()) out.add(rowFrom(c))
         }
         return out
     }
 
-    /** One row of [ALL_ROWS_SQL] or [SEARCH_SQL] - the two projections are the same, in this order. */
+    /** One row of [CATALOGUE_SQL] - the projection order below must match it. */
     private fun rowFrom(c: android.database.Cursor): Row = Row(
         productId = if (c.isNull(0)) null else c.getString(0),
         rowNo = c.getLong(1),
@@ -275,27 +275,6 @@ internal object OfflineBundle {
      * than two correlated subqueries per row (0.44 s against 0.81 s for 81,191 rows) and returns the
      * same ingredients, joined with " | " so one product's list stays one string.
      */
-    private const val ALL_ROWS_SQL = """
-        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
-               df.name_en, df.name_ar, p.company_id, p.atc_code,
-               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
-               co.name_en, co.name_ar,
-               (SELECT min(pk.price_egp) FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
-               (SELECT pk.pack_description_en FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1),
-               (SELECT pk.pack_description_ar FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1)
-        FROM product p
-        LEFT JOIN department d ON d.department_id = p.department_id
-        LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
-        LEFT JOIN company co ON co.company_id = p.company_id
-        LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
-        LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
-        GROUP BY p.product_id
-    """
 
     /**
      * The same result list, straight out of the catalogue file.
@@ -314,7 +293,7 @@ internal object OfflineBundle {
      * Null when there is no catalogue file, so the caller can fall back to the in-memory copy.
      */
     fun searchFromDb(ctx: Context, query: String, dept: String?, limit: Int = 80): List<SearchIdxRow>? {
-        val db = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
+        val db = DeviceDb.openSearch(ctx) ?: return null
         val q = query.trim()
         if (q.isEmpty()) return null
         val ql = normalizeAr(q)
@@ -328,7 +307,7 @@ internal object OfflineBundle {
         fun run(where: String, args: List<String>, cap: Int) {
             val thisTier = tier++
             if (out.count { it.second.priceEgp != null } >= limit) return
-            val sql = SEARCH_SQL.replace("/*WHERE*/", "WHERE " + where + deptClause)
+            val sql = CATALOGUE_SQL.replace("/*WHERE*/", "WHERE " + where + deptClause)
                 .replace("/*LIMIT*/", "LIMIT $cap")
             val full = if (target != null) args + target else args
             try {
@@ -367,22 +346,59 @@ internal object OfflineBundle {
     }
 
     /** The projection the in-memory loader uses, with a WHERE and a LIMIT the caller supplies. */
-    private const val SEARCH_SQL = """
-        SELECT p.product_id, p.rowid, d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
-               df.name_en, df.name_ar, p.company_id, p.atc_code,
+    /**
+     * One statement for both callers: the in-memory load and the per-keystroke search.
+     *
+     * The row spine is the static file - row number, company, atc, strength, ingredients and
+     * department all come from it, so a phone that updates keeps its row numbers, its deep links and
+     * the community keys. The medicines pack supplies the canonical names and, where it is safe, the
+     * form; the prices pack supplies the price and the pack text. The inner join on product_id is
+     * what matches the result list to the medicines pack: 1,779 static rows have no medicines row
+     * and drop out, and every one of them is accounted for.
+     *
+     * The form comes from medicines only when it refines or renames the same physical form, or when
+     * static had none. Where medicines would move a product to a different form, or to a less
+     * specific one, static's form stays: the pack's form assignment has a class of row-offset errors
+     * under audit, and a wrong glyph is worse than a stale one. The form is never blank.
+     */
+    private const val CATALOGUE_SQL = """
+        SELECT p.product_id, p.rowid, d.code, q.trade_name_en, q.trade_name_ar, p.strength_display,
+               CASE
+                 WHEN df.code IS NULL THEN mf.name_en
+                 WHEN mf.code IS NULL THEN df.name_en
+                 WHEN mf.code = df.code THEN mf.name_en
+                 WHEN df.code || '>' || mf.code IN (
+                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
+                     'liquid>solution', 'injection infusion solution>injection') THEN mf.name_en
+                 WHEN instr(mf.code, df.code) > 0 THEN mf.name_en
+                 ELSE df.name_en
+               END,
+               CASE
+                 WHEN df.code IS NULL THEN mf.name_ar
+                 WHEN mf.code IS NULL THEN df.name_ar
+                 WHEN mf.code = df.code THEN mf.name_ar
+                 WHEN df.code || '>' || mf.code IN (
+                     'powder_for_oral_suspension>powder', 'oral_suspension>suspension',
+                     'liquid>solution', 'injection infusion solution>injection') THEN mf.name_ar
+                 WHEN instr(mf.code, df.code) > 0 THEN mf.name_ar
+                 ELSE df.name_ar
+               END,
+               p.company_id, p.atc_code,
                group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
                co.name_en, co.name_ar,
-               (SELECT min(pk.price_egp) FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0),
-               (SELECT pk.pack_description_en FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+               (SELECT ps.price_from_egp FROM prices.product_price_summary ps
+                 WHERE ps.yp_med = q.yp_med),
+               (SELECT pk.pack_description_en FROM prices.product_pack_price pk
+                 WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1),
-               (SELECT pk.pack_description_ar FROM pack pk
-                 WHERE pk.product_id = p.product_id AND pk.is_current = 1 AND pk.price_egp > 0
+               (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
+                 WHERE pk.yp_med = q.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
                  ORDER BY pk.price_egp ASC LIMIT 1)
         FROM product p
+        JOIN medicines.product q ON q.product_id = p.product_id
         LEFT JOIN department d ON d.department_id = p.department_id
         LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id
+        LEFT JOIN medicines.dosage_form mf ON mf.dosage_form_id = q.dosage_form_id
         LEFT JOIN company co ON co.company_id = p.company_id
         LEFT JOIN product_ingredient pi ON pi.product_id = p.product_id
         LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id

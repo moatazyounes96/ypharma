@@ -943,6 +943,46 @@ object DeviceDb {
     /** The static file's handle: what the search screen reads. */
     fun open(ctx: Context): DbHandle? = open(ctx, Part.Static)
 
+    /**
+     * The handle the catalogue search reads: the static file with the medicines and prices packs
+     * attached under their part keys, so one statement can join the row spine, the canonical names
+     * and the price without copying rows between files. The base handle is opened read-only and an
+     * attach that fails only leaves that alias missing; nothing is ever written.
+     *
+     * Null when the static file is not on the phone, which is the same "no catalogue" the callers
+     * already handle.
+     */
+    fun openSearch(ctx: Context): DbHandle? = synchronized(dbLock) {
+        val base = open(ctx, Part.Static) ?: return null
+        attach(base, ctx, Part.Medicines)
+        attach(base, ctx, Part.Prices)
+        base
+    }
+
+    /** Parts already attached to the current search handle, so a second call does not re-attach. */
+    private val attachedParts = HashSet<Part>()
+
+    private fun attach(handle: DbHandle, ctx: Context, part: Part) {
+        if (!attachedParts.add(part)) return
+        val f = File(ctx.filesDir, part.dbName)
+        if (!f.exists() || f.length() == 0L) {
+            attachedParts.remove(part)
+            return
+        }
+        val safePath = f.path.replace("'", "''")
+        val pass = if (isSqlCipherAvailable()) getOrCreateDbPassphrase(ctx) else null
+        val sql = if (pass != null) {
+            "ATTACH DATABASE '$safePath' AS " + part.key + " KEY '" + pass.replace("'", "''") + "'"
+        } else {
+            "ATTACH DATABASE '$safePath' AS " + part.key
+        }
+        try {
+            handle.rawQuery(sql, null).use { it.moveToFirst() }
+        } catch (_: Exception) {
+            attachedParts.remove(part)
+        }
+    }
+
     fun close(part: Part) = synchronized(dbLock) {
         try {
             openDbs.remove(part)?.close()
@@ -956,6 +996,7 @@ object DeviceDb {
             try { handle.close() } catch (_: Exception) {}
         }
         openDbs.clear()
+        attachedParts.clear()
     }
 
     fun tableCount(ctx: Context, part: Part, table: String): Long {
