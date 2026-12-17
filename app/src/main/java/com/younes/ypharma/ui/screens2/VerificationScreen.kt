@@ -828,7 +828,7 @@ private fun LockedValue(
                 Text(
                     value,
                     style = fourStyle(arabic, 12f, FontWeight.ExtraBold, tokens.textPrimary, lineHeight = 16f,
-                        direction = if (ltr) TextDirection.Ltr else TextDirection.Content),
+                        direction = if (ltr) TextDirection.Ltr else if (arabic) TextDirection.Rtl else TextDirection.Ltr),
                     maxLines = 1,
                 )
             }

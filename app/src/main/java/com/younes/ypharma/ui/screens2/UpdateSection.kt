@@ -233,7 +233,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                     staticVer > 0L -> tokens.emerald
                     else -> tokens.textSecondary
                 }
-                DdLtr {
+                val badgeContent: @Composable () -> Unit = {
                     Text(
                         text = dbBadgeText,
                         style = ddSt(10.5f, FontWeight.Bold, dbBadgeColor),
@@ -244,6 +244,7 @@ internal fun UpdateSectionCard(arabic: Boolean, tokens: DdTokens?, onOpenUpdates
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
+                if (com.younes.ypharma.hasArabicLetters(dbBadgeText)) badgeContent() else DdLtr { badgeContent() }
             }
             for (part in DeviceDb.Part.values()) {
                 val pair = dbSnapshot[part]

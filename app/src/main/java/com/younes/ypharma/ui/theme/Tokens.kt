@@ -179,36 +179,36 @@ private val YpArabicPlatform = PlatformTextStyle(includeFontPadding = false)
 fun TextStyle.ar(size: androidx.compose.ui.unit.TextUnit? = null): TextStyle {
     val s2 = size ?: fontSize
     return copy(fontFamily = YpFont.Cairo, fontSize = s2, lineHeight = (s2.value * 1.55f).sp,
-        platformStyle = YpArabicPlatform)
+        platformStyle = YpArabicPlatform, textDirection = TextDirection.Rtl)
 }
 
 object YpType {
     val ScreenTitle = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
-        fontSize = 22.sp, lineHeight = 28.sp, textDirection = TextDirection.Content)
+        fontSize = 22.sp, lineHeight = 28.sp, textDirection = TextDirection.Unspecified)
     val DrugName = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
-        fontSize = 20.sp, lineHeight = 26.sp, textDirection = TextDirection.Content)
+        fontSize = 20.sp, lineHeight = 26.sp, textDirection = TextDirection.Unspecified)
     val Price = TextStyle(fontFamily = YpFont.Tajawal, fontWeight = FontWeight.Bold,
-        fontSize = 24.sp, lineHeight = 28.sp, textDirection = TextDirection.Content)
+        fontSize = 24.sp, lineHeight = 28.sp, textDirection = TextDirection.Unspecified)
     val SectionLabel = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
-        fontSize = 12.sp, letterSpacing = 0.05.em, textDirection = TextDirection.Content)
+        fontSize = 12.sp, letterSpacing = 0.05.em, textDirection = TextDirection.Unspecified)
     val BodyStrong = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp, lineHeight = 20.sp, textDirection = TextDirection.Content)
+        fontSize = 15.sp, lineHeight = 20.sp, textDirection = TextDirection.Unspecified)
     val BodyStrong16 = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp, lineHeight = 22.sp, textDirection = TextDirection.Content)
+        fontSize = 16.sp, lineHeight = 22.sp, textDirection = TextDirection.Unspecified)
     val Body = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Normal,
-        fontSize = 14.sp, lineHeight = 20.sp, textDirection = TextDirection.Content)
+        fontSize = 14.sp, lineHeight = 20.sp, textDirection = TextDirection.Unspecified)
     val Secondary = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Normal,
-        fontSize = 13.sp, lineHeight = 18.sp, textDirection = TextDirection.Content)
+        fontSize = 13.sp, lineHeight = 18.sp, textDirection = TextDirection.Unspecified)
     val Caption = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Medium,
-        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Content)
+        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Unspecified)
 
     // Restored tokens (referenced across screens)
     val Label = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Medium,
-        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Content)
+        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Unspecified)
     val Chip = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp, lineHeight = 16.sp, textDirection = TextDirection.Content)
+        fontSize = 12.sp, lineHeight = 16.sp, textDirection = TextDirection.Unspecified)
     val NavLabel = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Medium,
-        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Content)
+        fontSize = 11.sp, lineHeight = 14.sp, textDirection = TextDirection.Unspecified)
     val SheetTitle = TextStyle(fontFamily = YpFont.Quicksand, fontWeight = FontWeight.Bold,
-        fontSize = 18.sp, lineHeight = 24.sp, textDirection = TextDirection.Content)
+        fontSize = 18.sp, lineHeight = 24.sp, textDirection = TextDirection.Unspecified)
 }

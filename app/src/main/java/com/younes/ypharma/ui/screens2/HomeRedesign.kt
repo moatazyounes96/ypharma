@@ -129,18 +129,20 @@ internal fun HomeSearchField(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSignal) { if (focusSignal > 0) editing = true }
     LaunchedEffect(editing) { if (editing) focusRequester.requestFocus() }
+    val fieldBorder = if (editing) tokens.brand.copy(alpha = 0.60f) else tokens.searchFieldBorder
     Row(
         modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(shape)
             .background(tokens.searchField)
-            .border(1.dp, tokens.searchFieldBorder, shape)
+            .border(if (editing) 1.5.dp else 1.dp, fieldBorder, shape)
+            .then(if (!editing) Modifier.clickable { editing = true } else Modifier)
             .padding(horizontal = 14.dp)
             .testTag("home-search-field"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YpIcon(YpIcons.Search, null, tokens.brand, size = 16.dp)
+        YpIcon(YpIcons.Search, null, tokens.brand, size = 17.dp)
         Spacer(Modifier.width(10.dp))
         // weight(1f) is the text's edge: the clear button is a sibling, so its space is reserved and
         // the text can never reach it, in either layout direction.
@@ -151,7 +153,7 @@ internal fun HomeSearchField(
                     value = query,
                     onValueChange = onQueryChange,
                     singleLine = true,
-                    textStyle = ddSt(12f, FontWeight.SemiBold, tokens.textPrimary),
+                    textStyle = ddSt(13.5f, FontWeight.Bold, tokens.textPrimary),
                     cursorBrush = SolidColor(tokens.brand),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { editing = false; onSubmit() }),
@@ -172,7 +174,7 @@ internal fun HomeSearchField(
                         else "Trade name, active substance or Arabic name..."
                     } else query,
                     style = ddSt(
-                        12f, FontWeight.SemiBold,
+                        13f, if (query.isEmpty()) FontWeight.SemiBold else FontWeight.Bold,
                         if (query.isEmpty()) tokens.textSecondary else tokens.textPrimary,
                     ),
                     maxLines = 1,

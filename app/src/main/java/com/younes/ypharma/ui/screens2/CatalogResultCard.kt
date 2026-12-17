@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -17,65 +19,75 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.younes.ypharma.CategoryLabels
 import com.younes.ypharma.EntityType
+import com.younes.ypharma.Perf
 import com.younes.ypharma.Recents
 import com.younes.ypharma.SearchHit
+import com.younes.ypharma.data.CompanyLogoStore
+import com.younes.ypharma.data.DeviceDb
+import com.younes.ypharma.data.OfflineBundle
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
 import com.younes.ypharma.data.v3.YpCatalog
+import com.younes.ypharma.hasArabicLetters
+import com.younes.ypharma.isolateNumbers
+import com.younes.ypharma.ltrRun
 import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// ---------------------------------------------------------------------------------------------
+// Catalog Query & Navigation Helpers
+// ---------------------------------------------------------------------------------------------
 
 internal suspend fun loadCatalogResults(
     query: String,
     category: String?,
     localContext: android.content.Context? = null,
     networkSearch: suspend (String, String?, (suspend (List<SearchIdxRow>) -> Unit)?) -> Resource<List<SearchIdxRow>> =
-        // No server fallback: search answers from the file on the phone, and a phone without the
-        // file says so instead of reaching for the catalogue API.
+        // Offline-first: search answers from the local database on device; no server fallback.
         { _, _, _ -> Resource.Error("no local catalogue", isOffline = true) },
     onPartial: (suspend (List<SearchIdxRow>) -> Unit)? = null,
 ): Resource<List<SearchIdxRow>> {
     SearchPreviewOverride?.let { return Resource.Success(it) }
     val dept = YpCatalog.deptForAppCategory(category)
-    val local = com.younes.ypharma.data.OfflineBundle
-    if (localContext != null && !local.ready && com.younes.ypharma.data.DeviceDb.hasDatabase(localContext)) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val local = OfflineBundle
+    if (localContext != null && !local.ready && DeviceDb.hasDatabase(localContext)) {
+        withContext(Dispatchers.IO) {
             local.load(localContext.applicationContext)
         }
     }
-    // Straight out of the catalogue file first: the in-memory path has to load all 81,091 rows
-    // before it can scan them, and that load - not the scan - is what made the first search after
-    // launch sit on a skeleton (measured 16 Dec 2026: 556 ms for the load query alone on a desktop,
-    // several times that through SQLCipher on a phone, against ~1 ms for the indexed tiers).
     val fromDb = if (localContext != null) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             runCatching { local.searchFromDb(localContext.applicationContext, query, dept) }.getOrNull()
         }
     } else null
     if (fromDb != null) return Resource.Success(fromDb)
-    // The in-memory copy stays as the fallback: if the database path fails for any reason the user
-    // still sees results instead of an empty screen.
-    val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+
+    val found = withContext(Dispatchers.Default) {
         local.search(query, dept)
     }
     found?.let { return Resource.Success(it) }
@@ -83,19 +95,30 @@ internal suspend fun loadCatalogResults(
 }
 
 internal fun openCatalogResult(
-    row: SearchIdxRow, query: String,
+    row: SearchIdxRow,
+    query: String,
     onOpenDetail: (String, Long, String, String?) -> Unit,
 ) {
     Recents.pushQuery(query)
     YpCatalog.rememberRow(row)
     if (row.rowNo > 0 || row.productId != null) {
-        Recents.push(SearchHit(EntityType.MARKET_ITEM, row.rowNo, row.tradeNameEn, row.category, "", row.tradeNameAr, row.productId))
+        Recents.push(
+            SearchHit(
+                EntityType.MARKET_ITEM,
+                row.rowNo,
+                row.tradeNameEn,
+                row.category,
+                "",
+                row.tradeNameAr,
+                row.productId,
+            )
+        )
     }
     onOpenDetail(row.category, row.rowNo, row.sourceDb, row.productId)
 }
 
 // ---------------------------------------------------------------------------------------------
-// Search Mockup Shared Controls: Sections Dropdown, Dosage-Form Filter Strip, Sort & Grouping
+// Shared Search Controls: Sort Mode, Dosage Filters, Category Accents
 // ---------------------------------------------------------------------------------------------
 
 internal enum class CatalogSortMode { MATCH, PRICE_ASC, PRICE_DESC }
@@ -174,7 +197,7 @@ internal fun sectionDotColor(code: String?): Color = when (CategoryLabels.normal
     "drugs" -> Color(0xFF059669)
     "biological" -> Color(0xFF7C3AED)
     "cosmetics" -> Color(0xFFC81E42)
-    "supplements" -> Color(0xFF0F766E)
+    "supplements" -> Color(0xFFD97706)
     "herbal" -> Color(0xFF15803D)
     "biocides" -> Color(0xFF0891B2)
     "devices" -> Color(0xFF2563EB)
@@ -185,16 +208,17 @@ internal fun categoryHaloColor(category: String?, isDark: Boolean): Color = when
     "drugs" -> if (isDark) Color(0x1F10B981) else Color(0x14059669)
     "biological" -> if (isDark) Color(0x1F8B5CF6) else Color(0x147C3AED)
     "cosmetics" -> if (isDark) Color(0x1FF43F5E) else Color(0x14C81E42)
-    "supplements" -> if (isDark) Color(0x12FFFFFF) else Color(0x0F141926)
+    "supplements" -> if (isDark) Color(0x1FF59E0B) else Color(0x14D97706)
     "herbal" -> if (isDark) Color(0x1F10B981) else Color(0x14059669)
     "biocides" -> if (isDark) Color(0x1F06B6D4) else Color(0x140E7490)
     "devices" -> if (isDark) Color(0x1F3B82F6) else Color(0x142563EB)
     else -> if (isDark) Color(0x1F10B981) else Color(0x14059669)
 }
 
-/**
- * Sections dropdown pill sitting beside "تبحث عن ماذا؟" inside the curved header (mockup spec).
- */
+// ---------------------------------------------------------------------------------------------
+// Sections Dropdown, Filter Strip & Group Header
+// ---------------------------------------------------------------------------------------------
+
 @Composable
 internal fun SearchSectionDropdown(
     selectedCategory: String?,
@@ -218,7 +242,7 @@ internal fun SearchSectionDropdown(
             Modifier
                 .clip(pillShape)
                 .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), pillShape)
+                .border(1.dp, Color.White.copy(alpha = 0.20f), pillShape)
                 .clickable { expanded = !expanded }
                 .padding(horizontal = 10.dp, vertical = 5.dp)
                 .testTag("search-section-dropdown"),
@@ -245,53 +269,65 @@ internal fun SearchSectionDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier
-                .width(220.dp)
+                .width(224.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(tokens.panel)
                 .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
                 .padding(horizontal = 6.dp, vertical = 4.dp),
         ) {
-            val allOptions: List<Pair<String?, String>> = buildList {
-                add(null to (if (arabic) "كل الأقسام" else "All sections"))
-                CategoryLabels.DEPARTMENTS.forEach { code ->
-                    add(code to (if (arabic) CategoryLabels.categoryLabelAr(code) else CategoryLabels.categoryLabelEn(code)))
-                }
-            }
-            allOptions.forEach { (code, label) ->
-                val isSelected = selectedCategory == code
-                val rowBg = if (isSelected) {
-                    tokens.brand.copy(alpha = if (tokens.isDark) 0.20f else 0.10f)
-                } else {
-                    Color.Transparent
-                }
-                val rowText = if (isSelected) {
-                    if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
-                } else {
-                    tokens.textPrimary
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(rowBg)
-                        .clickable {
-                            expanded = false
-                            onSelect(code)
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    val allOptions: List<Pair<String?, String>> = buildList {
+                        add(null to (if (arabic) "كل الأقسام" else "All sections"))
+                        CategoryLabels.DEPARTMENTS.forEach { code ->
+                            add(
+                                code to (
+                                    if (arabic) CategoryLabels.categoryLabelAr(code)
+                                    else CategoryLabels.categoryLabelEn(code)
+                                )
+                            )
                         }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(sectionDotColor(code)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = label,
-                        style = ddSt(12f, FontWeight.Bold, rowText),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (isSelected) {
-                        Spacer(Modifier.width(6.dp))
-                        YpIcon(YpIcons.Check, contentDescription = null, tint = rowText, size = 13.dp)
+                    }
+                    allOptions.forEach { (code, label) ->
+                        val isSelected = selectedCategory == code
+                        val rowBg = if (isSelected) {
+                            tokens.brand.copy(alpha = if (tokens.isDark) 0.20f else 0.10f)
+                        } else {
+                            Color.Transparent
+                        }
+                        val rowText = if (isSelected) {
+                            if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
+                        } else {
+                            tokens.textPrimary
+                        }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(rowBg)
+                                .clickable {
+                                    expanded = false
+                                    onSelect(code)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(sectionDotColor(code)))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = ddSt(12f, FontWeight.Bold, rowText),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (isSelected) {
+                                Spacer(Modifier.width(6.dp))
+                                YpIcon(YpIcons.Check, contentDescription = null, tint = rowText, size = 13.dp)
+                            }
+                        }
                     }
                 }
             }
@@ -299,9 +335,6 @@ internal fun SearchSectionDropdown(
     }
 }
 
-/**
- * Single filter strip under the curved header: scrollable Dosage Form pills + fixed Sort pill (mockup spec).
- */
 @Composable
 internal fun SearchFilterStrip(
     tokens: DdTokens,
@@ -315,12 +348,14 @@ internal fun SearchFilterStrip(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         LazyRow(
-            modifier = Modifier.weight(1f).testTag("search-form-chips"),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("search-form-chips"),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 2.dp),
         ) {
@@ -330,16 +365,13 @@ internal fun SearchFilterStrip(
                 Row(
                     Modifier
                         .clip(chipShape)
-                        .then(
-                            if (active) Modifier.background(tokens.brand)
-                            else Modifier.background(tokens.card)
-                        )
+                        .background(if (active) tokens.brand else tokens.card)
                         .border(1.dp, if (active) tokens.brand else tokens.cardBorder, chipShape)
                         .clickable { onSelectDosageForm(filter.id) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
                         .testTag("form-chip-${filter.id}"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     if (filter.icon != null) {
                         YpIcon(
@@ -363,36 +395,43 @@ internal fun SearchFilterStrip(
         }
 
         val sortShape = RoundedCornerShape(12.dp)
+        val sortActive = sortMode != CatalogSortMode.MATCH
+        val sortInk = if (sortActive) {
+            if (tokens.isDark) Color(0xFFFDA4AF) else tokens.brand
+        } else {
+            tokens.textPrimary
+        }
+        val sortBg = if (sortActive) {
+            tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.10f)
+        } else {
+            tokens.card
+        }
         Row(
             Modifier
                 .clip(sortShape)
-                .background(tokens.card)
-                .border(1.dp, tokens.cardBorder, sortShape)
+                .background(sortBg)
+                .border(1.dp, if (sortActive) tokens.brand.copy(alpha = 0.45f) else tokens.cardBorder, sortShape)
                 .clickable(onClick = onCycleSort)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 10.dp, vertical = 7.dp)
                 .testTag("search-sort-btn"),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            val iconColor = tokens.textPrimary
             Canvas(Modifier.size(12.dp)) {
                 val sw = 1.6.dp.toPx()
-                drawLine(iconColor, Offset(size.width * 0.10f, size.height * 0.25f), Offset(size.width * 0.90f, size.height * 0.25f), sw, StrokeCap.Round)
-                drawLine(iconColor, Offset(size.width * 0.27f, size.height * 0.50f), Offset(size.width * 0.73f, size.height * 0.50f), sw, StrokeCap.Round)
-                drawLine(iconColor, Offset(size.width * 0.40f, size.height * 0.75f), Offset(size.width * 0.60f, size.height * 0.75f), sw, StrokeCap.Round)
+                drawLine(sortInk, Offset(size.width * 0.10f, size.height * 0.25f), Offset(size.width * 0.90f, size.height * 0.25f), sw, StrokeCap.Round)
+                drawLine(sortInk, Offset(size.width * 0.27f, size.height * 0.50f), Offset(size.width * 0.73f, size.height * 0.50f), sw, StrokeCap.Round)
+                drawLine(sortInk, Offset(size.width * 0.40f, size.height * 0.75f), Offset(size.width * 0.60f, size.height * 0.75f), sw, StrokeCap.Round)
             }
             Text(
                 text = sortMode.label(arabic),
-                style = ddSt(11f, FontWeight.Bold, tokens.textPrimary),
+                style = ddSt(11f, FontWeight.Bold, sortInk),
                 maxLines = 1,
             )
         }
     }
 }
 
-/**
- * Compact group header: dot + label ("مطابقة تامة" / "أسماء قريبة") on start, count on end.
- */
 @Composable
 internal fun SearchGroupHeader(
     label: String,
@@ -404,7 +443,7 @@ internal fun SearchGroupHeader(
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -415,19 +454,147 @@ internal fun SearchGroupHeader(
             Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
             Text(
                 text = label,
-                style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                style = ddSt(11.5f, FontWeight.ExtraBold, tokens.textSecondary),
                 maxLines = 1,
             )
         }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(
-                text = count.toString(),
-                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.75f)),
-                maxLines = 1,
-            )
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = count.toString(),
+                    style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Shared Grouped Results List (used by both SearchScreen and HomeScreen)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun CatalogResultsList(
+    rows: List<SearchIdxRow>,
+    sortMode: CatalogSortMode,
+    selectedCategory: String?,
+    arabic: Boolean,
+    tokens: DdTokens,
+    onItemClick: (SearchIdxRow) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val exactRows = remember(rows, sortMode) {
+        if (sortMode == CatalogSortMode.MATCH) rows.filter { !it.nearMatch } else emptyList()
+    }
+    val nearRows = remember(rows, sortMode) {
+        if (sortMode == CatalogSortMode.MATCH) rows.filter { it.nearMatch } else emptyList()
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (sortMode == CatalogSortMode.MATCH) {
+            if (exactRows.isNotEmpty()) {
+                item(key = "hdr-exact") {
+                    SearchGroupHeader(
+                        label = if (arabic) "مطابقة تامة" else "Exact matches",
+                        count = exactRows.size,
+                        dotColor = sectionDotColor(selectedCategory ?: "drugs"),
+                        tokens = tokens,
+                    )
+                }
+                itemsIndexed(
+                    exactRows,
+                    key = { idx, r -> "exact-${r.productId ?: r.rowNo}-$idx" },
+                ) { idx, row ->
+                    CatalogResultCard(
+                        item = row,
+                        isArabicView = arabic,
+                        showCategory = false,
+                        first = idx == 0,
+                        modifier = if (idx == 0) Modifier.drawWithContent {
+                            drawContent()
+                            Perf.end("type-to-first-row")
+                            Perf.end("suggestion-to-results")
+                            Perf.end("results-to-row")
+                        } else Modifier,
+                        onClick = { onItemClick(row) },
+                    )
+                }
+            }
+            if (nearRows.isNotEmpty()) {
+                item(key = "hdr-near") {
+                    SearchGroupHeader(
+                        label = if (arabic) "أسماء قريبة" else "Similar names",
+                        count = nearRows.size,
+                        dotColor = Color(0xFFC81E42),
+                        tokens = tokens,
+                        modifier = if (exactRows.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
+                    )
+                }
+                itemsIndexed(
+                    nearRows,
+                    key = { idx, r -> "near-${r.productId ?: r.rowNo}-$idx" },
+                ) { idx, row ->
+                    CatalogResultCard(
+                        item = row,
+                        isArabicView = arabic,
+                        showCategory = false,
+                        first = exactRows.isEmpty() && idx == 0,
+                        modifier = if (exactRows.isEmpty() && idx == 0) Modifier.drawWithContent {
+                            drawContent()
+                            Perf.end("type-to-first-row")
+                            Perf.end("suggestion-to-results")
+                            Perf.end("results-to-row")
+                        } else Modifier,
+                        onClick = { onItemClick(row) },
+                    )
+                }
+            }
+        } else {
+            item(key = "hdr-sorted") {
+                SearchGroupHeader(
+                    label = sortMode.label(arabic),
+                    count = rows.size,
+                    dotColor = sectionDotColor(selectedCategory),
+                    tokens = tokens,
+                )
+            }
+            itemsIndexed(
+                rows,
+                key = { idx, r -> "sorted-${r.productId ?: r.rowNo}-$idx" },
+            ) { idx, row ->
+                CatalogResultCard(
+                    item = row,
+                    isArabicView = arabic,
+                    showCategory = false,
+                    first = idx == 0,
+                    modifier = if (idx == 0) Modifier.drawWithContent {
+                        drawContent()
+                        Perf.end("type-to-first-row")
+                        Perf.end("suggestion-to-results")
+                        Perf.end("results-to-row")
+                    } else Modifier,
+                    onClick = { onItemClick(row) },
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catalog Result Card
+// ---------------------------------------------------------------------------------------------
 
 @Composable
 internal fun CatalogResultCard(
@@ -439,38 +606,57 @@ internal fun CatalogResultCard(
     onClick: () -> Unit,
 ) {
     val tokens = ddTokens()
-    val hasAr = { s: String? -> s != null && s.any { it in '\u0600'..'\u06FF' } }
-    val name = if (isArabicView) (item.tradeNameAr?.takeIf { hasAr(it) } ?: item.tradeNameEn) else item.tradeNameEn
-    val rawStrength = (if (isArabicView) item.sAr?.takeIf { hasAr(it) } ?: item.sEn else item.sEn)
-        ?.trim()?.takeIf { it.isNotEmpty() }?.takeIf { isRealStrength(it) }
-    // The Arabic card words the unit itself and isolates the number-and-unit run: "457مجم/5مل" in an
-    // RTL line otherwise reorders around the slash (owner, 16 Dec 2026).
-    val strength = rawStrength?.let { totalStrength(it) ?: it }
-        ?.let { if (isArabicView) com.younes.ypharma.isolateNumbers(localizeDose(it)) else it }
-    val form = com.younes.ypharma.ui.components.DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
+    val rawName = if (isArabicView) {
+        item.tradeNameAr?.takeIf { hasArabicLetters(it) } ?: item.tradeNameEn
+    } else {
+        item.tradeNameEn
+    }.trim()
+    val displayName = when {
+        !isArabicView -> rawName
+        !hasArabicLetters(rawName) -> ltrRun(rawName)
+        else -> isolateNumbers(rawName)
+    }
+
+    val rawStrength = (if (isArabicView) item.sAr?.takeIf { hasArabicLetters(it) } ?: item.sEn else item.sEn)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && isRealStrength(it) }
+    val strength = rawStrength
+        ?.let { totalStrength(it) ?: it }
+        ?.let { if (isArabicView) localizeDose(it) else it }
+
+    val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
     val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)
-        ?.trim()?.takeIf { it.isNotEmpty() }
-        ?.let { if (isArabicView) com.younes.ypharma.isolateNumbers(it) else it }
-    val company = (if (isArabicView) item.companyAr?.takeIf { hasAr(it) } ?: item.companyEn else item.companyEn)?.trim()?.takeIf { it.isNotEmpty() }
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView) isolateNumbers(it) else it }
+    val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
     val metaLine = listOfNotNull(form, pack, company).joinToString(" · ")
-    val ing = (if (isArabicView) item.ingredientAr?.takeIf { hasAr(it) } ?: item.ingredientEn else item.ingredientEn)?.trim()?.takeIf { it.isNotEmpty() }
+
+    val rawIng = (if (isArabicView) item.ingredientAr?.takeIf { hasArabicLetters(it) } ?: item.ingredientEn else item.ingredientEn)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+    val displayIng = rawIng?.let {
+        when {
+            !isArabicView -> it
+            !hasArabicLetters(it) -> ltrRun(it)
+            else -> isolateNumbers(it)
+        }
+    }
+
     val priceText = (item.finalPrice?.takeIf { it.isNotBlank() } ?: item.price?.takeIf { it.isNotBlank() })?.trim()
-    // Company logo, faint, bottom-end corner, behind the text (owner, 16 Dec: "خليها خلفية باهتة").
-    // The store is already a disk cache with an LRU over bitmaps (CompanyLogoStore), so this never
-    // blocks layout: the card draws without it and the watermark appears when the bytes are there.
-    // A product whose company has no hosted logo draws nothing at all.
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    // The logo store's keys are the catalogue's company name_key, which is the English name, so the
-    // English name is what is asked for first - the detail page has always done it that way and its
-    // watermark works. Asking with the Arabic name found nothing and every card drew the placeholder
-    // (owner's screenshot, 16 Dec 2026).
+
+    val ctx = LocalContext.current
     val logoName = item.companyEn?.takeIf { it.isNotBlank() }
         ?: item.companyAr?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
-        value = if (logoName == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { com.younes.ypharma.data.CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
+        value = if (logoName == null) null else withContext(Dispatchers.IO) {
+            runCatching { CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
         }
     }
+
     val cs = CategoryStyles.of(item.category)
     val halo = categoryHaloColor(item.category, tokens.isDark)
     val outerShape = RoundedCornerShape(18.dp)
@@ -484,7 +670,7 @@ internal fun CatalogResultCard(
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = if (first) 2.dp else 10.dp, bottom = 6.dp),
             )
         }
-        // Ultra-subtle 3dp harmonized category halo around the glass card (mockup spec)
+
         Box(
             Modifier
                 .fillMaxWidth()
@@ -502,50 +688,59 @@ internal fun CatalogResultCard(
                     .then(
                         if (companyLogo == null) Modifier else Modifier.drawWithContent {
                             val bmp = companyLogo!!
-                            val w = 64.dp.toPx()
-                            val h = w * bmp.height / bmp.width.coerceAtLeast(1)
+                            val maxW = 58.dp.toPx()
+                            val maxH = (size.height * 0.62f).coerceAtLeast(24.dp.toPx())
+                            val aspect = bmp.height.toFloat() / bmp.width.coerceAtLeast(1).toFloat()
+                            var w = maxW
+                            var h = w * aspect
+                            if (h > maxH) {
+                                h = maxH
+                                w = h / aspect.coerceAtLeast(0.1f)
+                            }
+                            val inset = 8.dp.toPx()
+                            val x = if (layoutDirection == LayoutDirection.Rtl) inset else (size.width - w - inset)
                             drawImage(
                                 image = bmp.asImageBitmap(),
-                                dstOffset = androidx.compose.ui.unit.IntOffset(
-                                    (size.width - w).toInt(),
-                                    (size.height - h).toInt(),
+                                dstOffset = IntOffset(
+                                    x.toInt(),
+                                    (size.height - h - 4.dp.toPx()).toInt().coerceAtLeast(0),
                                 ),
-                                dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()),
-                                alpha = 0.09f,
+                                dstSize = IntSize(w.toInt(), h.toInt()),
+                                alpha = 0.07f,
                             )
                             drawContent()
                         }
                     )
             ) {
-                // Compact Top Row: Unified Recessed Icon + Single-Line Info + Dedicated Aligned Price Cell
+                // Top Row: Form Icon + Name/Strength/Meta + Price Cell
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val iconShape = RoundedCornerShape(12.dp)
+                    val catAccent = sectionDotColor(item.category)
                     Box(
                         Modifier
-                            .size(36.dp)
+                            .size(40.dp)
                             .clip(iconShape)
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, iconShape),
+                            .background(catAccent.copy(alpha = if (tokens.isDark) 0.14f else 0.09f))
+                            .border(1.dp, catAccent.copy(alpha = if (tokens.isDark) 0.24f else 0.18f), iconShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        YpIcon(formIcon(form), null, tint = tokens.textPrimary, size = 18.dp)
+                        YpIcon(formIcon(form), null, tint = catAccent, size = 19.dp)
                     }
 
                     Spacer(Modifier.width(10.dp))
 
-                    // Middle Info: Strictly Single-Line Rows
                     Column(Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = name,
+                                text = displayName,
                                 style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary, lh = 19f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -553,27 +748,18 @@ internal fun CatalogResultCard(
                             )
                             if (strength != null) {
                                 Spacer(Modifier.width(6.dp))
-                                val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF141926).copy(alpha = 0.06f)
+                                val badgeBg = if (tokens.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFF141926).copy(alpha = 0.06f)
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(badgeBg)
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    // No forced LTR here: the strength already leaves isolateNumbers()
-                                    // as its own left-to-right run, and the forced direction put the
-                                    // number at the wrong end of the chip on the Arabic list while the
-                                    // detail card, which has no override, read correctly (owner, 16 Dec).
                                     Text(
                                         text = strength,
-                                        style = TextStyle(
-                                            fontFamily = YpFont.Quicksand,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = tokens.textPrimary,
-                                            lineHeight = 12.sp,
-                                        ),
+                                        style = ddSt(10.5f, FontWeight.Bold, tokens.textPrimary, lh = 15f),
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -591,85 +777,28 @@ internal fun CatalogResultCard(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Dedicated Vertically Aligned Price Cell (58dp fixed width)
-                    val priceShape = RoundedCornerShape(12.dp)
-                    if (priceText != null) {
-                        Column(
-                            Modifier
-                                .width(58.dp)
-                                .clip(priceShape)
-                                .background(tokens.recessed)
-                                .border(1.dp, tokens.recessedBorder, priceShape)
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = priceText,
-                                    style = TextStyle(
-                                        fontFamily = YpFont.Quicksand,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = tokens.textPrimary,
-                                        lineHeight = 16.sp,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = if (isArabicView) "ج.م" else "EGP",
-                                style = ddSt(9.5f, FontWeight.Bold, tokens.emerald, lh = 11f),
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
-                        Box(
-                            Modifier
-                                .width(58.dp)
-                                .clip(priceShape)
-                                .drawBehind {
-                                    val r = 12.dp.toPx()
-                                    drawRoundRect(
-                                        color = dashColor,
-                                        cornerRadius = CornerRadius(r, r),
-                                        style = Stroke(
-                                            width = 1.dp.toPx(),
-                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
-                                        ),
-                                    )
-                                }
-                                .padding(vertical = 7.dp, horizontal = 3.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (isArabicView) "غير مسعّر" else "No price",
-                                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f), lh = 11.5f),
-                                maxLines = 2,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
+                    CatalogPriceCell(
+                        priceText = priceText,
+                        isArabicView = isArabicView,
+                        tokens = tokens,
+                    )
                 }
 
-                // Slim Compact Active-Ingredient Strip
-                if (ing != null) {
+                // Compact Active-Ingredient Strip
+                if (displayIng != null) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.divider.copy(alpha = 0.65f)))
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .background(if (tokens.isDark) Color.White.copy(alpha = 0.025f) else Color(0xFFF8FAFC))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         YpIcon(YpIcons.Molecule, null, tint = tokens.emerald, size = 12.dp)
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = ing,
-                            style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary, lh = 14f),
+                            text = displayIng,
+                            style = ddSt(10.5f, FontWeight.SemiBold, tokens.textSecondary, lh = 15f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -677,6 +806,80 @@ internal fun CatalogResultCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CatalogPriceCell(
+    priceText: String?,
+    isArabicView: Boolean,
+    tokens: DdTokens,
+) {
+    val priceShape = RoundedCornerShape(12.dp)
+    if (priceText != null) {
+        val priceFontSize = when {
+            priceText.length >= 6 -> 13.sp
+            priceText.length >= 5 -> 14.sp
+            else -> 16.sp
+        }
+        Column(
+            Modifier
+                .widthIn(min = 66.dp, max = 80.dp)
+                .clip(priceShape)
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, priceShape)
+                .padding(vertical = 6.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = priceText,
+                    style = TextStyle(
+                        fontFamily = YpFont.Cairo,
+                        fontSize = priceFontSize,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = tokens.priceText,
+                        lineHeight = 20.sp,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = if (isArabicView) "ج.م" else "EGP",
+                style = ddSt(9.5f, FontWeight.Bold, tokens.emerald, lh = 12f),
+                maxLines = 1,
+            )
+        }
+    } else {
+        val dashColor = if (tokens.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF94A3B8).copy(alpha = 0.65f)
+        Box(
+            Modifier
+                .widthIn(min = 66.dp, max = 80.dp)
+                .clip(priceShape)
+                .drawBehind {
+                    val r = 12.dp.toPx()
+                    drawRoundRect(
+                        color = dashColor,
+                        cornerRadius = CornerRadius(r, r),
+                        style = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f),
+                        ),
+                    )
+                }
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (isArabicView) "غير مسعّر" else "No price",
+                style = ddSt(9.5f, FontWeight.Bold, tokens.textSecondary.copy(alpha = 0.85f), lh = 12f),
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

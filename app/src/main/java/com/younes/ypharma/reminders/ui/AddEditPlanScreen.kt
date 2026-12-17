@@ -173,7 +173,7 @@ fun AddEditPlanScreen(
                     Column {
                         Text(
                             text = stringResource(R.string.medical_disclaimer_title),
-                            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                            style = androidx.compose.ui.text.TextStyle(textDirection = if (arabic) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr),
 
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
@@ -182,7 +182,7 @@ fun AddEditPlanScreen(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.medical_disclaimer),
-                            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                            style = androidx.compose.ui.text.TextStyle(textDirection = if (arabic) androidx.compose.ui.text.style.TextDirection.Rtl else androidx.compose.ui.text.style.TextDirection.Ltr),
 
                             fontSize = 11.sp,
                             color = com.younes.ypharma.ui.screens2.ddTokens().accentRemind,

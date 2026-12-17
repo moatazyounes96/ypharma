@@ -60,6 +60,16 @@ class ArabicNumeralsTest {
         assertTrue(ar, ar.contains("مجم"))
         assertTrue(ar, ar.contains("1000"))
         assertFalse("an Arabic-Indic digit survived: $ar", arabicIndicDigit.containsMatchIn(ar))
+        assertTrue("Arabic strength must use RLI, not LRI: $ar", ar.contains("\u2067"))
+        assertFalse("Arabic strength must not wrap Arabic units in LRI: $ar", ar.contains("\u2066"))
+    }
+
+    @Test
+    fun arabicMeasuresUseRightToLeftIsolateAndEnglishUsesLeftToRight() {
+        val arMeasure = ArNum.measure("500", "mg", true)
+        assertTrue(arMeasure, arMeasure.startsWith("\u2067") && arMeasure.endsWith("\u2069"))
+        val enMeasure = ArNum.measure("500", "mg", false)
+        assertTrue(enMeasure, enMeasure.startsWith("\u2066") && enMeasure.endsWith("\u2069"))
     }
 
     /** The opt-out that kept the Arabic medicine card on Latin digits must not come back. */

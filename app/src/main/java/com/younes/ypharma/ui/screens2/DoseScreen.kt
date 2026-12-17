@@ -1514,11 +1514,12 @@ private fun RuleCard(
                     if (perDose != null && kg != null && low != null) {
                         // No mixed scripts: every number in Arabic-Indic digits and every unit in
                         // Arabic, so there is no Latin run for the bidi algorithm to reorder.
+                        val rangeSep = if (arabic) " – " else "-"
                         val perKg = if (high != null && Math.abs(high - low) > 0.001) {
-                            ArNum.digits(fmt(low), arabic) + "-" + ArNum.digits(fmt(high), arabic)
+                            ArNum.digits(fmt(low), arabic) + rangeSep + ArNum.digits(fmt(high), arabic)
                         } else ArNum.digits(fmt(low), arabic)
                         val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
-                            ArNum.digits(fmt(perDose.first), arabic) + "-" + ArNum.digits(fmt(perDose.second), arabic)
+                            ArNum.digits(fmt(perDose.first), arabic) + rangeSep + ArNum.digits(fmt(perDose.second), arabic)
                         } else ArNum.digits(fmt(perDose.first), arabic)
                         // The line states the operation that was performed, not the one the rule's
                         // wording suggests. A per-dose rule is never divided, so printing "÷ 2" beside

@@ -317,6 +317,41 @@ fun HomeScreen(
                     }
                 }
                 if (showResults) {
+                    if (term.isEmpty() && category != null) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 14.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            val secName = if (ar) com.younes.ypharma.CategoryLabels.categoryLabelAr(category!!)
+                                else com.younes.ypharma.CategoryLabels.categoryLabelEn(category!!)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sectionDotColor(category)))
+                                Text(
+                                    text = secName,
+                                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    maxLines = 1,
+                                )
+                            }
+                            Text(
+                                text = if (ar) "العودة للرئيسية" else "Back to home",
+                                style = ddSt(11.5f, FontWeight.Bold, tokens.brand),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        category = null
+                                        dosageFilter = "all"
+                                        focus.clearFocus()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                     SearchFilterStrip(
                         tokens = tokens,
                         arabic = ar,
@@ -399,119 +434,56 @@ fun HomeScreen(
                                 val filtered = remember(rows, dosageFilter, sortMode) {
                                     applyDosageAndSort(rows, dosageFilter, sortMode)
                                 }
-                                val exactRows = remember(filtered, sortMode) {
-                                    if (sortMode == CatalogSortMode.MATCH) filtered.filter { !it.nearMatch } else emptyList()
-                                }
-                                val nearRows = remember(filtered, sortMode) {
-                                    if (sortMode == CatalogSortMode.MATCH) filtered.filter { it.nearMatch } else emptyList()
-                                }
                                 key(term, category, dosageFilter, sortMode) {
-                                    LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        if (filtered.isEmpty()) item {
-                                            val recentsInCategory = recents.orEmpty().filter {
-                                                category != null && it.subtitle.equals(category, ignoreCase = true)
-                                            }
-                                            if (term.isEmpty() && recentsInCategory.isNotEmpty()) {
-                                                HomeRecents(tokens, ar, recentsInCategory, emptyList(),
-                                                    { pickQuery(it) }, onClearRecents, onOpenHit)
-                                            } else {
-                                                YpHonestStateCard(
-                                                    title = if (term.isEmpty()) {
-                                                        if (ar) "ابدأ البحث في هذا القسم" else "Search in this section"
-                                                    } else if (ar) "لا توجد نتائج" else "No results found",
-                                                    message = if (term.isEmpty()) {
-                                                        if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
-                                                    } else if (dosageFilter != "all" && rows.isNotEmpty()) {
-                                                        if (ar) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
-                                                        else "No matches for this dosage form. Try selecting “All forms”."
-                                                    } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
-                                                    arabic = ar,
-                                                    actionLabel = if (dosageFilter != "all" && rows.isNotEmpty()) {
-                                                        if (ar) "عرض كل الأشكال" else "Show all forms"
-                                                    } else null,
-                                                    onAction = if (dosageFilter != "all" && rows.isNotEmpty()) {
-                                                        { dosageFilter = "all" }
-                                                    } else null,
-                                                )
-                                            }
-                                        } else if (sortMode == CatalogSortMode.MATCH) {
-                                            if (exactRows.isNotEmpty()) {
-                                                item(key = "hdr-exact") {
-                                                    SearchGroupHeader(
-                                                        label = if (ar) "مطابقة تامة" else "Exact matches",
-                                                        count = exactRows.size,
-                                                        dotColor = sectionDotColor(category ?: "drugs"),
-                                                        tokens = tokens,
+                                    if (filtered.isEmpty()) {
+                                        LazyColumn(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            item {
+                                                val recentsInCategory = recents.orEmpty().filter {
+                                                    category != null && it.subtitle.equals(category, ignoreCase = true)
+                                                }
+                                                if (term.isEmpty() && recentsInCategory.isNotEmpty()) {
+                                                    HomeRecents(tokens, ar, recentsInCategory, emptyList(),
+                                                        { pickQuery(it) }, onClearRecents, onOpenHit)
+                                                } else {
+                                                    YpHonestStateCard(
+                                                        title = if (term.isEmpty()) {
+                                                            if (ar) "ابدأ البحث في هذا القسم" else "Search in this section"
+                                                        } else if (ar) "لا توجد نتائج" else "No results found",
+                                                        message = if (term.isEmpty()) {
+                                                            if (ar) "اكتب اسم الدواء أو المادة الفعالة." else "Enter the trade name or active ingredient."
+                                                        } else if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                            if (ar) "لا توجد نتائج بهذا الشكل الدوائي. جرّب اختيار «كل الأشكال»."
+                                                            else "No matches for this dosage form. Try selecting “All forms”."
+                                                        } else if (ar) "جرّب اسماً آخر أو اختر قسماً آخر." else "Try another name or department.",
+                                                        arabic = ar,
+                                                        actionLabel = if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                            if (ar) "عرض كل الأشكال" else "Show all forms"
+                                                        } else null,
+                                                        onAction = if (dosageFilter != "all" && rows.isNotEmpty()) {
+                                                            { dosageFilter = "all" }
+                                                        } else null,
                                                     )
-                                                }
-                                                itemsIndexed(exactRows, key = { i, row -> "exact-${row.productId ?: row.rowNo}-$i" }) { i, row ->
-                                                    CatalogResultCard(
-                                                        row, ar,
-                                                        showCategory = false,
-                                                        first = i == 0,
-                                                        modifier = if (i == 0) Modifier.drawWithContent {
-                                                            drawContent()
-                                                            Perf.end("type-to-first-row")
-                                                            Perf.end("suggestion-to-results")
-                                                            Perf.end("results-to-row")
-                                                        } else Modifier,
-                                                    ) {
-                                                        Perf.begin("result-to-detail")
-                                                        panelOpen = false
-                                                        focus.clearFocus()
-                                                        openCatalogResult(row, term, onOpenDetail)
-                                                    }
-                                                }
-                                            }
-                                            if (nearRows.isNotEmpty()) {
-                                                item(key = "hdr-near") {
-                                                    SearchGroupHeader(
-                                                        label = if (ar) "أسماء قريبة" else "Similar names",
-                                                        count = nearRows.size,
-                                                        dotColor = Color(0xFFC81E42),
-                                                        tokens = tokens,
-                                                        modifier = if (exactRows.isNotEmpty()) Modifier.padding(top = 6.dp) else Modifier,
-                                                    )
-                                                }
-                                                itemsIndexed(nearRows, key = { i, row -> "near-${row.productId ?: row.rowNo}-$i" }) { i, row ->
-                                                    CatalogResultCard(
-                                                        row, ar,
-                                                        showCategory = false,
-                                                        first = exactRows.isEmpty() && i == 0,
-                                                    ) {
-                                                        Perf.begin("result-to-detail")
-                                                        panelOpen = false
-                                                        focus.clearFocus()
-                                                        openCatalogResult(row, term, onOpenDetail)
-                                                    }
-                                                }
-                                            }
-                                        } else {
-                                            item(key = "hdr-sorted") {
-                                                SearchGroupHeader(
-                                                    label = sortMode.label(ar),
-                                                    count = filtered.size,
-                                                    dotColor = sectionDotColor(category),
-                                                    tokens = tokens,
-                                                )
-                                            }
-                                            itemsIndexed(filtered, key = { i, row -> "sorted-${row.productId ?: row.rowNo}-$i" }) { i, row ->
-                                                CatalogResultCard(
-                                                    row, ar,
-                                                    showCategory = false,
-                                                    first = i == 0,
-                                                ) {
-                                                    Perf.begin("result-to-detail")
-                                                    panelOpen = false
-                                                    focus.clearFocus()
-                                                    openCatalogResult(row, term, onOpenDetail)
                                                 }
                                             }
                                         }
+                                    } else {
+                                        CatalogResultsList(
+                                            rows = filtered,
+                                            sortMode = sortMode,
+                                            selectedCategory = category,
+                                            arabic = ar,
+                                            tokens = tokens,
+                                            onItemClick = { row ->
+                                                Perf.begin("result-to-detail")
+                                                panelOpen = false
+                                                focus.clearFocus()
+                                                openCatalogResult(row, term, onOpenDetail)
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -572,7 +544,17 @@ fun HomeScreen(
                     tokens = tokens,
                     ar = ar,
                     activeId = "search",
-                    onSelect = onSelectTab,
+                    onSelect = { tab ->
+                        if (tab == "search" && showResults) {
+                            query = ""
+                            category = null
+                            dosageFilter = "all"
+                            panelOpen = false
+                            focus.clearFocus()
+                        } else {
+                            onSelectTab(tab)
+                        }
+                    },
                 )
             }
 

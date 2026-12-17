@@ -324,12 +324,12 @@ private fun LostBody(
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (arabic) "توقّف التنزيل عند $pct٪" else "Stopped at $pct%",
+            if (arabic) com.younes.ypharma.isolateNumbers("توقّف التنزيل عند $pct%") else "Stopped at $pct%",
             style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
             modifier = Modifier.weight(1f),
         )
         Text(
-            if (arabic) "${mb(received)} م.ب" else "${mb(received)} MB",
+            if (arabic) com.younes.ypharma.rtlRun("${mb(received)} م.ب") else "${mb(received)} MB",
             style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
         )
     }

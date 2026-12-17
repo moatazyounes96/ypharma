@@ -1280,7 +1280,7 @@ fun FourField(
                     value,
                     style = fourStyle(
                         arabic, 12f, FontWeight.Bold, tokens.textPrimary, lineHeight = 17f,
-                        direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                        direction = if (ltr) TextDirection.Ltr else if (arabic) TextDirection.Rtl else TextDirection.Ltr,
                     ).copy(textAlign = TextAlign.Start),
                     modifier = Modifier.weight(1f).semantics { stateDescription = lockedLabel },
                     maxLines = 1,
@@ -1294,7 +1294,7 @@ fun FourField(
                 minLines = minLines,
                 textStyle = fourStyle(
                     arabic, 12f, FontWeight.Bold, tokens.textPrimary, lineHeight = 17f,
-                    direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                    direction = if (ltr) TextDirection.Ltr else if (arabic) TextDirection.Rtl else TextDirection.Ltr,
                 ).copy(textAlign = TextAlign.Start),
                 cursorBrush = SolidColor(Color(0xFFC81E42)),
                 keyboardOptions = KeyboardOptions(keyboardType = kb),
@@ -1307,7 +1307,7 @@ fun FourField(
                                 style = fourStyle(
                                     arabic, 12f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.75f),
                                     lineHeight = 17f,
-                                    direction = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                                    direction = if (ltr) TextDirection.Ltr else if (arabic) TextDirection.Rtl else TextDirection.Ltr,
                                 ),
                             )
                         }

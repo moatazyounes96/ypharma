@@ -236,7 +236,7 @@ fun fourStyle(
     color: Color = Color.Unspecified,
     lineHeight: Float? = null,
     letterSpacing: TextUnit = TextUnit.Unspecified,
-    direction: TextDirection = TextDirection.Content,
+    direction: TextDirection = if (arabic) TextDirection.Rtl else TextDirection.Ltr,
 ): TextStyle = TextStyle(
     fontFamily = if (arabic) YpFont.Cairo else YpFont.Quicksand,
     fontWeight = weight,

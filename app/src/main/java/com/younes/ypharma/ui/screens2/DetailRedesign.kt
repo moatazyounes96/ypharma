@@ -73,7 +73,7 @@ internal fun ddSt(size: Float, weight: FontWeight = FontWeight.Normal, color: Co
         fontWeight = weight,
         color = color,
         lineHeight = (lh ?: (size * 1.35f)).sp,
-        textDirection = TextDirection.Content,
+        textDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr,
     )
 
 /** Numbers, units and registration codes keep their Latin order inside an Arabic page. */
@@ -363,7 +363,7 @@ internal fun DdHeroCard(
                                     .clickable { onSelectConcentration(index) }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             ) {
-                                DdLtr {
+                                val chipText: @Composable () -> Unit = {
                                     Text(
                                         label,
                                         style = ddSt(
@@ -374,6 +374,7 @@ internal fun DdHeroCard(
                                         maxLines = 1,
                                     )
                                 }
+                                if (com.younes.ypharma.hasArabicLetters(label)) chipText() else DdLtr { chipText() }
                             }
                         }
                     }
@@ -444,7 +445,7 @@ internal fun DdHeroCard(
                                 // One Text node carries the chip: background, border and padding sit on
                                 // the text itself, so the chip cannot measure narrower than its content
                                 // and clip the strength (the first ingredient read "1000..." before).
-                                DdLtr {
+                                val doseText: @Composable () -> Unit = {
                                     Text(
                                         dose,
                                         style = ddSt(12f, FontWeight.ExtraBold, tokens.emerald),
@@ -456,6 +457,7 @@ internal fun DdHeroCard(
                                             .padding(horizontal = 10.dp, vertical = 2.dp),
                                     )
                                 }
+                                if (com.younes.ypharma.hasArabicLetters(dose)) doseText() else DdLtr { doseText() }
                             }
                         }
                     }

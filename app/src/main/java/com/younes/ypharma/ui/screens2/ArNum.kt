@@ -27,11 +27,18 @@ internal object ArNum {
      * reversed, on a clinical screen (main, 2026-12-13). The whole measure is isolated, so the slash
      * forms stay intact too: "457 mg/5ml", "10 mg/ml".
      */
-    fun measure(value: String, unit: String, arabic: Boolean): String =
-        // A non-breaking space between the number and its unit. An ordinary space at the boundary of
-        // an isolated Latin run and an Arabic word was dropped by the line breaker, which is how the
-        // progress line came out as "59.5ميجابايت" while the same pair was correct in the offer bar.
-        com.younes.ypharma.ltrRun(digits(value, arabic).trim() + "\u00A0" + unit(unit, arabic).trim())
+    fun measure(value: String, unit: String, arabic: Boolean): String {
+        // Keep number + unit together with a non-breaking space. Arabic units ("500 مجم", "18 كجم")
+        // use RLI so Arabic readers read the number first from right to left; Latin units use LRI.
+        val v = digits(value, arabic).trim()
+        val u = unit(unit, arabic).trim()
+        val joined = v + "\u00A0" + u
+        return if (arabic && com.younes.ypharma.hasArabicLetters(u)) {
+            com.younes.ypharma.rtlRun(joined)
+        } else {
+            com.younes.ypharma.ltrRun(joined)
+        }
+    }
 
     /** The same, for a value that may be absent: null stays null, so a card draws no number at all. */
     fun digitsOrNull(text: String?, arabic: Boolean): String? = text?.let { digits(it, arabic) }

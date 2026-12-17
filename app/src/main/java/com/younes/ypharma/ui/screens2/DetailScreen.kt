@@ -116,7 +116,8 @@ private object DC {
 @Composable
 private fun st(size: Float, w: FontWeight = FontWeight.Normal, color: Color, spacing: Float = 0f, lh: Float? = null) =
     TextStyle(fontFamily = LocalDetailFont.current, fontSize = size.sp, fontWeight = w, color = color,
-        letterSpacing = spacing.sp, lineHeight = (lh ?: (size * 1.3f)).sp, textDirection = TextDirection.Content)
+        letterSpacing = spacing.sp, lineHeight = (lh ?: (size * 1.3f)).sp,
+        textDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextDirection.Rtl else TextDirection.Ltr)
 
 /** Facts pulled from the leaflet text blobs. Nothing here is invented: a null means the data has no such value. */
 internal class DrugFacts(
@@ -345,7 +346,7 @@ internal fun unpairedStrengthLine(p: PackageDetail, ar: Boolean): String? {
     // Joined in logical order, then isolated as one run: isolating each segment and joining the
     // isolates put them in visual reverse on an RTL line (owner, 16 Dec 2026).
     val joined = doses.joinToString(" · ")
-    return if (ar) com.younes.ypharma.isolateNumbers(localizeDose(joined)) else joined
+    return if (ar) localizeDose(joined) else joined
 }
 
 private fun splitIngredients(blob: String?): List<String> =
@@ -518,7 +519,7 @@ private fun shapeMarkings(description: String?, form: String?): String? {
 
 @Composable
 private fun SectionTitle(text: String, top: Dp) {
-    Text(text, style = st(12f, FontWeight.SemiBold, DC.Muted, 0.9f).copy(textDirection = TextDirection.Content),
+    Text(text, style = st(12f, FontWeight.SemiBold, DC.Muted, 0.9f),
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = top, bottom = 10.dp))
 }
 
@@ -1095,7 +1096,7 @@ fun DetailScreen(
                                 (if (claimsOpen) allClaims else allClaims.take(3)).forEach { line ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Box(Modifier.padding(top = 6.dp).size(5.dp).clip(CircleShape).background(DC.Mint))
-                                        Text(line, style = st(13f, FontWeight.Normal, DC.Ink).copy(textDirection = TextDirection.Content), modifier = Modifier.weight(1f))
+                                        Text(line, style = st(13f, FontWeight.Normal, DC.Ink), modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -1506,7 +1507,7 @@ private fun LeafletAccordion(
                             // stop is a neutral at the end of an Arabic paragraph, so it lands away from the
                             // digits and the bullet reads "1000 mg ." instead of "1000 mg.".
                             .map { (name, strength) ->
-                                if (strength.isNullOrBlank()) "$name." else "$name — \u2066$strength.\u2069"
+                                if (strength.isNullOrBlank()) "$name." else if (com.younes.ypharma.hasArabicLetters(strength)) "$name — \u2067$strength\u2069." else "$name — \u2066$strength\u2069."
                             }
                             .ifEmpty { body }
                         rows.forEach { line -> DdBulletRow(line, dd, dot = tone.color, color = dd.textSecondary) }
@@ -2243,7 +2244,7 @@ private fun CosmeticSummaryCard(p: PackageDetail, cos: CloudCatalogRepository.Co
                     bitmap = bmp, size = 84.dp, corner = 20.dp, tileColor = DC.PanelMint
                 ) { YpIcon(YpIcons.Cosmetics, null, DC.MintDark, size = 38.dp) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded, textDirection = TextDirection.Content), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(name, style = st(17f, FontWeight.ExtraBold, DC.Ink).copy(fontFamily = YpFont.Unbounded), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     if (pack != null) {
                         Box(Modifier.clip(RoundedCornerShape(10.dp)).background(DC.ChipMint).padding(horizontal = 10.dp, vertical = 4.dp)) {
                             Text((if (ar) "العبوة: " else "Pack: ") + pack, style = st(12f, FontWeight.Bold, DC.Green))

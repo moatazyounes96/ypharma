@@ -163,7 +163,7 @@ object AppSettings {
         // A no-break space: the label is two pieces joined here, and on a narrow row a plain space
         // would let the marker wrap away from the time it belongs to. It cannot cause a wrap.
         val label = digits + "\u00A0" + marker
-        return if (arabic) label else "\u2066" + label + "\u2069"
+        return if (arabic) rtlRun(label) else ltrRun(label)
     }
 }
 
@@ -175,6 +175,9 @@ object AppSettings {
  * the same guard the details page applies to a strength, and the reason the time already carries one.
  */
 fun ltrRun(s: String): String = "\u2066" + s + "\u2069"
+
+/** A run that must keep its own right-to-left order (e.g. Arabic number + Arabic unit "500 مجم" or "457 مجم/5 مل"). */
+fun rtlRun(s: String): String = "\u2067" + s + "\u2069"
 
 /**
  * Does this text carry Arabic letters at all? A catalogue column can hold English in both of its
@@ -200,12 +203,20 @@ private val NUM_RUN = Regex(
  * each run in LRI...PDI fixes the order without changing the data or the wording. This is the one
  * place a screen may pass a mixed line through; do not rewrite the string into a different shape.
  */
-fun isolateNumbers(s: String): String = NUM_RUN.replace(s) { ltrRun(it.value) }
+fun isolateNumbers(s: String): String = NUM_RUN.replace(s) { m ->
+    // Arabic-unit runs like "500 مجم" or "457 مجم/5 مل" must use Right-to-Left Isolate (RLI)
+    // so Arabic readers read number -> unit -> slash -> number -> unit in natural RTL order.
+    // Latin-unit or pure-numeric runs use Left-to-Right Isolate (LRI) so decimals/units stay intact.
+    if (hasArabicLetters(m.value)) rtlRun(m.value) else ltrRun(m.value)
+}
 
 /** A number and a unit that keep their order, whichever script the unit is written in. */
 fun ltrAmount(amount: String, unit: String): String =
-    if (unit.any { it.code in 65..90 || it.code in 97..122 }) ltrRun("$amount $unit")
-    else ltrRun(amount) + " " + unit
+    when {
+        unit.any { it.code in 65..90 || it.code in 97..122 } -> ltrRun("$amount\u00A0$unit")
+        hasArabicLetters(unit) -> rtlRun("$amount\u00A0$unit")
+        else -> ltrRun(amount) + " " + unit
+    }
 
 object L10n {
     fun t(key: String, lang: AppLanguage): String = when (lang) {

@@ -489,7 +489,15 @@ internal fun DdLatin(text: String, tokens: DdTokens, size: Float = 12f, weight: 
 /** A price in the theme's own price colour, digits only, Latin order. */
 @Composable
 internal fun DdPrice(text: String, tokens: DdTokens, size: Float = 13f, modifier: Modifier = Modifier) {
-    DdLatin(text, tokens, size = size, weight = FontWeight.ExtraBold, color = tokens.priceText, modifier = modifier)
+    if (com.younes.ypharma.hasArabicLetters(text)) {
+        Text(
+            text = com.younes.ypharma.rtlRun(text),
+            style = ddSt(size, FontWeight.ExtraBold, tokens.priceText),
+            modifier = modifier,
+        )
+    } else {
+        DdLatin(text, tokens, size = size, weight = FontWeight.ExtraBold, color = tokens.priceText, modifier = modifier)
+    }
 }
 
 /** One line of a list inside a card: a dot at the top of the line, aligned in both directions. */
