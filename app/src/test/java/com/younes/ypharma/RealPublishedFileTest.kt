@@ -76,8 +76,8 @@ class RealPublishedFileTest {
 
     private fun chain(key: String, part: com.younes.ypharma.data.DeviceDb.Part) {
         note("== $key ==")
-        note("STEP 1 version urls (fallback order): " + part.versionUrlsV2)
-        val manifest = fetch(part.versionUrlsV2.first()).toString(Charsets.UTF_8)
+        note("STEP 1 version url: " + part.versionUrl)
+        val manifest = fetch(part.versionUrl).toString(Charsets.UTF_8)
         val meta = com.younes.ypharma.data.DeviceDb.parseMeta(manifest)
         assertEquals("STEP 1: the version file did not parse", true, meta != null)
         meta!!
@@ -93,8 +93,8 @@ class RealPublishedFileTest {
 
         val file = meta.file
         assertEquals("STEP 3: the version file names no file", true, file != null)
-        val urls = part.urlsForV2(file!!)
-        note("STEP 3 file urls (fallback order): " + urls)
+        val urls = listOf(part.urlFor(file!!))
+        note("STEP 3 file url: " + urls)
 
         val bytes = fetch(urls.first())
         val got = sha256(bytes)
