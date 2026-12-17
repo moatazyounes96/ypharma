@@ -1402,6 +1402,12 @@ private fun InteractionDetailSheet(
                 }
             }
 
+            // The owner's spec puts a green "safer alternative" bar here. It is deliberately absent:
+            // an interaction partner is an active substance, not a product, and the app's alternatives
+            // feature is per product - there is no product id to hand that screen from this row, and
+            // the pair data names no substitute at all. The one thing that would fill this slot today
+            // is invented advice, so the slot stays empty until a product-level alternatives read for
+            // the partner's own products exists. Do not fill it with a guess.
             Spacer(Modifier.height(12.dp))
             val actionLabel = if (spacing != null) {
                 if (arabic) "جدولة فصل زمني (" + spacing.toString() + " ساعات) في التنبيهات"
