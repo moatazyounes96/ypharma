@@ -34,6 +34,10 @@ internal object LocalInteractionsFivePack {
         false
     }
 
+    /** The product row this read starts from: its code in the interactions file, its name, and the
+     *  file's own reason for leaving it unlinked, when it recorded one. */
+    private class Head(val medCode: String, val name: String, val gapReason: String?)
+
     /**
      * The product's key in the interactions file, from the search row number.
      *
