@@ -7,3 +7,4 @@ be5074a catalogue statement over three packs
 fallback commit
 form code plumbing
 form rule flip
+publish gate
