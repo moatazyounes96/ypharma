@@ -215,3 +215,4 @@ class InteractionsRedesignShotTest {
 // This line exists to start that run so render.log is published to ci/interactions-log.
 // Second trigger-only push: the revert above must be re-rendered to learn whether the compile error
 // came from that change or was already in the branch.
+// Trigger-only push: gate check for the stale-test repair.
