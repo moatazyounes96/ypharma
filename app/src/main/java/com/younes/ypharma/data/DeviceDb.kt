@@ -1088,6 +1088,12 @@ object DeviceDb {
             Part.Changing -> "interaction_pair"
             Part.Logos -> "logo"
             Part.Leaflet -> "leaflet"
+            // The per-domain packs prove themselves by the table they exist for.
+            Part.Medicines -> "product"
+            Part.Leaflets -> "leaflet"
+            Part.Interactions -> "interaction_pair"
+            Part.Doses -> "dose_rule"
+            Part.Prices -> "price_market"
         }
         return try {
             handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
