@@ -137,7 +137,9 @@ private fun sampleProfile(covered: Boolean = true) = InteractionProfile(
     gapReason = if (covered) null else "leaflet_names_several",
     dataset = "sample dataset",
     licence = "CC BY 4.0",
-    attribution = "sample attribution line for the frame",
+    // The real attribution the shipped pack carries for its DailyMed-derived rows, verbatim:
+    // the coverage card prints this line as the dataset gives it, so the frame shows the real one.
+    attribution = "DailyMed (FDA) via Zenodo DDI 2026, doi:10.5281/zenodo.24099425, CC BY 4.0",
     checkedNoneReason = null,
 )
 
@@ -158,14 +160,26 @@ class InteractionsRedesignShotTest {
         AppThemeState.setBg(0)
     }
 
-    private fun shoot(name: String, glass: Boolean, dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun shoot(
+        name: String,
+        glass: Boolean,
+        dark: Boolean,
+        fontScale: Float = 1f,
+        content: @androidx.compose.runtime.Composable () -> Unit,
+    ) {
         AppSettings.language = AppLanguage.ARABIC
         AppThemeState.style = if (glass) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
         rule.setContent {
             YpharmaTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { content() }
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    // The owner's review rule: every screen is read at 200% font as well as 100%.
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit.Density(base.density, fontScale),
+                ) { content() }
             }
         }
         rule.waitForIdle()
@@ -201,6 +215,21 @@ class InteractionsRedesignShotTest {
         InteractionsFrameChosen = ChosenDrug(2L, "مستحضر غير مربوط", null, null)
         InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile(covered = false))
         shoot("int-step2-no-coverage", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+    }
+
+    /** The same two screens at 200% font, which is where a fixed-height row or a pill gives way. */
+    @Test fun stepTwoLargeFont() {
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile())
+        shoot("int-step2-large-font", glass = false, dark = false, fontScale = 2f) { InteractionsScreen(arabic = true) }
+    }
+
+    @Test fun stepThreeLargeFont() {
+        val profile = sampleProfile()
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
+        InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
+        shoot("int-step3-sheet-large-font", glass = false, dark = false, fontScale = 2f) { InteractionsScreen(arabic = true) }
     }
 
     /** Step 3: one interaction in the sheet, with the interval the sentence states. */

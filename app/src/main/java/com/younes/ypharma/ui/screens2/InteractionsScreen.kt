@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -330,7 +331,7 @@ private fun InteractionsHeader(
                 // Step 2's summary card is pulled up 28dp over this header on purpose, so the
                 // header keeps that much empty room at its foot: the dashes and the strength line
                 // stay above the card instead of being covered by it.
-                bottom = if (step >= 2) 40.dp else 12.dp,
+                bottom = if (step >= 2) 56.dp else 12.dp,
             ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -353,7 +354,12 @@ private fun InteractionsHeader(
                     }
                     Spacer(Modifier.width(10.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                FlowRow(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "ypharma",
                         style = ddSt(15f, FontWeight.ExtraBold, Color.White),
@@ -363,7 +369,7 @@ private fun InteractionsHeader(
                         Modifier.padding(start = 3.dp, top = 6.dp).size(5.dp).clip(CircleShape)
                             .background(Color(0xFFC81E42)),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    }
                     Box(
                         Modifier
                             .clip(CircleShape)
@@ -859,7 +865,10 @@ private fun HeroCard(
 @Composable
 private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: DdTokens, arabic: Boolean) {
     val order = InteractionLevel.main + InteractionLevel.UNKNOWN
-    Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
+    // The ring is a fixed 88dp in the spec, but its centre carries a number: at 200% font a
+    // fixed ring cuts the label, so the ring grows with the text (up to 1.6x) and never shrinks.
+    val ringSize = 88.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 10.dp.toPx()
             val inset = stroke / 2
@@ -1190,20 +1199,38 @@ private fun PartnerRow(
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // At 200% font the pill and the name compete for one line and the name loses: it came
+            // out as "Amioda...". A large font puts the pill on its own line under the name instead.
+            val bigFont = LocalDensity.current.fontScale > 1.3f
+            if (bigFont) {
                 Text(
                     highlightMatch(partnerName(partner, arabic), query),
                     style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.height(3.dp))
                 DdPill(
                     level.title(arabic),
                     background = level.tint().copy(alpha = 0.14f),
                     foreground = level.tint(),
                 )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        highlightMatch(partnerName(partner, arabic), query),
+                        style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    DdPill(
+                        level.title(arabic),
+                        background = level.tint().copy(alpha = 0.14f),
+                        foreground = level.tint(),
+                    )
+                }
             }
             val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
             val line = when {
