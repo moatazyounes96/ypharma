@@ -1,2 +1,3 @@
 five-pack schema 2 2026-12-17T13:08:23Z
 dead-code-and-gate: gate run at 2026-12-17T18:26Z on branch feat/dead-code-and-gate
+dead-code sweep at 2026-12-17T18:33Z
