@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -23,6 +24,11 @@ import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode as AppThemeMode
 import com.younes.ypharma.ui.theme.ThemeStyle
 import com.younes.ypharma.ui.theme.YpharmaTheme
+import com.younes.ypharma.ui.theme.YpFont
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -224,12 +230,52 @@ class InteractionsRedesignShotTest {
         shoot("int-step2-large-font", glass = false, dark = false, fontScale = 2f) { InteractionsScreen(arabic = true) }
     }
 
+    /**
+     * The sheet's content at 200% font. It is rendered as the sheet's own body rather than through
+     * the sheet window: a ModalBottomSheet is a dialog, the page's font scale does not reach it, and
+     * the earlier attempt produced a file byte-identical to the 100% frame. The frame below is the
+     * real content at double size; the sheet window itself is covered by stepThreeLight.
+     */
     @Test fun stepThreeLargeFont() {
         val profile = sampleProfile()
-        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
-        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
-        InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
-        shoot("int-step3-sheet-large-font", glass = false, dark = false, fontScale = 2f) { InteractionsScreen(arabic = true) }
+        val partner = profile.partners.first { it.ingredientId == "i-iron" }
+        AppSettings.language = AppLanguage.ARABIC
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        AppThemeState.setBg(BgStyle.MESH.ordinal)
+        rule.setContent {
+            YpharmaTheme {
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                val tokens = com.younes.ypharma.ui.screens2.ddTokens()
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    com.younes.ypharma.ui.screens2.LocalDetailFont provides YpFont.Cairo,
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit.Density(base.density, 2f),
+                ) {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color(0xFFF2F5FA)),
+                    ) {
+                        androidx.compose.foundation.layout.Column(
+                            androidx.compose.ui.Modifier.fillMaxWidth().align(androidx.compose.ui.Alignment.BottomCenter),
+                        ) {
+                            com.younes.ypharma.ui.screens2.InteractionDetailSheetBody(
+                                tokens = tokens,
+                                arabic = true,
+                                drug = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص"),
+                                partner = partner,
+                                onOpenReminders = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("int-step3-sheet-large-font.png")
     }
 
     /** Step 3: one interaction in the sheet, with the interval the sentence states. */

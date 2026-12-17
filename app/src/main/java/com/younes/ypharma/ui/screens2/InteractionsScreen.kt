@@ -1321,23 +1321,44 @@ private fun InteractionDetailSheet(
     onDismiss: () -> Unit,
     onOpenReminders: () -> Unit,
 ) {
-    val level = InteractionLevel.of(partner.severity)
-    val clipboard = LocalClipboardManager.current
-    val handler = androidx.compose.ui.platform.LocalUriHandler.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val spacing = statedSpacingHours(partner.management)
-    var copied by remember(partner) { mutableStateOf(false) }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = tokens.panel,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        Column(
+        InteractionDetailSheetBody(tokens, arabic, drug, partner, onOpenReminders)
+    }
+}
+
+/**
+ * The sheet's own content, kept out of the sheet window.
+ *
+ * A ModalBottomSheet is a dialog with its own window, and a font scale set on the page does not reach
+ * that window - the 200% frame of this sheet came out byte-identical to the 100% one. Separating the
+ * body lets a frame render the real content at any font scale, while the sheet itself still draws it
+ * inside the window in the app.
+ */
+@Composable
+internal fun InteractionDetailSheetBody(
+    tokens: DdTokens,
+    arabic: Boolean,
+    drug: ChosenDrug?,
+    partner: InteractionPartner,
+    onOpenReminders: () -> Unit,
+) {
+    val level = InteractionLevel.of(partner.severity)
+    val clipboard = LocalClipboardManager.current
+    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+    val spacing = statedSpacingHours(partner.management)
+    var copied by remember(partner) { mutableStateOf(false) }
+    Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 620.dp)
+                // The sheet caps its own height and the body scrolls inside it. The cap is in dp, so
+                // at 200% font it cut the primary action off the first screen; it grows with the text.
+                .heightIn(max = if (LocalDensity.current.fontScale > 1.3f) 980.dp else 620.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 24.dp),
@@ -1470,7 +1491,7 @@ private fun InteractionDetailSheet(
                         copied = true
                         if (spacing != null) onOpenReminders()
                     }
-                    .padding(vertical = 13.dp),
+                    .padding(vertical = 13.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1481,7 +1502,15 @@ private fun InteractionDetailSheet(
                     size = 16.dp,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(actionLabel, style = ddSt(12f, FontWeight.ExtraBold, Color.White), maxLines = 1)
+                // Two lines, centred: at 200% font the label "جدولة فصل زمني (2 ساعات) في التنبيهات"
+                // does not fit one line and was cut mid-sentence on the screen's primary action.
+                Text(
+                    actionLabel,
+                    style = ddSt(12f, FontWeight.ExtraBold, Color.White),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
             if (copied) {
                 Spacer(Modifier.height(6.dp))
@@ -1547,7 +1576,6 @@ private fun InteractionDetailSheet(
                 }
             }
         }
-    }
 }
 
 private fun partnerName(p: InteractionPartner, arabic: Boolean): String =
