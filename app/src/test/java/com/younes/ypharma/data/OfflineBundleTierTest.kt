@@ -32,8 +32,10 @@ class OfflineBundleTierTest {
      * 1, word start 2 - so what this test refuses is a change in the ORDER, not the old behaviour.
      */
     private fun referenceTier(ql: String, r: OfflineBundle.Row): Int? {
+        // Same text on both sides: the tier compares against the normalised Arabic name, so the
+        // reference normalises its name the same way rather than comparing raw letters.
         val en = r.nameEn.lowercase()
-        val ar = r.nameAr?.lowercase()
+        val ar = r.nameAr?.let { OfflineBundle.normalizeAr(it) }
         return when {
             en == ql -> 0
             ar == ql -> 0
@@ -94,7 +96,11 @@ class OfflineBundleTierTest {
                     for (ingAr in arabicIngredients) {
                         val r = row(en, ar, ing, ingAr)
                         for (q in queries) {
-                            val ql = q.trim().lowercase()
+                            // search() normalises the query with normalizeAr before it calls tier,
+                            // so the harness hands tier the same string production hands it. Handing
+                            // it the raw query made 'إكسترا' miss a name whose stored form is the
+                            // normalised 'اكسترا' - the tier was right and the harness was wrong.
+                            val ql = OfflineBundle.normalizeAr(q.trim())
                             assertEquals(
                                 "name=$en ar=$ar ing=$ing ingAr=$ingAr query='$q'",
                                 referenceTier(ql, r),

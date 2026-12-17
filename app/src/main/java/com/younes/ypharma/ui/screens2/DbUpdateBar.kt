@@ -239,7 +239,9 @@ internal object DbRun {
                                 )
                                 DeviceDb.Download.Cancelled -> PartProgress(
                                     stage = PartStage.Stopped,
-                                    done = prevDone,
+                                    // A stop throws the part away, so there is nothing to resume and
+                                    // the bar must not keep showing the percentage it reached.
+                                    done = 0L,
                                     total = prevTotal,
                                     phase = null,
                                     error = null,

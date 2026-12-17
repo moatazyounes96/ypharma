@@ -523,9 +523,13 @@ object DeviceDb {
                         // Stopping is checked between chunks, so a tap on stop ends the file
                         // within one read rather than at the end of 300 MiB.
                         if (shouldStop()) {
-                            // Paused, not thrown away: the bytes stay in the .part so the next tap
-                            // resumes from here. The screen keeps its percentage for the same reason.
+                            // An explicit stop is the user choosing to stop, so the bytes go and the
+                            // space comes back with them. A dropped connection or a body short of the
+                            // stated length is a failure instead, and that one keeps the .part so the
+                            // next attempt resumes (see the catch below and the length check after).
                             out.flush()
+                            out.close()
+                            partFile.delete()
                             return@withContext Download.Cancelled
                         }
                         val n = counting.read(buf)

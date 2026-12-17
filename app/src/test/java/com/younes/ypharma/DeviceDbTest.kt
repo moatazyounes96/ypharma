@@ -185,13 +185,12 @@ class DeviceDbTest {
         )
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue("the copy search reads is untouched", existing().contentEquals(before))
-        // This used to pin "the stopped transfer leaves nothing behind". The download now keeps the
-        // .part on a stop, on purpose: the next tap resumes from the bytes already on disk instead of
-        // starting a 20 MB transfer again (DeviceDb.download, Download.Cancelled branch). The copy
-        // search reads is still untouched, which is what matters to the user.
-        assertTrue(
-            "the stopped transfer keeps its bytes so the next tap resumes from here",
-            File(ctx.filesDir, DeviceDb.Part.Static.partName).length() > 0L,
+        // An explicit stop deletes the part: the user chose to stop, so the space comes back with it.
+        // Only a failure - a dropped connection or a body short of the stated length - keeps the bytes
+        // to resume from, which is what the test below pins. This test had it right; the code did not.
+        assertFalse(
+            "a stop is the user's choice, so nothing stays behind",
+            File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
         )
     }
 
