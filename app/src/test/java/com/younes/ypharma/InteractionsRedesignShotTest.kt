@@ -209,3 +209,7 @@ class InteractionsRedesignShotTest {
         shoot("int-step3-sheet-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
     }
 }
+
+// Trigger-only change: the interactions render workflow runs on pushes that touch this file, and
+// it cannot be dispatched from the Actions page because the workflow is not on the default branch.
+// This line exists to start that run so render.log is published to ci/interactions-log.
