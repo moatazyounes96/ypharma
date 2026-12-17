@@ -192,7 +192,10 @@ internal data class DoseFrameOverride(
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 @Composable
 fun DoseScreen(
     arabic: Boolean = false,
@@ -452,11 +455,10 @@ fun DoseScreen(
             }
         }
 
-        run {
+        if (selectedKey == null) {
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,
-                watermark = { DdWatermark(YpIcons.Calculator, emerald.copy(alpha = 0.11f)) },
             ) {
                 DdCardTitle(if (arabic) "ابحث عن الدواء" else "Search for a medicine", tokens)
                 Spacer(Modifier.height(10.dp))
@@ -576,28 +578,41 @@ fun DoseScreen(
             val selectedIngredient = leaflet?.let { d ->
                 (d.activeIngredientEn ?: d.activeIngredientAr)?.takeIf { it.isNotBlank() }
             } ?: (lookup as? DoseLookup.Rules)?.ingredientLabel?.takeIf { it.isNotBlank() }
-            DdCard(tokens = tokens, radius = 24.dp) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(emerald, emerald.copy(alpha = 0.78f)),
+                                ),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        YpIcon(YpIcons.Pill, null, Color.White, size = 22.dp)
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(
                             selectedName ?: "",
-                            style = ddSt(15f, FontWeight.ExtraBold, tokens.textPrimary),
-                            maxLines = 2,
+                            style = ddSt(14.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (selectedIngredient != null) {
-                            Spacer(Modifier.height(3.dp))
                             DdLatin(
                                 selectedIngredient,
                                 tokens,
-                                size = 11f,
+                                size = 10.5f,
                                 weight = FontWeight.Medium,
                                 color = tokens.textSecondary,
                             )
                         }
-                        // Moa, 2026-12-11: the dosage form with the concentration the catalog states for
-                        // this product (mg of active ingredient per mL) on the same line. The number is the
-                        // catalog's own: when it states no concentration, only the form is written.
                         val doseForm = leaflet?.let { d ->
                             if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
                             else d.dosageFormShortEn ?: d.dosageFormShortAr
@@ -605,17 +620,37 @@ fun DoseScreen(
                         val concMgPerMl = (lookup as? DoseLookup.Rules)?.concentrationMgPerMl
                             ?.takeIf { it > 0 }
                         if (!doseForm.isNullOrBlank() || concMgPerMl != null) {
-                            Spacer(Modifier.height(3.dp))
                             Text(
                                 listOfNotNull(
                                     doseForm?.takeIf { it.isNotBlank() },
                                     concMgPerMl?.let { ArNum.digits(fmt(it), arabic) + (if (arabic) " مجم/مل" else " mg/mL") },
                                 ).joinToString(" · "),
-                                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textSecondary),
+                                style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tokens.recessed)
+                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp))
+                            .clickable {
+                                selectedId = null
+                                selectedProductId = null
+                                selectedName = null
+                                lookup = null
+                                query = ""
+                                results = emptyList()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            if (arabic) "تغيير" else "Change",
+                            style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            maxLines = 1,
+                        )
                     }
                 }
                 if (!refused && lookup is DoseLookup.Rules) {
@@ -649,42 +684,33 @@ fun DoseScreen(
                                     style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                                 )
                                 Spacer(Modifier.weight(1f))
-                                DdLatin(
-                                    ArNum.measure(weight?.let { fmt(it) } ?: "—", "kg", arabic),
-                                    tokens,
-                                    size = 18f,
-                                    weight = FontWeight.ExtraBold,
-                                    color = tokens.textPrimary,
+                                Text(
+                                    if (arabic) (weight?.let { "${fmt(it)} كجم" } ?: "—")
+                                    else ArNum.measure(weight?.let { fmt(it) } ?: "—", "kg", false),
+                                    style = ddSt(18f, FontWeight.ExtraBold, brand),
                                     modifier = Modifier.testTag("weight-value"),
                                 )
                             }
-                            Spacer(Modifier.height(GapLabel))
-                            // In an Arabic screen the track runs from the right, so the minimum sits
-                            // at the right end and the fill grows leftwards with the rest of the
-                            // layout. The labels follow the same direction.
-                            CompositionLocalProvider(
-                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            ) {
-                            androidx.compose.material3.Slider(
-                                modifier = Modifier.testTag("weight-slider"),
+                            Spacer(Modifier.height(6.dp))
+                            YpDoseSlider(
                                 value = (weight ?: 10.0).toFloat().coerceIn(2f, 150f),
+                                valueRange = 2f..150f,
                                 onValueChange = { v ->
                                     weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
                                     else String.format(Locale.US, "%.1f", v)
                                     weightConfirmed = false
                                 },
-                                valueRange = 2f..150f,
-                                colors = androidx.compose.material3.SliderDefaults.colors(
-                                    thumbColor = brand,
-                                    activeTrackColor = brand,
-                                    inactiveTrackColor = tokens.recessedBorder,
-                                ),
+                                accent = brand,
+                                trackColor = tokens.recessedBorder,
+                                tag = "weight-slider",
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("2", "50", "150").map { ArNum.measure(it, "kg", arabic) }.forEach { t ->
-                                    DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                                listOf("2", "50", "150").forEach { n ->
+                                    Text(
+                                        if (arabic) "$n كجم" else "$n kg",
+                                        style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                                    )
                                 }
-                            }
                             }
                         }
                     }
@@ -731,88 +757,76 @@ fun DoseScreen(
                                     style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                                 )
                                 Spacer(Modifier.weight(1f))
-                                DdLatin(
+                                Text(
                                     ageHuman(ageMonths, arabic),
-                                    tokens,
-                                    size = 18f,
-                                    weight = FontWeight.ExtraBold,
-                                    color = tokens.textPrimary,
+                                    style = ddSt(18f, FontWeight.ExtraBold, brand),
                                     modifier = Modifier.testTag("age-value"),
                                 )
                             }
-                            Spacer(Modifier.height(GapLabel))
-                            // An age above the slider's top cannot be dragged to, and pinning the
-                            // thumb at 18 years while the header says 20 would be the slider lying
-                            // about the value. Above 216 months the slider is not drawn at all and
-                            // the typed field is the only control, which is the honest shape.
+                            Spacer(Modifier.height(6.dp))
                             if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
                                 Text(
-                                    if (arabic) "العمر فوق 18 سنة، والشريط يغطي حتى 18 سنة: اكتبه في الحقل"
-                                    else "Above 18 years, past the end of the slider: type it in the field",
+                                    if (arabic) "العمر فوق 18 سنة، اكتبه في حقل السنين بالأسفل."
+                                    else "Above 18 years, enter it in the years field below.",
                                     style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
                                 )
                             } else {
-                            CompositionLocalProvider(
-                                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-                            ) {
-                                androidx.compose.material3.Slider(
-                                    modifier = Modifier.testTag("age-slider"),
+                                YpDoseSlider(
                                     value = (ageMonths ?: 0.0).toFloat().coerceIn(0f, AGE_MAX_MONTHS),
+                                    valueRange = 0f..AGE_MAX_MONTHS,
                                     onValueChange = { v ->
                                         val m = Math.round(v).toInt()
                                         ageMonthsText = m.toString()
                                         ageYearsText = fmt(m / 12.0)
                                         weightConfirmed = false
                                     },
-                                    valueRange = 0f..AGE_MAX_MONTHS,
-                                    // No step count: 215 Material ticks drew a solid pink run along
-                                    // the wrong side of the track (frames 23:43). The value is snapped
-                                    // to a whole month in onValueChange instead, which is the same
-                                    // one-month step without the tick layer.
-                                    steps = 0,
-                                    colors = androidx.compose.material3.SliderDefaults.colors(
-                                        thumbColor = brand,
-                                        activeTrackColor = brand,
-                                        inactiveTrackColor = tokens.recessedBorder,
-                                    ),
+                                    accent = brand,
+                                    trackColor = tokens.recessedBorder,
+                                    tag = "age-slider",
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    listOf("0", "108", "216").map { ageHuman(it.toDouble(), arabic) }.forEach { t ->
-                                        DdLatin(t, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                                    listOf(0.0, 108.0, 216.0).forEach { m ->
+                                        Text(
+                                            ageHuman(m, arabic),
+                                            style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
+                                        )
                                     }
                                 }
-                            }
                             }
                         }
                     }
                     Spacer(Modifier.height(GapInGroup))
-                    NumberField(
-                        label = if (arabic) "أو اكتب العمر بالسنين (عمر البالغ يُكتب هنا)" else "Or type the age in years (an adult age goes here)",
-                        value = ageYearsText,
-                        onValue = { t ->
-                            ageYearsText = t
-                            val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                            ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
-                            weightConfirmed = false
-                        },
-                        arabic = arabic,
-                        modifier = Modifier.fillMaxWidth(),
-                        tag = "age-years",
-                    )
-                    Spacer(Modifier.height(GapField))
-                    NumberField(
-                        label = if (arabic) "أو اكتب العمر بالشهور" else "Or type the age in months",
-                        value = ageMonthsText,
-                        onValue = { t ->
-                            ageMonthsText = t
-                            val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
-                            ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
-                            weightConfirmed = false
-                        },
-                        arabic = arabic,
-                        modifier = Modifier.fillMaxWidth(),
-                        tag = "age-months",
-                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        NumberField(
+                            label = if (arabic) "بالسنين" else "Years",
+                            value = ageYearsText,
+                            onValue = { t ->
+                                ageYearsText = t
+                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
+                                weightConfirmed = false
+                            },
+                            arabic = arabic,
+                            modifier = Modifier.weight(1f),
+                            tag = "age-years",
+                        )
+                        NumberField(
+                            label = if (arabic) "بالشهور" else "Months",
+                            value = ageMonthsText,
+                            onValue = { t ->
+                                ageMonthsText = t
+                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
+                                weightConfirmed = false
+                            },
+                            arabic = arabic,
+                            modifier = Modifier.weight(1f),
+                            tag = "age-months",
+                        )
+                    }
                     val bands = rulePool.mapNotNull { r ->
                         val lo = r.ageMinMonths ?: return@mapNotNull null
                         Triple(lo, r.ageMaxMonths, ageBandLabel(lo, r.ageMaxMonths, arabic))
@@ -1244,11 +1258,30 @@ private fun ageHuman(months: Double?, arabic: Boolean): String {
     val total = Math.round(months).toInt()
     val y = total / 12
     val m = total % 12
+    if (!arabic) {
+        return when {
+            y == 0 -> "$m mo"
+            m == 0 -> "$y yr"
+            else -> "$y yr $m mo"
+        }
+    }
+    val yWord = when (y) {
+        1 -> "سنة"
+        2 -> "سنتان"
+        in 3..10 -> "$y سنوات"
+        else -> "$y سنة"
+    }
+    val mWord = when (m) {
+        0 -> "0 شهر"
+        1 -> "شهر"
+        2 -> "شهران"
+        in 3..10 -> "$m شهور"
+        else -> "$m شهراً"
+    }
     return when {
-        y == 0 -> ArNum.digits(m.toString(), arabic) + (if (arabic) " شهر" else " mo")
-        m == 0 -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة" else " yr")
-        else -> ArNum.digits(y.toString(), arabic) + (if (arabic) " سنة و" else " yr ") +
-            ArNum.digits(m.toString(), arabic) + (if (arabic) " شهور" else " mo")
+        y == 0 -> mWord
+        m == 0 -> yWord
+        else -> "$yWord و$mWord"
     }
 }
 
@@ -1813,4 +1846,52 @@ internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
     return if (v in 5.0..maxKg) v else null
+}
+
+
+/** Sleek custom slider matching the HTML mockup: thin 6dp rounded track + 22dp circular thumb. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun YpDoseSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    accent: Color,
+    trackColor: Color,
+    tag: String,
+) {
+    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
+        .coerceIn(0f, 1f)
+    androidx.compose.material3.Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        modifier = Modifier.fillMaxWidth().height(32.dp).testTag(tag),
+        thumb = {
+            Box(
+                Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(3.dp, accent, CircleShape),
+            )
+        },
+        track = {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(trackColor),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+            }
+        },
+    )
 }
