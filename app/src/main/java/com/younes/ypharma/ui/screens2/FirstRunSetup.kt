@@ -54,10 +54,13 @@ internal fun FirstRunSetupScreen(
     onReady: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    // The parts the first run installs: the required data parts plus the logo pack. Expressed as a rule
-    // over the enum, never a list of names, and every row and the total below come from the parts that
-    // actually answer their manifest - so a part the Worker does not serve is absent, not "waiting".
-    val parts = remember { DeviceDb.Part.values().filter { !it.optional || it == DeviceDb.Part.Logos } }
+    // The parts the first run installs: the required ones, and nothing else. It used to add the logo
+    // pack by name as well, and that part is retired - optional, unread, and its object is gone from
+    // the bucket - so the first run asked for a file that could only 404 and drew a row for it. Every
+    // row and the total below still come from the parts that answer their manifest, so a part the
+    // Worker does not serve is absent rather than "waiting", and nothing outside the served packs can
+    // appear here at all.
+    val parts = remember { DeviceDb.Part.values().filter { !it.optional } }
     var sizes by remember { mutableStateOf<Map<DeviceDb.Part, Long>>(emptyMap()) }
     var served by remember { mutableStateOf<List<DeviceDb.Part>>(emptyList()) }
 

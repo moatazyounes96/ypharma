@@ -465,6 +465,11 @@ private fun DbPartTile(
     val failed = stage == PartStage.Failed
     val doneNow = stage == PartStage.Done
     val phase = progress?.phase
+    // A pack the phone already holds at the same version is up to date: an offered version that is
+    // not strictly newer is not an update. The tile said "Update available: v2026121790" directly
+    // under "v2026121790 - Verified SHA-256" (his photograph, 1291), because the comparison upstream
+    // had concluded Newer while the version file beside the database said the same number.
+    val next = next?.takeIf { (onPhone?.version ?: 0L) < it.version }
     val quotedBytes = (next ?: onPhone)?.bytes ?: 0L
     val totalBytes = (progress?.total ?: 0L).takeIf { it > 0L } ?: quotedBytes
     val doneBytes = progress?.done ?: 0L
@@ -527,7 +532,7 @@ private fun DbPartTile(
                         // "Not published yet" and "Update available: v..." cannot both be true: a
                         // version is only offered for a pack that is published. So this line is for a
                         // part with no version at all, and a pack that has one says what it is.
-                        part.optional && leafletUnavailable && next == null -> Text(
+                        part.optional && leafletUnavailable && next == null && !active && progress == null -> Text(
                             if (arabic) "اختياري · غير منشور حاليًا" else "Optional · not published yet",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             maxLines = 1,

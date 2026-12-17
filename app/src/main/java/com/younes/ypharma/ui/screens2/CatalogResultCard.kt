@@ -933,4 +933,3 @@ internal fun isRealStrength(value: String): Boolean = STRENGTH_RE.containsMatchI
 /** Dosage-form icon for the card's icon box, from the row's form text, in the sheet's artwork. */
 private fun formIcon(form: String?): ImageVector =
     DosageForms.kindOf(form)?.icon ?: YpIcons.Package
-}
