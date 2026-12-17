@@ -1612,7 +1612,7 @@ private fun partnerRows(
 }
 
 /** The one-line verdict under the ring, chosen from what the file actually holds. */
-private fun verdictLine(
+internal fun verdictLine(
     counts: Map<InteractionLevel, Int>,
     total: Int,
     arabic: Boolean,
