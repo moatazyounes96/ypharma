@@ -709,7 +709,6 @@ internal fun CatalogResultCard(
                     .background(tokens.card)
                     .border(1.dp, tokens.cardBorder, innerShape)
                     .clickable(onClick = onClick)
-                    )
             ) {
                 // Top Row: Form Icon + Name/Strength/Meta + Price Cell
                 Row(
