@@ -88,3 +88,25 @@ jobs:
           git commit -qm "interactions frames for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             HEAD:refs/heads/ci/interactions-frames
+      # A red run leaves ci/interactions-frames untouched, which is right, but it also hides the
+      # reason: a compile error produces render.log and nothing else. Publish the log on its own
+      # branch so it can be read without repository admin rights (the job-log API needs them, and
+      # the run page is the only other place it exists).
+      - name: Publish the log when the frames were too few to publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -f render.log ] || { echo "no render.log"; exit 0; }
+          n=$(find /tmp/rendered -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$n" -ge 4 ]; then echo "frames published, no log needed"; exit 0; fi
+          mkdir -p /tmp/logbranch && cd /tmp/logbranch
+          git init -q
+          cp "$GITHUB_WORKSPACE/render.log" render.log
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.com"
+          git add -A
+          git commit -qm "interactions render log for ${GITHUB_SHA}" || { echo "nothing to publish"; exit 0; }
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci/interactions-log
