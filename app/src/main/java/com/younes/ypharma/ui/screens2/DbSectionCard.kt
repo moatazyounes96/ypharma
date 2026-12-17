@@ -56,7 +56,6 @@ import java.util.Locale
  * - Displays under every database part: update status, progress percentage + bar, and live
  *   verification (SHA-256 / signature) and encryption (SQLCipher at-rest) status badges.
  */
-@Composable
 /**
  * The parts this screen draws and checks: the five packs that are served. Static, Changing, Logos and
  * the old single Leaflet file are optional and unread since 17 Dec 2026 and their objects are gone
@@ -71,6 +70,7 @@ private val LIVE_PARTS = listOf(
     DeviceDb.Part.Prices,
 )
 
+@Composable
 internal fun DbSectionCard(
     arabic: Boolean,
     tokens: DdTokens,
