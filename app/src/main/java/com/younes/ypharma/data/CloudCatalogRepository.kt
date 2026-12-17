@@ -809,6 +809,9 @@ object CloudCatalogRepository {
                       val productId: String? = null)
     data class WarehouseOffer(val name: String, val gov: String, val store: String, val price: Double, val discount: String, val date: String)
     data class ChefaaOffer(val title: String, val price: Double, val url: String?, val titleEn: String = "")
+    data class LivePrices(val state: String, val fetchedAt: String?, val warehouse: List<WarehouseOffer>?, val chefaa: List<ChefaaOffer>?, val warehouseOk: Boolean, val chefaaOk: Boolean,
+                          val warehouseState: String = "", val chefaaState: String = "",
+                          val shops: List<ShopOffer> = emptyList(), val shopsSearched: List<String> = emptyList())
     /** One pharmacy shop read live by the price server: its own price, stock flag and product page. */
     data class ShopOffer(val src: String, val price: Double, val inStock: Boolean, val url: String?)
     data class PharmacyPrice(val source: String, val url: String?, val price: Double?, val inStock: Boolean?, val checkedAt: String?, val imageUrl: String? = null)
@@ -1008,6 +1011,25 @@ object CloudCatalogRepository {
         }
 
     /** Live/cached warehouse offers (DrugEye guest search) and Chefaa prices via our price server. Cached 24h server-side. Null on failure. */
+    suspend fun fetchLivePrices(seq: Long, refresh: Boolean): LivePrices? = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://ypharma-prices.ymoataz067.workers.dev/prices?seq=$seq" + if (refresh) "&refresh=1" else ""
+            val c = httpClient.newBuilder().readTimeout(45, java.util.concurrent.TimeUnit.SECONDS).callTimeout(50, java.util.concurrent.TimeUnit.SECONDS).build()
+            c.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+                if (!r.isSuccessful) return@withContext null
+                val o = JSONObject(r.body?.string().orEmpty())
+                val de = o.optJSONArray("drugeye")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
+                    WarehouseOffer(x.optString("name"), x.optString("gov"), x.optString("store"), x.optDouble("price"), x.optString("discount"), x.optString("date")) } }
+                val ch = o.optJSONArray("chefaa")?.let { a -> (0 until a.length()).map { i -> val x = a.getJSONObject(i)
+                    ChefaaOffer(x.optString("title"), x.optDouble("price"), x.optString("url").takeIf { it.startsWith("https://chefaa.com") }, x.optString("title_en")) } }
+                LivePrices(o.optString("state"), o.optString("fetched_at").takeIf { it.isNotBlank() }, de, ch, o.optBoolean("drugeye_ok", true), o.optBoolean("chefaa_ok", true),
+                    o.optString("drugeye_state"), o.optString("chefaa_state"),
+                    o.optJSONArray("shops")?.let { a -> (0 until a.length()).mapNotNull { i -> val x = a.getJSONObject(i)
+                        val pr = x.optDouble("price"); if (pr.isNaN() || pr <= 0) null else ShopOffer(x.optString("src"), pr, x.optBoolean("in_stock", false), x.optString("url").takeIf { it.startsWith("https://") }) } } ?: emptyList(),
+                    o.optJSONArray("shops_searched")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } } ?: emptyList())
+            }
+        } catch (e: Exception) { null }
+    }
 
     /** One offer per shop for a cosmetic, from the cosmetics price worker. */
     data class CosOffer(val id: String, val nameEn: String, val nameAr: String, val status: String, val price: Double?,

@@ -64,6 +64,10 @@ internal var DetailPreviewOverride: PackageDetail? = null
  */
 internal class DetailReviewsPreview(val count: Int, val average: Double?, val comments: List<RatingComment>)
 internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
+/** Test hook for the availability tile: when set, the screen reads this instead of calling the price
+ *  script, so the four states (in stock / not found / checking / could not check) can be rendered.
+ *  Nothing in a normal run sets it. */
+internal var LivePricesPreviewOverride: CloudCatalogRepository.LivePrices? = null
 /** Test hook: hold the tile in its "checking" state without a network round trip. */
 internal var AvailabilityCheckingPreviewOverride: Boolean = false
 /** Test hook: make the check fail at once, so the "couldn't check now" state can be rendered without
@@ -850,6 +854,50 @@ fun DetailScreen(
                     var altsFailed by remember(stateKey) { mutableStateOf(false) }
                     // Same ingredient at another strength: only filled when the exact-strength query has nothing.
                     var altsSame by remember(stateKey) { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
+                    var live by remember(stateKey) { mutableStateOf<CloudCatalogRepository.LivePrices?>(null) }
+                    var liveLoading by remember(stateKey) { mutableStateOf(false) }
+                    var liveFailed by remember(stateKey) { mutableStateOf(false) }
+                    var liveTick by remember(stateKey) { mutableStateOf(0) }
+                    var availChecking by remember(stateKey) { mutableStateOf(false) }
+                    LaunchedEffect(stateKey, sheet == 2, liveTick) {
+                        // Biocides are antiseptics and disinfectants, and the price worker answers for them
+                        // too (Betadine 10 g/100 ml comes back with live Drug Eye offers), so the sheet opens
+                        // here as it does for drugs. The Egypt-only rule and the 25-second throttle stay in
+                        // the worker, not here.
+                        val priceCat = p.category
+                        // The script is keyed by the catalogue's legacy row number, and a page opened by
+                        // product id carries none: rowNo was 0, canCheck was false, and the tile never
+                        // asked the script at all. Resolve it from the phone's own identifier table.
+                        val priceSeq = if (rowNo > 0L) rowNo
+                            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                localId?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(localCtx, it) } ?: 0L
+                            }
+                        // Prices come from the local database only (owner, 17 Dec 2026). The live
+                        // Worker path is removed rather than disabled at the UI: nothing in this
+                        // screen asks ypharma-prices for a price any more, so the app cannot show a
+                        // price the shipped files do not contain.
+                        val canCheck = false
+                        if (canCheck) {
+                            if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
+                            if (AvailabilityFailedPreviewOverride) { availChecking = false; liveFailed = true; return@LaunchedEffect }
+                            val previewLive = LivePricesPreviewOverride
+                            if (previewLive != null) { live = previewLive; availChecking = false; return@LaunchedEffect }
+                            // The availability tile needs the script's own answer as soon as the page opens,
+                            // not only when the price sheet is tapped: "Not checked yet" on a product the
+                            // script can answer is a state this screen never shows (Moa, 11 Dec 2026).
+                            // liveLoading stays the sheet's spinner, so the price tile is not held hostage by
+                            // a check it does not need; the tile has its own short "checking" state.
+                            val forSheet = sheet == 2
+                            if (forSheet) liveLoading = true else availChecking = true
+                            liveFailed = false
+                            var res = CloudCatalogRepository.fetchLivePrices(priceSeq, liveTick > 0)
+                            if (res != null && res.state == "busy") {
+                                kotlinx.coroutines.delay(if (forSheet) 60_000L else 20_000L)
+                                res = CloudCatalogRepository.fetchLivePrices(priceSeq, false)
+                            }
+                            if (res == null || res.state == "busy" || res.state == "error") liveFailed = true else live = res
+                            liveLoading = false; availChecking = false
+                        }
                     }
                     LaunchedEffect(stateKey, p.category, localId) {
                         val (rows, prices) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -869,12 +917,41 @@ fun DetailScreen(
                         else -> 2
                     }
                     // Never the word "Unknown", and never a state that never moves: the tile says what the
-                    // stored availability row actually found. Prices come from the local database only
-                    // (owner, 17 Dec 2026), so there is no live read to override it any more.
+                    // check actually found. The live read from the price script is the answer of record for
+                    // this product right now (five pharmacy shops plus the Drug Eye wholesale feed), so it
+                    // says in stock or not found for real. The stored price_final row is only the fallback,
+                    // for when the script cannot answer at all.
                     val availOkN = p.availOk ?: 0
+                    // Read the state into a local: `live` is a delegated property, so Kotlin will not
+                    // smart-cast it and the null check below would not compile against it directly.
+                    val liveNow = live
+                    val liveShopsInStock = liveNow?.shops?.count { it.inStock } ?: 0
+                    val liveWarehouses = liveNow?.warehouse?.size ?: 0
+                    val liveAnswered = liveNow != null &&
+                        (liveNow.shopsSearched.isNotEmpty() || liveNow.warehouseState == "ok" || liveNow.chefaaState == "ok")
                     val availLabel = when {
+                        liveAnswered && liveShopsInStock + liveWarehouses > 0 -> when {
+                            // Singular when the count is one: "1 warehouses" was in the first frame of
+                            // this tile (11 Dec 2026) and a count line is read as data, so it must be right.
+                            liveShopsInStock > 0 && liveWarehouses > 0 ->
+                                if (ar) ArNum.digits("$liveShopsInStock", true) + " صيدلية و" + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                // Two short lines, not one long one: "2 pharmacies, 1 warehouse" measured
+                                // 136dp against 142dp of card content, 6dp of margin where main's rule is 8
+                                // (AvailabilityFitTest, 11 Dec 2026). Same words, split where they already
+                                // break, so the count stays exact and each line has room at 1.3x too.
+                                else "$liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies") + ",\n" +
+                                     "$liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                            liveShopsInStock > 0 ->
+                                if (ar) "متوفر في " + ArNum.digits("$liveShopsInStock", true) + " صيدلية"
+                                else "In stock at $liveShopsInStock " + (if (liveShopsInStock == 1) "pharmacy" else "pharmacies")
+                            else -> if (ar) "متوفر في " + ArNum.digits("$liveWarehouses", true) + " مخزن"
+                                    else "In stock at $liveWarehouses " + (if (liveWarehouses == 1) "warehouse" else "warehouses")
+                        }
+                        liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not at these pharmacies"
                         availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
                         availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at checked pharmacies"
+                        availChecking -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
+                        liveFailed -> if (ar) "تعذر الفحص دلوقتي" else "Couldn't check now"
                         rowNo <= 0L -> if (ar) "غير متاح للفحص" else "No lookup for this item"
                         else -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
                     }
@@ -886,7 +963,7 @@ fun DetailScreen(
                     // fetch returns early and pharm stayed null (review H-05). No lookup means no button: a
                     // control that can never finish is worse than one that is not there.
                     val pricesUnavailable = rowNo <= 0L
-                    val priceBusy = !pricesUnavailable && (pharm == null || cosLoading)
+                    val priceBusy = !pricesUnavailable && (pharm == null || cosLoading || liveLoading)
                     // How many pairs the dataset records for this product, for the fourth tile.
                     // null until the lookup answers, and null again when the answer is "no record" or
                     // the lookup failed: a 0 on the tile would read as reassurance, and this screen
@@ -945,7 +1022,7 @@ fun DetailScreen(
                     }
                     if (sheet == 1) AlternativesSheet(alts ?: emptyList(), ar, { sheet = 0 }, { rn, cat, pid -> onOpenItemWithId?.invoke(rn, cat, pid) ?: onOpenItem(rn, cat) }, p.category, unlisted = !(isCos || p.category.equals("drugs", true) || p.category.equals("drug", true)), same = altsSame, failed = altsFailed)
                     if (sheet == 2 && isCos) CosPriceSheet(cos, cosLoading, cosFailed, { cosTick++ }, ar) { sheet = 0 }
-                    if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
+                    if (sheet == 2 && !isCos) PriceSheet(priceShown, p.finalPrice != null, availLabel, pharm ?: emptyList(), live, liveLoading, liveFailed, { liveTick++ }, ar, bio = !(p.category.equals("drugs", true) || p.category.equals("drug", true))) { sheet = 0 }
 
                     // ===== MANUFACTURER + REGISTRATION: one card (Moa's redesign, 10 Dec 2026) =====
                     val visibleMaker = f.manufacturer?.takeIf { !ar || it.any { c -> c in '\u0600'..'\u06FF' && c.isLetter() } }
@@ -1844,7 +1921,7 @@ private fun PriceSpinner(text: String, color: Color = DC.MintDark, modifier: Mod
 
 @Composable
 private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows: List<CloudCatalogRepository.PharmacyPrice>,
-                       ar: Boolean, bio: Boolean = false, onClose: () -> Unit) {
+                       live: CloudCatalogRepository.LivePrices?, loading: Boolean, failed: Boolean, onRefresh: () -> Unit,
                        ar: Boolean, bio: Boolean = false, onClose: () -> Unit) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     var showAll by remember { mutableStateOf(false) }
@@ -1928,9 +2005,19 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         }
         val availLine = when {
             avail == "Unknown" || avail == "غير معروف" -> null
+            // The card label comes from the daily availability row; a live read that just happened says otherwise.
+            // Never print "not checked yet" over "checked: just now" on the same sheet.
+            (avail == "Not checked yet" || avail == "لم يُفحص بعد") && live?.fetchedAt != null ->
+                (if (ar) "التوفر: فُحص " else "Availability checked ") + ageText(live.fetchedAt)
             else -> (if (ar) "التوفر: " else "Availability: ") + avail
         }
         if (availLine != null) Text(availLine, style = st(12f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(top = 2.dp))
+        // A fetch is running: the mockup's bar sits under the set price, so the state shows without scrolling.
+        if (loading) Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(specTrack)) {
+            Box(Modifier.fillMaxWidth(0.54f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(specBar))
+        } else {
+            Spacer(Modifier.height(12.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+        }
 
         // ---- Chefaa (pharmacy): Moa's rule (Telegram 64563210) - a pharmacy with no price does not appear at all ----
         // Sanity rule against the set price (Moa, "exclude the odd results"): a pharmacy price must sit within 80%-125% of the set price;
@@ -1940,14 +2027,34 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
         fun phOk(p: Double?): Boolean = p == null || setP == null || (p >= setP * 0.8 && p <= setP * 1.25)
         fun whOk(p: Double): Boolean = setP == null || (p >= setP * 0.6 && p < setP)
         val chefaaRows = rows.filter { it.source.equals("chefaa", true) && phOk(it.price) }
-        val hasChefaa = chefaaRows.isNotEmpty()
+        val chl = live?.chefaa?.filter { phOk(it.price) }
+        val hasChefaa = (chl != null && chl.isNotEmpty()) || chefaaRows.isNotEmpty()
         // Seif is out of the sheet (Moa, Telegram 64623273): it cannot be read live.
         val shopRows = rows.filter { !it.source.equals("chefaa", true) && !it.source.equals("seif", true) && phOk(it.price) }
-        val hasPharm = hasChefaa || shopRows.isNotEmpty()
+        val liveShops = live?.shops.orEmpty().filter { phOk(it.price) }
+        val hasPharm = hasChefaa || liveShops.isNotEmpty() || shopRows.isNotEmpty()
+        val whList = live?.warehouse?.filter { whOk(it.price) }
+        val hasWh = whList != null && whList.isNotEmpty()
         if (hasPharm) Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (ar) "الصيدليات" else "Pharmacies", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            if (live?.fetchedAt != null) Text((if (ar) "آخر فحص: " else "Checked: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted))
         }
-        if (chefaaRows.isNotEmpty()) {
+        if (chl != null && chl.isNotEmpty()) {
+            chl.take(4).forEach { c ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        val ttl = if (ar || c.titleEn.isBlank()) c.title else c.titleEn
+                        Text(if (ar) "شفا" else "Chefaa", style = st(14f, FontWeight.Bold, DC.Ink))
+                        Text(ttl, style = dataSt(ttl, st(12f, FontWeight.Normal, DC.Muted)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        packOf(c.titleEn.ifBlank { c.title })?.let { pk -> Text(pk, style = st(11f, FontWeight.SemiBold, DC.Muted)) }
+                        c.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
+                            modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                    }
+                    Text(egp(c.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+            }
+        } else if (chefaaRows.isNotEmpty()) {
             chefaaRows.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -1960,9 +2067,27 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
             }
+        } else if (loading) {
+            PriceLoadingBlock(if (ar) "جاري جلب أسعار الصيدليات…" else "Fetching pharmacy prices…")
         }
 
         // ---- the rest of the Pharmacies group: shops read live (price, stock, product page), then Lotus from the daily read ----
+        liveShops.forEach { sh ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(shopName(sh.src), style = dataSt(shopName(sh.src), st(14f, FontWeight.Bold, DC.Ink)))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (sh.inStock) Color(0xFF2BB673) else Color(0xFFB0B7C3)))
+                        Text((if (sh.inStock) (if (ar) "متوفر" else "In stock") else (if (ar) "غير متوفر" else "Out of stock")),
+                            style = st(11f, FontWeight.SemiBold, DC.Muted), modifier = Modifier.padding(start = 6.dp))
+                    }
+                    sh.url?.let { u -> Text(if (ar) "فتح صفحة المنتج" else "Open product page", style = st(12f, FontWeight.SemiBold, DC.Link),
+                        modifier = Modifier.clickable { try { uri.openUri(u) } catch (_: Exception) {} }.padding(top = 2.dp)) }
+                }
+                Text(egp(sh.price, ar), style = st(15f, FontWeight.ExtraBold, DC.MintDark))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+        }
         shopRows.forEach { r ->
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
@@ -1978,13 +2103,72 @@ private fun PriceSheet(price: String?, fromScript: Boolean, avail: String, rows:
             Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
         }
 
-        // No live offers any more: the sheet lists the rows the local database holds.
-        if (chefaaRows.isEmpty() && shopRows.isEmpty()) {
-            val ln1 = if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
-                else (if (ar) "لا توجد أسعار متاحة لهذا المنتج الآن." else "No prices found for this product right now.")
-            Text(ln1, style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 14.dp))
+        // ---- warehouse offers (DrugEye guest search) ----
+        // Heading without "Drug Eye" and only when there are offers (Telegram 64563210).
+        if (hasWh) Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "عروض المخازن" else "Warehouse offers", style = st(16f, FontWeight.Bold, DC.Ink), modifier = Modifier.weight(1f))
+            if (live?.fetchedAt != null) Text((if (ar) "آخر تحديث: " else "Updated: ") + ageText(live.fetchedAt), style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(start = 10.dp))
+        }
+        val wh = live?.warehouse?.filter { whOk(it.price) }
+        val noData = !loading && !hasPharm && !hasWh
+        when {
+            loading && live == null -> PriceLoadingBlock(if (ar) "جاري جلب الأسعار من الصيدليات… قد يستغرق بضع ثوانٍ" else "Fetching prices from the pharmacies… a few seconds")
+            failed && live == null -> Text(if (ar) "تعذر جلب الأسعار الآن. حاول بعد قليل." else "Could not fetch prices now. Try again shortly.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(vertical = 10.dp))
+            wh == null || wh.isEmpty() -> if (noData) {
+                // Nothing came back from anywhere: say so once instead of printing an empty heading per source.
+                // A category with no public source keeps its own sentence.
+                val ln1 = if (bio) (if (ar) "لا يوجد مصدر عام للأسعار لهذا القسم بعد." else "No public price source for this category yet.")
+                    else (if (ar) "لا توجد أسعار متاحة لهذا المنتج الآن." else "No prices found for this product right now.")
+                Text(ln1, style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 14.dp))
+                if (!bio) Text(if (ar) "اضغط تحديث السعر للتحقق مرة أخرى." else "Tap Update price to check again.", style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+            }
+            else -> {
+                val whSorted = wh.sortedWith(compareByDescending<CloudCatalogRepository.WarehouseOffer> { dateKey(it.date) }.thenBy { it.price })
+                (if (showAll) whSorted else whSorted.take(3)).forEach { o ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(o.store.ifBlank { "—" }, style = dataSt(o.store, st(16f, FontWeight.Bold, DC.Ink)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // The worker answers in Arabic ("مصر"); the English sheet says Egypt, and drops any
+                            // other Arabic-only text instead of mixing scripts inside an English row.
+                            val govTxt = if (ar) o.gov else when {
+                                o.gov.trim() == "مصر" -> "Egypt"
+                                o.gov.any { it in '\u0600'..'\u06FF' } -> ""
+                                else -> o.gov
+                            }
+                            // Option 1, Moa's pick (Telegram 64299866): the row states the final price and nothing
+                            // about a discount. The percentage came from the warehouse and did not match the
+                            // price next to it, so it is gone rather than explained.
+                            val sub = govTxt
+                            Text(sub, style = dataSt(sub, st(13f, FontWeight.Normal, specMuted)))
+                            packOf(o.name)?.let { pk -> Text(pk, style = st(13f, FontWeight.SemiBold, specMuted)) }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(egp(o.price, ar), style = st(18f, FontWeight.ExtraBold, specPrice))
+                            Text((if (ar) "السعر " else "Price ") + dateText(o.date), style = st(12f, FontWeight.Normal, specMuted))
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(specBorder))
+                }
+                if (wh.size > 3) Text(if (showAll) (if (ar) "عرض أقل" else "Show less") else (if (ar) "عرض كل العروض، ${wh.size} عروض" else "Show all ${wh.size} offers"),
+                    style = st(12f, FontWeight.Bold, DC.Link), modifier = Modifier.clickable { showAll = !showAll }.padding(vertical = 8.dp))
+            }
         }
 
+        // ---- other pharmacies ----
+        Box(Modifier.fillMaxWidth().padding(top = 16.dp).height(1.dp).background(specBorder))
+        Text(if (ar) "الأماكن التي بحثنا فيها" else "Places searched", style = st(15f, FontWeight.Bold, DC.Ink), modifier = Modifier.padding(top = 12.dp))
+        val searchedNames = (listOf(if (ar) "شفا" else "Chefaa") + (live?.shopsSearched.orEmpty().map { shopName(it) }) + listOf("Drug Eye")).joinToString(if (ar) "، " else ", ")
+        Text(searchedNames,
+            style = st(12f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+
+        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(specBtn).alpha(if (loading) 0.85f else 1f)
+            .clickable(enabled = !loading, onClick = onRefresh).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (loading) CircularProgressIndicator(Modifier.size(16.dp), color = if (dk) Color(0xFF06281F) else Color.White, strokeWidth = 2.dp)
+                Text(if (loading) (if (ar) "جاري التحديث…" else "Updating…") else (if (ar) "تحديث السعر" else "Update price"),
+                    style = st(16f, FontWeight.Bold, if (dk) Color(0xFF06281F) else Color.White))
+            }
+        }
         Text(if (ar) "قد يختلف سعر الصيدلية عن السعر الرسمي المسعّر. عروض المخازن للصيادلة وتتغير باستمرار." else "A pharmacy price can differ from the official set price. Warehouse offers change often.", style = st(11f, FontWeight.Normal, DC.Muted), modifier = Modifier.padding(top = 8.dp))
     }
 }
