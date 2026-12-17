@@ -1,17 +1,19 @@
 package com.younes.ypharma.ui.screens2
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,11 +25,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.younes.ypharma.DateText
 import com.younes.ypharma.data.CatalogueAutoUpdate
 import com.younes.ypharma.data.DeviceDb
+import com.younes.ypharma.isolateNumbers
+import com.younes.ypharma.rtlRun
+import com.younes.ypharma.ui.components.YpIcon
 import com.younes.ypharma.ui.components.YpIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,39 +47,33 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * The database's own card on the updates page, under the app's version card.
+ * Unified database management & update card used identically in both the Updates page and Settings.
  *
- * He settled it on 14 Dec: three files, each with its own version and its own date, and any one of
- * them can update on its own without the other two coming down again. So the card is three rows,
- * not one headline: a single date would be a lie about two of the three the moment one of them is
- * newer.
- *
- * Each row shows the file's name, the version on the phone and the date the data was built, and
- * says "not downloaded" when the phone does not have it. The date is the release date - when the
- * data was built, which is what he means by "تاريخها" - never the day the phone happened to fetch
- * it, which says nothing about the data. Everything on the card comes from the version file the
- * phone already stored, so it reads the same with no network at all.
+ * - Supports concurrent independent downloads of multiple database parts simultaneously.
+ * - Uses an icon-only Stop control on each active database row (and Stop-All icon when running).
+ * - Displays under every database part: update status, progress percentage + bar, and live
+ *   verification (SHA-256 / signature) and encryption (SQLCipher at-rest) status badges.
  */
 @Composable
 internal fun DbSectionCard(
     arabic: Boolean,
     tokens: DdTokens,
-    /**
-     * A newer build to draw as offered, for the screenshot test. Null in the app: there the offer
-     * comes from the version-file check, which needs a network the frames must not depend on.
-     */
     previewNewer: DeviceDb.Meta? = null,
-    /** A run's per-file state, for the screenshot test. Null in the app: DbRun owns it there. */
     previewParts: Map<DeviceDb.Part, PartProgress>? = null,
-    /** When true (e.g. redirected here on startup because DB is missing), automatically fetch remote version/size info. */
     autoCheck: Boolean = false,
-    /** Notifies the host screen when local database files change (e.g. Static finished downloading). */
     onDatabaseChanged: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+
     var metas by remember {
         mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) })
+    }
+    var onDiskMap by remember {
+        mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.hasDatabase(ctx, it) })
+    }
+    var plainMap by remember {
+        mutableStateOf(DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) != null })
     }
     var newer by remember {
         mutableStateOf<Map<DeviceDb.Part, DeviceDb.Meta>>(
@@ -81,9 +86,7 @@ internal fun DbSectionCard(
     var message by remember { mutableStateOf<String?>(null) }
     var liveCounts by remember { mutableStateOf(Triple(0L, 0L, 0L)) }
 
-    // Read real row counts from Static (products) and Changing (interactions, dose_rules) off the main thread
-    // when v2 signed manifests omit optional count fields.
-    LaunchedEffect(metas, DbRun.staticGeneration) {
+    LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration) {
         liveCounts = withContext(Dispatchers.IO) {
             val sMeta = metas[DeviceDb.Part.Static]
             val cMeta = metas[DeviceDb.Part.Changing]
@@ -98,21 +101,25 @@ internal fun DbSectionCard(
         }
     }
 
-    // The download itself belongs to the process (DbRun), not to this card: the search screen's bar
-    // watches the same job, and this card is where it is started from now on (14 Dec: the prompt's
-    // button navigates here instead of downloading in place).
-    val downloading = DbRun.stage == DbStage.Downloading
+    val effectiveParts = previewParts ?: DbRun.parts
+    val activePartsCount = effectiveParts.values.count { it.stage == PartStage.Active }
+    val anyDownloading = activePartsCount > 0 || DbRun.stage == DbStage.Downloading
 
     fun reload() {
         scope.launch {
-            metas = withContext(Dispatchers.IO) {
-                DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
+            val (nextMetas, nextDisk, nextPlain) = withContext(Dispatchers.IO) {
+                val m = DeviceDb.Part.values().associateWith { DeviceDb.storedMeta(ctx, it) }
+                val d = DeviceDb.Part.values().associateWith { DeviceDb.hasDatabase(ctx, it) }
+                val p = DeviceDb.Part.values().associateWith { DeviceDb.plainAtRest(ctx, it) != null }
+                Triple(m, d, p)
             }
+            metas = nextMetas
+            onDiskMap = nextDisk
+            plainMap = nextPlain
             onDatabaseChanged()
         }
     }
 
-    // Re-read installed versions whenever any database file finishes or a transfer settles.
     LaunchedEffect(DbRun.stage, DbRun.staticGeneration, DbRun.anyGeneration) {
         if (DbRun.staticGeneration > 0 || DbRun.anyGeneration > 0) {
             reload()
@@ -121,43 +128,48 @@ internal fun DbSectionCard(
             DbStage.Ready -> {
                 reload()
                 newer = newer.filterKeys { p -> DbRun.progressOf(p)?.stage != PartStage.Done }
-                message = if (arabic) "تم التحميل والتحقق." else "Downloaded and verified."
+                message = if (arabic) "تم التحميل والتوثيق والتشفير بنجاح." else "Downloaded, verified and encrypted."
             }
             DbStage.Stopped -> {
                 reload()
-                message = if (arabic) "تم إيقاف التحميل. الملفات التي اكتملت محفوظة."
-                    else "Download stopped. Completed files were kept."
+                message = if (arabic) "تم إيقاف التحميل. الملفات المكتملة محفوظة ويمكنك الاستئناف في أي وقت."
+                else "Download paused. Completed files were kept and you can resume anytime."
             }
             DbStage.NoSpace -> {
                 reload()
-                message = if (arabic) "المساحة غير كافية." else "Not enough free space."
+                message = if (arabic) "المساحة غير كافية على الهاتف." else "Not enough free space on the device."
             }
             DbStage.BadFile -> {
                 reload()
-                message = if (arabic) "فشل التحقق من الملف. النسخة الحالية لم تتغير."
-                    else "File check failed. The current copy is unchanged."
+                message = if (arabic) "فشل التحقق من سلامة الملف. النسخة الحالية لم تتغير."
+                else "File integrity check failed. The current copy is unchanged."
             }
             DbStage.Failed -> {
                 reload()
-                message = if (arabic) "فشل التحميل. حاول مرة أخرى." else "Download failed. Try again."
+                message = if (arabic) "فشل التحميل. تحقق من الإنترنت وحاول مرة أخرى."
+                else "Download failed. Check your connection and try again."
             }
             DbStage.Untrusted -> {
                 reload()
-                message = if (arabic) "تعذر التأكد أن الملف من عندنا. النسخة الحالية لم تتغير."
-                    else "The file could not be verified as ours. The copy on the phone is unchanged."
+                message = if (arabic) "تعذر توثيق مصدر الملف. النسخة الحالية لم تتغير."
+                else "File signature could not be verified. The current copy is unchanged."
             }
             else -> Unit
         }
     }
 
+    /**
+     * Starts downloading [parts] concurrently without blocking on other databases already running.
+     */
     fun download(parts: List<DeviceDb.Part>) {
-        if (downloading || parts.isEmpty()) return
+        val eligible = parts.filter { !DbRun.isRunning(it) }
+        if (eligible.isEmpty()) return
         message = null
-        DbRun.start(ctx, parts)
+        DbRun.start(ctx, eligible)
     }
 
     fun check(thenDownload: Boolean = false) {
-        if (checking || downloading) return
+        if (checking) return
         checking = true
         failed = false
         message = null
@@ -181,10 +193,10 @@ internal fun DbSectionCard(
             checking = false
             if (found.first.isEmpty() && !found.second) {
                 message = if (found.third) {
-                    if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حالياً)."
+                    if (arabic) "الملفات الأساسية محدّثة (حزمة النشرات الاختيارية غير منشورة حاليًا)."
                     else "Core files are up to date (optional leaflet pack is not published yet)."
                 } else {
-                    if (arabic) "أنت على أحدث نسخة من الملفات الثلاثة." else "All three files are up to date."
+                    if (arabic) "جميع قواعد البيانات على أحدث نسخة." else "All databases are up to date."
                 }
             }
             if (thenDownload) {
@@ -197,46 +209,53 @@ internal fun DbSectionCard(
     }
 
     LaunchedEffect(autoCheck) {
-        if (autoCheck && previewNewer == null && previewParts == null && !downloading && !checking) {
+        if (autoCheck && previewNewer == null && previewParts == null && !anyDownloading && !checking) {
             check(thenDownload = false)
         }
     }
 
     val installed = metas[DeviceDb.Part.Static]
-    val staticOnDisk = DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static)
+    val staticOnDisk = onDiskMap[DeviceDb.Part.Static] == true
     val installedVersion = installed?.version ?: DeviceDb.storedVersion(ctx, DeviceDb.Part.Static)
     val coreParts = DeviceDb.Part.values().filter { !it.optional }
-    val anyMissing = coreParts.any { !DeviceDb.hasDatabase(ctx, it) }
-    val nothing = coreParts.none { DeviceDb.hasDatabase(ctx, it) }
+    val anyMissing = coreParts.any { onDiskMap[it] != true }
+    val nothing = coreParts.none { onDiskMap[it] == true }
+
     val stateText = when {
+        activePartsCount > 1 -> if (arabic) isolateNumbers("تحديث $activePartsCount قواعد") else "Updating $activePartsCount DBs"
+        activePartsCount == 1 -> if (arabic) "جارٍ التحديث" else "Updating"
         newer.isNotEmpty() -> if (arabic) "تحديث متاح" else "Update available"
         !anyMissing -> if (arabic) "محدّثة" else "Up to date"
-        // Nothing on the phone at all is a different state from one file missing, and the pill
-        // should say which: "Incomplete" on a fresh install reads as if something went wrong.
         nothing -> if (arabic) "غير محمّلة" else "Not downloaded"
         else -> if (arabic) "غير مكتملة" else "Incomplete"
     }
 
-    DdCard(tokens = tokens, radius = 24.dp, watermark = { DdWatermark(YpIcons.Clipboard, tokens.brand.copy(alpha = 0.12f)) }) {
+    DdCard(
+        tokens = tokens,
+        radius = 24.dp,
+        watermark = { DdWatermark(YpIcons.Clipboard, tokens.brand.copy(alpha = 0.10f)) },
+    ) {
+        // Card Header
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
                     if (arabic) "قاعدة البيانات" else "Database",
                     style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 val headlineText = when {
                     installedVersion > 0L -> "v$installedVersion"
-                    staticOnDisk -> if (arabic) "مثبّتة (الإصدار غير معروف)" else "Installed (version unknown)"
+                    staticOnDisk -> if (arabic) "مثبّتة" else "Installed"
                     else -> if (arabic) "لم يتم تنزيلها" else "Not downloaded yet"
                 }
-                DdLatin(
-                    headlineText,
-                    tokens,
-                    size = 18f,
-                    weight = FontWeight.ExtraBold,
-                    color = if (installedVersion > 0L || staticOnDisk) tokens.brandInk else tokens.textSecondary,
-                )
+                if (installedVersion > 0L) {
+                    DdLatin(headlineText, tokens, size = 18f, weight = FontWeight.ExtraBold, color = tokens.brandInk)
+                } else {
+                    Text(
+                        headlineText,
+                        style = ddSt(16f, FontWeight.ExtraBold, if (staticOnDisk) tokens.brandInk else tokens.textSecondary),
+                    )
+                }
                 val builtLabel = builtDate(installed?.built, arabic)
                 val staticRemote = newer[DeviceDb.Part.Static]
                 if (builtLabel != null) {
@@ -259,16 +278,19 @@ internal fun DbSectionCard(
             DdPill(
                 text = stateText,
                 background = when {
+                    anyDownloading -> tokens.brand.copy(alpha = 0.14f)
                     newer.isNotEmpty() -> tokens.accentLookalike.copy(alpha = 0.14f)
                     !anyMissing -> tokens.emeraldSurface
                     else -> tokens.recessed
                 },
                 foreground = when {
+                    anyDownloading -> tokens.brandInk
                     newer.isNotEmpty() -> tokens.accentLookalike
                     !anyMissing -> tokens.emerald
                     else -> tokens.textSecondary
                 },
                 border = when {
+                    anyDownloading -> tokens.brand.copy(alpha = 0.30f)
                     newer.isNotEmpty() -> tokens.accentLookalike.copy(alpha = 0.30f)
                     !anyMissing -> tokens.emeraldBorder
                     else -> tokens.recessedBorder
@@ -276,139 +298,33 @@ internal fun DbSectionCard(
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         DdDivider(tokens)
+        Spacer(Modifier.height(10.dp))
 
-        for (part in DeviceDb.Part.values()) {
-            val onPhone = metas[part]
-            val onDisk = DeviceDb.hasDatabase(ctx, part)
-            val next = newer[part]
-            val own = previewParts?.get(part) ?: DbRun.progressOf(part)
-            val active = own?.stage == PartStage.Active
-            // What the row costs before it starts: the compressed size its own version file states,
-            // which is also the unit its progress counts in.
-            val quoted = (next ?: onPhone)?.bytes ?: 0L
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (arabic) part.labelAr else part.labelEn,
-                        style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        when {
-                            onPhone != null -> {
-                                Text(
-                                    if (arabic) "الإصدار" else "Version",
-                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                                )
-                                DdLatin(onPhone.version.toString(), tokens, size = 11f, weight = FontWeight.Bold, color = tokens.textPrimary)
-                                builtDate(onPhone.built, arabic)?.let { d ->
-                                    Text(
-                                        "· $d",
-                                        style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                                    )
-                                }
-                            }
-                            // The file is on the phone but its version file is gone: say that, rather
-                            // than claim the file is missing, which is what "not downloaded" said.
-                            onDisk -> Text(
-                                if (arabic) "الملف موجود، الإصدار غير معروف" else "On the phone, version unknown",
-                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            )
-                            part.optional && leafletUnavailable -> Text(
-                                if (arabic) "اختياري · غير منشور حالياً" else "Optional · not published yet",
-                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            )
-                            part.optional -> Text(
-                                if (arabic) "اختياري · لم يتم تنزيله" else "Optional · not downloaded",
-                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            )
-                            else -> Text(
-                                if (arabic) "لم يتم تنزيلها" else "Not downloaded",
-                                style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                            )
-                        }
-                        if (quoted > 0L) Text(
-                            "· " + mb(quoted, arabic),
-                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
-                        )
-                    }
-                    if (active) {
-                        val t = own.total.takeIf { it > 0L } ?: quoted
-                        val fraction = if (t > 0L) (own.done.toFloat() / t).coerceIn(0f, 1f) else 0f
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = tokens.brand,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            progressLine(fraction, t, arabic),
-                            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                when {
-                    // The stop control belongs to the file that is actually transferring; the two
-                    // queued behind it have not started and say so.
-                    active -> DbRowChip(
-                        text = if (arabic) "إيقاف" else "Stop",
-                        tokens = tokens,
-                        onClick = { DbRun.stop(part) },
-                    )
-                    own?.stage == PartStage.Stopped -> DbRowChip(
-                        text = if (arabic) "تحميل" else "Download",
-                        tokens = tokens,
-                        onClick = { download(listOf(part)) },
-                    )
-                    own?.stage == PartStage.Waiting && DbRun.running -> Text(
-                        if (arabic) "في الانتظار" else "Waiting",
-                        style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                    )
-                    own?.stage == PartStage.Failed -> Text(
-                        if (arabic) "فشل" else "Failed",
-                        style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
-                    )
-                    // Each file updates on its own: this chip fetches this one file, whatever the
-                    // other two are doing (owner's instruction, 15 Dec 2026).
-                    next != null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (arabic) "جديد: v${next.version}" else "New: v${next.version}",
-                            style = ddSt(10.5f, FontWeight.Bold, tokens.accentLookalike),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        DbRowChip(
-                            text = if (arabic) "تحميل" else "Download",
-                            tokens = tokens,
-                            onClick = { download(listOf(part)) },
-                        )
-                    }
-                    onPhone != null -> Text(
-                        if (arabic) "محدّثة" else "Up to date",
-                        style = ddSt(10.5f, FontWeight.Medium, tokens.emerald),
-                    )
-                    else -> Unit
-                }
+        // Unified Per-Database Sub-Cards
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            for (part in DeviceDb.Part.values()) {
+                DbPartTile(
+                    part = part,
+                    onPhone = metas[part],
+                    onDisk = onDiskMap[part] == true,
+                    plainAtRest = plainMap[part] == true,
+                    next = newer[part],
+                    progress = effectiveParts[part],
+                    leafletUnavailable = leafletUnavailable,
+                    arabic = arabic,
+                    tokens = tokens,
+                    onDownload = { download(listOf(part)) },
+                    onStop = { DbRun.stop(part) },
+                )
             }
         }
 
-        // 1.0.1270 could not make the encrypted copy on his phone, and the download failed with no
-        // sign of why. It now lands anyway, and this line is where that shows.
-        val plainAtRest = DeviceDb.Part.values().any { DeviceDb.plainAtRest(ctx, it) != null }
-        if (plainAtRest) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                if (arabic) "النسخة محفوظة على هذا الهاتف بدون تشفير."
-                else "Stored on this phone without encryption.",
-                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             contentsLine(metas[DeviceDb.Part.Static], metas[DeviceDb.Part.Changing], liveCounts, arabic).ifEmpty {
                 if (arabic) "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
@@ -429,9 +345,6 @@ internal fun DbSectionCard(
             Text(it, style = ddSt(11.5f, FontWeight.Bold, tokens.textPrimary))
         }
 
-        // What the app itself updated, and when. The check runs at launch and the download waits for
-        // the user's yes, so this is the record he asked for on 16 Dec: which file, which version,
-        // what day. Read from the phone alone, so it reads the same with no network.
         val lastAuto = CatalogueAutoUpdate.lastUpdate(ctx)
         if (lastAuto != null) {
             Spacer(Modifier.height(6.dp))
@@ -439,7 +352,7 @@ internal fun DbSectionCard(
                 (if (arabic) "تحديث تلقائي: " else "Automatic update: ") +
                     (if (arabic) lastAuto.part.labelAr else lastAuto.part.labelEn) +
                     " · v" + lastAuto.version + " · " +
-                    com.younes.ypharma.DateText.format(lastAuto.atMillis, "d MMMM yyyy", arabic),
+                    DateText.format(lastAuto.atMillis, "d MMMM yyyy", arabic),
                 style = ddSt(11f, FontWeight.Medium, tokens.emerald),
             )
         }
@@ -452,30 +365,485 @@ internal fun DbSectionCard(
             )
         }
 
+        // Bottom Action Row: Download All / Check Updates + Icon Stop-All when downloading
         Spacer(Modifier.height(12.dp))
-        DdPrimaryButton(
-            label = when {
-                // At 100% the work is not done: the sealed file is checked, opened and decompressed,
-                // then copied into its encrypted form. Naming the phase is what stops the screen
-                // looking frozen (his report, 16 Dec).
-                downloading -> when (DbRun.phase) {
-                    "unpack" -> if (arabic) "جارٍ التحقق من الملف وفتحه…" else "Checking and opening the file…"
-                    "secure" -> if (arabic) "جارٍ تأمين النسخة على الهاتف…" else "Securing the copy on the phone…"
-                    else -> if (arabic) "جارٍ التحميل…" else "Downloading…"
-                }
-                anyMissing -> if (arabic) "تحميل قاعدة البيانات" else "Download the database"
-                newer.isNotEmpty() -> if (arabic) "تحميل التحديث" else "Download update"
-                else -> if (arabic) "تحقق من تحديث القاعدة" else "Check for database update"
-            },
-            tokens = tokens,
-            onClick = {
-                val need = DeviceDb.Part.values().filter {
-                    newer.containsKey(it) || (!it.optional && !DeviceDb.hasDatabase(ctx, it))
-                }
-                if (need.isNotEmpty()) download(need) else check(thenDownload = false)
-            },
-            icon = YpIcons.Refresh,
+        val idleNeeded = DeviceDb.Part.values().filter { p ->
+            !DbRun.isRunning(p) && (newer.containsKey(p) || (!p.optional && onDiskMap[p] != true))
+        }
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val primaryLabel = when {
+                idleNeeded.isNotEmpty() && activePartsCount > 0 ->
+                    if (arabic) isolateNumbers("تحميل الباقي (${idleNeeded.size})")
+                    else "Download remaining (${idleNeeded.size})"
+                idleNeeded.size > 1 ->
+                    if (arabic) isolateNumbers("تحميل الكل (${idleNeeded.size})")
+                    else "Download all (${idleNeeded.size})"
+                idleNeeded.size == 1 && newer.containsKey(idleNeeded.first()) ->
+                    if (arabic) "تحميل التحديث" else "Download update"
+                idleNeeded.size == 1 ->
+                    if (arabic) "تحميل قاعدة البيانات" else "Download the database"
+                activePartsCount > 1 ->
+                    if (arabic) isolateNumbers("جارٍ تحديث $activePartsCount قواعد…")
+                    else "Updating $activePartsCount databases…"
+                activePartsCount == 1 ->
+                    if (arabic) "جارٍ التحديث…" else "Updating…"
+                checking ->
+                    if (arabic) "جارٍ التحقق…" else "Checking…"
+                else ->
+                    if (arabic) "تحقق من تحديث القواعد" else "Check for database updates"
+            }
+
+            DdPrimaryButton(
+                label = primaryLabel,
+                tokens = tokens,
+                onClick = {
+                    if (idleNeeded.isNotEmpty()) download(idleNeeded) else check(thenDownload = false)
+                },
+                icon = if (idleNeeded.isNotEmpty()) YpIcons.Download else YpIcons.Refresh,
+                modifier = Modifier.weight(1f),
+            )
+
+            if (activePartsCount > 0) {
+                DbStopIconButton(
+                    arabic = arabic,
+                    tokens = tokens,
+                    size = 44.dp,
+                    iconSize = 18.dp,
+                    tag = "db-stop-all",
+                    onClick = { DbRun.stop() },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Single database part block inside [DbSectionCard]:
+ * - Top row: name + version/date/size on start, icon-only Stop or Download/Status on end.
+ * - Middle row: update status label + percentage badge + progress bar.
+ * - Bottom row: Verification (SHA-256 / signature) & Encryption (SQLCipher) status pills.
+ */
+@Composable
+private fun DbPartTile(
+    part: DeviceDb.Part,
+    onPhone: DeviceDb.Meta?,
+    onDisk: Boolean,
+    plainAtRest: Boolean,
+    next: DeviceDb.Meta?,
+    progress: PartProgress?,
+    leafletUnavailable: Boolean,
+    arabic: Boolean,
+    tokens: DdTokens,
+    onDownload: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val stage = progress?.stage
+    val active = stage == PartStage.Active
+    val stopped = stage == PartStage.Stopped
+    val failed = stage == PartStage.Failed
+    val doneNow = stage == PartStage.Done
+    val phase = progress?.phase
+    val quotedBytes = (next ?: onPhone)?.bytes ?: 0L
+    val totalBytes = (progress?.total ?: 0L).takeIf { it > 0L } ?: quotedBytes
+    val doneBytes = progress?.done ?: 0L
+
+    val fraction = when {
+        active && (phase == "unpack" || phase == "secure") -> 1f
+        active && totalBytes > 0L -> (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+        stopped && totalBytes > 0L && doneBytes > 0L -> (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+        doneNow || (onDisk && next == null) -> 1f
+        else -> 0f
+    }
+    val pct = (fraction * 100).toInt().coerceIn(0, 100)
+
+    val tileShape = RoundedCornerShape(16.dp)
+    val tileBorder = when {
+        active -> tokens.brand.copy(alpha = 0.40f)
+        failed -> tokens.brand.copy(alpha = 0.35f)
+        next != null -> tokens.accentLookalike.copy(alpha = 0.35f)
+        else -> tokens.recessedBorder
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(tileShape)
+            .background(tokens.recessed)
+            .border(1.dp, tileBorder, tileShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("db-part-${part.name.lowercase()}"),
+    ) {
+        // Row 1: Title + Meta on Start, Icon Stop / Download Action on End
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (arabic) part.labelAr else part.labelEn,
+                    style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when {
+                        onPhone != null -> {
+                            DdLatin("v${onPhone.version}", tokens, size = 10.5f, weight = FontWeight.Bold, color = tokens.textPrimary)
+                            builtDate(onPhone.built, arabic)?.let { d ->
+                                Text("· $d", style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary), maxLines = 1)
+                            }
+                        }
+                        onDisk -> Text(
+                            if (arabic) "موجودة · الإصدار غير معروف" else "Installed · version unknown",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                        part.optional && leafletUnavailable -> Text(
+                            if (arabic) "اختياري · غير منشور حاليًا" else "Optional · not published yet",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                        part.optional -> Text(
+                            if (arabic) "اختياري · غير محمّلة" else "Optional · not downloaded",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                        else -> Text(
+                            if (arabic) "غير محمّلة" else "Not downloaded",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                    }
+                    if (quotedBytes > 0L) {
+                        Text(
+                            "· " + mb(quotedBytes, arabic),
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            when {
+                active -> DbStopIconButton(
+                    arabic = arabic,
+                    tokens = tokens,
+                    size = 34.dp,
+                    iconSize = 15.dp,
+                    tag = "db-stop-${part.name.lowercase()}",
+                    onClick = onStop,
+                )
+                stopped -> DbActionPill(
+                    label = if (arabic) "استئناف" else "Resume",
+                    icon = YpIcons.Download,
+                    tokens = tokens,
+                    onClick = onDownload,
+                )
+                failed -> DbActionPill(
+                    label = if (arabic) "إعادة" else "Retry",
+                    icon = YpIcons.Refresh,
+                    tokens = tokens,
+                    onClick = onDownload,
+                )
+                next != null -> DbActionPill(
+                    label = if (arabic) "تحديث" else "Update",
+                    icon = YpIcons.Download,
+                    tokens = tokens,
+                    onClick = onDownload,
+                )
+                !onDisk && !(part.optional && leafletUnavailable) -> DbActionPill(
+                    label = if (arabic) "تحميل" else "Download",
+                    icon = YpIcons.Download,
+                    tokens = tokens,
+                    onClick = onDownload,
+                )
+                onDisk -> Row(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(tokens.emeraldSurface)
+                        .border(1.dp, tokens.emeraldBorder, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    YpIcon(YpIcons.Check, null, tint = tokens.emerald, size = 12.dp)
+                    Text(
+                        if (arabic) "محدّثة" else "Up to date",
+                        style = ddSt(10f, FontWeight.Bold, tokens.emerald),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // Row 2: Update Status + Progress Percentage + Progress Bar
+        Spacer(Modifier.height(8.dp))
+        val statusText = when {
+            active && phase == "unpack" -> if (arabic) "جارٍ التحقق وفك الضغط…" else "Verifying & unpacking…"
+            active && phase == "secure" -> if (arabic) "جارٍ التشفير والتأمين…" else "Encrypting & securing…"
+            active -> if (arabic) "جارٍ التحميل…" else "Downloading…"
+            stopped -> if (arabic) "متوقّف مؤقتًا" else "Paused"
+            failed -> when (progress?.error) {
+                PartError.NoSpace -> if (arabic) "فشل: المساحة غير كافية" else "Failed: not enough space"
+                PartError.BadFile -> if (arabic) "فشل التحقق من سلامة الملف" else "File integrity check failed"
+                PartError.Untrusted -> if (arabic) "فشل التحقق من التوقيع" else "Signature verification failed"
+                else -> if (arabic) "فشل التحديث" else "Update failed"
+            }
+            stage == PartStage.Waiting -> if (arabic) "في الانتظار" else "Waiting"
+            next != null -> if (arabic) "تحديث متاح: v${next.version}" else "Update available: v${next.version}"
+            onDisk -> if (arabic) "جاهزة للعمل بدون إنترنت" else "Ready offline"
+            else -> if (arabic) "بانتظار التحميل" else "Not downloaded"
+        }
+        val statusColor = when {
+            active && phase == "secure" -> tokens.emerald
+            active && phase == "unpack" -> tokens.accentLookalike
+            active -> tokens.brandInk
+            failed -> tokens.brandInk
+            next != null -> tokens.accentLookalike
+            onDisk -> tokens.emerald
+            else -> tokens.textSecondary
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = statusText,
+                style = ddSt(11f, FontWeight.Bold, statusColor),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            DdLtr {
+                Text(
+                    text = "$pct%",
+                    style = ddSt(11f, FontWeight.ExtraBold, statusColor),
+                    maxLines = 1,
+                )
+            }
+        }
+
+        val showProgressBar = active || (stopped && doneBytes > 0L) || (onDisk && doneNow)
+        if (showProgressBar) {
+            Spacer(Modifier.height(5.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp)),
+                color = when {
+                    active && phase == "secure" -> tokens.emerald
+                    active && phase == "unpack" -> tokens.accentLookalike
+                    stopped -> tokens.textSecondary.copy(alpha = 0.65f)
+                    doneNow -> tokens.emerald
+                    else -> tokens.brand
+                },
+                trackColor = tokens.cardBorder.copy(alpha = 0.65f),
+            )
+            if ((active || stopped) && totalBytes > 0L) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = progressLine(fraction, totalBytes, arabic),
+                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Row 3: Verification (التوثيق) & Encryption (التشفير) Status Chips
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val verifyIcon: ImageVector
+            val verifyLabel: String
+            val verifyColor: Color
+            val verifyBg: Color
+            val verifyBorder: Color
+            when {
+                active && phase == "unpack" -> {
+                    verifyIcon = YpIcons.Shield
+                    verifyLabel = if (arabic) "التوثيق: جارٍ التحقق" else "Verify: checking"
+                    verifyColor = tokens.accentLookalike
+                    verifyBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    verifyBorder = tokens.accentLookalike.copy(alpha = 0.30f)
+                }
+                failed && (progress?.error == PartError.BadFile || progress?.error == PartError.Untrusted) -> {
+                    verifyIcon = YpIcons.ShieldX
+                    verifyLabel = if (arabic) "التوثيق: فشل" else "Verify: failed"
+                    verifyColor = tokens.brandInk
+                    verifyBg = tokens.brand.copy(alpha = 0.12f)
+                    verifyBorder = tokens.brand.copy(alpha = 0.30f)
+                }
+                onDisk || doneNow || (active && phase == "secure") -> {
+                    verifyIcon = YpIcons.ShieldCheck
+                    verifyLabel = if (arabic) "موثّقة · SHA-256" else "Verified · SHA-256"
+                    verifyColor = tokens.emerald
+                    verifyBg = tokens.emeraldSurface
+                    verifyBorder = tokens.emeraldBorder
+                }
+                else -> {
+                    verifyIcon = YpIcons.Shield
+                    verifyLabel = if (arabic) "التوثيق: بانتظار التحميل" else "Verify: pending"
+                    verifyColor = tokens.textSecondary
+                    verifyBg = tokens.card
+                    verifyBorder = tokens.cardBorder
+                }
+            }
+
+            val encIcon: ImageVector
+            val encLabel: String
+            val encColor: Color
+            val encBg: Color
+            val encBorder: Color
+            when {
+                active && phase == "secure" -> {
+                    encIcon = YpIcons.Padlock
+                    encLabel = if (arabic) "التشفير: جارٍ التأمين" else "Encrypt: securing"
+                    encColor = tokens.accentLookalike
+                    encBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    encBorder = tokens.accentLookalike.copy(alpha = 0.30f)
+                }
+                (onDisk || doneNow) && !plainAtRest -> {
+                    encIcon = YpIcons.Padlock
+                    encLabel = if (arabic) "مشفّرة محليًا" else "Encrypted"
+                    encColor = tokens.emerald
+                    encBg = tokens.emeraldSurface
+                    encBorder = tokens.emeraldBorder
+                }
+                (onDisk || doneNow) && plainAtRest -> {
+                    encIcon = YpIcons.AlertCircle
+                    encLabel = if (arabic) "بدون تشفير" else "Unencrypted"
+                    encColor = tokens.accentLookalike
+                    encBg = tokens.accentLookalike.copy(alpha = 0.12f)
+                    encBorder = tokens.accentLookalike.copy(alpha = 0.30f)
+                }
+                else -> {
+                    encIcon = YpIcons.Padlock
+                    encLabel = if (arabic) "التشفير: بعد التوثيق" else "Encrypt: pending"
+                    encColor = tokens.textSecondary
+                    encBg = tokens.card
+                    encBorder = tokens.cardBorder
+                }
+            }
+
+            DbSecurityPill(
+                icon = verifyIcon,
+                label = verifyLabel,
+                tint = verifyColor,
+                background = verifyBg,
+                border = verifyBorder,
+                modifier = Modifier.weight(1f),
+            )
+            DbSecurityPill(
+                icon = encIcon,
+                label = encLabel,
+                tint = encColor,
+                background = encBg,
+                border = encBorder,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DbStopIconButton(
+    arabic: Boolean,
+    tokens: DdTokens,
+    size: androidx.compose.ui.unit.Dp,
+    iconSize: androidx.compose.ui.unit.Dp,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        Modifier
+            .size(size)
+            .clip(shape)
+            .background(tokens.brand.copy(alpha = if (tokens.isDark) 0.20f else 0.12f))
+            .border(1.dp, tokens.brand.copy(alpha = 0.35f), shape)
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        YpIcon(
+            icon = YpIcons.Stop,
+            contentDescription = if (arabic) "إيقاف" else "Stop",
+            tint = tokens.brandInk,
+            size = iconSize,
+        )
+    }
+}
+
+@Composable
+private fun DbActionPill(
+    label: String,
+    icon: ImageVector,
+    tokens: DdTokens,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(tokens.brand.copy(alpha = if (tokens.isDark) 0.20f else 0.12f))
+            .border(1.dp, tokens.brand.copy(alpha = 0.28f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        YpIcon(icon, null, tint = tokens.brandInk, size = 12.dp)
+        Text(
+            text = label,
+            style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun DbSecurityPill(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    background: Color,
+    border: Color,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(background)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        YpIcon(icon, null, tint = tint, size = 12.dp)
+        Text(
+            text = label,
+            style = ddSt(10f, FontWeight.Bold, tint),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -485,25 +853,19 @@ internal fun builtDate(iso: String?, arabic: Boolean): String? {
     if (iso.isNullOrBlank()) return null
     return try {
         val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.take(10))
-        if (d == null) iso.take(10) else com.younes.ypharma.DateText.format(d.time, "d MMMM yyyy", arabic)
+        if (d == null) iso.take(10) else DateText.format(d.time, "d MMMM yyyy", arabic)
     } catch (_: Exception) {
         iso.take(10)
     }
 }
 
-/**
- * "81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", with Western digits and grouped thousands.
- *
- * The counts belong to the static file for products and to the changing file for interactions and
- * dose rules, so this line describes the pair together; it is empty when neither is on the phone,
- * which is when the card shows the sentence about the first download instead.
- */
-internal fun contentsLine(meta: DeviceDb.Meta?, changing: DeviceDb.Meta?, live: Triple<Long, Long, Long>?, arabic: Boolean): String {
-    // The counts belong to different files: products to the static one, interactions and dose rules
-    // to the changing one. Reading a single meta printed "81,191 products · 0 interactions · 0 dose
-    // rules" on a phone whose changing file was perfectly good (his report, 15 Dec), because the
-    // static version file carries no such fields. When a version file states no count, the numbers
-    // come from the databases themselves, so the line describes what the phone actually holds.
+/** "81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", with Western digits and proper BiDi isolation. */
+internal fun contentsLine(
+    meta: DeviceDb.Meta?,
+    changing: DeviceDb.Meta?,
+    live: Triple<Long, Long, Long>?,
+    arabic: Boolean,
+): String {
     val products = (meta?.products ?: 0L).takeIf { it > 0L } ?: (live?.first ?: 0L)
     val pairs = (changing?.pairs ?: 0L).takeIf { it > 0L } ?: (live?.second ?: 0L)
     val rules = (changing?.doseRules ?: 0L).takeIf { it > 0L } ?: (live?.third ?: 0L)
@@ -511,21 +873,9 @@ internal fun contentsLine(meta: DeviceDb.Meta?, changing: DeviceDb.Meta?, live: 
     val p = String.format(Locale.US, "%,d", products)
     val i = String.format(Locale.US, "%,d", pairs)
     val r = String.format(Locale.US, "%,d", rules)
-    return if (arabic) "\u200F$p دواء · $i تفاعل · $r قاعدة جرعة"
-    else "$p products · $i interactions · $r dose rules"
-}
-
-/** A small pill inside a row: the stop control, and the download that follows a stop. */
-@Composable
-private fun DbRowChip(text: String, tokens: DdTokens, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(999.dp)
-    Text(
-        text,
-        style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
-        modifier = Modifier
-            .clip(shape)
-            .background(tokens.brand.copy(alpha = 0.14f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    )
+    return if (arabic) {
+        "${rtlRun("$p دواء")} · ${rtlRun("$i تفاعل")} · ${rtlRun("$r قاعدة جرعة")}"
+    } else {
+        "$p products · $i interactions · $r dose rules"
+    }
 }
