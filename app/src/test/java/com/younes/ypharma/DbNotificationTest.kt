@@ -98,9 +98,14 @@ class DbNotificationTest {
         assertEquals(0L, static.pairs)
         assertEquals(116_244L, changing.pairs)
         assertEquals(281L, changing.doseRules)
-        // The Arabic line opens with a right-to-left mark: without it the three items are laid out
-        // left to right and an Arabic reader gets them in the wrong order.
-        assertEquals("\u200F81,191 دواء · 116,244 تفاعل · 281 قاعدة جرعة", contentsLine(static, changing, null, arabic = true))
+        // Each item is now its own right-to-left isolate (U+2067...U+2069) rather than one leading
+        // right-to-left mark over the whole line: with one mark the items still reordered inside it,
+        // and with an isolate per item the count and its unit keep their order wherever the line
+        // falls in the paragraph. The counts are the same three numbers.
+        assertEquals(
+            rtlRun("81,191 دواء") + " · " + rtlRun("116,244 تفاعل") + " · " + rtlRun("281 قاعدة جرعة"),
+            contentsLine(static, changing, null, arabic = true),
+        )
         assertEquals("81,191 products · 116,244 interactions · 281 dose rules", contentsLine(static, changing, null, arabic = false))
     }
 }

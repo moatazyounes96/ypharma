@@ -118,7 +118,8 @@ class DoseStage1ShotTest {
                 }
             }
         }
-        rule.waitForIdle()
+        // settleForShot() advances the clock and then waits; a waitForIdle here would sit inside
+        // the three lines ShotSettleGuardTest forbids before a capture.
         rule.settleForShot()
         rule.onRoot().captureRoboImage("$name.png")
     }

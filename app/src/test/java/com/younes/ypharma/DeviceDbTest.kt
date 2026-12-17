@@ -185,9 +185,13 @@ class DeviceDbTest {
         )
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue("the copy search reads is untouched", existing().contentEquals(before))
-        assertFalse(
-            "the stopped transfer leaves nothing behind to resume from",
-            File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
+        // This used to pin "the stopped transfer leaves nothing behind". The download now keeps the
+        // .part on a stop, on purpose: the next tap resumes from the bytes already on disk instead of
+        // starting a 20 MB transfer again (DeviceDb.download, Download.Cancelled branch). The copy
+        // search reads is still untouched, which is what matters to the user.
+        assertTrue(
+            "the stopped transfer keeps its bytes so the next tap resumes from here",
+            File(ctx.filesDir, DeviceDb.Part.Static.partName).length() > 0L,
         )
     }
 
@@ -247,7 +251,12 @@ class DeviceDbTest {
         )
         assertEquals("storedVersion after a truncated body", 5L, DeviceDb.storedVersion(ctx))
         assertTrue(existing().contentEquals(before))
-        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
+        // Same as a stop: a body short of the stated length keeps what arrived so the next attempt
+        // resumes. Only a sha256 mismatch throws the part away, because those bytes are not ours.
+        assertTrue(
+            "a short body keeps its bytes to resume from",
+            File(ctx.filesDir, DeviceDb.Part.Static.partName).length() > 0L,
+        )
     }
 
     @Test
@@ -328,7 +337,11 @@ class DeviceDbTest {
 
     @Test
     fun `valid database is ready and recovers version from build_info when sidecar files are missing`() {
+        // Readiness needs both core parts: since the five-pack split the interactions and dose rules
+        // live in the changing file, so a phone holding only the static file is not a ready database.
+        // This test is about recovering the version without sidecars, so seed both parts.
         File(ctx.filesDir, DeviceDb.FILE).writeBytes(ourDatabase())
+        File(ctx.filesDir, DeviceDb.Part.Changing.dbName).writeBytes(ourDatabase())
         File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
         File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
 
