@@ -72,6 +72,15 @@ internal fun sourceQuoteFor(rule: com.younes.ypharma.data.DoseRule, arabic: Bool
     return q?.takeIf { it.isNotBlank() }
 }
 
+/**
+ * A range written left to right inside a right-to-left line.
+ *
+ * With Arabic-Indic digits the two ends are Arabic-Number runs with a neutral dash between them, so
+ * the bidi algorithm may draw "250 - 450" as "450 - 250" - the pair is right and the line is wrong.
+ * The isolate marks pin the run's own direction, so the low end stays on the left in both languages.
+ */
+internal fun ltrRange(text: String): String = "\u2066" + text + "\u2069"
+
 /** The source badge for a publisher line, in the app's language. */
 internal fun sourceBadge(publisher: String?, arabic: Boolean): String = when {
     isEgyptianSource(publisher) -> if (arabic) "نشرة مصرية" else "Egyptian leaflet"
@@ -1428,7 +1437,9 @@ private fun RuleCard(
             }
             if (perDose != null) {
                 val single = Math.abs(perDose.first - perDose.second) < 0.001
-                val mgText = ArNum.digits((if (single) fmt(perDose.first) else fmt(perDose.first) + " - " + fmt(perDose.second)) + " " + unit, arabic)
+                val rangeText = if (single) fmt(perDose.first)
+                    else ltrRange(fmt(perDose.first) + " - " + fmt(perDose.second))
+                val mgText = ArNum.digits(rangeText + " " + unit, arabic)
                 // A solid never draws a volume, whatever concentration the row hands it. The card
                 // computed its own millilitres from that concentration alone, so a tablet product with a
                 // non-null concentration drew "2.8 - 5.1 مل" - the shape the database guard cannot see,
@@ -1546,10 +1557,10 @@ private fun RuleCard(
                         // Arabic, so there is no Latin run for the bidi algorithm to reorder.
                         val rangeSep = if (arabic) " – " else "-"
                         val perKg = if (high != null && Math.abs(high - low) > 0.001) {
-                            ArNum.digits(fmt(low), arabic) + rangeSep + ArNum.digits(fmt(high), arabic)
+                            ltrRange(ArNum.digits(fmt(low), arabic) + rangeSep + ArNum.digits(fmt(high), arabic))
                         } else ArNum.digits(fmt(low), arabic)
                         val result = if (Math.abs(perDose.second - perDose.first) > 0.001) {
-                            ArNum.digits(fmt(perDose.first), arabic) + rangeSep + ArNum.digits(fmt(perDose.second), arabic)
+                            ltrRange(ArNum.digits(fmt(perDose.first), arabic) + rangeSep + ArNum.digits(fmt(perDose.second), arabic))
                         } else ArNum.digits(fmt(perDose.first), arabic)
                         // The line states the operation that was performed, not the one the rule's
                         // wording suggests. A per-dose rule is never divided, so printing "÷ 2" beside
@@ -1641,7 +1652,7 @@ private fun RuleCard(
                         val amt = if (Math.abs(perDose.second - perDose.first) < 0.001) {
                             "${fmt(perDose.first)} $unit"
                         } else {
-                            "${fmt(perDose.first)} - ${fmt(perDose.second)} $unit"
+                            ltrRange("${fmt(perDose.first)} - ${fmt(perDose.second)} $unit")
                         }
                         val freq = when (dosesPerDay) {
                             1 -> if (arabic) "كل 24 ساعة" else "every 24h"

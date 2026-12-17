@@ -383,8 +383,17 @@ internal object LocalDoseGeneric {
         return when (kind) {
             "single", "fixed", "value" ->
                 if (amount != null && unit != null) DoseValue.Single(amount, unit) else DoseValue.None
-            "range" ->
-                if (low != null && high != null && unit != null) DoseValue.Range(low, high, unit) else DoseValue.None
+            "range" -> {
+                // The pack is built with low below high, and this keeps that true for any pack that is
+                // not: the low end is always the smaller number, whatever order the row holds them in.
+                val a = low?.toDoubleOrNull()
+                val b = high?.toDoubleOrNull()
+                when {
+                    low == null || high == null || unit == null -> DoseValue.None
+                    a != null && b != null && a > b -> DoseValue.Range(high, low, unit)
+                    else -> DoseValue.Range(low, high, unit)
+                }
+            }
             "weight", "per_kg", "perkg", "mg_kg" -> {
                 val a = perKg ?: amount
                 val u = perKgUnit ?: unit

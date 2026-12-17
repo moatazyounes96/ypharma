@@ -199,6 +199,9 @@ data class DoseRule(
             hi = minOf(hi, cap)
             lo = minOf(lo, hi)
         }
+        // Whatever the row says, a range leaves here low end first: a descending range is never a
+        // smaller dose, it is a broken line, and every reader of this pair prints it in this order.
+        if (lo > hi) { val t = lo; lo = hi; hi = t }
         return lo to hi
     }
 
