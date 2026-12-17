@@ -69,10 +69,10 @@ class RealLeafletShotTest {
 
     /** The live read. Only the opt-in test below calls this. */
     private fun get(path: String): String {
-        val base = BuildConfig.SUPABASE_PRIMARY_URL.trimEnd('/')
+        val base = BuildConfig.AUTH_URL.trimEnd('/')
         val c = URL("$base/rest/v1/$path").openConnection() as HttpURLConnection
-        c.setRequestProperty("apikey", BuildConfig.SUPABASE_PRIMARY_ANON_KEY)
-        c.setRequestProperty("Authorization", "Bearer ${BuildConfig.SUPABASE_PRIMARY_ANON_KEY}")
+        c.setRequestProperty("apikey", BuildConfig.AUTH_PUBLISHABLE_KEY)
+        c.setRequestProperty("Authorization", "Bearer ${BuildConfig.AUTH_PUBLISHABLE_KEY}")
         c.connectTimeout = 30_000
         c.readTimeout = 60_000
         val body = c.inputStream.bufferedReader().readText()
