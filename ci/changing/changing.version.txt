@@ -1,14 +1,16 @@
 {
  "alg": "ES256",
  "built": "2026-12-17",
- "bytes": 29370732,
+ "bytes": 31328420,
  "codec": "xz",
- "db_bytes": 450748416,
- "db_sha256": "da8d9e7eb9c33ddf064531c19701c2bc9eff501b62eb700248c0cb4abe8a3cbd",
+ "db_bytes": 476364800,
+ "db_sha256": "468ab0bd89f84d4c233a23e9488c3564344ed3035c18d332c1fcb70c62fb79d5",
+ "dose_rules": 677,
  "file": "catalogue-changing.v1.db.xz.ypenc",
  "key_id": "ypharma-db-2026a",
+ "pairs": 425482,
  "part": "changing",
- "sha256": "a7a0ae97c390c800a9ec0fab2bb68d35baee03a5c8b5288bb0cc6abca6348270",
- "sig": "MEQCIH-5uVc-rivjXZ-IFMWk1CaNAFwyipNJTwabZNKdvZQZAiAIC-0eKSqi39mI72hSUCHGUXJ7dyBo4_hMcg79M-uFxQ",
- "version": 2026121728
+ "sha256": "f1111a57a36835923c0335a46a783417b17334a64334a69df1d38370a9986a48",
+ "sig": "MEYCIQCEnHC01gJln2iCcFgiA9OHNW9fZBzcq1JDEBd-xvBJnwIhAKPYYczkpkUp0cji9GgyikjWtywPr7p4as_t9cjCBf_M",
+ "version": 2026121729
 }
