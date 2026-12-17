@@ -369,19 +369,30 @@ fun DoseScreen(
     }
 
     val tokens = ddTokens()
+    // The four-theme layer: the header and the page background follow the appearance the person
+    // picked (LIGHT / DARK / GLASS_DARK / GLASS_LIGHT), from FourTheme's own tokens.
+    val four = com.younes.ypharma.ui.theme.rememberFourThemeTokens()
+    val doseStep = when {
+        selectedName == null -> 1
+        (showWeight && weight == null) || (showAge && ageMonths == null) -> 2
+        lookup is DoseLookup.Rules && (lookup as DoseLookup.Rules).rules.isNotEmpty() -> 4
+        else -> 3
+    }
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
 
     DdScreenFrame(
         tokens = tokens,
+        background = four.canvas,
         header = {
-            DdCurvedHeader(
-                tokens = tokens,
+            DoseHeaderFour(
+                tokens = four,
                 ar = arabic,
-                title = if (arabic) "حاسبة الجرعات" else "Dose calculator",
+                title = if (arabic) "حاسبة الجرعة" else "Dose calculator",
                 subtitle = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
                 else "Label-sourced dosing, with the source on every rule",
+                step = doseStep,
                 onBack = onBack,
             )
         },

@@ -139,11 +139,20 @@ internal fun DdCurvedHeader(
 internal fun DdScreenFrame(
     tokens: DdTokens,
     header: @Composable () -> Unit,
+    /** Painted instead of the screen tokens' canvas when a screen draws from the four-theme set. */
+    background: androidx.compose.ui.graphics.Brush? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     spacing: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(tokens.canvas).ddGlassLights(tokens)) {
+    Column(
+        Modifier.fillMaxSize()
+            .then(
+                if (background != null) Modifier.background(background)
+                else Modifier.background(tokens.canvas)
+            )
+            .ddGlassLights(tokens)
+    ) {
         header()
         Column(
             Modifier
