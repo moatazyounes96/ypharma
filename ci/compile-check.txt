@@ -6,3 +6,4 @@ gate request for the dosage-form icon fix at 2026-12-17T19:08Z
 be5074a catalogue statement over three packs
 fallback commit
 form code plumbing
+form rule flip
