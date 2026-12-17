@@ -1189,7 +1189,10 @@ object DeviceDb {
             Part.Leaflets -> "leaflet"
             Part.Interactions -> "interaction_pair"
             Part.Doses -> "dose_rule"
-            Part.Prices -> "price_market"
+            // The prices pack carries product_pack_price and product_price_summary, not price_market:
+            // proving it by a table it never had failed every prices download at the last step, which
+            // is what "فشل التحقق من سلامة الملف" on his phone was.
+            Part.Prices -> "product_pack_price"
         }
         return try {
             handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
