@@ -970,6 +970,11 @@ fun DetailScreen(
                     // never lets a missing record look like safety. The tile opens either way and the
                     // interactions screen states which of the three cases applies.
                     var interactionPairs by remember(stateKey) { mutableStateOf<Int?>(null) }
+                    // Absence of the interactions pack is a different fact from "no pair recorded",
+                    // and since 17 Dec 2026 the pack is optional so a phone can legitimately be
+                    // without it. The tile says which of the two it is instead of leaving the user to
+                    // read a missing download as a clean bill of health.
+                    var interactionsMissing by remember(stateKey) { mutableStateOf(false) }
                     // One rule for the whole screen: drugs and biological carry interactions, the other
                     // five departments do not (catalog.department.is_drug), so the tile is not drawn at
                     // all rather than drawn empty with a sentence explaining why.
@@ -977,7 +982,11 @@ fun DetailScreen(
                     LaunchedEffect(stateKey, p.category, localId) {
                         val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
                         val lookupHere = DetailPreviewOverride == null && isDrugDept && pid != null
-                        interactionPairs = if (!lookupHere) null else
+                        interactionsMissing = lookupHere &&
+                            !com.younes.ypharma.data.DeviceDb.hasDatabase(
+                                localCtx, com.younes.ypharma.data.DeviceDb.Part.Changing,
+                            )
+                        interactionPairs = if (!lookupHere || interactionsMissing) null else
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 com.younes.ypharma.data.LocalDetail.interactionPairCount(localCtx, pid!!)
                                     ?.takeIf { it > 0 }
@@ -1012,7 +1021,11 @@ fun DetailScreen(
                         ) { onRemindMe(p.ingredientIds, p.tradeNameEn) })
                         if (isDrugDept) add(DdTool(
                             title = if (ar) "التداخلات" else "Interactions",
-                            sub = interactionPairs?.let { n -> if (ar) "$n مسجّل" else "$n recorded" } ?: (if (ar) "فحص الأمان" else "Safety check"),
+                            sub = when {
+                                interactionsMissing -> if (ar) "التداخلات مش منزّلة" else "Interactions not downloaded"
+                                interactionPairs != null -> if (ar) "${interactionPairs} مسجّل" else "${interactionPairs} recorded"
+                                else -> if (ar) "فحص الأمان" else "Safety check"
+                            },
                             accent = dd.accentInteractions,
                             icon = DdShieldAlertIcon,
                         ) { onInteractions(rowNo, p.tradeNameEn) })

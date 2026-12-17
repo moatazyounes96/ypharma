@@ -119,6 +119,12 @@ object DeviceDb {
             partName = "catalogue-changing.v1.db.part",
             versionName = "catalogue-changing.v1.version",
             metaName = "catalogue-changing.v1.meta",
+            // Optional, and the owner decided it on 17 Dec 2026: search is a usable app on the static
+            // file alone, so a phone that has not downloaded the interactions and doses yet must not
+            // read as "not ready" and must not be held behind a download it did not ask for. What
+            // needs this file says so where it is used, in its own words (the interactions screen and
+            // the product page), rather than the whole app pretending to be incomplete.
+            optional = true,
         ),
         /**
          * The company logos, one row per normalised company key. Optional until the pack is on the
