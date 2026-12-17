@@ -69,8 +69,8 @@ class LocalDoseGenericTest {
                 " age_max REAL, age_unit TEXT, age_unit_raw TEXT, weight_min_kg REAL, weight_max_kg REAL," +
                 " dose_text TEXT, dose_per_kg TEXT, frequency_text TEXT, max_single_text TEXT, max_daily_text TEXT," +
                 " route_form TEXT, source_name TEXT, source_url TEXT, note TEXT, is_sourced INTEGER NOT NULL," +
-                " is_dose_text_usable INTEGER NOT NULL, dose_value_kind TEXT, dose_value_amount TEXT," +
-                " dose_value_unit TEXT, dose_value_low TEXT, dose_value_high TEXT, dose_value_confidence TEXT)",
+                " is_dose_text_usable INTEGER NOT NULL, dose_value_kind TEXT, dose_amount TEXT," +
+                " dose_unit TEXT, dose_low TEXT, dose_high TEXT, dose_per_kg_unit TEXT, dose_basis TEXT)",
         )
         db.execSQL("INSERT INTO product_dose_link VALUES ('YP-MED-00001','uuid-1','اورينسيا','Orencia','منفرد','YP-ING-0009',NULL,'YP-ING-0009',3,1,2,0)")
         db.execSQL(
@@ -137,39 +137,49 @@ class LocalDoseGenericTest {
     @Test
     fun theFigureIsThePacksOwnAndOnlyWhenThePackCarriesOne() {
         val d = dosesDb()
-        fun set(kind: String?, amount: String?, unit: String?, low: String?, high: String?, conf: String?) {
+        fun set(
+            kind: String?,
+            amount: String? = null,
+            unit: String? = null,
+            low: String? = null,
+            high: String? = null,
+            perKg: String? = null,
+            perKgUnit: String? = null,
+            basis: String? = null,
+        ) {
             d.execSQL(
-                "UPDATE dose_rule_generic SET dose_value_kind=?, dose_value_amount=?, dose_value_unit=?," +
-                    " dose_value_low=?, dose_value_high=?, dose_value_confidence=? WHERE dose_id='YP-DOSE-1'",
-                arrayOf(kind, amount, unit, low, high, conf),
+                "UPDATE dose_rule_generic SET dose_value_kind=?, dose_amount=?, dose_unit=?, dose_low=?," +
+                    " dose_high=?, dose_per_kg=?, dose_per_kg_unit=?, dose_basis=? WHERE dose_id='YP-DOSE-1'",
+                arrayOf(kind, amount, unit, low, high, perKg, perKgUnit, basis),
             )
         }
         fun rule() = (LocalDoseGeneric.read(DeviceDb.DbHandle.wrap(medicinesDb()), DeviceDb.DbHandle.wrap(d), 77L)
             as GenericDoseLookup.Loaded).product.shownRules.first { it.doseId == "YP-DOSE-1" }
 
-        set("single", "750", "mg", null, null, "high")
+        set("single", "750", "mg")
         assertEquals("750 mg", rule().heroFigure)
 
-        set("range", "500", "mg", "500", "750", "high")
+        set("range", unit = "mg", low = "500", high = "750")
         assertEquals("500 - 750 mg", rule().heroFigure)
 
-        set("weight", "10", "mg/kg", null, null, "high")
+        set("weight", perKg = "10", perKgUnit = "mg/kg", basis = "body weight")
         assertEquals("10 mg/kg", rule().heroFigure)
+        assertEquals("body weight", (rule().doseValue as com.younes.ypharma.data.DoseValue.Weight).basis)
 
         // No kind at all: the pack carries no figure, so the screen shows the sentence.
-        set(null, null, null, null, null, null)
+        set(null)
         assertNull(rule().heroFigure)
 
         // A kind the screen does not recognise falls back to the sentence rather than guessing.
-        set("estimated", "750", "mg", null, null, "high")
+        set("estimated", "750", "mg")
         assertNull(rule().heroFigure)
 
-        // The pack itself says it is not sure: the sentence wins.
-        set("single", "750", "mg", null, null, "low")
+        // A kind with its numbers missing is still no figure.
+        set("single", "750", null)
         assertNull(rule().heroFigure)
 
         // Arabic-Indic digits from the file come out as Latin digits on the screen.
-        set("single", "\u0667\u0665\u0660", "mg", null, null, "high")
+        set("single", "\u0667\u0665\u0660", "mg")
         assertEquals("750 mg", rule().heroFigure)
     }
 }

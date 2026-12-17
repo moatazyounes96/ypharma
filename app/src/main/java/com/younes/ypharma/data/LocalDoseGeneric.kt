@@ -344,7 +344,8 @@ internal object LocalDoseGeneric {
         val cols = columnsOf(doses)
         fun pick(vararg names: String): String? = names.firstOrNull { cols.contains(it) }
         val kind = pick("dose_value_kind", "value_kind")
-        val fields = listOf("amount", "unit", "low", "high", "confidence").map { f ->
+        // The pinned names first, then the shapes an older or half-written pack may carry.
+        val fields = listOf("amount", "unit", "low", "high", "per_kg", "per_kg_unit", "basis").map { f ->
             pick("dose_value_$f", "dose_$f", f)
         }
         val parts = listOf(kind) + fields
@@ -363,33 +364,35 @@ internal object LocalDoseGeneric {
         emptySet()
     }
 
-    /** Column order set by [valueSelect]: kind, amount, unit, low, high, confidence. */
+    /**
+     * Column order set by [valueSelect]: kind, amount, unit, low, high, per_kg, per_kg_unit, basis.
+     *
+     * The kind is the whole judgement: the pack writes a figure only on the rows it stands behind,
+     * so single, range and weight are confident and anything else is the sentence case.
+     */
     private fun doseValueFrom(c: android.database.Cursor): DoseValue {
-        if (c.columnCount < 31) return DoseValue.None
+        if (c.columnCount < 33) return DoseValue.None
         val kind = str(c, 25)?.lowercase() ?: return DoseValue.None
-        val confidence = str(c, 30)?.lowercase()
-        if (confidence in setOf("low", "none", "no", "unverified", "unsure")) return DoseValue.None
         val amount = str(c, 26)
         val unit = str(c, 27)
         val low = str(c, 28)
         val high = str(c, 29)
+        val perKg = str(c, 30)
+        val perKgUnit = str(c, 31)
+        val basis = str(c, 32)
         return when (kind) {
             "single", "fixed", "value" ->
                 if (amount != null && unit != null) DoseValue.Single(amount, unit) else DoseValue.None
             "range" ->
                 if (low != null && high != null && unit != null) DoseValue.Range(low, high, unit) else DoseValue.None
-            "weight", "per_kg", "perkg", "mg_kg" ->
-                if (amount != null && unit != null) {
-                    DoseValue.Weight(amount, unit, weightBasis(c))
-                } else {
-                    DoseValue.None
-                }
+            "weight", "per_kg", "perkg", "mg_kg" -> {
+                val a = perKg ?: amount
+                val u = perKgUnit ?: unit
+                if (a != null && u != null) DoseValue.Weight(a, u, basis) else DoseValue.None
+            }
             else -> DoseValue.None
         }
     }
-
-    /** The pack's own basis for a per-kg figure, when it carries one as text next to the amount. */
-    private fun weightBasis(c: android.database.Cursor): String? = str(c, 15)?.takeIf { it.isNotBlank() }
 
     private fun str(c: android.database.Cursor, i: Int): String? =
         if (c.isNull(i)) null else c.getString(i)?.takeIf { it.isNotBlank() }
