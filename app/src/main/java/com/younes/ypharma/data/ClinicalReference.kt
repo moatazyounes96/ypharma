@@ -298,7 +298,11 @@ data class InteractionIngredient(
     val name: String,
     val nameAr: String?,
     val covered: Boolean,
-    val datasetName: String?
+    val datasetName: String?,
+    // 'owner_spelling_unverified' when the Arabic name is the owner's own spelling from his interaction
+    // sheets and no official Arabic name could be sourced. The screen marks those names; null means the
+    // name comes from the catalogue and is shown as-is.
+    val nameSource: String? = null
 )
 
 /**

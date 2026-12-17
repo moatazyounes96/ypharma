@@ -818,7 +818,11 @@ private fun IngredientCoverage(d: com.younes.ypharma.data.ProductInteractions, a
         else YpType.Body.copy(fontSize = 10.sp, color = ddTokens().textSecondary)
     )
     d.ingredients.forEach { ing ->
-        val label = if (arabic) (ing.nameAr ?: ing.name) else ing.name
+        // A name that is the owner's own spelling rather than an official Arabic name says so, in both
+        // languages, so nothing on this row can be read as an official name for the substance.
+        val unverified = ing.nameSource == "owner_spelling_unverified"
+        val label = (if (arabic) (ing.nameAr ?: ing.name) else ing.name) +
+            if (unverified) (if (arabic) " (اسم غير موثّق)" else " (unverified spelling)") else ""
         // "has records in this file" / "no record in this file". Not "not an interaction substance":
         // an ingredient can be absent from the dataset because it was never sourced, which is a
         // different fact from having been checked and found clean (owner, 16 Dec 2026).

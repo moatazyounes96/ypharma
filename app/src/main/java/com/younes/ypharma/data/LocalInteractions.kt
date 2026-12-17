@@ -24,6 +24,9 @@ internal object LocalInteractions {
         val id: String,
         val nameEn: String,
         val nameAr: String?,
+        // 'owner_spelling_unverified' when the Arabic name is the owner's own spelling rather than an
+        // official Arabic name. Null on packs that predate the column.
+        val nameSource: String? = null,
     )
 
     /** Which local pack an interaction read needs and does not have, or null when both are open. */
@@ -87,9 +90,17 @@ internal object LocalInteractions {
                 ).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" }
 
                 val ings = ArrayList<IngInfo>()
+                // name_source arrives with static 2026121706. A pack that predates it answers the probe
+                // with an error, and the name is simply read without the flag rather than failing the screen.
+                val hasNameSource = try {
+                    staticDb.rawQuery("SELECT name_source FROM ingredient LIMIT 1", null).use { true }
+                } catch (e: Exception) {
+                    false
+                }
+                val sourceCol = if (hasNameSource) ", i.name_source" else ""
                 staticDb.rawQuery(
                     """
-                    SELECT DISTINCT i.ingredient_id, i.inn_name, i.inn_name_ar
+                    SELECT DISTINCT i.ingredient_id, i.inn_name, i.inn_name_ar$sourceCol
                     FROM product_ingredient pi
                     JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
                     WHERE pi.product_id = ?
@@ -100,7 +111,8 @@ internal object LocalInteractions {
                         val id = c.getString(0) ?: continue
                         val nEn = c.getString(1) ?: ""
                         val nAr = if (c.isNull(2)) null else c.getString(2)
-                        ings.add(IngInfo(id, nEn, nAr))
+                        val nSrc = if (hasNameSource && !c.isNull(3)) c.getString(3) else null
+                        ings.add(IngInfo(id, nEn, nAr, nSrc))
                     }
                 }
                 // Why the build left this product unlinked. The table arrives with the same pack as
@@ -251,6 +263,7 @@ internal object LocalInteractions {
                         nameAr = ing.nameAr,
                         covered = cov,
                         datasetName = if (cov) datasetName.ifBlank { null } else null,
+                        nameSource = ing.nameSource,
                     )
                 }
                 val covCount = mappedIngs.count { it.covered }
