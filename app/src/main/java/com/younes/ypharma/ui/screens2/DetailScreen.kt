@@ -835,7 +835,10 @@ fun DetailScreen(
                                 formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
                                 form = f.form,
                                 priceButtonLabel = if (ar) "الأسعار في الصيدليات" else "Pharmacy prices",
-                                priceAvailable = rowNo > 0L,
+                                // The cell is drawn only when the local price file has a price for
+                                // this product; until then it is simply absent, not empty and not
+                                // "checking". Removing the pack therefore removes the cell by itself.
+                                priceAvailable = !pharm.isNullOrEmpty(),
                                 priceBusy = rowNo > 0L && (pharm == null || cosLoading),
                             ),
                             formIcon = formStyleFor(p, f.form).icon,
@@ -869,8 +872,11 @@ fun DetailScreen(
                             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 localId?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(localCtx, it) } ?: 0L
                             }
-                        val canCheck = priceSeq > 0L && (priceCat.equals("drugs", true) || priceCat.equals("drug", true) ||
-                                priceCat.equals("biological", true) || priceCat.equals("biocides", true))
+                        // Prices come from the local database only (owner, 17 Dec 2026). The live
+                        // Worker path is removed rather than disabled at the UI: nothing in this
+                        // screen asks ypharma-prices for a price any more, so the app cannot show a
+                        // price the shipped files do not contain.
+                        val canCheck = false
                         if (canCheck) {
                             if (AvailabilityCheckingPreviewOverride) { availChecking = true; return@LaunchedEffect }
                             if (AvailabilityFailedPreviewOverride) { availChecking = false; liveFailed = true; return@LaunchedEffect }
