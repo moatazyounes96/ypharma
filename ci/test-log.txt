@@ -1,13 +1,9 @@
 test log
-run: 50174734704
-commit: ccc3bae
+run: 50178782247
+commit: 829405b
 branch: feat/dead-code-and-gate
-when: 2026-12-17T22:41:29Z
+when: 2026-12-17T23:05:50Z
 
-classes: 83  tests: 507  failures: 4  errors: 0  skipped: 0
+classes: 83  tests: 507  failures: 0  errors: 0  skipped: 0
 
-4 failing test case(s):
-  com.younes.ypharma.DeviceDbTest.a newer version on the server is offered, an equal or older one is not  [failure]  java.lang.AssertionError: expected:<com.younes.ypharma.data.DeviceDb$Check$UpToDate@4544469e> but was:<Newer(meta=com.younes.ypharma.data.DeviceDb$Meta@478a59b)>
-  com.younes.ypharma.DeviceDbTest.empty or corrupt database file is rejected by isCoreDatabaseReady  [failure]  java.lang.AssertionError
-  com.younes.ypharma.DeviceDbTest.a file on the phone with no version file is not offered again  [failure]  java.lang.AssertionError: expected:<com.younes.ypharma.data.DeviceDb$Check$UpToDate@4544469e> but was:<Newer(meta=com.younes.ypharma.data.DeviceDb$Meta@508f18f4)>
-  com.younes.ypharma.DeviceDbTest.valid database is ready and recovers version from build_info when sidecar files are missing  [failure]  java.lang.AssertionError: isCoreDatabaseReady=false missingCoreParts=[Medicines] hasDatabase=true
+no failing test case
