@@ -21,7 +21,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -365,7 +367,7 @@ internal fun SearchFilterStrip(
                 Row(
                     Modifier
                         .clip(chipShape)
-                        .background(if (active) tokens.brand else tokens.card)
+                        .background(if (active) SolidColor(tokens.brand) else tokens.card)
                         .border(1.dp, if (active) tokens.brand else tokens.cardBorder, chipShape)
                         .clickable { onSelectDosageForm(filter.id) }
                         .padding(horizontal = 12.dp, vertical = 7.dp)
@@ -401,8 +403,8 @@ internal fun SearchFilterStrip(
         } else {
             tokens.textPrimary
         }
-        val sortBg = if (sortActive) {
-            tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.10f)
+        val sortBg: Brush = if (sortActive) {
+            SolidColor(tokens.brand.copy(alpha = if (tokens.isDark) 0.18f else 0.10f))
         } else {
             tokens.card
         }
