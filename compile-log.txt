@@ -15,10 +15,12 @@ test triage round 1
 test logging
 gate 756c5b1 2026-12-17T19:46:54Z
 gate e468e9a 2026-12-17T20:10:50Z
-commit: 0740ebf
+gate 181907e 2026-12-17T20:20:44Z
+gate 6c27e1f 2026-12-17T20:47:25Z
+commit: 91d48c9
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 1m 32s
+BUILD SUCCESSFUL in 1m 49s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -26,8 +28,8 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues FROM-CACHE
-> Task :app:checkDebugAarMetadata
 > Task :app:processDebugGoogleServices FROM-CACHE
+> Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
@@ -35,9 +37,9 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:extractDeepLinksDebug FROM-CACHE
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
-> Task :app:mergeDebugResources
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 > Task :app:compileDebugKotlin
@@ -46,7 +48,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbUpdateBar.kt:133:55 Java type mismatch: inferred type is 'com.younes.ypharma.data.DeviceDb.Part?', but 'com.younes.ypharma.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1535:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797538276198.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797540478866.json
 
-BUILD SUCCESSFUL in 1m 32s
+BUILD SUCCESSFUL in 1m 49s
 17 actionable tasks: 14 executed, 3 from cache
