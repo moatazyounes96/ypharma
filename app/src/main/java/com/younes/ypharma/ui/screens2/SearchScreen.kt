@@ -117,7 +117,7 @@ fun SearchScreen(
         DeviceDb.hasDatabase(dbCtx, DeviceDb.Part.Static)
     }
     val changingMissing = remember(dbCtx, staticGeneration, anyGeneration) {
-        databaseReady && !DeviceDb.hasDatabase(dbCtx, DeviceDb.Part.Changing)
+        databaseReady && DeviceDb.interactionsDb(dbCtx) == null
     }
     val installingStatic = DbRun.stage == DbStage.Downloading && !databaseReady
 

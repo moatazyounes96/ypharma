@@ -434,7 +434,7 @@ internal object LocalDetail {
      */
     fun interactionPairCount(ctx: Context, productId: String): Int? {
         val static = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+        val changing = DeviceDb.interactionsDb(ctx) ?: return null
         val ids = try {
             static.rawQuery(
                 "SELECT DISTINCT ingredient_id FROM product_ingredient WHERE product_id = ?",

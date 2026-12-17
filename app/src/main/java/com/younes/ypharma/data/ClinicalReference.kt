@@ -679,6 +679,10 @@ object ClinicalReference {
         ctx: android.content.Context? = null,
     ): ProfileLookup = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext ProfileLookup.NotInstalled
+        // The five-pack build keys the pairs by the file's own codes; the old changing file does not
+        // have those columns. Ask the pack reader first and fall back to the old one, so one build
+        // works on a phone with either data set.
+        LocalInteractionsFivePack.profileForRow(ctx, productId)?.let { return@withContext it }
         LocalInteractions.profileForRow(ctx, productId) ?: return@withContext ProfileLookup.NotInstalled
     }
 
@@ -688,7 +692,7 @@ object ClinicalReference {
         ctx: android.content.Context? = null,
     ): RowInteractionSummary? = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext null
-        LocalInteractions.summaryForRow(ctx, productId)
+        LocalInteractionsFivePack.summaryForRow(ctx, productId) ?: LocalInteractions.summaryForRow(ctx, productId)
     }
 
     suspend fun labelInteractions(

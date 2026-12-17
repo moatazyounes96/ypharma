@@ -13,7 +13,7 @@ import android.content.Context
  */
 internal fun LocalInteractions.profileForRow(ctx: Context, rowNo: Long): ProfileLookup? {
     val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-    val changingDb = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+    val changingDb = DeviceDb.interactionsDb(ctx) ?: return null
     val pid = LocalInteractions.productUuidForRow(ctx, rowNo)
         ?: return ProfileLookup.Failed("row $rowNo is not a product in the catalogue")
 
@@ -278,7 +278,7 @@ internal fun LocalInteractions.profileForRow(ctx: Context, rowNo: Long): Profile
  */
 internal fun LocalInteractions.summaryForRow(ctx: Context, rowNo: Long): RowInteractionSummary? {
     val staticDb = DeviceDb.open(ctx, DeviceDb.Part.Static) ?: return null
-    val changingDb = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+    val changingDb = DeviceDb.interactionsDb(ctx) ?: return null
     val pid = LocalInteractions.productUuidForRow(ctx, rowNo) ?: return null
     return try {
         val ids = ArrayList<String>()

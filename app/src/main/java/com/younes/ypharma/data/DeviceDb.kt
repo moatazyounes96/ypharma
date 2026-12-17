@@ -1031,11 +1031,45 @@ object DeviceDb {
         }
     }
 
-    fun productCount(ctx: Context): Long = tableCount(ctx, Part.Static, "product")
+    /**
+     * The packs, as the readers should open them.
+     *
+     * The five packs split what used to be one changing file: the pairs went to [Part.Interactions],
+     * the dose rules to [Part.Doses], and the product and ingredient codes to [Part.Medicines]. A
+     * reader that opens the changing part by name finds nothing on a phone that downloaded the five,
+     * which is exactly what the 1290 build showed as zeros. Each helper prefers the pack the table
+     * actually lives in and falls back to the changing file for a phone that still holds the old one.
+     */
+    fun interactionsDb(ctx: Context): DbHandle? =
+        open(ctx, Part.Interactions) ?: open(ctx, Part.Changing)
 
-    fun interactionPairCount(ctx: Context): Long = tableCount(ctx, Part.Changing, "interaction_pair")
+    fun dosesDb(ctx: Context): DbHandle? =
+        open(ctx, Part.Doses) ?: open(ctx, Part.Changing)
 
-    fun doseRuleCount(ctx: Context): Long = tableCount(ctx, Part.Changing, "dose_rule")
+    /** The pack that carries yp_med and yp_ing: the medicines file when present, the static one otherwise. */
+    fun catalogueDb(ctx: Context): DbHandle? =
+        open(ctx, Part.Medicines) ?: open(ctx, Part.Static)
+
+    private fun tableCountIn(handle: DbHandle?, table: String): Long {
+        if (handle == null) return 0L
+        return try {
+            handle.rawQuery("SELECT count(*) FROM $table", null).use { c ->
+                if (c.moveToFirst()) c.getLong(0) else 0L
+            }
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    /** The number of products the phone can actually search, read from the pack that carries them. */
+    fun productCount(ctx: Context): Long {
+        val fromMedicines = tableCountIn(open(ctx, Part.Medicines), "product")
+        return if (fromMedicines > 0L) fromMedicines else tableCount(ctx, Part.Static, "product")
+    }
+
+    fun interactionPairCount(ctx: Context): Long = tableCountIn(interactionsDb(ctx), "interaction_pair")
+
+    fun doseRuleCount(ctx: Context): Long = tableCountIn(dosesDb(ctx), "dose_rule")
 
     // ---------------------------------------------------------------- pure pieces, tested
 

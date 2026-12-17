@@ -983,9 +983,7 @@ fun DetailScreen(
                         val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
                         val lookupHere = DetailPreviewOverride == null && isDrugDept && pid != null
                         interactionsMissing = lookupHere &&
-                            !com.younes.ypharma.data.DeviceDb.hasDatabase(
-                                localCtx, com.younes.ypharma.data.DeviceDb.Part.Changing,
-                            )
+                            com.younes.ypharma.data.DeviceDb.interactionsDb(localCtx) == null
                         interactionPairs = if (!lookupHere || interactionsMissing) null else
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 com.younes.ypharma.data.LocalDetail.interactionPairCount(localCtx, pid!!)

@@ -29,7 +29,7 @@ internal object LocalDose {
 
     /** Offline dose lookup directly by catalogue product_id UUID (works even when legacy_row_id is absent). */
     fun lookupByProductId(ctx: Context, productId: String): DoseLookup? {
-        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+        val changing = DeviceDb.dosesDb(ctx) ?: return null
         val profile = profile(changing, productId) ?: return DoseLookup.NotCovered
 
         val key = profile.optString("rule_key").trim()
@@ -93,7 +93,7 @@ internal object LocalDose {
      * closes it; null means the file has no row and the screen says it could not check.
      */
     fun status(ctx: Context): String? {
-        val changing = DeviceDb.open(ctx, DeviceDb.Part.Changing) ?: return null
+        val changing = DeviceDb.dosesDb(ctx) ?: return null
         return try {
             changing.rawQuery("SELECT status FROM dose_calc_status LIMIT 1", null).use { c ->
                 if (c.moveToFirst()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() } else null

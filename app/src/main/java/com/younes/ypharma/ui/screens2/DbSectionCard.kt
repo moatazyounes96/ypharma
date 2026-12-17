@@ -89,17 +89,15 @@ internal fun DbSectionCard(
     var liveCounts by remember { mutableStateOf(Triple(0L, 0L, 0L)) }
 
     LaunchedEffect(metas, DbRun.staticGeneration, DbRun.anyGeneration) {
+        // The numbers come from the tables, never from the version file's meta: the five-pack build
+        // signs version files that carry no pairs or dose_rules field at all, so a meta-first read
+        // showed "0 تفاعل · 0 قاعدة جرعة" on a phone holding 426,931 pairs and 3,103 rules.
         liveCounts = withContext(Dispatchers.IO) {
-            val sMeta = metas[DeviceDb.Part.Static]
-            val cMeta = metas[DeviceDb.Part.Changing]
-            val products = sMeta?.products?.takeIf { it > 0L } ?: DeviceDb.productCount(ctx)
-            val pairs = cMeta?.pairs?.takeIf { it > 0L }
-                ?: sMeta?.pairs?.takeIf { it > 0L }
-                ?: DeviceDb.interactionPairCount(ctx)
-            val rules = cMeta?.doseRules?.takeIf { it > 0L }
-                ?: sMeta?.doseRules?.takeIf { it > 0L }
-                ?: DeviceDb.doseRuleCount(ctx)
-            Triple(products, pairs, rules)
+            Triple(
+                DeviceDb.productCount(ctx),
+                DeviceDb.interactionPairCount(ctx),
+                DeviceDb.doseRuleCount(ctx),
+            )
         }
     }
 
@@ -328,7 +326,7 @@ internal fun DbSectionCard(
 
         Spacer(Modifier.height(12.dp))
         Text(
-            contentsLine(metas[DeviceDb.Part.Static], metas[DeviceDb.Part.Changing], liveCounts, arabic).ifEmpty {
+            contentsLine(null, null, liveCounts, arabic).ifEmpty {
                 if (arabic) "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
                 else "Not downloaded yet. Download the database here for offline search and dose calculation."
             },

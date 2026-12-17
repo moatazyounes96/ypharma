@@ -31,8 +31,8 @@ internal object LocalInteractions {
 
     /** Which local pack an interaction read needs and does not have, or null when both are open. */
     fun missingPart(ctx: Context): DeviceDb.Part? {
-        if (DeviceDb.open(ctx, DeviceDb.Part.Static) == null) return DeviceDb.Part.Static
-        if (DeviceDb.open(ctx, DeviceDb.Part.Changing) == null) return DeviceDb.Part.Changing
+        if (DeviceDb.catalogueDb(ctx) == null) return DeviceDb.Part.Static
+        if (DeviceDb.interactionsDb(ctx) == null) return DeviceDb.Part.Interactions
         return null
     }
 

@@ -495,8 +495,11 @@ private fun StepOne(
     onPickProductId: (String, String) -> Unit,
 ) {
     val ctx = LocalContext.current
+    // The pairs live in the interactions pack on the five-pack build and in the changing file on the
+    // old one; either counts as "we have the file". Asking for the changing part by name told a phone
+    // holding the five packs that its database was incomplete.
     val missingChangingDb = InteractionsProfileOverride == null &&
-        !com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Changing)
+        com.younes.ypharma.data.DeviceDb.interactionsDb(ctx) == null
 
     DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
         DdSearchField(

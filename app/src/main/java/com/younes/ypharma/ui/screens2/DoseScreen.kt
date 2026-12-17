@@ -409,7 +409,7 @@ fun DoseScreen(
         bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
     ) {
         if (reviewPending) {
-            val missingChanging = releaseUnknown && !com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Changing)
+            val missingChanging = releaseUnknown && com.younes.ypharma.data.DeviceDb.dosesDb(ctx) == null
             DdNoticeCard(
                 icon = YpIcons.Info,
                 tint = amber,
