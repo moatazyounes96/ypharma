@@ -46,9 +46,53 @@ data class GenericDoseRule(
     /** `is_dose_text_usable`: false on the rows the build knows cannot be shown as a dose. */
     val usable: Boolean,
     val status: String?,
+    /** The figure the pack itself carries, when it carries one it is confident in. */
+    val doseValue: DoseValue = DoseValue.None,
     /** True when the row came from the combination table rather than the per-substance one. */
     val fromCombination: Boolean = false,
 )
+
+/**
+ * The dose figure the pack carries as its own column, when it carries one.
+ *
+ * The screen never works a number out of the sentence: it shows what the file holds here, and when
+ * the file holds nothing it shows the file's sentence instead. A range is shown as the range,
+ * because one end of it is not the dose.
+ */
+sealed class DoseValue {
+    /** No figure the pack stands behind: the screen shows the sentence. */
+    data object None : DoseValue()
+    /** One amount and its unit, as the pack words it: "750" + "mg". */
+    data class Single(val amount: String, val unit: String) : DoseValue()
+    /** Two ends and the unit, as the pack words them. */
+    data class Range(val low: String, val high: String, val unit: String) : DoseValue()
+    /** A per-weight figure: the amount per kg, the unit the pack uses for it, and the pack's basis. */
+    data class Weight(val amount: String, val unit: String, val basis: String?) : DoseValue()
+}
+
+/** The words a hero may show for this row: the pack's figure, or nothing when it carries none. */
+val GenericDoseRule.heroFigure: String?
+    get() = when (val v = doseValue) {
+        is DoseValue.None -> null
+        is DoseValue.Single -> latinDigits(v.amount) + " " + latinDigits(v.unit)
+        is DoseValue.Range -> latinDigits(v.low) + " - " + latinDigits(v.high) + " " + latinDigits(v.unit)
+        is DoseValue.Weight -> latinDigits(v.amount) + " " + latinDigits(v.unit)
+    }
+
+/** Latin digits everywhere on the screen, whatever the file used. */
+internal fun latinDigits(s: String): String {
+    val out = StringBuilder(s.length)
+    for (ch in s) {
+        out.append(
+            when (ch) {
+                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                else -> ch
+            },
+        )
+    }
+    return out.toString()
+}
 
 /** One product's dose answer: who it is, what it links to, and the rows in the file's own order. */
 data class ProductDose(
@@ -184,6 +228,7 @@ internal object LocalDoseGeneric {
                         " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
                         " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
                         " route_form, source_name, source_url, note, is_dose_text_usable, status" +
+                        valueSelect(doses) +
                         " FROM dose_rule_generic WHERE yp_ing = ?" +
                         " ORDER BY population, indication, age_min, weight_min_kg",
                     arrayOf(doseKey),
@@ -198,6 +243,7 @@ internal object LocalDoseGeneric {
                             " indication, calc_method, calc_method_ar, age_min, age_max, age_unit, weight_min_kg," +
                             " weight_max_kg, dose_text, dose_per_kg, frequency_text, max_single_text, max_daily_text," +
                             " route_form, source_name, source_url, note, is_dose_text_usable, status" +
+                            valueSelect(doses) +
                             " FROM combination_dose_rule WHERE set_key = ?" +
                             " ORDER BY population, indication, age_min, weight_min_kg",
                         arrayOf(setKey),
@@ -255,6 +301,7 @@ internal object LocalDoseGeneric {
         note = str(c, 22),
         usable = !c.isNull(23) && c.getInt(23) != 0,
         status = str(c, 24),
+        doseValue = doseValueFrom(c),
         fromCombination = false,
     )
 
@@ -284,8 +331,65 @@ internal object LocalDoseGeneric {
         note = str(c, 22),
         usable = !c.isNull(23) && c.getInt(23) != 0,
         status = str(c, 24),
+        doseValue = doseValueFrom(c),
         fromCombination = true,
     )
+
+    /**
+     * The pack's own value columns, in whatever names it ships them: the six that were agreed, or
+     * the older pack that has none. Each column is chosen by name, so an installed pack that
+     * predates them reads as "no figure" instead of failing the whole query.
+     */
+    private fun valueSelect(doses: DeviceDb.DbHandle): String {
+        val cols = columnsOf(doses)
+        fun pick(vararg names: String): String? = names.firstOrNull { cols.contains(it) }
+        val kind = pick("dose_value_kind", "value_kind")
+        val fields = listOf("amount", "unit", "low", "high", "confidence").map { f ->
+            pick("dose_value_$f", "dose_$f", f)
+        }
+        val parts = listOf(kind) + fields
+        return parts.joinToString("") { if (it == null) ", NULL" else ", $it" }
+    }
+
+    private fun columnsOf(doses: DeviceDb.DbHandle): Set<String> = try {
+        val out = HashSet<String>()
+        for (table in listOf("dose_rule_generic", "combination_dose_rule")) {
+            doses.rawQuery("PRAGMA table_info($table)", null).use { c ->
+                while (c.moveToNext()) out.add(c.getString(1) ?: "")
+            }
+        }
+        out
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    /** Column order set by [valueSelect]: kind, amount, unit, low, high, confidence. */
+    private fun doseValueFrom(c: android.database.Cursor): DoseValue {
+        if (c.columnCount < 31) return DoseValue.None
+        val kind = str(c, 25)?.lowercase() ?: return DoseValue.None
+        val confidence = str(c, 30)?.lowercase()
+        if (confidence in setOf("low", "none", "no", "unverified", "unsure")) return DoseValue.None
+        val amount = str(c, 26)
+        val unit = str(c, 27)
+        val low = str(c, 28)
+        val high = str(c, 29)
+        return when (kind) {
+            "single", "fixed", "value" ->
+                if (amount != null && unit != null) DoseValue.Single(amount, unit) else DoseValue.None
+            "range" ->
+                if (low != null && high != null && unit != null) DoseValue.Range(low, high, unit) else DoseValue.None
+            "weight", "per_kg", "perkg", "mg_kg" ->
+                if (amount != null && unit != null) {
+                    DoseValue.Weight(amount, unit, weightBasis(c))
+                } else {
+                    DoseValue.None
+                }
+            else -> DoseValue.None
+        }
+    }
+
+    /** The pack's own basis for a per-kg figure, when it carries one as text next to the amount. */
+    private fun weightBasis(c: android.database.Cursor): String? = str(c, 15)?.takeIf { it.isNotBlank() }
 
     private fun str(c: android.database.Cursor, i: Int): String? =
         if (c.isNull(i)) null else c.getString(i)?.takeIf { it.isNotBlank() }
