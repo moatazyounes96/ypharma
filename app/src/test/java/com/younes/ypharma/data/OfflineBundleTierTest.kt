@@ -22,16 +22,28 @@ class OfflineBundleTierTest {
             ingEn = ingEn, ingAr = ingAr,
         )
 
-    /** The implementation as it stood before the change: lowercase and split per call. */
+    /**
+     * The tier order this test pins.
+     *
+     * It used to be the implementation exactly as it stood before the 14 Dec allocation-free change,
+     * which put the Arabic name only in the last `contains` step: an exact Arabic name ranked at 4,
+     * below every English name that merely contained the letters. That is a bug, and a reference that
+     * pins it pins the bug. The reference now carries the Arabic tiers the app has - exact 0, prefix
+     * 1, word start 2 - so what this test refuses is a change in the ORDER, not the old behaviour.
+     */
     private fun referenceTier(ql: String, r: OfflineBundle.Row): Int? {
         val en = r.nameEn.lowercase()
+        val ar = r.nameAr?.lowercase()
         return when {
             en == ql -> 0
+            ar == ql -> 0
             en.startsWith(ql) -> 1
+            ar?.startsWith(ql) == true -> 1
             en.split(' ', '-', '/', '(').any { it.startsWith(ql) } -> 2
+            ar != null && ar.split(' ', '-', '/', '(').any { it.startsWith(ql) } -> 2
             r.ingEn?.lowercase()?.contains(ql) == true || r.ingAr?.contains(ql) == true -> 3
             en.contains(ql) -> 4
-            r.nameAr?.contains(ql) == true -> 4
+            ar?.contains(ql) == true -> 4
             else -> null
         }
     }

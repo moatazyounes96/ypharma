@@ -177,7 +177,12 @@ class DeviceDbTest {
             freeBytes = { Long.MAX_VALUE },
             shouldStop = { true },
         )
-        assertEquals(DeviceDb.Download.Cancelled, result)
+        assertEquals(
+            "cancelled download: result=$result partExists=" +
+                File(ctx.filesDir, DeviceDb.Part.Static.partName).exists() +
+                " installedKept=" + existing().contentEquals(before),
+            DeviceDb.Download.Cancelled, result,
+        )
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue("the copy search reads is untouched", existing().contentEquals(before))
         assertFalse(
@@ -233,8 +238,14 @@ class DeviceDbTest {
         val gz = gzip(ourDatabase(products = 3))
         val truncated = gz.copyOf(gz.size / 2)
         val meta = DeviceDb.parseMeta(versionText(7, gz))!!
-        assertEquals(DeviceDb.Download.Failed, DeviceDb.download(ctx, meta, transport = Fake(body = truncated), freeBytes = { Long.MAX_VALUE }))
-        assertEquals(5L, DeviceDb.storedVersion(ctx))
+        val truncatedResult = DeviceDb.download(ctx, meta, transport = Fake(body = truncated), freeBytes = { Long.MAX_VALUE })
+        assertEquals(
+            "truncated body: result=$truncatedResult storedVersion=" + DeviceDb.storedVersion(ctx) +
+                " installedKept=" + existing().contentEquals(before) +
+                " partExists=" + File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
+            DeviceDb.Download.Failed, truncatedResult,
+        )
+        assertEquals("storedVersion after a truncated body", 5L, DeviceDb.storedVersion(ctx))
         assertTrue(existing().contentEquals(before))
         assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
     }
@@ -321,8 +332,18 @@ class DeviceDbTest {
         File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
         File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
 
-        assertTrue(DeviceDb.isCoreDatabaseReady(ctx))
-        assertEquals(2026121401L, DeviceDb.storedVersion(ctx))
-        assertEquals(2026121401L, DeviceDb.storedMeta(ctx)?.version)
+        assertTrue(
+            "isCoreDatabaseReady=false missingCoreParts=" + DeviceDb.missingCoreParts(ctx) +
+                " hasDatabase=" + DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static),
+            DeviceDb.isCoreDatabaseReady(ctx),
+        )
+        assertEquals(
+            "storedVersion with sidecars missing: buildInfo=" + DeviceDb.readBuildInfo(ctx, DeviceDb.Part.Static)?.version,
+            2026121401L, DeviceDb.storedVersion(ctx),
+        )
+        assertEquals(
+            "storedMeta.version with sidecars missing",
+            2026121401L, DeviceDb.storedMeta(ctx)?.version,
+        )
     }
 }
