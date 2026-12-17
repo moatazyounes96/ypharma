@@ -729,4 +729,4 @@ private fun ImageVector.Builder.mark(d: String) = addPath(
 /** A sub-group the sheet rotates (the tilted tablet, the falling drop). */
 private fun ImageVector.Builder.rotated(degrees: Float, pivotX: Float, pivotY: Float,
     block: ImageVector.Builder.() -> Unit) =
-    addGroup(rotate = degrees, pivotX = pivotX, pivotY = pivotY, block = block)
+    addGroup(rotate = degrees, pivotX = pivotX, pivotY = pivotY) { block() }

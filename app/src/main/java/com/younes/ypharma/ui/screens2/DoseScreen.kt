@@ -245,8 +245,17 @@ fun DoseScreen(
                 val status = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.younes.ypharma.data.LocalDose.status(ctx)
         }
-        releaseUnknown = status == null
-        reviewPending = status != "open"
+        // A pack on the device that passed its own SHA-256 at download is a release the calculator
+        // can run on. The row in the pack can still close it ("pending review"), but its absence is
+        // not a failed check: the doses pack has never carried a dose_calc_status row, so reading a
+        // missing row as "could not check the release state" locked the whole calculator on a phone
+        // holding a good pack (his screenshot, 1292). Fail closed only when there is no doses pack
+        // at all, which is the only case where there is nothing to calculate from.
+        val dosesOnDevice = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.younes.ypharma.data.DeviceDb.hasDatabase(ctx, com.younes.ypharma.data.DeviceDb.Part.Doses)
+        }
+        releaseUnknown = status == null && !dosesOnDevice
+        reviewPending = status != null && status != "open"
     }
 
     LaunchedEffect(query) {
