@@ -973,21 +973,23 @@ object DeviceDb {
 
     private fun attach(handle: DbHandle, ctx: Context, part: Part) {
         if (!attachedParts.add(part)) return
-        val f = File(ctx.filesDir, part.dbName)
-        if (!f.exists() || f.length() == 0L) {
-            attachedParts.remove(part)
-            return
-        }
-        val safePath = f.path.replace("'", "''")
-        val pass = if (isSqlCipherAvailable()) getOrCreateDbPassphrase(ctx) else null
-        val sql = if (pass != null) {
-            "ATTACH DATABASE '$safePath' AS " + part.key + " KEY '" + pass.replace("'", "''") + "'"
-        } else {
-            "ATTACH DATABASE '$safePath' AS " + part.key
-        }
+        // Nothing in here may cost the catalogue: a missing file, a keystore that will not open or a
+        // refused attach leaves the alias out and the caller falls back to the static statement.
         try {
+            val f = File(ctx.filesDir, part.dbName)
+            if (!f.exists() || f.length() == 0L) {
+                attachedParts.remove(part)
+                return
+            }
+            val safePath = f.path.replace("'", "''")
+            val pass = if (isSqlCipherAvailable()) getOrCreateDbPassphrase(ctx) else null
+            val sql = if (pass != null) {
+                "ATTACH DATABASE '$safePath' AS " + part.key + " KEY '" + pass.replace("'", "''") + "'"
+            } else {
+                "ATTACH DATABASE '$safePath' AS " + part.key
+            }
             handle.rawQuery(sql, null).use { it.moveToFirst() }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             attachedParts.remove(part)
         }
     }
