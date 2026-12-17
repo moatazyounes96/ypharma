@@ -5,39 +5,39 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /** One dosage form: full names (never abbreviated on screen) and its icon. */
 enum class FormKind(val en: String, val ar: String, val icon: ImageVector) {
-    CHEWABLE("Chewable tablets", "أقراص للمضغ", YpIcons.FormChewable),
-    ODT("Orally disintegrating tablets", "أقراص تذوب في الفم", YpIcons.FormOdt),
-    EXTENDED("Extended-release tablets", "أقراص ممتدة المفعول", YpIcons.FormExtended),
-    FC_TABLET("Film-coated tablets", "أقراص مغلفة", YpIcons.FormFcTablet),
-    TABLET("Tablets", "أقراص", YpIcons.Tablet),
-    CAPSULE("Capsules", "كبسولات", YpIcons.Pill),
-    SUSPENSION("Suspension", "معلق", YpIcons.FormSuspension),
-    SYRUP("Syrup", "شراب", YpIcons.SyrupBottle),
-    SOLUTION("Solution", "محلول", YpIcons.FormSolution),
-    DROPS("Drops", "نقط", YpIcons.Drops),
-    AMPOULE("Ampoule / Vial", "أمبولة / فيال", YpIcons.Ampoule),
-    INJECTION("Injection", "حقن", YpIcons.Syringe),
-    OINTMENT("Ointment", "مرهم", YpIcons.FormOintment),
-    CREAM("Cream", "كريم", YpIcons.Tube),
-    GEL("Gel", "جل", YpIcons.FormGel),
-    LOTION("Lotion", "لوشن", YpIcons.FormLotion),
-    SUPPOSITORY("Suppository", "لبوس", YpIcons.FormSuppository),
-    INHALER("Inhaler", "بخاخ", YpIcons.Inhaler),
-    POWDER("Powder", "بودرة", YpIcons.FormPowder),
-    PATCH("Patch", "لصقة", YpIcons.FormPatch),
-    SPRAY("Spray", "بخاخ رذاذ", YpIcons.FormSpray),
-    AEROSOL("Aerosol", "بخاخ ضاغط", YpIcons.FormAerosol),
-    LIQUID("Liquid", "سائل", YpIcons.FormSolution),
-    OIL("Oil", "زيت", YpIcons.Drops),
-    SERUM("Serum", "سيروم", YpIcons.Drops),
-    EMULSION("Emulsion", "مستحلب", YpIcons.FormLotion),
-    WASH("Wash / soap / shampoo", "غسول / صابون / شامبو", YpIcons.FormLotion),
-    FOAM("Foam", "رغوة", YpIcons.FormLotion),
-    PASTE("Paste", "معجون", YpIcons.Tube),
-    BALM("Balm / stick / bar", "بلسم / ستيك / قطعة", YpIcons.FormOintment),
-    WIPES("Wipes / pads / plaster", "مناديل / وسادات / لاصق", YpIcons.FormPatch),
-    SACHET("Sachets / granules", "أكياس / حبيبات", YpIcons.Sachet),
-    LOZENGE("Lozenges / gummies", "أقراص للمص / حلوى", YpIcons.FormChewable),
+    CHEWABLE("Chewable tablets", "أقراص للمضغ", YpFormIcons.FormChewableTablet),
+    ODT("Orally disintegrating tablets", "أقراص تذوب في الفم", YpFormIcons.FormOrodispersibleDispersibleTablet),
+    EXTENDED("Extended-release tablets", "أقراص ممتدة المفعول", YpFormIcons.FormExtendedReleaseTablet),
+    FC_TABLET("Film-coated tablets", "أقراص مغلفة", YpFormIcons.FormFilmCoatedTablet),
+    TABLET("Tablets", "أقراص", YpFormIcons.FormTablet),
+    CAPSULE("Capsules", "كبسولات", YpFormIcons.FormCapsule),
+    SUSPENSION("Suspension", "معلق", YpFormIcons.FormSuspension),
+    SYRUP("Syrup", "شراب", YpFormIcons.FormSyrup),
+    SOLUTION("Solution", "محلول", YpFormIcons.FormSolution),
+    DROPS("Drops", "نقط", YpFormIcons.FormDrops),
+    AMPOULE("Ampoule / Vial", "أمبولة / فيال", YpFormIcons.FormPowderForInjectionInfusion),
+    INJECTION("Injection", "حقن", YpFormIcons.FormInjectionInfusionSolution),
+    OINTMENT("Ointment", "مرهم", YpFormIcons.FormOintment),
+    CREAM("Cream", "كريم", YpFormIcons.FormCream),
+    GEL("Gel", "جل", YpFormIcons.FormGel),
+    LOTION("Lotion", "لوشن", YpFormIcons.FormLotion),
+    SUPPOSITORY("Suppository", "لبوس", YpFormIcons.FormSuppository),
+    INHALER("Inhaler", "بخاخ", YpFormIcons.FormInhalation),
+    POWDER("Powder", "بودرة", YpFormIcons.FormPowder),
+    PATCH("Patch", "لصقة", YpFormIcons.FormPatch),
+    SPRAY("Spray", "بخاخ رذاذ", YpFormIcons.FormSpray),
+    AEROSOL("Aerosol", "بخاخ ضاغط", YpFormIcons.FormAerosol),
+    LIQUID("Liquid", "سائل", YpFormIcons.FormLiquid),
+    OIL("Oil", "زيت", YpFormIcons.FormOil),
+    SERUM("Serum", "سيروم", YpFormIcons.FormViscousLiquid),
+    EMULSION("Emulsion", "مستحلب", YpFormIcons.FormEmulsion),
+    WASH("Wash / soap / shampoo", "غسول / صابون / شامبو", YpFormIcons.FormWashSoap),
+    FOAM("Foam", "رغوة", YpFormIcons.FormFoam),
+    PASTE("Paste", "معجون", YpFormIcons.FormPaste),
+    BALM("Balm / stick / bar", "بلسم / ستيك / قطعة", YpFormIcons.FormStickBalm),
+    WIPES("Wipes / pads / plaster", "مناديل / وسادات / لاصق", YpFormIcons.FormWipes),
+    SACHET("Sachets / granules", "أكياس / حبيبات", YpFormIcons.FormSachet),
+    LOZENGE("Lozenges / gummies", "أقراص للمص / حلوى", YpFormIcons.FormLozenge),
     TEA("Tea bags", "أكياس شاي", YpIcons.Sachet),
     PEST("Bait / coil / concentrate", "طعوم / ملفات / مركزات", YpIcons.Pesticides),
     DEVICE("Device / kit", "جهاز / عدة", YpIcons.Package),
@@ -156,6 +156,29 @@ object DosageForms {
         val c = code?.trim()?.lowercase()?.replace('_', ' ')?.replace(Regex("\\s+"), " ") ?: return null
         if (c.isEmpty()) return null
         return byCode[c]
+    }
+
+    /**
+     * The sheet's own glyph for a canonical form code. All 53 codes the medicines pack stores have one, so
+     * a soft capsule, a mouthwash, an ear drop or a nasal spray now draws its own artwork instead of the
+     * capsule, the bottle or the generic drop its form kind used to give it.
+     */
+    fun iconOfCode(code: String?): ImageVector? {
+        val c = code?.trim()?.lowercase()?.replace('_', ' ')?.replace(Regex("\\s+"), " ") ?: return null
+        if (c.isEmpty()) return null
+        return YpFormIcons.byCode[c]
+    }
+
+    /**
+     * The glyph for one product: its code's own artwork when the sheet has it, its kind's otherwise, and the
+     * neutral box when neither is known. When something overrides the code - a pesticide that sprays draws
+     * the spray can whatever its form says (Moa, 2026-12-05) - the kind wins over the code.
+     */
+    fun iconFor(code: String?, form: String?, category: String?): ImageVector {
+        val kind = kindFor(code, form, category) ?: return YpIcons.Package
+        val byCode = kindOfCode(code)
+        if (byCode != null && byCode != kind) return kind.icon
+        return iconOfCode(code) ?: kind.icon
     }
 
     fun kindOf(text: String?): FormKind? {

@@ -377,29 +377,14 @@ object YpIcons {
     /** Administration Route / Oral Mouth (طريقة الاستخدام ومسار الدواء الفموي) */
     val Route = yp("M4.53,7.22 L7.22,4.53 A2.3,2.3 0 0 1 10.47,7.78 L7.78,10.47 A2.3,2.3 0 0 1 4.53,7.22 Z M11.5,9.5 C16.5,9 19.5,12 19.5,17 M21.64,14.62 L19.5,17 M17.36,14.62 L19.5,17 M11.5,9.5 L11.5,9.5")
 
-    /** Dosage Form / Scored Tablet (شكل القرص الدوائي المقسم) */
-    // ---- Dosage form icons (one per form) ----
-    val FormFcTablet = yp("M5.72,10.74 L11.85,5.6 A5,5 0 0 1 18.28,13.26 L12.15,18.4 A5,5 0 0 1 5.72,10.74 Z M6.66,12.95 L9.5,10.57")
-    val FormChewable = yp("M20.12,10.86 A8.2,8.2 0 1 1 15.85,4.76 A1.3,1.3 0 0 0 17.27,6.79 A1.3,1.3 0 0 0 18.7,8.83 A1.3,1.3 0 0 0 20.12,10.86 M9,10 L9.01,10 M10.5,15.5 L10.51,15.5")
-    val FormOdt = yp("M6.28,12.5 A6.6,6.6 0 1 1 17.72,12.5 M8.4,9.2 L15.6,9.2 M15.3,14.92 L15.31,14.92 M12,15.8 L12.01,15.8 M8.7,14.92 L8.71,14.92 M15.21,19.09 L15.22,19.09 M8.79,19.09 L8.8,19.09")
-    val FormExtended = yp("M6.7,3.8 L17.3,3.8 A4.2,4.2 0 0 1 17.3,12.2 L6.7,12.2 A4.2,4.2 0 0 1 6.7,3.8 Z M8,8 L8.01,8 M12,8 L12.01,8 M16,8 L16.01,8 M4,18 L20,18 M17.55,15.94 L20,18 M17.55,20.06 L20,18")
-    val FormSuspension = yp("M10,3 H14 V6 L17,9 V19 A2,2 0 0 1 15,21 H9 A2,2 0 0 1 7,19 V9 L10,6 Z M8.5,14 c1.2,-1.5 2.4,1.5 3.5,0 s2.4,1.5 3.5,0 M10,17.5 v0.01 M14,11.8 v0.01")
-    val FormSolution = yp("M9,3 h6 M10,3 v6 L5,19 a2,2 0 0 0 1.8,3 h10.4 a2,2 0 0 0 1.8,-3 L14,9 V3 M7.5,15 h9")
-    val FormOintment = yp("M6.4,3.5 L17.6,3.5 A1.4,1.4 0 0 1 19,4.9 L19,6.6 A1.4,1.4 0 0 1 17.6,8 L6.4,8 A1.4,1.4 0 0 1 5,6.6 L5,4.9 A1.4,1.4 0 0 1 6.4,3.5 Z M6,8 L6,18 A3,3 0 0 0 9,21 L15,21 A3,3 0 0 0 18,18 L18,8 M9,14.5 Q10.5,12.6 12,14.5 Q13.5,16.4 15,14.5")
-    val FormGel = yp("M12,3 L7.42,10.26 A6.4,6.4 0 1 0 16.58,10.26 Z M11,15.6 A1.2,1.2 0 1 0 8.6,15.6 A1.2,1.2 0 1 0 11,15.6 Z M14.4,17.4 L14.41,17.4 M14.2,12 Q15.6,12.8 15.9,14.4")
-    val FormLotion = yp("M8.5,3.3 L14.5,3.3 L15.8,5.6 M11.5,3.3 L11.5,7 M9.5,7 L13.5,7 M9.1,10 L14.9,10 A2.6,2.6 0 0 1 17.5,12.6 L17.5,18.4 A2.6,2.6 0 0 1 14.9,21 L9.1,21 A2.6,2.6 0 0 1 6.5,18.4 L6.5,12.6 A2.6,2.6 0 0 1 9.1,10 Z M9.5,7 L9.5,10 M13.5,7 L13.5,10 M12,12.6 L10.7,14.6 A1.5,1.5 0 1 0 13.3,14.6 Z")
-    val FormSuppository = yp("M3.73,13.27 L9.47,9.26 C12.74,6.96 16.06,6.47 19.13,7.01 C18.59,10.07 16.99,13.02 13.71,15.32 L7.98,19.33 A1.5,1.5 0 0 1 5.89,18.96 L3.37,15.36 A1.5,1.5 0 0 1 3.73,13.27 Z")
     val Blister = yp("M6.9,3 L17.1,3 A2.4,2.4 0 0 1 19.5,5.4 L19.5,18.6 A2.4,2.4 0 0 1 17.1,21 L6.9,21 A2.4,2.4 0 0 1 4.5,18.6 L4.5,5.4 A2.4,2.4 0 0 1 6.9,3 Z M10.55,7.4 A1.35,1.35 0 1 0 7.85,7.4 A1.35,1.35 0 1 0 10.55,7.4 Z M10.55,12 A1.35,1.35 0 1 0 7.85,12 A1.35,1.35 0 1 0 10.55,12 Z M10.55,16.6 A1.35,1.35 0 1 0 7.85,16.6 A1.35,1.35 0 1 0 10.55,16.6 Z M16.15,7.4 A1.35,1.35 0 1 0 13.45,7.4 A1.35,1.35 0 1 0 16.15,7.4 Z M16.15,12 A1.35,1.35 0 1 0 13.45,12 A1.35,1.35 0 1 0 16.15,12 Z M16.15,16.6 A1.35,1.35 0 1 0 13.45,16.6 A1.35,1.35 0 1 0 16.15,16.6 Z")
-    val FormPowder = yp("M3.5,20 L20.5,20 M6,20 C7,15 10,11 12,9.4 C14,11 17,15 18,20 M12,15.5 L12.01,15.5 M9.4,18 L9.41,18 M14.8,18 L14.81,18 M12,4.4 L12.01,4.4 M9.6,5.8 L9.61,5.8 M14.4,5.8 L14.41,5.8")
-    val FormSpray = yp("M8,10 h8 a1,1 0 0 1 1,1 v8 a2,2 0 0 1 -2,2 H9 a2,2 0 0 1 -2,-2 v-8 a1,1 0 0 1 1,-1 Z M10,10 V7 h4 v3 M10,7 L8.6,5.4 H14 L14,7 M5,5.2 h0.01 M3.6,7.6 h0.01 M5.2,9.8 h0.01 M12,15.5 m-1.8,0 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0")
-    /** Aerosol (بخاخ ضاغط): the glyph the biocide cards already draw. Moa wants this exact asset on the
-     *  Drug details screen too (2026-12-05), so it is reused verbatim, never redrawn. */
-    val FormAerosol = yp("M9,9 H15 A1.4,1.4 0 0 1 16.4,10.4 V19.4 A1.6,1.6 0 0 1 14.8,21 H9.2 A1.6,1.6 0 0 1 7.6,19.4 V10.4 A1.4,1.4 0 0 1 9,9 Z M7.6,11.2 H16.4 M10.9,9 V7.1 A1,1 0 0 1 11.9,6.1 H12.5 A1,1 0 0 1 13.5,7.1 V9 M13.5,7.5 H15.2 M9.6,14.4 H14.4 M17,6.6 L17.01,6.6 M19.2,5 L19.21,5 M19.2,8.2 L19.21,8.2")
 
-    val FormPatch = yp("M6.5,3.5 L17.5,3.5 A2.5,2.5 0 0 1 20,6 L20,14 L14,20 L6.5,20 A2.5,2.5 0 0 1 4,17.5 L4,6 A2.5,2.5 0 0 1 6.5,3.5 Z M14,20 L14,16.4 A2.4,2.4 0 0 1 16.4,14 L20,14 M13,9.8 A3.2,3.2 0 1 0 6.6,9.8 A3.2,3.2 0 1 0 13,9.8 Z")
 
-    val Tablet = yp("M20,10 A8,4 0 0 1 4,10 A8,4 0 0 1 20,10 Z M4,10 L4,14 A8,4 0 0 0 20,14 L20,10 M12,6 L12,14")
 
+    // The dosage-form glyphs are no longer here: the owner's sheet lives in YpFormIcons, one icon per
+    // canonical form code, and DosageForms resolves a product to it. The container shapes that stay in
+    // this set - Blister, Ampoule, Syringe, Tube, SyrupBottle, Sachet, Inhaler, Pill - are the pack
+    // glyphs of [DosageFormVisualizer.packIcon] and the generic UI glyphs, not dosage-form glyphs.
     /** Strength / Dosage Concentration (التركيز والجرعة) */
     val Strength = yp("M8.5,3.2 L8.5,19 A2,2 0 0 0 10.5,21 L13.5,21 A2,2 0 0 0 15.5,19 L15.5,3.2 M7.3,3.2 L16.7,3.2 M15.5,6.6 L13,6.6 M15.5,9.6 L12,9.6 M15.5,12.6 L13,12.6 M8.5,16 L15.5,16")
 
@@ -546,42 +531,42 @@ object DosageFormVisualizer {
         val byKeyword: FormVisual? = when {
             // Ampoules / Vials (أمبولات وفيالات)
             t.contains("amp") || t.contains("vial") || t.contains("فيال") || t.contains("امبول") || t.contains("أمبول") -> {
-                FormVisual(YpIcons.Ampoule, "Ampoule / Vial", "أمبول / فيال", Color(0xFFFFF3E0), Color(0xFFE65100))
+                FormVisual(YpFormIcons.FormInjectionInfusionSolution, "Ampoule / Vial", "أمبول / فيال", Color(0xFFFFF3E0), Color(0xFFE65100))
             }
 
             // Injections / Infusions (حقن ومحاليل وريدية)
             t.contains("inject") || t.contains("i.v") || t.contains("i.m") || t.contains("infusion") || t.contains("حقن") || t.contains("تسريب") -> {
-                FormVisual(YpIcons.Syringe, "Injection", "حقن", Color(0xFFEDE7F6), Color(0xFF5E35B1))
+                FormVisual(YpFormIcons.FormInjectionInfusionSolution, "Injection", "حقن", Color(0xFFEDE7F6), Color(0xFF5E35B1))
             }
 
             // Creams / Ointments / Gels (كريم، مرهم، جل، دهان)
             t.contains("cream") || t.contains("ointment") || t.contains("gel") || t.contains("كريم") || t.contains("مرهم") || t.contains("جل") || t.contains("دهان") || t.contains("topical") -> {
-                FormVisual(YpIcons.Tube, "Cream / Gel", "كريم / جل", Color(0xFFE0F2F1), Color(0xFF00796B))
+                FormVisual(YpFormIcons.FormCream, "Cream / Gel", "كريم / جل", Color(0xFFE0F2F1), Color(0xFF00796B))
             }
 
             // Syrups / Suspensions / Oral Liquids (شراب، معلق)
             t.contains("syrup") || t.contains("suspension") || t.contains("solution") || t.contains("شراب") || t.contains("معلق") || t.contains("محلول") -> {
-                FormVisual(YpIcons.SyrupBottle, "Syrup / Liquid", "شراب / معلق", Color(0xFFFFF8E1), Color(0xFFF57F17))
+                FormVisual(YpFormIcons.FormSyrup, "Syrup / Liquid", "شراب / معلق", Color(0xFFFFF8E1), Color(0xFFF57F17))
             }
 
             // Drops (قطرات للعين أو الأذن أو الأنف)
             t.contains("drop") || t.contains("eye") || t.contains("ear") || t.contains("قطر") -> {
-                FormVisual(YpIcons.Drops, "Drops", "قطرة", Color(0xFFE1F5FE), Color(0xFF0288D1))
+                FormVisual(YpFormIcons.FormDrops, "Drops", "قطرة", Color(0xFFE1F5FE), Color(0xFF0288D1))
             }
 
             // Inhalers / Sprays (بخاخ واستنشاق)
             t.contains("inhal") || t.contains("spray") || t.contains("aerosol") || t.contains("بخاخ") || t.contains("استنشاق") -> {
-                FormVisual(YpIcons.Inhaler, "Inhaler / Spray", "بخاخ", Color(0xFFF3E5F5), Color(0xFF7B1FA2))
+                FormVisual(YpFormIcons.FormInhalation, "Inhaler / Spray", "بخاخ", Color(0xFFF3E5F5), Color(0xFF7B1FA2))
             }
 
             // Sachets / Effervescent Powders (أكياس فوار)
             t.contains("sachet") || t.contains("powder") || t.contains("effervescent") || t.contains("كيس") || t.contains("فوار") || t.contains("بودرة") -> {
-                FormVisual(YpIcons.Sachet, "Sachet / Powder", "كيس / بودرة", Color(0xFFFBE9E7), Color(0xFFD84315))
+                FormVisual(YpFormIcons.FormSachet, "Sachet / Powder", "كيس / بودرة", Color(0xFFFBE9E7), Color(0xFFD84315))
             }
 
             // Capsules (كبسولات)
             t.contains("cap") || t.contains("كبسول") -> {
-                FormVisual(YpIcons.Pill, "Capsule", "كبسولة", Color(0xFFEFF8F3), Color(0xFF0E9F66))
+                FormVisual(YpFormIcons.FormCapsule, "Capsule", "كبسولة", Color(0xFFEFF8F3), Color(0xFF0E9F66))
             }
 
             // Tablets (أقراص) & Default

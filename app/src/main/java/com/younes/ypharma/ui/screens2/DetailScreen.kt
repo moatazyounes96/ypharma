@@ -1193,9 +1193,14 @@ fun DetailScreen(
  * medicine keeps its own glyph. Moa's direction, 2026-12-05.
  */
 @Composable
-private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle =
-    com.younes.ypharma.ui.components.FormStyles.of(
+private fun formStyleFor(p: PackageDetail, formText: String?): com.younes.ypharma.ui.components.FormStyle {
+    // The family colour comes from the form kind; the glyph comes from the form code, so a row draws the
+    // sheet's own artwork for its exact form (a soft capsule, a mouthwash) and not its family's sample.
+    val style = com.younes.ypharma.ui.components.FormStyles.of(
         com.younes.ypharma.ui.components.DosageForms.kindFor(p.formCode, formText, p.category))
+    val icon = com.younes.ypharma.ui.components.DosageForms.iconFor(p.formCode, formText, p.category)
+    return if (icon === style.icon) style else style.copy(icon = icon)
+}
 
 internal data class RatingComment(val rating: Int, val body: String, val status: String, val mine: Boolean, val name: String, val whenMs: Long?)
 

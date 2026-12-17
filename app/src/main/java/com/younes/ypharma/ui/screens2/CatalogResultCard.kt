@@ -150,12 +150,12 @@ internal data class CatalogDosageFilter(
 
 internal val CATALOG_DOSAGE_FILTERS = listOf(
     CatalogDosageFilter("all", "كل الأشكال", "All forms", null),
-    CatalogDosageFilter("tablet", "أقراص", "Tablets", YpIcons.Tablet),
-    CatalogDosageFilter("syrup", "شراب", "Syrup", YpIcons.SyrupBottle),
-    CatalogDosageFilter("suspension", "معلق ومحلول", "Suspension", YpIcons.FormSuspension),
-    CatalogDosageFilter("suppository", "لبوس", "Suppository", YpIcons.FormSuppository),
-    CatalogDosageFilter("injection", "حقن", "Injection", YpIcons.Syringe),
-    CatalogDosageFilter("cream", "كريم وجل", "Cream & Gel", YpIcons.Tube),
+    CatalogDosageFilter("tablet", "أقراص", "Tablets", YpFormIcons.FormTablet),
+    CatalogDosageFilter("syrup", "شراب", "Syrup", YpFormIcons.FormSyrup),
+    CatalogDosageFilter("suspension", "معلق ومحلول", "Suspension", YpFormIcons.FormSuspension),
+    CatalogDosageFilter("suppository", "لبوس", "Suppository", YpFormIcons.FormSuppository),
+    CatalogDosageFilter("injection", "حقن", "Injection", YpFormIcons.FormInjectionInfusionSolution),
+    CatalogDosageFilter("cream", "كريم وجل", "Cream & Gel", YpFormIcons.FormCream),
 )
 
 internal fun matchesDosageFilter(row: SearchIdxRow, filterId: String): Boolean {
@@ -930,20 +930,7 @@ private val STRENGTH_RE = Regex(
 /** True only for a value that reads as a strength: 500 mg, 0.5%, 10,000 IU, 250-500 mg. */
 internal fun isRealStrength(value: String): Boolean = STRENGTH_RE.containsMatchIn(value)
 
-/** Dosage-form icon for the card's icon box, chosen from the form's short name. */
-private fun formIcon(form: String?): ImageVector {
-    val f = (form ?: "").lowercase()
-    return when {
-        f.contains("suppos") || f.contains("لبوس") || f.contains("تحاميل") -> YpIcons.FormSuppository
-        f.contains("susp") || f.contains("معلق") -> YpIcons.FormSuspension
-        f.contains("syrup") || f.contains("شراب") -> YpIcons.SyrupBottle
-        f.contains("drop") || f.contains("قطر") || f.contains("نقط") -> YpIcons.Drops
-        f.contains("inhal") || f.contains("spray") || f.contains("بخاخ") || f.contains("استنشاق") -> YpIcons.Inhaler
-        f.contains("sachet") || f.contains("powder") || f.contains("كيس") || f.contains("أكياس") || f.contains("اكياس") || f.contains("مسحوق") -> YpIcons.Sachet
-        f.contains("ampoul") || f.contains("vial") || f.contains("أمبول") || f.contains("امبول") -> YpIcons.Ampoule
-        f.contains("cream") || f.contains("ointment") || f.contains("gel") || f.contains("مرهم") || f.contains("كريم") || f.contains("جل") -> YpIcons.Tube
-        f.contains("inject") || f.contains("حقن") || f.contains("قلم") -> YpIcons.Syringe
-        f.contains("tab") || f.contains("قرص") || f.contains("أقراص") || f.contains("اقراص") -> YpIcons.Tablet
-        else -> YpIcons.Pill
-    }
+/** Dosage-form icon for the card's icon box, from the row's form text, in the sheet's artwork. */
+private fun formIcon(form: String?): ImageVector =
+    DosageForms.kindOf(form)?.icon ?: YpIcons.Package
 }
