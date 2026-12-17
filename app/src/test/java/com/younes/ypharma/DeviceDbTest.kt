@@ -38,10 +38,14 @@ class DeviceDbTest {
     @After
     fun tearDown() {
         DeviceDb.close()
-        File(ctx.filesDir, DeviceDb.FILE).delete()
-        File(ctx.filesDir, DeviceDb.Part.Static.partName).delete()
-        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
-        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.partName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.partName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
     }
 
     // ---------------------------------------------------------------- helpers
@@ -88,11 +92,18 @@ class DeviceDbTest {
     }
 
     private fun seedExistingDatabase(bytes: ByteArray, version: Long = 1) {
-        File(ctx.filesDir, DeviceDb.FILE).writeBytes(bytes)
-        File(ctx.filesDir, DeviceDb.Part.Static.versionName).writeText(version.toString())
+        File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).writeBytes(bytes)
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).writeText(version.toString())
     }
 
-    private fun existing(): ByteArray = File(ctx.filesDir, DeviceDb.FILE).readBytes()
+    private fun existing(): ByteArray = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).readBytes()
+
+    /**
+     * The file the app actually reads: the medicines pack, with its own version and meta files.
+     * The unqualified DeviceDb helpers answer for this part, so a test of "what does the phone hold"
+     * has to seed this one - seeding the retired static file tests a part nothing reads.
+     */
+    private fun medicinesFile(): File = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName)
 
     // ---------------------------------------------------------------- the version file
 
@@ -156,9 +167,9 @@ class DeviceDbTest {
         // What a cleared cache, a killed install or a restore leaves behind: the database is there and
         // search reads it, only the little version file beside it is gone. It used to read as version
         // zero, so opening search offered 20 MB the phone already had - his report on 15 Dec.
-        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ourDatabase())
-        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
-        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
+        seedExistingDatabase(ourDatabase(), version = 1)
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
         assertEquals(
             DeviceDb.Check.UpToDate,
             DeviceDb.check(ctx, Fake(versionText(2026121401, gzip(ourDatabase())))),
@@ -172,14 +183,14 @@ class DeviceDbTest {
         val gz = gzip(ourDatabase(products = 3))
         val meta = DeviceDb.parseMeta(versionText(7, gz))!!
         val result = DeviceDb.download(
-            ctx, DeviceDb.Part.Static, meta,
+            ctx, DeviceDb.Part.Medicines, meta,
             transport = Fake(body = gz),
             freeBytes = { Long.MAX_VALUE },
             shouldStop = { true },
         )
         assertEquals(
             "cancelled download: result=$result partExists=" +
-                File(ctx.filesDir, DeviceDb.Part.Static.partName).exists() +
+                File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists() +
                 " installedKept=" + existing().contentEquals(before),
             DeviceDb.Download.Cancelled, result,
         )
@@ -190,7 +201,7 @@ class DeviceDbTest {
         // to resume from, which is what the test below pins. This test had it right; the code did not.
         assertFalse(
             "a stop is the user's choice, so nothing stays behind",
-            File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
+            File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists(),
         )
     }
 
@@ -199,7 +210,7 @@ class DeviceDbTest {
         val gz = gzip(ourDatabase(products = 2))
         val results = DeviceDb.syncAll(
             ctx = ctx,
-            parts = listOf(DeviceDb.Part.Static, DeviceDb.Part.Changing),
+            parts = listOf(DeviceDb.Part.Medicines, DeviceDb.Part.Changing),
             transport = Fake(body = gz),
             freeBytes = { Long.MAX_VALUE },
             shouldStop = { true },
@@ -217,7 +228,7 @@ class DeviceDbTest {
         assertEquals(7L, DeviceDb.storedVersion(ctx))
         assertEquals(3L, DeviceDb.productCount(ctx))
         assertEquals(7L, DeviceDb.storedMeta(ctx)?.version)
-        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists())
     }
 
     @Test
@@ -231,7 +242,7 @@ class DeviceDbTest {
         assertEquals(DeviceDb.Download.HashMismatch, DeviceDb.download(ctx, meta, transport = Fake(body = gz), freeBytes = { Long.MAX_VALUE }))
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue(existing().contentEquals(before))
-        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists())
     }
 
     @Test
@@ -245,7 +256,7 @@ class DeviceDbTest {
         assertEquals(
             "truncated body: result=$truncatedResult storedVersion=" + DeviceDb.storedVersion(ctx) +
                 " installedKept=" + existing().contentEquals(before) +
-                " partExists=" + File(ctx.filesDir, DeviceDb.Part.Static.partName).exists(),
+                " partExists=" + File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists(),
             DeviceDb.Download.Failed, truncatedResult,
         )
         assertEquals("storedVersion after a truncated body", 5L, DeviceDb.storedVersion(ctx))
@@ -254,7 +265,7 @@ class DeviceDbTest {
         // resumes. Only a sha256 mismatch throws the part away, because those bytes are not ours.
         assertTrue(
             "a short body keeps its bytes to resume from",
-            File(ctx.filesDir, DeviceDb.Part.Static.partName).length() > 0L,
+            File(ctx.filesDir, DeviceDb.Part.Medicines.partName).length() > 0L,
         )
     }
 
@@ -325,32 +336,31 @@ class DeviceDbTest {
 
     @Test
     fun `empty or corrupt database file is rejected by isCoreDatabaseReady`() {
-        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ByteArray(0))
+        medicinesFile().writeBytes(ByteArray(0))
         assertFalse(DeviceDb.hasDatabase(ctx))
         assertFalse(DeviceDb.isCoreDatabaseReady(ctx))
 
-        File(ctx.filesDir, DeviceDb.FILE).writeText("not a sqlite file")
+        medicinesFile().writeText("not a sqlite file")
         assertTrue(DeviceDb.hasDatabase(ctx))
         assertFalse(DeviceDb.isCoreDatabaseReady(ctx))
     }
 
     @Test
     fun `valid database is ready and recovers version from build_info when sidecar files are missing`() {
-        // Readiness needs both core parts: since the five-pack split the interactions and dose rules
-        // live in the changing file, so a phone holding only the static file is not a ready database.
-        // This test is about recovering the version without sidecars, so seed both parts.
-        File(ctx.filesDir, DeviceDb.FILE).writeBytes(ourDatabase())
-        File(ctx.filesDir, DeviceDb.Part.Changing.dbName).writeBytes(ourDatabase())
-        File(ctx.filesDir, DeviceDb.Part.Static.versionName).delete()
-        File(ctx.filesDir, DeviceDb.Part.Static.metaName).delete()
+        // Readiness is the medicines pack and nothing else since 17 Dec 2026: the static and changing
+        // files are optional and unread, so the one required part is Medicines. This test is about
+        // recovering the version without sidecars, so seed that part and delete its sidecars.
+        seedExistingDatabase(ourDatabase(), version = 1)
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).delete()
+        File(ctx.filesDir, DeviceDb.Part.Medicines.metaName).delete()
 
         assertTrue(
             "isCoreDatabaseReady=false missingCoreParts=" + DeviceDb.missingCoreParts(ctx) +
-                " hasDatabase=" + DeviceDb.hasDatabase(ctx, DeviceDb.Part.Static),
+                " hasDatabase=" + DeviceDb.hasDatabase(ctx, DeviceDb.Part.Medicines),
             DeviceDb.isCoreDatabaseReady(ctx),
         )
         assertEquals(
-            "storedVersion with sidecars missing: buildInfo=" + DeviceDb.readBuildInfo(ctx, DeviceDb.Part.Static)?.version,
+            "storedVersion with sidecars missing: buildInfo=" + DeviceDb.readBuildInfo(ctx, DeviceDb.Part.Medicines)?.version,
             2026121401L, DeviceDb.storedVersion(ctx),
         )
         assertEquals(

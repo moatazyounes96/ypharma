@@ -364,7 +364,7 @@ object DeviceDb {
     fun isCoreDatabaseReady(ctx: Context): Boolean = missingCoreParts(ctx).isEmpty()
 
     /** The version the phone holds, or 0, for the file the search screen reads. */
-    fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Static)
+    fun storedVersion(ctx: Context): Long = storedVersion(ctx, Part.Medicines)
 
     /** True when the static file is on disk and open. Search reads this to choose it over the bundle. */
     val ready: Boolean get() = openDbs[Part.Medicines]?.isOpen == true
@@ -741,13 +741,15 @@ object DeviceDb {
     /** The one file that has not arrived yet, if the phone is missing exactly one. */
     fun firstMissing(ctx: Context): Part? = Part.values().firstOrNull { !hasDatabase(ctx, it) }
 
-    // ---------------------------------------------------------------- the static file, unqualified
+    // ---------------------------------------------------------------- one file, unqualified
     //
-    // Search and the updates card still speak in one file. These four are that file - the static
-    // one, which is the only one search needs - so a caller that has not been moved to [Part] yet
-    // keeps compiling and keeps working. They go when the last caller moves.
+    // Search and the updates card still speak in one file, and since 17 Dec 2026 that file is the
+    // medicines pack: it carries product, ingredient, name_index, department, dosage_form and
+    // company, and the old static file is optional and unread. Every helper below answers for
+    // [Part.Medicines], so a caller that has not been moved to [Part] yet keeps compiling and keeps
+    // working, and cannot silently read the retired file.
 
-    fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Static)
+    fun storedMeta(ctx: Context): Meta? = storedMeta(ctx, Part.Medicines)
 
     fun hasDatabase(ctx: Context): Boolean = hasDatabase(ctx, Part.Medicines)
 
@@ -760,7 +762,7 @@ object DeviceDb {
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
         transport: Transport = HttpTransport,
         freeBytes: () -> Long = { freeBytesOnDevice(ctx) },
-    ): Download = download(ctx, Part.Static, meta, onProgress, transport, freeBytes)
+    ): Download = download(ctx, Part.Medicines, meta, onProgress, transport, freeBytes)
 
     /**
      * The decompressor, chosen by the file's own first bytes rather than by what a version file

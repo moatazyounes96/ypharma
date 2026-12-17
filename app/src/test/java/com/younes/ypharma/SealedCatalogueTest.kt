@@ -142,11 +142,11 @@ class SealedCatalogueTest {
     }
 
     private fun seedInstalled(bytes: ByteArray, version: Long = 1L) {
-        File(ctx.filesDir, DeviceDb.FILE).writeBytes(bytes)
-        File(ctx.filesDir, DeviceDb.Part.Static.versionName).writeText(version.toString())
+        File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).writeBytes(bytes)
+        File(ctx.filesDir, DeviceDb.Part.Medicines.versionName).writeText(version.toString())
     }
 
-    private fun installed(): ByteArray = File(ctx.filesDir, DeviceDb.FILE).readBytes()
+    private fun installed(): ByteArray = File(ctx.filesDir, DeviceDb.Part.Medicines.dbName).readBytes()
 
     // ---------------------------------------------------------------- the cases
 
@@ -155,7 +155,7 @@ class SealedCatalogueTest {
         val db = ourDatabase(products = 3)
         val body = seal(gzip(db))
         val result = DeviceDb.download(
-            ctx, DeviceDb.Part.Static, DeviceDb.parseMeta(manifestFor(body, db, 7))!!,
+            ctx, DeviceDb.Part.Medicines, DeviceDb.parseMeta(manifestFor(body, db, 7))!!,
             transport = Fake(body),
             freeBytes = { Long.MAX_VALUE },
             manifest = manifestFor(body, db, 7),
@@ -176,7 +176,7 @@ class SealedCatalogueTest {
         val tampered = body.copyOf()
         tampered[tampered.size / 2] = (tampered[tampered.size / 2].toInt() xor 0x01).toByte()
         val result = DeviceDb.download(
-            ctx, DeviceDb.Part.Static, DeviceDb.parseMeta(manifestFor(body, db, 7))!!,
+            ctx, DeviceDb.Part.Medicines, DeviceDb.parseMeta(manifestFor(body, db, 7))!!,
             transport = Fake(tampered),
             freeBytes = { Long.MAX_VALUE },
             manifest = manifestFor(body, db, 7),
@@ -188,7 +188,7 @@ class SealedCatalogueTest {
         assertEquals(DeviceDb.Download.HashMismatch, result)
         assertEquals(5L, DeviceDb.storedVersion(ctx))
         assertTrue("the copy search reads is untouched", installed().contentEquals(before))
-        assertFalse(File(ctx.filesDir, DeviceDb.Part.Static.partName).exists())
+        assertFalse(File(ctx.filesDir, DeviceDb.Part.Medicines.partName).exists())
     }
 
     @Test
@@ -201,7 +201,7 @@ class SealedCatalogueTest {
         val forged = good.replace("\"version\":7", "\"version\":8")
         var opened = false
         val result = DeviceDb.download(
-            ctx, DeviceDb.Part.Static, DeviceDb.parseMeta(forged)!!,
+            ctx, DeviceDb.Part.Medicines, DeviceDb.parseMeta(forged)!!,
             transport = Fake(body, opened = { opened = true }),
             freeBytes = { Long.MAX_VALUE },
             manifest = forged,
@@ -221,7 +221,7 @@ class SealedCatalogueTest {
         val db = ourDatabase(products = 3)
         val body = seal(gzip(db))
         val result = DeviceDb.download(
-            ctx, DeviceDb.Part.Static, DeviceDb.parseMeta(manifestFor(body, db, 9))!!,
+            ctx, DeviceDb.Part.Medicines, DeviceDb.parseMeta(manifestFor(body, db, 9))!!,
             transport = Fake(body),
             freeBytes = { Long.MAX_VALUE },
             manifest = manifestFor(body, db, 9),
