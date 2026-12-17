@@ -16,11 +16,9 @@ import com.younes.ypharma.ui.screens2.SearchFetchCount
 import com.younes.ypharma.ui.screens2.SearchPreviewOverride
 import com.younes.ypharma.ui.screens2.SearchRetention
 import com.younes.ypharma.ui.screens2.SearchScreen
-import com.younes.ypharma.ui.screens2.SuggestionPreviewOverride
 import com.younes.ypharma.ui.theme.YpharmaTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +45,6 @@ class SearchRetentionTest {
 
     @After fun reset() {
         SearchPreviewOverride = null
-        SuggestionPreviewOverride = null
         SearchFetchCount = 0
     }
 
@@ -60,15 +57,9 @@ class SearchRetentionTest {
         )
     )
 
-    private val panelRows = listOf(
-        NameIndex.Hit(NameIndex.Entry("Augmentin 625", null, "drugs", 1L, "primary"), 1)
-    )
 
     private fun resultOnScreen(): Boolean =
         rule.onAllNodesWithText("Ecalta", substring = true).fetchSemanticsNodes().isNotEmpty()
-
-    private fun panelOnScreen(): Boolean =
-        rule.onAllNodesWithTag("search-suggest-panel").fetchSemanticsNodes().isNotEmpty()
 
     /**
      * Renders the search screen, and a stand-in for a drug page, behind one flag: flipping the flag
@@ -86,7 +77,6 @@ class SearchRetentionTest {
     @Test
     fun returningFromADrugPageKeepsTheAnswerAndSearchesNothing() {
         SearchPreviewOverride = results
-        SuggestionPreviewOverride = panelRows
         SearchFetchCount = 0
         val retention = SearchRetention()
         val showSearch = mutableStateOf(true)
@@ -95,19 +85,16 @@ class SearchRetentionTest {
         rule.waitUntil(5_000) { resultOnScreen() }
         assertEquals("the first entry must search exactly once", 1, SearchFetchCount)
 
-        // Open the suggestion panel, so its closure on return is a real observation and not a panel
-        // that was never there.
-        rule.onNode(hasSetTextAction()).performClick()
-        rule.waitUntil(5_000) { panelOnScreen() }
+        // Leave for the drug page and come back. The search screen has no suggestion panel (the
+        // owner's decision on 17 Dec 2026), so the retention claim is the whole claim: the answer,
+        // the query and the single fetch all survive the trip.
 
-        // Leave for the drug page and come back.
         showSearch.value = false
         rule.waitForIdle()
         showSearch.value = true
         rule.waitUntil(5_000) { resultOnScreen() }
 
         assertEquals("the return re-ran the search", 1, SearchFetchCount)
-        assertTrue("the suggestion panel was still open after coming back", !panelOnScreen())
         rule.onNode(hasSetTextAction()).assert(hasText("gen"))
     }
 

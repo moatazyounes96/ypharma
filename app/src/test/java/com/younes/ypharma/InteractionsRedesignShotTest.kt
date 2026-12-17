@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -194,6 +195,30 @@ class InteractionsRedesignShotTest {
         // Capture the last one: the sheet sits above the page.
         val roots = rule.onAllNodes(isRoot())
         roots[roots.fetchSemanticsNodes().size - 1].captureRoboImage("$name.png")
+    }
+
+    /**
+     * The interactions pack is not on the phone.
+     *
+     * Since 17 Dec 2026 the pack is optional, so this is a state a working phone can be in: the
+     * screen must say the database is missing rather than let an empty list read as "no interaction",
+     * and it must offer the way to get it. Both are asserted here as well as captured, because a
+     * frame of the wrong state still looks like a frame.
+     */
+    @Test fun stepOneDatabaseNotDownloaded() {
+        InteractionsProfileOverride = null
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    InteractionsScreen(arabic = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.settleForShot()
+        rule.onNodeWithText("ملفات قاعدة البيانات غير مكتملة", substring = true).assertExists()
+        rule.onNodeWithText("فتح صفحة التحديثات").assertExists()
+        rule.onRoot().captureRoboImage("int-step1-no-database.png")
     }
 
     /** Step 1, the empty search: the screen a pharmacist sees first. */
