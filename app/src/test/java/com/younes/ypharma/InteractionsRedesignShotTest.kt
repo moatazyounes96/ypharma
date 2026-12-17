@@ -213,3 +213,5 @@ class InteractionsRedesignShotTest {
 // Trigger-only change: the interactions render workflow runs on pushes that touch this file, and
 // it cannot be dispatched from the Actions page because the workflow is not on the default branch.
 // This line exists to start that run so render.log is published to ci/interactions-log.
+// Second trigger-only push: the revert above must be re-rendered to learn whether the compile error
+// came from that change or was already in the branch.
