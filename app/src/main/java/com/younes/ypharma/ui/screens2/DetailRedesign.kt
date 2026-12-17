@@ -471,10 +471,10 @@ internal fun DdHeroCard(
             if (model.route != null || model.form != null) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     model.route?.let { route ->
-                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route), tilt = -35f)
+                        DdTile(tokens, model.routeLabel, route, com.younes.ypharma.ui.components.DosageFormVisualizer.routeIcon(route), tilt = -35f, accent = tokens.accentAvailability)
                     }
                     model.form?.let { form ->
-                        DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f)
+                        DdTile(tokens, model.formLabel, form, formIcon, tilt = -42f, accent = tokens.accentAvailability)
                     }
                 }
             }
@@ -515,6 +515,12 @@ private fun RowScope.DdTile(
     value: String,
     icon: ImageVector,
     tilt: Float = 0f,
+    /**
+     * The glyph's colour. It was drawn in the secondary text grey at 18%, which on this card read as
+     * a ghost outline next to the coloured icons of the quick-tool cards beside it (Moa, 17 Dec 2026:
+     * "the form glyph is nearly invisible"). Same alpha as those cards, a colour instead of grey.
+     */
+    accent: Color = tokens.textSecondary,
 ) {
     Box(
         Modifier
@@ -527,7 +533,7 @@ private fun RowScope.DdTile(
             .clipToBounds(),
     ) {
         YpIcon(
-            icon, null, tokens.textSecondary.copy(alpha = 0.18f), size = 56.dp,
+            icon, null, accent.copy(alpha = 0.16f), size = 56.dp,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 8.dp)
