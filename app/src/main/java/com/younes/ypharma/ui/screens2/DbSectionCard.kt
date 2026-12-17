@@ -57,6 +57,20 @@ import java.util.Locale
  *   verification (SHA-256 / signature) and encryption (SQLCipher at-rest) status badges.
  */
 @Composable
+/**
+ * The parts this screen draws and checks: the five packs that are served. Static, Changing, Logos and
+ * the old single Leaflet file are optional and unread since 17 Dec 2026 and their objects are gone
+ * from the bucket, so a tile for them offered a download that could only 404 - and Static and
+ * Medicines share the label "Medicine data", which is why the page showed that name twice.
+ */
+private val LIVE_PARTS = listOf(
+    DeviceDb.Part.Medicines,
+    DeviceDb.Part.Leaflets,
+    DeviceDb.Part.Interactions,
+    DeviceDb.Part.Doses,
+    DeviceDb.Part.Prices,
+)
+
 internal fun DbSectionCard(
     arabic: Boolean,
     tokens: DdTokens,
@@ -178,7 +192,7 @@ internal fun DbSectionCard(
                 val out = LinkedHashMap<DeviceDb.Part, DeviceDb.Meta>()
                 var coreFailed = false
                 var optLeafletFailed = false
-                for (p in DeviceDb.Part.values()) {
+                for (p in LIVE_PARTS) {
                     when (val r = DeviceDb.check(ctx, p)) {
                         is DeviceDb.Check.Newer -> out[p] = r.meta
                         DeviceDb.Check.UpToDate -> Unit
@@ -200,7 +214,7 @@ internal fun DbSectionCard(
                 }
             }
             if (thenDownload) {
-                val need = DeviceDb.Part.values().filter {
+                val need = LIVE_PARTS.filter {
                     found.first.containsKey(it) || (!it.optional && !DeviceDb.hasDatabase(ctx, it))
                 }
                 if (need.isNotEmpty()) download(need)
@@ -307,7 +321,7 @@ internal fun DbSectionCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            for (part in DeviceDb.Part.values()) {
+            for (part in LIVE_PARTS) {
                 DbPartTile(
                     part = part,
                     onPhone = metas[part],
@@ -326,7 +340,11 @@ internal fun DbSectionCard(
 
         Spacer(Modifier.height(12.dp))
         Text(
-            contentsLine(null, null, liveCounts, arabic).ifEmpty {
+            contentsLine(
+                null, null, liveCounts, arabic,
+                interactionsPresent = metas[DeviceDb.Part.Interactions] != null || onDiskMap[DeviceDb.Part.Interactions] == true,
+                dosesPresent = metas[DeviceDb.Part.Doses] != null || onDiskMap[DeviceDb.Part.Doses] == true,
+            ).ifEmpty {
                 if (arabic) "لم تُنزَّل قاعدة البيانات بعد. نزّلها من هنا للبحث وحساب الجرعات بدون إنترنت."
                 else "Not downloaded yet. Download the database here for offline search and dose calculation."
             },
@@ -506,7 +524,10 @@ private fun DbPartTile(
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             maxLines = 1,
                         )
-                        part.optional && leafletUnavailable -> Text(
+                        // "Not published yet" and "Update available: v..." cannot both be true: a
+                        // version is only offered for a pack that is published. So this line is for a
+                        // part with no version at all, and a pack that has one says what it is.
+                        part.optional && leafletUnavailable && next == null -> Text(
                             if (arabic) "اختياري · غير منشور حاليًا" else "Optional · not published yet",
                             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
                             maxLines = 1,
@@ -865,6 +886,8 @@ internal fun contentsLine(
     changing: DeviceDb.Meta?,
     live: Triple<Long, Long, Long>?,
     arabic: Boolean,
+    interactionsPresent: Boolean = true,
+    dosesPresent: Boolean = true,
 ): String {
     val products = (meta?.products ?: 0L).takeIf { it > 0L } ?: (live?.first ?: 0L)
     val pairs = (changing?.pairs ?: 0L).takeIf { it > 0L } ?: (live?.second ?: 0L)
@@ -873,9 +896,21 @@ internal fun contentsLine(
     val p = String.format(Locale.US, "%,d", products)
     val i = String.format(Locale.US, "%,d", pairs)
     val r = String.format(Locale.US, "%,d", rules)
-    return if (arabic) {
-        "${rtlRun("$p دواء")} · ${rtlRun("$i تفاعل")} · ${rtlRun("$r قاعدة جرعة")}"
+    // A part that is not on the phone is not a zero: "0 interactions" on a phone that never
+    // downloaded the pack reads as a fault in the data rather than as a pack that is absent.
+    val interactionsText = if (interactionsPresent) {
+        if (arabic) rtlRun("$i تفاعل") else "$i interactions"
     } else {
-        "$p products · $i interactions · $r dose rules"
+        if (arabic) "التداخلات غير محمّلة" else "interactions not downloaded"
+    }
+    val dosesText = if (dosesPresent) {
+        if (arabic) rtlRun("$r قاعدة جرعة") else "$r dose rules"
+    } else {
+        if (arabic) "الجرعات غير محمّلة" else "dose rules not downloaded"
+    }
+    return if (arabic) {
+        "${rtlRun("$p دواء")} · $interactionsText · $dosesText"
+    } else {
+        "$p products · $interactionsText · $dosesText"
     }
 }
