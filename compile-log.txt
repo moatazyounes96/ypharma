@@ -1,15 +1,15 @@
-request: check 1288 13:28:58
-commit: b091204
+request: five-pack schema 2026-12-17T13:06:18Z
+commit: ac85d97
 gradle exit: 1
 ---- errors ----
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:371:49 Unresolved reference 'SolidColor'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:407:21 Unresolved reference 'Brush'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:408:13 Unresolved reference 'SolidColor'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:705:32 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:741:29 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
-BUILD FAILED in 41s
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/DeviceDb.kt:1086:21 'when' expression must be exhaustive. Add the 'Medicines', 'Leaflets', 'Interactions', 'Doses', 'Prices' branches or an 'else' branch.
+BUILD FAILED in 1m 5s
 ---- tail ----
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -18,12 +18,8 @@ BUILD FAILED in 41s
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:371:49 Unresolved reference 'SolidColor'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:407:21 Unresolved reference 'Brush'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/CatalogResultCard.kt:408:13 Unresolved reference 'SolidColor'.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:705:32 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
-e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbSectionCard.kt:741:29 Assignment type mismatch: actual type is 'androidx.compose.ui.graphics.Brush', but 'androidx.compose.ui.graphics.Color' was expected.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797506958778.json
+e: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/data/DeviceDb.kt:1086:21 'when' expression must be exhaustive. Add the 'Medicines', 'Leaflets', 'Interactions', 'Doses', 'Prices' branches or an 'else' branch.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797512809864.json
 
 FAILURE: Build failed with an exception.
 
@@ -38,5 +34,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 41s
+BUILD FAILED in 1m 5s
 17 actionable tasks: 14 executed, 3 from cache
