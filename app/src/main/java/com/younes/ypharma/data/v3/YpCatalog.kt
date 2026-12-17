@@ -269,6 +269,10 @@ object YpCatalog {
                 ?.takeIf { it > 0 }?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() },
             shortFormEn = r.text("form_en"),
             shortFormAr = r.text("form_ar"),
+            // The company, when the search row carries it. A row that does not still gets its logo:
+            // the card resolves the name from the catalogue on the phone by product id.
+            companyEn = r.text("company_en"),
+            companyAr = r.text("company_ar"),
             ingredientEn = ingredient.takeIf { it.isNotEmpty() },
             sourceDb = "api"
         )

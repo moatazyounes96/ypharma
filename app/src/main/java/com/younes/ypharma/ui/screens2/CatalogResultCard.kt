@@ -1,6 +1,7 @@
 package com.younes.ypharma.ui.screens2
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -52,6 +54,7 @@ import com.younes.ypharma.data.DeviceDb
 import com.younes.ypharma.data.OfflineBundle
 import com.younes.ypharma.data.Resource
 import com.younes.ypharma.data.SearchIdxRow
+import com.younes.ypharma.data.StaticCatalog
 import com.younes.ypharma.data.v3.YpCatalog
 import com.younes.ypharma.hasArabicLetters
 import com.younes.ypharma.isolateNumbers
@@ -651,13 +654,32 @@ internal fun CatalogResultCard(
     val priceText = (item.finalPrice?.takeIf { it.isNotBlank() } ?: item.price?.takeIf { it.isNotBlank() })?.trim()
 
     val ctx = LocalContext.current
-    val logoName = item.companyEn?.takeIf { it.isNotBlank() }
-        ?: item.companyAr?.takeIf { it.isNotBlank() }
+    // The search payload does not always carry the company, so a row without one resolves it from the
+    // catalogue on the phone by product id - the same join the detail page reads (owner, 17 Dec 2026:
+    // the card showed no logo while the detail page showed it).
+    val companyNames by produceState<Pair<String?, String?>>(
+        initialValue = item.companyEn to item.companyAr,
+        item.productId, item.companyEn, item.companyAr,
+    ) {
+        value = if (!item.companyEn.isNullOrBlank() || !item.companyAr.isNullOrBlank() || item.productId.isNullOrBlank()) {
+            item.companyEn to item.companyAr
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { StaticCatalog.identityFor(ctx.applicationContext, item.productId!!) }.getOrNull()
+                    ?.let { it.companyEn to it.companyAr } ?: (null to null)
+            }
+        }
+    }
+    val logoName = companyNames.first?.takeIf { it.isNotBlank() }
+        ?: companyNames.second?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
         value = if (logoName == null) null else withContext(Dispatchers.IO) {
             runCatching { CompanyLogoStore.forManufacturer(ctx.applicationContext, logoName) }.getOrNull()
         }
     }
+    // The badge letter follows the screen language, the same name the row prints.
+    val badgeLetter = (if (isArabicView) companyNames.second else companyNames.first)
+        ?.trim()?.firstOrNull()?.toString()
 
     val cs = CategoryStyles.of(item.category)
     val halo = categoryHaloColor(item.category, tokens.isDark)
@@ -687,31 +709,6 @@ internal fun CatalogResultCard(
                     .background(tokens.card)
                     .border(1.dp, tokens.cardBorder, innerShape)
                     .clickable(onClick = onClick)
-                    .then(
-                        if (companyLogo == null) Modifier else Modifier.drawWithContent {
-                            val bmp = companyLogo!!
-                            val maxW = 58.dp.toPx()
-                            val maxH = (size.height * 0.62f).coerceAtLeast(24.dp.toPx())
-                            val aspect = bmp.height.toFloat() / bmp.width.coerceAtLeast(1).toFloat()
-                            var w = maxW
-                            var h = w * aspect
-                            if (h > maxH) {
-                                h = maxH
-                                w = h / aspect.coerceAtLeast(0.1f)
-                            }
-                            val inset = 8.dp.toPx()
-                            val x = if (layoutDirection == LayoutDirection.Rtl) inset else (size.width - w - inset)
-                            drawImage(
-                                image = bmp.asImageBitmap(),
-                                dstOffset = IntOffset(
-                                    x.toInt(),
-                                    (size.height - h - 4.dp.toPx()).toInt().coerceAtLeast(0),
-                                ),
-                                dstSize = IntSize(w.toInt(), h.toInt()),
-                                alpha = 0.07f,
-                            )
-                            drawContent()
-                        }
                     )
             ) {
                 // Top Row: Form Icon + Name/Strength/Meta + Price Cell
@@ -778,6 +775,33 @@ internal fun CatalogResultCard(
                     }
 
                     Spacer(Modifier.width(8.dp))
+
+                    // The company logo sits on the leading side of the price: right of it in Arabic,
+                    // left of it in English, solid and large - never behind the price (owner, 17 Dec 2026).
+                    when {
+                        companyLogo != null -> Image(
+                            bitmap = companyLogo!!.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(52.dp),
+                        )
+                        badgeLetter != null -> Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(tokens.brand.copy(alpha = if (tokens.isDark) 0.10f else 0.06f))
+                                .border(1.dp, tokens.brand.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = badgeLetter,
+                                style = ddSt(18f, FontWeight.ExtraBold, tokens.brand),
+                            )
+                        }
+                        else -> Unit
+                    }
+
+                    if (companyLogo != null || badgeLetter != null) Spacer(Modifier.width(8.dp))
 
                     CatalogPriceCell(
                         priceText = priceText,
