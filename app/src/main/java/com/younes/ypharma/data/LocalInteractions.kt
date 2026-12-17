@@ -171,7 +171,8 @@ internal object LocalInteractions {
                     """
                     SELECT p.ingredient_a_id, p.ingredient_b_id, p.low_evidence,
                            t.severity, t.mechanism, t.management, t.evidence_level,
-                           t.source_name, t.source_licence, t.source_attribution, t.citation
+                           t.source_name, t.source_licence, t.source_attribution, t.citation,
+                           t.provenance
                     FROM interaction_pair p
                     JOIN interaction_text t ON t.id = p.rule_id
                     WHERE p.ingredient_a_id IN ($placeholders)
@@ -196,6 +197,9 @@ internal object LocalInteractions {
                         val srcLic = if (c.isNull(8)) null else c.getString(8)?.takeIf { it.isNotBlank() }
                         val srcAttr = if (c.isNull(9)) null else c.getString(9)?.takeIf { it.isNotBlank() }
                         val citation = if (c.isNull(10)) null else c.getString(10)?.takeIf { it.isNotBlank() }
+                        // 'class_template' marks a row whose severity and text came from a class template in the
+                        // owner's review rather than from the drug's own source; the screen labels those rows.
+                        val prov = try { if (c.isNull(11)) null else c.getString(11)?.takeIf { it.isNotBlank() } } catch (_: Exception) { null }
 
                         if (datasetName.isEmpty() && srcName.isNotBlank()) datasetName = srcName
                         if (datasetLicense.isEmpty() && !srcLic.isNullOrBlank()) datasetLicense = srcLic
@@ -226,6 +230,7 @@ internal object LocalInteractions {
                                 sourceKind = "label_via_dataset",
                                 sourceLicence = srcLic,
                                 sourceAttribution = srcAttr,
+                                provenance = prov,
                             )
                             for (wp in withinProds) {
                                 withinByRow.getOrPut(wp.rowNo) { ArrayList() }.add(ip)
@@ -251,6 +256,7 @@ internal object LocalInteractions {
                                     sourceLicence = srcLic,
                                     sourceAttribution = srcAttr,
                                     lowEvidence = lowEv,
+                                    provenance = prov,
                                 )
                             )
                         }

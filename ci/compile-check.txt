@@ -1,1 +1,1 @@
-name_source marker v3: pair headers carry the marker too
+class_template marker: pair rows carry provenance and show «قالب فئة»

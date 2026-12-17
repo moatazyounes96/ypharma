@@ -692,6 +692,16 @@ private fun PairBlock(p: InteractionPair, arabic: Boolean, header: String? = nul
                     )
                 }
             }
+            // A row whose grade and wording came from a class template says so, so a template-derived severity
+            // is never read as the drug's own source evidence. The provenance stays in the data; this is display only.
+            if (p.provenance == "class_template") {
+                DdPill(
+                    text = if (arabic) "قالب فئة" else "class template",
+                    background = tint.copy(alpha = 0.18f),
+                    foreground = tint,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             Spacer(Modifier.width(8.dp))
             DdPill(
                 text = severityLabel(p.severity, arabic),
