@@ -378,6 +378,15 @@ fun DoseScreen(
         lookup is DoseLookup.Rules && (lookup as DoseLookup.Rules).rules.isNotEmpty() -> 4
         else -> 3
     }
+    // Stage 2: the methods this product's own rules actually offer, derived from the rules rather
+    // than a fixed list. A product with no per-kg rule never shows a weight chip.
+    val methodLabels = buildList {
+        if (rulePool.any { it.mgPerKgLow != null || it.mgPerKgHigh != null }) add(if (arabic) "بالوزن" else "By weight")
+        if (rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }) add(if (arabic) "بالسن" else "By age")
+        if (rulePool.any { it.fixedMgLow != null || it.fixedMgHigh != null }) add(if (arabic) "جرعة ثابتة" else "Fixed dose")
+        if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
+        if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
+    }
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
@@ -393,6 +402,7 @@ fun DoseScreen(
                 subtitle = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
                 else "Label-sourced dosing, with the source on every rule",
                 step = doseStep,
+                methods = methodLabels,
                 onBack = onBack,
             )
         },

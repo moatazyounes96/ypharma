@@ -43,6 +43,8 @@ internal fun DoseHeaderFour(
     subtitle: String?,
     step: Int,
     steps: Int = 4,
+    /** The calculation methods this product's own rules offer, in the order they should read. */
+    methods: List<String> = emptyList(),
     onBack: (() -> Unit)? = null,
 ) {
     HeaderStatusBarColor(tokens.header, tokens.headerTop)
@@ -94,6 +96,23 @@ internal fun DoseHeaderFour(
                 }
             }
             DoseStepper(step = step, steps = steps, tokens = tokens, ar = ar)
+            if (methods.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    methods.forEach { m ->
+                        Text(
+                            m,
+                            style = fourStyle(ar, 10f, FontWeight.Bold, Color.White),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
