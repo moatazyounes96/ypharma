@@ -147,7 +147,17 @@ android {
         } else {
             useJUnit { excludeCategories("com.younes.ypharma.NetworkTest") }
         }
-        testLogging { events("started") }
+        // Every event, with the full exception: expected/actual and any message an assertion carries
+        // have to land in the CI log, because the job log is the only oracle an agent without a
+        // device can read - the XML inside reports.zip needs a download and an unzip that nothing
+        // here can do. This changes what is printed, not what passes.
+        testLogging {
+            events("started", "failed", "skipped")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            showExceptions = true
+            showCauses = true
+            showStackTraces = true
+        }
         // A test that makes a live HTTP call must never gate a release. DoseMapReplayTest reads the
         // real dose views over the network, so on 12 Dec 2026 a release build failed on an
         // IOException at its line 52 - infrastructure, not the app, and it would have failed again
