@@ -273,9 +273,6 @@ internal data class DdHeroModel(
     val route: String?,
     val formLabel: String,
     val form: String?,
-    val priceButtonLabel: String,
-    val priceAvailable: Boolean,
-    val priceBusy: Boolean,
 )
 
 @Composable
@@ -284,7 +281,6 @@ internal fun DdHeroCard(
     formIcon: ImageVector,
     tokens: DdTokens,
     onSelectConcentration: (Int) -> Unit,
-    onPrices: () -> Unit,
 ) {
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -479,31 +475,6 @@ internal fun DdHeroCard(
                 }
             }
 
-            // ---- primary action ----
-            if (model.priceAvailable) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(tokens.brand)
-                        .clickable(enabled = !model.priceBusy, onClick = onPrices),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // The glyph is drawn in every state. A spinner in its place was captured as a
-                        // lone arc that sat above the label; the button's interior stays the glyph and
-                        // the label, and a button that is still waiting just reads quieter.
-                        YpIcon(
-                            DdStoreIcon,
-                            null,
-                            Color.White.copy(alpha = if (model.priceBusy) 0.55f else 1f),
-                            size = 16.dp,
-                        )
-                        Text(model.priceButtonLabel, style = ddSt(14f, FontWeight.Bold, Color.White))
-                    }
-                }
-            }
         }
     }
 }
