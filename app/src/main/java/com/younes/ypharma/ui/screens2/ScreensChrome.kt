@@ -269,6 +269,8 @@ internal fun DdSearchField(
     ltr: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     modifier: Modifier = Modifier,
+    /** When given, a field with text shows a clear control that calls this. */
+    onClear: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -304,6 +306,20 @@ internal fun DdSearchField(
                 )
             }
             if (ltr) DdLtr { field() } else field()
+        }
+        // The mockup draws a clear control inside the field. It only exists while there is
+        // something to clear, so an empty field stays the plain pill the other screens use.
+        if (onClear != null && value.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                YpIcon(YpIcons.Close, null, tokens.textSecondary, size = 13.dp)
+            }
         }
     }
 }
