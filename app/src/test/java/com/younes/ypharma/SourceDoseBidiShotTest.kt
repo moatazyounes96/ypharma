@@ -1,12 +1,26 @@
 package com.younes.ypharma
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -14,6 +28,8 @@ import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.ui.screens2.DoseFrameOverride
 import com.younes.ypharma.ui.screens2.DosePreviewOverride
 import com.younes.ypharma.ui.screens2.DoseScreen
+import com.younes.ypharma.ui.screens2.DoseHeroCard
+import com.younes.ypharma.ui.screens2.sourceDoseUnbrokenUnits
 import com.younes.ypharma.ui.screens2.sourceDoseRtlLabel
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
@@ -43,7 +59,7 @@ class SourceDoseBidiShotTest {
         val template = SourceDoseMethodFixtures.product(combination = false)
         val base = template.rules.first { it.doseId == "YP-DOSE-02443" }
         val indication = "مكملات الفيتامينات/المعادن (RDA/AI)"
-        val frequency = "كل 4 إلى 6 ساعات · 5 mg/kg/day"
+        val frequency = "كل 4 إلى 6 ساعات"
         val record = base.copy(
             doseId = "bidi-preview", indicationAr = indication, frequencyAr = frequency,
             sourceName = "Drugs.com", routeForm = "oral", routeAr = null,
@@ -55,7 +71,9 @@ class SourceDoseBidiShotTest {
         rule.setContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DoseScreen(arabic = true, productId = 8677L, productName = "اختبار عرض النص")
+                    SyntheticDoseFrame {
+                        DoseScreen(arabic = true, productId = 8677L, productName = "اختبار عرض النص")
+                    }
                 }
             }
         }
@@ -67,6 +85,7 @@ class SourceDoseBidiShotTest {
         rule.onNodeWithTag("source-dose-option:bidi-preview").performClick()
         rule.settleForShot()
         rule.onNodeWithText(sourceDoseRtlLabel(frequency, true)).assertExists()
+        rule.onNodeWithText("mg/kg/day", substring = true).assertDoesNotExist()
         rule.onNodeWithText(requireNotNull(base.doseText)).assertExists()
         rule.onRoot().captureRoboImage("source-dose-ar-bidi-answer.png")
     }
@@ -83,7 +102,9 @@ class SourceDoseBidiShotTest {
         rule.setContent {
             YpharmaTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    DoseScreen(arabic = true, productId = 8677L, productName = "اختبار عرض النص")
+                    SyntheticDoseFrame {
+                        DoseScreen(arabic = true, productId = 8677L, productName = "اختبار عرض النص")
+                    }
                 }
             }
         }
@@ -96,5 +117,43 @@ class SourceDoseBidiShotTest {
         rule.onNodeWithText("التكرار").assertDoesNotExist()
         rule.onNodeWithTag("method:fixed").assertDoesNotExist()
         rule.onRoot().captureRoboImage("source-dose-ar-answered-no-dose.png")
+    }
+    @Test fun slashUnitStaysOnOneLineInANarrowHero() {
+        val value = "5 mg/kg/day"
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SyntheticDoseFrame {
+                        Box(Modifier.width(230.dp)) {
+                            DoseHeroCard(
+                                arabic = true, label = "اختبار الوحدة", figure = null,
+                                figureText = "اختبار عرض الوحدات فقط", sourceCells = true,
+                                cells = listOf("التكرار" to "كل 4 إلى 6 ساعات", "اختبار الوحدة" to value, "الإجمالي" to null),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.settleForShot()
+        val token = sourceDoseUnbrokenUnits(value)
+        val layouts = mutableListOf<TextLayoutResult>()
+        rule.onNodeWithText(token).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val first = token.indexOf("mg")
+        org.junit.Assert.assertEquals(layout.getLineForOffset(first), layout.getLineForOffset(token.lastIndex))
+        rule.onRoot().captureRoboImage("source-dose-ar-bidi-narrow-unit.png")
+    }
+
+    @Composable
+    private fun SyntheticDoseFrame(content: @Composable () -> Unit) {
+        Column {
+            Text(
+                "اختبار عرض بنص تجريبي · ليس سجل جرعة حقيقيًا",
+                Modifier.fillMaxWidth().background(Color(0xFFFEF3C7)).padding(8.dp),
+                color = Color(0xFF78350F),
+            )
+            content()
+        }
     }
 }
