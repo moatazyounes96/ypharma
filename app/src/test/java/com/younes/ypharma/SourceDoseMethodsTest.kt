@@ -1,6 +1,7 @@
 package com.younes.ypharma
 
 import com.younes.ypharma.data.DoseValue
+import com.younes.ypharma.data.isAnsweredWithoutDose
 import com.younes.ypharma.data.sourceDoseFigure
 import com.younes.ypharma.data.sourceDoseDailyTotal
 import com.younes.ypharma.data.sourceDoseElementalLine
@@ -70,5 +71,18 @@ class SourceDoseMethodsTest {
         assertEquals(r.frequencyText, sourceDoseFrequency(localized.copy(frequencyAr = " "), true))
         assertEquals(r.routeForm, sourceDoseRoute(localized.copy(routeAr = " "), true))
         assertEquals(r.doseText, localized.doseText)
+    }
+    @Test fun onlyExplicitTextAnswersBypassTheUsableFlagWithoutExposingAFigure() {
+        val product = SourceDoseMethodFixtures.product(false)
+        val bare = product.rules.first().copy(usable = false, calcMethod = "fixed",
+            doseText = "No dose adjustments recommended", doseValue = DoseValue.None)
+        assertTrue(product.copy(rules = listOf(bare)).shownRules.isEmpty())
+        val textAnswer = bare.copy(doseShape = "answered_no_dose")
+        assertTrue(textAnswer.isAnsweredWithoutDose)
+        assertEquals(listOf(textAnswer), product.copy(rules = listOf(textAnswer)).shownRules)
+        assertNull(sourceDoseMethod(textAnswer))
+        assertNull(sourceDoseFigure(textAnswer.copy(usable = true, doseValue = DoseValue.Single("600", "mg"))))
+        assertTrue(product.copy(rules = listOf(textAnswer.copy(doseText = " "))).shownRules.isEmpty())
+        assertTrue(product.copy(rules = listOf(bare.copy(doseShape = "prose_no_number"))).shownRules.isEmpty())
     }
 }
