@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -713,11 +715,15 @@ private fun StepTwo(
     wide: Boolean,
 ) {
     val loaded = (profile as? ProfileLookup.Loaded)?.profile
-    val severities = loaded?.partners?.map { it.severity }.orEmpty()
-    val counts = countsByLevel(severities)
-    val total = severities.size
-    val rows = remember(loaded, levelFilter, listQuery) {
-        partnerRows(loaded?.partners.orEmpty(), levelFilter, listQuery)
+    // One canonical set: the distinct partners, each at its worst recorded grade. The ring, the
+    // breakdown line, the count pill and the list all count from this set, so the grades on the card
+    // add up to the number it prints (owner, 18 Dec 2026). A product's own ingredients are already
+    // gone by the time the profile arrives.
+    val distinct = remember(loaded) { partnerRows(loaded?.partners.orEmpty(), null, "") }
+    val counts = countsByLevel(distinct.map { it.severity })
+    val total = distinct.size
+    val rows = remember(distinct, levelFilter, listQuery) {
+        partnerRows(distinct, levelFilter, listQuery)
     }
 
     when {
@@ -776,6 +782,7 @@ private fun StepTwo(
                     arabic = arabic,
                     profile = loaded,
                     rows = rows,
+                    total = total,
                     filter = levelFilter,
                     onFilter = onFilter,
                     listQuery = listQuery,
@@ -1161,6 +1168,8 @@ private fun PartnerList(
     arabic: Boolean,
     profile: InteractionProfile,
     rows: List<InteractionPartner>,
+    /** Every distinct partner, before the level filter and the search narrow the list. */
+    total: Int,
     filter: InteractionLevel?,
     onFilter: (InteractionLevel?) -> Unit,
     listQuery: String,
@@ -1177,7 +1186,8 @@ private fun PartnerList(
                 modifier = Modifier.weight(1f),
             )
             DdPill(
-                if (arabic) "${rows.size} دواء" else "${rows.size}",
+                // The total, not the filtered count: the grades on the card above add up to this.
+                if (arabic) "$total دواء" else "$total",
                 background = tokens.brand.copy(alpha = 0.10f),
                 foreground = tokens.brand,
             )
@@ -1209,7 +1219,9 @@ private fun PartnerList(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (arabic) "درجة واحدة معروضة" else "One grade shown",
+                    // How many of the total survive the filter, so the pill above and this list
+                    // never look like they disagree.
+                    if (arabic) "${rows.size} من $total" else "${rows.size} of $total",
                     style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary),
                 )
                 Spacer(Modifier.weight(1f))
@@ -1233,15 +1245,23 @@ private fun PartnerList(
             )
             return@DdCard
         }
-        rows.forEachIndexed { index, partner ->
-            if (index > 0) DdDivider(tokens)
-            PartnerRow(
-                tokens = tokens,
-                arabic = arabic,
-                partner = partner,
-                query = listQuery.trim(),
-                onOpen = { onOpen(partner) },
-            )
+        // A LazyColumn, not a Column: tacrolimus has 444 distinct partners, and composing all of
+        // them on every open is a real cost on a low-end phone. Every row is still reachable - the
+        // list scrolls inside the card - and the page around it keeps its own scroll. The height cap
+        // is what makes a lazy list legal inside a vertically scrolling page.
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
+        ) {
+            itemsIndexed(rows, key = { _, partner -> partner.ingredientId }) { index, partner ->
+                if (index > 0) DdDivider(tokens)
+                PartnerRow(
+                    tokens = tokens,
+                    arabic = arabic,
+                    partner = partner,
+                    query = listQuery.trim(),
+                    onOpen = { onOpen(partner) },
+                )
+            }
         }
     }
 }
