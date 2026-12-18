@@ -283,6 +283,8 @@ fun DoseScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(DosePreviewOverride?.searchResults ?: emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var searchFailed by remember { mutableStateOf(false) }
     // The mockup's four stages, in its own order: 1 choose the medicine, 2 the method and the
     // patient, 3 the review, 4 the result. The screen used to jump straight to the result as soon
     // as a rule existed, which is not what the mockup draws (owner, 18 Dec 2026).
@@ -357,17 +359,23 @@ fun DoseScreen(
         // A frame seeds its own list; nothing here should overwrite it.
         if (DosePreviewOverride?.searchResults?.isNotEmpty() == true) return@LaunchedEffect
         val q = query.trim()
-        if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
+        if (q.length < 2) { results = emptyList(); searching = false; return@LaunchedEffect }
+        // The card below says "nothing found", so it must not appear while the search is still
+        // running: an empty list and an unfinished search are different facts.
+        searching = true
         delay(300)
         // The same search the catalogue screens use. CloudCatalogRepository.search selects
         // s_en, s_ar, subtitle and price from packages, and the catalogue view no longer has those
         // columns: the request came back 400, the repository turned it into Resource.Error, and the
         // screen drew "no results" for every query, Augmentin included (reported 11 Dec 2026 from
         // the shipped 1.0.256). YpCatalog.search is the path the search screen and home already use.
-        results = when (val r = loadCatalogResults(q, null, localContext = ctx)) {
-            is Resource.Success -> r.data
-            else -> emptyList()
-        }
+        // Three outcomes, not two: the catalogue answered with rows, the catalogue answered with
+        // nothing, or the catalogue could not be read at all. Telling a person "no medicine with
+        // that name" when the file is missing would be a false statement about their search.
+        val found = loadCatalogResults(q, null, localContext = ctx)
+        results = if (found is Resource.Success) found.data else emptyList()
+        searchFailed = found !is Resource.Success
+        searching = false
     }
 
     val selectedKey = selectedId?.takeIf { it > 0L }?.let { "$selectedCategory:$it" } ?: selectedProductId
@@ -575,6 +583,8 @@ fun DoseScreen(
                 step = stage,
                 methods = methodLabels,
                 onBack = if (stage > 1) ({ stage -= 1 }) else onBack,
+                // Only stages already behind the current one are reachable from the stepper.
+                onStepClick = { target -> if (target in 1 until stage) stage = target },
             )
         },
         bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
@@ -622,6 +632,11 @@ fun DoseScreen(
                     placeholder = if (arabic) "اسم الدواء" else "Medicine name",
                     tokens = tokens,
                     accent = emerald,
+                    onClear = {
+                        query = ""
+                        results = emptyList()
+                        searchFailed = false
+                    },
                 )
                 if (query.trim().isEmpty()) {
                     // The mockup puts the recently used medicines in a chip row, the current one filled.
@@ -695,6 +710,38 @@ fun DoseScreen(
                             style = ddSt(11f, FontWeight.SemiBold, brand),
                         )
                     }
+                }
+                // A search that finished with nothing is a state of its own: before this the card
+                // simply showed the hint text and no list, so a typo looked like a screen that had
+                // not answered (main, 18 Dec 2026).
+                if (!searching && shownRows.isEmpty() && query.trim().length >= 2) {
+                    Spacer(Modifier.height(4.dp))
+                    DdCard(tokens = tokens, radius = 20.dp) {
+                        Text(
+                            if (searchFailed) {
+                                if (arabic) "تعذّر البحث في الكتالوج" else "The catalogue could not be searched"
+                            } else {
+                                if (arabic) "لا يوجد دواء بهذا الاسم" else "No medicine with that name"
+                            },
+                            style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (searchFailed) {
+                                if (arabic) {
+                                    "ملف الكتالوج غير متاح على هذا الهاتف الآن، فلم يُبحث في أي شيء. نزّله من صفحة التحديثات."
+                                } else {
+                                    "The catalogue file is not available on this phone right now, so nothing was searched. Download it from the updates page."
+                                }
+                            } else if (arabic) {
+                                "لم يطابق البحث أي مستحضر في الكتالوج. جرّب اسمًا أقصر أو تحقّق من الإملاء."
+                            } else {
+                                "Nothing in the catalogue matched. Try a shorter name, or check the spelling."
+                            },
+                            style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
                 shownRows.forEach { shown ->
                     val row = shown.row
