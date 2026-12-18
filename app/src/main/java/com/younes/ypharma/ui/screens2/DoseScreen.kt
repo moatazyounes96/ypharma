@@ -452,8 +452,12 @@ fun DoseScreen(
     // Typed weight goes through the same 5..45 gate the slider has by construction; the slider's own
     // value is used when nothing is typed, so the two inputs can never mean different things.
     val rulePool = (lookup as? DoseLookup.Rules)?.rules.orEmpty()
-    val maxAllowedWeightKg = if (rulePool.any { (it.weightMinKg ?: 0.0) >= 45.0 || !it.isChildPopulation }) 150.0 else 45.0
-    val weight = if (weightText.isBlank()) null else parseWeightKg(weightText, maxKg = maxAllowedWeightKg)
+    // One supported range, not two. This used to narrow the maximum to 45 kg whenever every rule in
+    // the pool was written for children, while the line under the field promised 150: on Augmentin
+    // a typed 50 was therefore rejected and the value read back as "—", which is what he reported
+    // as the field clearing itself (18 Dec 2026). A weight the rule's own band excludes is the
+    // rule's business and is answered by the applicability check, not by the parser.
+    val weight = if (weightText.isBlank()) null else parseWeightKg(weightText, maxKg = WEIGHT_MAX_KG)
     val weightOutOfRange = weightText.isNotBlank() && weight == null &&
         normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull() != null
     val ageMonths = normalizeDigits(ageMonthsText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
@@ -657,6 +661,11 @@ fun DoseScreen(
                                         .background(if (active) emerald else tokens.recessed)
                                         .border(1.dp, if (active) emerald else tokens.recessedBorder, RoundedCornerShape(50))
                                         .clickable {
+                                            // Tapping a recent medicine runs its search. It used to
+                                            // only set the selection, which left the screen looking
+                                            // untouched: no query, no results, nothing (owner, 18 Dec
+                                            // 2026: "لما بضغط عليها ما بتظهرش أي نتيجة").
+                                            query = chip.label(arabic)
                                             selectedCategory = chip.category
                                             selectedProductId = null
                                             selectedId = chip.id
@@ -914,9 +923,11 @@ fun DoseScreen(
                     )
                     if (weightOutOfRange) {
                         Spacer(Modifier.height(4.dp))
+                        // Built from the parser's own bounds, so the promise and the check cannot
+                        // drift apart again.
                         Text(
-                            if (arabic) "الوزن المدعوم في الحاسبة بين 2 و 150 كجم"
-                            else "Supported weight range in calculator is 2–150 kg",
+                            if (arabic) "الوزن المدعوم في الحاسبة بين " + fmt(WEIGHT_MIN_KG) + " و " + fmt(WEIGHT_MAX_KG) + " كجم"
+                            else "Supported weight range in calculator is " + fmt(WEIGHT_MIN_KG) + "–" + fmt(WEIGHT_MAX_KG) + " kg",
                             style = ddSt(10.5f, FontWeight.SemiBold, tokens.accentDanger),
                         )
                     }
@@ -1336,8 +1347,21 @@ fun DoseScreen(
                                     )
                                 }
                             } else {
-                                val applicable = pool.filter { it.matchesKnownPatient(ageMonths, weight) }
-                                val blockedByWeight = weight == null && pool.any { it.needsWeight || it.hasWeightBand }
+                                // A method stands on its own input: the weight method tests the rules
+                                // against the weight, the age method against the age. Before this, a
+                                // child-only rule was dropped whenever the age was blank, so a weight
+                                // that had already been given led to a screen asking for the age - the
+                                // same input asked for twice, on a page he had just been sent to
+                                // (owner, 18 Dec 2026: "المفروض كل طريقة مستقلة بذاتها").
+                                val applicable = pool.filter { rule ->
+                                    when (chosenMethod) {
+                                        "weight" -> rule.matches(null, weight)
+                                        "age" -> rule.matches(ageMonths, weight)
+                                        else -> rule.matchesKnownPatient(ageMonths, weight)
+                                    }
+                                }
+                                val blockedByWeight = weight == null && chosenMethod == "weight" &&
+                                    pool.any { it.needsWeight || it.hasWeightBand }
                                 // An age floor is tested against a typed age, so a pool whose rules
                                 // carry one and a patient with no age typed is a question, not an
                                 // answer: ask for the age instead of saying no rule applies.
@@ -1346,7 +1370,7 @@ fun DoseScreen(
                                 // them, or a pool holding a rule with an age band of its own. An
                                 // adult-only pool with no bands renders without asking.
                                 val populations = pool.map { it.population.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
-                                val blockedByAge = ageMonths == null &&
+                                val blockedByAge = ageMonths == null && chosenMethod == "age" &&
                                     (populations.size > 1 || pool.any { it.hasAgeBand })
                                 when {
                                     // A weight the rule needs and does not have is a question, not an
@@ -2716,6 +2740,10 @@ internal fun normalizeDigits(s: String): String {
  * Accepted: ASCII or Arabic-Indic digits, a '.' or ',' decimal separator, surrounding spaces.
  * Rejected: blank, unparseable text, and anything outside 5.0..45.0 inclusive.
  */
+/** The range the calculator supports, and the only range the screen offers or promises. */
+internal const val WEIGHT_MIN_KG = 5.0
+internal const val WEIGHT_MAX_KG = 150.0
+
 internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     // U+066B is the Arabic decimal separator and U+060C the Arabic comma: a parent typing on an
     // Arabic keyboard produces those, not '.' or ','. Normalising the digits alone left the number
@@ -2727,7 +2755,7 @@ internal fun parseWeightKg(raw: String, maxKg: Double = 45.0): Double? {
     if (cleaned.isEmpty()) return null
     val v = cleaned.toDoubleOrNull() ?: return null
     if (v.isNaN() || v.isInfinite()) return null
-    return if (v in 5.0..maxKg) v else null
+    return if (v in WEIGHT_MIN_KG..maxKg) v else null
 }
 
 
