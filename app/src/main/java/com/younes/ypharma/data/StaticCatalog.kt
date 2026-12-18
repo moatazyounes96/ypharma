@@ -151,6 +151,64 @@ internal object StaticCatalog {
         }
     }
 
+    /**
+     * The two catalogue fields the search payload does not carry: the standardised route
+     * (product.route_std_en / route_std_ar) and the product row's own pack size (product.pack_size_en
+     * / pack_size_ar, filled on 14,500 of 96,929 products in the 18 Dec build).
+     *
+     * Each read is its own statement inside its own try/catch, so a pack built before either column
+     * existed answers null for that field and keeps the other: the card then falls back to the parsed
+     * prices-pack description and leaves the route out. Nothing here invents a value.
+     */
+    class CardExtras(
+        val routeEn: String?,
+        val routeAr: String?,
+        val packEn: String?,
+        val packAr: String?,
+    )
+
+    private val extrasCache = HashMap<String, CardExtras>()
+
+    fun cardExtras(ctx: Context, productId: String): CardExtras {
+        if (productId.isBlank()) return CardExtras(null, null, null, null)
+        synchronized(extrasCache) { extrasCache[productId] }?.let { return it }
+        val db = DeviceDb.openSearch(ctx) ?: return CardExtras(null, null, null, null)
+        var routeEn: String? = null
+        var routeAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT route_std_en, route_std_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { cur ->
+                if (cur.moveToFirst()) {
+                    routeEn = if (cur.isNull(0)) null else cur.getString(0)
+                    routeAr = if (cur.isNull(1)) null else cur.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        var packEn: String? = null
+        var packAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT pack_size_en, pack_size_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { cur ->
+                if (cur.moveToFirst()) {
+                    packEn = if (cur.isNull(0)) null else cur.getString(0)
+                    packAr = if (cur.isNull(1)) null else cur.getString(1)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val extras = CardExtras(routeEn, routeAr, packEn, packAr)
+        synchronized(extrasCache) {
+            if (extrasCache.size > 4000) extrasCache.clear()
+            extrasCache[productId] = extras
+        }
+        return extras
+    }
+
     /** True when the static file is on the phone and open. */
     fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Medicines) != null
 
