@@ -58,7 +58,12 @@ internal object LocalLeaflet {
         val blob = readBlob(db, "SELECT blob FROM leaflet WHERE yp_med = ? LIMIT 1", key)
             ?: readBlob(db, "SELECT blob FROM leaflet WHERE product_id = ? LIMIT 1", key)
             ?: catalogueCode(ctx, key)?.let { readBlob(db, "SELECT blob FROM leaflet WHERE yp_med = ? LIMIT 1", it) }
-            ?: return null
+        if (blob == null) {
+            // Three shapes asked and none answered. Say so with the key in hand: a pack whose key
+            // column moves again should show up in a log sweep, not as an empty leaflet page.
+            android.util.Log.i("YpPackRead", "leaflet: no row for key $key in any of the three shapes")
+            return null
+        }
         return parseBlob(blob, lang)
     }
 
@@ -75,7 +80,10 @@ internal object LocalLeaflet {
     /** One keyed blob read; null when the pack has no such column or no such row. */
     private fun readBlob(db: DeviceDb.DbHandle, sql: String, key: String): ByteArray? = try {
         db.rawQuery(sql, arrayOf(key)).use { c -> if (c.moveToFirst()) c.getBlob(0) else null }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        // Usually the older shape's column on a newer pack, which is why this is debug and not a
+        // warning; the miss above is what a sweep should count.
+        android.util.Log.d("YpPackRead", "leaflet read: ${e.message}")
         null
     }
 
