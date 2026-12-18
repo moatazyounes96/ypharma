@@ -138,7 +138,7 @@ internal object LocalDoseGeneric {
             ?: return GenericDoseLookup.NotInstalled
         val doses = DeviceDb.dosesDb(ctx) ?: return GenericDoseLookup.NotInstalled
         val ypMed = try {
-            medicines.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(productId))
+            medicines.rawQuery("SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1", arrayOf(productId))
                 .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.takeIf { it.isNotBlank() } else null }
         } catch (_: Exception) {
             null
@@ -163,7 +163,7 @@ internal object LocalDoseGeneric {
         }
         val uuid = try {
             medicines.rawQuery(
-                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
                 arrayOf(legacyRow.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (_: Exception) {
@@ -171,7 +171,7 @@ internal object LocalDoseGeneric {
         }
         if (uuid != null) {
             try {
-                medicines.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(uuid))
+                medicines.rawQuery("SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1", arrayOf(uuid))
                     .use { c -> if (c.moveToFirst() && !c.isNull(0)) return c.getString(0)?.takeIf { it.isNotBlank() } }
             } catch (_: Exception) {
                 return null
