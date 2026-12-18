@@ -1252,7 +1252,9 @@ private fun PartnerList(
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
         ) {
-            itemsIndexed(rows, key = { _, partner -> partner.ingredientId }) { index, partner ->
+            // The key must be unique by construction: `partnerRows` folds on ingredient and
+            // withinProduct together, so the same ingredient can appear twice with different flags.
+            itemsIndexed(rows, key = { _, p -> p.ingredientId + "|" + p.withinProduct }) { index, partner ->
                 if (index > 0) DdDivider(tokens)
                 PartnerRow(
                     tokens = tokens,
