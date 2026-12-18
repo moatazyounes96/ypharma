@@ -55,7 +55,7 @@ object DeviceDb {
      * else: the host path that used to be the fallback is gone, by the owner's decision on 16 Dec,
      * so a phone can never end up on a copy of the catalogue that is a day old.
      */
-    private const val WORKER_BASE = "https://ypharma-leaflet.moatazyounes96.workers.dev"
+    internal const val WORKER_BASE = "https://ypharma-leaflet.moatazyounes96.workers.dev"
 
     /**
      * The publisher's signing key, pinned in the build: only the matching private key can produce a
