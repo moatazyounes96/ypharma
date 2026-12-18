@@ -1,0 +1,27 @@
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+12-18 03:38:41.762  8111  8111 I YpPerf  : app-root-composed t=758
+12-18 03:38:44.170  8111  8111 I YpPerf  : splash-brand-done t=3166
+12-18 03:38:44.774  8111  8111 I YpPerf  : splash-held-600ms t=3771
+12-18 03:38:44.774  8111  8111 I YpPerf  : launch app-root-composed=758 splash-brand-done=3166 splash-held-600ms=3771
+12-18 03:39:33.132  8432  8432 I YpPerf  : app-root-composed t=718
+12-18 03:39:35.537  8432  8432 I YpPerf  : splash-brand-done t=3122
+12-18 03:39:36.141  8432  8432 I YpPerf  : splash-held-600ms t=3726
+12-18 03:39:36.141  8432  8432 I YpPerf  : launch app-root-composed=718 splash-brand-done=3122 splash-held-600ms=3726
+12-18 03:40:00.558  8584  8584 I YpPerf  : app-root-composed t=820
+12-18 03:40:02.963  8584  8584 I YpPerf  : splash-brand-done t=3225
+12-18 03:40:03.568  8584  8584 I YpPerf  : splash-held-600ms t=3830
+12-18 03:40:03.568  8584  8584 I YpPerf  : launch app-root-composed=820 splash-brand-done=3225 splash-held-600ms=3830
+12-18 03:40:51.363  8928  8928 I YpPerf  : app-root-composed t=660
+12-18 03:40:53.769  8928  8928 I YpPerf  : splash-brand-done t=3065
+12-18 03:40:54.373  8928  8928 I YpPerf  : splash-held-600ms t=3669
+12-18 03:40:54.373  8928  8928 I YpPerf  : launch app-root-composed=660 splash-brand-done=3065 splash-held-600ms=3669
+12-18 03:41:23.270  9133  9133 I YpPerf  : app-root-composed t=675
+12-18 03:41:25.681  9133  9133 I YpPerf  : splash-brand-done t=3087
+12-18 03:41:26.286  9133  9133 I YpPerf  : splash-held-600ms t=3692
+12-18 03:41:26.286  9133  9133 I YpPerf  : launch app-root-composed=675 splash-brand-done=3087 splash-held-600ms=3692
+12-18 03:41:40.933  9246  9246 I YpPerf  : app-root-composed t=728
+12-18 03:41:43.338  9246  9246 I YpPerf  : splash-brand-done t=3134
+12-18 03:41:43.944  9246  9246 I YpPerf  : splash-held-600ms t=3739
+12-18 03:41:43.944  9246  9246 I YpPerf  : launch app-root-composed=728 splash-brand-done=3134 splash-held-600ms=3739

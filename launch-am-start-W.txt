@@ -1,0 +1,8 @@
+Starting: Intent { cmp=com.ypharma.app/com.younes.ypharma.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: com.ypharma.app/com.younes.ypharma.MainActivity
+TotalTime: 0
+WaitTime: 17
+Complete

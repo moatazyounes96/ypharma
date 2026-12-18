@@ -1,0 +1,165 @@
+12-18 03:32:06.343 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:32:06.343 I/Vision  ( 1399): Checking for download completion for 107746 -- ocr
+12-18 03:32:13.457 I/AppsFilter(  501): interaction: PackageSetting{e8d141f com.ypharma.app/10167} -> PackageSetting{578d33b com.google.android.gm/10133} BLOCKED
+12-18 03:32:21.484 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:32:21.484 I/Vision  ( 1399): Checking for download completion for 122887 -- ocr
+12-18 03:32:38.614 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:32:38.614 I/Vision  ( 1399): Checking for download completion for 140016 -- ocr
+12-18 03:32:44.988 E/MDD     ( 1966): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/growthtracking/shared/GrowthTrackingData.pb.tmp
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@d0f4190} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.162 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@9ae9a8e} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@4db645} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.164 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@50b5acb} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.165 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@3d76d66} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.167 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@d7968fd} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@a7e2ec0} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.168 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@50359f} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.170 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@6b27169} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@1b7c48f} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@4f7bb25} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@b761aab} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 03:32:45.182 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 03:32:45.313 D/t       ( 1966): Starting download: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data
+12-18 03:32:45.313 V/t       ( 1966): Is http uri, downloading (uri: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data)
+12-18 03:32:45.380 D/DownloadManager( 2167): [5] Starting
+12-18 03:32:45.400 E/MDD     ( 1966): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797564765267
+12-18 03:32:45.400 E/MDD     ( 1966): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797564765267
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@4e2df73} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@c1aeaa9} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@d01ffcf} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@c8e8865} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.482 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@248c9eb} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@9e445e1} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@ee819c7} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@e7e5f1d} with executor MoreExecutors.directExecutor()
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 03:32:45.483 E/com.google.common.v.a.d( 1966): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 03:32:46.084 I/AppsFilter(  501): interaction: PackageSetting{e8d141f com.ypharma.app/10167} -> PackageSetting{371fd35 com.google.android.googlequicksearchbox/10123} BLOCKED
+12-18 03:32:46.318 I/PairHttpConnection( 1966): [Download] starting read
+12-18 03:32:47.703 D/DownloadManager( 2167): [5] Finished with status SUCCESS
+12-18 03:32:47.710 W/BlobLobber( 1966): Not processing download id 5, not a BlobLobber blob
+12-18 03:32:47.710 W/BlobLobber( 1966): Notification for download id 5 which we didn't know or failed
+12-18 03:32:47.715 I/ModelDnldProcssHelpr( 1966): #handleDownloadComplete, downloadId=5
+12-18 03:32:47.715 E/ModelDnldProcssHelpr( 1966): pending download info for pending_hotword_model_download_info is null
+12-18 03:32:47.715 E/ModelDnldProcssHelpr( 1966): pending download info for pending_xgoogle_hotword_model_download_info is null
+12-18 03:32:47.715 I/BgTaskExecutorImpl( 1966): Starting NONEXCLUSIVE background task ZIP_DOWNLOAD_PROCESSOR.
+12-18 03:32:47.723 I/ZipDownloadProcessorTsk( 1966): cacheDestination: /data/user/0/com.google.android.googlequicksearchbox/app_g3_models/en-US.zip
+12-18 03:32:48.159 V/DownloadManager( 2167): Deleting /storage/emulated/0/Android/data/com.google.android.googlequicksearchbox/files/download_cache/en-US-v310-f32.zip via provider delete
+12-18 03:32:48.616 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:32:48.616 I/Vision  ( 1399): Checking for download completion for 150018 -- ocr
+12-18 03:32:58.620 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:32:58.620 I/Vision  ( 1399): Checking for download completion for 160022 -- ocr
+12-18 03:33:08.623 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:33:08.623 I/Vision  ( 1399): Checking for download completion for 170026 -- ocr
+12-18 03:33:18.625 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:33:18.625 I/Vision  ( 1399): Checking for download completion for 180028 -- ocr
+12-18 03:33:28.649 I/Vision  ( 1399): Requesting optional module download of ocr.
+12-18 03:33:28.649 I/Vision  ( 1399): Checking for download completion for 190052 -- ocr
+12-18 03:33:28.821 W/GLSUser ( 1170): java.io.IOException: Invalid scope
+12-18 03:33:28.867 W/GLSUser ( 1170): [AppCertManager] IOException while requesting key: 
+12-18 03:33:28.867 W/GLSUser ( 1170): java.io.IOException: Invalid device key response.
