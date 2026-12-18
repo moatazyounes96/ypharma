@@ -623,18 +623,21 @@ internal fun CatalogResultCard(
         else -> isolateNumbers(rawName)
     }
 
-    val rawStrength = (if (isArabicView) item.sAr?.takeIf { hasArabicLetters(it) } ?: item.sEn else item.sEn)
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() && isRealStrength(it) }
+    // The Arabic column first, then the English one. A strength the checker does not recognise used
+    // to end the search instead of moving to the next candidate, so a row whose Arabic strength is
+    // Arabic text lost its chip on the Arabic card while the English card kept it.
+    val rawStrength = (if (isArabicView) {
+        listOfNotNull(item.sAr?.takeIf { hasArabicLetters(it) }, item.sEn)
+    } else {
+        listOfNotNull(item.sEn)
+    })
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && isRealStrength(it) }
     val strength = rawStrength
         ?.let { totalStrength(it) ?: it }
         ?.let { if (isArabicView) localizeDose(it) else it }
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
-    val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { if (isArabicView) isolateNumbers(it) else it }
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
@@ -643,7 +646,6 @@ internal fun CatalogResultCard(
     // used to leave an empty string in the list, so the line read "· 110 ml · Gilbert" with a gap
     // where the form should be, or a lone "—" where nothing was known at all (IMG_2651, 18 Dec
     // 2026). Blank, and the placeholder dashes some rows carry, are dropped rather than printed.
-    val metaLine = resultMetaLine(form, pack, company)
 
     val rawIng = (if (isArabicView) item.ingredientAr?.takeIf { hasArabicLetters(it) } ?: item.ingredientEn else item.ingredientEn)
         ?.trim()
@@ -674,6 +676,39 @@ internal fun CatalogResultCard(
             }
         }
     }
+    // The route and the product row's own pack size are not in the search payload, so they come from
+    // the pack by product id, the same way a missing company does.
+    val extras by produceState<StaticCatalog.CardExtras?>(
+        initialValue = null,
+        item.productId,
+    ) {
+        value = if (item.productId.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { StaticCatalog.cardExtras(ctx.applicationContext, item.productId!!) }.getOrNull()
+        }
+    }
+    // Arabic takes the Arabic route when the catalogue has one and falls back to the English one, the
+    // same rule the detail hero's route tile follows. No route means no field on the line.
+    val route = (if (isArabicView) {
+        item.routeStdAr?.takeIf { it.isNotBlank() } ?: item.routeStd?.takeIf { it.isNotBlank() }
+            ?: extras?.routeAr?.takeIf { it.isNotBlank() } ?: extras?.routeEn
+    } else {
+        item.routeStd?.takeIf { it.isNotBlank() } ?: extras?.routeEn
+    })
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
+    // The product row's own pack size is clean, so it is shown as it is. The parsed prices-pack size
+    // is only the fallback, and the row's description is never printed raw.
+    val packRow = (if (isArabicView) extras?.packAr?.takeIf { it.isNotBlank() } ?: extras?.packEn else extras?.packEn)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+    val pack = (packRow ?: (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView) isolateNumbers(it) else it }
+    // form · route · pack · company: the line is drawn on one line and truncates its end, so the
+    // company goes first and the pack next while the form and the route always survive.
+    val metaLine = resultMetaLine(form, route, pack, company)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
@@ -927,7 +962,8 @@ private fun CatalogPriceCell(
 
 private val STRENGTH_RE = Regex(
     """^\s*\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
-        """(?:%|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b)""",
+        """(?:%|٪|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b""" +
+        """|(?:ميكروجرام|ملجم|ملغ|مجم|كجم|جرام|جم|مل|لتر|وحدات|وحدة))""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -946,7 +982,8 @@ private fun formIcon(form: String?): ImageVector =
  * standing in for something nobody knows. All three missing means no line at all, which the caller
  * gets back as an empty string and does not draw.
  */
-internal fun resultMetaLine(form: String?, pack: String?, company: String?): String {
+internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
-    return listOfNotNull(clean(form), clean(pack), clean(company)).joinToString(" · ")
+    // The order is the line's priority, because the card draws one line and truncates its end.
+    return listOfNotNull(clean(form), clean(route), clean(pack), clean(company)).joinToString(" · ")
 }
