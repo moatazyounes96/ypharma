@@ -108,6 +108,7 @@ class DoseLayoutShotTest {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
+            stage = 4,
             lookup = DoseLookup.Rules(
                 ingredientKey = "amoxicillin_clavulanate",
                 ingredientLabel = "Amoxicillin + Clavulanic acid",
