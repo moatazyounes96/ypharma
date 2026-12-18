@@ -161,6 +161,8 @@ private fun looksLikeCompany(t: String): Boolean {
 
 /** Arabic trade name from the leaflet name blob (first Arabic line that is short, or the Arabic words leading the last line). Null when none. */
 internal fun arabicTradeName(nameStrengthAr: String?): String? {
+    // The placeholder is a strength field, never a trade name.
+    if (isPlaceholderStrength(nameStrengthAr)) return null
     val lines = nameStrengthAr.orEmpty().lines().map { it.trim().trimStart('•', '-', '–', ' ').trim() }.filter { it.isNotBlank() }
     val ar = Regex("[\\u0600-\\u06FF]")
     val bad = Regex("^(يحتوي|كل|سواغ|تحتوي|يتم|المحلول|حجم|احسب|الجرعة)")
@@ -348,7 +350,7 @@ private fun strengthParts(p: PackageDetail): List<String> =
         dropSaltEquivalents(
             p.nameStrengthEn.orEmpty().lines().flatMap { it.split('+') }
                 .map { it.trim().trimStart('•', '-', '–', ' ').trim() }
-                .filter { it.isNotBlank() && it.any { c -> c.isDigit() || c == '%' } },
+                .filter { it.isNotBlank() && !isPlaceholderStrength(it) && it.any { c -> c.isDigit() || c == '%' } },
             evidence = p.compositionTextEn.orEmpty() + " " + p.compositionTextAr.orEmpty(),
         )
     )
