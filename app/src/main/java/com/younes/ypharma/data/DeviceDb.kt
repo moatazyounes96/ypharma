@@ -3,6 +3,7 @@ package com.younes.ypharma.data
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.os.Looper
 import android.os.StatFs
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,15 @@ object DeviceDb {
      * copy is all that is left, and this is the name it is under, so open() can still read it.
      */
     const val PLAIN_BACKUP_SUFFIX = ".plain.bak"
+
+    /**
+     * Room the migration needs on top of the file it is copying.
+     *
+     * The plaintext original is already on disk, so the copy is one more file of the same size, and
+     * the swap holds both for a moment. The margin covers the encrypted file being a little larger
+     * than the plaintext one plus the journal SQLCipher writes beside it.
+     */
+    private const val MIGRATION_HEADROOM_BYTES = 16L * 1024L * 1024L
 
     /** The three files, in the order a first run takes them. */
     enum class Part(
@@ -821,6 +831,28 @@ object DeviceDb {
         }
     }
 
+    /**
+     * Why the migration was refused in this process, per part.
+     *
+     * A migration that cannot run - no room, or a caller on the main thread - used to be attempted
+     * again on every single open, which is a loop of 96 MB copies that never succeeds. It is tried
+     * once per launch, the reason is recorded where the card can show it, and the next launch tries
+     * again, which is what makes freeing space actually help.
+     */
+    private val migrationRefusals = java.util.EnumMap<Part, String>(Part::class.java)
+
+    /**
+     * Why the in-place migration may not run now, or null when it may.
+     *
+     * Kept pure and internal so a test can pin all three answers without a device: a migration on
+     * the main thread is a frozen screen, and a migration without room leaves a half-copied file.
+     */
+    internal fun migrationRefusalReason(file: File, onMainThread: Boolean, freeBytes: Long): String? = when {
+        onMainThread -> "main_thread"
+        freeBytes < file.length() + MIGRATION_HEADROOM_BYTES -> "no_space"
+        else -> null
+    }
+
     @Volatile private var sqlCipherChecked = false
     @Volatile private var sqlCipherLoaded = false
 
@@ -950,9 +982,26 @@ object DeviceDb {
         val opened: DbHandle? = if (isSqlCipherAvailable()) {
             val pass = getOrCreateDbPassphrase(ctx)
             if (pass != null) {
-                if (isPlainSqliteHeader(f)) {
+                if (isPlainSqliteHeader(f) && migrationRefusals[part] == null) {
                     // Safe in-place migration of legacy unencrypted SQLite files on existing devices.
-                    migratePlaintextInPlace(ctx, f, part, pass)
+                    val reason = migrationRefusalReason(
+                        f,
+                        onMainThread = Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper(),
+                        freeBytes = freeBytesOnDevice(ctx),
+                    )
+                    if (reason == null) {
+                        if (!migratePlaintextInPlace(ctx, f, part, pass)) {
+                            migrationRefusals[part] = "migration_failed"
+                            notePlainAtRest(ctx, part, "migration_failed")
+                        }
+                    } else {
+                        migrationRefusals[part] = reason
+                        notePlainAtRest(ctx, part, reason)
+                        android.util.Log.w(
+                            "YpDbMigrate",
+                            "${part.key}: encryption deferred this launch, $reason; the plaintext copy stays readable",
+                        )
+                    }
                 }
                 if (!isPlainSqliteHeader(f)) {
                     try {
