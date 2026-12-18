@@ -70,7 +70,7 @@ internal object LocalLeaflet {
     /** The product's own YP code, from the catalogue row the caller's product id points at. */
     private fun catalogueCode(ctx: Context, productId: String): String? = try {
         DeviceDb.catalogueDb(ctx)?.rawQuery(
-            "SELECT yp_med FROM product WHERE product_id = ? LIMIT 1",
+            "SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1",
             arrayOf(productId),
         )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     } catch (_: Exception) {
