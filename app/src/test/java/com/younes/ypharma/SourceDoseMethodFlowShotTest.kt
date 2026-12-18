@@ -60,6 +60,10 @@ class SourceDoseMethodFlowShotTest {
         rule.onNodeWithTag("source-dose-option:YP-DOSE-02443").performClick()
         rule.settleForShot()
         rule.onNodeWithTag("source-dose-hero").assertExists()
+        rule.onNodeWithText(if (ar) "600 مجم" else "600 mg").assertExists()
+        rule.onNodeWithTag("source-dose-elemental").assertTextEquals(
+            if (ar) "يعادل 200 مجم حديد عنصري" else "Equals 200 mg elemental iron",
+        )
         rule.onNodeWithText(if (ar) "من المصدر" else "From the source").assertExists()
         rule.onNodeWithText(if (ar) "قاعدة موثّقة" else "Reviewed rule").assertDoesNotExist()
         val source = SourceDoseMethodFixtures.product(false).rules.first { it.doseId == "YP-DOSE-02443" }
