@@ -441,7 +441,12 @@ private fun InteractionsHeader(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        val line = listOfNotNull(chosen.strength, chosen.form).filter { it.isNotBlank() }
+                        // The strength is worded by the same function the detail page uses, so the
+                        // unit reads «مجم» on the Arabic screen here too (owner, 18 Dec 2026).
+                        val line = listOfNotNull(
+                            chosen.strength?.let { if (arabic) localizeDose(it) else it },
+                            chosen.form,
+                        ).filter { it.isNotBlank() }
                         if (line.isNotEmpty()) {
                             Spacer(Modifier.height(2.dp))
                             DdLtr {
@@ -649,7 +654,7 @@ private fun DrugPickRow(
                 overflow = TextOverflow.Ellipsis,
             )
             val beside = listOfNotNull(
-                shown.strength?.takeIf { it.isNotBlank() },
+                shown.strength?.takeIf { it.isNotBlank() }?.let { if (arabic) localizeDose(it) else it },
                 shown.form?.takeIf { it.isNotBlank() },
                 shown.company?.takeIf { it.isNotBlank() },
             )
