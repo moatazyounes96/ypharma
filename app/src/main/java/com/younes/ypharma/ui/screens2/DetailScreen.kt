@@ -885,7 +885,8 @@ fun DetailScreen(
                                     a.isNotEmpty() -> similarCount(a.size, sameStrength = true, ar = ar)
                                     altsSame.isNotEmpty() -> similarCount(altsSame.size, sameStrength = false, ar = ar)
                                     altsFailed -> if (ar) "مقدرناش نتحقق دلوقتي" else "Couldn't check now"
-                                    isCos || p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
+                                    isCos -> if (ar) "مفيش نتائج من نفس الماركة" else "No same-brand results"
+                                    p.category.equals("drugs", true) || p.category.equals("drug", true) -> if (ar) "لا توجد مشابهات" else "No similar medicines"
                                     else -> if (ar) "غير مدرج" else "Not listed"
                                 }
                             } ?: (if (ar) "من نفس المادة الفعالة" else "Same active ingredient"),
