@@ -1508,8 +1508,8 @@ internal fun InteractionDetailSheetBody(
             DdLtr {
                 Text(
                     listOfNotNull(
-                        partner.ownIngredientName?.takeIf { it.isNotBlank() },
-                        partner.nameEn.takeIf { it.isNotBlank() } ?: partner.nameAr?.takeIf { it.isNotBlank() },
+                        realName(partner.ownIngredientName),
+                        realName(partner.nameEn) ?: realName(partner.nameAr),
                     ).joinToString("  ↔  "),
                     style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
                     maxLines = 2,
@@ -1690,14 +1690,43 @@ internal fun InteractionDetailSheetBody(
  * absent the line says the file does not name it rather than looking empty.
  */
 internal fun partnerName(p: InteractionPartner, arabic: Boolean): String {
-    val preferred = if (arabic) p.nameAr?.takeIf { it.isNotBlank() } else p.nameEn.takeIf { it.isNotBlank() }
-    val other = if (arabic) p.nameEn.takeIf { it.isNotBlank() } else p.nameAr?.takeIf { it.isNotBlank() }
-    return preferred ?: other ?: p.code?.takeIf { it.isNotBlank() }
-        ?: (if (arabic) "الملف لا يذكر اسم هذه المادة" else "The file does not name this substance")
+    val preferred = if (arabic) realName(p.nameAr) else realName(p.nameEn)
+    val other = if (arabic) realName(p.nameEn) else realName(p.nameAr)
+    val code = p.code?.takeIf { it.isNotBlank() }
+    return preferred ?: other
+        ?: code?.let { unregisteredLabel(arabic) + " · " + it }
+        ?: unregisteredLabel(arabic)
+}
+
+/**
+ * What a substance with no name in either language is called.
+ *
+ * The owner's instruction (18 Dec 2026): the YP-EXT codes are substances that are not in his
+ * registry at all, so the row says that plainly and carries the code, rather than showing a dash.
+ * Kept short because the row prints it on one line beside the grade pill.
+ */
+internal fun unregisteredLabel(arabic: Boolean): String =
+    if (arabic) "مادة خارجية غير مسجّلة" else "External, unregistered"
+
+/**
+ * A name the file actually carries, or null.
+ *
+ * 4,415 of the pack's 7,440 partner substances store an em dash in name_en instead of leaving it
+ * empty, and 4,081 of those carry a real name_ar beside it - YP-EXT-0001 is "—" in English and
+ * «5-هيدروكسي تريبتوفان» in Arabic (main's count, 18 Dec 2026). The screen printed the dash because
+ * it read name_en and stopped. A dash is not a name: an em dash, an en dash, a hyphen or blanks all
+ * count as nothing, so the fallback moves on to the language that has one.
+ */
+internal fun realName(v: String?): String? {
+    val t = v?.trim() ?: return null
+    if (t.isEmpty()) return null
+    if (t.all { it == '—' || it == '–' || it == '-' || it == '_' || it == '.' }) return null
+    return t
 }
 
 private fun partnerNameOf(s: com.younes.ypharma.data.InteractionSubstance, arabic: Boolean): String =
-    if (arabic) (s.nameAr?.takeIf { it.isNotBlank() } ?: s.nameEn) else s.nameEn
+    (if (arabic) realName(s.nameAr) ?: realName(s.nameEn) else realName(s.nameEn) ?: realName(s.nameAr))
+        ?: unregisteredLabel(arabic)
 
 /** One row per partner substance, keeping the most serious grade the file records for it. */
 private fun partnerRows(
