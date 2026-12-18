@@ -42,8 +42,9 @@ import org.robolectric.annotation.GraphicsMode
  *
  * The profile is seeded through the screen's own test hooks, so these frames prove the layout, the
  * theming and the five grade buckets, not the SQL. The sample grades and sentences below are the
- * shapes the shipped file carries (Arabic grades, a class-template row, a spacing sentence with a
- * number in words) and are labelled as sample text inside the test, never shipped.
+ * shapes the shipped file carries (Arabic grades, a spacing sentence with a number in words) and are
+ * labelled as sample text inside the test, never shipped. There is no class-template case: the class
+ * branch is gone until the pack carries a class model.
  */
 private fun partner(
     id: String,
@@ -53,8 +54,6 @@ private fun partner(
     mechanism: String?,
     code: String?,
     within: Boolean = false,
-    provenance: String? = null,
-    classes: List<String> = emptyList(),
 ) = InteractionPartner(
     ingredientId = id,
     nameEn = name,
@@ -69,9 +68,7 @@ private fun partner(
     sourceName = "sample",
     sourceUrl = null,
     evidenceLevel = null,
-    provenance = provenance,
     lowEvidence = false,
-    classWarnings = classes,
     withinProduct = within,
 )
 
@@ -119,8 +116,6 @@ private fun sampleProfile(covered: Boolean = true) = InteractionProfile(
             "مراقبة تحليل INR عند بدء الأوميبرازول أو إيقافه.",
             "قد يُبطئ الأوميبرازول تكسير الوارفارين عبر CYP2C19.",
             "YP-ING-2114",
-            provenance = "class_template",
-            classes = listOf("مثبطات CYP2C19"),
         ),
         partner(
             "i-paracetamol", "Paracetamol", "منخفض",
