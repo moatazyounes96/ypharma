@@ -151,6 +151,41 @@ internal object StaticCatalog {
         }
     }
 
+    private val routeCache = HashMap<String, Pair<String?, String?>>()
+
+    /**
+     * The standardised route for one product, read from the pack's own product row
+     * (product.route_std_en / route_std_ar - 27.6% / 27.3% filled in medicines 2026121832).
+     * Its own statement, its own cache and its own try/catch: a pack without those columns answers
+     * "unknown" and the card simply leaves the route out, rather than costing the company lookup
+     * beside it or printing a guess.
+     */
+    fun routeFor(ctx: Context, productId: String): Pair<String?, String?> {
+        if (productId.isBlank()) return null to null
+        synchronized(routeCache) { routeCache[productId] }?.let { return it }
+        val db = DeviceDb.openSearch(ctx) ?: return null to null
+        val found = try {
+            db.rawQuery(
+                "SELECT route_std_en, route_std_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { cur ->
+                if (cur.moveToFirst()) {
+                    (if (cur.isNull(0)) null else cur.getString(0)) to
+                        (if (cur.isNull(1)) null else cur.getString(1))
+                } else {
+                    null to null
+                }
+            }
+        } catch (_: Exception) {
+            null to null
+        }
+        synchronized(routeCache) {
+            if (routeCache.size > 4000) routeCache.clear()
+            routeCache[productId] = found
+        }
+        return found
+    }
+
     /** True when the static file is on the phone and open. */
     fun ready(ctx: Context): Boolean = DeviceDb.open(ctx, DeviceDb.Part.Medicines) != null
 
