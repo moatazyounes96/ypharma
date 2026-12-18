@@ -3,67 +3,58 @@ package com.younes.ypharma
 import com.younes.ypharma.ui.screens2.SplashExit
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The splash is displayed for four seconds because the screen carries information and the owner set
- * its time. These run the real wait loop on a fake clock: readiness never cuts the time short, and a
- * slow load never extends it.
- */
+/** The real splash gate on a fake clock, including failure and timeout. */
 class SplashExitTest {
+    private data class Result(val displayedMs: Long, val brandAtMs: List<Long>, val readyAtMs: List<Long>)
 
-    private class Fake(val readyAtMs: Long?) {
+    private fun run(completeAtMs: Long?, succeeds: Boolean = true): Result = runBlocking {
         var now = 0L
-        fun ready(): Boolean = readyAtMs != null && now >= readyAtMs
-    }
-
-    private data class Result(val displayedMs: Long, val appReadyAtMs: Long?)
-
-    private fun run(readyAtMs: Long?): Result = runBlocking {
-        val f = Fake(readyAtMs)
-        var appReadyAt: Long? = null
+        val readyAt = mutableListOf<Long>()
+        val brandAt = mutableListOf<Long>()
+        fun finished() = completeAtMs != null && now >= completeAtMs
         val displayed = SplashExit.waitForApp(
-            ready = { f.ready() },
-            elapsed = { f.now },
-            delayMs = { f.now += it },
-            onAppReady = { appReadyAt = it },
+            ready = { succeeds && finished() },
+            loadFinished = ::finished,
+            elapsed = { now },
+            delayMs = { now += it },
+            onAppReady = { readyAt.add(it) },
+            onMinimumShown = { brandAt.add(now) },
         )
-        Result(displayed, appReadyAt)
+        Result(displayed, brandAt, readyAt)
     }
 
-    @Test
-    fun theSplashIsDisplayedForFourSeconds() {
-        val r = run(readyAtMs = 900)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= SplashExit.DISPLAY_MS)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs < SplashExit.DISPLAY_MS + 2 * SplashExit.TICK_MS)
-        assertEquals(4_000L, SplashExit.DISPLAY_MS)
+    @Test fun fastLoadStillShowsFourSeconds() {
+        val r = run(completeAtMs = 900)
+        assertEquals(4_000L, r.displayedMs)
+        assertEquals(listOf(4_000L), r.brandAtMs)
+        assertTrue(r.readyAtMs.single() in 900L..(900L + SplashExit.TICK_MS))
     }
 
-    @Test
-    fun anAppReadyInUnderASecondDoesNotCutTheTimeShort() {
-        // The measured case: composed and ready at ~0.9 s. The splash still shows for the full four.
-        val r = run(readyAtMs = 900)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
-        assertTrue("the readiness is logged inside the window", r.appReadyAtMs != null)
-        assertTrue("ready at ${r.appReadyAtMs}", r.appReadyAtMs!! <= 900L + SplashExit.TICK_MS)
+    @Test fun slowLoadExtendsSplashUntilReady() {
+        val r = run(completeAtMs = 6_500)
+        assertTrue(r.displayedMs in 6_500L..(6_500L + SplashExit.TICK_MS))
+        assertEquals(listOf(4_000L), r.brandAtMs)
+        assertEquals(listOf(r.displayedMs), r.readyAtMs)
     }
 
-    @Test
-    fun aSlowLoadDoesNotExtendTheSplashPastFourSeconds() {
-        // Ready only at 6.5 s: the splash still ends at four and reports no readiness inside it.
-        val r = run(readyAtMs = 6_500)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs < 4_000L + 2 * SplashExit.TICK_MS)
-        assertNull("nothing to report inside the window", r.appReadyAtMs)
+    @Test fun failureDoesNotWaitForReadyOrTheDeadline() {
+        val early = run(completeAtMs = 900, succeeds = false)
+        val late = run(completeAtMs = 5_000, succeeds = false)
+        assertEquals(4_000L, early.displayedMs)
+        assertTrue(late.displayedMs in 5_000L..(5_000L + SplashExit.TICK_MS))
+        assertEquals(emptyList<Long>(), early.readyAtMs)
+        assertEquals(emptyList<Long>(), late.readyAtMs)
     }
 
-    @Test
-    fun aLoadThatNeverFinishesStillEndsAtFourSeconds() {
-        val r = run(readyAtMs = null)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs >= 4_000L)
-        assertTrue("displayed=${r.displayedMs}", r.displayedMs < 4_000L + 2 * SplashExit.TICK_MS)
-        assertNull(r.appReadyAtMs)
+    @Test fun unfinishedOrOverDeadlineEndsAtSevenSeconds() {
+        for (time in listOf(null, 9_000L)) {
+            val r = run(completeAtMs = time)
+            assertEquals(7_000L, r.displayedMs)
+            assertEquals(listOf(4_000L), r.brandAtMs)
+            assertEquals(emptyList<Long>(), r.readyAtMs)
+        }
     }
 }
