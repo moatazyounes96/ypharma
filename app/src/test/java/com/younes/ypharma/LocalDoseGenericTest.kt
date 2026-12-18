@@ -187,10 +187,11 @@ class LocalDoseGenericTest {
         val d = dosesDb()
         for (column in listOf(
             "indication_ar TEXT", "total_daily_low REAL", "total_daily_high REAL", "total_daily_unit TEXT",
-            "elemental_amount REAL", "elemental_unit TEXT",
+            "elemental_amount REAL", "elemental_unit TEXT", "frequency_ar TEXT", "route_ar TEXT",
         )) d.execSQL("ALTER TABLE dose_rule_generic ADD COLUMN $column")
         d.execSQL("UPDATE dose_rule_generic SET indication_ar='التهاب المفاصل الروماتويدي'," +
             " total_daily_low=600.0, total_daily_unit='mg', elemental_amount=200.0, elemental_unit='mg'" +
+            " ,frequency_ar='التكرار الموثق', route_ar='عن طريق الفم'" +
             " WHERE dose_id='YP-DOSE-1'")
         d.execSQL("UPDATE product_dose_link SET set_key='combination' WHERE yp_med='YP-MED-00001'")
         d.execSQL("CREATE TABLE combination_dose_rule (cdose_id TEXT, set_key TEXT, ingredient_codes TEXT," +
@@ -209,11 +210,15 @@ class LocalDoseGenericTest {
         assertEquals("mg", regular.totalDailyUnit)
         assertEquals(200.0, regular.elementalAmount?.toDouble())
         assertEquals("mg", regular.elementalUnit)
+        assertEquals("التكرار الموثق", regular.frequencyAr)
+        assertEquals("عن طريق الفم", regular.routeAr)
         assertNull(regular.maxDailyText)
         val combination = got.product.rules.single { it.fromCombination }
         assertEquals("YP-CDOSE-1", combination.doseId)
         assertNull(combination.indicationAr)
         assertNull(combination.totalDailyLow)
         assertNull(combination.elementalAmount)
+        assertNull(combination.frequencyAr)
+        assertNull(combination.routeAr)
     }
 }
