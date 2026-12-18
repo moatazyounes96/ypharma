@@ -39,6 +39,7 @@ import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.data.LocalDoseGeneric
 import com.younes.ypharma.data.GenericDoseRule
 import com.younes.ypharma.data.isAnsweredWithoutDose
+import com.younes.ypharma.data.reviewedSentence
 import com.younes.ypharma.data.sourceDosesByMethod
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDoseFigure
@@ -517,6 +518,10 @@ fun DoseScreen(
         is DoseLookup.Generic -> false
         is DoseLookup.Failed -> false
         is DoseLookup.NotInstalled -> false
+        // The reviewed sentence and the reviewed "no dose" are answers, not refusals: nothing is
+        // being declined, so the label-directions fallback below does not fire for them.
+        is DoseLookup.TextOnly -> false
+        is DoseLookup.NoDose -> false
     }
 
     val tokens = ddTokens()
@@ -1249,6 +1254,52 @@ fun DoseScreen(
                         if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                     }
 
+                    // Tier 3: the review's answer is a sentence, so the card is the sentence and there
+                    // is no figure. It is drawn the way the source-dose path already draws a text
+                    // answer, so a quoted dose and a reviewed sentence look like the same kind of thing.
+                    is DoseLookup.TextOnly -> {
+                        val reviewed = state.sentence(arabic)
+                        val sentence = reviewed?.first
+                            ?: if (arabic) "لا يوجد نص مراجع لهذه القاعدة." else "This rule has no reviewed text."
+                        DoseHeroCard(
+                            arabic = arabic,
+                            label = if (arabic) "الجرعة كما وردت في المراجعة" else "The dose as the review states it",
+                            figure = null,
+                            figureText = (if (reviewed?.second == true) (if (arabic) "النص الإنجليزي: " else "English text: ") else "") + sentence,
+                            chip = if (arabic) "من المراجعة" else "From the review",
+                            chipInk = Color(0xFFFCD34D),
+                            cells = emptyList(),
+                            modifier = Modifier.testTag("dose-tier-text"),
+                        )
+                        state.splitNote?.takeIf { it.isNotBlank() }?.let { note ->
+                            Spacer(Modifier.height(8.dp))
+                            Card {
+                                Text(
+                                    note,
+                                    style = (if (arabic) YpType.Body.ar() else YpType.Body)
+                                        .copy(fontSize = 11.sp, color = ddTokens().textSecondary),
+                                )
+                            }
+                        }
+                    }
+
+                    // Tier 4: the review's answer is that there is no dose. It is an answer, not a
+                    // refusal, so it does not borrow the not-applicable card's wording.
+                    is DoseLookup.NoDose -> Card {
+                        Text(
+                            if (arabic) "لا تُوجد جرعة لهذا المستحضر" else "No dose applies to this product",
+                            style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
+                            else YpType.Body.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (arabic) "المراجعة تسجل أن هذا المستحضر لا تُحسب له جرعة. هذه إجابة، وليست رسالة خطأ: لا يوجد رقم يُعرض."
+                            else "The review records that no dose is calculated for this product. This is an answer, not an error: there is no number to show.",
+                            style = if (arabic) YpType.Body.ar().copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                            else YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary)
+                        )
+                    }
+
                     is DoseLookup.Generic -> when {
                         stage == 2 && state.product.shownRules.isEmpty() -> DdCard(tokens) {
                             Text(
@@ -1617,6 +1668,23 @@ fun DoseScreen(
                                                 figure = heroFigureShown,
                                                 mgPill = if (heroCount != null) heroFigure else null,
                                                 unitLine = heroUnitLine,
+                                                // Tier 2's warning belongs to the answer, so it sits in
+                                                // the answer card and is never collapsed: a renal or
+                                                // hepatic caution hidden behind a tap is one a reader
+                                                // can miss while reading the number above it.
+                                                alert = rule.alert?.let { a ->
+                                                    when {
+                                                        a.renal && a.hepatic ->
+                                                            if (arabic) "تحذير: تُراجع هذه الجرعة عند ضعف وظائف الكلى أو الكبد"
+                                                            else "Warning: review this dose in impaired kidney or liver function"
+                                                        a.renal ->
+                                                            if (arabic) "تحذير: تُراجع هذه الجرعة عند ضعف وظائف الكلى"
+                                                            else "Warning: review this dose in impaired kidney function"
+                                                        else ->
+                                                            if (arabic) "تحذير: تُراجع هذه الجرعة عند ضعف وظائف الكبد"
+                                                            else "Warning: review this dose in impaired liver function"
+                                                    }
+                                                },
                                                 chip = if (heroSourced) {
                                                     if (arabic) "قاعدة موثّقة" else "Reviewed rule"
                                                 } else {
@@ -1631,6 +1699,24 @@ fun DoseScreen(
                                                         heroDose?.let { ArNum.measure(fmt(it.second * dosesPerDay), "mg", arabic) },
                                                 ),
                                             )
+                                            // The reviewed sentence is the source of the figure above it.
+                                            // One quiet line, three at most: on the rules that state a
+                                            // daily total it is the only thing that says the figure was
+                                            // divided rather than multiplied, so a pharmacist can see
+                                            // the arithmetic and the sentence disagree (main, 18 Dec 2026).
+                                            reviewedSentence(
+                                                rule.normPrimary?.rewrittenEn,
+                                                rule.normPrimary?.rewrittenAr,
+                                                arabic,
+                                            )?.let { (text, fallback) ->
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(
+                                                    (if (fallback && arabic) "النص الإنجليزي: " else "") + text,
+                                                    style = ddSt(11f, FontWeight.Normal, ddTokens().textSecondary),
+                                                    maxLines = 3,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                             Spacer(Modifier.height(10.dp))
                                             RuleCard(
                                                 rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
