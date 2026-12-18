@@ -455,27 +455,31 @@ private fun AppNavHost(lang: AppLanguage) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
                     val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
-                    SplashScreen2(arabic = lang == AppLanguage.ARABIC)
+                    // 18 Dec, device sweep over eight cold launches: the app is composed and ready
+                    // at ~0.9 s, and the splash was still on screen at ~3.9 s - a fixed 2.4 s brand
+                    // time with a 600 ms hold stacked on top of an app that was already ready. The
+                    // splash now leaves when the app is ready, not when a timer runs out. The brand
+                    // animation is given only the floor below to finish in, so it can never add time
+                    // after readiness.
+                    val brandFloorMs = com.younes.ypharma.ui.screens2.SplashExit.BRAND_FLOOR_MS
+                    // A stuck catalogue load must not hold the splash forever: past this the user
+                    // gets the app, which is the lesser wait. This is the escape hatch, not the
+                    // target - nothing waits for it unless the bundle really is not ready.
+                    val splashCapMs = com.younes.ypharma.ui.screens2.SplashExit.CAP_MS
+                    SplashScreen2(
+                        arabic = lang == AppLanguage.ARABIC,
+                        durationMs = brandFloorMs.toInt(),
+                    )
                     LaunchedEffect(Unit) {
-                        // The splash is the brand and the owner wants its time kept (13 Dec). What it
-                        // must not do is end before the app is ready: the catalogue load runs behind
-                        // it, and dropping the user into a home screen whose search cannot answer yet
-                        // is the wait this change removes. So the brand time stays, and if the load
-                        // is still going when it is over, the splash holds - bounded, because a
-                        // splash that waits forever is a worse bug than a slow first search.
-                        delay(2400)
-                        Perf.mark("splash-brand-done")
-                        // 13 Dec: measured on the device sweep, the bundle was still not ready 2.5 s
-                        // after the brand time, so a full hold pushed the first home frame from
-                        // ~5.5 s to 8.1 s. Holding the brand longer than a grace period trades a
-                        // visible launch for a search that works a second sooner; the load itself
-                        // is what has to get faster. 600 ms is the grace.
-                        var held = 0L
-                        while (!com.younes.ypharma.data.OfflineBundle.ready && held < 600L) {
-                            delay(50)
-                            held += 50
-                        }
-                        Perf.mark(if (held > 0) "splash-held-${held}ms" else "splash-ready")
+                        val startedAt = System.nanoTime()
+                        var waited = 0L
+                        com.younes.ypharma.ui.screens2.SplashExit.waitForApp(
+                            ready = { com.younes.ypharma.data.OfflineBundle.ready },
+                            elapsed = { (System.nanoTime() - startedAt) / 1_000_000 },
+                            delayMs = { delay(it) },
+                            onFloorReached = { Perf.mark("splash-brand-done") },
+                        ).also { waited = it }
+                        Perf.mark(if (waited > brandFloorMs) "splash-held-${waited}ms" else "splash-ready")
                         Perf.dump("launch")
                         val loggedOrGuest = com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
                         val nextRoute = if (!loggedOrGuest) {
