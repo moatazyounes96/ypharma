@@ -24,9 +24,9 @@ class PartnerNameFallbackTest {
             sourceName = "DDInter 2.0",
             sourceUrl = null,
             evidenceLevel = null,
-            provenance = null,
+
             lowEvidence = false,
-            classWarnings = emptyList(),
+
             withinProduct = false,
         )
 
