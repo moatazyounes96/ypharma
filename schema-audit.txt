@@ -1,0 +1,13 @@
+CHECK com/younes/ypharma/data/LocalDetail.kt:213 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.inn_name, i.inn_name_ar FROM product_ingredient pi
+CHECK com/younes/ypharma/data/LocalInteractions.kt:62 tables=product_identifier column-belongs-elsewhere=yp_ing
+     SELECT DISTINCT pi2.yp_ing FROM product_identifier pi
+CHECK com/younes/ypharma/data/LocalInteractionsFivePack.kt:118 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi
+CHECK com/younes/ypharma/data/LocalInteractionsFivePack.kt:121 tables=product_ingredient column-belongs-elsewhere=inn_name,inn_name_ar
+     SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi
+MISS com/younes/ypharma/data/LocalInteractionsFivePack.kt:62 tables=product_identifier unknown=product_id
+     SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1
+MISS com/younes/ypharma/data/LocalInteractionsFivePack.kt:85 tables=product unknown=product_id
+     SELECT trade_name_en FROM product WHERE product_id = ? LIMIT 1
+41 queries checked against 11 tables; 2 misses, 4 to check

@@ -1,0 +1,44 @@
+{
+  "result-to-detail": {
+    "max": 575.9,
+    "median": 547.3,
+    "min": 518.8,
+    "n": 2,
+    "p90": 575.9
+  },
+  "results-to-row": {
+    "max": 100.8,
+    "median": 76.7,
+    "min": 45.5,
+    "n": 7,
+    "p90": 100.8
+  },
+  "search-dispatch": {
+    "max": 337.6,
+    "median": 107.0,
+    "min": 1.2,
+    "n": 24,
+    "p90": 215.3
+  },
+  "search-wait": {
+    "max": 352.4,
+    "median": 258.2,
+    "min": 18.4,
+    "n": 14,
+    "p90": 318.0
+  },
+  "suggest-rank": {
+    "max": 1478.6,
+    "median": 232.4,
+    "min": 17.4,
+    "n": 17,
+    "p90": 735.0
+  },
+  "type-to-first-row": {
+    "max": 3750.0,
+    "median": 2557.0,
+    "min": 381.5,
+    "n": 5,
+    "p90": 3750.0
+  }
+}
