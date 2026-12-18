@@ -66,9 +66,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
@@ -81,9 +81,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
 
       - uses: gradle/actions/setup-gradle@v4
@@ -107,7 +107,7 @@ jobs:
           attempt=1
           while [ "$attempt" -le 3 ]; do
             ./gradlew assembleRelease -PuniversalApk \
-              -PypharmaVersionCode="$VC" -PypharmaVersionName="$VN" \
+              -PpharmadexVersionCode="$VC" -PpharmadexVersionName="$VN" \
               --stacktrace > gradle-build.log 2>&1 && break
             echo "assembleRelease attempt $attempt failed:"
             grep -E 'What went wrong|UnknownPluginException|Could not resolve|e: ' -A2 gradle-build.log | head -20
@@ -176,13 +176,13 @@ jobs:
           adb shell wm density 320
           sleep 2
           echo "wm size: $(adb shell wm size | tr -d '\r')" | tee "$OUT/wm.txt"
-          adb shell dumpsys package com.ypharma.app | grep -E 'versionName|versionCode' | head -2 | tee -a "$OUT/wm.txt"
+          adb shell dumpsys package com.pharmadex.app | grep -E 'versionName|versionCode' | head -2 | tee -a "$OUT/wm.txt"
           adb logcat -c
-          adb shell monkey -p com.ypharma.app -c android.intent.category.LAUNCHER 1
+          adb shell monkey -p com.pharmadex.app -c android.intent.category.LAUNCHER 1
           n=0
           while [ "$n" -lt 60 ]; do
             F=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -1)
-            case "$F" in *ypharma*) break;; esac
+            case "$F" in *pharmadex*) break;; esac
             n=$((n+1)); sleep 2
           done
           echo "focus: $F" | tee "$OUT/focus.txt"
@@ -207,7 +207,7 @@ jobs:
           sleep 6
           adb exec-out screencap -p > "$OUT/05-notifications-later.png"
 
-          adb logcat -d -v brief | grep -iE 'ypharma|AndroidRuntime|FATAL|Exception' | tail -200 > "$OUT/logcat.txt" || true
+          adb logcat -d -v brief | grep -iE 'pharmadex|AndroidRuntime|FATAL|Exception' | tail -200 > "$OUT/logcat.txt" || true
           echo '--- what the notifications screen showed:' | tee -a "$OUT/steps.txt"
           head -40 "$OUT/03-notifications-texts.txt" | tee -a "$OUT/steps.txt"
           SH

@@ -1,4 +1,4 @@
-# ypharma Android Application - دليل البناء والتشغيل
+# pharmadex Android Application - دليل البناء والتشغيل
 
 تطبيق الصيدلية والأدوية الذكي المتكامل - مبني بأحدث تقنيات أندرويد (Jetpack Compose + Material 3).
 
@@ -7,7 +7,7 @@
 ## 📁 محتويات الحزمة (Package Contents)
 1. **app/**: كود التطبيق المصدري الكامل بلغة Kotlin مع Jetpack Compose.
    - ui/components/NewDesignComponents.kt: كارت الدواء المعتمد بالمللي مع العلامات المائية وخانات المواد الفعالة والمواصفات.
-   - ui/components/YpIcons.kt: الأيقونات المتجهية لجميع الأقسام والأشكال (الأدوية البشرية، المستحضرات الحيوية، مستحضرات التجميل، المبيدات، المطهرات، العبوة 3D، مسار الدواء الفموي، القرص المقسم، دورق المعمل، المصنع).
+   - ui/components/PdIcons.kt: الأيقونات المتجهية لجميع الأقسام والأشكال (الأدوية البشرية، المستحضرات الحيوية، مستحضرات التجميل، المبيدات، المطهرات، العبوة 3D، مسار الدواء الفموي، القرص المقسم، دورق المعمل، المصنع).
    - ui/screens2/SearchScreen.kt: شاشة البحث مع شريط الأقسام الخمسة والفرز السريع.
    - ui/screens2/HomeScreen.kt, DetailScreen.kt, SettingsScreen.kt.
 2. **app_screens_preview.html**: ملف المعاينة التفاعلي لجميع شاشات التطبيق وكروت الأدوية (يمكن فتحه مباشرة في أي متصفح مثل Chrome أو Edge).
@@ -27,7 +27,7 @@
 ## 🚀 خطوات البناء والتشغيل (How to Build & Run)
 
 ### الطريقة الأولى: عبر Android Studio (الأسهل)
-1. قم بفك ضغط ملف ypharma-full-project.zip.
+1. قم بفك ضغط ملف pharmadex-full-project.zip.
 2. افتح **Android Studio** واختر **Open**.
 3. حدد المجلد الرئيسي للمشروع (المجلد الذي يحتوي على build.gradle.kts و settings.gradle.kts).
 4. انتظر حتى ينتهي Android Studio من مزامنة المشروع (**Gradle Sync**).

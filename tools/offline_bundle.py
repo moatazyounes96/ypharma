@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the ypharma offline bundle from the published index (and, when available, database exports).
+"""Build the pharmadex offline bundle from the published index (and, when available, database exports).
 
 The bundle is the app's whole searchable catalogue on the device: one gzip stream, one header line,
 then one tab-separated section per dataset. It is version-stamped and checksummed exactly like the
@@ -40,7 +40,7 @@ DEPTS = {
     "biological": "biological", "biocides": "biocides", "devices": "devices",
 }
 
-HEADER = {"format": "yp-bundle", "format_version": 1}
+HEADER = {"format": "pd-bundle", "format_version": 1}
 
 
 def read_legacy_map(path):
@@ -242,7 +242,7 @@ def main(argv=None):
     if args.version_file:
         meta = {"version": args.version, "bytes": len(blob), "sha256": digest, "built": built,
                 "sections": {name: len(rows) for name, rows, _ in sections},
-                "note": "ypharma offline bundle: products, ingredients, interactions, dose rules"}
+                "note": "pharmadex offline bundle: products, ingredients, interactions, dose rules"}
         with open(args.version_file, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False)
         print("version file: %s" % args.version_file)

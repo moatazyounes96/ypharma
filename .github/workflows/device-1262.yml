@@ -14,15 +14,15 @@ on:
       proof:
         description: 'One proof class per run. Two classes in one job hung twice (49111134776, 49113523868); one class per dispatch never has.'
         required: true
-        default: com.younes.ypharma.DoseAndSearchDeviceTest
+        default: com.younes.pharmadex.DoseAndSearchDeviceTest
         type: choice
         options:
-          - com.younes.ypharma.DoseAndSearchDeviceTest
-          - com.younes.ypharma.SevenDepartmentsDeviceTest
+          - com.younes.pharmadex.DoseAndSearchDeviceTest
+          - com.younes.pharmadex.SevenDepartmentsDeviceTest
   push:
     paths:
       - '.github/workflows/device-1262.yml'
-      - 'app/src/androidTest/java/com/younes/ypharma/DoseAndSearchDeviceTest.kt'
+      - 'app/src/androidTest/java/com/younes/pharmadex/DoseAndSearchDeviceTest.kt'
 
 permissions:
   contents: read
@@ -62,9 +62,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
@@ -77,9 +77,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
 
       - name: Make the Gradle wrapper executable
@@ -95,7 +95,7 @@ jobs:
       - name: Run one device proof class
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          PROOF_CLASS: ${{ inputs.proof || 'com.younes.ypharma.DoseAndSearchDeviceTest' }}
+          PROOF_CLASS: ${{ inputs.proof || 'com.younes.pharmadex.DoseAndSearchDeviceTest' }}
         with:
           api-level: 34
           target: google_apis

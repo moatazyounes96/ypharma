@@ -58,7 +58,7 @@ select null,'ciprofloxacin_ophthalmic_drops','Ciprofloxacin eye drops','ophthalm
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Ciprocin ointment',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s012-006.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s012-006.json.gz', 'dosage',
   'put 1.25 cm of ointment into the conjunctival sac every 1 to 2 hours for two days and every 4 hours for the next twelve days',
   '1.25 cm of ointment, tapering over fourteen days', true,
   'dose-0387: quote cut from the leaflet text and asserted a substring'
@@ -66,7 +66,7 @@ from clinical.dose_rule r where r.ingredient_key='ciprofloxacin_ophthalmic_ointm
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Ciprocin eye drops',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s018-003.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s018-003.json.gz', 'dosage',
   'Day one: put two drops in the affected eye every 15 minutes during the first six hours. then, for the remainder of the day, two drops in the affected eye every 30 minutes. Day two: two drops in the affected eye every hour. Days 3 to 14: two drops in the affected eye every 4 hours',
   'two drops, tapering from every 15 minutes to every 4 hours over fourteen days', true,
   'dose-0387: quote cut from the leaflet text and asserted a substring; Ciprofar and Polyvision leaflets read separately and state the same taper'

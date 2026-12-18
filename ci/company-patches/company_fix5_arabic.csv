@@ -758,7 +758,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 15066,Egy Biotics For Pharmaceuticals And Cosmetics- Egy Biotics,Egy Biotics For Pharmaceuticals And Cosmetics- Egy Biotics,يجي بيوتيكس للأدوية و كوسميتيكس يجي بيوتيكس,transliterated,7
 15067,EGY CARE Pharma,EGY CARE Pharma,يجي كير فارما,transliterated,7
 15094,Egyheart International Pharmaceutical,Egyheart International Pharmaceutical,يجيهيرت إنترناشيونال فارما,transliterated,7
-15102,Egypharma-egypt,,يجيفارما يجيبت,transliterated,7
+15102,Egpharmadex-egypt,,يجيفارما يجيبت,transliterated,7
 15152,Egyptian Co. For Cosmetics > La Tree Beaute,,المصرية كو لمستحضرات التجميل > لا تر بيوت,transliterated,7
 15229,Egyptian Company For Cosmetics > Prime International Pharma,,شركة المصرية لمستحضرات التجميل > بريم إنترناشيونال فارما,transliterated,7
 15279,Egyptian International Company For Medical Products - Emicopharma,Egyptian International Company For Medical Products - Emicopharma,شركة المصرية إنترناشيونال لالمنتجات الطبية - يميكوفارما,transliterated,7
@@ -1026,7 +1026,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 22364,Stark Pharma for trading and distributing of cosmetics - Stark Pharma,Stark Pharma for trading and distributing of cosmetics - Stark Pharma,ستارك فارما للتجارة و ديستريبوتينج كوزمتكس - ستارك فارما,transliterated,6
 22652,Swift Egypt,Swift Egypt,سويفت مصر,transliterated,6
 22947,THE BAY FOR Trading,THE BAY FOR Trading,بي للتجارة,transliterated,6
-22968,The Egyptian Company For Healthcare Products And Pharmaceuticals Trading -egypharma,The Egyptian Company For Healthcare Products And Pharmaceuticals Trading -egypharma,شركة المصرية لهيلثكار برودكتس و فارما التجارة يجيفارما,transliterated,6
+22968,The Egyptian Company For Healthcare Products And Pharmaceuticals Trading -egpharmadex,The Egyptian Company For Healthcare Products And Pharmaceuticals Trading -egpharmadex,شركة المصرية لهيلثكار برودكتس و فارما التجارة يجيفارما,transliterated,6
 23010,The Smile Cosmetics,The Smile Cosmetics,سميل كوزمتكس,transliterated,6
 23011,The Syrian For Cosmetic Materials And Chemicals,The Syrian For Cosmetic Materials And Chemicals,سيريان لكوزمتك ماتيريالس و كيماويات,transliterated,6
 23208,Top Mix For Cosmetics Manufacturing,Top Mix For Cosmetics Manufacturing,توب ميكس لمستحضرات التجميل للتصنيع,transliterated,6
@@ -2895,7 +2895,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 19234,Nutrixia > Medifact Group,,نوتريكسيا > ميديفاكت جروب,transliterated,2
 19240,Nutrixia > Pharma Bonanza,,نوتريكسيا > فارما بونانزا,transliterated,2
 19248,Nutrixia > Trustmar Pharma,,نوتريكسيا > تروستمار فارما,transliterated,2
-19250,Nutrocare Egypharma,Nutrocare Egypharma,نوتروكار يجيفارما,transliterated,2
+19250,Nutrocare Egpharmadex,Nutrocare Egpharmadex,نوتروكار يجيفارما,transliterated,2
 19252,Nuu Group For Cosmeticsمجموعة نيو لمستحضرات التجميل,Nuu Group For Cosmeticsمجموعة نيو لمستحضرات التجميل,نوو جروب لcosmeticsمجموعة نيو لمستحضرات التجميل,transliterated,2
 19269,Obaid Pharma Egypt,,وبيد فارما مصر,transliterated,2
 19270,OBI For Trading,OBI For Trading,وبي للتجارة,transliterated,2
@@ -3260,7 +3260,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 12950,Alesraa Optima > Wellness Pharma,,اليسراا وبتيما > ويللنيسس فارما,transliterated,1
 12955,Alex Orgnat Cosmetics,Alex Orgnat Cosmetics,اليكس ورجنات كوزمتكس,transliterated,1
 12962,Alexandria Co. For Pharmaceuticals and Chemical Industries,For Pharmaceuticals And Chemical Industries,شركة الإسكندرية للأدوية والصناعات الكيماوية، الإسكندرية - ج.م.ع - إحدى شركات الشركة القابضة للأدوية - إنتاج,established (already in the file),1
-12968,Alexandria > Egypharma-egypt,,الإسكندرية > يجيفارما يجيبت,transliterated,1
+12968,Alexandria > Egpharmadex-egypt,,الإسكندرية > يجيفارما يجيبت,transliterated,1
 12969,Alexandria For Chemicals,,الإسكندرية لكيماويات,transliterated,1
 12973,Alfa Care International,Alfa Care International,الفا كير إنترناشيونال,transliterated,1
 12977,Alfacure > Top Care Pharma,,الفاكور > توب كير فارما,transliterated,1
@@ -3366,7 +3366,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 13408,Ataa Al Malka,Ataa Al Malka,اتاا ال مالكا,transliterated,1
 13412,Atco Pharma > Andalous Pharma,Al Andalous For Pharmaceutical Industries,أتكو فارما > اندالوس فارما,transliterated,1
 13413,Atco Pharma > Champions Pharma (pas),,أتكو فارما > كهامبيونس فارما باس,transliterated,1
-13414,Atco Pharma > Egypharma,,أتكو فارما > يجيفارما,transliterated,1
+13414,Atco Pharma > Egpharmadex,,أتكو فارما > يجيفارما,transliterated,1
 13417,ATCO Pharma For Sedar Pharma,أتكو فارما لصالح سيدار فارما (atco Pharma For Sedar Pharma),أتكو فارما لسيدار فارما,transliterated,1
 13418,Atco Pharma > Hygint Pharmaceuticals,,أتكو فارما > هيجينت فارما,transliterated,1
 13423,Atlantic Pharma,,اتلانتيس فارما,transliterated,1
@@ -3846,7 +3846,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 15460,el-obour > aromied pharmaceutials,,يل وبور > اروميد فارماسيوتيالس,transliterated,1
 15461,El-obour > Copad Pharma,,يل وبور > كوباد فارما,transliterated,1
 15462,El-obour > Dawaa Pharma,,يل وبور > داواا فارما,transliterated,1
-15464,El-obour > Egypharma-egypt,,يل وبور > يجيفارما يجيبت,transliterated,1
+15464,El-obour > Egpharmadex-egypt,,يل وبور > يجيفارما يجيبت,transliterated,1
 15465,El-obour > El-nour Pharm,,يل وبور > يل نور فارم,transliterated,1
 15466,El-obour > Lotus Pharma,,يل وبور > لوتوس فارما,transliterated,1
 15467,El-obour > Maxel Pharma,,يل وبور > ماكسيل فارما,transliterated,1
@@ -4018,7 +4018,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 16342,Gotac FOR Cosmetics,Gotac FOR Cosmetics,جوتاس لمستحضرات التجميل,transliterated,1
 16343,Gotam For Cosmetics,Gotam For Cosmetics,جوتام لمستحضرات التجميل,transliterated,1
 16351,Grand Pharma > City Pharma,,جراند فارما > سيتي فارما,transliterated,1
-16352,Grand Pharma > Egypharma,,جراند فارما > يجيفارما,transliterated,1
+16352,Grand Pharma > Egpharmadex,,جراند فارما > يجيفارما,transliterated,1
 16354,Grand Pharma > Napha,,جراند فارما > نافا,transliterated,1
 16355,Grand Pharma > National Arabian Company,,شركة جراند فارما > ناشيونال ارابيان,transliterated,1
 16356,Grand Vet Medical,Grand Vet Medical,جراند فيت طبية,transliterated,1
@@ -4543,7 +4543,7 @@ company_id,name_en,name_ar_before,name_ar_after,how,products
 18449,Mensch Care Pharmaceutical Industries,Mensch Care Pharmaceutical Industries,مينسكه كير للصناعات الدوائية,transliterated,1
 18458,Mentra Pharma,Mentra Pharma,مينترا فارما,transliterated,1
 18461,Mepaco > Dr. Khairy Company For Export,,شركة ميباكو > در خيري للتصدير,transliterated,1
-18462,mepaco > egypharma-egypt,,ميباكو > يجيفارما يجيبت,transliterated,1
+18462,mepaco > egpharmadex-egypt,,ميباكو > يجيفارما يجيبت,transliterated,1
 18465,Mepaco > Novell Pharma,,ميباكو > نوفيلل فارما,transliterated,1
 18466,Mepaco > Spimaco Misr,,ميباكو > سبيماكو مصر,transliterated,1
 18467,Mepaco > Tigris Pharma-egypt,,ميباكو > تيجريس فارما يجيبت,transliterated,1

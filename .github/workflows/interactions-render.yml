@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'app/src/main/java/com/younes/ypharma/ui/screens2/InteractionsScreen.kt'
-      - 'app/src/main/java/com/younes/ypharma/ui/screens2/InteractionSeverity.kt'
-      - 'app/src/test/java/com/younes/ypharma/InteractionsRedesignShotTest.kt'
+      - 'app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionsScreen.kt'
+      - 'app/src/main/java/com/younes/pharmadex/ui/screens2/InteractionSeverity.kt'
+      - 'app/src/test/java/com/younes/pharmadex/InteractionsRedesignShotTest.kt'
 
 permissions:
   contents: write
@@ -54,7 +54,7 @@ jobs:
           # green in 1m38s and produced no frames at all, and the workflow reported success
           # because the failure was swallowed here and the publish step below only warns.
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.InteractionsRedesignShotTest' \
+          ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.InteractionsRedesignShotTest' \
             -Proborazzi.test.record=true --stacktrace > render.log 2>&1
           tail -40 render.log || true
       - name: Collect the frames

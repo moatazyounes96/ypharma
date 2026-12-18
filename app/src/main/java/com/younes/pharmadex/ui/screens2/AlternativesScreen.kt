@@ -1,0 +1,471 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.data.CloudCatalogRepository
+import com.younes.pharmadex.data.PackageDetail
+import com.younes.pharmadex.data.Resource
+import com.younes.pharmadex.data.SearchIdxRow
+import com.younes.pharmadex.ui.components.PdBottomNav
+import com.younes.pharmadex.ui.components.PdIcons
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+/**
+ * Alternatives, read from the catalog instead of drawn from fixtures.
+ *
+ * The old version of this screen rendered approved reference artwork with invented brand names and
+ * printed "Sample content for design only" under it, which is a dead end dressed as a feature. It now
+ * does the real thing: pick a drug, and it lists the products the catalog holds on the same active
+ * ingredient, each with its own strength and form. Strength is never hidden, because a different
+ * strength is not a substitute, and the screen says so in words rather than implying equivalence.
+ *
+ * Redrawn on 10 Dec 2026 to Moa's spec and mockup: the unified curved header, the same four-theme
+ * tokens as the drug details, home and settings redesigns, the -12 degree watermark behind the search
+ * card, the reference strip for the picked medicine, and a price-ordered list of peers. The search,
+ * the lookups and the equivalence sentence are exactly the ones this screen already made.
+ */
+/** Test-only: the frames render real rows without a network. Null in the app. */
+internal var AlternativesHitsOverride: List<SearchIdxRow>? = null
+internal var AlternativesPeersOverride: List<CloudCatalogRepository.AltRow>? = null
+internal var AlternativesPickedOverride: SearchIdxRow? = null
+/** Test-only: the ATC list to show instead of calling the function. Null means call it. */
+internal var AlternativesAtcOverride: CloudCatalogRepository.AtcAlternatives? = null
+
+@Composable
+fun AlternativesScreen(
+    arabic: Boolean = false,
+    onBack: () -> Unit = {},
+    onSelectTab: (String) -> Unit = {},
+    onOpenDetail: (Long, String) -> Unit = { _, _ -> },
+    onOpenDetailWithId: ((Long, String, String?) -> Unit)? = null
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var hitsFailed by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(AlternativesPickedOverride) }
+    var peers by remember { mutableStateOf<List<CloudCatalogRepository.AltRow>>(emptyList()) }
+    var peersFailed by remember { mutableStateOf(false) }
+    // True when this product carries neither an ATC code nor an ingredient: there is nothing to
+    // compare it on, which is neither a failed read nor an answer of none.
+    var peersNoBasis by remember { mutableStateOf(false) }
+    var peersLoading by remember { mutableStateOf(false) }
+    var peersLoaded by remember { mutableStateOf(false) }
+    var atc by remember { mutableStateOf<CloudCatalogRepository.AtcAlternatives?>(null) }
+    var atcLoading by remember { mutableStateOf(false) }
+    var atcLoaded by remember { mutableStateOf(false) }
+    var atcFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query, picked) {
+        if (picked != null) return@LaunchedEffect
+        val ov = AlternativesHitsOverride
+        if (ov != null) { hits = ov; loading = false; return@LaunchedEffect }
+        if (query.trim().length < 2) { hits = emptyList(); loading = false; return@LaunchedEffect }
+        loading = true
+        delay(300)
+        // Any department: a biological product's alternatives are biological products, and the
+        // picker used to ask for "drugs" only, so it could never find them (M-14).
+        val r = loadCatalogResults(query.trim(), null, localContext = ctx)
+        hitsFailed = r !is Resource.Success
+        hits = if (r is Resource.Success) r.data.take(20) else emptyList()
+        loading = false
+    }
+    LaunchedEffect(picked) {
+        val p = picked ?: return@LaunchedEffect
+        val detail = PackageDetail(
+            category = p.category,
+            rowNo = p.rowNo,
+            productId = p.productId,
+            tradeNameEn = p.tradeNameEn,
+            tradeNameAr = p.tradeNameAr,
+            activeIngredientEn = p.ingredientEn,
+            activeIngredientAr = p.ingredientAr,
+            dosageFormShortEn = p.shortFormEn,
+            dosageFormShortAr = p.shortFormAr
+        )
+        atcLoading = true; atcLoaded = false; atcFailed = false
+        val pid = detail.productId?.takeIf { it.isNotBlank() }
+            ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.younes.pharmadex.data.LocalDetail.productIdForLegacyRow(ctx, detail.rowNo)
+            }
+        val pov = AlternativesPeersOverride
+        if (pov != null) {
+            peers = pov; peersLoading = false; peersLoaded = true
+        } else {
+            peersLoading = true; peersLoaded = false
+            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (pid == null) {
+                    Triple(null, false, false)
+                } else {
+                    val rows = com.younes.pharmadex.data.LocalDetail.altRows(ctx, pid, detail.category)
+                    Triple(rows, rows == null, com.younes.pharmadex.data.LocalDetail.hasAlternativeBasis(ctx, pid))
+                }
+            }
+            peersFailed = outcome.second
+            peersNoBasis = outcome.third
+            peers = outcome.first ?: emptyList()
+            peersLoading = false; peersLoaded = true
+        }
+        val aov = AlternativesAtcOverride
+        if (aov != null) {
+            atc = aov
+        } else {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                pid?.let { com.younes.pharmadex.data.LocalDetail.atcAlternatives(ctx, it) }
+            }
+            atcFailed = r == null
+            atc = r
+        }
+        atcLoading = false; atcLoaded = true
+    }
+
+    val tokens = ddTokens()
+    val accent = tokens.accentAvailability
+    val pickedName = picked?.let { if (arabic) (it.tradeNameAr ?: it.tradeNameEn) else it.tradeNameEn }
+
+    DdScreenFrame(
+        tokens = tokens,
+        header = {
+            DdCurvedHeader(
+                tokens = tokens,
+                ar = arabic,
+                title = if (arabic) "البدائل" else "Alternatives",
+                subtitle = if (arabic) "نفس المجموعة العلاجية (ATC مستوى 3)، مش نفس الجزيء"
+                           else "Same therapeutic group (ATC level 3), not the same molecule",
+                onBack = {
+                    // Back steps out of the picked medicine first, then out of the screen.
+                    if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } else onBack()
+                },
+            )
+        },
+        bottomBar = { PdBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
+    ) {
+        DdCard(
+            tokens = tokens,
+            radius = 24.dp,
+            watermark = if (picked == null) ({ DdWatermark(PdIcons.SwapArrows, accent.copy(alpha = 0.12f)) }) else null,
+        ) {
+            DdSearchField(
+                value = query,
+                onValueChange = { query = it; if (picked != null) { picked = null; peers = emptyList(); peersLoaded = false } },
+                placeholder = if (arabic) "ابحث باسم الدواء" else "Search by drug name",
+                tokens = tokens,
+                accent = accent,
+            )
+            if (picked == null) {
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
+                    }
+                }
+                // The resting screen used to be the header, the field and then nothing: a blank page
+                // that told a user who had just arrived nothing at all (device sweep, 13 Dec). The
+                // other two tools explain what to do when empty, and this one now does the same.
+                if (!loading && query.isBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        if (arabic) "اكتب اسم الدواء عشان تشوف بدايله من نفس المجموعة العلاجية."
+                        else "Type a drug name to see its alternatives in the same therapeutic group.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!loading && hitsFailed && query.trim().length >= 2) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "تعذر البحث دلوقتي. دي مش \"مفيش نتائج\"، ده رد مجاش."
+                        else "Couldn't search just now. That is not \"no results\": the reply never arrived.",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!loading && query.trim().length >= 2 && hits.isEmpty() && !hitsFailed) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "لا توجد نتائج" else "No results",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                hits.forEach { h ->
+                    Spacer(Modifier.height(8.dp))
+                    DdDivider(tokens)
+                    Spacer(Modifier.height(8.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clickable { picked = h }.padding(vertical = 2.dp),
+                    ) {
+                        Text(
+                            cleanTradeName(if (arabic) (h.tradeNameAr ?: h.tradeNameEn) else h.tradeNameEn),
+                            style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val sub = listOfNotNull(h.shortFormEn ?: h.subtitle, h.ingredientEn).filter { it.isNotBlank() }.joinToString(" · ")
+                        if (sub.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                sub,
+                                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            } else {
+                val p = picked!!
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(accent.copy(alpha = 0.10f))
+                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                        .padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (arabic) "الدواء المرجعي" else "Reference medicine",
+                                style = ddSt(10f, FontWeight.ExtraBold, accent),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                pickedName ?: "",
+                                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val ing = (p.ingredientEn ?: p.ingredientAr)?.takeIf { it.isNotBlank() }
+                            if (ing != null) {
+                                Spacer(Modifier.height(2.dp))
+                                DdLatin(ing, tokens, size = 10f, weight = FontWeight.Medium, color = tokens.textSecondary)
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        p.price?.toDoubleOrNull()?.let { price ->
+                            DdPrice(priceLabel(price, arabic), tokens, size = 12f)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (picked != null) {
+            if (peersLoading) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
+                    }
+                }
+            }
+            if (peersLoaded && peersFailed) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "مقدرناش نتحقق دلوقتي" else "Couldn't check now",
+                        style = ddSt(12f, FontWeight.Medium, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (peersLoaded && !peersFailed && peersNoBasis) {
+                // Nothing was compared, so nothing may be claimed: this is not "no alternatives".
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "المنتج ده مش مسجل له مادة فعالة ولا كود تصنيف، فمفيش أساس نقارن بيه ونقول إن مفيش بدائل."
+                        else "This product has no active ingredient or classification code recorded, so there is nothing to compare it on and no basis for saying there are no alternatives.",
+                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                }
+            }
+            if (peersLoaded && peers.isEmpty() && !peersFailed && !peersNoBasis) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "مفيش منتجات تانية بنفس المادة الفعالة من شركة تانية في الكتالوج."
+                        else "No other products on the same active ingredient from another company in the catalog.",
+                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                }
+            }
+            if (peers.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (arabic) "المشابه للمنتج" else "Similar") + " (" + ArNum.digits("${peers.size}", arabic) + ")",
+                        style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (arabic) "مرتبة بالسعر" else "Sorted by price",
+                        style = ddSt(10f, FontWeight.Bold, tokens.emerald),
+                    )
+                }
+                val refPrice = picked?.price?.toDoubleOrNull()
+                val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
+                peers.forEach { a -> AltPeerCard(a, refPrice, tokens, arabic, onClick = if (a.rowNo > 0L || !a.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(a.rowNo, cat, a.productId) ?: onOpenDetail(a.rowNo, cat) }) else null) }
+            }
+
+            // البدائل العلاجية: the same ATC group, which is a different molecule with the same
+            // therapeutic effect. Nothing here is called interchangeable; the group is what the
+            // catalogue can prove, so the group is what the list says.
+            Spacer(Modifier.height(14.dp))
+            if (atcLoading) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), color = accent, strokeWidth = 2.5.dp)
+                    }
+                }
+            }
+            if (atcLoaded && atcFailed) {
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "ملف الفهرس مش منزّل على هذا الهاتف بعد، فمش قادرين نقرا مجموعة ATC. نزّله من الإعدادات ثم التحديثات."
+                        else "The catalogue file is not on this phone yet, so the ATC group cannot be read. Download it from Settings, then Updates.",
+                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                }
+            }
+            val a = atc
+            if (atcLoaded && !atcFailed && a != null && a.atcCode == null) {
+                // No code is not an error and not an empty list: 62,727 products have no
+                // classification code, and the app says so in plain words instead of guessing one.
+                DdCard(tokens = tokens, radius = 24.dp) {
+                    Text(
+                        if (arabic) "المنتج ده مالوش كود تصنيف علاجي لسه، فمفيش بدائل علاجية نقدر نعرضها."
+                        else "This product has no therapeutic classification code yet, so there are no therapeutic alternatives to show.",
+                        style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    )
+                }
+            }
+            if (atcLoaded && !atcFailed && a != null && a.atcCode != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            (if (arabic) "البدائل العلاجية" else "Therapeutic alternatives") + " (" + ArNum.digits("${a.peers.size}", arabic) + ")",
+                            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            (if (arabic) "نفس المجموعة العلاجية " else "Same therapeutic group ") + (a.prefix ?: a.atcCode),
+                            style = ddSt(10f, FontWeight.Bold, tokens.emerald),
+                            modifier = Modifier.testTag("alt-atc-code"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                if (a.peers.isEmpty()) {
+                    DdCard(tokens = tokens, radius = 24.dp) {
+                        Text(
+                            if (arabic) "مفيش منتجات تانية في نفس المجموعة العلاجية في الكتالوج."
+                            else "No other products in the same therapeutic group in the catalog.",
+                            style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                        )
+                    }
+                }
+                val refPrice = picked?.price?.toDoubleOrNull()
+                // No saving badge here: a cheaper different molecule is not a discount on this one.
+                val cat = picked?.category?.ifBlank { "drugs" } ?: "drugs"
+                a.peers.forEach { peer -> AltPeerCard(peer, null, tokens, arabic, onClick = if (peer.rowNo > 0L || !peer.productId.isNullOrBlank()) ({ onOpenDetailWithId?.invoke(peer.rowNo, cat, peer.productId) ?: onOpenDetail(peer.rowNo, cat) }) else null) }
+            }
+        }
+    }
+}
+
+/** One row of either list: name, strength and form, price, and how much cheaper than the reference. */
+@Composable
+private fun AltPeerCard(a: CloudCatalogRepository.AltRow, refPrice: Double?, tokens: DdTokens, arabic: Boolean, onClick: (() -> Unit)? = null) {
+    DdCard(
+        tokens = tokens,
+        modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick) else Modifier,
+        radius = 16.dp,
+        padding = 14.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    (if (arabic) a.nameAr ?: a.nameEn else a.nameEn ?: a.nameAr) ?: "—",
+                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val line = listOfNotNull(
+                    totalStrength(if (arabic) a.strengthAr ?: a.strengthEn else a.strengthEn ?: a.strengthAr),
+                    if (arabic) a.formAr ?: a.formEn else a.formEn ?: a.formAr,
+                ).filter { it.isNotBlank() }.joinToString(" · ")
+                if (line.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        line,
+                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                a.price?.let { price ->
+                    DdPrice(priceLabel(price, arabic), tokens, size = 13f)
+                    // The badge is a price claim about THIS medicine, so it needs the peer to be the
+                    // same strength, form and route from a different maker (main, 2026-12-11). A
+                    // cheaper different strength is not a discount on this one.
+                    val ref = refPrice
+                    if (a.badge && ref != null && ref > 0 && price < ref) {
+                        val pct = Math.round((1.0 - price / ref) * 100.0).toInt()
+                        if (pct > 0) {
+                            Spacer(Modifier.width(6.dp))
+                            DdPill(
+                                text = if (arabic) ArNum.digits("$pct%", true) else "-$pct%",
+                                background = tokens.emeraldSurface,
+                                foreground = tokens.emerald,
+                                modifier = Modifier.testTag("alt-badge"),
+                                border = tokens.emeraldBorder,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A price as the app writes it: the number in the screen's own digits with the currency beside it. */
+internal fun priceLabel(value: Double, arabic: Boolean): String {
+    val number = ArNum.digits(String.format(Locale.US, "%.2f", value), arabic)
+    return number + (if (arabic) " ج.م" else " EGP")
+}

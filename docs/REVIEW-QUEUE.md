@@ -44,20 +44,20 @@ interaction and leaflet paths before settings and account screens. Main set that
 | M-07 | Medium | `DoseScreen` volume unit & range formatting and dangling ` · ` source separator; `InteractionsScreen` mixed RTL ingredient text | open |  |  |
 | M-08 | Medium | `ClinicalReference` hardcodes English error strings surfaced directly in Arabic UI | open |  |  |
 | M-09 | Medium | Sub-48dp touch targets and missing accessibility semantics across screens and components | open |  |  |
-| M-10 | Medium | Screens and components using static light `YpColor.*` tokens instead of `LocalAppTheme.current` | open |  |  |
+| M-10 | Medium | Screens and components using static light `PdColor.*` tokens instead of `LocalAppTheme.current` | open |  |  |
 | M-11 | Medium | Schema/RPC drift between `db/talk/` SQL scripts and Android `CommunityApi` / `PostCreateScreen` | open |  |  |
 | M-12 | Medium | Unmanaged `Thread` / `CoroutineScope` spawns and missing `goAsync()` in `NextDoseWidgetProvider` | open |  |  |
 | M-13 | Medium | `UserIdentityRow` can push verified badge off-screen when names are long | open |  |  |
 | M-14 | Medium | Clinical tools (`DoseScreen`, `InteractionsScreen`, `PostCreateScreen`, `AlternativesScreen`) query legacy shards only, missing v3-only / `biological` products | open |  |  |
 | M-15 | Medium | PDF adherence report runs on main thread & hardcodes English; minor Arabic typo in `DetailScreen` | open |  |  |
 | L-01 | Low | `HomeScreen` fetches category counts on every mount even though `categories` is unused | open |  |  |
-| L-02 | Low | `AntiScrapingGuard` sends hardcoded stale version `"ypharma-android-0.1.49"` | open |  |  |
-| L-03 | Low | Unencoded query parameters in `ClinicalReference` and `YpCatalog` | open |  |  |
+| L-02 | Low | `AntiScrapingGuard` sends hardcoded stale version `"pharmadex-android-0.1.49"` | open |  |  |
+| L-03 | Low | Unencoded query parameters in `ClinicalReference` and `PdCatalog` | open |  |  |
 | L-04 | Low | Cloudflare `prices.js` runs live 5-shop fetches even on fresh cache hits; `cookieOf` misses valueless cookies | open |  |  |
 | L-05 | Low | Silent exception swallowing in `DeviceCache`, `NextDoseWidgetProvider`, and `HomeScreen` | open |  |  |
-| L-06 | Low | `MainActivity` `Scaffold` uses light `YpColor.Bg` and fires an unmanaged FCM token coroutine | open |  |  |
+| L-06 | Low | `MainActivity` `Scaffold` uses light `PdColor.Bg` and fires an unmanaged FCM token coroutine | open |  |  |
 | L-07 | Low | `db/interaction/` & `db/` lack base DDL matching current `product_interactions_for` and clinical `dose_*_public` views | open |  |  |
-| L-08 | Low | Duplicate legacy color definitions (`Ui.kt` `YpColors` alongside `Tokens.kt` `YpColor` and `AppThemeEngine`) | open |  |  |
+| L-08 | Low | Duplicate legacy color definitions (`Ui.kt` `PdColors` alongside `Tokens.kt` `PdColor` and `AppThemeEngine`) | open |  |  |
 
 ## From the user's own report (frames only, no review id)
 
@@ -116,7 +116,7 @@ The style and the background styles. Proof is a run id plus the frames, and a pi
   department's recents, not a search: `api.search` with no text scans the whole department, cosmetics
   alone is 53,857 rows, and that call dies on a 57014 statement timeout after about forty seconds and
   comes back as a 500 the user would read as "the catalogue is down" (measured 2026-12-09).
-  `YpCatalog.search` returns an empty list for a blank query on purpose.
+  `PdCatalog.search` returns an empty list for a blank query on purpose.
 - **A search with no chip selected fans out across all seven departments**, in parallel, then dedupes
   by `product_id` and keeps the best `rank_tier`. Verified 2026-12-10 against the live api with the
   app's own key: all seven department codes return rows (`drugs`, `cosmetics`, `supplements`, `herbal`,

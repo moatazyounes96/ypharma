@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ypharma_notification_accent">#FF137A4F</color>
+    <!-- Dex Blue: the notification accent follows the brand's primary accent, not the old crimson. -->
+    <color name="pharmadex_notification_accent">#FF2663EA</color>
 </resources>

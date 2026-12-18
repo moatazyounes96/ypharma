@@ -1,15 +1,15 @@
 {
   "project_info": {
     "project_number": "345015049348",
-    "project_id": "ypharma",
-    "storage_bucket": "ypharma.firebasestorage.app"
+    "project_id": "pharmadex",
+    "storage_bucket": "pharmadex.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
         "mobilesdk_app_id": "1:345015049348:android:d0b1f971e2264c0869b6d1",
         "android_client_info": {
-          "package_name": "com.ypharma.app"
+          "package_name": "com.pharmadex.app"
         }
       },
       "oauth_client": [],

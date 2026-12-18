@@ -1,5 +1,5 @@
 -- ==============================================================================
--- ypharma (eda-drugs-b) — database hardening, revision 3
+-- pharmadex (eda-drugs-b) — database hardening, revision 3
 -- Supersedes db/anti_scraping_policies_v2.sql (revision 2)
 --
 -- WHY THIS FILE EXISTS

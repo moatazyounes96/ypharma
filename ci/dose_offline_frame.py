@@ -14,7 +14,7 @@ import subprocess
 import sys
 import time
 
-PKG = "com.ypharma.app"
+PKG = "com.pharmadex.app"
 
 
 def adb(*args, check=False):
@@ -66,7 +66,7 @@ def unpack(url, name, key_b64, version_url):
     import struct
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    sealed = "/tmp/" + name + ".ypenc"
+    sealed = "/tmp/" + name + ".pdenc"
     subprocess.run(["curl", "-sSL", "-o", sealed, url], check=True)
     got = hashlib.sha256(open(sealed, "rb").read()).hexdigest()
 
@@ -77,7 +77,7 @@ def unpack(url, name, key_b64, version_url):
     print("sealed", name, os.path.getsize(sealed), "bytes, sha256", got, "matches the signed version file")
 
     raw = open(sealed, "rb").read()
-    assert raw[:6] == b"YPENC1" and raw[6] == 1 and raw[7] == 1, "not a sealed catalogue file"
+    assert raw[:6] == b"PDENC1" and raw[6] == 1 and raw[7] == 1, "not a sealed catalogue file"
     nonce = raw[8:20]
     body = raw[28:]
     aes = AESGCM(base64.b64decode(key_b64))
@@ -138,7 +138,7 @@ def sign_in(email, password, out):
     time.sleep(1)
     adb("shell", "input", "keyevent", "111")
     time.sleep(1)
-    if not tap_text(r"^Sign In to ypharma$|^Sign In$|تسجيل الدخول", settle=15.0):
+    if not tap_text(r"^Sign In to pharmadex$|^Sign In$|تسجيل الدخول", settle=15.0):
         screenshot(os.path.join(out, "00-signin-button-missing.png"))
         raise SystemExit("no sign-in button on the sign-in screen")
     body = " ".join(texts(dump()))
@@ -162,14 +162,14 @@ def main():
     argv = [a for a in sys.argv[1:] if a and not a.strip("\\").strip() == ""]
     argv = [a for a in argv if not a.startswith("\\")]
     sys.argv = [sys.argv[0]] + argv
-    base = "https://ypharma.kineticegypt.com/db/v2"
-    changing_url = sys.argv[1] if len(sys.argv) > 1 else base + "/catalogue-changing.v1.db.xz.ypenc"
-    static_url = sys.argv[2] if len(sys.argv) > 2 else base + "/catalogue-static.v1.db.xz.ypenc"
+    base = "https://pharmadex.kineticegypt.com/db/v2"
+    changing_url = sys.argv[1] if len(sys.argv) > 1 else base + "/catalogue-changing.v1.db.xz.pdenc"
+    static_url = sys.argv[2] if len(sys.argv) > 2 else base + "/catalogue-static.v1.db.xz.pdenc"
     version_dir = sys.argv[3] if len(sys.argv) > 3 else base
     out = sys.argv[4] if len(sys.argv) > 4 else "out"
-    key_b64 = os.environ.get("YP_FILE_KEY_B64")
+    key_b64 = os.environ.get("PD_FILE_KEY_B64")
     if not key_b64:
-        raise SystemExit("YP_FILE_KEY_B64 is not set: it is the key DeviceDb ships")
+        raise SystemExit("PD_FILE_KEY_B64 is not set: it is the key DeviceDb ships")
     os.makedirs(out, exist_ok=True)
 
     adb("shell", "svc", "power", "stayon", "true")
@@ -184,10 +184,10 @@ def main():
     push_catalogue(changing_db, "catalogue-changing.v1.db")
 
     # Sign in first: the app opens on the sign-in screen, and that screen needs the network.
-    email = os.environ.get("YPHARMA_QA_EMAIL", "")
-    password = os.environ.get("YPHARMA_QA_PASSWORD", "")
+    email = os.environ.get("PHARMADEX_QA_EMAIL", "")
+    password = os.environ.get("PHARMADEX_QA_PASSWORD", "")
     if not email or not password:
-        raise SystemExit("YPHARMA_QA_EMAIL / YPHARMA_QA_PASSWORD are not set: cannot sign in before the radio goes off")
+        raise SystemExit("PHARMADEX_QA_EMAIL / PHARMADEX_QA_PASSWORD are not set: cannot sign in before the radio goes off")
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(12)

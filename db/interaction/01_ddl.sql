@@ -1,4 +1,4 @@
--- ypharma: drug-drug interaction tables (DDInter 2.0, CC BY-NC-SA 4.0)
+-- pharmadex: drug-drug interaction tables (DDInter 2.0, CC BY-NC-SA 4.0)
 create table if not exists public.interaction_drugs (
   ddinter_id bigint primary key,
   name text not null,

@@ -1,7 +1,7 @@
 import os
 import re
 
-root = 'app/src/main/java/com/younes/ypharma'
+root = 'app/src/main/java/com/younes/pharmadex'
 main = open(os.path.join(root, 'MainActivity.kt'), encoding='utf-8').read()
 
 # alias -> real FQN, from the import list
@@ -36,7 +36,7 @@ def metrics(fqn_or_file):
                     'tokens': len(re.findall(r'LocalAppTheme\.current|\btheme\.(bgSurface|textMain|textMuted|bgCard|accent|borderCard)', s)),
                     'newcomp': len(re.findall(r'\bDdCard\(|\bDdToolCard\(|\bddSt\(|\bYpType\.', s)),
                     'hard': len(re.findall(r'Color\(0x[0-9A-Fa-f]{8}\)', s)),
-                    'ypc': len(re.findall(r'YpColor\.', s)),
+                    'ypc': len(re.findall(r'PdColor\.', s)),
                 }
     return None, {}
 

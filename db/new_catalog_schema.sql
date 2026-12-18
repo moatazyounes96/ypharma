@@ -1,4 +1,4 @@
--- ypharma-drugs: new catalog schema (lean build from the Drive SQLite) + compatibility views for the existing app queries
+-- pharmadex-drugs: new catalog schema (lean build from the Drive SQLite) + compatibility views for the existing app queries
 create extension if not exists pg_trgm;
 create table public.products (
   seq integer primary key, id text not null, eg_id integer, record_type text not null, match_status text not null,

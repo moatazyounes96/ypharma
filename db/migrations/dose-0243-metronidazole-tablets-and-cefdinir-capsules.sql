@@ -17,7 +17,7 @@
 --
 -- Not in this migration: 5186 (Azatribact capsule) and 56332 (Ciprodur extended-release tablet) have neither a
 -- strength nor a composition in the catalogue, so the pack size is the only thing that can settle them; the
--- pack file (ypharma_in_26_2026-11-26_product_packs.jsonl.gz) keys on the catalogue's product_id while the map
+-- pack file (pharmadex_in_26_2026-11-26_product_packs.jsonl.gz) keys on the catalogue's product_id while the map
 -- keys on its row_no, so the crosswalk has to be established first. 78860 stays held: "1 gm" on a Tablet is not
 -- a strength any Egyptian ciprofloxacin tablet comes in. 77843 ("Azithromycin", Tablet) carries no strength and
 -- no trade name, so nothing identifies the pack.

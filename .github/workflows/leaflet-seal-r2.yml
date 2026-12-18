@@ -13,8 +13,8 @@ jobs:
     timeout-minutes: 60
     env:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
-      R2_BUCKET: ypharma-leaflet
-      WORKER_BASE: https://ypharma-leaflet.moatazyounes96.workers.dev
+      R2_BUCKET: pharmadex-leaflet
+      WORKER_BASE: https://pharmadex-leaflet.moatazyounes96.workers.dev
 
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +25,16 @@ jobs:
       - name: Fetch the published leaflet
         run: |
           set -euo pipefail
-          curl -sS -o /tmp/leaflet.v1.db.gz https://ypharma.kineticegypt.com/db/leaflet.v1.db.gz
+          curl -sS -o /tmp/leaflet.v1.db.gz https://pharmadex.kineticegypt.com/db/leaflet.v1.db.gz
           ls -l /tmp/leaflet.v1.db.gz
           sha256sum /tmp/leaflet.v1.db.gz
 
       - name: Seal it with the app's file key
         env:
-          YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
+          PD_FILE_KEY_B64: lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=
         run: |
           set -euo pipefail
-          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['YP_FILE_KEY_B64']).hex())")
+          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['PD_FILE_KEY_B64']).hex())")
           python3 ci/pack_file.py enc /tmp/leaflet.v1.db.gz /tmp/leaflet.v1.db.gz.ypenc "$keyhex"
           ls -l /tmp/leaflet.v1.db.gz.ypenc
           sha256sum /tmp/leaflet.v1.db.gz.ypenc
@@ -72,4 +72,4 @@ jobs:
           echo "sealed file: leaflet.v1.db.gz.ypenc"
           echo "bytes: $SEALED_BYTES"
           echo "sha256: $SEALED_SHA256"
-          echo "Sign leaflet.version.txt with the catalogue key ypharma-db-2026a and upload it to the bucket."
+          echo "Sign leaflet.version.txt with the catalogue key pharmadex-db-2026a and upload it to the bucket."

@@ -1,4 +1,4 @@
--- ypharma-drugs-details: full leaflet text, deduplicated. Same product ids (products.seq) as ypharma-drugs.
+-- pharmadex-drugs-details: full leaflet text, deduplicated. Same product ids (products.seq) as pharmadex-drugs.
 create table public.leaflet_text(id int primary key, txt text not null) with (toast_tuple_target=128);
 alter table public.leaflet_text alter column txt set storage extended;
 create table public.product_sections(product_id int primary key,

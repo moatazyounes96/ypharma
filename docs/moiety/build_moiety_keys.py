@@ -1,4 +1,4 @@
-"""Moiety key derivation for the ypharma clinical interaction catalogue.
+"""Moiety key derivation for the pharmadex clinical interaction catalogue.
 
 WHAT IT DOES
 Reads every catalog.ingredient row (id, name, product count) and derives a

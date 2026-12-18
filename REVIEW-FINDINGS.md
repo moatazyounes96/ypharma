@@ -1,7 +1,7 @@
-# ypharma 0.1.48 — Remaining Source Issues (Review Findings)
+# pharmadex 0.1.48 — Remaining Source Issues (Review Findings)
 
-**Scope:** issues still present in the attached source tree `ypharma-0.1.48-src` (package `com.younes.ypharma`), found while building the icon proposal. **Analysis only — no source file was modified and nothing was built.**
-**Excluded by request:** the already-fixed v19 / YouPharma items recorded in `CHANGES.md`. Nothing below repeats those.
+**Scope:** issues still present in the attached source tree `pharmadex-0.1.48-src` (package `com.younes.pharmadex`), found while building the icon proposal. **Analysis only — no source file was modified and nothing was built.**
+**Excluded by request:** the already-fixed v19 / Pharmadex items recorded in `CHANGES.md`. Nothing below repeats those.
 
 **Verification legend**
 - **CONFIRMED (static)** — provable from the source text alone; no device or build needed.
@@ -17,15 +17,15 @@
 ### A1. Adaptive icon points at a `mipmap` resource that does not exist — CONFIRMED (build)
 - `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:4` → `<foreground android:drawable="@mipmap/ic_launcher_foreground"/>`
 - `app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml:4` → same reference
-- **Fact:** `res/` contains only `drawable`, `layout`, `mipmap-anydpi-v26`, `values`, `values-ar`, `xml`. `res/drawable/` contains exactly four files: `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ypharma_logo_brand.xml`, `ypharma_logo_splash.xml`. There is **no** `mipmap/ic_launcher_foreground` in any density bucket.
+- **Fact:** `res/` contains only `drawable`, `layout`, `mipmap-anydpi-v26`, `values`, `values-ar`, `xml`. `res/drawable/` contains exactly four files: `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `pharmadex_logo_brand.xml`, `pharmadex_logo_splash.xml`. There is **no** `mipmap/ic_launcher_foreground` in any density bucket.
 - **Effect:** AAPT2 link fails with "resource mipmap/ic_launcher_foreground not found".
 - **Fix:** change both to `@drawable/ic_launcher_foreground`.
 
-### A2. `YpLogo.kt` references a drawable that does not exist — CONFIRMED (build)
-- `app/src/main/java/com/younes/ypharma/ui/components/YpLogo.kt:59` → `painterResource(id = R.drawable.ypharma_y_logo)`
-- **Fact:** no `ypharma_y_logo` exists in `res/drawable/` (see the four-file listing above) and there is no other `res` icon directory.
+### A2. `PdLogo.kt` references a drawable that does not exist — CONFIRMED (build)
+- `app/src/main/java/com/younes/pharmadex/ui/components/PdLogo.kt:59` → `painterResource(id = R.drawable.pharmadex_y_logo)`
+- **Fact:** no `pharmadex_y_logo` exists in `res/drawable/` (see the four-file listing above) and there is no other `res` icon directory.
 - **Effect:** unresolved reference, compile/link failure.
-- **Fix:** point at `R.drawable.ypharma_logo_brand` (the wordmark that does exist) or add the missing asset.
+- **Fix:** point at `R.drawable.pharmadex_logo_brand` (the wordmark that does exist) or add the missing asset.
 
 ### A3. Widget text is white on a white background — CONFIRMED (static)
 - `app/src/main/res/layout/next_dose_widget_layout.xml:6` → `android:background="@drawable/ic_launcher_background"`
@@ -40,24 +40,24 @@
 ## B. Icon-set correctness issues (the substance behind the proposal)
 
 ### B1. `Scan` is the only glyph at a different stroke weight — CONFIRMED (static)
-- `app/src/main/java/com/younes/ypharma/ui/components/YpIcons.kt` — `val Scan = yp("…", 1.9f)`
-- Every other glyph uses the `1.8f` default. Breaks the single-weight rule stated at `YpIcons.kt:19-26`.
+- `app/src/main/java/com/younes/pharmadex/ui/components/PdIcons.kt` — `val Scan = yp("…", 1.9f)`
+- Every other glyph uses the `1.8f` default. Breaks the single-weight rule stated at `PdIcons.kt:19-26`.
 - **Fix:** `1.9f` → `1.8f`.
 
 ### B2. Redundant explicit stroke arguments — CONFIRMED (static)
-- `YpIcons.kt` — `val Calculator = yp("…", 1.8f)` and `val Fingerprint = yp("…", 1.8f)`.
+- `PdIcons.kt` — `val Calculator = yp("…", 1.8f)` and `val Fingerprint = yp("…", 1.8f)`.
 - No behaviour change; they just duplicate the default and invite drift.
 - **Fix:** drop the second argument.
 
 ### B3. 14 of 76 icon vals have no call site — CONFIRMED (static)
 - **UNUSED (11):** `ArrowOut`, `Bell`, `Menu`, `Scan`, `Globe`, `Info`, `Padlock`, `History`, `Medicines`, `Plus`, `Minus`
 - **Aliases (3):** `Drugs = HumanMedicines`, `Dna = Biological`, `Biocides = Pesticides`
-- Method: searched `app/src/main` for `YpIcons.<name>` and for imports of each name; zero matches for all 14.
+- Method: searched `app/src/main` for `PdIcons.<name>` and for imports of each name; zero matches for all 14.
 - **Effect:** dead code; the alias names also suggest a category vocabulary that the UI never uses.
 - **Fix:** delete, or wire the ones that fill a real gap — `Plus` for an add-plan FAB (the app has no add affordance), `Bell` for the reminders tab, `Padlock` for a secure/private state.
 
 ### B4. `DosageFormVisualizer.resolve` — most of its keyword branches are unreachable — CONFIRMED (static)
-- `YpIcons.kt`, `resolve()`: after the four category checks, the first statement is
+- `PdIcons.kt`, `resolve()`: after the four category checks, the first statement is
   `DosageForms.kindOf(text)?.let { k -> return FormVisual(k.icon, k.en, k.ar, Color(0xFFE0F2F1), Color(0xFF00796B)) }`
   and only *then* the `when { t.contains("amp") … }` chain.
 - `DosageForms.kt` `rules` already match `amp|vial`, `inj|infus`, `cream`, `syr`, `drop`, `inh|spray`, `supp`, `pwd`, `patch`, `cap`, `tab`, `gel`, `lotion`, `sol`, `oint`.
@@ -65,30 +65,30 @@
 - **Fix:** either move the `kindOf` fallback *after* the keyword `when`, or drop the `when` and put the per-form colours in `FormKind`.
 
 ### B5. Rectal/vaginal route is shown as a capsule — CONFIRMED (static)
-- `YpIcons.kt` `routeIcon`: `t.contains("rectal") || t.contains("vagin") || t.contains("شرج") || t.contains("مهبل") -> YpIcons.Pill`
-- A suppository is not a capsule; `YpIcons.FormSuppository` exists and is used by `FormKind.SUPPOSITORY`.
+- `PdIcons.kt` `routeIcon`: `t.contains("rectal") || t.contains("vagin") || t.contains("شرج") || t.contains("مهبل") -> PdIcons.Pill`
+- A suppository is not a capsule; `PdIcons.FormSuppository` exists and is used by `FormKind.SUPPOSITORY`.
 - **Fix:** map to `FormSuppository` (after fixing that glyph — see B6).
 
 ### B6. `FormSuppository` is visually identical to `Pill` — CONFIRMED (static)
-- `YpIcons.kt` — `FormSuppository` is a horizontal capsule with a line; `Pill` is a 45° capsule with a divider. At the 16dp sizes used in the detail rows they are indistinguishable.
+- `PdIcons.kt` — `FormSuppository` is a horizontal capsule with a line; `Pill` is a 45° capsule with a divider. At the 16dp sizes used in the detail rows they are indistinguishable.
 - **Fix:** vertical torpedo shape (spec in `ICON-PROPOSAL.md` row 70).
 
 ### B7. `packIcon` maps a blister/strip to a capsule — CONFIRMED (static)
-- `YpIcons.kt` `packIcon`: `t.contains("blister") || t.contains("strip") || t.contains("شريط") || t.contains("بليستر") -> YpIcons.Pill`
+- `PdIcons.kt` `packIcon`: `t.contains("blister") || t.contains("strip") || t.contains("شريط") || t.contains("بليستر") -> PdIcons.Pill`
 - A blister strip is a flat perforated card, not a capsule. There is no blister glyph in the set.
 - **Fix:** add a `Blister` glyph (rounded rect + a 2×3 grid of small circles) or accept `Package`.
 
 ### B8. Thumbs-down is a 180° rotation of thumbs-up — CONFIRMED (static)
-- `CommunityScreen.kt:552,585` — the down-vote renders `YpIcons.Thumb` with `rotationZ = 180f`.
+- `CommunityScreen.kt:552,585` — the down-vote renders `PdIcons.Thumb` with `rotationZ = 180f`.
 - **Effect:** the wrist cuff and the blade flip together, so the "down" state reads as an upside-down hand rather than a thumbs-down.
 - **Fix:** add a dedicated `ThumbDown` val with mirrored geometry.
 
 ### B9. `Disinfectant` contains a stray, meaningless dot — CONFIRMED (static)
-- `YpIcons.kt` — the path ends `M6,6 a0.8,0.8 0 1 0 0.01,0 Z`: a `r0.8` circle at `(6,6)`, floating outside the bottle (bottle spans `x6…18`, `y8…20.5`).
+- `PdIcons.kt` — the path ends `M6,6 a0.8,0.8 0 1 0 0.01,0 Z`: a `r0.8` circle at `(6,6)`, floating outside the bottle (bottle spans `x6…18`, `y8…20.5`).
 - **Fix:** delete that sub-path.
 
 ### B10. `Community`'s second figure is two hairline slivers — CONFIRMED (static)
-- `YpIcons.kt` — `M21,20 v-1.5 a3.5,3.5 0 0 0 -2.6,-3.4` and `M16,4.2 a3.5,3.5 0 0 1 0,6.6`.
+- `PdIcons.kt` — `M21,20 v-1.5 a3.5,3.5 0 0 0 -2.6,-3.4` and `M16,4.2 a3.5,3.5 0 0 1 0,6.6`.
 - Both are short open arcs with no body; at 24dp in the bottom nav they read as stray marks.
 - **Fix:** proper half-head arc + one shoulder arc (proposal row 18).
 
@@ -127,7 +127,7 @@
 - **Fix:** one canonical dot token, applied consistently (proposal rule 5).
 
 ### B15. `Interactions` draws the Venn lens twice — NEEDS DEVICE
-- `YpIcons.kt` — two complete `r5.7` circles whose overlap region therefore carries both strokes.
+- `PdIcons.kt` — two complete `r5.7` circles whose overlap region therefore carries both strokes.
 - **Effect:** the lens reads darker/thicker than the rest of the glyph at small sizes. Confirm visually before changing.
 
 ---
@@ -151,14 +151,14 @@
 - **Fix:** add a dedicated 24dp single-path white silhouette (`ic_notification.xml`) and use that.
 
 ### C4. Three different brand marks in one package — CONFIRMED (static)
-- `design-assets/ypharma-icon-light.svg` / `-dark.svg`: letter "y" (Quicksand 680px) + a realistic bandage with gradients, pattern fills and drop-shadows, 1024 viewBox.
+- `design-assets/pharmadex-icon-light.svg` / `-dark.svg`: letter "y" (Quicksand 680px) + a realistic bandage with gradients, pattern fills and drop-shadows, 1024 viewBox.
 - `res/drawable/ic_launcher_foreground.xml`: outline "yph" monogram, 108 viewBox.
-- `res/drawable/ypharma_logo_brand.xml` + `ypharma_logo_splash.xml`: a filled "ypharma" wordmark.
+- `res/drawable/pharmadex_logo_brand.xml` + `pharmadex_logo_splash.xml`: a filled "pharmadex" wordmark.
 - **Effect:** the design source, the shipped launcher and the in-app logo are three unrelated marks.
-- **Fix:** pick one mark; recommended is the outline monogram redrawn flat (no gradients/shadows) so it matches the `YpIcons` line-art.
+- **Fix:** pick one mark; recommended is the outline monogram redrawn flat (no gradients/shadows) so it matches the `PdIcons` line-art.
 
-### C5. `ypharma_logo_brand.xml` intrinsic size is far larger than any use site — CONFIRMED (static)
-- 1101×263dp with a group `translate(-101,-133)` and a nested `0.86` scale; consumed as a painter by `YpLogo.kt:219,235`, so it scales and works — but the file is a large stack of glyph outlines for a wordmark.
+### C5. `pharmadex_logo_brand.xml` intrinsic size is far larger than any use site — CONFIRMED (static)
+- 1101×263dp with a group `translate(-101,-133)` and a nested `0.86` scale; consumed as a painter by `PdLogo.kt:219,235`, so it scales and works — but the file is a large stack of glyph outlines for a wordmark.
 - **Fix (optional):** acceptable as-is; note only that it is fragile to edit and cannot be localised.
 
 ---

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ypharma</string>
+    <string name="app_name">pharmadex</string>
 
     <!-- Medical Disclaimer -->
     <string name="medical_disclaimer">This app is for reminders only and is not a substitute for professional medical or pharmaceutical advice.</string>
@@ -130,7 +130,7 @@
     <string name="action_add_profile">Add Profile</string>
 
     <!-- Widget -->
-    <string name="widget_title_next_dose">ypharma · Next Dose</string>
+    <string name="widget_title_next_dose">pharmadex · Next Dose</string>
     <string name="widget_no_upcoming">No upcoming doses</string>
     <string name="widget_tap_to_open">Tap to open</string>
 </resources>

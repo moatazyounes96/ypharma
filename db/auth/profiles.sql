@@ -1,4 +1,4 @@
--- Additive ypharma-users profile contract for the talk API.
+-- Additive pharmadex-users profile contract for the talk API.
 -- Requested professional role is not a verified credential.
 begin;
 create table if not exists public.profiles (

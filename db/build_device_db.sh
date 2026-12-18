@@ -1,12 +1,12 @@
 #!/bin/bash
-# Build the ypharma device database from the catalogue-only build.
+# Build the pharmadex device database from the catalogue-only build.
 #
 #   ./db/build_device_db.sh <catalogue_only.db> <out-dir> [version]
 #
 # <catalogue_only.db> is the file you get by reassembling the published parts:
 #
-#   cat ypharma_catalogue_only.db.gz.part-* | gunzip > ypharma_catalogue_only.db
-#   sha256sum ypharma_catalogue_only.db     # expect 691d1af669841d63802a0e30ca7672e3…
+#   cat pharmadex_catalogue_only.db.gz.part-* | gunzip > pharmadex_catalogue_only.db
+#   sha256sum pharmadex_catalogue_only.db     # expect 691d1af669841d63802a0e30ca7672e3…
 #
 # Output in <out-dir>: catalogue.v1.db, catalogue.v1.db.gz, catalogue.version.txt.
 # See DEVICE-DB.md for what is in the build, what was dropped and why.
@@ -96,7 +96,7 @@ INSERT INTO d.data_release
    rule_count, pair_count, search_checksum, is_current)
 VALUES (
   4, '$BUILT',
-  'device build from ypharma_catalogue_only.db; leaflet text and product_interaction excluded',
+  'device build from pharmadex_catalogue_only.db; leaflet text and product_interaction excluded',
   (SELECT count(*) FROM d.product),
   0,
   (SELECT count(*) FROM d.interaction_text),
@@ -106,11 +106,11 @@ VALUES (
 
 CREATE TABLE d.build_info (key TEXT PRIMARY KEY, value TEXT);
 INSERT INTO d.build_info VALUES
-  ('format', 'yp-db'),
+  ('format', 'pd-db'),
   ('format_version', '1'),
   ('version', '$VERSION'),
   ('built_at', '$BUILT'),
-  ('source_file', 'ypharma_catalogue_only.db'),
+  ('source_file', 'pharmadex_catalogue_only.db'),
   ('products', (SELECT count(*) FROM d.product)),
   ('pairs', (SELECT count(*) FROM d.interaction_pair)),
   ('interaction_texts', (SELECT count(*) FROM d.interaction_text)),
@@ -138,6 +138,14 @@ CREATE INDEX d.ix_ident_product        ON product_identifier(product_id);
 CREATE INDEX d.ix_dose_profile_product ON product_dose_profile(product_id);
 VACUUM;
 SQL
+
+# ---- the pharmadex names ---------------------------------------------------------------
+# The source catalogue is built outside this repo and carries the old yp_ prefix in its column
+# names and in the product/ingredient codes (yp_med, YP-MED-00001, ...). The device file is built
+# with the app's own names: the rename happens here, once, on the built file, and SQLite rewrites
+# the indexes and views that reference those columns with it. It also fails the build if anything
+# old is left, so a half-renamed file can never be published.
+python3 "$(dirname "$0")/rebrand_device_db.py" "$DB"
 
 # search_checksum: sha256 over product_id|name_key|name_key_ar in product_id order, so two builds
 # of the same data agree and a changed row changes the checksum.

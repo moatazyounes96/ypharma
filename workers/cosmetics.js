@@ -1,8 +1,8 @@
-// ypharma-cosmetics: live cosmetics prices from Chefaa, Bloom Pharmacy, Feel22 Egypt and Drug Eye (Egypt rows only).
+// pharmadex-cosmetics: live cosmetics prices from Chefaa, Bloom Pharmacy, Feel22 Egypt and Drug Eye (Egypt rows only).
 // GET /cosmetics?name=<catalog name>&size=<pack size text>&seq=<catalog row_no, optional>
 // Returns one offer per source plus the average of same-pack-size in-stock offers, with the count.
 // Sources are config entries: add or remove one here, no app update needed.
-const UA = 'ypharma-price-sync/1.0';
+const UA = 'pharmadex-price-sync/1.0';
 const DE_BASE = 'http://www.drugeye.pharorg.com/drugeyeapp/discount/stores.aspx';
 const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });

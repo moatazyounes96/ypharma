@@ -16,7 +16,7 @@ database disagree, this document is wrong and must be fixed the same day.
   labels by a published dataset, so the app labels them label-derived and quotes the
   label sentence.
 - 43 of those rows were loaded after the source CSV
-  `ypharma_interactions_zenodo_v4.csv` (2,472 rows) was built, and the two self-moiety
+  `pharmadex_interactions_zenodo_v4.csv` (2,472 rows) was built, and the two self-moiety
   rows below were never loaded, which is why the table holds 2,513 and not 2,472.
 
 ## Source 2: DDInter 2.0 (CC BY-NC-SA 4.0)

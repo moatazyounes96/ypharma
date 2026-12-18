@@ -1,11 +1,11 @@
-// ypharma-biocides: live antiseptic (biocide) prices from Lotus Pharmacy.
+// pharmadex-biocides: live antiseptic (biocide) prices from Lotus Pharmacy.
 // GET /biocides?name=<catalog name>&size=<pack size text, optional>
 // Returns one live offer per source, each carrying the time it was read.
 // Lotus answers plain requests: its search page lists product slugs, and every product page carries
 // schema.org Product JSON (name, price, currency, availability, image), so nothing is scraped by guesswork.
 // Seif is not here: it answers plain requests with Cloudflare's challenge, so Seif rows stay dated snapshots
 // in the pharmacy_prices table and the app shows their checked date next to the price.
-const UA = 'ypharma-price-sync/1.0';
+const UA = 'pharmadex-price-sync/1.0';
 const LOTUS = 'https://www.lotusonline.com';
 const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });

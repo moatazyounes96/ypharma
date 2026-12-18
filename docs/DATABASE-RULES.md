@@ -49,8 +49,8 @@ give yourself.
 The catalog name index is published as one compressed file on the site with a small version
 file next to it:
 
-- `https://ypharma.kineticegypt.com/names.v3.tsv.gz` (the index)
-- `https://ypharma.kineticegypt.com/names.version.txt` (the version check; `.json` is
+- `https://pharmadex.kineticegypt.com/names.v3.tsv.gz` (the index)
+- `https://pharmadex.kineticegypt.com/names.version.txt` (the version check; `.json` is
   refused by the site with a 403)
 
 The app checks the version, downloads the file once when it changed, and caches it. It does
@@ -72,7 +72,7 @@ count toward the 5 GB.
 ## 6. Credentials
 
 - The database passwords and service keys are in the secrets file on his Google Drive,
-  `ypharma-keys-and-secrets-<date>.txt`. Read them from there.
+  `pharmadex-keys-and-secrets-<date>.txt`. Read them from there.
 - Passwords never go in a message, a chat, a commit or a document. If you must hand a
   password to a person, put it in the vault and send the vault link.
 - Connect through the pooler: `aws-1-eu-west-1.pooler.supabase.com:5432`, user

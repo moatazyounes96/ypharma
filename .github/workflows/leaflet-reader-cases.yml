@@ -63,9 +63,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
@@ -78,9 +78,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
 
       - name: Run the five leaflet reader cases
@@ -88,8 +88,8 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:testDebugUnitTest \
-            --tests "com.younes.ypharma.LeafletReaderTest" --stacktrace 2>&1 | tee -a leaflet-reader-test.log
-          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.ypharma.LeafletReaderTest.xml
+            --tests "com.younes.pharmadex.LeafletReaderTest" --stacktrace 2>&1 | tee -a leaflet-reader-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.LeafletReaderTest.xml
           if [ ! -f "$xml" ]; then
             echo "::error::the leaflet reader cases produced no result - they did not run"
             exit 1

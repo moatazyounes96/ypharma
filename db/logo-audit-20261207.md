@@ -316,7 +316,7 @@ note. Everything else matches its key.
 | mylan s.a.s-france | 0aea1dfedd | mark matches the key |
 | dbk | 40969c01fe | mark matches the key |
 | sunny pharmaceutical | 59a62adf39 | mark matches the key |
-| egypharma | be4771c068 | mark matches the key |
+| egpharmadex | be4771c068 | mark matches the key |
 | mira international | 075e61c65e | mark matches the key |
 | october pharma | 1a14fb4d5a | mark matches the key |
 | sovalue | a552cc12d6 | mark matches the key |

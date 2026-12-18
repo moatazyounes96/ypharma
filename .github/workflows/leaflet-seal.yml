@@ -25,16 +25,16 @@ jobs:
       - name: Fetch the published leaflet
         run: |
           set -euo pipefail
-          curl -sS -o /tmp/leaflet.v1.db.gz https://ypharma.kineticegypt.com/db/leaflet.v1.db.gz
+          curl -sS -o /tmp/leaflet.v1.db.gz https://pharmadex.kineticegypt.com/db/leaflet.v1.db.gz
           ls -l /tmp/leaflet.v1.db.gz
           sha256sum /tmp/leaflet.v1.db.gz
 
       - name: Seal it with the app's file key
         env:
-          YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
+          PD_FILE_KEY_B64: lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=
         run: |
           set -euo pipefail
-          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['YP_FILE_KEY_B64']).hex())")
+          keyhex=$(python3 -c "import base64,os;print(base64.b64decode(os.environ['PD_FILE_KEY_B64']).hex())")
           python3 ci/pack_file.py enc /tmp/leaflet.v1.db.gz /tmp/leaflet.v1.db.gz.ypenc "$keyhex"
           ls -l /tmp/leaflet.v1.db.gz.ypenc
           sha256sum /tmp/leaflet.v1.db.gz.ypenc
@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "dir=/public_html/ypharma.kineticegypt.com/db/v2" \
+            -F "dir=/public_html/pharmadex.kineticegypt.com/db/v2" \
             -F "file-1=@/tmp/leaflet.v1.db.gz.ypenc")
           echo "$out" | head -c 600; echo
           echo "$out" | grep -q '"status":1' && echo "uploaded sealed leaflet" || echo "::error::upload refused"

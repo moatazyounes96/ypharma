@@ -3,7 +3,7 @@
 # produces a per-function table plus the frames behind it. Nothing here posts to Talk: the
 # composer is opened and abandoned, so the sweep cannot leave content in the live community.
 # Run 1 lessons: the detail header scrolls away with the page (scroll_to_top before its controls),
-# the bookmark check must read yp_saved itself, and a failed sign-in must not sink the tab blocks -
+# the bookmark check must read pd_saved itself, and a failed sign-in must not sink the tab blocks -
 # they fall back to guest mode and the login screen's own error text is captured.
 FULL = {}
 # A product whose manufacturer has a hosted logo with light ink (company_logo_ink), used by
@@ -69,7 +69,7 @@ def _clean_launch():
 
 def _on_login_screen(ns=None):
     t = ' | '.join(texts(ns if ns is not None else dump()))
-    return bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t))
+    return bool(re.search(r'Sign In to pharmadex|تسجيل الدخول', t))
 
 import os as _os
 
@@ -124,13 +124,13 @@ def _home_top(max_swipes=6):
     return False
 
 def _saved_prefs():
-    return adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_recents.xml')
+    return adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_recents.xml')
 
 def _full_guest():
     if not _clean_launch():
         _v('app_launch', False, 'never reached the sign-in screen'); return
     ns = step('f01_login_screen')
-    _v('app_launch', bool(find(r'Sign In to ypharma|تسجيل الدخول', ns=ns)))
+    _v('app_launch', bool(find(r'Sign In to pharmadex|تسجيل الدخول', ns=ns)))
     if not tap(r'Continue as Guest|متابعة كزائر', wait=8):
         _v('guest_mode', False, 'no guest control on the sign-in screen'); return
     time.sleep(5); dismiss()
@@ -139,7 +139,7 @@ def _full_guest():
     _v('guest_mode', bool(re.search(r'What are you looking for|عن ماذا تبحث', t)))
     _v('home_quick_tools', bool(re.search(r'QUICK TOOLS|الأدوات السريعة', t)))
     _v('home_categories', bool(re.search(r'OFFICIAL EDA CATEGORIES|الأقسام المعتمدة', t)))
-    _v('home_no_login_wall', not bool(re.search(r'Sign In to ypharma|تسجيل الدخول', t)))
+    _v('home_no_login_wall', not bool(re.search(r'Sign In to pharmadex|تسجيل الدخول', t)))
 
 def _full_search_en():
     _b140_search('Yasmin', 'f03_en_search', {})
@@ -166,10 +166,10 @@ def _full_detail_en():
     time.sleep(1)
     prefs = _saved_prefs()
     saved_block = ''
-    m = re.search(r'name="yp_saved"[^>]*>(.*?)</string>', prefs, re.S)
+    m = re.search(r'name="pd_saved"[^>]*>(.*?)</string>', prefs, re.S)
     if m:
         saved_block = m.group(1)
-    _v('save_written', bool(re.search(r'Yasmin', saved_block)), 'yp_saved=%r' % saved_block[:120])
+    _v('save_written', bool(re.search(r'Yasmin', saved_block)), 'pd_saved=%r' % saved_block[:120])
     # --- manufacturer card and its logo ---
     for _ in range(7):
         if find(r'^(Manufacturer|المصنع)$'):
@@ -357,7 +357,7 @@ def _login_any_lang():
         log('  pw dots', L, 'expected', len(QA_PW))
         if L == len(QA_PW):
             key(4); time.sleep(1)
-            tap(r'Sign In to ypharma|دخول لمنصة ypharma|^تسجيل الدخول$', wait=10)
+            tap(r'Sign In to pharmadex|دخول لمنصة pharmadex|^تسجيل الدخول$', wait=10)
             break
     for _ in range(12):
         if find(r'What are you looking for|عن ماذا تبحث'):
@@ -368,7 +368,7 @@ def _login_any_lang():
 def _full_signin_keeps_language():
     """The real user path main asked for: browse as a guest in Arabic, then sign in, and the
     language must survive. _full_signed_in() cannot answer this, because its clean launch runs
-    pm clear, which also wipes the stored language pref (yp_language, I18n.kt) - there the app
+    pm clear, which also wipes the stored language pref (pd_language, I18n.kt) - there the app
     legitimately comes back in its default English. Nothing is wiped here between setting Arabic
     and signing in."""
     if not _clean_launch():
@@ -1042,18 +1042,18 @@ def _write_language_pref(lang):
     language. Values come from AppLanguage.raw: english, arabic, both."""
     adb('shell', 'am', 'force-stop', PKG); time.sleep(1.5)
     xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
-           '<map>\n    <string name="yp_language">%s</string>\n</map>\n' % lang)
-    with open('/tmp/yp_settings.xml', 'w') as f:
+           '<map>\n    <string name="pd_language">%s</string>\n</map>\n' % lang)
+    with open('/tmp/pd_settings.xml', 'w') as f:
         f.write(xml)
-    # The app reads yp_language from shared_prefs/yp_settings.xml (AppSettings.init). A root cp into
+    # The app reads pd_language from shared_prefs/pd_settings.xml (AppSettings.init). A root cp into
     # /data/data fails on this image ("FAILED" in run 47810906966), so write it as the app itself
     # through run-as, which is what a debuggable build allows.
     import base64 as _b64
     b64 = _b64.b64encode(xml.encode('utf-8')).decode('ascii')
     out = adb('shell', 'run-as', PKG, 'sh', '-c',
-              "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/yp_settings.xml'" % b64)
-    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_settings.xml') or ''
-    log('  language pref written:', lang, 'ok' if 'yp_language' in got else 'FAILED',
+              "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/pd_settings.xml'" % b64)
+    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_settings.xml') or ''
+    log('  language pref written:', lang, 'ok' if 'pd_language' in got else 'FAILED',
         (out or '').strip()[:120])
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(9)
@@ -2274,7 +2274,7 @@ def _published_version():
 
 
 def _installed_version():
-    out = adb('shell', 'dumpsys', 'package', 'com.ypharma.app')
+    out = adb('shell', 'dumpsys', 'package', 'com.pharmadex.app')
     m = re.search(r'versionCode=(\d+)', out)
     n = re.search(r'versionName=(\S+)', out)
     return (int(m.group(1)) if m else None, n.group(1) if n else None)
@@ -2760,7 +2760,7 @@ def _full_home_slider_bleed():
     inside the page padding. It is not the shipped default and he has not answered yet, so this leg
     exists to show him the choice, not to judge the app."""
     started = False
-    for comp in ('%s/com.younes.ypharma.MainActivity' % PKG, '%s/.MainActivity' % PKG):
+    for comp in ('%s/com.younes.pharmadex.MainActivity' % PKG, '%s/.MainActivity' % PKG):
         adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
         adb('shell', 'am', 'start', '-n', comp, '--es', 'slide_variant', 'bleed')
         time.sleep(7); dismiss()
@@ -2793,7 +2793,7 @@ def _full_home_slider_empty():
     makes its absence a proof that the section is gone rather than scrolled away.
     """
     started = False
-    for comp in ('%s/com.younes.ypharma.MainActivity' % PKG, '%s/.MainActivity' % PKG):
+    for comp in ('%s/com.younes.pharmadex.MainActivity' % PKG, '%s/.MainActivity' % PKG):
         adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
         adb('shell', 'am', 'start', '-n', comp, '--es', 'slide_variant', 'empty')
         time.sleep(7); dismiss()
@@ -3189,7 +3189,7 @@ def suite_b131c():
     if not launch():
         log('!! launch failed'); return
     time.sleep(2)
-    res['signin'] = bool(find(r'Sign In to ypharma|name@example\.com'))
+    res['signin'] = bool(find(r'Sign In to pharmadex|name@example\.com'))
     if not login_qa():
         log('!! viewer login failed'); return
     ensure(); time.sleep(2)
@@ -3262,7 +3262,7 @@ def suite_b131b():
     if not launch():
         log('!! relaunch after pm clear failed'); return
     time.sleep(2)
-    res['signin_after_clear'] = bool(find(r'Sign In to ypharma|name@example\.com'))
+    res['signin_after_clear'] = bool(find(r'Sign In to pharmadex|name@example\.com'))
     step('b131b_signin_after_clear')
     log('  sign-in screen after clear:', res['signin_after_clear'])
     QA_EMAIL = os.environ.get('QA_EMAIL', '')
@@ -3305,7 +3305,7 @@ _atexit_b131b.register(_b131b_main)
 
 
 # ---------------- suite b131: another person's uploaded photo in Talk and in the DM header ----------------
-PHOTO_CRED_URL = 'https://ypharma.kineticegypt.com/qa-photo.txt'
+PHOTO_CRED_URL = 'https://pharmadex.kineticegypt.com/qa-photo.txt'
 
 def _photo_creds():
     try:
@@ -3396,12 +3396,12 @@ import subprocess, base64, re, time, os, shlex, json, urllib.request
 
 OUT = 'out'
 os.makedirs(OUT, exist_ok=True)
-PKG = 'com.ypharma.app'
+PKG = 'com.pharmadex.app'
 n = 0
 SUITE = os.environ.get('SUITE', 'all')
 QA_EMAIL = os.environ.get('QA_EMAIL', '')
 QA_PW = os.environ.get('QA_PW', '')
-OTP_URL = 'https://ypharma.kineticegypt.com/qa-otp.txt'
+OTP_URL = 'https://pharmadex.kineticegypt.com/qa-otp.txt'
 REP = open(OUT + '/report.txt', 'w')
 try:
     _vp = subprocess.run(['adb', 'shell', 'dumpsys', 'package', PKG], capture_output=True).stdout.decode('utf8', 'ignore')
@@ -3773,7 +3773,7 @@ def launch():
     # software-GPU runner (observed 3.6-4.1s frames in ui1061); give it 3 minutes
     # and relaunch if the process died quietly.
     for i in range(60):
-        if find(r'Sign In to ypharma|What are you looking for|Continue as Guest|عن ماذا تبحث|الأقسام المعتمدة|متابعة كزائر|تسجيل الدخول'):
+        if find(r'Sign In to pharmadex|What are you looking for|Continue as Guest|عن ماذا تبحث|الأقسام المعتمدة|متابعة كزائر|تسجيل الدخول'):
             return True
         if i == 30 and PKG not in fg():
             log('  launch: app process gone at 45s, relaunching')
@@ -4104,10 +4104,10 @@ def login_qa():
         log('  pw dots', L, 'expected', len(QA_PW))
         if L == len(QA_PW):
             key(4); time.sleep(1)
-            tap(r'Sign In to ypharma', wait=10)
+            tap(r'Sign In to pharmadex', wait=10)
             break
     for _ in range(10):
-        if not find(r'Sign In to ypharma'):
+        if not find(r'Sign In to pharmadex'):
             break
         time.sleep(2)
     time.sleep(3); dismiss(); ensure()
@@ -4469,7 +4469,7 @@ if SUITE in ('ui1061', 'all'):
 if SUITE in ('settings', 'all'):
     guard(suite_settings, 'settings')
 open(OUT + '/crash.txt', 'w').write(adb('logcat', '-d', '-s', 'AndroidRuntime:E'))
-open(OUT + '/logcat_ypharma.txt', 'w').write(adb('logcat', '-d', '-t', '3000'))
+open(OUT + '/logcat_pharmadex.txt', 'w').write(adb('logcat', '-d', '-t', '3000'))
 log('DONE')
 
 def suite_signup_shot():
@@ -4967,7 +4967,7 @@ def suite_newui12():
         log('!! not on home, aborting')
         return
     step('en_home')
-    tapxy(357, 71, wait=4)      # language toggle in the ypharma header
+    tapxy(357, 71, wait=4)      # language toggle in the pharmadex header
     time.sleep(3)
     step('ar_home_unselected')
     tapxy(540, 2054, wait=3)    # talk in the nav bar
@@ -5028,24 +5028,24 @@ if SUITE in ('newui13',):
 
 def set_arabic():
     """Arabic without touching the language toggle: write the app's own pref.
-    yp_settings / yp_language = arabic (I18n.kt, object AppSettings)."""
+    pd_settings / pd_language = arabic (I18n.kt, object AppSettings)."""
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(8)
     adb('shell', 'am', 'force-stop', PKG); time.sleep(2)
     xml = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n'
-           '<map>\n    <string name="yp_language">arabic</string>\n</map>\n')
-    with open('/tmp/yp_settings.xml', 'w') as f:
+           '<map>\n    <string name="pd_language">arabic</string>\n</map>\n')
+    with open('/tmp/pd_settings.xml', 'w') as f:
         f.write(xml)
-    adb('push', '/tmp/yp_settings.xml', '/data/local/tmp/yp_settings.xml')
+    adb('push', '/tmp/pd_settings.xml', '/data/local/tmp/pd_settings.xml')
     d = '/data/data/%s/shared_prefs' % PKG
-    f = d + '/yp_settings.xml'
+    f = d + '/pd_settings.xml'
     adb('shell', 'mkdir', '-p', d)
-    out = adb('shell', 'cp', '/data/local/tmp/yp_settings.xml', f)
+    out = adb('shell', 'cp', '/data/local/tmp/pd_settings.xml', f)
     uid = adb('shell', 'stat', '-c', '%u:%g', '/data/data/%s' % PKG).strip()
     if uid:
         adb('shell', 'chown', uid, f); adb('shell', 'chmod', '660', f); adb('shell', 'restorecon', f)
     got = adb('shell', 'cat', f)
-    log('  prefs written:', ('yp_language' in got), out.strip()[:120])
+    log('  prefs written:', ('pd_language' in got), out.strip()[:120])
 
 def assert_arabic(tag):
     ns = dump()
@@ -5185,7 +5185,7 @@ def suite_b105():
         time.sleep(2)
         step('b105_update_tap')
         ns = dump()
-        on_upd = bool(find(r'التحديثات|Updates', ns=ns)) and 'ypharma' in fg()
+        on_upd = bool(find(r'التحديثات|Updates', ns=ns)) and 'pharmadex' in fg()
         log('  on updates page:', on_upd)
         log('  after update tap texts:', ' | '.join(texts(ns))[:300])
     else:
@@ -5356,10 +5356,10 @@ def suite_b106_settings():
         if ok_ar:
             assert_arabic('post_switch_home')
             step('b106_ar_home')
-        with open('/tmp/yp_settings_en.xml', 'w') as f:
-            f.write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <string name="yp_language">english</string>\n</map>\n')
-        adb('push', '/tmp/yp_settings_en.xml', '/data/local/tmp/yp_settings_en.xml')
-        adb('shell', 'run-as', PKG, 'cp', '/data/local/tmp/yp_settings_en.xml', 'shared_prefs/yp_settings.xml')
+        with open('/tmp/pd_settings_en.xml', 'w') as f:
+            f.write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <string name="pd_language">english</string>\n</map>\n')
+        adb('push', '/tmp/pd_settings_en.xml', '/data/local/tmp/pd_settings_en.xml')
+        adb('shell', 'run-as', PKG, 'cp', '/data/local/tmp/pd_settings_en.xml', 'shared_prefs/pd_settings.xml')
         adb('shell', 'am', 'force-stop', PKG); time.sleep(2)
         adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(10)
         step('b106_en_home_after_switch')
@@ -5525,20 +5525,20 @@ def set_appearance(style, mode, bg, accent, shape=0):
            '    <int name="shape" value="%d" />\n'
            '    <int name="accent" value="%d" />\n'
            '</map>\n') % (style, mode, bg, shape, accent)
-    with open('/tmp/yp_appearance.xml', 'w') as f:
+    with open('/tmp/pd_appearance.xml', 'w') as f:
         f.write(xml)
     want = 'value="%d"' % accent
     adb('shell', 'am', 'force-stop', PKG)
     time.sleep(1.0)
-    adb('push', '/tmp/yp_appearance.xml', '/data/local/tmp/yp_appearance.xml')
+    adb('push', '/tmp/pd_appearance.xml', '/data/local/tmp/pd_appearance.xml')
     # v11: run 101 showed run-as returning nothing on a fresh install, so the
     # whole matrix silently ran on the default theme. Write through root first
     # (the emulator is userdebug), keep run-as as a fallback, and log raw output
     # when both paths fail.
     d = '/data/data/%s/shared_prefs' % PKG
-    f = d + '/yp_appearance.xml'
+    f = d + '/pd_appearance.xml'
     adb('shell', 'mkdir', '-p', d)
-    adb('shell', 'cp', '/data/local/tmp/yp_appearance.xml', f)
+    adb('shell', 'cp', '/data/local/tmp/pd_appearance.xml', f)
     uid = adb('shell', 'stat', '-c', '%u:%g', '/data/data/%s' % PKG).strip()
     if uid:
         adb('shell', 'chown', uid, f)
@@ -5552,8 +5552,8 @@ def set_appearance(style, mode, bg, accent, shape=0):
     if ok_xml(got_root):
         return True
     adb('shell', 'run-as', PKG, 'mkdir', '-p', 'shared_prefs')
-    adb('shell', 'run-as', PKG, 'cp', '/data/local/tmp/yp_appearance.xml', 'shared_prefs/yp_appearance.xml')
-    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_appearance.xml')
+    adb('shell', 'run-as', PKG, 'cp', '/data/local/tmp/pd_appearance.xml', 'shared_prefs/pd_appearance.xml')
+    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_appearance.xml')
     if ok_xml(got):
         return True
     log('   prefs debug root=%r runas=%r uid=%r who=%r' % (
@@ -6807,8 +6807,8 @@ if SUITE in ('b129',):
 
 def _prefs(tag):
     try:
-        r = subprocess.run(['adb', 'shell', 'run-as', 'com.ypharma.app', 'cat',
-                            '/data/data/com.ypharma.app/shared_prefs/yp_recents.xml'],
+        r = subprocess.run(['adb', 'shell', 'run-as', 'com.pharmadex.app', 'cat',
+                            '/data/data/com.pharmadex.app/shared_prefs/pd_recents.xml'],
                            capture_output=True, text=True, timeout=30)
         txt = (r.stdout or '').replace('\n', ' ')
         log('  PREFS', tag, txt[:1200])
@@ -8698,7 +8698,7 @@ def suite_torvast():
                 # a build signed with another key will not install over the CI build: remove it first,
                 # which is also what a fresh user has (no previous install)
                 rec.append('first install attempt: %s' % out.strip()[:300])
-                adb('uninstall', 'com.ypharma.app')
+                adb('uninstall', 'com.pharmadex.app')
                 out = adb('install', '-d', f)
             rec.append('install shipped build: %s' % out.strip()[:300])
             log('  [torvast] install:', out.strip()[:200])
@@ -8746,7 +8746,7 @@ def suite_v3keys():
     """The stored keys, reopened. A recents entry and a saved entry are written on the device and read
     back later, so a compile cannot prove them and a fresh install never exercises them.
 
-    The proof is not the screen: the app logs one line per detail open ("YpIdentity ... by product_id=...")
+    The proof is not the screen: the app logs one line per detail open ("PdIdentity ... by product_id=...")
     and this leg checks that line carries the same product_id the preferences hold. Run 48348338923
     taught three harness lessons the hard way: the detail page needs a wait before its text is dumped,
     Home shows the product name twice (a recent-search chip above the recents row) so the row must be
@@ -8772,7 +8772,7 @@ def suite_v3keys():
         return re.findall(r'"p":"([0-9a-fA-F-]{36})"', block)
 
     def identity_log():
-        return adb('logcat', '-d', '-s', 'YpIdentity:I')
+        return adb('logcat', '-d', '-s', 'PdIdentity:I')
 
     def opened_ids():
         return re.findall(r'by product_id=([0-9a-fA-F-]{36})', identity_log())
@@ -8824,11 +8824,11 @@ def suite_v3keys():
     rec.append('identity log after opening:\n' + identity_log()[:2000])
     _v('v3k_open_by_product_id', bool(first_ids),
        'the open logged a product_id (%s)' % (first_ids[-1] if first_ids else 'none'))
-    recents = prefs_block('yp_recents')
-    rec.append('yp_recents=%r' % recents[:600])
+    recents = prefs_block('pd_recents')
+    rec.append('pd_recents=%r' % recents[:600])
     rec_ids = stored_ids(recents)
     _v('v3k_recent_stored_product_id', bool(rec_ids),
-       'yp_recents holds product_id %s' % (rec_ids[0] if rec_ids else 'none'))
+       'pd_recents holds product_id %s' % (rec_ids[0] if rec_ids else 'none'))
     if first_ids and rec_ids:
         _v('v3k_recent_key_matches', first_ids[-1] == rec_ids[0],
            'opened %s, stored %s' % (first_ids[-1], rec_ids[0]))
@@ -8838,11 +8838,11 @@ def suite_v3keys():
     saved_ok = tap(r'Save drug|حفظ الدواء', wait=3)
     _v('v3k_save_button', saved_ok, 'bookmark control found at the top of the page')
     time.sleep(1)
-    saved = prefs_block('yp_saved')
-    rec.append('yp_saved=%r' % saved[:600])
+    saved = prefs_block('pd_saved')
+    rec.append('pd_saved=%r' % saved[:600])
     save_ids = stored_ids(saved)
     _v('v3k_saved_stored_product_id', bool(save_ids),
-       'yp_saved holds product_id %s' % (save_ids[0] if save_ids else 'none'))
+       'pd_saved holds product_id %s' % (save_ids[0] if save_ids else 'none'))
     if save_ids and rec_ids:
         _v('v3k_saved_key_matches', save_ids[0] == rec_ids[0],
            'saved %s, recents %s' % (save_ids[0], rec_ids[0]))
@@ -9006,19 +9006,19 @@ def suite_v3dept():
     _ensure_home(); _home_top(); time.sleep(1)
     keep('slide_inset', step('v3d_slide_inset'))
     shot('v3d_slide_inset')
-    # The component is applicationId + the activity's own class: the app id is com.ypharma.app and the
-    # namespace is com.younes.ypharma, so '-n PKG/.MainActivity' resolved to a class that does not exist,
+    # The component is applicationId + the activity's own class: the app id is com.pharmadex.app and the
+    # namespace is com.younes.pharmadex, so '-n PKG/.MainActivity' resolved to a class that does not exist,
     # the app stayed dead, the relaunch below started it with no extra, and run 48355791118 photographed
     # the default rail twice and called it a pair.
     adb('shell', 'logcat', '-c')
     adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
-    adb('shell', 'am', 'start', '-n', PKG + '/com.younes.ypharma.MainActivity', '-e', 'slide_variant', 'bleed'); time.sleep(9)
+    adb('shell', 'am', 'start', '-n', PKG + '/com.younes.pharmadex.MainActivity', '-e', 'slide_variant', 'bleed'); time.sleep(9)
     dismiss(); _ensure_home(); _home_top(); time.sleep(2)
     keep('slide_bleed', step('v3d_slide_bleed'))
     shot('v3d_slide_bleed')
-    slide_log = adb('logcat', '-d', '-s', 'YpSlide:I')
+    slide_log = adb('logcat', '-d', '-s', 'PdSlide:I')
     _v('v3d_slide_pair', 'variant=bleed' in slide_log,
-       'the bleed extra reached the app: %s' % (slide_log.strip().splitlines()[-1] if slide_log.strip() else 'no YpSlide line'))
+       'the bleed extra reached the app: %s' % (slide_log.strip().splitlines()[-1] if slide_log.strip() else 'no PdSlide line'))
 
     # 2. the chip row, Arabic, on a 360 dp screen. The chips are on the SEARCH screen, directly under
     # the box. Run 48355791118 looked for them on Home, which has no chip row at all, so it scored seven
@@ -9302,8 +9302,8 @@ def suite_v3leaflet():
 # Main's requirement (2026-12-09 20:15): prove the restore against an open database, not only the
 # round trip in a unit test. CI never runs the unit tests (the workflow builds with assembleDebug and
 # `:app:help` only), so the only proof that exists is this leg on the emulator.
-BACKUP_PASS = 'ypharma-backup-2026'
-BACKUP_BAD = 'ypharma-wrong-1234'
+BACKUP_PASS = 'pharmadex-backup-2026'
+BACKUP_BAD = 'pharmadex-wrong-1234'
 
 
 def _edit_nodes(ns=None):
@@ -9370,8 +9370,8 @@ def _saf_choose_folder(want=r'(?i)^downloads$'):
 
 
 def _backup_files():
-    out = adb('shell', 'find', '/sdcard', '-name', 'ypharma-reminders-*.ypbackup')
-    return [p.strip() for p in out.splitlines() if p.strip().endswith('.ypbackup')]
+    out = adb('shell', 'find', '/sdcard', '-name', 'pharmadex-reminders-*.pdbackup')
+    return [p.strip() for p in out.splitlines() if p.strip().endswith('.pdbackup')]
 
 
 def _first_bytes(path, n=8):
@@ -9787,7 +9787,7 @@ def suite_v3s04():
 # Moataz's report (main, 2026-12-09 20:43): the liquid glass style does nothing anywhere and neither do
 # the background styles. The cause was opaque pages painted over the theme's pattern, so every screen
 # buried it. A verdict cannot see this: the only evidence is the picture, so this suite writes the
-# appearance prefs directly (AppThemeState.init reads shared_prefs/yp_appearance.xml) and photographs
+# appearance prefs directly (AppThemeState.init reads shared_prefs/pd_appearance.xml) and photographs
 # Home and Settings in each state, plus Home in each of the four background styles.
 GLASS_STATES = [
     # (tag, style 0 standard / 1 glass, mode 0 light / 1 dark / 2 auto, bg 0..3)
@@ -9811,8 +9811,8 @@ def _write_appearance(style, mode, bg):
     import base64 as _b64
     b64 = _b64.b64encode(xml.encode('utf-8')).decode('ascii')
     adb('shell', 'run-as', PKG, 'sh', '-c',
-        "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/yp_appearance.xml'" % b64)
-    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_appearance.xml') or ''
+        "'mkdir -p shared_prefs && echo %s | base64 -d > shared_prefs/pd_appearance.xml'" % b64)
+    got = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_appearance.xml') or ''
     ok = 'name="style"' in got and ('value="%d"' % style) in got
     adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
     time.sleep(9)
@@ -10052,7 +10052,7 @@ def suite_v3band():
 
         # 2. Signup: the avatar picker, which derives its rows from the width
         adb('shell', 'am', 'force-stop', PKG); time.sleep(1)
-        adb('shell', 'am', 'start', '-n', PKG + '/com.younes.ypharma.MainActivity'); time.sleep(9)
+        adb('shell', 'am', 'start', '-n', PKG + '/com.younes.pharmadex.MainActivity'); time.sleep(9)
         dismiss(); time.sleep(1)
         if tap(CREATE, wait=4):
             time.sleep(3)
@@ -10162,12 +10162,12 @@ _atexit_update.register(_update_main)
 
 # ---------------- suite v3pub: the published build, on a device, against its own database --------------
 # Every other suite here installs the CI debug build, whose new-API catalogue points at the unified
-# project (YP_API_URL). The published 1.0.190 does not contain that host at all: it reads the four
+# project (PD_API_URL). The published 1.0.190 does not contain that host at all: it reads the four
 # older projects, and the catalogue view there stores 'supplement' singular while the app's department
 # code is 'supplements'. A dex shows what the app would ask for; only a device shows what it gets back.
 # So this suite installs the published APK and asks the supplements department directly.
 # The APK is the one the app_versions row hands out, not a literal file name: the constant here used
-# to be ypharma-1190.apk, and the day 1.0.204 was published this leg would have kept installing a
+# to be pharmadex-1190.apk, and the day 1.0.204 was published this leg would have kept installing a
 # build nobody runs and reporting green or red about it. Reading the row keeps the leg on the build
 # that is actually published, and a row that cannot be read fails the leg by name.
 def _published_apk_url():
@@ -10331,19 +10331,19 @@ def _set_remember(want):
 
 
 def _remember_pref():
-    """The marker 43971fc writes at a successful sign-in: yp_settings / yp_remember_me.
+    """The marker 43971fc writes at a successful sign-in: pd_settings / pd_remember_me.
 
     Read from the file rather than through the app, because the whole point is what survives a
     restart. 'absent' means the app has never recorded a choice, which the code treats as true.
     """
-    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_settings.xml') or ''
-    m = re.search(r'name="yp_remember_me"\s+value="(true|false)"', out)
+    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_settings.xml') or ''
+    m = re.search(r'name="pd_remember_me"\s+value="(true|false)"', out)
     return m.group(1) if m else 'absent'
 
 
 def _bio_stored():
-    """The stored biometric entry: yp_bio.xml holds a 'blob' string while biometric sign-in is enrolled."""
-    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/yp_bio.xml') or ''
+    """The stored biometric entry: pd_bio.xml holds a 'blob' string while biometric sign-in is enrolled."""
+    out = adb('shell', 'run-as', PKG, 'cat', 'shared_prefs/pd_bio.xml') or ''
     return 'blob' in out
 
 
@@ -10393,17 +10393,17 @@ def suite_v3remember():
         rec.append('== %s: wanted_checked=%s home=%s login=%s bio_stored_before=%s bio_stored_after=%s'
                    % (tag, want_checked, home, login, bio_before, bio_after))
         pref = _remember_pref()
-        rec.append('   marker yp_remember_me=%s' % pref)
+        rec.append('   marker pd_remember_me=%s' % pref)
         if want_checked:
             _v(tag + '_cold_start_home', home and not login, 'home=%s login=%s' % (home, login))
-            _v(tag + '_pref_true', pref == 'true', 'yp_remember_me=%s' % pref)
+            _v(tag + '_pref_true', pref == 'true', 'pd_remember_me=%s' % pref)
         else:
-            _v(tag + '_pref_false', pref == 'false', 'yp_remember_me=%s' % pref)
+            _v(tag + '_pref_false', pref == 'false', 'pd_remember_me=%s' % pref)
             _v(tag + '_cold_start_login', login and not home, 'home=%s login=%s' % (home, login))
             # The biometric entry has to be gone with the session. Two proofs: the stored blob is
             # cleared, and the quick sign-in button cannot get you in.
             _v(tag + '_biometric_cleared', not bio_after,
-               'yp_bio blob before=%s after=%s' % (bio_before, bio_after))
+               'pd_bio blob before=%s after=%s' % (bio_before, bio_after))
             if tap(r'Biometric Quick Sign In|\u062f\u062e\u0648\u0644 \u0633\u0631\u064a\u0639 \u0628\u0627\u0644\u0628\u0635\u0645\u0629', wait=3):
                 time.sleep(3); dismiss(); time.sleep(1)
                 ns2 = dump()

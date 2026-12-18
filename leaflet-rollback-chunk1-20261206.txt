@@ -1,5 +1,5 @@
 # Leaflet heading-split repair: chunk 1 rollback record
-# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# database: pharmadex-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
 # created: 2026-12-06T21:52+02:00
 # reason: the tightened boundary rule rejects a split after an abbreviation (H. pylori, e.g., i.e., I.V., i.v.,
 # G./C. lamblia) or a single letter. Each row below was written by chunk 1, failed that rule, and was rolled

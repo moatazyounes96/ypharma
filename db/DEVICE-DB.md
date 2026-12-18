@@ -9,7 +9,7 @@ server: it is the catalogue, repacked small enough to sit on a phone.
 | size on disk | 216,694,784 B (206.7 MiB) |
 | download | `catalogue.v1.db.gz`, 62,350,602 B (59.5 MiB), gzip -9 |
 | version | `2026121401` (same shape as the bundle: `yyyyMMddNN`) |
-| built | 2026-12-14, from `ypharma_catalogue_only.db` sha256 `691d1af6…876f2` |
+| built | 2026-12-14, from `pharmadex_catalogue_only.db` sha256 `691d1af6…876f2` |
 | contents | 81,191 products · 148,311 product-ingredient links · 116,244 interaction pairs · 1,262 interaction texts · 281 dose rules |
 
 ## What is in it
@@ -69,11 +69,11 @@ page reads `built_at` for the date and `build_info.version` for the version.
 
 ```bash
 # 1. the source: reassemble the published parts (Drive folder 1A3WIAEpRszVbjdV8e6wZM-ox0Dgy3TtF)
-cat ypharma_catalogue_only.db.gz.part-* | gunzip > ypharma_catalogue_only.db
-sha256sum ypharma_catalogue_only.db      # 691d1af669841d63802a0e30ca7672e30307ae03037c08e29ecbf8e4d79876f2
+cat pharmadex_catalogue_only.db.gz.part-* | gunzip > pharmadex_catalogue_only.db
+sha256sum pharmadex_catalogue_only.db      # 691d1af669841d63802a0e30ca7672e30307ae03037c08e29ecbf8e4d79876f2
 
 # 2. the build
-./db/build_device_db.sh ypharma_catalogue_only.db out/ 2026121401
+./db/build_device_db.sh pharmadex_catalogue_only.db out/ 2026121401
 # prints db_bytes, gz_bytes, gz_sha256, search_checksum
 ```
 

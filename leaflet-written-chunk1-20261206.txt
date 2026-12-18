@@ -1,5 +1,5 @@
 # Leaflet heading-split repair: chunk 1 result record
-# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# database: pharmadex-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
 # created: 2026-12-06T19:57:20+02:00
 # WRITTEN rows (116): leaflet_text_id | length after | md5(txt after). Roll back only a row whose current md5 equals this
 #   post-write md5, using the offsets in leaflet-offsets-chunk1-20261206.txt (replace the newline at each recorded byte offset with a space).

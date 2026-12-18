@@ -15,7 +15,7 @@
 set -o pipefail
 status=0
 
-CLASS="${PROOF_CLASS:-com.younes.ypharma.DoseAndSearchDeviceTest}"
+CLASS="${PROOF_CLASS:-com.younes.pharmadex.DoseAndSearchDeviceTest}"
 SHORT="${CLASS##*.}"
 LOG="device-${SHORT}.log"
 RESULTS="results-${SHORT}"
@@ -49,7 +49,7 @@ echo '--- which tests ran and how they ended:'
 grep -E 'STARTED|FAILED|PASSED|Tests on|tests completed|DEPTPROOF' "$LOG" | tail -40 || true
 echo '--- what each failure actually said (from the JUnit XML, because connectedAndroidTest does not print it):'
 grep -h -o 'message="[^"]*"' "$RESULTS"/debug/*.xml "$RESULTS"/*.xml 2>/dev/null | head -20 || true
-grep -h -E 'at com\.younes\.ypharma' "$RESULTS"/debug/*.xml "$RESULTS"/*.xml 2>/dev/null | head -10 || true
+grep -h -E 'at com\.younes\.pharmadex' "$RESULTS"/debug/*.xml "$RESULTS"/*.xml 2>/dev/null | head -10 || true
 echo '--- per-department counts printed by the test, when this is that class:'
 grep -E 'DEPTPROOF' "$LOG" | tail -30 || true
 
@@ -60,11 +60,11 @@ echo '--- the frames the tests wrote:'
 mkdir -p ./device-frames
 # No 2>/dev/null here: a silent run-as is how two runs reported "no frames" without saying why.
 echo "--- run-as listing (stderr visible on purpose):"
-adb shell run-as com.ypharma.app ls -l files; echo "run-as exit: $?"
+adb shell run-as com.pharmadex.app ls -l files; echo "run-as exit: $?"
 echo "--- external files dir:"
-adb shell ls -l /sdcard/Android/data/com.ypharma.app/files 2>&1 | head -20; echo "external exit: $?"
-for f in $(adb shell run-as com.ypharma.app ls files 2>/dev/null | tr -d '\r'); do adb exec-out run-as com.ypharma.app cat "files/$f" > "./device-frames/$f" || true; done
-adb pull /sdcard/Android/data/com.ypharma.app/files ./device-frames-external 2>/dev/null || true
+adb shell ls -l /sdcard/Android/data/com.pharmadex.app/files 2>&1 | head -20; echo "external exit: $?"
+for f in $(adb shell run-as com.pharmadex.app ls files 2>/dev/null | tr -d '\r'); do adb exec-out run-as com.pharmadex.app cat "files/$f" > "./device-frames/$f" || true; done
+adb pull /sdcard/Android/data/com.pharmadex.app/files ./device-frames-external 2>/dev/null || true
 cp -n ./device-frames-external/*.png ./device-frames/ 2>/dev/null || true
 ls -l ./device-frames || true
 exit "$status"

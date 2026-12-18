@@ -90,7 +90,7 @@ jobs:
           attempt=1
           while [ "$attempt" -le 4 ]; do
             echo "warm-up attempt $attempt"
-            ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.BackupRestoreTest' \
               -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
               --stacktrace > warm.log 2>&1 || true
             if have_jars; then echo "jars fetched on attempt $attempt"; exit 0; fi
@@ -110,7 +110,7 @@ jobs:
           failed=""
           for c in $classes; do
             echo "=== $c" | tee -a render.log
-            if ./gradlew :app:testDebugUnitTest --tests "com.younes.ypharma.$c" \
+            if ./gradlew :app:testDebugUnitTest --tests "com.younes.pharmadex.$c" \
                  -Proborazzi.test.record=true --stacktrace >> render.log 2>&1; then
               echo "  rendered" | tee -a render.log
             else

@@ -7,7 +7,7 @@
 # and its signed version file, and then reads both back from the Worker and fails if what is served
 # is not what was signed.
 #
-# The pack itself never enters git: nothing here reads ci/packs. Keys are the yp_ names only - the
+# The pack itself never enters git: nothing here reads ci/packs. Keys are the pd_ names only - the
 # older per-type object keys are gone and must not come back.
 name: Publish pack
 
@@ -33,8 +33,8 @@ jobs:
     timeout-minutes: 45
     env:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
-      R2_BUCKET: ypharma-leaflet
-      WORKER_BASE: https://ypharma-leaflet.moatazyounes96.workers.dev
+      R2_BUCKET: pharmadex-leaflet
+      WORKER_BASE: https://pharmadex-leaflet.moatazyounes96.workers.dev
       PACK: ${{ inputs.pack }}
       FOLDER: ${{ inputs.drive_folder_id }}
 
@@ -63,23 +63,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/pub
-          obj="/tmp/pub/yp_${PACK}.db.xz.ypenc"
+          obj="/tmp/pub/pd_${PACK}.db.xz.ypenc"
 
-          mapfile -t parts < <(find /tmp/drive -type f -name "yp_${PACK}.db.xz.ypenc.part*" | sort)
+          mapfile -t parts < <(find /tmp/drive -type f -name "pd_${PACK}.db.xz.ypenc.part*" | sort)
           if [ "${#parts[@]}" -gt 0 ]; then
             echo "assembling ${#parts[@]} parts"
             for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
             cat "${parts[@]}" > "$obj"
           else
-            single="$(find /tmp/drive -type f -name "yp_${PACK}.db.xz.ypenc" | head -1)"
+            single="$(find /tmp/drive -type f -name "pd_${PACK}.db.xz.ypenc" | head -1)"
             test -n "$single" || { echo "::error::no parts and no assembled file in the folder"; exit 1; }
             echo "one file, no split: $single"
             cp "$single" "$obj"
           fi
 
-          mapfile -t versions < <(find /tmp/drive -type f -name "yp_${PACK}.version*.txt" | sort)
+          mapfile -t versions < <(find /tmp/drive -type f -name "pd_${PACK}.version*.txt" | sort)
           if [ "${#versions[@]}" -ne 1 ]; then
-            echo "::error::expected exactly one yp_${PACK}.version*.txt, found ${#versions[@]}"
+            echo "::error::expected exactly one pd_${PACK}.version*.txt, found ${#versions[@]}"
             printf '  %s\n' "${versions[@]}"
             exit 1
           fi
@@ -105,19 +105,19 @@ jobs:
           set -euo pipefail
           aws configure set default.s3.multipart_threshold 64MB
           aws configure set default.s3.multipart_chunksize 64MB
-          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/yp_${PACK}.db.xz.ypenc" \
+          aws s3 cp "$PUB_OBJ" "s3://${R2_BUCKET}/pd_${PACK}.db.xz.ypenc" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type application/octet-stream --only-show-errors
-          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/yp_${PACK}.version.txt" \
+          aws s3 cp "$PUB_VERSION" "s3://${R2_BUCKET}/pd_${PACK}.version.txt" \
             --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
             --region auto --content-type "text/plain; charset=utf-8" --only-show-errors
-          echo "uploaded yp_${PACK}.db.xz.ypenc and yp_${PACK}.version.txt"
+          echo "uploaded pd_${PACK}.db.xz.ypenc and pd_${PACK}.version.txt"
 
       - name: Prove the served version and byte count through the Worker
         run: |
           set -euo pipefail
-          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/yp_${PACK}.version.txt"
-          curl -fsS -o /tmp/back.ypenc "${WORKER_BASE}/yp_${PACK}.db.xz.ypenc"
+          curl -fsS -o /tmp/back.version.txt "${WORKER_BASE}/pd_${PACK}.version.txt"
+          curl -fsS -o /tmp/back.ypenc "${WORKER_BASE}/pd_${PACK}.db.xz.ypenc"
 
           back_bytes=$(stat -c%s /tmp/back.ypenc)
           back_sha=$(sha256sum /tmp/back.ypenc | cut -d' ' -f1)
@@ -146,7 +146,7 @@ jobs:
             echo "| version | $back_version |"
             echo "| bytes | $back_bytes |"
             echo "| sha256 | \`$back_sha\` |"
-            echo "| object | \`yp_${PACK}.db.xz.ypenc\` |"
-            echo "| version file | \`yp_${PACK}.version.txt\` |"
+            echo "| object | \`pd_${PACK}.db.xz.ypenc\` |"
+            echo "| version file | \`pd_${PACK}.version.txt\` |"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "the served pack is the signed one, byte for byte"

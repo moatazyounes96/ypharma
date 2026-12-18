@@ -17,5 +17,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ypharma"
+rootProject.name = "pharmadex"
 include(":app")

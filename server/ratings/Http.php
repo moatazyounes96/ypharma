@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-namespace YouPharma\Ratings;
+namespace Pharmadex\Ratings;
 require_once __DIR__.'/Ratings.php';
-use YouPharma\Community\{SupabaseIdentityVerifier,AccessError};
+use Pharmadex\Community\{SupabaseIdentityVerifier,AccessError};
 final class CurlTransport {
  public static function request(string $url,array $headers):array {
   $ch=curl_init($url);if($ch===false)throw new \RuntimeException('transport');$body='';
@@ -28,6 +28,6 @@ final class RatingHttp {
    return [200,$this->ratings->summary($p['drug_id'],$p['information_revision'],$identity)];
   }catch(AccessError $e){return [$e->errorCode==='AUTH_REQUIRED'?401:503,['error'=>$e->errorCode]];}
   catch(RatingError|\JsonException $e){return [400,['error'=>$e instanceof RatingError?$e->getMessage():'INVALID_INPUT']];}
-  catch(\Throwable $e){error_log('[ypharma-ratings] '.$e->getMessage());return [503,['error'=>'SERVICE_UNAVAILABLE']];}
+  catch(\Throwable $e){error_log('[pharmadex-ratings] '.$e->getMessage());return [503,['error'=>'SERVICE_UNAVAILABLE']];}
  }
 }

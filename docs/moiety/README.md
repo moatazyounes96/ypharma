@@ -1,4 +1,4 @@
-# Moiety key derivation (ypharma clinical interactions)
+# Moiety key derivation (pharmadex clinical interactions)
 
 How the interaction checker decides that two ingredient rows are the same substance.
 

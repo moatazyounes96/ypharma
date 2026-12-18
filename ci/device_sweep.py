@@ -20,7 +20,7 @@ import subprocess
 import sys
 import time
 
-PKG = "com.ypharma.app"
+PKG = "com.pharmadex.app"
 OUT = sys.argv[1] if len(sys.argv) > 1 else "screens"
 os.makedirs(OUT, exist_ok=True)
 N = [0]
@@ -210,7 +210,7 @@ def type_query(text):
 def restart():
     adb("shell", "am", "force-stop", PKG)
     time.sleep(2)
-    adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    adb("shell", "am", "start", "-n", PKG + "/com.younes.pharmadex.MainActivity")
     time.sleep(14)
 
 
@@ -219,21 +219,21 @@ def force_language(arabic: bool):
 
     The walk switches the app to Arabic near its end and leaves it there, so the first run of this
     section photographed Arabic in both passes and English in neither. Tapping the header button only
-    works from the home screen, and the walk ends on a tool screen, so this edits "yp_language" in
-    place instead: the rest of yp_settings is read and written back untouched, because wiping the file
+    works from the home screen, and the walk ends on a tool screen, so this edits "pd_language" in
+    place instead: the rest of pd_settings is read and written back untouched, because wiping the file
     would also drop the theme and the guest session the frames depend on.
     """
     want = "arabic" if arabic else "english"
-    path = "shared_prefs/yp_settings.xml"
+    path = "shared_prefs/pd_settings.xml"
     current = adb("shell", "run-as", PKG, "cat", path)
-    if 'name="yp_language"' in current:
-        updated = re.sub(r'(<string name="yp_language">)[^<]*(</string>)',
+    if 'name="pd_language"' in current:
+        updated = re.sub(r'(<string name="pd_language">)[^<]*(</string>)',
                          lambda m: m.group(1) + want + m.group(2), current)
     elif "</map>" in current:
-        updated = current.replace("</map>", '<string name="yp_language">%s</string></map>' % want)
+        updated = current.replace("</map>", '<string name="pd_language">%s</string></map>' % want)
     else:
         updated = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
-                   '<map><string name="yp_language">%s</string></map>' % want)
+                   '<map><string name="pd_language">%s</string></map>' % want)
     adb("shell", "am", "force-stop", PKG)
     adb_in(updated, "shell", "run-as", PKG, "tee", path)
     got = adb("shell", "run-as", PKG, "cat", path)
@@ -246,7 +246,7 @@ def capture_states():
     """No results, one character, an absurd name, the print junk, a double tap, back from a tool, and
     200% font scale. Each frame is named state-*, so a reviewer can find them apart from the walk."""
     print("== states")
-    force_language(os.environ.get("YP_LOCALE", "").startswith("ar"))
+    force_language(os.environ.get("PD_LOCALE", "").startswith("ar"))
     type_query("zzzzzz")
     shot("state-no-results")
 
@@ -255,7 +255,7 @@ def capture_states():
 
     type_query("Diorshow")
     shot("state-long-name")
-    xy = find(ui(), ['resource-id="yp-result-card"'])
+    xy = find(ui(), ['resource-id="pd-result-card"'])
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
         time.sleep(7)
@@ -270,13 +270,13 @@ def capture_states():
 
     # A tool screen, then the back key: where a user lands is part of the review.
     restart()
-    step("state-tool-then-back", ['resource-id="yp-tool-dose"', "حساب الجرعة", "Dose", "جرعة"], wait=6)
+    step("state-tool-then-back", ['resource-id="pd-tool-dose"', "حساب الجرعة", "Dose", "جرعة"], wait=6)
     back()
     time.sleep(2)
     shot("state-after-back-from-tool")
 
     # The same tab tapped twice, which is the cheapest thing a user does that a screen may not expect.
-    xy = find(ui(), ['resource-id="nav-tools"', 'resource-id="yp-tab-tools"', "أدوات", "Tools"])
+    xy = find(ui(), ['resource-id="nav-tools"', 'resource-id="pd-tab-tools"', "أدوات", "Tools"])
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
         time.sleep(1)
@@ -292,7 +292,7 @@ def capture_states():
     shot("state-font200-home")
     type_query("panadol")
     shot("state-font200-results")
-    xy = find(ui(), ['resource-id="yp-result-card"'])
+    xy = find(ui(), ['resource-id="pd-result-card"'])
     if xy is None:
         # At 200% the first card can sit below the fold, so fall back to the lowest text match on
         # screen rather than skipping the state entirely (it was skipped in both passes first time).
@@ -307,7 +307,7 @@ def capture_states():
     else:
         WARN.append("states: no product card tappable at 200% font scale")
     restart()
-    xy = find(ui(), ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "الإعدادات", "Settings"])
+    xy = find(ui(), ['resource-id="nav-more"', 'resource-id="pd-tab-more"', "الإعدادات", "Settings"])
     if xy:
         adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
         time.sleep(4)
@@ -326,8 +326,8 @@ def main():
     # Arabic on the device, not through the UI: the walk has never reached the language switch before
     # it finishes, and a locale is what a real Arabic user's phone actually has. This needs root, which
     # the google_apis image allows, and a framework restart for the locale to take.
-    if os.environ.get("YP_LOCALE", "").startswith("ar"):
-        # The app's language is its own setting ("yp_language" in yp_settings, values english/arabic),
+    if os.environ.get("PD_LOCALE", "").startswith("ar"):
+        # The app's language is its own setting ("pd_language" in pd_settings, values english/arabic),
         # not the device locale: an ar-EG phone still draws this app in English. Two attempts, both
         # without tapping through the UI: write the setting the way the app stores it, and if the first
         # screen still comes back English, press the header's language button as the fallback a user
@@ -335,11 +335,11 @@ def main():
         print("== app language: Arabic")
         adb("shell", "am", "force-stop", PKG)
         prefs = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>'
-                 '<map><string name="yp_language">arabic</string></map>')
+                 '<map><string name="pd_language">arabic</string></map>')
         adb("shell", "run-as", PKG, "mkdir", "-p", "shared_prefs")
-        adb_in(prefs, "shell", "run-as", PKG, "tee", "shared_prefs/yp_settings.xml")
-        got = adb("shell", "run-as", PKG, "cat", "shared_prefs/yp_settings.xml")
-        print("  yp_settings now: " + " ".join(got.split())[:140])
+        adb_in(prefs, "shell", "run-as", PKG, "tee", "shared_prefs/pd_settings.xml")
+        got = adb("shell", "run-as", PKG, "cat", "shared_prefs/pd_settings.xml")
+        print("  pd_settings now: " + " ".join(got.split())[:140])
         if "arabic" not in got:
             WARN.append("the language setting did not land on the device")
 
@@ -356,14 +356,14 @@ def main():
     print("== launch")
     # -W makes the platform report its own launch numbers: WaitTime is until the activity is
     # visible, TotalTime is until it has drawn its first frame. Both are milliseconds.
-    launch = adb("shell", "am", "start", "-W", "-n", PKG + "/com.younes.ypharma.MainActivity")
+    launch = adb("shell", "am", "start", "-W", "-n", PKG + "/com.younes.pharmadex.MainActivity")
     with open(os.path.join(OUT, "launch-am-start-W.txt"), "w") as f:
         f.write(launch)
     print("  " + " ".join(l for l in launch.splitlines() if "Time:" in l or "Status:" in l))
     time.sleep(9)
     check_alive("launch")
     xml = shot("launch")
-    if os.environ.get("YP_LOCALE", "").startswith("ar") and not is_arabic(xml):
+    if os.environ.get("PD_LOCALE", "").startswith("ar") and not is_arabic(xml):
         print("  still English; pressing the header language button")
         tap(["ع"], "the language button")
         time.sleep(4)
@@ -427,12 +427,12 @@ def main():
                 # 49172859976 spent five steps photographing the launcher. uiautomator still reports a
                 # card the keyboard overlaps, so the tap does not need the keyboard dismissed.
                 # The card is the lowest match on screen: the field and the header are above it.
-                # By identity, not by words: the card carries yp-result-card as a resource-id in a
+                # By identity, not by words: the card carries pd-result-card as a resource-id in a
                 # debug build (testTagsAsResourceId), so no rule about node order can pick the field.
-                matches = find_all(ui(), ['resource-id="yp-result-card"'])
+                matches = find_all(ui(), ['resource-id="pd-result-card"'])
                 xy = matches[0] if matches else None
                 if xy is None:
-                    WARN.append("no node carried yp-result-card; falling back to the lowest text match")
+                    WARN.append("no node carried pd-result-card; falling back to the lowest text match")
                     matches = find_all(ui(), ["Panadol Extra", "Panadol"], skip_input=True)
                     xy = max(matches, key=lambda p: p[1]) if matches else None
                 if xy:
@@ -453,7 +453,7 @@ def main():
                 WARN.append("no suggestion row could be tapped")
             # Back from the product page lands on the result list, which carries no tool cards, so
             # every run photographed four "missing-" steps. The bottom bar on home is not the tagged
-            # YpBottomNav (the UI tree has no yp-tab-* ids on it), so the walk goes home the way a user
+            # PdBottomNav (the UI tree has no pd-tab-* ids on it), so the walk goes home the way a user
             # does: press back until the home screen is in front, recognised by its tool cards.
             # Back from the product page returns to the result list, and back again returns to a home
             # screen still showing that query's results - the tool cards are not there until the query
@@ -461,28 +461,28 @@ def main():
             # A fresh start is the only deterministic way to the tool grid, and it costs one launch.
             adb("shell", "am", "force-stop", PKG)
             time.sleep(2)
-            adb("shell", "am", "start", "-n", PKG + "/com.younes.ypharma.MainActivity")
+            adb("shell", "am", "start", "-n", PKG + "/com.younes.pharmadex.MainActivity")
             time.sleep(14)
             check_alive("restart for the tool screens")
-            if not find(ui(), ['resource-id="yp-tool-dose"']):
+            if not find(ui(), ['resource-id="pd-tool-dose"']):
                 WARN.append("the tool cards are not on the home screen after the restart")
 
     print("== tools")
     for name, needles in (
-        ("dose-calculator", ['resource-id="yp-tool-dose"', "حساب الجرعة", "Dose", "جرعة"]),
-        ("interactions", ['resource-id="yp-tool-interact"', "التداخلات", "Interact", "تداخل"]),
-        ("alternatives", ['resource-id="yp-tool-alternatives"', "البدائل", "Alternativ", "بديل"]),
+        ("dose-calculator", ['resource-id="pd-tool-dose"', "حساب الجرعة", "Dose", "جرعة"]),
+        ("interactions", ['resource-id="pd-tool-interact"', "التداخلات", "Interact", "تداخل"]),
+        ("alternatives", ['resource-id="pd-tool-alternatives"', "البدائل", "Alternativ", "بديل"]),
     ):
         step(name, needles, wait=6)
         back()
 
     print("== settings")
     # The home bar is HomeBottomNav, whose ids are nav-<route>, and the Settings route is "more" - the
-    # needle said yp-tab-settings and matched nothing. Its label was not a usable fallback either: the
+    # needle said pd-tab-settings and matched nothing. Its label was not a usable fallback either: the
     # text node sat outside the bar's clip with bounds [0,0][0,0], which find() skips by design (run
     # 49210006941 photographed the home screen nine times as 10-missing-settings). Both bars now name
     # their tappable node, so the words work too; the ids are here so the tap does not depend on them.
-    step("settings", ['resource-id="nav-more"', 'resource-id="yp-tab-more"', "Settings", "الإعدادات", "إعدادات"], wait=4)
+    step("settings", ['resource-id="nav-more"', 'resource-id="pd-tab-more"', "Settings", "الإعدادات", "إعدادات"], wait=4)
 
     # The app carries its own language switch (the glyph in the header), so the Arabic pass does not
     # need the device locale changed and a reboot: one tap, and the same screens are re-walked right
@@ -493,11 +493,11 @@ def main():
     if tap(["ع", "AR", "العربية"], "the language button"):
         time.sleep(3)
         shot("home-ar")
-        step("dose-calculator-ar", ['resource-id="yp-tool-dose"', "حساب", "Dose", "جرعة"], wait=5)
+        step("dose-calculator-ar", ['resource-id="pd-tool-dose"', "حساب", "Dose", "جرعة"], wait=5)
         back()
-        step("interactions-ar", ['resource-id="yp-tool-interact"', "التداخل", "Interact", "تداخل"], wait=5)
+        step("interactions-ar", ['resource-id="pd-tool-interact"', "التداخل", "Interact", "تداخل"], wait=5)
         back()
-        step("alternatives-ar", ['resource-id="yp-tool-alternatives"', "البدائل", "Alternativ", "بديل"], wait=5)
+        step("alternatives-ar", ['resource-id="pd-tool-alternatives"', "البدائل", "Alternativ", "بديل"], wait=5)
 
     # The states the main walk never reaches. A frame here is evidence for the review, not a gate:
     # a step that cannot find its control is a WARN, and nothing in this section can fail the job.
@@ -507,10 +507,10 @@ def main():
         WARN.append("states: %r" % (e,))
 
     print("== the app's own marks")
-    marks = adb("logcat", "-d", "-s", "YpPerf:I")
+    marks = adb("logcat", "-d", "-s", "PdPerf:I")
     with open(os.path.join(OUT, "perf-marks.txt"), "w") as f:
         f.write(marks)
-    print(marks.strip() or "  no YpPerf lines")
+    print(marks.strip() or "  no PdPerf lines")
     # The three intervals the owner judges the app by, taken at the tap: the app logs a pair's
     # duration as "span <name> <ms>ms". The last value for a name is the one to quote; earlier ones
     # are the same interval earlier in the same walk.

@@ -36,7 +36,7 @@ select null,'ciprofloxacin_dexamethasone','Ciprofloxacin + Dexamethasone','otic'
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Ciproxason',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s020-006.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s020-006.json.gz', 'dosage',
   'Put four drops in the affected ear(s) twice a day for 7 days, following the different instillation instructions for acute otitis media with tympanostomy tubes and for acute otitis externa.',
   '4 drops into the affected ear twice a day for 7 days', true,
   'dose-0386: quote cut from the leaflet text and asserted a substring; Dexaciparex, Dropiflox, Peopo-Otic and Zonacip Ear leaflets read separately and state four drops twice daily for 7 days'

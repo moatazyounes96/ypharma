@@ -1,14 +1,14 @@
-# ypharma — Icon Redesign Proposal
+# pharmadex — Icon Redesign Proposal
 
 **Status:** proposal only. No app source file was modified. Nothing was built.
-**Scope:** every icon `val` in `app/src/main/java/com/younes/ypharma/ui/components/YpIcons.kt` (76 vals: 73 unique glyphs + 3 aliases) plus the launcher/brand vector assets.
+**Scope:** every icon `val` in `app/src/main/java/com/younes/pharmadex/ui/components/PdIcons.kt` (76 vals: 73 unique glyphs + 3 aliases) plus the launcher/brand vector assets.
 **Operator request:** redesign the icons in the **same current design language**, only **smoother** — and make each icon **match the function it actually serves** before approval.
 
 ---
 
 ## 1. Design language — preserved exactly
 
-Taken from the `yp()` builder at `YpIcons.kt:19-26`. Nothing in this proposal changes any of it:
+Taken from the `yp()` builder at `PdIcons.kt:19-26`. Nothing in this proposal changes any of it:
 
 | Property | Current value | Keep |
 |---|---|---|
@@ -22,7 +22,7 @@ Taken from the `yp()` builder at `YpIcons.kt:19-26`. Nothing in this proposal ch
 
 **Smoothing rules applied to every row below.** These are the only kinds of change proposed — shape identity is never altered:
 
-1. **One stroke weight.** `Scan` is the only glyph at `1.9f` (`YpIcons.kt`, `val Scan`). Set it to `1.8f`. `Calculator` and `Fingerprint` pass `1.8f` explicitly — harmless, but drop the redundant argument so the default is the single source of truth.
+1. **One stroke weight.** `Scan` is the only glyph at `1.9f` (`PdIcons.kt`, `val Scan`). Set it to `1.8f`. `Calculator` and `Fingerprint` pass `1.8f` explicitly — harmless, but drop the redundant argument so the default is the single source of truth.
 2. **One optical safe area.** Glyphs should live inside `3…21` on both axes (18×18 optical box) with a 3-unit margin. Today most do, but `Sachet` runs `2…22` and `Doctor`'s chest-piece touches `y = 21`.
 3. **One corner radius per family.** Rounded rects currently mix `1`, `1.5`, `1.6`, `1.8`, `2`, `2.6`, `3`, `4`. Normalise to `r2` for containers, `r1` only for 3-unit-wide details (clipboard tab, jar lid).
 4. **Circles become real circles.** Replace the `a R,R 0 1 0 0.01,0` "almost-closed arc" trick with two half-arcs (`a R,R 0 1 1 0,2R` then `a R,R 0 1 1 0,-2R`). It renders identically but has no hairline seam at small sizes and no sub-0.01 segment for the parser to drop. Affects `Search`, `AlertCircle`, `Info`, `Globe`, `DoseClock`, `Interactions`, `HumanMedicines`, `Medicines`, `Disinfectant`, `FormFcTablet`, `FormChewable`, `FormOdt`, `Tablet`.
@@ -34,7 +34,7 @@ Taken from the `yp()` builder at `YpIcons.kt:19-26`. Nothing in this proposal ch
 
 ## 2. How the function of each icon was established
 
-Every row's *Function* column comes from a `YpIcons.<Name>` reference found by searching `app/src/main` — call sites in `ui/screens2/*.kt`, `ui/components/*.kt`, `reminders/ui/*`, `MainActivity.kt`, `screens/Misc.kt`, plus the `DosageForms.kt` `FormKind` map and the three resolvers inside `DosageFormVisualizer`. Where an icon is only reachable through a resolver, the row names the resolver. Where an icon has **no** call site anywhere, the row says **UNUSED**.
+Every row's *Function* column comes from a `PdIcons.<Name>` reference found by searching `app/src/main` — call sites in `ui/screens2/*.kt`, `ui/components/*.kt`, `reminders/ui/*`, `MainActivity.kt`, `screens/Misc.kt`, plus the `DosageForms.kt` `FormKind` map and the three resolvers inside `DosageFormVisualizer`. Where an icon is only reachable through a resolver, the row names the resolver. Where an icon has **no** call site anywhere, the row says **UNUSED**.
 
 ---
 
@@ -155,7 +155,7 @@ These are the five regulatory categories. Used by the category chips in `SearchS
 
 ## 8. Launcher & brand vector assets
 
-These are not `YpIcons` vals but they are icon files in this tree, so they are in scope.
+These are not `PdIcons` vals but they are icon files in this tree, so they are in scope.
 
 | Asset | Path | Function | Current | Proposed |
 |---|---|---|---|---|
@@ -163,17 +163,17 @@ These are not `YpIcons` vals but they are icon files in this tree, so they are i
 | Launcher background | `app/src/main/res/drawable/ic_launcher_background.xml` | Adaptive-icon background | `<shape>` solid `#FFFFFF` | Keep white, but then the foreground must not be white (see above). |
 | Adaptive icon | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Launcher entry | `<foreground android:drawable="@mipmap/ic_launcher_foreground"/>` | **Broken reference** — no `mipmap/ic_launcher_foreground` exists in `res/` (only `drawable/ic_launcher_foreground.xml`). Change to `@drawable/ic_launcher_foreground`. |
 | Adaptive icon (round) | `app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml` | Round launcher entry | same broken `@mipmap/ic_launcher_foreground` | Same fix as above. |
-| Brand wordmark | `app/src/main/res/drawable/ypharma_logo_brand.xml` | In-app logo — `YpLogo.kt:219,235` | 1101×263dp filled wordmark, group `translate(-101,-133)` + nested `0.86` scale | Not an icon; no smoothing proposed. Flagged in REVIEW-FINDINGS for its intrinsic size. |
-| Splash wordmark | `app/src/main/res/drawable/ypharma_logo_splash.xml` | Splash — `SplashScreen.kt:86` | 1290×531dp, same wordmark | Same as above. |
-| Design source (light) | `design-assets/ypharma-icon-light.svg` | Design source for the launcher | 1024×1024, letter "y" in Quicksand 680px + a realistic bandage with gradients, pattern fills and drop-shadows, on a rounded-rect background | **Does not match the shipped foreground** (outline "yph" monogram) and does not match the YpIcons outline language. Pick one mark: recommended is the outline monogram, redrawn as a flat 2-colour SVG with no gradients/shadows so it matches the app's line-art. |
-| Design source (dark) | `design-assets/ypharma-icon-dark.svg` | Design source, dark variant | same as light, dark palette | Same as above. |
+| Brand wordmark | `app/src/main/res/drawable/pharmadex_logo_brand.xml` | In-app logo — `PdLogo.kt:219,235` | 1101×263dp filled wordmark, group `translate(-101,-133)` + nested `0.86` scale | Not an icon; no smoothing proposed. Flagged in REVIEW-FINDINGS for its intrinsic size. |
+| Splash wordmark | `app/src/main/res/drawable/pharmadex_logo_splash.xml` | Splash — `SplashScreen.kt:86` | 1290×531dp, same wordmark | Same as above. |
+| Design source (light) | `design-assets/pharmadex-icon-light.svg` | Design source for the launcher | 1024×1024, letter "y" in Quicksand 680px + a realistic bandage with gradients, pattern fills and drop-shadows, on a rounded-rect background | **Does not match the shipped foreground** (outline "yph" monogram) and does not match the PdIcons outline language. Pick one mark: recommended is the outline monogram, redrawn as a flat 2-colour SVG with no gradients/shadows so it matches the app's line-art. |
+| Design source (dark) | `design-assets/pharmadex-icon-dark.svg` | Design source, dark variant | same as light, dark palette | Same as above. |
 
 ---
 
 ## 9. Summary of the proposal
 
-- **76 `val`s** in `YpIcons.kt` are covered: 35 + 8 + 8 + 7 + 18. Every one has a function, a current-glyph description and a concrete smoother spec.
-- **6 vector assets** (`ic_launcher_foreground`, `ic_launcher_background`, `ic_launcher.xml`, `ic_launcher_round.xml`, `ypharma_logo_brand`, `ypharma_logo_splash`) plus **2 design-source SVGs** are covered.
+- **76 `val`s** in `PdIcons.kt` are covered: 35 + 8 + 8 + 7 + 18. Every one has a function, a current-glyph description and a concrete smoother spec.
+- **6 vector assets** (`ic_launcher_foreground`, `ic_launcher_background`, `ic_launcher.xml`, `ic_launcher_round.xml`, `pharmadex_logo_brand`, `pharmadex_logo_splash`) plus **2 design-source SVGs** are covered.
 - **Design language unchanged**: outline only, 1.8 stroke, 24×24, round caps/joins, no fills. The only weight change is `Scan` 1.9 → 1.8, which *restores* the single-weight rule.
 - **Glyphs flagged as not matching their function** (need a shape change, not just smoothing): `FormSuppository` (#70), `FormPatch` (#72), `Strength` (#74), `Molecule` (#76), `Route` (#60, oral-only), `Thumb` (#11, no real thumbs-down), `Medicines` (#58, meaningless dot).
 - **Dead glyphs** (no call site anywhere): `ArrowOut`, `Bell`, `Menu`, `Scan`, `Globe`, `Info`, `Padlock`, `History`, `Medicines`, `Plus`, `Minus`, plus the 3 aliases `Drugs`, `Dna`, `Biocides` — 14 of 76.

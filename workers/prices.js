@@ -1,7 +1,7 @@
 const SB = 'https://xxqtzwfiegbyzxysgnna.supabase.co';
 const SB_KEY = 'sb_publishable_lPHg0wNmfPOBuxXki6TOoA_xQacW1Gi';
 const DE_BASE = 'http://www.drugeye.pharorg.com/drugeyeapp/discount/stores.aspx';
-const UA = 'ypharma-price-sync/1.0';
+const UA = 'pharmadex-price-sync/1.0';
 const FRESH_MS = 24 * 3600e3, MANUAL_MS = 3600e3;
 const FORMW = /^(caps?|capsules?|tabs?|tablets?|fc|film|coated|syrup|cream|gel|emulgel|lotion|wash|vials?|gummies|softgels?|sgc|hgc|soft|gelatin|gran|oral|drops|topical|extended|release|tonic|gm|ml|mg|veg|whitening|massage|balanced|hair|liquid|original|ampoules?|inj|supp|spray|sachets?|shampoo|scrub|soap|douche|powder|ointment|oint|serum|soln|solutions?|sol)$/;
 // Words a shop may add after the brand that do not make it a different product ("BETADINE" vs "BETADINE ANTISEPTIC SOLUTION").

@@ -6,7 +6,7 @@ the application id, the version code, the ABIs and a v1/v2 signature block all h
 debug build is rejected outright. Exit 0 only when every check passes.
 
 Usage:
-  apk_guard.py --apk PATH --expect-package com.younes.ypharma --expect-version-code 1258 \
+  apk_guard.py --apk PATH --expect-package com.younes.pharmadex --expect-version-code 1258 \
                [--expect-name app-release-signed.apk] [--abi arm64-v8a] [--json]
 """
 import argparse
@@ -144,7 +144,7 @@ def parse_manifest(apk_path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apk", required=True)
-    ap.add_argument("--expect-package", default="com.ypharma.app")
+    ap.add_argument("--expect-package", default="com.pharmadex.app")
     def _opt_int(v):
         v = (v or "").strip()
         return int(v) if v else None

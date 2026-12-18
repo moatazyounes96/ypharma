@@ -18,8 +18,8 @@ jobs:
     timeout-minutes: 20
     env:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
-      R2_BUCKET: ypharma-leaflet
-      WORKER_BASE: https://ypharma-leaflet.moatazyounes96.workers.dev
+      R2_BUCKET: pharmadex-leaflet
+      WORKER_BASE: https://pharmadex-leaflet.moatazyounes96.workers.dev
 
     steps:
       - uses: actions/checkout@v4

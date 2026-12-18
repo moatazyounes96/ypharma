@@ -1,4 +1,4 @@
-# ypharma 0.1.46 — build and manual verification notes
+# pharmadex 0.1.46 — build and manual verification notes
 
 Nothing in this pack has been compiled, run or tested. There is no Android SDK, no Gradle and no
 device on the machine that produced it, so **every claim in `CHANGES.md` is a source-level claim
@@ -12,7 +12,7 @@ only**. The steps below are what has to be run before this is treated as shippab
 
 ## 1. Apply the pack
 
-1. Apply `ypharma-0.1.45-fixes` first if it is not already in the tree (this pack supersedes the
+1. Apply `pharmadex-0.1.45-fixes` first if it is not already in the tree (this pack supersedes the
    files it shares with 0.1.45, but not the ones it does not: `AndroidManifest.xml`,
    `data/SecureStore.kt`, `db/README.md`, `local.properties.example`).
 2. Copy every file from this pack to the path in the table at the top of `CHANGES.md`. The uploaded
@@ -102,7 +102,7 @@ from the weekly names catalog on the device. Product picking in the reminder edi
 platform must still work with the network on.
 
 **F4 — boot receiver.** `adb shell am broadcast -a android.intent.action.SCREEN_ON -n
-com.ypharma.app/.reminders.alarm.BootAndRebootReceiver` must be ignored (logcat:
+com.pharmadex.app/.reminders.alarm.BootAndRebootReceiver` must be ignored (logcat:
 "Ignoring unsupported action"). Reboot the device: alarms must be rescheduled.
 
 **F5/F6 — dose actions and widget.**
@@ -113,7 +113,7 @@ com.ypharma.app/.reminders.alarm.BootAndRebootReceiver` must be ignored (logcat:
 4. Force a failure (e.g. revoke storage / corrupt the DB) and tap "Take": the app must not crash,
    and the notification must stay (the cancel only happens after a successful write).
 
-**F7 — schema.** `adb shell run-as com.ypharma.app ls databases` after first launch: `reminders.db`
+**F7 — schema.** `adb shell run-as com.pharmadex.app ls databases` after first launch: `reminders.db`
 must exist and `PRAGMA user_version` must be 3. Downgrading the app must fail loudly, not wipe.
 
 **F8 — auth.**
@@ -123,7 +123,7 @@ must exist and `PRAGMA user_version` must be 3. Downgrading the app must fail lo
 4. Sign in with an account whose `app_metadata.verified` is true → the verified badge appears;
    with it false/absent → no badge.
 5. Sign out with the network on: the Supabase auth log must show a `/auth/v1/logout` call.
-6. `adb shell run-as com.ypharma.app cat shared_prefs/yp_auth.xml`: no plaintext access/refresh
+6. `adb shell run-as com.pharmadex.app cat shared_prefs/pd_auth.xml`: no plaintext access/refresh
    token (they live in the Keystore-wrapped store).
 
 **F9 — quota.** `ENFORCE_DAILY_LIMIT` is still `false` by owner request: searches must not be
@@ -134,7 +134,7 @@ apply without a new build.
 must not cancel the dose alarm of another event, and cancelling a plan must remove both.
 
 **F11 — animation.** With the plain background (style 2) selected, the app must reach an idle frame
-(`adb shell dumpsys gfxinfo com.ypharma.app` shows no continuous redraw). With "remove animations"
+(`adb shell dumpsys gfxinfo com.pharmadex.app` shows no continuous redraw). With "remove animations"
 enabled in developer options, the animated backgrounds must be static.
 
 **F12 — policies.** Run `db/anti_scraping_policies_v2.sql` Part A + Part B1 in the Supabase SQL
@@ -151,7 +151,7 @@ be visible at once (they used to replace each other). Tap each of the three butt
 notification: each must act on its own event.
 
 **F18 — tests.** `./gradlew testDebugUnitTest --tests
-"com.younes.ypharma.reminders.*"` must pass, and deliberately breaking
+"com.younes.pharmadex.reminders.*"` must pass, and deliberately breaking
 `generateWindowForPlanInternal` (e.g. dropping the `endDate` check) must make it fail. That is the
 proof the tests are real.
 

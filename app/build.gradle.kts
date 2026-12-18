@@ -53,7 +53,7 @@ val authPublishableKey: String = requiredProperty("AUTH_PUBLISHABLE_KEY")
 // Fixed signing identity injected by CI (Moa, msg 44162888): every CI build signs debug and
 // release with the same keystore, so a new APK updates in place instead of needing an uninstall.
 // Local builds without the env vars keep the standard debug key.
-val ciKeystoreFile: String? = System.getenv("YPHARMA_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val ciKeystoreFile: String? = System.getenv("PHARMADEX_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 // versionCode must grow with every build: CI uses 1000 + run number (29 already shipped as 49,
 // so the base keeps every future code above it). Local builds stay at the floor.
 val ciRunNumber: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
@@ -63,7 +63,7 @@ val ciRunNumber: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
 val ciWorkflow: String = System.getenv("GITHUB_WORKFLOW").orEmpty()
 val isReleaseWorkflow: Boolean = ciWorkflow.equals("Android build", ignoreCase = true)
 val appVersionName: String = when {
-    ciRunNumber == null -> "1.0.0-dev"
+    ciRunNumber == null -> "1.0.0"
     isReleaseWorkflow -> "1.0.$ciRunNumber"
     else -> "1.0.$ciRunNumber-dev"
 }
@@ -71,21 +71,23 @@ val appVersionName: String = when {
 // Test-only overrides for the in-app update proof: the emulator run has to install a build that
 // reports an older versionCode than the published row, because that is exactly what an installed
 // older phone looks like to AppUpdater.check(). Delivery builds never set these.
-val versionCodeOverride: Int? = (project.findProperty("ypharmaVersionCode") as String?)?.toIntOrNull()
-val versionNameOverride: String? = project.findProperty("ypharmaVersionName") as String?
+val versionCodeOverride: Int? = (project.findProperty("pharmadexVersionCode") as String?)?.toIntOrNull()
+val versionNameOverride: String? = project.findProperty("pharmadexVersionName") as String?
 
 android {
-    namespace = "com.younes.ypharma"
+    namespace = "com.younes.pharmadex"
     compileSdk = 34
 
     defaultConfig {
         // The report's file can only be produced on a device: Robolectric has no PdfDocument, so the
         // instrumented test that generates and pulls it is the only proof the PDF exists.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        applicationId = "com.ypharma.app"
+        applicationId = "com.pharmadex.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = versionCodeOverride ?: (1000 + (ciRunNumber ?: 49))
+        // A local build is the first release of the standalone app: versionCode 1, versionName 1.0.0.
+        // CI keeps its own count above that (1 + the run number) so an update is always newer.
+        versionCode = versionCodeOverride ?: (1 + (ciRunNumber ?: 0))
         versionName = versionNameOverride ?: appVersionName
         // Phones only for delivery (25 MB Drive cap); set -PuniversalApk for the x86_64 emulator test variant.
         if (!project.hasProperty("universalApk")) {
@@ -116,9 +118,9 @@ android {
     signingConfigs {
         create("fixed") {
             storeFile = ciKeystoreFile?.let { file(it) }
-            storePassword = System.getenv("YPHARMA_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("YPHARMA_KEY_ALIAS")
-            keyPassword = System.getenv("YPHARMA_KEY_PASSWORD")
+            storePassword = System.getenv("PHARMADEX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("PHARMADEX_KEY_ALIAS")
+            keyPassword = System.getenv("PHARMADEX_KEY_PASSWORD")
         }
     }
     buildTypes {
@@ -142,10 +144,10 @@ android {
         // the ordinary run excludes it by category and the workflow runs it in its own step with
         // its own timeout. -PnetworkTests selects exactly that step's tests and forces a re-run.
         if (project.hasProperty("networkTests")) {
-            useJUnit { includeCategories("com.younes.ypharma.NetworkTest") }
+            useJUnit { includeCategories("com.younes.pharmadex.NetworkTest") }
             outputs.upToDateWhen { false }
         } else {
-            useJUnit { excludeCategories("com.younes.ypharma.NetworkTest") }
+            useJUnit { excludeCategories("com.younes.pharmadex.NetworkTest") }
         }
         // Every event, with the full exception: expected/actual and any message an assertion carries
         // have to land in the CI log, because the job log is the only oracle an agent without a
@@ -164,11 +166,11 @@ android {
         // on a day that mattered more. It runs in live-schema-check.yml instead, nightly, with
         // -PincludeLiveTests=true; the unit suite stays offline.
         if (project.findProperty("includeLiveTests") != "true" && !project.hasProperty("integrationLive")) {
-            filter { excludeTestsMatching("com.younes.ypharma.DoseMapReplayTest") }
+            filter { excludeTestsMatching("com.younes.pharmadex.DoseMapReplayTest") }
             // Same reason, and it says so itself: this class prints what the server path returns for
             // one name and asserts it is not empty. With no live project behind the build it can only
             // fail (run 49190624544), and it is a diagnostic, not a behaviour test.
-            filter { excludeTestsMatching("com.younes.ypharma.SearchPathDiagnosticTest") }
+            filter { excludeTestsMatching("com.younes.pharmadex.SearchPathDiagnosticTest") }
         }
         // The screenshot matrix hangs as a batch. On 13 Dec 2026 a 471-test release run spent its
         // whole bound in ten AppNotIdleException timeouts across these five classes, with no
@@ -192,7 +194,7 @@ android {
         // the artifact, not that it may stay red.
         if (project.findProperty("skipScreenshotMatrix") == "true") {
             filter {
-                excludeTestsMatching("com.younes.ypharma.*ShotTest")
+                excludeTestsMatching("com.younes.pharmadex.*ShotTest")
             }
         }
     }

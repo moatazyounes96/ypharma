@@ -1,6 +1,6 @@
-# ypharma 0.1.46 — fixes applied after the deep source analysis (19 findings)
+# pharmadex 0.1.46 — fixes applied after the deep source analysis (19 findings)
 
-This pack is a **delta on top of `ypharma-0.1.45-fixes`**. Every file here replaces the same path in
+This pack is a **delta on top of `pharmadex-0.1.45-fixes`**. Every file here replaces the same path in
 the repo, and for the files that also exist in the 0.1.45 pack this version already contains the
 0.1.45 changes plus the 0.1.46 ones. Apply 0.1.45 first (or just use these files, which supersede
 it), then this pack.
@@ -17,29 +17,29 @@ the machine that produced it. See `BUILD-NOTES.md` for the verification the oper
 | uploaded file | goes to |
 |---|---|
 | app__build.gradle.kts | app/build.gradle.kts |
-| app__src__main__java__com__younes__ypharma__MainActivity.kt | app/src/main/java/com/younes/ypharma/MainActivity.kt |
-| app__src__main__java__com__younes__ypharma__data__AuthStore.kt | app/src/main/java/com/younes/ypharma/data/AuthStore.kt |
-| app__src__main__java__com__younes__ypharma__data__CloudCatalogRepository.kt | app/src/main/java/com/younes/ypharma/data/CloudCatalogRepository.kt |
-| app__src__main__java__com__younes__ypharma__data__SupabaseModels.kt | app/src/main/java/com/younes/ypharma/data/SupabaseModels.kt |
-| app__src__main__java__com__younes__ypharma__data__UserTierManager.kt | app/src/main/java/com/younes/ypharma/data/UserTierManager.kt |
-| app__src__main__java__com__younes__ypharma__security__AntiScrapingGuard.kt | app/src/main/java/com/younes/ypharma/security/AntiScrapingGuard.kt |
-| app__src__main__java__com__younes__ypharma__ui__screens2__DetailScreen.kt | app/src/main/java/com/younes/ypharma/ui/screens2/DetailScreen.kt |
-| app__src__main__java__com__younes__ypharma__ui__screens2__LoginScreen.kt | app/src/main/java/com/younes/ypharma/ui/screens2/LoginScreen.kt |
-| app__src__main__java__com__younes__ypharma__ui__screens2__SearchScreen.kt | app/src/main/java/com/younes/ypharma/ui/screens2/SearchScreen.kt |
-| app__src__main__java__com__younes__ypharma__ui__theme__AppThemeEngine.kt | app/src/main/java/com/younes/ypharma/ui/theme/AppThemeEngine.kt |
-| app__src__main__java__com__younes__ypharma__reminders__alarm__AlarmScheduler.kt | app/src/main/java/com/younes/ypharma/reminders/alarm/AlarmScheduler.kt |
-| app__src__main__java__com__younes__ypharma__reminders__alarm__BootAndRebootReceiver.kt | app/src/main/java/com/younes/ypharma/reminders/alarm/BootAndRebootReceiver.kt |
-| app__src__main__java__com__younes__ypharma__reminders__alarm__DoseActionReceiver.kt | app/src/main/java/com/younes/ypharma/reminders/alarm/DoseActionReceiver.kt |
-| app__src__main__java__com__younes__ypharma__reminders__data__Entities.kt | app/src/main/java/com/younes/ypharma/reminders/data/Entities.kt |
-| app__src__main__java__com__younes__ypharma__reminders__data__RemindersDatabase.kt | app/src/main/java/com/younes/ypharma/reminders/data/RemindersDatabase.kt |
-| app__src__main__java__com__younes__ypharma__reminders__data__RemindersRepository.kt | app/src/main/java/com/younes/ypharma/reminders/data/RemindersRepository.kt |
-| app__src__main__java__com__younes__ypharma__reminders__data__TypeConverters.kt | app/src/main/java/com/younes/ypharma/reminders/data/TypeConverters.kt |
-| app__src__main__java__com__younes__ypharma__reminders__notification__NotificationHelper.kt | app/src/main/java/com/younes/ypharma/reminders/notification/NotificationHelper.kt |
-| app__src__main__java__com__younes__ypharma__reminders__ui__AddEditPlanScreen.kt | app/src/main/java/com/younes/ypharma/reminders/ui/AddEditPlanScreen.kt |
-| app__src__main__java__com__younes__ypharma__reminders__widget__NextDoseWidgetProvider.kt | app/src/main/java/com/younes/ypharma/reminders/widget/NextDoseWidgetProvider.kt |
-| app__src__test__java__com__younes__ypharma__AuthFlowTest.kt | app/src/test/java/com/younes/ypharma/AuthFlowTest.kt |
-| app__src__test__java__com__younes__ypharma__reminders__RemindersRepositoryTest.kt | app/src/test/java/com/younes/ypharma/reminders/RemindersRepositoryTest.kt (NEW) |
-| app__src__test__java__com__younes__ypharma__reminders__ScheduleGenerationTest.kt | app/src/test/java/com/younes/ypharma/reminders/ScheduleGenerationTest.kt |
+| app__src__main__java__com__younes__pharmadex__MainActivity.kt | app/src/main/java/com/younes/pharmadex/MainActivity.kt |
+| app__src__main__java__com__younes__pharmadex__data__AuthStore.kt | app/src/main/java/com/younes/pharmadex/data/AuthStore.kt |
+| app__src__main__java__com__younes__pharmadex__data__CloudCatalogRepository.kt | app/src/main/java/com/younes/pharmadex/data/CloudCatalogRepository.kt |
+| app__src__main__java__com__younes__pharmadex__data__SupabaseModels.kt | app/src/main/java/com/younes/pharmadex/data/SupabaseModels.kt |
+| app__src__main__java__com__younes__pharmadex__data__UserTierManager.kt | app/src/main/java/com/younes/pharmadex/data/UserTierManager.kt |
+| app__src__main__java__com__younes__pharmadex__security__AntiScrapingGuard.kt | app/src/main/java/com/younes/pharmadex/security/AntiScrapingGuard.kt |
+| app__src__main__java__com__younes__pharmadex__ui__screens2__DetailScreen.kt | app/src/main/java/com/younes/pharmadex/ui/screens2/DetailScreen.kt |
+| app__src__main__java__com__younes__pharmadex__ui__screens2__LoginScreen.kt | app/src/main/java/com/younes/pharmadex/ui/screens2/LoginScreen.kt |
+| app__src__main__java__com__younes__pharmadex__ui__screens2__SearchScreen.kt | app/src/main/java/com/younes/pharmadex/ui/screens2/SearchScreen.kt |
+| app__src__main__java__com__younes__pharmadex__ui__theme__AppThemeEngine.kt | app/src/main/java/com/younes/pharmadex/ui/theme/AppThemeEngine.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__alarm__AlarmScheduler.kt | app/src/main/java/com/younes/pharmadex/reminders/alarm/AlarmScheduler.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__alarm__BootAndRebootReceiver.kt | app/src/main/java/com/younes/pharmadex/reminders/alarm/BootAndRebootReceiver.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__alarm__DoseActionReceiver.kt | app/src/main/java/com/younes/pharmadex/reminders/alarm/DoseActionReceiver.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__data__Entities.kt | app/src/main/java/com/younes/pharmadex/reminders/data/Entities.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__data__RemindersDatabase.kt | app/src/main/java/com/younes/pharmadex/reminders/data/RemindersDatabase.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__data__RemindersRepository.kt | app/src/main/java/com/younes/pharmadex/reminders/data/RemindersRepository.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__data__TypeConverters.kt | app/src/main/java/com/younes/pharmadex/reminders/data/TypeConverters.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__notification__NotificationHelper.kt | app/src/main/java/com/younes/pharmadex/reminders/notification/NotificationHelper.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__ui__AddEditPlanScreen.kt | app/src/main/java/com/younes/pharmadex/reminders/ui/AddEditPlanScreen.kt |
+| app__src__main__java__com__younes__pharmadex__reminders__widget__NextDoseWidgetProvider.kt | app/src/main/java/com/younes/pharmadex/reminders/widget/NextDoseWidgetProvider.kt |
+| app__src__test__java__com__younes__pharmadex__AuthFlowTest.kt | app/src/test/java/com/younes/pharmadex/AuthFlowTest.kt |
+| app__src__test__java__com__younes__pharmadex__reminders__RemindersRepositoryTest.kt | app/src/test/java/com/younes/pharmadex/reminders/RemindersRepositoryTest.kt (NEW) |
+| app__src__test__java__com__younes__pharmadex__reminders__ScheduleGenerationTest.kt | app/src/test/java/com/younes/pharmadex/reminders/ScheduleGenerationTest.kt |
 | db__anti_scraping_policies_v2.sql | db/anti_scraping_policies_v2.sql |
 
 `app/src/main/AndroidManifest.xml` is **not** in this pack: the manifest half of F4
@@ -169,7 +169,7 @@ schemas if they are not in the repo yet). See `BUILD-NOTES.md`.
   reflects the server, and the test that locked the stub in was replaced.
 - `ui/screens2/LoginScreen.kt:76-77` — `errText` gained the two new branches (it is an exhaustive
   `when`, so this was required to compile).
-- `app/src/test/java/com/younes/ypharma/AuthFlowTest.kt` — `loginFlows` now asserts
+- `app/src/test/java/com/younes/pharmadex/AuthFlowTest.kt` — `loginFlows` now asserts
   `isVerified()` is false when the response carries no `app_metadata`; new `errorMappingIsSplit`
   and `verifiedComesFromServerMetadata` tests cover the split mapping and the metadata-driven badge.
 
@@ -187,8 +187,8 @@ schemas if they are not in the repo yet). See `BUILD-NOTES.md`.
 ### F10 — dose and snooze alarms shared identity — **FIXED**
 
 `reminders/alarm/AlarmScheduler.kt:14-45` — distinct intent actions
-`ACTION_DOSE_ALARM = "com.younes.ypharma.action.DOSE_ALARM"` and
-`ACTION_SNOOZE_ALARM = "com.younes.ypharma.action.SNOOZE_ALARM"` are set on every alarm intent,
+`ACTION_DOSE_ALARM = "com.younes.pharmadex.action.DOSE_ALARM"` and
+`ACTION_SNOOZE_ALARM = "com.younes.pharmadex.action.SNOOZE_ALARM"` are set on every alarm intent,
 and every schedule/cancel path builds its `PendingIntent` through the same `doseIntent` /
 `snoozeIntent` helpers, so the cancel path cannot drift from the schedule path. The 0.1.45 request
 codes (high/low halves mixed, snooze range disjoint) are kept as a second line of defence.
@@ -269,7 +269,7 @@ The enum raws are uppercase (`BEFORE_MEAL`, `AFTER_MEAL`, `WITH_MEAL`, `IRRELEVA
 
 ### F18 — reminder subsystem had no real tests — **FIXED**
 
-- `app/src/test/java/com/younes/ypharma/reminders/RemindersRepositoryTest.kt` (NEW) — Robolectric
+- `app/src/test/java/com/younes/pharmadex/reminders/RemindersRepositoryTest.kt` (NEW) — Robolectric
   + in-memory Room, driving the real `RemindersRepository`: `generateRollingDoses` for
   `FIXED_TIMES` (4 rows for 2 times × 2 days), `EVERY_N_HOURS` (5 rows for interval 8 over a
   two-day window), `SPECIFIC_WEEKDAYS` (Monday-only mask → 2 rows, and every row's
@@ -285,7 +285,7 @@ The enum raws are uppercase (`BEFORE_MEAL`, `AFTER_MEAL`, `WITH_MEAL`, `IRRELEVA
   longer reads the retired offline table: it throws, and `checkPotentialInteractions` turns that
   into `InteractionCheck.Failed`, so the UI says "the check could not run" instead of "no
   interactions". The injectable seam and every test above are unchanged.
-- `app/src/test/java/com/younes/ypharma/reminders/ScheduleGenerationTest.kt` — rewritten. The six
+- `app/src/test/java/com/younes/pharmadex/reminders/ScheduleGenerationTest.kt` — rewritten. The six
   self-asserting arithmetic tests (`assertEquals(16, (7 + 1) * 2)`, `24 / 8 == 3`, …) now run the
   real generator against in-memory Room and count the rows it wrote, including the midnight-crossing
   case (23:30 + 2 h → a real 01:30 row) and adherence (1 of 2 taken → 50 %).
@@ -297,11 +297,11 @@ The enum raws are uppercase (`BEFORE_MEAL`, `AFTER_MEAL`, `WITH_MEAL`, `IRRELEVA
 
 No restructuring was done, as instructed. The confirmed parts and their concrete cost:
 
-- **Two colour systems — CONFIRMED.** `ui/theme/Tokens.kt` `object YpColor` reads global mutable
-  state through getters, while `ui/theme/AppThemeEngine.kt` provides `YpharmaPalette` through
-  `LocalAppTheme`. Cost: any composable using `YpColor` bypasses the `CompositionLocal`, so a
+- **Two colour systems — CONFIRMED.** `ui/theme/Tokens.kt` `object PdColor` reads global mutable
+  state through getters, while `ui/theme/AppThemeEngine.kt` provides `PharmadexPalette` through
+  `LocalAppTheme`. Cost: any composable using `PdColor` bypasses the `CompositionLocal`, so a
   preview, a screenshot test or a `provideTheme` override has no effect on it, and a palette change
-  must be made twice or the app renders inconsistently. Fixing it means migrating every `YpColor`
+  must be made twice or the app renders inconsistently. Fixing it means migrating every `PdColor`
   call site to `LocalAppTheme` — a wide, mechanical, screenshot-verifiable change, not a surgical
   one.
 - **Catalog implemented twice — RESOLVED by removal in 0.1.47.** There used to be an offline SQLite
@@ -315,7 +315,7 @@ No restructuring was done, as instructed. The confirmed parts and their concrete
   shared client object plus a review of each timeout — small, but it touches auth and networking in
   the same release as F8, so it was left out.
 - **Four hardcoded backend hosts — CONFIRMED.** Three Supabase projects plus
-  `ypharma.kineticegypt.com`. Cost: three key sets, three RLS configurations, three places to rotate
+  `pharmadex.kineticegypt.com`. Cost: three key sets, three RLS configurations, three places to rotate
   a credential, and identity living on a different host from the data. Fixing it is an
   infrastructure migration, not a code change.
 - **Two i18n systems / three component libraries — UNVERIFIED** in the report; nothing was changed
@@ -355,13 +355,13 @@ removed, and the launcher/brand colours (C1, C4) and the notification icon (C3) 
 - Why: `res/` has no `mipmap/ic_launcher_foreground` in any density bucket; the drawable exists at
   `res/drawable/ic_launcher_foreground.xml`. AAPT2 link failed on the old reference.
 
-### A2 — `YpLogo.kt` referenced a drawable that does not exist — FIXED
-- `app/src/main/java/com/younes/ypharma/ui/components/YpLogo.kt:59`
-  - before: `        painter = painterResource(id = R.drawable.ypharma_y_logo),`
-  - after:  `        painter = painterResource(id = R.drawable.ypharma_logo_brand),`
-- Why: no `ypharma_y_logo` exists in `res/drawable/`; `ypharma_logo_brand.xml` does, and is already
-  the mark used by `YpWordmark` and `YpOfficialLogoImage` in the same file.
-- Side effect to be aware of: `YpLogoY` is documented as a "pure standalone letter y", but the only
+### A2 — `PdLogo.kt` referenced a drawable that does not exist — FIXED
+- `app/src/main/java/com/younes/pharmadex/ui/components/PdLogo.kt:59`
+  - before: `        painter = painterResource(id = R.drawable.pharmadex_y_logo),`
+  - after:  `        painter = painterResource(id = R.drawable.pharmadex_logo_brand),`
+- Why: no `pharmadex_y_logo` exists in `res/drawable/`; `pharmadex_logo_brand.xml` does, and is already
+  the mark used by `PdWordmark` and `PdOfficialLogoImage` in the same file.
+- Side effect to be aware of: `PdLogoY` is documented as a "pure standalone letter y", but the only
   existing brand asset is the full wordmark, so this call site now renders the wordmark. Drawing a
   dedicated "y" asset is a design decision and is deferred (see below).
 
@@ -383,23 +383,23 @@ removed, and the launcher/brand colours (C1, C4) and the notification icon (C3) 
   keeps the existing `#F2C94C` time and `#CBD5E1` details legible. No text colour was changed.
 
 ### B1 — `Scan` was the only glyph at a different stroke weight — FIXED
-- `app/src/main/java/com/younes/ypharma/ui/components/YpIcons.kt:54`
+- `app/src/main/java/com/younes/pharmadex/ui/components/PdIcons.kt:54`
   - before: `    val Scan = yp("…M6.8,12 h10.4", 1.9f)`
   - after:  `    val Scan = yp("…M6.8,12 h10.4", 1.8f)`
 - Path data unchanged; only the trailing stroke argument.
 
 ### B2 — redundant explicit stroke arguments — FIXED
-- `YpIcons.kt:43` `val Calculator`
+- `PdIcons.kt:43` `val Calculator`
   - before: `…M8.5,17.5 h4.5", 1.8f)`
   - after:  `…M8.5,17.5 h4.5")`
-- `YpIcons.kt:51` `val Fingerprint`
+- `PdIcons.kt:51` `val Fingerprint`
   - before: `…c0.1,1.7 0.5,3.3 1.1,4.8", 1.8f)`
   - after:  `…c0.1,1.7 0.5,3.3 1.1,4.8")`
 - The `1.8f` default in `private fun yp(pathData: String, stroke: Float = 1.8f)` (`:19`) is now the
   single source of truth. No behaviour change.
 
 ### B4 — `DosageFormVisualizer.resolve` gave every dosage form the same teal badge — FIXED (visible colour change)
-- `YpIcons.kt` `resolve()`: the `DosageForms.kindOf(text)` fallback ran *before* the keyword `when`,
+- `PdIcons.kt` `resolve()`: the `DosageForms.kindOf(text)` fallback ran *before* the keyword `when`,
   so any text containing `tab|cap|amp|vial|inj|infus|cream|syr|drop|inh|spray|supp|pwd|patch|gel|
   lotion|sol|oint` returned from `kindOf` first and the per-form colours inside the `when` were dead
   code.
@@ -423,9 +423,9 @@ removed, and the launcher/brand colours (C1, C4) and the notification icon (C3) 
           DosageForms.kindOf(text)?.let { k -> return FormVisual(k.icon, k.en, k.ar, Color(0xFFE0F2F1), Color(0xFF00796B)) }
 
           // 4. Default: tablet
-          return FormVisual(YpIcons.Pill, "Tablet", "قرص", Color(0xFFEFF8F3), Color(0xFF0E9F66))
+          return FormVisual(PdIcons.Pill, "Tablet", "قرص", Color(0xFFEFF8F3), Color(0xFF0E9F66))
   ```
-  The old `else -> { FormVisual(YpIcons.Pill, "Tablet", …) }` branch became `else -> null`, and that
+  The old `else -> { FormVisual(PdIcons.Pill, "Tablet", …) }` branch became `else -> null`, and that
   same tablet default is now the final `return` after the `kindOf` fallback.
 - **Visible colour change:** ampoule/vial now renders on `#FFF3E0` with `#E65100` (was teal
   `#E0F2F1`/`#00796B`), injection on `#EDE7F6`/`#5E35B1`, syrup on `#FFF8E1`/`#F57F17`, drops on
@@ -437,7 +437,7 @@ removed, and the launcher/brand colours (C1, C4) and the notification icon (C3) 
   still run first and are untouched.
 
 ### B9 — `Disinfectant` had a stray floating dot — FIXED
-- `YpIcons.kt:114`
+- `PdIcons.kt:114`
   - before: `…M11,12 v4 M9,14 h4 M6,6 a0.8,0.8 0 1 0 0.01,0 Z")`
   - after:  `…M11,12 v4 M9,14 h4")`
 - The deleted sub-path was an `r0.8` circle at `(6,6)`, outside the bottle (`x6…18`, `y8…20.5`).
@@ -452,13 +452,13 @@ removed, and the launcher/brand colours (C1, C4) and the notification icon (C3) 
 - **B13, B14, B15** — render-dependent; they need a device pass before any change.
 - **C1, C2, C3, C4, C5** — launcher/brand colours, adaptive safe-zone offset, notification
   silhouette and the three-marks problem: excluded by this pass (C1, C3 and C4 named explicitly).
-- **A2 follow-up** — a dedicated "y" mark for `YpLogoY` would need a new vector asset, i.e. a design
+- **A2 follow-up** — a dedicated "y" mark for `PdLogoY` would need a new vector asset, i.e. a design
   choice, so the existing wordmark is used instead.
 
 ### Verification
 Every changed region was re-read after writing: `ic_launcher.xml:4`, `ic_launcher_round.xml:4`,
-`YpLogo.kt:59` (file still 282 lines), `next_dose_widget_layout.xml:6`, `widget_background.xml`
-(new, 5 lines), `YpIcons.kt:43, 51, 54, 114` and `resolve()` at `:245-296` (file 300 → 304 lines;
+`PdLogo.kt:59` (file still 282 lines), `next_dose_widget_layout.xml:6`, `widget_background.xml`
+(new, 5 lines), `PdIcons.kt:43, 51, 54, 114` and `resolve()` at `:245-296` (file 300 → 304 lines;
 the +4 is the `byKeyword` guard, the two step comments and the final default return). No other line
 of either Kotlin file differs from the pre-edit text. **Not compiled** — no Gradle run was made, so
 the A1/A2 build fixes are confirmed statically only.
@@ -467,5 +467,5 @@ the A1/A2 build fixes are confirmed statically only.
 `REVIEW-FINDINGS.md` cites the two white widget text colours at `next_dose_widget_layout.xml:16`
 and `:41`; in this tree they are actually at `:15` (`widget_title`) and `:37` (`widget_drug_name`).
 The file is 50 lines before and after this edit and its only changed line is `:6` — confirmed by
-diffing against the untouched copy at `ypharma-0.1.47-src/app/src/main/res/layout/
+diffing against the untouched copy at `pharmadex-0.1.47-src/app/src/main/res/layout/
 next_dose_widget_layout.xml`, which is byte-identical apart from that one line.

@@ -36,7 +36,7 @@ from approval a;
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Megloform',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s018-001.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s018-001.json.gz', 'dosage',
   'usual starting dose is one 5ml spoonful (500mg) 2 or 3 times daily given during or after meals.',
   'one 5 ml spoonful (500 mg) 2 to 3 times daily, maximum 3 g a day', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring; Riometasol leaflet read separately and carries the same regimen'
@@ -77,7 +77,7 @@ from approval a;
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Loratan',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s010-003.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s010-003.json.gz', 'dosage',
   'Adults and children over 12 years: 10 ml (10 mg) of the syrup once a day.',
   '10 mg (10 ml) once daily for adults and children over 12 years', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring; the same line was read in Allergiraz, Claritine, Loraswab, Lorine, Mosedin, Scopallerge and Uniloratadine'
@@ -86,7 +86,7 @@ where r.ingredient_key='loratadine' and r.form_filter='oral_liquid' and r.popula
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Loratan',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s010-003.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s010-003.json.gz', 'dosage',
   'Body weight 30 kg or less: 5 ml (5 mg) of the syrup once a day.',
   '5 mg (5 ml) once daily for children 2 to 12 years at 30 kg or less', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring'
@@ -141,7 +141,7 @@ from approval a;
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Pifisild',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s009-000.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s009-000.json.gz', 'dosage',
   'Adults: the advised dose is 20 mg three times a day (TID).',
   '20 mg three times a day in adults', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring; Anselafil leaflet read separately and states the same 20 mg three times a day'
@@ -150,7 +150,7 @@ where r.ingredient_key='sildenafil' and r.form_filter='oral_liquid' and r.popula
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Pifisild',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s009-000.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s009-000.json.gz', 'dosage',
   'the advised dose is 10 mg (1 ml of reconstituted suspension) three times a day for patients ≤ 20 kg and 20 mg (2 ml of reconstituted suspension) three times a day for patients > 20 kg.',
   '10 mg three times a day at 20 kg or less, 20 mg three times a day above 20 kg', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring'
@@ -190,7 +190,7 @@ from approval a;
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Senorzoc',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s018-000.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s018-000.json.gz', 'dosage',
   'Start Atomoxetine at a total daily dose of approximately 0.5 mg/kg.',
   'start 0.5 mg/kg a day, maintenance about 1.2 mg/kg a day, maximum 1.4 mg/kg or 100 mg', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring; the same paediatric scheme was read in Atomorelax, Atomoxon and Kemoxetin'
@@ -199,7 +199,7 @@ where r.ingredient_key='atomoxetine' and r.form_filter='oral_liquid' and r.popul
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Kemoxetin',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s013-005.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s013-005.json.gz', 'dosage',
   'Start Atomoxetine at a total daily dose of 40 mg.',
   'start 40 mg a day, maintenance 80 mg a day, maximum 100 mg a day', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring'
@@ -228,7 +228,7 @@ from approval a;
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Cevamol',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s012-005.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s012-005.json.gz', 'dosage',
   'Maximum daily dose: 4 g paracetamol (= 10 effervescent tablets).',
   '1 tablet 3 to 4 times a day, maximum 4 g a day', true,
   'dose-0380: quote cut from the leaflet text and asserted a substring; the 400 mg per tablet follows from the leaflet''s own equality of 4 g and 10 tablets'

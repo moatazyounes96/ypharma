@@ -19,11 +19,11 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
-        android:label="ypharma"
+        android:label="pharmadex"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.ypharma"
+        android:theme="@style/Theme.pharmadex"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
@@ -36,12 +36,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Password-recovery link from Supabase: ypharma://auth/reset#access_token=... -->
+            <!-- Password-recovery link from Supabase: pharmadex://auth/reset#access_token=... -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="ypharma" android:host="auth" android:pathPrefix="/reset" />
+                <data android:scheme="pharmadex" android:host="auth" android:pathPrefix="/reset" />
             </intent-filter>
         </activity>
 
@@ -52,10 +52,10 @@
             android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="ypharma_push_v2" />
+            android:value="pharmadex_push_v1" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/ypharma_notification_accent" />
+            android:resource="@color/pharmadex_notification_accent" />
 
         <service
             android:name=".data.PushService"

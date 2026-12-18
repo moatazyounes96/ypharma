@@ -1,5 +1,5 @@
 # Leaflet heading-split repair: chunk 2d result record
-# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# database: pharmadex-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
 # created: 2026-12-06T23:19:00+02:00
 # WRITTEN rows (661): leaflet_text_id | length after | insertions written | verification.
 #   Roll back only a row whose every recorded offset holds a newline and whose reversal (newline -> space at

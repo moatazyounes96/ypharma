@@ -1,4 +1,4 @@
-# Merge notes (ypharma 0.1.49.1 source + old APK)
+# Merge notes (pharmadex 0.1.49.1 source + old APK)
 
 Compared every binary asset the source needs (6 fonts, 10 splash webp, 3 logo png, 5 launcher
 foreground png) against the old APK: all 24 are byte-identical. Nothing needed to be taken from the APK.

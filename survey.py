@@ -1,7 +1,7 @@
 import os
 import re
 
-root = 'app/src/main/java/com/younes/ypharma'
+root = 'app/src/main/java/com/younes/pharmadex'
 main = open(os.path.join(root, 'MainActivity.kt'), encoding='utf-8').read()
 
 # route -> the first composable call inside its block
@@ -32,7 +32,7 @@ for dirpath, _, names in os.walk(root):
             'tokens': len(re.findall(r'LocalAppTheme\.current|\btheme\.(bgSurface|textMain|textMuted|bgCard|accent|borderCard)', s)),
             'newcomp': len(re.findall(r'\bDdCard\(|\bDdToolCard\(|\bddSt\(|\bDdMakerCard\(|\bYpType\.', s)),
             'hardcoded': len(re.findall(r'Color\(0x[0-9A-Fa-f]{8}\)', s)),
-            'ypcolor': len(re.findall(r'YpColor\.', s)),
+            'ypcolor': len(re.findall(r'PdColor\.', s)),
         }
 
 def find_file(fn):

@@ -1,5 +1,5 @@
 # Leaflet heading-split repair: per-line marks, chunk 2g (2 of 3)
-# database: ypharma-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
+# database: pharmadex-drugs-details (yslcjecgtqsrbyvxklie), table public.leaflet_text, column txt
 # created: 2026-12-07T00:04:00+02:00
 # format: leaflet_text_id | 1-based line number in the pre-write text | 1-based byte offset of the replaced
 #   space | W (written) | the trailing clause that became the new line.

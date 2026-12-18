@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sign one catalogue file for the ypharma app.
+"""Sign one catalogue file for the pharmadex app.
 
 This is the release-side half of the check the app runs (CatalogueManifest.kt). It reads the file,
 hashes the compressed bytes and the unpacked database, writes the field list the app rebuilds, signs
@@ -10,7 +10,7 @@ signing machine, and only the release owner signs with it. Run this with --key p
 control, or with --generate only to make a throwaway pair for testing.
 
     ./sign-manifest.py --part static --file catalogue-static.v1.db.xz --db static.db \\
-        --version 2026121401 --built 2026-12-14 --key ypharma-db-2026a --alg ES256 \\
+        --version 2026121401 --built 2026-12-14 --key pharmadex-db-2026a --alg ES256 \\
         --private-key release-key.pem --out catalogue-static.version.txt
 
 The output is the version file the app already downloads: the same fields as before (version, bytes,
@@ -24,7 +24,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 
 FIELDS = ["part", "version", "built", "file", "codec", "bytes", "db_bytes", "sha256", "db_sha256"]
-SCHEME = "yp-db-manifest-v1"
+SCHEME = "pd-db-manifest-v1"
 
 
 def sha256_file(path: Path) -> str:
@@ -53,7 +53,7 @@ def main() -> int:
     ap.add_argument("--version", required=True, type=int)
     ap.add_argument("--built", required=True, help="build date, YYYY-MM-DD")
     ap.add_argument("--codec", default=None, help="xz or gzip; taken from the file name when omitted")
-    ap.add_argument("--key", required=True, help="key id the app pins, e.g. ypharma-db-2026a")
+    ap.add_argument("--key", required=True, help="key id the app pins, e.g. pharmadex-db-2026a")
     ap.add_argument("--alg", default="ES256", choices=["ES256", "Ed25519"])
     ap.add_argument("--private-key", type=Path, help="PEM private key; without it, only the unsigned fields are printed")
     ap.add_argument("--generate", type=Path, help="write a throwaway private key here and use it (testing only)")

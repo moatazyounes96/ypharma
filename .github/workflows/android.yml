@@ -101,16 +101,16 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           missing=""
           for name in SUPABASE_PRIMARY_URL SUPABASE_PRIMARY_ANON_KEY \
                       SUPABASE_SECONDARY_URL SUPABASE_SECONDARY_ANON_KEY \
                       AUTH_URL AUTH_PUBLISHABLE_KEY \
-                      CLINICAL_URL CLINICAL_ANON_KEY YP_API_URL YP_API_KEY YP_LEAFLET_KEY; do
+                      CLINICAL_URL CLINICAL_ANON_KEY PD_API_URL PD_API_KEY PD_LEAFLET_KEY; do
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -128,9 +128,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
 
       # One fixed signing identity for every build, so APK updates install over the old version
@@ -149,16 +149,16 @@ jobs:
           fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fixed.jks"
           {
-            echo "YPHARMA_KEYSTORE_FILE=$RUNNER_TEMP/fixed.jks"
-            echo "YPHARMA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "YPHARMA_KEY_ALIAS=$KEY_ALIAS"
-            echo "YPHARMA_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "PHARMADEX_KEYSTORE_FILE=$RUNNER_TEMP/fixed.jks"
+            echo "PHARMADEX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "PHARMADEX_KEY_ALIAS=$KEY_ALIAS"
+            echo "PHARMADEX_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
       # A manual version number is only safe if it cannot go backwards or collide: the in-app updater
       # compares versionCode, so a code at or below the highest published row is invisible to every
       # installed phone, and a duplicate of a shipped build is worse. Reads both projects because
-      # app_versions lives in ypharma-users, not in the catalogue project.
+      # app_versions lives in pharmadex-users, not in the catalogue project.
       - name: Refuse a forced version that is not newer than the published one
         if: inputs.version_code != ''
         env:
@@ -175,7 +175,7 @@ jobs:
           case "$VC" in
             ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
           esac
-          # app_versions lives in ypharma-users (AUTH_URL), not in the catalogue shards. The shards are
+          # app_versions lives in pharmadex-users (AUTH_URL), not in the catalogue shards. The shards are
           # still probed as a fallback in case the table is ever mirrored there.
           max=0
           answered=0
@@ -202,12 +202,12 @@ jobs:
           #
           # Two things made this guard blind until 18 Dec 2026. It asked the cPanel host, which answers
           # 404 for every release because the files live in R2 behind the Worker, and it asked for
-          # ypharma-<version_code>.apk while the publish step uploads ypharma-<version_name>.apk. So the
+          # pharmadex-<version_code>.apk while the publish step uploads pharmadex-<version_name>.apk. So the
           # host is the Worker that serves the file and the name is the version name, defaulted the way
           # the build defaults it (1.0.<run number>). A guard that cannot see an existing file is not a
           # guard, and a duplicate version code is worse than a late release.
           VN_EFFECTIVE="${VN:-1.0.${GITHUB_RUN_NUMBER}}"
-          APK_URL="https://ypharma-leaflet.moatazyounes96.workers.dev/releases/ypharma-${VN_EFFECTIVE}.apk"
+          APK_URL="https://pharmadex-leaflet.moatazyounes96.workers.dev/releases/pharmadex-${VN_EFFECTIVE}.apk"
           published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$APK_URL" || true)
           echo "$APK_URL -> HTTP $published"
           if [ "$published" = "200" ]; then
@@ -259,7 +259,7 @@ jobs:
           while [ "$attempt" -le 3 ]; do
             echo "Robolectric warm-up attempt $attempt"
             # The warm-up's own test result does not matter: the jars are the goal.
-            ./gradlew :app:testDebugUnitTest --tests 'com.younes.ypharma.BackupRestoreTest' \
+            ./gradlew :app:testDebugUnitTest --tests 'com.younes.pharmadex.BackupRestoreTest' \
               -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 \
               --stacktrace > warm.log 2>&1 || true
             if have_jars; then
@@ -418,8 +418,8 @@ jobs:
           # Reads the sealed file that is actually published, through the app's own reader. It is
           # excluded from the unit-test task by category and runs here on every build, so a network
           # failure is a red step and never a silent gap.
-          ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.ypharma.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
-          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.ypharma.RealPublishedFileTest.xml
+          ./gradlew :app:testDebugUnitTest -PnetworkTests --tests "com.younes.pharmadex.RealPublishedFileTest" --stacktrace 2>&1 | tee -a real-file-test.log
+          xml=app/build/test-results/testDebugUnitTest/TEST-com.younes.pharmadex.RealPublishedFileTest.xml
           if [ ! -f "$xml" ]; then
             echo "::error::the published-file test produced no result - it did not run"
             exit 1
@@ -454,8 +454,8 @@ jobs:
           set -o pipefail
           args=()
           if [ "${{ inputs.arm64_only }}" = "true" ]; then args+=("-Parm64Only"); fi
-          if [ -n "${VC:-}" ]; then args+=("-PypharmaVersionCode=$VC"); fi
-          if [ -n "${VN:-}" ]; then args+=("-PypharmaVersionName=$VN"); fi
+          if [ -n "${VC:-}" ]; then args+=("-PpharmadexVersionCode=$VC"); fi
+          if [ -n "${VN:-}" ]; then args+=("-PpharmadexVersionName=$VN"); fi
           echo "assembleRelease ${args[*]:-}"
           ./gradlew assembleRelease "${args[@]}" --stacktrace 2>&1 | tee -a gradle-build.log
 
@@ -531,7 +531,7 @@ jobs:
         run: |
           set -euo pipefail
           aws s3 cp app-release-signed.apk \
-            "s3://${{ secrets.R2_BUCKET }}/releases/ypharma-${{ inputs.version_name }}.apk" \
+            "s3://${{ secrets.R2_BUCKET }}/releases/pharmadex-${{ inputs.version_name }}.apk" \
             --endpoint-url "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" \
             --content-type application/vnd.android.package-archive \
             --checksum-algorithm CRC32
@@ -544,7 +544,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: ypharma-apks
+          name: pharmadex-apks
           if-no-files-found: error
           path: |
             app/build/outputs/apk/debug/*.apk
@@ -581,7 +581,7 @@ jobs:
       - name: Every form_filter in dose_rule_public is mapped by the app
         env:
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
         run: python3 ci/form_guard.py
 
@@ -621,9 +621,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
@@ -636,17 +636,17 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
       - name: Build the debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Boot the emulator and prove the offline dose card
         env:
-          YP_FILE_KEY_B64: eZ+oY8eoNoDMcyaMYzO0gNC3xEpP4UaLF2Tk7H1HH5M=
-          YPHARMA_QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
-          YPHARMA_QA_PASSWORD: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          PD_FILE_KEY_B64: lzDk+mRW6P/YDEiP9mNAUkqljX8p9wDUf7a+f8xZim8=
+          PHARMADEX_QA_EMAIL: ${{ secrets.PHARMADEX_QA_EMAIL }}
+          PHARMADEX_QA_PASSWORD: ${{ secrets.PHARMADEX_QA_PASSWORD }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -656,9 +656,9 @@ jobs:
           script: |
             adb install -r -d app/build/outputs/apk/debug/app-debug.apk
             python3 ci/dose_offline_frame.py \
-              https://ypharma.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc \
-              https://ypharma.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc \
-              https://ypharma.kineticegypt.com/db/v2 \
+              https://pharmadex.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc \
+              https://pharmadex.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc \
+              https://pharmadex.kineticegypt.com/db/v2 \
               out
       - name: Upload the frames
         if: always()

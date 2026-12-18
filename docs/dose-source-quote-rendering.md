@@ -5,7 +5,7 @@ Recorded Dec 8, 2026, so the source_quote work does not reopen the question.
 ## The admin platform cannot render or misquote a dose rule
 
 There is no repository for the admin platform. It is PHP on the cPanel host at
-`ypharma.kineticegypt.com/admin/`, with the source archived as a zip on Drive; it is not part of this
+`pharmadex.kineticegypt.com/admin/`, with the source archived as a zip on Drive; it is not part of this
 repo (the `server/` folder here holds only the ratings endpoints).
 
 Its pages are: users (read-only), professional-account verification, the catalog and the
@@ -35,7 +35,7 @@ quoted.
 
 ## Sample frames
 
-`app/src/test/java/com/younes/ypharma/SourceExcerptShotTest.kt` renders the real card from a
+`app/src/test/java/com/younes/pharmadex/SourceExcerptShotTest.kt` renders the real card from a
 `source_quote` supplied in the test, through `ClinicalReference.parseRule`, with no network and no
 database. Strings come from `app/src/test/resources/source-quotes.txt`, one block per string,
 separated by a line of dashes; line breaks inside a block are kept, so a table-shaped excerpt

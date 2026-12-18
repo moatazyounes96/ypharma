@@ -189,7 +189,7 @@ bad9 = q("""select m.rule_key, count(*) n
              group by 1""")
 check('no product of an unapproved ingredient can reach a number', not bad9, str(bad9))
 SCREEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
-                      'app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt')
+                      'app/src/main/java/com/younes/pharmadex/ui/screens2/DoseScreen.kt')
 src = open(SCREEN, encoding='utf-8').read()
 check('the screen says "No reviewed dosing rule for this medicine"',
       'No reviewed dosing rule for this medicine' in src)

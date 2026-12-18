@@ -1,6 +1,6 @@
 -- rule-0001: the 18 single-ingredient dose rules that lost their ingredient link.
 --
--- Written 13 December 2026 from the owner's export (ypharma-data-export-2026-12-13.zip, sha256
+-- Written 13 December 2026 from the owner's export (pharmadex-data-export-2026-12-13.zip, sha256
 -- 5cf0cb7382740b7d2ab24df3b241d566c3fa913a712aa4d96b6ab2df5c4f4e47). Not run. Nothing here has
 -- touched a database.
 --

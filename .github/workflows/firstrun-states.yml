@@ -36,9 +36,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          YP_API_URL: ${{ secrets.YP_API_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
-          YP_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.PD_API_URL }}
+          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
@@ -51,9 +51,9 @@ jobs:
             echo "AUTH_PUBLISHABLE_KEY=${AUTH_PUBLISHABLE_KEY}"
             echo "CLINICAL_URL=${CLINICAL_URL}"
             echo "CLINICAL_ANON_KEY=${CLINICAL_ANON_KEY}"
-            echo "YP_API_URL=${YP_API_URL}"
-            echo "YP_API_KEY=${YP_API_KEY}"
-            echo "YP_LEAFLET_KEY=${YP_LEAFLET_KEY}"
+            echo "PD_API_URL=${PD_API_URL}"
+            echo "PD_API_KEY=${PD_API_KEY}"
+            echo "PD_LEAFLET_KEY=${PD_LEAFLET_KEY}"
           } > local.properties
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
@@ -69,7 +69,7 @@ jobs:
       - name: Build the emulator APK for 1281
         run: |
           set -o pipefail
-          ./gradlew assembleDebug -PuniversalApk -PypharmaVersionCode=1281 -PypharmaVersionName=1.0.1281 --stacktrace 2>&1 | tee gradle-build.log
+          ./gradlew assembleDebug -PuniversalApk -PpharmadexVersionCode=1281 -PpharmadexVersionName=1.0.1281 --stacktrace 2>&1 | tee gradle-build.log
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -78,8 +78,8 @@ jobs:
       - name: Boot the emulator and drive the states
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          QA_EMAIL: ${{ secrets.YPHARMA_QA_EMAIL }}
-          QA_PW: ${{ secrets.YPHARMA_QA_PASSWORD }}
+          QA_EMAIL: ${{ secrets.PHARMADEX_QA_EMAIL }}
+          QA_PW: ${{ secrets.PHARMADEX_QA_PASSWORD }}
         with:
           api-level: 30
           arch: x86_64
@@ -91,7 +91,7 @@ jobs:
             cd "$GITHUB_WORKSPACE"
             mkdir -p out
             adb install -r -d --no-incremental app/build/outputs/apk/debug/app-debug.apk
-            adb shell dumpsys package com.ypharma.app | grep -E "versionCode|versionName" | tee out/install.txt || true
+            adb shell dumpsys package com.pharmadex.app | grep -E "versionCode|versionName" | tee out/install.txt || true
             python3 ci/firstrun_states.py out/firstrun > out/firstrun.log 2>&1; echo "states exit $?" | tee out/states-exit.txt
             tail -40 out/firstrun.log || true
       - name: Publish the frames to the bucket
@@ -100,7 +100,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
-          R2_BUCKET: ypharma-leaflet
+          R2_BUCKET: pharmadex-leaflet
         run: |
           set -uo pipefail
           cd "$GITHUB_WORKSPACE"

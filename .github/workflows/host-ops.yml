@@ -20,7 +20,7 @@ jobs:
           set -uo pipefail
           curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/list_files" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "dir=/public_html/ypharma.kineticegypt.com/db/v2" | head -c 1500; echo
+            -F "dir=/public_html/pharmadex.kineticegypt.com/db/v2" | head -c 1500; echo
 
       - name: Probe 5 MB
         run: |
@@ -28,7 +28,7 @@ jobs:
           head -c 5242880 /dev/urandom > /tmp/probe-5mb.bin
           out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" \
+            -F "dir=/public_html/pharmadex.kineticegypt.com/releases/test" \
             -F "file-1=@/tmp/probe-5mb.bin")
           echo "5MB => $(echo "$out" | head -c 400)"
 
@@ -38,6 +38,6 @@ jobs:
           head -c 52428800 /dev/urandom > /tmp/probe-50mb.bin
           out=$(curl -sS -X POST "https://${CPANEL_HOST}/execute/Fileman/upload_files" \
             -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
-            -F "dir=/public_html/ypharma.kineticegypt.com/releases/test" \
+            -F "dir=/public_html/pharmadex.kineticegypt.com/releases/test" \
             -F "file-1=@/tmp/probe-50mb.bin")
           echo "50MB => $(echo "$out" | head -c 400)"

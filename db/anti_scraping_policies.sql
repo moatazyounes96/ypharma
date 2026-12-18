@@ -1,5 +1,5 @@
 -- ==============================================================================
--- ypharma (eda-drugs-b) Database Hardening & Anti-Scraping Policies
+-- pharmadex (eda-drugs-b) Database Hardening & Anti-Scraping Policies
 -- Run this script in the Supabase SQL Editor to enforce backend protection.
 -- ==============================================================================
 

@@ -30,7 +30,7 @@ select '3f03f1b3-19f0-4652-a4bc-ce630856a285','ibuprofen_injection_exprofexir','
 
 insert into clinical.dose_rule_source (rule_id, publisher, product_title, url, section, quote, dose_summary, agrees, recorded_by)
 select r.rule_id, 'EDA leaflet (leaflet bundle)', 'Exprofexir',
-  'https://ypharma.kineticegypt.com/leaflets/leaflet-en-s014-005.json.gz', 'dosage',
+  'https://pharmadex.kineticegypt.com/leaflets/leaflet-en-s014-005.json.gz', 'dosage',
   'Analgesia (pain): give 400mg to 800mg of ibuprofen by IV infusion every 6 hours when needed.',
   '400 to 800 mg IV every 6 hours, maximum 3200 mg a day', true,
   'dose-0388: quote cut from the leaflet text and asserted a substring'

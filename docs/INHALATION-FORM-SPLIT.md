@@ -10,7 +10,7 @@ print "2 puffs every 4 to 6 hours" for a nebule.
 ## The three steps, in this order
 
 1. **Code branch** (staged, not compiled): `formAllowed` in
-   `app/src/main/java/com/younes/ypharma/data/ClinicalReference.kt` gains
+   `app/src/main/java/com/younes/pharmadex/data/ClinicalReference.kt` gains
    `inhalation_metered` and `inhalation_nebuliser`, and the generic `inhalation` filter now covers
    plain `inhalation` rows and `metered_dose_inhaler` rows, so nothing that works today stops
    working. Nothing here has been compiled: there is no Kotlin toolchain in the agent sandbox and

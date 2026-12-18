@@ -7,7 +7,7 @@ writes a frame, so a failure still leaves the screen that failed on disk.
 """
 import os, re, subprocess, sys, time
 
-PKG = "com.ypharma.app"
+PKG = "com.pharmadex.app"
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out/firstrun"
 
 
