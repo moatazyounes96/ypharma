@@ -28,12 +28,6 @@ internal object LocalInteractionsFivePack {
 
     // ---------------------------------------------------------------- catalogue side
 
-    private fun hasColumn(db: DeviceDb.DbHandle, table: String, column: String): Boolean = try {
-        db.rawQuery("SELECT $column FROM $table LIMIT 1", null).use { true }
-    } catch (_: Exception) {
-        false
-    }
-
     /** The product row this read starts from: its code in the interactions file, its name, and the
      *  file's own reason for leaving it unlinked, when it recorded one. */
     private class Head(val medCode: String, val name: String, val gapReason: String?)
@@ -41,68 +35,39 @@ internal object LocalInteractionsFivePack {
     /**
      * The product's key in the interactions file, from the search row number.
      *
-     * Two catalogue shapes exist: the medicines pack keys product_identifier by yp_med (its value is
-     * the legacy row id), the static pack keys it by product_id. Both are answered here; the legacy
-     * row id is never assumed to equal a rowid.
+     * One shape: the medicines pack keys product_identifier by yp_med, with the legacy row id in
+     * value, and the row id is never assumed to equal a rowid.
      */
-    private fun medCodeForRow(catalogue: DeviceDb.DbHandle, rowNo: Long): String? {
-        val byCode = hasColumn(catalogue, "product_identifier", "yp_med")
-        if (byCode) {
-            return try {
-                catalogue.rawQuery(
-                    "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
-                    arrayOf(rowNo.toString()),
-                ).use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
-            } catch (_: Exception) {
-                null
-            }
-        }
-        val pid = try {
-            catalogue.rawQuery(
-                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
-                arrayOf(rowNo.toString()),
-            ).use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
-        } catch (_: Exception) {
-            null
-        } ?: return null
-        return try {
-            catalogue.rawQuery("SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1", arrayOf(pid))
-                .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.takeIf { it.isNotBlank() } else null }
-        } catch (_: Exception) {
-            null
-        } ?: pid
+    private fun medCodeForRow(catalogue: DeviceDb.DbHandle, rowNo: Long): String? = try {
+        // The packs carry one shape: product_identifier keyed by yp_med, with the legacy row id in
+        // value. The uuid branch this replaces asked for product_identifier.product_id, which no
+        // shipped pack has, and then for product.product_id, which they no longer have either - two
+        // queries that could only fail and be swallowed.
+        catalogue.rawQuery(
+            "SELECT yp_med FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+            arrayOf(rowNo.toString()),
+        ).use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null }
+    } catch (e: Exception) {
+        android.util.Log.w("YpPackRead", "product code for row $rowNo: ${e.message}")
+        null
     }
 
     private fun head(ctx: Context, rowNo: Long): Head? {
         val catalogue = DeviceDb.catalogueDb(ctx) ?: return null
         val med = medCodeForRow(catalogue, rowNo) ?: return null
         var name = ""
-        val byCode = hasColumn(catalogue, "product", "yp_med")
         try {
-            val sql = if (byCode) {
-                "SELECT trade_name_en FROM product WHERE yp_med = ? LIMIT 1"
-            } else {
-                "SELECT trade_name_en FROM product WHERE product_id = ? LIMIT 1"
-            }
-            catalogue.rawQuery(sql, arrayOf(med)).use { c ->
+            catalogue.rawQuery("SELECT trade_name_en FROM product WHERE yp_med = ? LIMIT 1", arrayOf(med)).use { c ->
                 if (c.moveToFirst()) name = c.getString(0) ?: ""
             }
         } catch (_: Exception) {
             // The name is cosmetic here; the codes below are what the read needs.
         }
-        val gap = try {
-            val sql = if (hasColumn(catalogue, "product_ingredient_gap", "yp_med")) {
-                "SELECT reason FROM product_ingredient_gap WHERE yp_med = ? LIMIT 1"
-            } else {
-                "SELECT reason FROM product_ingredient_gap WHERE product_id = ? LIMIT 1"
-            }
-            catalogue.rawQuery(sql, arrayOf(med)).use { c ->
-                if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
-            }
-        } catch (_: Exception) {
-            null
-        }
-        return Head(med, name, gap)
+        // The pack's own note on why a product has no linked ingredients used to live in
+        // product_ingredient_gap. No shipped pack carries that table any more, so the read that
+        // asked for it could only fail; the screen shows no reason rather than a silent null that
+        // looks like a clean product.
+        return Head(med, name, null)
     }
 
     /**
@@ -113,15 +78,9 @@ internal object LocalInteractionsFivePack {
      */
     private fun ownIngredients(ctx: Context, medCode: String): List<InteractionSubstance> {
         val catalogue = DeviceDb.catalogueDb(ctx) ?: return emptyList()
-        val byCode = hasColumn(catalogue, "product_ingredient", "yp_med")
-        val sql = if (byCode) {
+        val sql =
             "SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi " +
                 "JOIN ingredient i ON i.yp_ing = pi.yp_ing WHERE pi.yp_med = ?"
-        } else {
-            "SELECT i.yp_ing, i.inn_name, i.inn_name_ar FROM product_ingredient pi " +
-                "JOIN ingredient i ON i.ingredient_id = pi.ingredient_id " +
-                "JOIN product p ON p.product_id = pi.product_id WHERE p.yp_med = ?"
-        }
         val out = ArrayList<InteractionSubstance>()
         try {
             catalogue.rawQuery(sql, arrayOf(medCode)).use { c ->
