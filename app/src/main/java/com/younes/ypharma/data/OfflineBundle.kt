@@ -223,7 +223,11 @@ internal object OfflineBundle {
      * file to fall back to (owner's decision, 17 Dec 2026). A phone without the medicines pack shows
      * the download state instead of an older copy.
      */
-    private fun catalogueSql(): String = CATALOGUE_SQL
+    private fun catalogueSql(): String =
+        CATALOGUE_SQL.replace(
+            "/*PRICE_COLS*/",
+            if (DeviceDb.hasSearchPacks()) PRICE_COLS else "NULL, NULL, NULL",
+        )
 
     private fun readAll(db: DeviceDb.DbHandle): List<Row> {
         val out = ArrayList<Row>(90_000)
@@ -372,13 +376,13 @@ internal object OfflineBundle {
      * specific one, static's form stays: the pack's form assignment has a class of row-offset errors
      * under audit, and a wrong glyph is worse than a stale one. The form is never blank.
      */
-    private const val CATALOGUE_SQL = """
-        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
-               coalesce(p.dosage_form_std_en, df.name_en),
-               coalesce(p.dosage_form_std_ar, df.name_ar),
-               p.company_id, p.atc_code,
-               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
-               co.name_en, co.name_ar,
+    /**
+     * The three columns that live in the prices pack, which attaches as the `prices` schema. They
+     * are spliced into [CATALOGUE_SQL] only when that pack is attached: a phone without it used to
+     * lose the whole catalogue statement to "no such table: prices.product_pack_price", which is a
+     * product list that disappears because a price is missing.
+     */
+    private const val PRICE_COLS = """
                (SELECT ps.price_from_egp FROM prices.product_price_summary ps
                  WHERE ps.yp_med = p.yp_med),
                (SELECT pk.pack_description_en FROM prices.product_pack_price pk
@@ -386,7 +390,16 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1),
                (SELECT pk.pack_description_ar FROM prices.product_pack_price pk
                  WHERE pk.yp_med = p.yp_med AND pk.is_current = 1 AND pk.price_egp > 0
-                 ORDER BY pk.price_egp ASC LIMIT 1),
+                 ORDER BY pk.price_egp ASC LIMIT 1)"""
+
+    private const val CATALOGUE_SQL = """
+        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+               coalesce(p.dosage_form_std_en, df.name_en),
+               coalesce(p.dosage_form_std_ar, df.name_ar),
+               p.company_id, p.atc_code,
+               group_concat(i.inn_name, ' | '), group_concat(i.inn_name_ar, ' | '),
+               co.name_en, co.name_ar,
+               /*PRICE_COLS*/,
                df.code
         FROM product p
         LEFT JOIN department d ON d.department_id = p.department_id
