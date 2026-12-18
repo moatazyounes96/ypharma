@@ -228,6 +228,11 @@ fun InteractionsScreen(
                     arabic = arabic,
                     step = if (openPartner != null) 3 else step,
                     chosen = chosen,
+                    // The mockup's subtitle names the active substance before the strength and the
+                    // form. It arrives with the profile, so the header shows strength and form
+                    // alone until that read lands rather than inventing a name.
+                    ingredient = (profile as? ProfileLookup.Loaded)?.profile?.ingredients
+                        ?.firstOrNull()?.let { partnerNameOf(it, arabic) },
                     onBack = if (step > 1) ({ step = 1 }) else null,
                     onReset = ::reset,
                 )
@@ -313,6 +318,7 @@ private fun InteractionsHeader(
     arabic: Boolean,
     step: Int,
     chosen: ChosenDrug?,
+    ingredient: String? = null,
     onBack: (() -> Unit)?,
     onReset: () -> Unit,
 ) {
@@ -443,7 +449,8 @@ private fun InteractionsHeader(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        val line = listOfNotNull(chosen.strength, chosen.form).filter { it.isNotBlank() }
+                        val line = listOfNotNull(ingredient, chosen.strength, chosen.form)
+                            .filter { it.isNotBlank() }
                         if (line.isNotEmpty()) {
                             Spacer(Modifier.height(2.dp))
                             DdLtr {
