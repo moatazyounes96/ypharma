@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -266,32 +270,52 @@ internal fun DoseHeroCard(
 
         if (cells.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (sourceCells || figureText != null) {
+                SourceHeroCells(cells)
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 cells.forEach { (cellLabel, cellValue) ->
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            cellLabel,
-                            style = ddSt(10f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
-                            maxLines = 2,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        if (sourceCells || figureText != null) {
-                            Text(cellValue ?: "—", style = ddSt(12f, FontWeight.ExtraBold, Color.White)
-                                .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
-                        } else HeroRun(
-                            cellValue ?: "",
-                            style = ddSt(12f, FontWeight.ExtraBold, Color.White),
-                        )
-                    }
+                    HeroCell(cellLabel, cellValue, Modifier.weight(1f), source = false)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SourceHeroCells(cells: List<Pair<String, String?>>) {
+    val valueStyle = ddSt(12f, FontWeight.ExtraBold, Color.White)
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val protected = cells.map { (label, value) -> label to value?.let(::sourceDoseUnbrokenUnits) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = (maxWidth - 8.dp * (cells.size - 1)) / cells.size.toFloat() - 16.dp
+        val widthPx = with(density) { available.roundToPx() }
+        val stack = protected.any { (_, value) ->
+            value.orEmpty().split(' ', '\n', '\t').any { token ->
+                token.isNotBlank() && measure.measure(AnnotatedString(token), valueStyle, softWrap = false).size.width > widthPx
+            }
+        }
+        if (stack) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                protected.forEach { (label, value) -> HeroCell(label, value, Modifier.fillMaxWidth(), source = true) }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                protected.forEach { (label, value) -> HeroCell(label, value, Modifier.weight(1f), source = true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroCell(label: String, value: String?, modifier: Modifier, source: Boolean) {
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.10f)).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = ddSt(10f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)), maxLines = 2)
+        Spacer(Modifier.height(2.dp))
+        val style = ddSt(12f, FontWeight.ExtraBold, Color.White)
+        if (source) Text(value ?: "—", style = style) else HeroRun(value ?: "", style = style)
     }
 }
