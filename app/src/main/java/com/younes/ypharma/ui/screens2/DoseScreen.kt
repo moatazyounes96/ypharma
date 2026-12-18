@@ -1,3 +1,4 @@
+
 package com.younes.ypharma.ui.screens2
 
 
@@ -14,6 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.DoseLookup
+import com.younes.ypharma.data.LocalDoseGeneric
+import com.younes.ypharma.data.heroFigure
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.data.Resource
@@ -41,6 +46,76 @@ import com.younes.ypharma.ui.components.*
 import com.younes.ypharma.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
+
+/**
+ * The one line a pharmacist checks: the inputs, the divisor and the result, on one line.
+ *
+ * It exists as a function so it can be audited: DoseArithAuditTest parses every number back out of
+ * this string and re-multiplies it, so a line that does not add up fails the build instead of
+ * reaching a doctor who can do the sum in his head and get a different answer.
+ */
+internal fun doseArithLine(
+    kg: Double,
+    low: Double,
+    high: Double?,
+    perDay: Int?,
+    perKgUnit: String,
+    result: String,
+    unit: String,
+    arabic: Boolean,
+): String {
+    fun n(v: Double): String = ArNum.digits(fmt(v), arabic)
+    val perKg = if (high != null && Math.abs(high - low) > 0.001) n(low) + " – " + n(high) else n(low)
+    val divisor = if (perDay != null) " ÷ " + ArNum.digits(perDay.toString(), arabic) else ""
+    return n(kg) + " " + ArNum.unit("kg", arabic) + " × " + perKg + " " + ArNum.unit(perKgUnit, arabic) +
+        divisor + " = " + result + " " + unit
+}
+
+/**
+ * The same formula as [doseArithLine], cut into the tokens the card lays out from the start edge.
+ *
+ * The card cannot ask a paragraph for left-to-right order: inside the Arabic card neither an
+ * explicit text direction nor a provided layout direction changed the reading order of the line
+ * (checked in pixels at 3x, 18 Dec 2026). So the order is made by the layout instead of asked for,
+ * and each token keeps its unit word attached to its own number so a bidi run can never reorder a
+ * figure against the unit that belongs to it (main, 18 Dec 2026).
+ */
+internal fun doseArithTokens(
+    kg: Double,
+    low: Double,
+    high: Double?,
+    perDay: Int?,
+    perKgUnit: String,
+    result: String,
+    unit: String,
+    arabic: Boolean,
+): List<String> {
+    fun n(v: Double): String = ArNum.digits(fmt(v), arabic)
+    val perKg = if (high != null && Math.abs(high - low) > 0.001) n(low) + " – " + n(high) else n(low)
+    val out = mutableListOf<String>()
+    // Pure tokens: a number never shares a token with an Arabic word, because the pair mirrors
+    // (the unit renders first) and a range mirrors the same way. A number on its own cannot
+    // reorder, and a word on its own has nothing to reorder (main, 18 Dec 2026).
+    out += n(kg)
+    out += ArNum.unit("kg", arabic)
+    out += "×"
+    if (high != null && Math.abs(high - low) > 0.001) {
+        out += n(low)
+        out += "–"
+        out += n(high)
+    } else {
+        out += n(low)
+    }
+    out += ArNum.unit(perKgUnit, arabic)
+    if (perDay != null) {
+        out += "÷"
+        out += ArNum.digits(perDay.toString(), arabic)
+    }
+    out += "="
+    out += result
+    out += unit
+    return out
+}
 
 /**
  * Dose calculator.
@@ -181,6 +256,14 @@ internal data class DoseFrameOverride(
     val recent: List<Pair<Long, String>> = emptyList(),
     /** The catalog's own short dosage form for the frame product; the app reads it off the leaflet. */
     val form: String? = null,
+    /** The mockup stage the frame should open on: 1 choose, 2 method and patient, 3 review, 4 result. */
+    val stage: Int? = null,
+    /** Stage 1's list, seeded so a frame can show the medicine cards without a catalogue search. */
+    val searchResults: List<SearchIdxRow> = emptyList(),
+    /** Stage 1's method chips per row, seeded from the pack's own counts in a frame. */
+    val methodKeys: Map<Long, List<String>> = emptyMap(),
+    /** The calculation method a frame should open on, once one is chosen. */
+    val method: String? = null,
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
@@ -199,7 +282,19 @@ fun DoseScreen(
     onOpenReminders: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<SearchIdxRow>>(emptyList()) }
+    var results by remember { mutableStateOf(DosePreviewOverride?.searchResults ?: emptyList()) }
+    // The mockup's four stages, in its own order: 1 choose the medicine, 2 the method and the
+    // patient, 3 the review, 4 the result. The screen used to jump straight to the result as soon
+    // as a rule existed, which is not what the mockup draws (owner, 18 Dec 2026).
+    var stage by remember { mutableStateOf(DosePreviewOverride?.stage ?: 1) }
+    // Which calculation methods each listed medicine actually has, read from the pack's own link
+    // table (weight/age/fixed counts) rather than guessed from the name.
+    // The method the person picked at stage 2. Null means nothing is chosen yet, and then no
+    // patient fields are drawn: the methods are a choice first and inputs second (owner, 18 Dec 2026).
+    var chosenMethod by remember { mutableStateOf(DosePreviewOverride?.method) }
+    var methodKeys by remember {
+        mutableStateOf<Map<Long, List<String>>>(DosePreviewOverride?.methodKeys ?: emptyMap())
+    }
     var selectedId by remember(productId) { mutableStateOf(productId) }
     var selectedCategory by remember(productId) { mutableStateOf("drugs") }
     var selectedProductId by remember(productId) { mutableStateOf<String?>(null) }
@@ -259,6 +354,8 @@ fun DoseScreen(
     }
 
     LaunchedEffect(query) {
+        // A frame seeds its own list; nothing here should overwrite it.
+        if (DosePreviewOverride?.searchResults?.isNotEmpty() == true) return@LaunchedEffect
         val q = query.trim()
         if (q.length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(300)
@@ -274,6 +371,18 @@ fun DoseScreen(
     }
 
     val selectedKey = selectedId?.takeIf { it > 0L }?.let { "$selectedCategory:$it" } ?: selectedProductId
+    LaunchedEffect(results) {
+        if (DosePreviewOverride?.methodKeys?.isNotEmpty() == true) return@LaunchedEffect
+        val rows = results.mapNotNull { it.rowNo.takeIf { r -> r > 0L } }
+        methodKeys = if (rows.isEmpty()) {
+            emptyMap()
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                LocalDoseGeneric.methodKeysByRow(ctx, rows)
+            }
+        }
+    }
+
     LaunchedEffect(selectedKey) {
         if (selectedKey == null) return@LaunchedEffect
         val id = selectedId?.takeIf { it > 0L }
@@ -378,6 +487,9 @@ fun DoseScreen(
         // Per form, not per ingredient: a rule that is not approved never reaches st.rules, so a
         // form that has rules at all is a form whose rules are all approved.
         is DoseLookup.Rules -> !(!reviewPending && st.rules.isNotEmpty() && st.rules.all { it.isApproved })
+        // The generic rows are the file's own dose text and its own computed figures; nothing is
+        // refused here, and nothing is calculated either.
+        is DoseLookup.Generic -> false
         is DoseLookup.Failed -> false
         is DoseLookup.NotInstalled -> false
     }
@@ -386,12 +498,7 @@ fun DoseScreen(
     // The four-theme layer: the header and the page background follow the appearance the person
     // picked (LIGHT / DARK / GLASS_DARK / GLASS_LIGHT), from FourTheme's own tokens.
     val four = com.younes.ypharma.ui.theme.rememberFourThemeTokens()
-    val doseStep = when {
-        selectedName == null -> 1
-        (showWeight && weight == null) || (showAge && ageMonths == null) -> 2
-        lookup is DoseLookup.Rules && (lookup as DoseLookup.Rules).rules.isNotEmpty() -> 4
-        else -> 3
-    }
+    val doseStep = stage
     // Stage 2: the methods this product's own rules actually offer, derived from the rules rather
     // than a fixed list. A product with no per-kg rule never shows a weight chip.
     val methodLabels = buildList {
@@ -401,6 +508,13 @@ fun DoseScreen(
         if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
         if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
     }
+    // The methods this medicine's own rules can serve, as keys. A method the pack records but the
+    // app cannot collect inputs for is still listed (see methodUnusable below), never hidden.
+    val methodChoices = buildList {
+        if (rulePool.any { it.mgPerKgLow != null || it.mgPerKgHigh != null }) add("weight")
+        if (rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }) add("age")
+        if (rulePool.any { it.fixedMgLow != null || it.fixedMgHigh != null }) add("fixed")
+    }
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
@@ -409,19 +523,58 @@ fun DoseScreen(
         tokens = tokens,
         background = four.canvas,
         header = {
+            // The mockup's own header per stage: the medicine's name at 2 and 4, the review at 3.
+            val formLine = leaflet?.let { d ->
+                if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn else d.dosageFormShortEn ?: d.dosageFormShortAr
+            }?.takeIf { it.isNotBlank() }
+            val methodCountLine = if (arabic) {
+                when (methodLabels.size) {
+                    1 -> "طريقة حساب واحدة موثّقة"
+                    else -> methodLabels.size.toString() + " طرق حساب متاحة"
+                }
+            } else {
+                when (methodLabels.size) {
+                    1 -> "1 reviewed calculation method"
+                    else -> methodLabels.size.toString() + " calculation methods"
+                }
+            }
             DoseHeaderFour(
                 tokens = four,
                 ar = arabic,
-                title = if (doseStep == 1) {
-                    if (arabic) "اختيار الدواء" else "Choose a medicine"
-                } else {
-                    if (arabic) "حاسبة الجرعة" else "Dose calculator"
+                title = when (stage) {
+                    1 -> if (arabic) "اختيار الدواء" else "Choose a medicine"
+                    2 -> selectedName ?: (if (arabic) "اختيار الدواء" else "Choose a medicine")
+                    3 -> if (arabic) "مراجعة قبل الحساب" else "Review before calculating"
+                    // A generic answer is not a calculated dose: nothing was worked out, the file's
+                    // own rows are shown, so the header must not claim a calculation.
+                    else -> when {
+                        lookup is DoseLookup.Generic && arabic -> "الجرعة كما وردت في المصدر"
+                        lookup is DoseLookup.Generic -> "The dose as the source states it"
+                        arabic -> "نتيجة الجرعة المحسوبة"
+                        else -> "The calculated dose"
+                    }
                 },
-                subtitle = if (arabic) "جرعات موثقة من نشرة كل دواء، بالمصدر"
-                else "Label-sourced dosing, with the source on every rule",
-                step = doseStep,
+                subtitle = when (stage) {
+                    1 -> if (arabic) "اختار الدواء بالتركيز والشكل لعرض طرق الحساب المتاحة فقط"
+                    else "Pick the medicine by strength and form to see the methods it has"
+                    2 -> if (lookup is DoseLookup.Generic) {
+                        formLine ?: if (arabic) "الجرعة كما وردت في المصدر" else "The dose as the source states it"
+                    } else {
+                        listOfNotNull(formLine, methodCountLine).joinToString(" · ")
+                    }
+                    3 -> if (arabic) "تحقق من البيانات وطريقة الحساب والتنبيهات السريرية"
+                    else "Check the data, the method and the clinical cautions"
+                    // The generic answer counts no methods: nothing is chosen and nothing is
+                    // calculated, so the line says what the card holds instead.
+                    else -> if (lookup is DoseLookup.Generic) {
+                        if (arabic) "بلا حساب · نصوص المصدر كما هي" else "No calculation · the source's own wording"
+                    } else {
+                        listOfNotNull(formLine, methodCountLine).joinToString(" · ")
+                    }
+                },
+                step = stage,
                 methods = methodLabels,
-                onBack = onBack,
+                onBack = if (stage > 1) ({ stage -= 1 }) else onBack,
             )
         },
         bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
@@ -456,7 +609,7 @@ fun DoseScreen(
             }
         }
 
-        if (selectedKey == null) {
+        if (stage == 1) {
             DdCard(
                 tokens = tokens,
                 radius = 24.dp,
@@ -522,59 +675,59 @@ fun DoseScreen(
                 // lines that look the same are a bug he hit on 16 Dec ("ليه نفس التركيز مكرر مرتين").
                 // So the company and the pack join the line, and rows identical in all five collapse
                 // into one. The first of them keeps its product id, so the tap still opens a real row.
-                val shownRows = shownSuggestions(ctx, results, arabic)
+            }
+            Spacer(Modifier.height(12.dp))
+            val shownRows = shownSuggestions(ctx, results, arabic)
                 val perDisplay = displayCounts(shownRows)
-                shownRows.forEach { shown ->
-                    val row = shown.row
-                    val sugStrength = shown.strength
-                    val sugForm = shown.form
-                    Spacer(Modifier.height(8.dp))
-                    DdDivider(tokens)
-                    Spacer(Modifier.height(8.dp))
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val pid = row.productId?.takeIf { it.isNotBlank() }
-                                val rn = row.rowNo.takeIf { it > 0L }
-                                    ?: pid?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, it) }
-                                if (pid != null || rn != null) {
-                                    selectedCategory = row.category.ifBlank { "drugs" }
-                                    // Product id first, so the row that was tapped is the row that opens.
-                                    selectedProductId = pid
-                                    selectedId = if (pid == null) rn else null
-                                    selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
-                                    query = ""; results = emptyList()
-                                }
-                            }
-                            .padding(vertical = 4.dp),
+                if (shownRows.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn,
-                            style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            if (arabic) "المستحضرات المتاحة (" + shownRows.size.toString() + ")"
+                            else shownRows.size.toString() + " medicines",
+                            style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                         )
-                        // Company and pack only when they exist: a line of separators says nothing.
-                        val beside = listOfNotNull(
-                            sugStrength,
-                            sugForm?.takeIf { it.isNotBlank() },
-                            shown.company,
-                            if ((perDisplay[shown.displayKey] ?: 0) > 1) shown.pack else null,
-                        ).joinToString(" · ")
-                        if (beside.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                beside,
-                                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 15f),
-                            )
-                        }
+                        Text(
+                            if (arabic) "يعرض الطرق الموثّقة فقط" else "Reviewed methods only",
+                            style = ddSt(11f, FontWeight.SemiBold, brand),
+                        )
                     }
                 }
-            }
+                shownRows.forEach { shown ->
+                    val row = shown.row
+                    Spacer(Modifier.height(8.dp))
+                    DoseMedicineCard(
+                        tokens = tokens,
+                        name = (if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn).orEmpty(),
+                        strength = shown.strength,
+                        form = shown.form,
+                        ingredient = if (arabic) (row.ingredientAr ?: row.ingredientEn) else row.ingredientEn,
+                        company = shown.company,
+                        methods = methodKeys[row.rowNo] ?: emptyList(),
+                        arabic = arabic,
+                        accent = brand,
+                        onClick = {
+                            val pid = row.productId?.takeIf { it.isNotBlank() }
+                            val rn = row.rowNo.takeIf { it > 0L }
+                                ?: pid?.let { com.younes.ypharma.data.LocalDetail.legacyRowFor(ctx, it) }
+                            if (pid != null || rn != null) {
+                                selectedCategory = row.category.ifBlank { "drugs" }
+                                // Product id first, so the row that was tapped is the row that opens.
+                                selectedProductId = pid
+                                selectedId = if (pid == null) rn else null
+                                selectedName = if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn
+                                query = ""; results = emptyList()
+                                stage = 2
+                            }
+                        },
+                    )
+                }
         }
 
-        if (selectedKey != null) {
+        if (stage >= 2 && selectedKey != null) {
             // The mockup keeps this line Latin: it is the generic name, and the Arabic is the title.
             val selectedIngredient = leaflet?.let { d ->
                 (d.activeIngredientEn ?: d.activeIngredientAr)?.takeIf { it.isNotBlank() }
@@ -665,59 +818,45 @@ fun DoseScreen(
                 }
             }
 
-            DdCard(tokens = tokens, radius = 24.dp) {
+            if (stage == 2) {
+                // The mockup's stage 2 opens with the methods this medicine has, then the patient.
+                DoseMethodSection(
+                    tokens = tokens,
+                    arabic = arabic,
+                    accent = brand,
+                    methods = methodChoices,
+                    chosen = chosenMethod,
+                    unusable = emptySet(),
+                    onChoose = { chosenMethod = it },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            if (stage == 2 && chosenMethod != null) DdCard(tokens = tokens, radius = 24.dp) {
+                DdCardTitle(if (arabic) "بيانات المريض" else "Patient details", tokens)
+                Spacer(Modifier.height(10.dp))
                 // No either-or switch (his words, 20:18): weight in kg and age are on screen at the
                 // same time, one under the other, both editable. The switch was the bug: choosing a
                 // side wiped the other value, so a rule that needs both could never be satisfied.
-                if (showWeight) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                            .padding(12.dp),
-                    ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (arabic) "الوزن (كجم)" else "Weight (kg)",
-                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    if (arabic) (weight?.let { "${fmt(it)} كجم" } ?: "—")
-                                    else ArNum.measure(weight?.let { fmt(it) } ?: "—", "kg", false),
-                                    style = ddSt(18f, FontWeight.ExtraBold, brand),
-                                    modifier = Modifier.testTag("weight-value"),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            YpDoseSlider(
-                                value = (weight ?: 10.0).toFloat().coerceIn(2f, 150f),
-                                valueRange = 2f..150f,
-                                onValueChange = { v ->
-                                    weightText = if (v == Math.round(v).toFloat()) v.toInt().toString()
-                                    else String.format(Locale.US, "%.1f", v)
-                                    weightConfirmed = false
-                                },
-                                accent = brand,
-                                trackColor = tokens.recessedBorder,
-                                tag = "weight-slider",
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                listOf("2", "50", "150").forEach { n ->
-                                    Text(
-                                        if (arabic) "$n كجم" else "$n kg",
-                                        style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
-                                    )
-                                }
-                            }
-                        }
+                if (showWeight && chosenMethod == "weight") {
+                    // The mockup's stage 2 takes the patient as typed fields, not sliders (owner,
+                    // 18 Dec 2026: every stage matches the mockup). The value stays on the card as a
+                    // read-out, so the typed number is never the only trace of what was entered.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (arabic) "الوزن" else "Weight",
+                            style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (arabic) (weight?.let { fmt(it) + " كجم" } ?: "—")
+                            else ArNum.measure(weight?.let { fmt(it) } ?: "—", "kg", false),
+                            style = ddSt(14f, FontWeight.ExtraBold, brand),
+                            modifier = Modifier.testTag("weight-value"),
+                        )
                     }
-                    Spacer(Modifier.height(GapInGroup))
+                    Spacer(Modifier.height(4.dp))
                     NumberField(
-                        label = if (arabic) "أو اكتب الوزن بالكجم" else "Or type the weight in kg",
+                        label = if (arabic) "الوزن (كجم)" else "Weight (kg)",
                         value = weightText,
                         onValue = { weightText = it; weightConfirmed = false },
                         arabic = arabic,
@@ -737,66 +876,33 @@ fun DoseScreen(
                 }
                 // Both blocks, always: the age block used to be the else of the weight block, so it
                 // disappeared the moment the weight was shown.
-                if (showAge) {
+                if (showAge && chosenMethod == "age") {
                     // One slider for the whole age (Moa, 2026-12-11: "شريط واحد للسنين والشهور"),
                     // moved in months, with the value above it written as years and months the way
                     // the weight block writes كجم above its own slider. The two typed fields stay
                     // underneath as the optional exact entry, and every path writes both of them,
                     // so the three controls can never disagree.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.recessed)
-                            .border(1.dp, tokens.recessedBorder, RoundedCornerShape(16.dp))
-                            .padding(12.dp),
-                    ) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (arabic) "العمر" else "Age",
-                                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    ageHuman(ageMonths, arabic),
-                                    style = ddSt(18f, FontWeight.ExtraBold, brand),
-                                    modifier = Modifier.testTag("age-value"),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
-                                Text(
-                                    if (arabic) "العمر فوق 18 سنة، اكتبه في حقل السنين بالأسفل."
-                                    else "Above 18 years, enter it in the years field below.",
-                                    style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                                )
-                            } else {
-                                YpDoseSlider(
-                                    value = (ageMonths ?: 0.0).toFloat().coerceIn(0f, AGE_MAX_MONTHS),
-                                    valueRange = 0f..AGE_MAX_MONTHS,
-                                    onValueChange = { v ->
-                                        val m = Math.round(v).toInt()
-                                        ageMonthsText = m.toString()
-                                        ageYearsText = fmt(m / 12.0)
-                                        weightConfirmed = false
-                                    },
-                                    accent = brand,
-                                    trackColor = tokens.recessedBorder,
-                                    tag = "age-slider",
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    listOf(0.0, 108.0, 216.0).forEach { m ->
-                                        Text(
-                                            ageHuman(m, arabic),
-                                            style = ddSt(10f, FontWeight.SemiBold, tokens.textSecondary),
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (arabic) "العمر" else "Age",
+                            style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            ageHuman(ageMonths, arabic),
+                            style = ddSt(14f, FontWeight.ExtraBold, brand),
+                            modifier = Modifier.testTag("age-value"),
+                        )
                     }
-                    Spacer(Modifier.height(GapInGroup))
+                    Spacer(Modifier.height(4.dp))
+                    if (ageMonths != null && ageMonths!! > AGE_MAX_MONTHS) {
+                        Text(
+                            if (arabic) "العمر فوق 18 سنة، اكتبه في حقل السنين بالأسفل."
+                            else "Above 18 years, enter it in the years field below.",
+                            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -901,6 +1007,41 @@ fun DoseScreen(
                 }
             }
 
+            // Nothing to review until a method is chosen: the fields belong to the method, and a
+            // review of a patient nobody described is a screen that guesses.
+            if (stage == 2 && chosenMethod != null) {
+                Spacer(Modifier.height(12.dp))
+                DdPrimaryButton(
+                    label = if (arabic) "مراجعة الجرعة" else "Review the dose",
+                    tokens = tokens,
+                    onClick = { stage = 3 },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (stage == 3) {
+                // The mockup's review stage: the medicine, the patient as entered, the method the
+                // values are driving, and the one button that moves to the answer. It states the
+                // rule's own source, so the review is against the label and not against us.
+                DoseReviewSection(
+                    tokens = tokens,
+                    arabic = arabic,
+                    accent = brand,
+                    medicine = selectedName,
+                    form = leaflet?.let { d ->
+                        if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
+                        else d.dosageFormShortEn ?: d.dosageFormShortAr
+                    },
+                    ingredient = (lookup as? DoseLookup.Rules)?.ingredientLabel,
+                    weight = weight,
+                    ageMonths = ageMonths,
+                    methods = methodLabels,
+                    sourceTitle = (lookup as? DoseLookup.Rules)?.rules?.firstOrNull()?.sourceTitle,
+                    onCalculate = { stage = 4 },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
                 val state = lookup
                 when (state) {
                     null -> Card {
@@ -990,6 +1131,8 @@ fun DoseScreen(
                         if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                     }
 
+                    is DoseLookup.Generic -> GenericDoseAnswer(state.product, arabic, tokens)
+
                     is DoseLookup.Rules -> {
                         val approval = state.approval
                         // The ingredient record counts every form's rules, so one pending injection
@@ -1076,7 +1219,18 @@ fun DoseScreen(
                                 state.rules.filter { it.indicationKey.endsWith("_liver_risk") }
                             else
                                 state.rules.filter { !it.indicationKey.endsWith("_liver_risk") }
-                            val pool = riskRules.filter { chosen == null || it.indicationKey == chosen }
+                            // The chosen method is the calculation: a weight method never uses an
+                            // age-banded rule and an age method never uses a per-kg one.
+                            val pool = riskRules
+                                .filter { chosen == null || it.indicationKey == chosen }
+                                .filter {
+                                    when (chosenMethod) {
+                                        "weight" -> it.mgPerKgLow != null || it.mgPerKgHigh != null
+                                        "age" -> it.ageMinMonths != null || it.ageMaxMonths != null
+                                        "fixed" -> it.fixedMgLow != null || it.fixedMgHigh != null
+                                        else -> true
+                                    }
+                                }
                             val maxDoses = pool.mapNotNull { it.dosesPerDayMax }.maxOrNull() ?: 1
                             val minDoses = pool.mapNotNull { it.dosesPerDayMin ?: it.dosesPerDayMax }.minOrNull()?.coerceIn(1, maxDoses) ?: 1
                             // The count comes from the rule, never from a constant. A hardcoded 2 divided
@@ -1131,7 +1285,7 @@ fun DoseScreen(
                                 when {
                                     // A weight the rule needs and does not have is a question, not an
                                     // answer: the weight prompt below comes before "nothing applies".
-                                    applicable.isEmpty() && !blockedByWeight && !blockedByAge -> Card {
+                                    applicable.isEmpty() && !blockedByWeight && !blockedByAge && stage >= 4 -> Card {
                                         Text(
                                             if (arabic) "لا توجد قاعدة تنطبق على هذا العمر أو الوزن"
                                             else "No rule applies to this age or weight",
@@ -1147,7 +1301,7 @@ fun DoseScreen(
                                         )
                                     }
 
-                                    weight == null && blockedByWeight -> Card {
+                                    weight == null && blockedByWeight && stage >= 4 -> Card {
                                         Text(
                                             if (arabic) "أدخل الوزن" else "Enter the weight",
                                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
@@ -1162,7 +1316,7 @@ fun DoseScreen(
                                         )
                                     }
 
-                                    applicable.isEmpty() && blockedByAge -> Card {
+                                    applicable.isEmpty() && blockedByAge && stage >= 4 -> Card {
                                         Text(
                                             if (arabic) "أدخل العمر" else "Enter the age",
                                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
@@ -1177,7 +1331,7 @@ fun DoseScreen(
                                         )
                                     }
 
-                                    needsConfirm && !weightConfirmed -> Card {
+                                    needsConfirm && !weightConfirmed && stage >= 4 -> Card {
                                         Text(
                                             if (arabic) "بانتظار تأكيد الوزن" else "Waiting for weight confirmation",
                                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold, color = ddTokens().accentLookalike)
@@ -1185,15 +1339,108 @@ fun DoseScreen(
                                         )
                                     }
 
-                                    else -> applicable.forEach { rule ->
-                                        RuleCard(
-                                            rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
-                                            showIndication = applicable.size > 1,
-                                            singleIngredient = state.ingredientCount == 1,
-                                            concentrationComponent = state.concentrationComponent,
-                                            medicineName = selectedName,
-                                            onOpenReminders = onOpenReminders,
-                                        )
+                                    // The answer belongs to the mockup's last stage; stages 2 and 3
+                                    // collect the patient and review them, and must not show it early.
+                                    else -> if (stage >= 4) applicable.forEach { rule ->
+                                        // The mockup's answer card leads; the card below carries the
+                                        // rule's own frequency, its note, its arithmetic, its ceiling
+                                        // and its source.
+                                        val heroDose = rule.amountPerDose(weight, dosesPerDay)
+                                        val heroUnit = unitLabel(rule.doseUnit, heroDose?.second ?: 1.0, arabic)
+                                        val heroFigure = heroDose?.let { pd ->
+                                            val one = Math.abs(pd.second - pd.first) < 0.001
+                                            ArNum.digits(
+                                                (if (one) fmt(pd.first) else fmt(pd.first) + " - " + fmt(pd.second)) +
+                                                    " " + heroUnit,
+                                                arabic,
+                                            )
+                                        }
+                                        val heroEvery = when (dosesPerDay) {
+                                            1 -> if (arabic) "كل 24 ساعة" else "every 24 hours"
+                                            2 -> if (arabic) "كل 12 ساعة" else "every 12 hours"
+                                            3 -> if (arabic) "كل 8 ساعات" else "every 8 hours"
+                                            4 -> if (arabic) "كل 6 ساعات" else "every 6 hours"
+                                            else -> null
+                                        }
+                                        // The answer in the product's own unit, when the pack carries
+                                        // the number that makes it possible: a solid's strength_value is
+                                        // its mg per tablet or capsule, so the count is the dose divided
+                                        // by that, rounded to a whole unit because the pack states no
+                                        // scoring. Where it does not, the figure stays in mg.
+                                        val heroPerUnit = rule.unitStrengthMg?.takeIf { it > 0 }
+                                        val heroIsSolid = rule.formFilter.contains("solid", true)
+                                        val heroCount = if (heroIsSolid && heroPerUnit != null && heroDose != null) {
+                                            (heroDose.first / heroPerUnit) to (heroDose.second / heroPerUnit)
+                                        } else {
+                                            null
+                                        }
+                                        val unitWord = when {
+                                            heroIsSolid && rule.formFilter.contains("capsule", true) ->
+                                                if (arabic) "كبسولة" else "capsule"
+                                            heroIsSolid -> if (arabic) "قرص" else "tablet"
+                                            else -> null
+                                        }
+                                        // The figure is the amount alone. The mockup draws it that way: the
+                                        // amount in a forced-LTR run, the milligram figure in a pill
+                                        // beside it, and the unit on its own line underneath. Carrying
+                                        // the unit inside the figure made the unit change side with the
+                                        // font scale (main, 18 Dec 2026).
+                                        val heroFigureShown = if (heroCount != null) {
+                                            // Whole units: the pack states no scoring, so a fraction of a
+                                            // tablet would be a claim it does not make.
+                                            val whole = Math.round(heroCount.second).toInt().coerceAtLeast(1)
+                                            ArNum.digits(whole.toString(), arabic)
+                                        } else {
+                                            heroFigure?.substringBeforeLast(' ')
+                                        }
+                                        val heroArith = if (heroCount != null && heroPerUnit != null && heroDose != null && unitWord != null) {
+                                            val mg = fmt(heroDose.second)
+                                            val exact = fmt(heroCount.second)
+                                            if (arabic) {
+                                                mg + " مجم ÷ " + fmt(heroPerUnit) + " مجم/" + unitWord + " = " + exact + " " + unitWord
+                                            } else {
+                                                mg + " mg ÷ " + fmt(heroPerUnit) + " mg/" + unitWord + " = " + exact + " " + unitWord
+                                            }
+                                        } else {
+                                            heroEvery
+                                        }
+                                        // The unit line: the arithmetic when there is one, otherwise the
+                                        // unit word. The figure itself is the amount alone, the way
+                                        // the mockup draws it.
+                                        val heroUnitLine = heroArith ?: heroUnit
+                                        val heroSourced = !rule.sourceUrl.isNullOrBlank()
+                                        Column {
+                                            DoseHeroCard(
+                                                arabic = arabic,
+                                                label = if (arabic) "الجرعة الواحدة الموصى بها" else "Recommended single dose",
+                                                figure = heroFigureShown,
+                                                mgPill = if (heroCount != null) heroFigure else null,
+                                                unitLine = heroUnitLine,
+                                                chip = if (heroSourced) {
+                                                    if (arabic) "قاعدة موثّقة" else "Reviewed rule"
+                                                } else {
+                                                    if (arabic) "غير موثّق" else "Not documented"
+                                                },
+                                                chipInk = if (heroSourced) Color(0xFF6EE7B7) else Color(0xFFFCD34D),
+                                                cells = listOf(
+                                                    (if (arabic) "التكرار" else "Frequency") to (heroEvery ?: ""),
+                                                    (if (arabic) "الأقصى يومياً" else "Maximum daily") to
+                                                        rule.maxDailyMg?.let { ArNum.measure(fmt(it), "mg", arabic) },
+                                                    (if (arabic) "الإجمالي" else "Daily total") to
+                                                        heroDose?.let { ArNum.measure(fmt(it.second * dosesPerDay), "mg", arabic) },
+                                                ),
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            RuleCard(
+                                                rule, weight, dosesPerDay, state.concentrationMgPerMl, arabic,
+                                                showIndication = applicable.size > 1,
+                                                singleIngredient = state.ingredientCount == 1,
+                                                concentrationComponent = state.concentrationComponent,
+                                                medicineName = selectedName,
+                                                onOpenReminders = onOpenReminders,
+                                                hideOwnHero = true,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1213,26 +1460,27 @@ fun DoseScreen(
  * splits where it does not. The exact milligrams sit beside it either way.
  */
 private fun tabletsText(low: Double, high: Double, arabic: Boolean): String {
+    // Whole units only (owner, 18 Dec 2026): the pack states no scoring for a tablet, so a half or a
+    // quarter would be a claim about the product that nothing in the data supports. The exact figure
+    // stays on the arithmetic line beside it, so nothing is hidden by the rounding.
     fun one(v: Double): String {
-        val whole = Math.floor(v)
-        val wInt = whole.toInt()
-        val frac = v - whole
-        val wholeTxt = ArNum.digits(if (wInt == 0) "" else "$wInt ", arabic)
-        val exact = when {
-            Math.abs(frac) < 0.02 -> ArNum.digits("$wInt", arabic) + (if (arabic) " قرص" else if (wInt == 1) " tablet" else " tablets")
-            Math.abs(frac - 0.25) < 0.02 -> if (wInt == 0) (if (arabic) "ربع قرص" else "a quarter tablet") else wholeTxt + (if (arabic) "وربع قرص" else "and a quarter tablets")
-            Math.abs(frac - 0.5) < 0.02 -> if (wInt == 0) (if (arabic) "نصف قرص" else "half a tablet") else wholeTxt + (if (arabic) "ونصف قرص" else "and a half tablets")
-            Math.abs(frac - 0.75) < 0.02 -> if (wInt == 0) (if (arabic) "ثلاثة أرباع قرص" else "three quarters of a tablet") else wholeTxt + (if (arabic) "وثلاثة أرباع قرص" else "and three quarters of a tablet")
-            else -> {
-                val nearest = Math.round(v * 2.0) / 2.0
-                (if (arabic) "نحو " else "about ") +
-                    ArNum.digits(if (nearest == Math.floor(nearest)) "${nearest.toInt()}" else fmt(nearest), arabic) +
-                    (if (arabic) " قرص" else " tablets")
+        val whole = Math.round(v).toInt().coerceAtLeast(1)
+        return if (arabic) {
+            when (whole) {
+                1 -> "قرص واحد"
+                2 -> "قرصان"
+                in 3..10 -> ArNum.digits(whole.toString(), arabic) + " أقراص"
+                else -> ArNum.digits(whole.toString(), arabic) + " قرص"
             }
+        } else {
+            ArNum.digits(whole.toString(), arabic) + if (whole == 1) " tablet" else " tablets"
         }
-        return exact
     }
-    return if (Math.abs(high - low) < 0.001) one(low) else one(low) + " - " + one(high)
+    // Rounded to whole units the two ends often agree ("قرص واحد - قرص واحد"), and a range that
+    // says the same thing twice reads like a mistake: it is said once.
+    val a = one(low)
+    val b = one(high)
+    return if (a == b) a else a + " - " + b
 }
 
 /**
@@ -1414,6 +1662,350 @@ private fun ageBandLabel(lo: Double, hi: Double?, arabic: Boolean): String {
  * The caveats a rule carries (an assumed age floor, a weight floor, the label's own note) still print
  * under the divider when the data has them: those are the label speaking, not decoration.
  */
+/**
+ * One medicine in the mockup's stage 1 list: the form's icon tile, the name with its strength pill,
+ * the form line, the company, and the calculation methods the pack says this medicine has.
+ *
+ * The methods are the pack's own counts (product_dose_link's weight/age/fixed rule counts), not a
+ * guess from the name: a medicine with no per-kg rule never shows a weight chip.
+ */
+@Composable
+private fun DoseMedicineCard(
+    tokens: DdTokens,
+    name: String,
+    strength: String?,
+    form: String?,
+    ingredient: String?,
+    company: String?,
+    methods: List<String>,
+    arabic: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(accent.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                YpIcon(YpIcons.Pill, null, accent, size = 22.dp)
+            }
+            Column(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name,
+                        style = ddSt(13.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (!strength.isNullOrBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(accent.copy(alpha = 0.12f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                strength,
+                                style = ddSt(11f, FontWeight.ExtraBold, accent),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                if (!form.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        form,
+                        style = ddSt(11f, FontWeight.Medium, tokens.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!ingredient.isNullOrBlank()) {
+                    Text(
+                        ingredient,
+                        style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (methods.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        methods.forEach { key ->
+                            val label = when (key) {
+                                "weight" -> if (arabic) "بالوزن" else "By weight"
+                                "age" -> if (arabic) "بالسن" else "By age"
+                                "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
+                                else -> key
+                            }
+                            // Each method keeps its own colour, as the mockup draws it: weight is the
+                            // emerald of the reviewed state, age the brand accent, a fixed dose the
+                            // amber of a stated ceiling.
+                            val chipInk = when (key) {
+                                "weight" -> tokens.emerald
+                                "age" -> accent
+                                else -> tokens.accentLookalike
+                            }
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(chipInk.copy(alpha = 0.10f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text(label, style = ddSt(10f, FontWeight.ExtraBold, chipInk), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * The mockup's "طريقة حساب الجرعة" card: one card per calculation method the medicine's own rules
+ * offer, with the method's badge and its one-line description, the chosen one drawn with a crimson
+ * border.
+ *
+ * It chooses nothing: the app has one rule set per medicine and the fields decide which rules
+ * apply, so the card states which methods exist and which one the entered values are driving. A
+ * control that changed the arithmetic would be a behaviour change, and this is the mockup's shape,
+ * not a new calculator.
+ */
+
+/**
+ * The mockup's review stage: the medicine, the patient as entered, the calculation method the values
+ * are driving, the rule's own source, and the button that moves to the answer.
+ *
+ * Nothing is computed here. A value that was never entered is drawn as a dash, so the review cannot
+ * claim a patient figure that is not there.
+ */
+@Composable
+private fun DoseReviewSection(
+    tokens: DdTokens,
+    arabic: Boolean,
+    accent: Color,
+    medicine: String?,
+    form: String?,
+    ingredient: String?,
+    weight: Double?,
+    ageMonths: Double?,
+    methods: List<String>,
+    sourceTitle: String?,
+    onCalculate: () -> Unit,
+) {
+    DdCard(tokens = tokens, radius = 24.dp) {
+        // The medicine is already named by the product card above this one, so the review does not
+        // say it twice: it states the patient, the method and the source.
+        val patient = buildList {
+            add(ageHuman(ageMonths, arabic))
+            if (weight != null) add(if (arabic) fmt(weight) + " كجم" else ArNum.measure(fmt(weight), "kg", false))
+        }.joinToString(" · ")
+        Text(
+            if (arabic) "ملف المريض" else "The patient",
+            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+        )
+        Text(patient, style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (arabic) "طريقة الحساب المختارة" else "Calculation method",
+            style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+        )
+        Text(
+            methods.joinToString(" · ").ifBlank { "—" },
+            style = ddSt(12.5f, FontWeight.ExtraBold, accent),
+        )
+        if (!sourceTitle.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (arabic) "المصدر" else "Source",
+                style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+            )
+            Text(
+                sourceTitle,
+                style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary, lh = 14f),
+                maxLines = 3,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        DdPrimaryButton(
+            label = if (arabic) "احسب الجرعة الآن" else "Calculate the dose now",
+            tokens = tokens,
+            onClick = onCalculate,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun DoseMethodSection(
+    tokens: DdTokens,
+    arabic: Boolean,
+    accent: Color,
+    /** The method keys this medicine's rules can serve, in the pack's own order. */
+    methods: List<String>,
+    chosen: String?,
+    /** Methods the pack records but the app cannot collect inputs for: listed, never hidden. */
+    unusable: Set<String>,
+    onChoose: (String) -> Unit,
+) {
+    if (methods.isEmpty()) return
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("\u26A1", style = ddSt(12f, FontWeight.Black, Color.White))
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (arabic) "طريقة حساب الجرعة" else "Calculation method",
+                    style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                Text(
+                    if (arabic) "اختر طريقة واحدة، ثم تُفتح بياناتها وحدها"
+                    else "Choose one method; only its own inputs open",
+                    style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                )
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (methods.size == 1) {
+                        if (arabic) "طريقة واحدة فقط" else "One method"
+                    } else {
+                        methods.size.toString() + (if (arabic) " طرق متاحة" else " methods")
+                    },
+                    style = ddSt(10f, FontWeight.ExtraBold, accent),
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            methods.forEach { key ->
+                val ink = when (key) {
+                    "weight" -> tokens.emerald
+                    "age" -> accent
+                    "fixed" -> tokens.accentLookalike
+                    else -> tokens.textSecondary
+                }
+                val label = when (key) {
+                    "weight" -> if (arabic) "بالوزن" else "By weight"
+                    "age" -> if (arabic) "بالسن" else "By age"
+                    "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
+                    "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
+                    else -> key
+                }
+                val badge = when (key) {
+                    "weight" -> if (arabic) "الأدق (mg/kg)" else "Most exact (mg/kg)"
+                    "age" -> if (arabic) "فئات عمرية" else "Age bands"
+                    "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
+                    "bsa" -> "BSA (mg/m2)"
+                    else -> ""
+                }
+                val desc = when (key) {
+                    "weight" ->
+                        if (arabic) "حساب بالكيلوجرام لتفادي الجرعة الزائدة أو الناقصة"
+                        else "Worked from the weight, so the dose is neither high nor short"
+                    "age" ->
+                        if (arabic) "فئات عمرية معتمدة عند تعذّر قياس الوزن"
+                        else "Approved age bands, when the weight cannot be taken"
+                    "fixed" ->
+                        if (arabic) "جرعة محددة لا تتغير بالوزن"
+                        else "A stated amount that does not change with weight"
+                    "bsa" ->
+                        if (arabic) "يحتاج طول المريض، والتطبيق لا يجمعه بعد"
+                        else "Needs the patient's height, which the app does not collect yet"
+                    else -> ""
+                }
+                val isChosen = chosen == key
+                val usable = !unusable.contains(key)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(tokens.recessed)
+                        .border(
+                            if (isChosen) 1.5.dp else 1.dp,
+                            if (isChosen) accent else tokens.recessedBorder,
+                            RoundedCornerShape(16.dp),
+                        )
+                        .clickable(enabled = usable) { onChoose(key) }
+                        .testTag("method:" + key)
+                        .padding(10.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ink.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            YpIcon(YpIcons.Calculator, null, ink, size = 15.dp)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (badge.isNotBlank()) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(ink.copy(alpha = 0.12f))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                            ) {
+                                Text(badge, style = ddSt(9f, FontWeight.ExtraBold, ink), maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        label,
+                        style = ddSt(11.5f, FontWeight.ExtraBold, if (usable) tokens.textPrimary else tokens.textSecondary),
+                        maxLines = 1,
+                    )
+                    if (desc.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            desc,
+                            style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary, lh = 13f),
+                            maxLines = 3,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RuleCard(
     rule: DoseRule,
@@ -1431,6 +2023,9 @@ private fun RuleCard(
     concentrationComponent: String? = null,
     medicineName: String? = null,
     onOpenReminders: () -> Unit = {},
+    /** True when the caller draws the mockup's hero card above this one: the figure is then a
+     *  secondary line here, so the answer is not stated twice at the same weight. */
+    hideOwnHero: Boolean = false,
 ) {
     val tokens = ddTokens()
     val emerald = tokens.emerald
@@ -1441,19 +2036,9 @@ private fun RuleCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(emerald.copy(alpha = 0.10f))
-            .border(1.dp, emerald.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+            .background(tokens.card)
+            .border(1.dp, tokens.cardBorder, RoundedCornerShape(16.dp)),
     ) {
-        // The mockup's card carries a faint syringe in its lower corner.
-        Icon(
-            YpIcons.Syringe,
-            contentDescription = null,
-            tint = emerald.copy(alpha = 0.16f),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(start = 6.dp, top = 2.dp)
-                .size(50.dp),
-        )
         Column(Modifier.padding(14.dp)) {
             if (showIndication) {
                 Text(
@@ -1487,6 +2072,13 @@ private fun RuleCard(
                 val tablets = if (isSolid && perTablet != null && volume == null)
                     (perDose.first / perTablet) to (perDose.second / perTablet) else null
                 fun tenth(v: Double): String = fmt(Math.round(v * 10.0) / 10.0)
+                // With the hero above, the figure here is the same number stated once more, so it
+                // steps down to a supporting line instead of competing with the answer.
+                val figureStyle = if (hideOwnHero) {
+                    ddSt(13f, FontWeight.Bold, tokens.textSecondary)
+                } else {
+                    ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary)
+                }
                 val administered = when {
                     volume != null -> ArNum.digits(
                         if (Math.abs(volume.second - volume.first) < 0.05) ArNum.measure(tenth(volume.first), "mL", arabic)
@@ -1515,14 +2107,14 @@ private fun RuleCard(
                         if (arabic) {
                             Text(
                                 primaryDoseText,
-                                style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                style = figureStyle,
                                 modifier = Modifier.testTag("dose-amount"),
                             )
                         } else {
                             DdLtr {
                                 Text(
                                     primaryDoseText,
-                                    style = ddSt(19f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    style = figureStyle,
                                     modifier = Modifier.testTag("dose-amount"),
                                 )
                             }
@@ -1599,21 +2191,111 @@ private fun RuleCard(
                         // an undivided result told a reader the arithmetic did not add up - and that is
                         // how a fixture with the wrong basis came to look like a doubled dose.
                         val perKgUnit = if (rule.isPerDay) "mg/kg/day" else "mg/kg"
-                        val divisor = if (rule.isPerDay) " ÷ " + ArNum.digits("$dosesPerDay", arabic) else ""
-                        val line = ArNum.digits(fmt(kg), arabic) + " " + ArNum.unit("kg", arabic) + " × " +
-                            perKg + " " + ArNum.unit(perKgUnit, arabic) + divisor + " = " + result + " " + unit
+                        val line = doseArithLine(
+                            kg = kg,
+                            low = low,
+                            high = high,
+                            perDay = if (rule.isPerDay) dosesPerDay else null,
+                            perKgUnit = perKgUnit,
+                            result = result,
+                            unit = unit,
+                            arabic = arabic,
+                        )
                         // Whole or not at all: a formula clipped at 360dp reads as a wrong formula,
                         // so if it does not fit on one line it is not shown.
                         var arithFits by remember(line) { mutableStateOf(true) }
                         if (arithFits) {
-                            Text(
-                                line,
-                                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.testTag("dose-arith"),
-                                onTextLayout = { if (it.hasVisualOverflow) arithFits = false },
+                            // One left-to-right run, isolated: a formula read in paragraph order in an
+                            // RTL line puts the divisor and the equals sign where a reader scanning it
+                            // does not expect them, and a doctor glancing at it gets a different answer
+                            // from the one printed. The maths was right and the reading was not
+                            // (main, 18 Dec 2026), so the whole line is one LTR isolate.
+                            // Token by token in a left-to-right Row, not one string in a paragraph.
+                            // Neither an explicit TextDirection.Ltr nor a provided Ltr layout
+                            // direction changed the reading order of this line inside the RTL card
+                            // (checked in pixels at 3x, 18 Dec 2026), so the order is now made by the
+                            // layout instead of asked for: each token is its own Text, laid out from
+                            // the start edge in the order the arithmetic happens.
+                            val tokensList = doseArithTokens(
+                                kg = kg,
+                                low = low,
+                                high = high,
+                                perDay = if (rule.isPerDay) dosesPerDay else null,
+                                perKgUnit = perKgUnit,
+                                result = result,
+                                unit = unit,
+                                arabic = arabic,
                             )
+                            val arithStyle = ddSt(10f, FontWeight.Medium, tokens.textSecondary)
+                            BoxWithConstraints {
+                                // Whole or not at all: the joined line is measured first, and a
+                                // formula that would not fit is not drawn at all.
+                                val tm = androidx.compose.ui.text.rememberTextMeasurer()
+                                val density = androidx.compose.ui.platform.LocalDensity.current
+                                val need = with(density) {
+                                    tm.measure(
+                                        androidx.compose.ui.text.AnnotatedString(line),
+                                        arithStyle,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    ).size.width.toDp()
+                                }
+                                // One line when it fits, two when it does not. A formula that
+                                // disappears at large font is worse than one that takes a second
+                                // line, and the people who set 200% are the least able to do the
+                                // arithmetic in their head (main, 18 Dec 2026). The break lands
+                                // after the multiply or the divide, so each line ends where a reader
+                                // can pause.
+                                val lines = if (need <= maxWidth) {
+                                    listOf(tokensList)
+                                } else {
+                                    val breaks = tokensList.indices.filter {
+                                        tokensList[it] == "×" || tokensList[it] == "÷"
+                                    }
+                                    val at = breaks.minByOrNull { Math.abs(it - tokensList.size / 2) }
+                                    if (at == null || at >= tokensList.lastIndex) {
+                                        listOf(tokensList)
+                                    } else {
+                                        listOf(
+                                            tokensList.subList(0, at + 1),
+                                            tokensList.subList(at + 1, tokensList.size),
+                                        )
+                                    }
+                                }
+                                // The provider is the Row's parent, not a wrapper inside its
+                                // content lambda: a provider inside the lambda does nothing for
+                                // the Row's own layout (main, 18 Dec 2026).
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Column(
+                                        modifier = Modifier
+                                            .testTag("dose-arith")
+                                            .clearAndSetSemantics { contentDescription = line },
+                                    ) {
+                                        lines.forEach { rowTokens ->
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                rowTokens.forEach { tok ->
+                                                    val numeric = tok.none { it in '\u0600'..'\u06FF' }
+                                                    Text(
+                                                        tok,
+                                                        style = if (numeric) {
+                                                            arithStyle.copy(
+                                                                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                                                            )
+                                                        } else {
+                                                            arithStyle
+                                                        },
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     // In Arabic the pill is dropped: the card already says كل ١٢ ساعة and the clinical
@@ -1893,4 +2575,149 @@ private fun YpDoseSlider(
             }
         },
     )
+}
+
+/**
+ * The dose as the shipped pack states it, for the products whose answer comes from
+ * `dose_rule_generic` rather than from a reviewed profile.
+ *
+ * Nothing here is worked out: the figure is the pack's own computed column where it has one, and
+ * where it does not the card shows the source's sentence and no figure at all. A row the build
+ * marked unusable is counted and never shown as a dose (main, 18 Dec 2026).
+ */
+@Composable
+private fun GenericDoseAnswer(
+    product: com.younes.ypharma.data.ProductDose,
+    arabic: Boolean,
+    tokens: DdTokens,
+) {
+    val rows = product.shownRules
+    Card {
+        Text(
+            if (arabic) "الجرعة كما وردت في المصدر" else "The dose as the source states it",
+            style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            if (arabic) {
+                "الجرعات المنشورة لهذا المستحضر، بلا حساب. كل رقم هنا كما هو في الملف، وكل نص هو نص المصدر."
+            } else {
+                "This product's published doses, with no calculation. Every figure here is the file's own, and every sentence is the source's."
+            },
+            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+        )
+        Spacer(Modifier.height(10.dp))
+        rows.take(6).forEachIndexed { i, r ->
+            if (i > 0) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(tokens.textSecondary.copy(alpha = 0.15f)),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            val figure = r.heroFigure
+            if (figure != null) {
+                // The figure as two runs, the number and its unit, the way the answer card does it:
+                // one string carrying both is what lets a range reorder inside an Arabic line.
+                val cut = figure.lastIndexOf(' ')
+                val numberRun = if (cut > 0) figure.substring(0, cut) else figure
+                val unitRun = if (cut > 0) figure.substring(cut + 1) else ""
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(numberRun, style = ddSt(15f, FontWeight.Black, tokens.textPrimary), maxLines = 2)
+                    if (unitRun.isNotBlank()) {
+                        Text(
+                            " " + genericUnit(unitRun, arabic),
+                            style = ddSt(15f, FontWeight.Black, tokens.textPrimary),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+            }
+            val who = listOfNotNull(
+                if (arabic) r.populationAr ?: r.population else r.population,
+                r.indication,
+            ).joinToString(" · ")
+            if (who.isNotBlank()) {
+                Text(who, style = ddSt(10.5f, FontWeight.Bold, tokens.emerald), maxLines = 2)
+                Spacer(Modifier.height(2.dp))
+            }
+            val sentence = r.doseText
+            if (!sentence.isNullOrBlank()) {
+                // Quoted, not ours: the label and the muted ink say so, and the words are shown
+                // exactly as the file stores them - reordering a dose sentence would be inventing
+                // one (main, 18 Dec 2026).
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (arabic) "نص المصدر" else "Source text",
+                        style = ddSt(9f, FontWeight.Bold, tokens.emerald),
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "\u00ab" + sentence + "\u00bb",
+                        style = if (arabic) {
+                            ddSt(11.5f, FontWeight.Normal, tokens.textSecondary).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl)
+                        } else {
+                            ddSt(11.5f, FontWeight.Normal, tokens.textSecondary)
+                        },
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+            }
+            listOfNotNull(
+                r.frequencyText?.takeIf { it.isNotBlank() },
+                r.maxSingleText?.takeIf { it.isNotBlank() },
+                r.maxDailyText?.takeIf { it.isNotBlank() },
+            ).forEach { line ->
+                Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary), maxLines = 2)
+            }
+            r.sourceName?.takeIf { it.isNotBlank() }?.let { src ->
+                Spacer(Modifier.height(2.dp))
+                Text(src, style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.8f)), maxLines = 1)
+            }
+        }
+        if (rows.size > 6) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (arabic) "و${rows.size - 6} صفًا آخر في الملف." else "${rows.size - 6} more rows in the file.",
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+        if (product.withheldCount > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (arabic) {
+                    if (product.withheldCount == 1) {
+                        "صف واحد محفوظ في الملف لا يصلح كجرعة، فلا يُعرض."
+                    } else {
+                        "${product.withheldCount} صفوف محفوظة في الملف لا تصلح كجرعة، فلا تُعرض."
+                    }
+                } else {
+                    if (product.withheldCount == 1) {
+                        "1 row is kept in the file but cannot be shown as a dose, so it is not shown."
+                    } else {
+                        "${product.withheldCount} rows are kept in the file but cannot be shown as a dose, so they are not shown."
+                    }
+                },
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+            )
+        }
+    }
+}
+
+/** The pack's own unit word, in the screen's language: one unit, one script on a card. */
+private fun genericUnit(unit: String, arabic: Boolean): String {
+    if (!arabic) return unit
+    return when (unit.trim().lowercase()) {
+        "mg" -> "مجم"
+        "ml" -> "مل"
+        "g" -> "جم"
+        "mcg", "µg", "ug" -> "ميكروجرام"
+        "iu" -> "وحدة دولية"
+        else -> unit
+    }
 }
