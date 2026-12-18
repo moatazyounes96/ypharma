@@ -1,9 +1,288 @@
 test log
-run: 50367895157
-commit: 77b2baf
+run: 50374011622
+commit: beaed4d
 branch: release/1315
-when: 2026-12-18T19:12:22Z
+when: 2026-12-18T19:49:28Z
 
-classes: 0  tests: 0  failures: 0  errors: 0  skipped: 0
+classes: 101  tests: 569  failures: 279  errors: 0  skipped: 0
 
-no failing test case
+279 failing test case(s):
+  com.younes.ypharma.AuthFlowTest.registerMismatchShowsMessage  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.biometricButtonDoesNotLogIn  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.verifiedComesFromServerMetadata  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.loginFlows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.registerFlows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.validationNeverReachesServer  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.errorMappingIsSplit  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.emptySignInIsRejectedAndNotLoggedIn  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthFlowTest.recover  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthScreensShotArTest.profile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AuthScreensShotArTest.login  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.AvailabilityFitTest.marginsAtBothFontScales  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.BackupRestoreTest.restoring over an open database replaces the file and the reopened handle sees it  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CardDarkTest.dark  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CardDarkTest.light  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CatalogueManifestTest.the canonical bytes are the field list in order, and nothing else  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a swapped file digest breaks the signature  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a first install with nothing on the phone is accepted  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a manifest with a field removed is malformed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a manifest signed by another key is refused  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.an unknown key id is named as such, not as a bad signature  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a changed version number breaks the signature  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.an algorithm this build cannot check is refused rather than skipped  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.an older signed version is a rollback, not an update  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.a flipped signature byte is refused  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueManifestTest.the published manifest is accepted  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.CatalogueSqlSchemaTest.theProjectionRunsOnTheCurrentSchemaAndFindsTheProduct  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CommCardTest.darkAr  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CommCardTest.lightEn  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.aStoredUrlStillDrawsWhenNameLookupIsBlocked  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.theBundledMarkStillDrawsWhenTheLookupFindsNothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.keysShorterThanFourCharactersNeverPrefixMatch  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.theBundledMarkIsDrawnBeforeTheHostedNameLookup  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.noSourceMeansNoLogo  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.longArabicNameReachesTheShortKey  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.longLegalNameReachesTheShortKey  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.aLongerWordIsNotAPrefixMatch  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.aCompanyWithNoBundledMarkDrawsTheHostedLogo  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.exactKeyWins  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.storedUrlIsDrawnBeforeAnyNameLookup  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.blankNameFindsNothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CompanyLogoPickTest.longestPrefixWins  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CropVisualReviewTest.cropAr  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.CropVisualReviewTest.cropEn  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DenseScreensFontScaleTest.settingsAt100  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DenseScreensFontScaleTest.settingsAt200  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DenseScreensFontScaleTest.toolsAt100  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DenseScreensFontScaleTest.toolsAt200  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.longText  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.sparse  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.noShortForm  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.full  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.fullOpen  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectArTest.noPrice  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectDarkTest.full  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectDarkTest.noPrice  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectEnTest.sparse  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectEnTest.noShortForm  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectEnTest.full  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectEnTest.fullOpen  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DetailInspectEnTest.noPrice  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DeviceDbTest.no database on the phone reads as not ready rather than as an error  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a newer version on the server is offered, an equal or older one is not  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a server that refuses the file keeps the database the phone already had  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a good download lands, and the version and meta are written after it  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.empty or corrupt database file is rejected by isCoreDatabaseReady  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a sha256 mismatch keeps the database the phone already had  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a gzip that is not our database is refused after it is whole  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.offline, a 404 and a broken version file all read as failed and change nothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.parses the published version file, with spaces and extra keys  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a body that is not gzip at all keeps the database the phone already had  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.the database build's own version file parses  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.without room for the new file beside the old one nothing is downloaded  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a body that stops halfway keeps the database the phone already had  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.stopping a download deletes the part and leaves the installed copy  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a stopped run does not start the files behind the one it stopped  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a file on the phone with no version file is not offered again  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.valid database is ready and recovers version from build_info when sidecar files are missing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DeviceDbTest.a version file without a version is not a version file  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.DoseChipLanguageTest.anArabicScreenDrawsTheArabicChip  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseChipLanguageTest.anEnglishScreenDrawsTheEnglishChipAndNoArabicOne  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseChipLanguageTest.aNameSavedWithBothLanguagesFollowsTheScreen  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseChipLanguageTest.aNameStoredInTheOldSingleNameFormatIsPlacedByItsScript  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseFlowFixesTest.theWeightMethodCalculatesWithoutAskingForTheAge  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseFlowFixesTest.aFiftyKiloWeightIsAcceptedAndHeldOnAugmentin  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseFlowFixesTest.tappingARecentMedicineRunsItsSearch  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseReminderSaveTest.anEmptyNameSavesNothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseReminderSaveTest.savingWritesTheNumberTheSheetShows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseSearchPathTest.typingADrugTheCatalogueHasDrawsAResultRow  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseTouchTargetTest.theStepperStagesAreAtLeast48dpTall  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseTouchTargetTest.theMealChipsAreAtLeast48dpTall  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseVolumeTest.theLiquidDrawsTheVolumeItsOwnArithmeticProduces  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseVolumeTest.noConcentrationLeavesTheCardInMilligrams  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.DoseVolumeTest.aSolidNeverDrawsAMillilitre  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.FontScaleProbeTest.controlAt100  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.FontScaleProbeTest.controlAt200  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.FontScaleProbeTest.navAt100  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.FontScaleProbeTest.navAt200  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_dark_70  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_dark_80  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_dark_90  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_light_52  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_light_62  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.screen_light_72  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_light_52  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_light_62  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_light_72  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_dark_70  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_dark_80  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.GlassSheetSweepTest.probe_dark_90  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSearchFocusTest.tapFocusesFieldAndKeepsQueryAfterBlur  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.thePlatformsAnswerIsWhatShows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.aFailedReadWithNoCacheShowsNothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.noCacheReadsAsNull  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.theCacheRoundTripsEveryField  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.aFailedReadKeepsTheLastKnownGoodList  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.anEmptyAnswerOverwritesTheCache  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.HomeSlidesStateTest.anEmptyAnswerIsTheAdminsDecisionAndIsNotOverridden  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.InteractionsSearchFrameTest.failureDrawsAnErrorNotAnEmptyList  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.InteractionsSearchFrameTest.typedNameDrawsRows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.LeafletReaderTest.a product the packer left out reads as no leaflet  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LeafletReaderTest.a corrupt blob reads as no leaflet  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LeafletReaderTest.no file on the phone reads as no leaflet  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LeafletReaderTest.a language the packer left out reads as no leaflet while English still reads  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LeafletReaderTest.a product in the file is read for each language with no network  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseGenericTest.aProductWithNoLinkIsNotCoveredAndNotAFailure  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseGenericTest.readsTheRowsThroughTheLinkAndTheProductCode  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseGenericTest.theFigureIsThePacksOwnAndOnlyWhenThePackCarriesOne  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseGenericTest.theOldProductIdQueryIsGoneForGood  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseGenericTest.optionalSourceFieldsAreReadPerTableAndDoNotHideCombinationRows  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseSchemaDefectTest.aPackWithoutProductIdIsADefectWithThePacksOwnWords  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.LocalDoseSchemaDefectTest.aProductWithNoProfileRowIsStillJustNotCovered  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.ProductPageScreenShotArTest.yasmin  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ProductPageScreenShotArTest.panadolOverdose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ProductPageScreenShotArTest.biological  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ProductPageScreenShotArTest.yasminComposition  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ProductPageScreenShotEnTest.yasmin  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ProductPageScreenShotEnTest.panadolOverdose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.detail  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.search  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix360Test.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.detail  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.search  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotMatrix412Test.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.detail  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.search  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl360Test.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.detail  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.search  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl390Test.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.detail  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.search  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.ScreenShotRtl412Test.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SealedCatalogueTest.a manifest whose signature does not verify is refused before the network is touched  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SealedCatalogueTest.the cipher itself refuses a changed byte and a wrong key  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SealedCatalogueTest.sealing round-trips a stream and the published size is the compressed size plus the tags  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SealedCatalogueTest.a sealed file with one changed byte is refused and the installed copy survives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SealedCatalogueTest.a genuine file older than the installed one is refused as a replay  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SealedCatalogueTest.a signed sealed file installs, and the database it leaves is ours  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:13-robolectric-9030017-i6
+  com.younes.ypharma.SearchRetentionTest.anEmptyRetentionSearchesOnce  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SearchRetentionTest.aNewQueryFromTheRouteIsNotAnsweredFromTheRetainedList  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SearchRetentionTest.returningFromADrugPageKeepsTheAnswerAndSearchesNothing  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashOrangeLongest  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashNettle  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashMintShortest  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashChamomile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.loginRosemary  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.registerRosemary  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashCalendula  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotArTest.splashCumin  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashOrangeLongest  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashNettle  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.loginMint  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.registerMint  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashMintShortest  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.loginChamomile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashChamomile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashLavender  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.SplashLoginShotEnTest.splashCumin  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.UpdateOfferRowTest.theSameVersionIsOneRowHoweverManyTimesItIsChecked  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.UpdateOfferRowTest.anOfferedVersionLandsInTheUpdatesTab  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.UpdateOfferRowTest.aNewerVersionIsItsOwnRow  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.searchResults  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.searchEmpty  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.communityFeed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.profile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.login  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.homeRecents  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.communityEmpty  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewArTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkGlassTest.searchResults  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkGlassTest.communityFeed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkGlassTest.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkGlassTest.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkGlassTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkTest.searchResults  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkTest.communityFeed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkTest.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkTest.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewDarkTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.searchResults  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.alternatives  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.splash  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.searchEmpty  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.communityFeed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.profile  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.dose  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.home  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.login  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.homeRecents  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.communityEmpty  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.interactions  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewEnTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.addPlan  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.battery  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.adherence  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.plans  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.today  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersArTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.addPlan  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.battery  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.adherence  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.plans  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.today  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.VisualReviewRemindersEnTest.settings  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.DoseInboxAdherenceTest.dismissingARowDoesNotMoveTheAdherenceNumbers  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.DoseInboxAdherenceTest.aDoseWhoseWindowClosedReadsAsMissedWithoutTheInboxWritingAnything  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.DoseInboxAdherenceTest.aDoseDismissedAndNeverTakenIsStillMissed  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.DoseInboxAdherenceTest.dismissingARowLeavesTheDoseExactlyWhereItWas  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.DoseInboxMigrationTest.aVersionThreeFileOpensAsVersionFourAndKeepsItsDoses  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.interactionCheckIsCalledWithIngredientIds  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.everyNHoursGeneratesIntervalDoses  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.generateRollingDosesIsIdempotent  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.specificWeekdaysOnlyGeneratesOnSelectedDays  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.interactionCheckIsUnavailableWithoutCandidateIds  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.fixedTimesGeneratesOneEventPerTimePerDay  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.interactionCheckReportsFailureInsteadOfAnEmptyList  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.ingredientIdsRoundTripThroughRoom  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.adherenceIsComputedFromStoredDoses  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.asNeededPlansAreNotScheduledInAdvance  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.interactionCheckReturnsTheRowsTheLookupFound  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.interactionCheckIsOkAndEmptyWhenNothingElseIsTaken  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.RemindersRepositoryTest.planEndDateStopsGeneration  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testMidnightCrossingEpochCalculation  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testAdherenceCalculation  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testEveryNHoursInterval  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testWeekdaysBitmask  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testPlanEndDateLimitation  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
+  com.younes.ypharma.reminders.ScheduleGenerationTest.testFixedTimesScheduleGeneration  [failure]  java.lang.AssertionError: Failed to fetch maven artifact org.robolectric:android-all-instrumented:14-robolectric-10818077-i6
