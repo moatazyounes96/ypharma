@@ -121,7 +121,14 @@ def find_all(xml, needles, skip_input=False):
 
 
 def find(xml, needles, skip_input=False):
-    """Centre of the first node whose text or content-desc contains any needle.
+    """Centre of the node a person would press, not the first node that mentions the words.
+
+    An exact text match wins over a substring anywhere in the tag, because a substring search taps
+    the wrong element when a label is also part of a sentence. That is what happened for five runs:
+    the download button's fallback label "Download the database" is a substring of the subtitle
+    "Download the database to use search and tools offline", the subtitle sits 755 px higher, and
+    the sweep pressed the subtitle every time - so the app was never asked to download and the
+    screen never changed (run 50233338740 recorded the tap at 531,295 against a button at 540,1050).
 
     skip_input exists because the search box holds the query: after a search, the first node that
     mentions "Panadol Extra" is the field itself, and tapping it puts the cursor back in the box
@@ -129,18 +136,24 @@ def find(xml, needles, skip_input=False):
     """
     if isinstance(needles, str):
         needles = [needles]
+    loose = None
     for m in re.finditer(r"<node[^>]*>", xml):
         tag = m.group(0)
-        if not any(n in tag for n in needles):
-            continue
         if skip_input and 'EditText' in tag:
             continue
         b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-        if b:
-            x1, y1, x2, y2 = map(int, b.groups())
-            if x2 > x1 and y2 > y1:
-                return (x1 + x2) // 2, (y1 + y2) // 2
-    return None
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if not (x2 > x1 and y2 > y1):
+            continue
+        centre = ((x1 + x2) // 2, (y1 + y2) // 2)
+        t = re.search(r'text="([^"]*)"', tag)
+        if t and t.group(1) in needles:
+            return centre
+        if loose is None and any(n in tag for n in needles):
+            loose = centre
+    return loose
 
 
 def tap_edit_text(what="the search field"):
