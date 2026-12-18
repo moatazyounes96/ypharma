@@ -45,10 +45,11 @@ gate 2298c26 2026-12-18T00:08:53Z
 gate 96d0ed1 2026-12-18T00:12:34Z
 gate 0f5951e 2026-12-18T00:18:31Z
 gate fb277f5 2026-12-18T00:42:06Z
-commit: 67fb8d7
+gate 62da44c 2026-12-18T01:12:44Z
+commit: 0f5df6f
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 1m 31s
+BUILD SUCCESSFUL in 1m 30s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -76,7 +77,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbUpdateBar.kt:133:55 Java type mismatch: inferred type is 'com.younes.ypharma.data.DeviceDb.Part?', but 'com.younes.ypharma.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:1587:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797554575796.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797556401963.json
 
-BUILD SUCCESSFUL in 1m 31s
+BUILD SUCCESSFUL in 1m 30s
 17 actionable tasks: 17 executed
