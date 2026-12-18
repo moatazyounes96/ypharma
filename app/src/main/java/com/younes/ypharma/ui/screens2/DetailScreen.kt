@@ -812,6 +812,18 @@ fun DetailScreen(
                                     route = f.route,
                                     formLabel = if (ar) "الشكل الدوائي" else "Dosage form",
                                     form = f.form,
+                                    // The pack the price belongs to, the same chip the cosmetic hero
+                                    // already shows. The product row's own pack size wins; the prices
+                                    // pack's description is only a fallback, and it is printed only when
+                                    // PackSize can read a size out of it. Otherwise nothing is drawn.
+                                    packLabel = (
+                                        (if (ar) p.packSizeAr?.takeIf { it.isNotBlank() } ?: p.packSizeEn else p.packSizeEn)
+                                            ?.trim()?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+                                            ?: com.younes.ypharma.data.PackSize.of(
+                                                if (ar) p.displayPackDescriptionAr else p.displayPackDescriptionEn,
+                                                if (ar) p.dosageFormShortAr ?: p.dosageFormShortEn else p.dosageFormShortEn,
+                                            )
+                                        )?.let { (if (ar) "العبوة: " else "Pack: ") + it },
                                 ),
                                 formIcon = formStyleFor(p, f.form).icon,
                                 tokens = dd,
