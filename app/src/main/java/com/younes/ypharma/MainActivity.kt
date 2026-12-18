@@ -271,27 +271,51 @@ fun AppRoot() {
     val dir = if (lang == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
     // stringResource() reads the system locale; make it follow the in-app language instead.
     val baseCtx = androidx.compose.ui.platform.LocalContext.current
+    // null means still loading; false means the attempt finished without usable rows.
+    var startupBundleReady by remember { mutableStateOf<Boolean?>(null) }
+    var startupCoreReady by remember { mutableStateOf<Boolean?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         Perf.mark("app-root-composed")
-        com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
-        // The searchable catalogue, from the device: the result list reads this instead of asking the
-        // server once per department.
+        // The legacy name index may try its own refresh. Do not put it in front of offline search.
+        launch {
+            try {
+                com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Perf.mark("name-index-load-failed")
+            }
+        }
+        launch {
+            startupCoreReady = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.younes.ypharma.data.DeviceDb.isCoreDatabaseReady(baseCtx.applicationContext)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        }
+        // One catalogue warm-up on IO. The splash observes its outcome without owning or cancelling it.
         Perf.begin("bundle-load")
         try {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Perf.mark("bundle-load-failed")
         } finally {
             Perf.end("bundle-load")
         }
         val bundleRows = com.younes.ypharma.data.OfflineBundle.size
         Perf.note("bundle-rows", bundleRows)
         if (bundleRows > 0) Perf.mark("bundle-ready")
+        startupBundleReady = bundleRows > 0
     }
-    // The quiet data-update check. It waits for the first screen and the catalogue load above, then
-    // asks the three version files a question and nothing else: the download waits for the tap on
-    // the offer bar (16 Dec: the app checks on its own, the user agrees to the bytes). No dialog, no
-    // main-thread work, and a failed check is a line on the updates screen rather than an interrupt.
+    // The quiet data-update check runs independently; the offer still waits for a user tap.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(6_000)
         val app = baseCtx.applicationContext
@@ -463,10 +487,8 @@ private fun AppNavHost(lang: AppLanguage) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
                     val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
-                    // Four seconds, deliberately: the screen carries information and the owner set
-                    // its time (13 Dec 2026, 21:28). The load runs behind it, so by the time the four
-                    // seconds are up the app is ready; and four seconds is also the ceiling, so a slow
-                    // load cannot make the wait longer than the time he chose.
+                    // Keep the four-second brand minimum. A slow catalogue load can extend it
+                    // only to the startup deadline; the artwork and its animation do not change.
                     val splashDisplayMs = com.younes.ypharma.ui.screens2.SplashExit.DISPLAY_MS
                     SplashScreen2(
                         arabic = lang == AppLanguage.ARABIC,
@@ -474,24 +496,28 @@ private fun AppNavHost(lang: AppLanguage) {
                     )
                     LaunchedEffect(Unit) {
                         val startedAt = System.nanoTime()
-                        var waited = 0L
-                        com.younes.ypharma.ui.screens2.SplashExit.waitForApp(
-                            ready = { com.younes.ypharma.data.OfflineBundle.ready },
+                        val waited = com.younes.ypharma.ui.screens2.SplashExit.waitForApp(
+                            ready = { startupBundleReady == true },
+                            loadFinished = { startupBundleReady != null },
                             elapsed = { (System.nanoTime() - startedAt) / 1_000_000 },
                             delayMs = { delay(it) },
-                            // Proves the load fitted inside the brand time: the sweep can compare this
-                            // with the four seconds below. Absent means the load did not fit.
                             onAppReady = { ms -> Perf.mark("splash-app-ready-${ms}ms") },
-                        ).also { waited = it }
-                        Perf.mark("splash-brand-done")
+                            onMinimumShown = { Perf.mark("splash-brand-done") },
+                        )
+                        if (startupBundleReady == null) Perf.mark("splash-bundle-timeout")
                         Perf.mark("splash-displayed-${waited}ms")
                         Perf.dump("launch")
                         val loggedOrGuest = com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
                         val nextRoute = if (!loggedOrGuest) {
                             "login"
                         } else {
-                            val hasCoreDb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.younes.ypharma.data.DeviceDb.isCoreDatabaseReady(appCtx)
+                            // Do not block again on SQLite's open lock after the deadline. If validation
+                            // has not returned, use the same on-disk presence check as Home. A search
+                            // still checks readability and can show the existing missing-pack state.
+                            val hasCoreDb = startupCoreReady ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.DeviceDb.Part.values().all { part ->
+                                    part.optional || com.younes.ypharma.data.DeviceDb.hasDatabase(appCtx, part)
+                                }
                             }
                             if (hasCoreDb) "home" else "updates?setup=true"
                         }
