@@ -283,8 +283,7 @@ internal fun DoseHeroCard(
                         )
                         Spacer(Modifier.height(2.dp))
                         if (sourceCells || figureText != null) {
-                            Text(cellValue ?: "—", style = ddSt(12f, FontWeight.ExtraBold, Color.White)
-                                .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                            Text(cellValue ?: "—", style = ddSt(12f, FontWeight.ExtraBold, Color.White))
                         } else HeroRun(
                             cellValue ?: "",
                             style = ddSt(12f, FontWeight.ExtraBold, Color.White),
