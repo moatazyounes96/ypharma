@@ -1,5 +1,6 @@
 package com.younes.ypharma
 
+import com.younes.ypharma.ui.screens2.sourceDoseCellDisplay
 import com.younes.ypharma.ui.screens2.sourceDoseMetadata
 import com.younes.ypharma.ui.screens2.sourceDoseRtlLabel
 import com.younes.ypharma.ui.screens2.sourceDoseUnbrokenUnits
@@ -25,9 +26,16 @@ class SourceDoseBidiTest {
         assertEquals("كل 4 إلى 6 ساعات", sourceDoseRtlLabel("كل 4 إلى 6 ساعات", true))
     }
     @Test fun doseUnitSlashesDoNotOfferLineBreaksButFrequencyIsUnaffected() {
-        assertEquals("5 mg\u2060/\u2060kg\u2060/\u2060day", sourceDoseUnbrokenUnits("5 mg/kg/day"))
+        assertEquals("5\u00a0mg\u2060/\u2060kg\u2060/\u2060day", sourceDoseUnbrokenUnits("5 mg/kg/day"))
         assertEquals("mcg\u2060/\u2060kg\u2060/\u2060min", sourceDoseUnbrokenUnits("mcg/kg/min"))
         assertEquals("كل 4 إلى 6 ساعات", sourceDoseUnbrokenUnits("كل 4 إلى 6 ساعات"))
         assertEquals("(RDA/AI)", sourceDoseUnbrokenUnits("(RDA/AI)"))
+    }
+    @Test fun rtlCellEnclosesTheNumberAndUnitInTheSameIsolate() {
+        val unit = "5\u00a0mg\u2060/\u2060kg\u2060/\u2060day"
+        assertEquals("\u2066$unit\u2069", sourceDoseCellDisplay("5 mg/kg/day", true))
+        assertEquals("جرعة \u2066$unit\u2069 كل 4 ساعات", sourceDoseCellDisplay("جرعة 5 mg/kg/day كل 4 ساعات", true))
+        assertEquals(unit, sourceDoseCellDisplay("5 mg/kg/day", false))
+        assertEquals("كل 4 إلى 6 ساعات", sourceDoseCellDisplay("كل 4 إلى 6 ساعات", true))
     }
 }
