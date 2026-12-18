@@ -27,6 +27,10 @@ jobs:
       - name: Every form_filter in dose_rule_public is mapped by the app
         env:
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
-          YP_API_KEY: ${{ secrets.YP_API_KEY }}
+          # TODO(pharmadex): the app reads PD_API_URL / PD_API_KEY / PD_LEAFLET_KEY from
+          # local.properties, but the repository only holds the ypharma values today, under
+          # YP_API_URL / YP_API_KEY / YP_LEAFLET_KEY. Substitute the secret names back to PD_*
+          # as soon as the pharmadex Supabase project exists and its secrets are set.
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
         run: python3 ci/form_guard.py

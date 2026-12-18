@@ -17,10 +17,13 @@ jobs:
     steps:
       - name: Read one leaflet row
         env:
+          # TODO(pharmadex): the app reads PD_LEAFLET_KEY from local.properties, but the repository
+          # only holds the ypharma value today, under YP_LEAFLET_KEY. Substitute the secret name
+          # back to PD_* as soon as the pharmadex Supabase project exists and its secrets are set.
           LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${LEAFLET_KEY:-}" ]; then echo "YP_LEAFLET_KEY is not set"; exit 1; fi
+          if [ -z "${LEAFLET_KEY:-}" ]; then echo "PD_LEAFLET_KEY is not set"; exit 1; fi
           code=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 \
             -H "apikey: ${LEAFLET_KEY}" \
             -H "Accept-Profile: leaflet" \
