@@ -276,9 +276,17 @@ fun AppRoot() {
         com.younes.ypharma.data.NameIndex.ensure(baseCtx.applicationContext)
         // The searchable catalogue, from the device: the result list reads this instead of asking the
         // server once per department.
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
+        Perf.begin("bundle-load")
+        try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.younes.ypharma.data.OfflineBundle.load(baseCtx.applicationContext)
+            }
+        } finally {
+            Perf.end("bundle-load")
         }
+        val bundleRows = com.younes.ypharma.data.OfflineBundle.size
+        Perf.note("bundle-rows", bundleRows)
+        if (bundleRows > 0) Perf.mark("bundle-ready")
     }
     // The quiet data-update check. It waits for the first screen and the catalogue load above, then
     // asks the three version files a question and nothing else: the download waits for the tap on
