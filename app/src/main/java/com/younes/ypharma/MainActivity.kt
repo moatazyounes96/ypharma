@@ -251,6 +251,20 @@ class MainActivity : ComponentActivity() {
 object UpdateIntent { val pending = mutableStateOf(false) }
 
 /**
+ * Whether a pending update tap may move the app to the updates page from [route].
+ *
+ * The tap has to work from wherever the person happens to be. "More" used to be excluded, so a tap
+ * while the More tab was open did nothing at all: no navigation, no message, and the pending flag sat
+ * waiting until the page was opened by hand - which reads as a broken app, and is how the 1.0.1313
+ * update notification was reported (owner, 18 Dec 2026). Splash and login are still excluded because
+ * the app cannot navigate before it is up, and the updates page itself is excluded because it is
+ * already where the tap is going; in both cases the flag stays set and the next route change picks it
+ * up, so a tap is never lost, only deferred.
+ */
+internal fun updateNavAllowed(route: String?): Boolean =
+    route != null && route != "splash" && route != "login" && !route.startsWith("updates")
+
+/**
  * uiautomator can only see Compose test tags as resource-ids when this is switched on, and the device
  * sweep needs to name a card instead of guessing which node carries the product name. Debug builds
  * only: it changes nothing a user sees, and it does not belong in a release.
@@ -402,8 +416,7 @@ private fun AppNavHost(
     val updBack by nav.currentBackStackEntryAsState()
     val updPending = UpdateIntent.pending.value
     LaunchedEffect(updPending, updBack?.destination?.route) {
-        val r = updBack?.destination?.route
-        if (updPending && r != null && r != "splash" && r != "login" && r != "more" && !r.startsWith("updates")) {
+        if (updPending && updateNavAllowed(updBack?.destination?.route)) {
             UpdateIntent.pending.value = false
             nav.navigate("updates") { launchSingleTop = true }
         }
