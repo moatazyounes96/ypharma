@@ -37,7 +37,10 @@ import com.younes.ypharma.data.ClinicalReference
 import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.data.LocalDoseGeneric
-import com.younes.ypharma.data.heroFigure
+import com.younes.ypharma.data.GenericDoseRule
+import com.younes.ypharma.data.sourceDosesByMethod
+import com.younes.ypharma.data.sourceDoseMethod
+import com.younes.ypharma.data.sourceDoseFigure
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.data.Resource
@@ -264,6 +267,7 @@ internal data class DoseFrameOverride(
     val methodKeys: Map<Long, List<String>> = emptyMap(),
     /** The calculation method a frame should open on, once one is chosen. */
     val method: String? = null,
+    val sourceDoseId: String? = null,
 )
 internal var DosePreviewOverride: DoseFrameOverride? = null
 
@@ -288,12 +292,13 @@ fun DoseScreen(
     // The mockup's four stages, in its own order: 1 choose the medicine, 2 the method and the
     // patient, 3 the review, 4 the result. The screen used to jump straight to the result as soon
     // as a rule existed, which is not what the mockup draws (owner, 18 Dec 2026).
-    var stage by remember { mutableStateOf(DosePreviewOverride?.stage ?: 1) }
+    var stage by remember(productId) { mutableStateOf(DosePreviewOverride?.stage ?: if ((productId ?: 0L) > 0L) 2 else 1) }
     // Which calculation methods each listed medicine actually has, read from the pack's own link
     // table (weight/age/fixed counts) rather than guessed from the name.
     // The method the person picked at stage 2. Null means nothing is chosen yet, and then no
     // patient fields are drawn: the methods are a choice first and inputs second (owner, 18 Dec 2026).
     var chosenMethod by remember { mutableStateOf(DosePreviewOverride?.method) }
+    var chosenSourceDose by remember { mutableStateOf<GenericDoseRule?>(null) }
     var methodKeys by remember {
         mutableStateOf<Map<Long, List<String>>>(DosePreviewOverride?.methodKeys ?: emptyMap())
     }
@@ -404,6 +409,8 @@ fun DoseScreen(
         leaflet = null
         val frame = DosePreviewOverride
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
+        chosenMethod = null
+        chosenSourceDose = null
         if (id != null) {
             lookup = ClinicalReference.doseRulesForProduct(id, ctx)
             val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -520,13 +527,25 @@ fun DoseScreen(
         if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
         if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
     }
-    // The methods this medicine's own rules can serve, as keys. A method the pack records but the
-    // app cannot collect inputs for is still listed (see methodUnusable below), never hidden.
-    val methodChoices = buildList {
-        if (rulePool.any { it.mgPerKgLow != null || it.mgPerKgHigh != null }) add("weight")
-        if (rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null }) add("age")
-        if (rulePool.any { it.fixedMgLow != null || it.fixedMgHigh != null }) add("fixed")
+    val sourceProduct = (lookup as? DoseLookup.Generic)?.product
+    val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
+    val sourceOnly = sourceProduct != null
+    val sourceUnclassified = remember(sourceProduct) {
+        sourceProduct?.shownRules.orEmpty().filter { sourceDoseMethod(it) == null }
     }
+    val methodCounts = if (sourceOnly) {
+        sourceMethods.mapValues { (_, rows) -> rows.size }
+    } else buildMap {
+        rulePool.count { it.mgPerKgLow != null || it.mgPerKgHigh != null }.takeIf { it > 0 }?.let { put("weight", it) }
+        rulePool.count { it.ageMinMonths != null || it.ageMaxMonths != null }.takeIf { it > 0 }?.let { put("age", it) }
+        rulePool.count { it.fixedMgLow != null || it.fixedMgHigh != null }.takeIf { it > 0 }?.let { put("fixed", it) }
+    }
+    val methodChoices = methodCounts.keys.toList()
+    val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
+    val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()
+    val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
+        ?: DosePreviewOverride?.sourceDoseId?.let { id -> selectedSourceRows.firstOrNull { it.doseId == id } }
+    val sourceSteps = sourceOnly && stage >= 2
     val brand = tokens.brand
     val emerald = tokens.emerald
     val amber = tokens.accentLookalike
@@ -556,7 +575,8 @@ fun DoseScreen(
                 title = when (stage) {
                     1 -> if (arabic) "اختيار الدواء" else "Choose a medicine"
                     2 -> selectedName ?: (if (arabic) "اختيار الدواء" else "Choose a medicine")
-                    3 -> if (arabic) "مراجعة قبل الحساب" else "Review before calculating"
+                    3 -> if (sourceOnly) (if (arabic) "اختيار الجرعة والغرض" else "Choose a dose and indication")
+                        else if (arabic) "مراجعة قبل الحساب" else "Review before calculating"
                     // A generic answer is not a calculated dose: nothing was worked out, the file's
                     // own rows are shown, so the header must not claim a calculation.
                     else -> when {
@@ -574,7 +594,9 @@ fun DoseScreen(
                     } else {
                         listOfNotNull(formLine, methodCountLine).joinToString(" · ")
                     }
-                    3 -> if (arabic) "تحقق من البيانات وطريقة الحساب والتنبيهات السريرية"
+                    3 -> if (sourceOnly) {
+                        if (arabic) "اختار القاعدة من بين الأغراض المسجلة · بلا حساب" else "Choose a rule by its recorded indication · no calculation"
+                    } else if (arabic) "تحقق من البيانات وطريقة الحساب والتنبيهات السريرية"
                     else "Check the data, the method and the clinical cautions"
                     // The generic answer counts no methods: nothing is chosen and nothing is
                     // calculated, so the line says what the card holds instead.
@@ -584,11 +606,14 @@ fun DoseScreen(
                         listOfNotNull(formLine, methodCountLine).joinToString(" · ")
                     }
                 },
-                step = stage,
+                step = if (sourceSteps) stage - 1 else stage,
+                steps = if (sourceSteps) 3 else 4,
                 methods = methodLabels,
                 onBack = if (stage > 1) ({ stage -= 1 }) else onBack,
-                // Only stages already behind the current one are reachable from the stepper.
-                onStepClick = { target -> if (target in 1 until stage) stage = target },
+                onStepClick = { target ->
+                    val destination = if (sourceSteps) target + 1 else target
+                    if (destination in 1 until stage) stage = destination
+                },
             )
         },
         bottomBar = { YpBottomNav(activeId = "tools", arabic = arabic, onSelect = onSelectTab) },
@@ -883,13 +908,19 @@ fun DoseScreen(
                     arabic = arabic,
                     accent = brand,
                     methods = methodChoices,
-                    chosen = chosenMethod,
+                    chosen = selectedMethod,
+                    ruleCounts = methodCounts,
+                    sourceOnly = sourceOnly,
                     unusable = emptySet(),
-                    onChoose = { chosenMethod = it },
+                    onChoose = { method ->
+                        chosenMethod = method
+                        chosenSourceDose = null
+                        if (sourceOnly) stage = 3
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            if (stage == 2 && chosenMethod != null) DdCard(tokens = tokens, radius = 24.dp) {
+            if (stage == 2 && !sourceOnly && selectedMethod != null) DdCard(tokens = tokens, radius = 24.dp) {
                 DdCardTitle(if (arabic) "بيانات المريض" else "Patient details", tokens)
                 Spacer(Modifier.height(10.dp))
                 // No either-or switch (his words, 20:18): weight in kg and age are on screen at the
@@ -1069,7 +1100,7 @@ fun DoseScreen(
 
             // Nothing to review until a method is chosen: the fields belong to the method, and a
             // review of a patient nobody described is a screen that guesses.
-            if (stage == 2 && chosenMethod != null) {
+            if (stage == 2 && !sourceOnly && selectedMethod != null) {
                 Spacer(Modifier.height(12.dp))
                 DdPrimaryButton(
                     label = if (arabic) "مراجعة الجرعة" else "Review the dose",
@@ -1079,7 +1110,7 @@ fun DoseScreen(
                 )
             }
 
-            if (stage == 3) {
+            if (stage == 3 && !sourceOnly) {
                 // The mockup's review stage: the medicine, the patient as entered, the method the
                 // values are driving, and the one button that moves to the answer. It states the
                 // rule's own source, so the review is against the label and not against us.
@@ -1130,7 +1161,8 @@ fun DoseScreen(
                         // Two states, never one: with a leaflet the label-dosing sentence is true and
                         // useful; without one there is no label text to point at, so the card says so.
                         Text(
-                            if (leafletMissing) (if (arabic) "لا تتوفر نشرة دوائية لهذا المستحضر بعد." else "No leaflet is available for this medicine yet.")
+                            if (stage == 2) (if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر" else "No dosing rule recorded for this product")
+                            else if (leafletMissing) (if (arabic) "لا تتوفر نشرة دوائية لهذا المستحضر بعد." else "No leaflet is available for this medicine yet.")
                             else (if (arabic) "لا توجد قاعدة جرعة مراجعة لهذا الدواء" else "No reviewed dosing rule for this medicine"),
                             style = if (arabic) YpType.Body.ar().copy(fontWeight = FontWeight.Bold)
                             else YpType.Body.copy(fontWeight = FontWeight.Bold)
@@ -1208,7 +1240,67 @@ fun DoseScreen(
                         if (!arabic) Text(state.message, style = YpType.Body.copy(fontSize = 11.sp, color = ddTokens().textSecondary))
                     }
 
-                    is DoseLookup.Generic -> GenericDoseAnswer(state.product, arabic, tokens)
+                    is DoseLookup.Generic -> when {
+                        stage == 2 && state.product.shownRules.isEmpty() -> DdCard(tokens) {
+                            Text(
+                                if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر" else "No dosing rule recorded for this product",
+                                style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                            )
+                            Text(
+                                if (arabic) "ملف الجرعات لا يحتوي على جرعة قابلة للعرض لهذا المستحضر. لم تُحسب أي جرعة."
+                                else "The dosing file has no usable dose for this product. No dose was calculated.",
+                                style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                            )
+                        }
+                        stage == 2 && sourceMethods.isEmpty() -> {
+                            Text(
+                                if (arabic) "لا توجد طريقة جرعة مدعومة للصفوف المسجلة" else "No supported method for the recorded source doses",
+                                style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                            )
+                            GenericDoseAnswer(state.product, state.product.shownRules, arabic, tokens)
+                        }
+                        stage == 2 && sourceUnclassified.isNotEmpty() -> Text(
+                            if (arabic) "بعض صفوف المصدر ليست مرتبطة بطريقة مدعومة."
+                            else "Some source rows are not linked to a supported method.",
+                            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                        )
+                        stage == 3 && selectedSourceRows.isNotEmpty() -> {
+                            selectedSourceRows.forEach { row ->
+                                DdCard(
+                                    tokens = tokens,
+                                    modifier = Modifier.clickable {
+                                        chosenSourceDose = row
+                                        stage = 4
+                                    }.testTag("source-dose-option:${row.doseId}"),
+                                ) {
+                                    Text(
+                                        if (arabic) "الغرض" else "Indication",
+                                        style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
+                                    )
+                                    Text(
+                                        row.indication ?: (if (arabic) "الغرض غير مسجل" else "No indication recorded"),
+                                        style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                                    )
+                                    listOfNotNull(
+                                        if (arabic) row.populationAr ?: row.population else row.population,
+                                        sourceRuleBounds(row, arabic),
+                                        row.routeForm,
+                                        row.sourceName,
+                                    ).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
+                                        Text(it, style = ddSt(11f, FontWeight.Medium, tokens.textSecondary))
+                                    }
+                                    // A short preview distinguishes two regimens for the same indication.
+                                    row.doseText?.let {
+                                        Text(it, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                                            maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                        stage >= 4 && selectedSourceRule != null -> SourceDoseResult(selectedSourceRule, arabic, tokens)
+                        else -> Unit
+                    }
 
                     is DoseLookup.Rules -> {
                         val approval = state.approval
@@ -1984,6 +2076,8 @@ private fun DoseMethodSection(
     /** The method keys this medicine's rules can serve, in the pack's own order. */
     methods: List<String>,
     chosen: String?,
+    ruleCounts: Map<String, Int>,
+    sourceOnly: Boolean,
     /** Methods the pack records but the app cannot collect inputs for: listed, never hidden. */
     unusable: Set<String>,
     onChoose: (String) -> Unit,
@@ -2003,11 +2097,15 @@ private fun DoseMethodSection(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (arabic) "طريقة حساب الجرعة" else "Calculation method",
+                    if (sourceOnly) (if (arabic) "اختيار طريقة الجرعة" else "Choose a dosing method")
+                    else if (arabic) "طريقة حساب الجرعة" else "Calculation method",
                     style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                 )
                 Text(
-                    if (arabic) "اختر طريقة واحدة، ثم تُفتح بياناتها وحدها"
+                    if (sourceOnly) {
+                        if (arabic) "اختر طريقة لمراجعة القواعد كما وردت في المصدر، بلا حساب."
+                        else "Choose a method to review its source rules. Nothing is calculated."
+                    } else if (arabic) "اختر طريقة واحدة، ثم تُفتح بياناتها وحدها"
                     else "Choose one method; only its own inputs open",
                     style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
                 )
@@ -2039,8 +2137,8 @@ private fun DoseMethodSection(
                     else -> tokens.textSecondary
                 }
                 val label = when (key) {
-                    "weight" -> if (arabic) "بالوزن" else "By weight"
-                    "age" -> if (arabic) "بالسن" else "By age"
+                    "weight" -> if (arabic) (if (sourceOnly) "حسب الوزن" else "بالوزن") else "By weight"
+                    "age" -> if (arabic) (if (sourceOnly) "حسب العمر" else "بالسن") else "By age"
                     "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
                     "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
                     else -> key
@@ -2094,7 +2192,7 @@ private fun DoseMethodSection(
                             YpIcon(YpIcons.Calculator, null, ink, size = 15.dp)
                         }
                         Spacer(Modifier.weight(1f))
-                        if (badge.isNotBlank()) {
+                        if (!sourceOnly && badge.isNotBlank()) {
                             Box(
                                 Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -2111,7 +2209,14 @@ private fun DoseMethodSection(
                         style = ddSt(11.5f, FontWeight.ExtraBold, if (usable) tokens.textPrimary else tokens.textSecondary),
                         maxLines = 1,
                     )
-                    if (desc.isNotBlank()) {
+                    ruleCounts[key]?.let { count ->
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (arabic) "القواعد: $count" else if (count == 1) "1 rule" else "$count rules",
+                            style = ddSt(10f, FontWeight.Bold, ink),
+                        )
+                    }
+                    if (!sourceOnly && desc.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(
                             desc,
@@ -2817,10 +2922,10 @@ private fun YpDoseSlider(
 @Composable
 private fun GenericDoseAnswer(
     product: com.younes.ypharma.data.ProductDose,
+    rows: List<GenericDoseRule>,
     arabic: Boolean,
     tokens: DdTokens,
 ) {
-    val rows = product.shownRules
     Card {
         Text(
             if (arabic) "الجرعة كما وردت في المصدر" else "The dose as the source states it",
@@ -2829,9 +2934,9 @@ private fun GenericDoseAnswer(
         Spacer(Modifier.height(2.dp))
         Text(
             if (arabic) {
-                "الجرعات المنشورة لهذا المستحضر، بلا حساب. كل رقم هنا كما هو في الملف، وكل نص هو نص المصدر."
+                "نصوص الجرعات من المصدر حسب الطريقة المختارة، وليست جرعة محسوبة لمريض أو لتركيز معين."
             } else {
-                "This product's published doses, with no calculation. Every figure here is the file's own, and every sentence is the source's."
+                "Source doses grouped by method. No dose was calculated for a patient or a specific strength."
             },
             style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
         )
@@ -2847,25 +2952,8 @@ private fun GenericDoseAnswer(
                 )
                 Spacer(Modifier.height(8.dp))
             }
-            val figure = r.heroFigure
-            if (figure != null) {
-                // The figure as two runs, the number and its unit, the way the answer card does it:
-                // one string carrying both is what lets a range reorder inside an Arabic line.
-                val cut = figure.lastIndexOf(' ')
-                val numberRun = if (cut > 0) figure.substring(0, cut) else figure
-                val unitRun = if (cut > 0) figure.substring(cut + 1) else ""
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(numberRun, style = ddSt(15f, FontWeight.Black, tokens.textPrimary), maxLines = 2)
-                    if (unitRun.isNotBlank()) {
-                        Text(
-                            " " + genericUnit(unitRun, arabic),
-                            style = ddSt(15f, FontWeight.Black, tokens.textPrimary),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(3.dp))
-            }
+            // Source text is authoritative. A partial typed value can hold only one end of
+            // a range, so never promote it to a separate dose figure or calculate from it.
             val who = listOfNotNull(
                 if (arabic) r.populationAr ?: r.population else r.population,
                 r.indication,
@@ -2938,17 +3026,62 @@ private fun GenericDoseAnswer(
     }
 }
 
-/** The pack's own unit word, in the screen's language: one unit, one script on a card. */
-private fun genericUnit(unit: String, arabic: Boolean): String {
-    if (!arabic) return unit
-    return when (unit.trim().lowercase()) {
-        "mg" -> "مجم"
-        "ml" -> "مل"
-        "g" -> "جم"
-        "mcg", "µg", "ug" -> "ميكروجرام"
-        "iu" -> "وحدة دولية"
-        else -> unit
+@Composable
+private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdTokens) {
+    val figure = sourceDoseFigure(rule)
+    DoseHeroCard(
+        arabic = arabic,
+        label = rule.indication ?: (if (arabic) "الجرعة كما وردت في المصدر" else "Dose from the source"),
+        figure = figure,
+        figureText = if (figure == null) rule.doseText else null,
+        chip = if (arabic) "من المصدر" else "From the source",
+        chipInk = Color(0xFFFCD34D),
+        cells = listOf(
+            (if (arabic) "التكرار" else "Frequency") to rule.frequencyText,
+            (if (arabic) "الأقصى يوميًا" else "Maximum daily") to rule.maxDailyText,
+            // Generic rows have no separate total. A maximum, or a figure in the text, is not a total.
+            (if (arabic) "الإجمالي" else "Daily total") to null,
+        ),
+        modifier = Modifier.testTag("source-dose-hero"),
+    )
+    Spacer(Modifier.height(8.dp))
+    DdCard(tokens) {
+        Text(
+            if (arabic) "هذه الجرعة كما وردت في المصدر، وليست جرعة محسوبة لمريض أو لتركيز معين."
+            else "This dose is quoted from the source. It is not calculated for a patient or a specific strength.",
+            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+        )
+        listOfNotNull(if (arabic) rule.populationAr ?: rule.population else rule.population,
+            sourceRuleBounds(rule, arabic), rule.routeForm, rule.sourceName)
+            .joinToString(" · ").takeIf { it.isNotBlank() }?.let {
+                Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textPrimary))
+            }
     }
+}
+
+private fun sourceRuleBounds(rule: GenericDoseRule, arabic: Boolean): String? {
+    fun limits(low: Double?, high: Double?): String? = when {
+        low != null && high != null -> "${fmt(low)}–${fmt(high)}"
+        low != null -> "≥ ${fmt(low)}"
+        high != null -> "≤ ${fmt(high)}"
+        else -> null
+    }
+    val unit = rule.ageUnit?.let { raw ->
+        if (!arabic) raw else when (raw.lowercase()) {
+            "year", "years" -> "سنة"
+            "month", "months" -> "شهر"
+            "day", "days" -> "يوم"
+            else -> raw
+        }
+    }
+    return listOfNotNull(
+        limits(rule.ageMin, rule.ageMax)?.let { bound ->
+            listOfNotNull(if (arabic) "العمر:" else "Age:", bound, unit).joinToString(" ")
+        },
+        limits(rule.weightMinKg, rule.weightMaxKg)?.let { bound ->
+            if (arabic) "الوزن: $bound كجم" else "Weight: $bound kg"
+        },
+    ).joinToString(" · ").ifBlank { null }
 }
 
 /** The screen's own name for one calculation method key, or null when none is chosen. */
