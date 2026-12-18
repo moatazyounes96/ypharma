@@ -265,8 +265,12 @@ internal object LocalInteractionsFivePack {
         val h = head(ctx, rowNo) ?: return ProfileLookup.Failed("row $rowNo is not a product in the catalogue")
 
         val own = ownIngredients(ctx, h.medCode)
-        val rows = pairs(db, h.medCode)
-        val names = substanceNames(db, rows.map { it.code })
+        val allRows = pairs(db, h.medCode)
+        val names = substanceNames(db, allRows.map { it.code })
+        // A fixed combination's own two substances are a pair in the file. Warning the product
+        // against itself is never right, so those rows are dropped here, before the counts the
+        // ring, the pill and the risk strip read are built.
+        val rows = allRows.filterNot { isOwnIngredientPair(it.code, names[it.code]?.first, own) }
         val (dataset, licence, attribution) = sourceFacts(db)
 
         var checkedNoneReason: String? = null
