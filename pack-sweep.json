@@ -1,0 +1,212 @@
+{
+  "updates_route": {
+    "found": false,
+    "tries": [
+      {
+        "tried": "the home screen's Open the updates page button",
+        "result": "no such control"
+      },
+      {
+        "tried": "Updates inside Notifications",
+        "result": "tapped, not the packs page",
+        "screen": [
+          "Notifications",
+          "Mark all read",
+          "Delete all",
+          "All",
+          "1",
+          "Talk"
+        ]
+      },
+      {
+        "tried": "Settings -> Updates",
+        "result": "no packs page",
+        "screen": [
+          "Settings &amp; Appearance",
+          "Guest",
+          "Not signed in",
+          "Not verified",
+          "Public Profile",
+          "Username, location, bio, and specialties",
+          "Appearance &amp; Customization",
+          "Visual Style"
+        ]
+      }
+    ]
+  },
+  "app_log_probe": {
+    "pid": "3857",
+    "lines": 57,
+    "sample": "12-18 09:37:54.817 I/com.ypharma.ap( 3857): Background concurrent copying GC freed 361386(12MB) AllocSpace objects, 78(87MB) LOS objects, 23% free, 78MB/102MB, paused 12us total 106.085ms"
+  },
+  "taps": [
+    {
+      "label": "the download button",
+      "node_text": "Start the download",
+      "exact": true,
+      "point": [
+        540,
+        1050
+      ],
+      "changed": true,
+      "app_lines": [
+        "12-18 09:38:05.585 I/YpDbRun ( 3857): first-run start tapped: served=1 rows=1 toStart=1",
+        "12-18 09:38:05.586 I/YpPackRead( 3857): DbRun.start: asked for medicines.v1.db.part; starting medicines.v1.db.part"
+      ],
+      "screen_after": [
+        "Database update",
+        "Download the database to use search and tools offline",
+        "100%",
+        "Downloading the data",
+        "13.1 of 13.1 MB downloaded",
+        "Medicine data",
+        "100%",
+        "Pause"
+      ]
+    }
+  ],
+  "press": {
+    "node_text": "Start the download",
+    "point": [
+      540,
+      1050
+    ],
+    "changed": true,
+    "app_lines": [
+      "12-18 09:38:05.585 I/YpDbRun ( 3857): first-run start tapped: served=1 rows=1 toStart=1",
+      "12-18 09:38:05.586 I/YpPackRead( 3857): DbRun.start: asked for medicines.v1.db.part; starting medicines.v1.db.part"
+    ],
+    "screen_after": [
+      "Database update",
+      "Download the database to use search and tools offline",
+      "100%",
+      "Downloading the data",
+      "13.1 of 13.1 MB downloaded",
+      "Medicine data",
+      "100%",
+      "Pause"
+    ]
+  },
+  "first_run": {
+    "seconds": 11.6,
+    "sizes": {
+      "medicines.v1.db": 78970880
+    }
+  },
+  "one_pack_search": {
+    "query": "panadol",
+    "rows": [
+      "Panadol Migraine"
+    ],
+    "empty_state": [],
+    "texts": [
+      "ع",
+      "What are you looking for?",
+      "All sections",
+      "panadol",
+      "All forms",
+      "Tablets",
+      "Syrup",
+      "Best match",
+      "Exact matches",
+      "15",
+      "Panadol",
+      "500 mg",
+      "Film-coated tablet · Alexandria",
+      "No price",
+      "Paracetamol"
+    ],
+    "spans": {
+      "search-dispatch": 48.2,
+      "search-wait": 248.1,
+      "suggest-rank": 472.9,
+      "type-to-first-row": 3278.4,
+      "results-to-row": 81.4
+    }
+  },
+  "one_pack_detail": [
+    "Human Medicines",
+    "ع",
+    "Panadol",
+    "500 mg",
+    "Active ingredient",
+    "Paracetamol",
+    "500 mg",
+    "Dosage form",
+    "Film-coated tablet",
+    "Alternatives",
+    "24 similar medicines, same strength",
+    "Availability",
+    "No data recorded",
+    "Remind me",
+    "Daily reminder"
+  ],
+  "rest_root": {
+    "foreground": "com.ypharma.app",
+    "root": true,
+    "screen": [
+      "ع",
+      "What are you looking for?",
+      "All sections",
+      "Trade name, active substance or Arabic name...",
+      "Medication reminders",
+      "Daily reminders for your medication times, so you never miss one.",
+      "QUICK TOOLS",
+      "Dose calc"
+    ],
+    "state": "cold start landed on the root screen"
+  },
+  "rest": {
+    "found": false
+  },
+  "download": {
+    "sizes": {
+      "PersistedInstallation.W0RFRkFVTFRd+MTozNDUwMTUwNDkzNDg6YW5kcm9pZDpkMGIxZjk3MWUyMjY0YzA4NjliNmQx.json": 573,
+      "generatefid.lock": 0,
+      "image_cache": 4096,
+      "medicines.v1.db": 78970880,
+      "medicines.v1.db.plain-at-rest": 20,
+      "medicines.v1.meta": 485,
+      "medicines.v1.version": 10,
+      "names.downloaded": 13,
+      "names.v3.version": 10,
+      "names.v4.enc": 3349550
+    },
+    "on_disk": [
+      "medicines.v1.db"
+    ],
+    "missing": [
+      "doses.v1.db",
+      "interactions.v1.db",
+      "prices.v1.db",
+      "leaflets.v1.db"
+    ]
+  },
+  "failed_legs": [
+    {
+      "leg": "fresh install and the packs",
+      "reason": "the download left these packs missing: doses.v1.db, interactions.v1.db, prices.v1.db, leaflets.v1.db (files present: medicines.v1.db)"
+    },
+    {
+      "leg": "schema audit",
+      "reason": "the schema audit found a query the shipped packs cannot answer; see schema-audit.txt"
+    }
+  ],
+  "relaunch_seconds": 11.1,
+  "search_cold": {
+    "search-dispatch": 163.6,
+    "search-wait": 359.1,
+    "suggest-rank": 79.3,
+    "type-to-first-row": 1451.5,
+    "results-to-row": 54.3
+  },
+  "search_warm": {
+    "search-dispatch": 167.5,
+    "search-wait": 377.5,
+    "suggest-rank": 98.5
+  },
+  "schema_audit_packs": [
+    "medicines.v1.db"
+  ],
+  "schema_audit_exit": 1
+}
