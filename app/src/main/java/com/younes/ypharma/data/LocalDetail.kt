@@ -32,7 +32,7 @@ internal object LocalDetail {
             db.rawQuery(
                 "SELECT pk.pack_id, pk.pack_description_en, pk.pack_description_ar, pk.price_egp, pk.price_date " +
                     "FROM product p JOIN prices.product_pack_price pk ON pk.yp_med = p.yp_med " +
-                    "WHERE p.product_id = ? AND pk.is_current = 1 " +
+                    "WHERE p.yp_med = ? AND pk.is_current = 1 " +
                     "ORDER BY pk.price_egp IS NULL, pk.price_egp, pk.pack_id",
                 arrayOf(productId),
             ).use { c ->
@@ -69,7 +69,7 @@ internal object LocalDetail {
         val strength: String?
         try {
             db.rawQuery(
-                "SELECT atc_code, strength_display FROM product WHERE product_id = ? LIMIT 1",
+                "SELECT atc_code, strength_display FROM product WHERE yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (!c.moveToFirst()) return emptyList()
@@ -82,7 +82,7 @@ internal object LocalDetail {
         if (atc.isNotBlank()) {
             val byAtc = try {
                 db.rawQuery(
-                    "SELECT product_id FROM product WHERE atc_code = ? AND product_id <> ? " +
+                    "SELECT yp_med FROM product WHERE atc_code = ? AND yp_med <> ? " +
                         "ORDER BY (strength_display IS ?) DESC, trade_name_en LIMIT ?",
                     arrayOf(atc, productId, strength ?: "", limit.toString()),
                 ).use { c ->
@@ -107,8 +107,8 @@ internal object LocalDetail {
         val ingIds = try {
             db.rawQuery(
                 "SELECT DISTINCT yp_ing FROM product_ingredient " +
-                    "WHERE yp_med IN (?, (SELECT yp_med FROM product WHERE product_id = ?))",
-                arrayOf(productId, productId),
+                    "WHERE yp_med = ?",
+                arrayOf(productId),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
@@ -119,14 +119,14 @@ internal object LocalDetail {
         val marks = ingIds.joinToString(",") { "?" }
         return try {
             db.rawQuery(
-                "SELECT p.product_id FROM product_ingredient pi " +
+                "SELECT p.yp_med FROM product_ingredient pi " +
                     "JOIN product p ON p.yp_med = pi.yp_med " +
-                    "WHERE pi.yp_med NOT IN (?, (SELECT yp_med FROM product WHERE product_id = ?)) " +
-                    "GROUP BY p.product_id " +
+                    "WHERE pi.yp_med <> ? " +
+                    "GROUP BY p.yp_med " +
                     "HAVING COUNT(DISTINCT pi.yp_ing) = ? " +
                     "AND COUNT(DISTINCT CASE WHEN pi.yp_ing IN ($marks) THEN pi.yp_ing END) = ? " +
                     "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
-                (listOf(productId, productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
+                (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
@@ -151,7 +151,7 @@ internal object LocalDetail {
         try {
             db.rawQuery(
                 "SELECT trade_name_en, trade_name_ar, strength_display, company_id FROM product " +
-                    "WHERE product_id = ? LIMIT 1",
+                    "WHERE yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (!c.moveToFirst()) return null
@@ -186,7 +186,7 @@ internal object LocalDetail {
         try {
             db.rawQuery(
                 "SELECT df.code FROM product p LEFT JOIN dosage_form df ON df.dosage_form_id = p.dosage_form_id " +
-                    "WHERE p.product_id = ? LIMIT 1",
+                    "WHERE p.yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) formCode = c.getString(0)
@@ -196,7 +196,7 @@ internal object LocalDetail {
         }
         try {
             db.rawQuery(
-                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product WHERE product_id = ? LIMIT 1",
+                "SELECT dosage_form_std_en, dosage_form_std_ar FROM product WHERE yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (c.moveToFirst()) {
@@ -285,7 +285,7 @@ internal object LocalDetail {
         // through the columns the pack has and still hand the caller the product_id it expects.
         val viaLegacy = try {
             db.rawQuery(
-                "SELECT p.product_id FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
+                "SELECT p.yp_med FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
                     "WHERE pi.scheme = 'legacy_row_id' AND pi.value = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -296,7 +296,7 @@ internal object LocalDetail {
         if (!viaLegacy.isNullOrBlank()) return viaLegacy
         return try {
             db.rawQuery(
-                "SELECT product_id FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
+                "SELECT yp_med FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (e: Exception) {
@@ -311,7 +311,7 @@ internal object LocalDetail {
         val viaLegacy = try {
             db.rawQuery(
                 "SELECT pi.value FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
-                    "WHERE pi.scheme = 'legacy_row_id' AND p.product_id = ? LIMIT 1",
+                    "WHERE pi.scheme = 'legacy_row_id' AND p.yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
         } catch (e: Exception) {
@@ -321,7 +321,7 @@ internal object LocalDetail {
         if (viaLegacy != null && viaLegacy > 0L) return viaLegacy
         return try {
             db.rawQuery(
-                "SELECT legacy_row_id FROM product WHERE product_id = ? LIMIT 1",
+                "SELECT legacy_row_id FROM product WHERE yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.toLongOrNull()?.takeIf { it > 0L } else null }
         } catch (_: Exception) {
@@ -370,7 +370,7 @@ internal object LocalDetail {
     ): CloudCatalogRepository.AtcAlternatives? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val raw = try {
-            db.rawQuery("SELECT atc_code FROM product WHERE product_id = ? LIMIT 1", arrayOf(productId))
+            db.rawQuery("SELECT atc_code FROM product WHERE yp_med = ? LIMIT 1", arrayOf(productId))
                 .use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (_: Exception) {
             null
@@ -380,7 +380,7 @@ internal object LocalDetail {
         val prefix = code.take(prefixLen.coerceAtLeast(1))
         val ids = try {
             db.rawQuery(
-                "SELECT product_id FROM product WHERE atc_code LIKE ? AND atc_code <> ? AND product_id <> ? LIMIT ?",
+                "SELECT yp_med FROM product WHERE atc_code LIKE ? AND atc_code <> ? AND yp_med <> ? LIMIT ?",
                 arrayOf("$prefix%", code, productId, limit.toString()),
             ).use { c ->
                 val out = ArrayList<String>()
@@ -449,8 +449,8 @@ internal object LocalDetail {
         val ids = try {
             static.rawQuery(
                 "SELECT DISTINCT yp_ing FROM product_ingredient " +
-                    "WHERE yp_med IN (?, (SELECT yp_med FROM product WHERE product_id = ?))",
-                arrayOf(productId, productId),
+                    "WHERE yp_med = ?",
+                arrayOf(productId),
             ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
         } catch (e: Exception) {
             android.util.Log.w("YpPackRead", "product_ingredient keys for $productId: ${e.message}")
