@@ -38,6 +38,7 @@ import com.younes.ypharma.data.CloudCatalogRepository
 import com.younes.ypharma.data.DoseLookup
 import com.younes.ypharma.data.LocalDoseGeneric
 import com.younes.ypharma.data.GenericDoseRule
+import com.younes.ypharma.data.isAnsweredWithoutDose
 import com.younes.ypharma.data.sourceDosesByMethod
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDoseFigure
@@ -535,8 +536,11 @@ fun DoseScreen(
     val sourceProduct = (lookup as? DoseLookup.Generic)?.product
     val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
     val sourceOnly = sourceProduct != null
+    val sourceTextAnswers = remember(sourceProduct) {
+        sourceProduct?.shownRules.orEmpty().filter { it.isAnsweredWithoutDose }
+    }
     val sourceUnclassified = remember(sourceProduct) {
-        sourceProduct?.shownRules.orEmpty().filter { sourceDoseMethod(it) == null }
+        sourceProduct?.shownRules.orEmpty().filter { !it.isAnsweredWithoutDose && sourceDoseMethod(it) == null }
     }
     val methodCounts = if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
@@ -1257,18 +1261,26 @@ fun DoseScreen(
                                 style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
                             )
                         }
-                        stage == 2 && sourceMethods.isEmpty() -> {
-                            Text(
-                                if (arabic) "لا توجد طريقة جرعة مدعومة للصفوف المسجلة" else "No supported method for the recorded source doses",
-                                style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
-                            )
-                            GenericDoseAnswer(state.product, state.product.shownRules, arabic, tokens)
+                        stage == 2 -> {
+                            if (sourceMethods.isEmpty() && sourceUnclassified.isNotEmpty()) {
+                                Text(
+                                    if (arabic) "لا توجد طريقة جرعة مدعومة للصفوف المسجلة" else "No supported method for the recorded source doses",
+                                    style = ddSt(13f, FontWeight.Bold, tokens.textPrimary),
+                                )
+                                GenericDoseAnswer(state.product, sourceUnclassified, arabic, tokens)
+                            } else if (sourceUnclassified.isNotEmpty()) {
+                                Text(
+                                    if (arabic) "بعض صفوف المصدر ليست مرتبطة بطريقة مدعومة."
+                                    else "Some source rows are not linked to a supported method.",
+                                    style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                                )
+                            }
+                            // A contraindication or no-adjustment statement is already the answer.
+                            sourceTextAnswers.forEach { answer ->
+                                SourceDoseResult(answer, arabic, tokens)
+                                Spacer(Modifier.height(8.dp))
+                            }
                         }
-                        stage == 2 && sourceUnclassified.isNotEmpty() -> Text(
-                            if (arabic) "بعض صفوف المصدر ليست مرتبطة بطريقة مدعومة."
-                            else "Some source rows are not linked to a supported method.",
-                            style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
-                        )
                         stage == 3 && selectedSourceRows.isNotEmpty() -> {
                             selectedSourceRows.forEach { row ->
                                 DdCard(
@@ -1283,20 +1295,22 @@ fun DoseScreen(
                                         style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
                                     )
                                     Text(
-                                        sourceDoseIndication(row, arabic) ?: (if (arabic) "الغرض غير مسجل" else "No indication recorded"),
+                                        sourceDoseRtlLabel(sourceDoseIndication(row, arabic)
+                                            ?: (if (arabic) "الغرض غير مسجل" else "No indication recorded"), arabic),
                                         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
                                     )
-                                    listOfNotNull(
+                                    sourceDoseMetadata(listOfNotNull(
                                         if (arabic) row.populationAr ?: row.population else row.population,
                                         sourceRuleBounds(row, arabic),
                                         sourceDoseRoute(row, arabic),
                                         row.sourceName,
-                                    ).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
+                                    ), arabic).takeIf { it.isNotBlank() }?.let {
                                         Text(it, style = ddSt(11f, FontWeight.Medium, tokens.textSecondary))
                                     }
                                     // A short preview distinguishes two regimens for the same indication.
                                     row.doseText?.let {
-                                        Text(it, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                                        Text(it, style = ddSt(11f, FontWeight.Normal, tokens.textSecondary)
+                                            .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                                             maxLines = 3, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
@@ -2959,10 +2973,10 @@ private fun GenericDoseAnswer(
             }
             // Source text is authoritative. A partial typed value can hold only one end of
             // a range, so never promote it to a separate dose figure or calculate from it.
-            val who = listOfNotNull(
+            val who = sourceDoseMetadata(listOfNotNull(
                 if (arabic) r.populationAr ?: r.population else r.population,
                 sourceDoseIndication(r, arabic),
-            ).joinToString(" · ")
+            ), arabic)
             if (who.isNotBlank()) {
                 Text(who, style = ddSt(10.5f, FontWeight.Bold, tokens.emerald), maxLines = 2)
                 Spacer(Modifier.height(2.dp))
@@ -2982,7 +2996,7 @@ private fun GenericDoseAnswer(
                     Text(
                         "\u00ab" + sentence + "\u00bb",
                         style = if (arabic) {
-                            ddSt(11.5f, FontWeight.Normal, tokens.textSecondary).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl)
+                            ddSt(11.5f, FontWeight.Normal, tokens.textSecondary).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
                         } else {
                             ddSt(11.5f, FontWeight.Normal, tokens.textSecondary)
                         },
@@ -2995,11 +3009,11 @@ private fun GenericDoseAnswer(
                 r.maxSingleText?.takeIf { it.isNotBlank() },
                 r.maxDailyText?.takeIf { it.isNotBlank() },
             ).forEach { line ->
-                Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary), maxLines = 2)
+                Text(sourceDoseRtlLabel(line, arabic), style = ddSt(10f, FontWeight.Medium, tokens.textSecondary), maxLines = 2)
             }
             r.sourceName?.takeIf { it.isNotBlank() }?.let { src ->
                 Spacer(Modifier.height(2.dp))
-                Text(src, style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.8f)), maxLines = 1)
+                Text(sourceDoseRtlLabel(src, arabic), style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary.copy(alpha = 0.8f)), maxLines = 1)
             }
         }
         if (rows.size > 6) {
@@ -3033,26 +3047,29 @@ private fun GenericDoseAnswer(
 
 @Composable
 private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdTokens) {
-    val figure = sourceDoseFigure(rule)
+    val textOnly = rule.isAnsweredWithoutDose
+    val figure = if (textOnly) null else sourceDoseFigure(rule)
     DoseHeroCard(
         arabic = arabic,
-        label = sourceDoseIndication(rule, arabic) ?: (if (arabic) "الجرعة كما وردت في المصدر" else "Dose from the source"),
+        label = sourceDoseRtlLabel(sourceDoseIndication(rule, arabic)
+            ?: (if (arabic) "الجرعة كما وردت في المصدر" else "Dose from the source"), arabic),
         figure = figure,
         figureText = if (figure == null) rule.doseText else null,
         sourceCells = true,
         chip = if (arabic) "من المصدر" else "From the source",
         chipInk = Color(0xFFFCD34D),
-        cells = listOf(
-            (if (arabic) "التكرار" else "Frequency") to sourceDoseFrequency(rule, arabic),
-            (if (arabic) "الأقصى يوميًا" else "Maximum daily") to rule.maxDailyText,
-            (if (arabic) "الإجمالي" else "Daily total") to sourceDoseDailyTotal(rule) { ArNum.unit(it, arabic) },
+        cells = if (textOnly) emptyList() else listOf(
+            (if (arabic) "التكرار" else "Frequency") to sourceDoseFrequency(rule, arabic)?.let { sourceDoseRtlLabel(it, arabic) },
+            (if (arabic) "الأقصى يوميًا" else "Maximum daily") to rule.maxDailyText?.let { sourceDoseRtlLabel(it, arabic) },
+            (if (arabic) "الإجمالي" else "Daily total") to sourceDoseDailyTotal(rule) { ArNum.unit(it, arabic) }
+                ?.let { sourceDoseRtlLabel(it, arabic) },
         ),
         modifier = Modifier.testTag("source-dose-hero"),
     )
     Spacer(Modifier.height(8.dp))
     DdCard(tokens) {
-        sourceDoseElementalLine(rule, arabic) { ArNum.unit(it, arabic) }?.let { elemental ->
-            Text(elemental, style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+        if (!textOnly) sourceDoseElementalLine(rule, arabic) { ArNum.unit(it, arabic) }?.let { elemental ->
+            Text(sourceDoseRtlLabel(elemental, arabic), style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
                 modifier = Modifier.testTag("source-dose-elemental"))
             Spacer(Modifier.height(5.dp))
         }
@@ -3061,9 +3078,15 @@ private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdT
             else "This dose is quoted from the source. It is not calculated for a patient or a specific strength.",
             style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
         )
-        listOfNotNull(if (arabic) rule.populationAr ?: rule.population else rule.population,
-            sourceRuleBounds(rule, arabic), sourceDoseRoute(rule, arabic), rule.sourceName)
-            .joinToString(" · ").takeIf { it.isNotBlank() }?.let {
+        if (textOnly) rule.note?.takeIf { it.isNotBlank() }?.let { note ->
+            Spacer(Modifier.height(5.dp))
+            Text(note, style = ddSt(11f, FontWeight.Medium, tokens.textPrimary)
+                .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                modifier = Modifier.testTag("source-dose-note"))
+        }
+        sourceDoseMetadata(listOfNotNull(if (arabic) rule.populationAr ?: rule.population else rule.population,
+            sourceRuleBounds(rule, arabic), sourceDoseRoute(rule, arabic), rule.sourceName), arabic)
+            .takeIf { it.isNotBlank() }?.let {
                 Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textPrimary))
             }
     }
