@@ -44,18 +44,46 @@ class PartnerNameFallbackTest {
 
     @Test
     fun aRowWithNeitherNameFallsBackToTheFilesCode() {
-        assertEquals("YP-ING-00001", partnerName(partner("", null, "YP-ING-00001"), false))
+        assertEquals(
+            "External, unregistered · YP-ING-00001",
+            partnerName(partner("", null, "YP-ING-00001"), false),
+        )
+    }
+
+    @Test
+    fun anEmDashIsNotANameSoTheOtherLanguageIsUsed() {
+        // 4,415 of the pack's partner rows store "—" in name_en; 4,081 of them carry a real name_ar.
+        assertEquals("5-هيدروكسي تريبتوفان", partnerName(partner("—", "5-هيدروكسي تريبتوفان"), false))
+        assertEquals("5-هيدروكسي تريبتوفان", partnerName(partner("—", "5-هيدروكسي تريبتوفان"), true))
+    }
+
+    @Test
+    fun everyDashShapeCountsAsNoName() {
+        listOf("—", "–", "-", "_", "...", " ").forEach { dash ->
+            assertEquals(
+                "a dash ($dash) must not print as a name",
+                "External, unregistered · YP-ING-00001",
+                partnerName(partner(dash, dash, "YP-ING-00001"), false),
+            )
+        }
+    }
+
+    @Test
+    fun theGenuinelyNamelessRowsSayTheyAreExternalAndUnregistered() {
+        // 334 substances have no name in either language: external, not in his registry at all.
+        assertEquals(
+            "External, unregistered · YP-EXT-0002",
+            partnerName(partner("—", "—", "YP-EXT-0002"), false),
+        )
+        assertEquals(
+            "مادة خارجية غير مسجّلة · YP-EXT-0002",
+            partnerName(partner("—", "—", "YP-EXT-0002"), true),
+        )
     }
 
     @Test
     fun aRowWithNothingSaysSoInsteadOfLookingEmpty() {
-        assertEquals(
-            "The file does not name this substance",
-            partnerName(partner("", null, null), false),
-        )
-        assertEquals(
-            "الملف لا يذكر اسم هذه المادة",
-            partnerName(partner("", null, null), true),
-        )
+        assertEquals("External, unregistered", partnerName(partner("", null, null), false))
+        assertEquals("مادة خارجية غير مسجّلة", partnerName(partner("", null, null), true))
     }
 }
