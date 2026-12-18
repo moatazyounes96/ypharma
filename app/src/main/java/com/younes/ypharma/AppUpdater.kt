@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.younes.ypharma.data.DeviceDb
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
