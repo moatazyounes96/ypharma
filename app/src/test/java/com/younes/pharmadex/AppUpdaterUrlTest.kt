@@ -21,21 +21,21 @@ class AppUpdaterUrlTest {
     @Test
     fun aRelativePathResolvesToTheWorkerAndPasses() {
         val url = resolveApkUrl("releases/pharmadex-1.0.1313.apk")
-        assertEquals("https://pharmadex-leaflet.moatazyounes96.workers.dev/releases/pharmadex-1.0.1313.apk", url)
+        assertEquals("https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.1313.apk", url)
         assertTrue(isAllowedApkUrl(url))
     }
 
     @Test
     fun aLeadingSlashIsTolerated() {
         assertEquals(
-            "https://pharmadex-leaflet.moatazyounes96.workers.dev/releases/x.apk",
+            "https://cdn.pharmadex.workers.dev/releases/x.apk",
             resolveApkUrl("/releases/x.apk"),
         )
     }
 
     @Test
     fun anAbsoluteAllowedUrlIsLeftExactlyAsItIs() {
-        val absolute = "https://pharmadex-leaflet.moatazyounes96.workers.dev/releases/pharmadex-1.0.1313.apk"
+        val absolute = "https://cdn.pharmadex.workers.dev/releases/pharmadex-1.0.1313.apk"
         assertEquals(absolute, resolveApkUrl(absolute))
         assertTrue(isAllowedApkUrl(absolute))
     }
@@ -50,7 +50,7 @@ class AppUpdaterUrlTest {
     @Test
     fun aCleartextUrlIsNotResolvedIntoOne() {
         // Resolving must never turn a plain http link into an allowed one: the allowlist demands https.
-        val cleartext = "http://pharmadex-leaflet.moatazyounes96.workers.dev/releases/x.apk"
+        val cleartext = "http://cdn.pharmadex.workers.dev/releases/x.apk"
         assertEquals(cleartext, resolveApkUrl(cleartext))
         assertFalse(isAllowedApkUrl(cleartext))
     }

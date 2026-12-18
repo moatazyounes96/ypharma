@@ -23,7 +23,7 @@ class RealPublishedFileTest {
     // The pack that is actually served: the medicines one. The static and changing objects are gone
     // from the bucket (deleted 17 Dec 2026, when both parts became optional and unread), so a test
     // pointed at them 404s before it asserts anything.
-    private val url = "https://pharmadex-leaflet.moatazyounes96.workers.dev/pd_medicines.db.xz.pdenc"
+    private val url = "https://cdn.pharmadex.workers.dev/pd_medicines.db.xz.pdenc"
 
     // The file key the build pins, so this reads the release exactly as the app does.
     private val key = java.util.Base64.getDecoder()
@@ -64,7 +64,7 @@ class RealPublishedFileTest {
     // instead of leaving one "Failed" for all of them. It cannot cover the SQLCipher at-rest step,
     // which needs the native library and a real device.
 
-    private val worker = "https://pharmadex-leaflet.moatazyounes96.workers.dev"
+    private val worker = "https://cdn.pharmadex.workers.dev"
 
     private fun note(line: String) {
         println(line)

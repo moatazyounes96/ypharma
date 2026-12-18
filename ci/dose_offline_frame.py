@@ -162,7 +162,7 @@ def main():
     argv = [a for a in sys.argv[1:] if a and not a.strip("\\").strip() == ""]
     argv = [a for a in argv if not a.startswith("\\")]
     sys.argv = [sys.argv[0]] + argv
-    base = "https://pharmadex.kineticegypt.com/db/v2"
+    base = "https://cdn.pharmadex.workers.dev"
     changing_url = sys.argv[1] if len(sys.argv) > 1 else base + "/catalogue-changing.v1.db.xz.pdenc"
     static_url = sys.argv[2] if len(sys.argv) > 2 else base + "/catalogue-static.v1.db.xz.pdenc"
     version_dir = sys.argv[3] if len(sys.argv) > 3 else base

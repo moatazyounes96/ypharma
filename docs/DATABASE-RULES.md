@@ -49,8 +49,8 @@ give yourself.
 The catalog name index is published as one compressed file on the site with a small version
 file next to it:
 
-- `https://pharmadex.kineticegypt.com/names.v3.tsv.gz` (the index)
-- `https://pharmadex.kineticegypt.com/names.version.txt` (the version check; `.json` is
+- `https://cdn.pharmadex.workers.dev/names.v3.tsv.gz` (the index)
+- `https://cdn.pharmadex.workers.dev/names.version.txt` (the version check; `.json` is
   refused by the site with a 403)
 
 The app checks the version, downloads the file once when it changed, and caches it. It does

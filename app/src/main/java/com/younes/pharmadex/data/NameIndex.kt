@@ -93,8 +93,8 @@ object NameIndex {
      * egress at all, which is why this replaced the paged REST refresh (83 requests of 1000 rows each,
      * every seven days, per phone).
      */
-    private const val VERSION_URL = "https://pharmadex.kineticegypt.com/names.version.txt"
-    private const val INDEX_URL = "https://pharmadex.kineticegypt.com/names.v3.tsv.gz"
+    private const val VERSION_URL = "https://cdn.pharmadex.workers.dev/names.version.txt"
+    private const val INDEX_URL = "https://cdn.pharmadex.workers.dev/names.v3.tsv.gz"
     private const val VERSION_FILE = "names.v3.version"
     /** Written the first time a download succeeds. While it is absent the shipped seed may be read. */
     private const val DOWNLOADED_MARKER = "names.downloaded"

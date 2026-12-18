@@ -220,7 +220,7 @@ jobs:
           # the build defaults it (1.0.<run number>). A guard that cannot see an existing file is not a
           # guard, and a duplicate version code is worse than a late release.
           VN_EFFECTIVE="${VN:-1.0.${GITHUB_RUN_NUMBER}}"
-          APK_URL="https://pharmadex-leaflet.moatazyounes96.workers.dev/releases/pharmadex-${VN_EFFECTIVE}.apk"
+          APK_URL="https://cdn.pharmadex.workers.dev/releases/pharmadex-${VN_EFFECTIVE}.apk"
           published=$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$APK_URL" || true)
           echo "$APK_URL -> HTTP $published"
           if [ "$published" = "200" ]; then
@@ -669,9 +669,9 @@ jobs:
           script: |
             adb install -r -d app/build/outputs/apk/debug/app-debug.apk
             python3 ci/dose_offline_frame.py \
-              https://pharmadex.kineticegypt.com/db/v2/catalogue-changing.v1.db.xz.ypenc \
-              https://pharmadex.kineticegypt.com/db/v2/catalogue-static.v1.db.xz.ypenc \
-              https://pharmadex.kineticegypt.com/db/v2 \
+              https://cdn.pharmadex.workers.dev/catalogue-changing.v1.db.xz.pdenc \
+              https://cdn.pharmadex.workers.dev/catalogue-static.v1.db.xz.pdenc \
+              https://cdn.pharmadex.workers.dev \
               out
       - name: Upload the frames
         if: always()

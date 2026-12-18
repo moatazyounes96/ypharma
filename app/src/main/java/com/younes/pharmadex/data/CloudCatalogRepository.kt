@@ -1013,7 +1013,7 @@ object CloudCatalogRepository {
     /** Live/cached warehouse offers (DrugEye guest search) and Chefaa prices via our price server. Cached 24h server-side. Null on failure. */
     suspend fun fetchLivePrices(seq: Long, refresh: Boolean): LivePrices? = withContext(Dispatchers.IO) {
         try {
-            val url = "https://pharmadex-prices.ymoataz067.workers.dev/prices?seq=$seq" + if (refresh) "&refresh=1" else ""
+            val url = "https://cdn.pharmadex.workers.dev/prices?seq=$seq" + if (refresh) "&refresh=1" else ""
             val c = httpClient.newBuilder().readTimeout(45, java.util.concurrent.TimeUnit.SECONDS).callTimeout(50, java.util.concurrent.TimeUnit.SECONDS).build()
             c.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
                 if (!r.isSuccessful) return@withContext null
@@ -1047,7 +1047,7 @@ object CloudCatalogRepository {
      */
     suspend fun fetchCosPrices(name: String, size: String?, refresh: Boolean): CosPrices? = withContext(Dispatchers.IO) {
         try {
-            val b = okhttp3.HttpUrl.Builder().scheme("https").host("pharmadex-cosmetics.ymoataz067.workers.dev").addPathSegment("cosmetics")
+            val b = okhttp3.HttpUrl.Builder().scheme("https").host("cdn.pharmadex.workers.dev").addPathSegment("cosmetics")
                 .addQueryParameter("name", name)
             if (!size.isNullOrBlank()) b.addQueryParameter("size", size)
             if (refresh) b.addQueryParameter("refresh", "1")

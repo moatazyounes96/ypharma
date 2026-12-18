@@ -19,7 +19,7 @@ jobs:
     env:
       R2_ACCOUNT_ID: 752593f8494c46a50929481eb5c3369d
       R2_BUCKET: pharmadex-leaflet
-      WORKER_BASE: https://pharmadex-leaflet.moatazyounes96.workers.dev
+      WORKER_BASE: https://cdn.pharmadex.workers.dev
 
     steps:
       - uses: actions/checkout@v4

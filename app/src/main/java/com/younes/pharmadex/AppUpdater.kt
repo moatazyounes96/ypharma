@@ -140,7 +140,7 @@ object AppUpdater {
             val host = parsed.host.lowercase()
             val authHost = try { URL(BuildConfig.AUTH_URL).host.lowercase() } catch (_: Exception) { "" }
             host == "pharmadex.kineticegypt.com" ||
-                host == "pharmadex-leaflet.moatazyounes96.workers.dev" ||
+                host == "cdn.pharmadex.workers.dev" ||
                 (authHost.isNotEmpty() && host == authHost)
         } catch (_: Exception) {
             false

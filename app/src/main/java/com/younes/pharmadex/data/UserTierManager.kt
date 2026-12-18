@@ -36,7 +36,7 @@ enum class UserTier(
 
 /** Tier settings managed from the admin dashboard. Cached locally; refreshed on app start. */
 object TierRemote {
-    private const val URL = "https://pharmadex.kineticegypt.com/tiers-api.php"
+    private const val URL = "https://cdn.pharmadex.workers.dev/tiers-api.php"
     private var prefs: SharedPreferences? = null
     @Volatile private var json: org.json.JSONObject? = null
     var version by mutableIntStateOf(0)

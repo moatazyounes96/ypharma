@@ -154,7 +154,7 @@ jobs:
 
       - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
         run: |
-          curl -sSf -o /tmp/names.v3.tsv.gz https://pharmadex.kineticegypt.com/names.v3.tsv.gz
+          curl -sSf -o /tmp/names.v3.tsv.gz https://cdn.pharmadex.workers.dev/names.v3.tsv.gz
           ls -l /tmp/names.v3.tsv.gz
 
       - name: Render the test class
