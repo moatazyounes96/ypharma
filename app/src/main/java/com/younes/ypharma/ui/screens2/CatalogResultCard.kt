@@ -623,18 +623,21 @@ internal fun CatalogResultCard(
         else -> isolateNumbers(rawName)
     }
 
-    val rawStrength = (if (isArabicView) item.sAr?.takeIf { hasArabicLetters(it) } ?: item.sEn else item.sEn)
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() && isRealStrength(it) }
+    // The Arabic column first, then the English one. A strength the checker does not recognise used
+    // to end the search instead of moving to the next candidate, so a row whose Arabic strength is
+    // Arabic text lost its chip on the Arabic card while the English card kept it.
+    val rawStrength = (if (isArabicView) {
+        listOfNotNull(item.sAr?.takeIf { hasArabicLetters(it) }, item.sEn)
+    } else {
+        listOfNotNull(item.sEn)
+    })
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && isRealStrength(it) }
     val strength = rawStrength
         ?.let { totalStrength(it) ?: it }
         ?.let { if (isArabicView) localizeDose(it) else it }
 
     val form = DosageForms.display(item.shortFormEn, item.shortFormAr, isArabicView)
-    val pack = (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn)
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { if (isArabicView) isolateNumbers(it) else it }
     val company = (if (isArabicView) item.companyAr?.takeIf { hasArabicLetters(it) } ?: item.companyEn else item.companyEn)
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
@@ -673,27 +676,36 @@ internal fun CatalogResultCard(
             }
         }
     }
-    // The route is not in the search payload either, so it comes from the pack's product row by id,
-    // the same way the company does, and only for rows that did not already carry one.
-    val routeNames by produceState<Pair<String?, String?>>(
-        initialValue = item.routeStd to item.routeStdAr,
-        item.productId, item.routeStd, item.routeStdAr,
+    // The route and the product row's own pack size are not in the search payload, so they come from
+    // the pack by product id, the same way a missing company does.
+    val extras by produceState<StaticCatalog.CardExtras?>(
+        initialValue = null,
+        item.productId,
     ) {
-        value = if (!item.routeStd.isNullOrBlank() || item.productId.isNullOrBlank()) {
-            item.routeStd to item.routeStdAr
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching { StaticCatalog.routeFor(ctx.applicationContext, item.productId!!) }
-                    .getOrNull() ?: (null to null)
-            }
+        value = if (item.productId.isNullOrBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { StaticCatalog.cardExtras(ctx.applicationContext, item.productId!!) }.getOrNull()
         }
     }
     // Arabic takes the Arabic route when the catalogue has one and falls back to the English one, the
     // same rule the detail hero's route tile follows. No route means no field on the line.
-    val route = (if (isArabicView) routeNames.second?.takeIf { it.isNotBlank() } ?: routeNames.first else routeNames.first)
+    val route = (if (isArabicView) {
+        item.routeStdAr?.takeIf { it.isNotBlank() } ?: item.routeStd?.takeIf { it.isNotBlank() }
+            ?: extras?.routeAr?.takeIf { it.isNotBlank() } ?: extras?.routeEn
+    } else {
+        item.routeStd?.takeIf { it.isNotBlank() } ?: extras?.routeEn
+    })
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
         ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
+    // The product row's own pack size is clean, so it is shown as it is. The parsed prices-pack size
+    // is only the fallback, and the row's description is never printed raw.
+    val packRow = (if (isArabicView) extras?.packAr?.takeIf { it.isNotBlank() } ?: extras?.packEn else extras?.packEn)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() && it.any(Char::isDigit) }
+    val pack = (packRow ?: (if (isArabicView) item.packSizeAr ?: item.packSizeEn else item.packSizeEn))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView) isolateNumbers(it) else it }
     // form · route · pack · company: the line is drawn on one line and truncates its end, so the
     // company goes first and the pack next while the form and the route always survive.
     val metaLine = resultMetaLine(form, route, pack, company)
@@ -950,7 +962,8 @@ private fun CatalogPriceCell(
 
 private val STRENGTH_RE = Regex(
     """^\s*\d+(?:[.,]\d+)?\s*(?:[-–]\s*\d+(?:[.,]\d+)?\s*)?""" +
-        """(?:%|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b)""",
+        """(?:%|٪|(?:mg|mcg|µg|μg|gm|g|ml|l|iu|u|units?|meq|mmol|mol)\b""" +
+        """|(?:ميكروجرام|ملجم|ملغ|مجم|كجم|جرام|جم|مل|لتر|وحدات|وحدة))""",
     RegexOption.IGNORE_CASE,
 )
 
