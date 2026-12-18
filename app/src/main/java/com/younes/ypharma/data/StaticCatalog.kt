@@ -229,24 +229,4 @@ internal object StaticCatalog {
     /** How many products the file holds, for the updates page and for a sanity check. */
     fun productCount(ctx: Context): Long = DeviceDb.productCount(ctx)
 
-    /** The ingredients of one product, for the detail screen. Empty when it has none. */
-    fun ingredients(ctx: Context, productId: String): List<Pair<String?, String?>> {
-        val db: DeviceDb.DbHandle = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
-        val out = ArrayList<Pair<String?, String?>>(4)
-        try {
-            db.rawQuery(
-                """SELECT i.inn_name, i.inn_name_ar
-                   FROM product_ingredient pi JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
-                   WHERE pi.product_id = ? ORDER BY pi.position""".trimIndent(),
-                arrayOf(productId)
-            ).use { c ->
-                while (c.moveToNext()) {
-                    out.add((if (c.isNull(0)) null else c.getString(0)) to (if (c.isNull(1)) null else c.getString(1)))
-                }
-            }
-        } catch (_: Exception) {
-            return emptyList()
-        }
-        return out
-    }
 }
