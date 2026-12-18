@@ -106,7 +106,7 @@ internal object LocalDetail {
     ): List<String> {
         val ingIds = try {
             db.rawQuery(
-                "SELECT DISTINCT ingredient_id FROM product_ingredient WHERE product_id = ?",
+                "SELECT DISTINCT yp_ing FROM product_ingredient WHERE yp_med = ?",
                 arrayOf(productId),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
@@ -118,12 +118,12 @@ internal object LocalDetail {
         val marks = ingIds.joinToString(",") { "?" }
         return try {
             db.rawQuery(
-                "SELECT pi.product_id FROM product_ingredient pi " +
-                    "JOIN product p ON p.product_id = pi.product_id " +
-                    "WHERE pi.product_id <> ? " +
-                    "GROUP BY pi.product_id " +
-                    "HAVING COUNT(DISTINCT pi.ingredient_id) = ? " +
-                    "AND COUNT(DISTINCT CASE WHEN pi.ingredient_id IN ($marks) THEN pi.ingredient_id END) = ? " +
+                "SELECT pi.yp_med FROM product_ingredient pi " +
+                    "JOIN product p ON p.yp_med = pi.yp_med " +
+                    "WHERE pi.yp_med <> ? " +
+                    "GROUP BY pi.yp_med " +
+                    "HAVING COUNT(DISTINCT pi.yp_ing) = ? " +
+                    "AND COUNT(DISTINCT CASE WHEN pi.yp_ing IN ($marks) THEN pi.yp_ing END) = ? " +
                     "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
                 (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
             ).use { c ->
@@ -210,8 +210,8 @@ internal object LocalDetail {
         try {
             db.rawQuery(
                 "SELECT i.inn_name, i.inn_name_ar FROM product_ingredient pi " +
-                    "LEFT JOIN ingredient i ON i.ingredient_id = pi.ingredient_id " +
-                    "WHERE pi.product_id = ? ORDER BY pi.position",
+                    "LEFT JOIN ingredient i ON i.yp_ing = pi.yp_ing " +
+                    "WHERE pi.yp_med = ? ORDER BY pi.position",
                 arrayOf(productId),
             ).use { c ->
                 while (c.moveToNext()) {
@@ -439,7 +439,7 @@ internal object LocalDetail {
         val changing = DeviceDb.interactionsDb(ctx) ?: return null
         val ids = try {
             static.rawQuery(
-                "SELECT DISTINCT ingredient_id FROM product_ingredient WHERE product_id = ?",
+                "SELECT DISTINCT yp_ing FROM product_ingredient WHERE yp_med = ?",
                 arrayOf(productId),
             ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
         } catch (_: Exception) {
@@ -449,8 +449,8 @@ internal object LocalDetail {
         val marks = ids.joinToString(",") { "?" }
         return try {
             changing.rawQuery(
-                "SELECT count(DISTINCT pair_id) FROM interaction_pair WHERE status = 'ok' " +
-                    "AND (ingredient_a_id IN ($marks) OR ingredient_b_id IN ($marks))",
+                "SELECT count(DISTINCT yp_ing_a || '|' || yp_ing_b) FROM interaction_pair " +
+                    "WHERE yp_ing_a IN ($marks) OR yp_ing_b IN ($marks)",
                 (ids + ids).toTypedArray(),
             ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
         } catch (_: Exception) {
