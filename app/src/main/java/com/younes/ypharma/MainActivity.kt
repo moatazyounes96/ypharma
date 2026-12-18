@@ -455,20 +455,14 @@ private fun AppNavHost(lang: AppLanguage) {
             NavHost(navController = nav, startDestination = "splash") {
                 composable("splash") {
                     val ctxGuest = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("yp_guest", android.content.Context.MODE_PRIVATE)
-                    // 18 Dec, device sweep over eight cold launches: the app is composed and ready
-                    // at ~0.9 s, and the splash was still on screen at ~3.9 s - a fixed 2.4 s brand
-                    // time with a 600 ms hold stacked on top of an app that was already ready. The
-                    // splash now leaves when the app is ready, not when a timer runs out. The brand
-                    // animation is given only the floor below to finish in, so it can never add time
-                    // after readiness.
-                    val brandFloorMs = com.younes.ypharma.ui.screens2.SplashExit.BRAND_FLOOR_MS
-                    // A stuck catalogue load must not hold the splash forever: past this the user
-                    // gets the app, which is the lesser wait. This is the escape hatch, not the
-                    // target - nothing waits for it unless the bundle really is not ready.
-                    val splashCapMs = com.younes.ypharma.ui.screens2.SplashExit.CAP_MS
+                    // Four seconds, deliberately: the screen carries information and the owner set
+                    // its time (13 Dec 2026, 21:28). The load runs behind it, so by the time the four
+                    // seconds are up the app is ready; and four seconds is also the ceiling, so a slow
+                    // load cannot make the wait longer than the time he chose.
+                    val splashDisplayMs = com.younes.ypharma.ui.screens2.SplashExit.DISPLAY_MS
                     SplashScreen2(
                         arabic = lang == AppLanguage.ARABIC,
-                        durationMs = brandFloorMs.toInt(),
+                        durationMs = splashDisplayMs.toInt(),
                     )
                     LaunchedEffect(Unit) {
                         val startedAt = System.nanoTime()
@@ -477,9 +471,12 @@ private fun AppNavHost(lang: AppLanguage) {
                             ready = { com.younes.ypharma.data.OfflineBundle.ready },
                             elapsed = { (System.nanoTime() - startedAt) / 1_000_000 },
                             delayMs = { delay(it) },
-                            onFloorReached = { Perf.mark("splash-brand-done") },
+                            // Proves the load fitted inside the brand time: the sweep can compare this
+                            // with the four seconds below. Absent means the load did not fit.
+                            onAppReady = { ms -> Perf.mark("splash-app-ready-${ms}ms") },
                         ).also { waited = it }
-                        Perf.mark(if (waited > brandFloorMs) "splash-held-${waited}ms" else "splash-ready")
+                        Perf.mark("splash-brand-done")
+                        Perf.mark("splash-displayed-${waited}ms")
                         Perf.dump("launch")
                         val loggedOrGuest = com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
                         val nextRoute = if (!loggedOrGuest) {
