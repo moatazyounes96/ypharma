@@ -55,7 +55,7 @@ internal object StaticCatalog {
     // static pack's pack and product_form_route tables do not exist here, so the form comes from the
     // product's own canonical columns with the dosage_form row as the fallback.
     private const val COLUMNS = """
-        p.product_id, d.code, p.trade_name_en, p.trade_name_ar, p.name_key, p.name_key_ar,
+        p.yp_med, d.code, p.trade_name_en, p.trade_name_ar, p.name_key, p.name_key_ar,
         p.strength_display,
         COALESCE(NULLIF(trim(p.dosage_form_std_en), ''), df.name_en),
         COALESCE(NULLIF(trim(p.dosage_form_std_ar), ''), df.name_ar),
@@ -132,7 +132,7 @@ internal object StaticCatalog {
                    FROM product p
                    LEFT JOIN company c ON c.company_id = p.company_id
                    $priceJoin
-                   WHERE p.product_id = ? LIMIT 1""",
+                   WHERE p.yp_med = ? LIMIT 1""",
                 arrayOf(productId),
             ).use { cur ->
                 if (cur.moveToFirst()) {
@@ -158,7 +158,7 @@ internal object StaticCatalog {
     fun rowFor(ctx: Context, productId: String): Row? {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         return try {
-            db.rawQuery("SELECT ${columns()} ${from()} WHERE p.product_id = ? LIMIT 1", arrayOf(productId)).use { c ->
+            db.rawQuery("SELECT ${columns()} ${from()} WHERE p.yp_med = ? LIMIT 1", arrayOf(productId)).use { c ->
                 if (c.moveToFirst()) row(c) else null
             }
         } catch (_: Exception) {
@@ -226,10 +226,10 @@ internal object StaticCatalog {
         // 4. an active ingredient starts with it
         run(
             """SELECT ${columns()} ${from()}
-               JOIN product_ingredient pi ON pi.product_id = p.product_id
-               JOIN ingredient i ON i.ingredient_id = pi.ingredient_id
+               JOIN product_ingredient pi ON pi.yp_med = p.yp_med
+               JOIN ingredient i ON i.yp_ing = pi.yp_ing
                WHERE (i.name_key LIKE ? ESCAPE '\' OR i.inn_name_ar LIKE ? ESCAPE '\')$deptClause
-               GROUP BY p.product_id LIMIT ${limit * 4}""".trimIndent(),
+               GROUP BY p.yp_med LIMIT ${limit * 4}""".trimIndent(),
             args("$qLike%", "$qLike%")
         )
         // 5. the name contains it

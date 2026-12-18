@@ -27,7 +27,7 @@ internal object LocalInteractions {
         // leaflet's interactions section read as "this product has no label".
         val viaLegacy = try {
             staticDb.rawQuery(
-                "SELECT p.product_id FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
+                "SELECT p.yp_med FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
                     "WHERE pi.scheme = 'legacy_row_id' AND pi.value = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
@@ -38,7 +38,7 @@ internal object LocalInteractions {
         if (!viaLegacy.isNullOrBlank()) return viaLegacy
         return try {
             staticDb.rawQuery(
-                "SELECT product_id FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
+                "SELECT yp_med FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
         } catch (e: Exception) {

@@ -66,7 +66,7 @@ internal object LocalInteractionsFivePack {
             null
         } ?: return null
         return try {
-            catalogue.rawQuery("SELECT yp_med FROM product WHERE product_id = ? LIMIT 1", arrayOf(pid))
+            catalogue.rawQuery("SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1", arrayOf(pid))
                 .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.takeIf { it.isNotBlank() } else null }
         } catch (_: Exception) {
             null

@@ -393,7 +393,7 @@ internal object OfflineBundle {
                  ORDER BY pk.price_egp ASC LIMIT 1)"""
 
     private const val CATALOGUE_SQL = """
-        SELECT p.product_id, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
+        SELECT p.yp_med, CAST(p.legacy_row_id AS INTEGER), d.code, p.trade_name_en, p.trade_name_ar, p.strength_display,
                coalesce(p.dosage_form_std_en, df.name_en),
                coalesce(p.dosage_form_std_ar, df.name_ar),
                p.company_id, p.atc_code,
@@ -408,7 +408,7 @@ internal object OfflineBundle {
         LEFT JOIN product_ingredient pi ON pi.yp_med = p.yp_med
         LEFT JOIN ingredient i ON i.yp_ing = pi.yp_ing
         /*WHERE*/
-        GROUP BY p.product_id
+        GROUP BY p.yp_med
         /*LIMIT*/
     """
 
