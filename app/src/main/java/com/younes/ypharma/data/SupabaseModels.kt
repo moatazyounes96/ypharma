@@ -39,7 +39,12 @@ data class SearchIdxRow(
     /** Canonical form code from the medicines pack; null when only the static file is installed. */
     val formCode: String? = null,
     // Tracks which physical database cluster holds this particular item's full package record
-    val sourceDb: String = "primary"
+    val sourceDb: String = "primary",
+    // Standardised route of administration. The search payload does not carry it, so the card reads
+    // it from the pack's product row by product id (StaticCatalog.cardExtras); these stay null there
+    // and are used only when a payload does send them.
+    @SerialName("route_std") val routeStd: String? = null,
+    @SerialName("route_std_ar") val routeStdAr: String? = null
 ) {
     val id: String get() = "$sourceDb-$category-${if (rowNo > 0L) rowNo.toString() else productId?.takeIf { it.isNotBlank() } ?: tradeNameEn}"
 
@@ -134,6 +139,11 @@ data class PackageDetail(
     /** The current pack shown on the detail card. When priced, it is the same row as priceEgp. */
     @Transient val displayPackDescriptionEn: String? = null,
     @Transient val displayPackDescriptionAr: String? = null,
+    // The product row's own pack size (pack_size_en / pack_size_ar, filled on 14,500 of 96,929
+    // products). Clean by construction, so it is shown as it is; the prices-pack description is only
+    // a fallback and is shown only when PackSize can read a size out of it.
+    @SerialName("pack_size_en") val packSizeEn: String? = null,
+    @SerialName("pack_size_ar") val packSizeAr: String? = null,
     @Transient val availOk: Int? = null,
     @Transient val availChecked: Int? = null,
     @Transient val availAt: String? = null,
