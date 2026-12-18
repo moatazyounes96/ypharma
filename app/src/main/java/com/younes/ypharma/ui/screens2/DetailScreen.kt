@@ -843,12 +843,15 @@ fun DetailScreen(
                     LaunchedEffect(stateKey, p.category, localId) {
                         val (rows, prices) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
-                            val r = pid?.let { com.younes.ypharma.data.LocalDetail.altRows(localCtx, it, p.category) } ?: emptyList()
+                            val r = pid?.let { com.younes.ypharma.data.LocalDetail.altRows(localCtx, it, p.category) }
                             val ph = pid?.let { com.younes.ypharma.data.LocalDetail.pharmacyPrices(localCtx, it) } ?: emptyList()
                             r to ph
                         }
-                        altsFailed = false
-                        alts = rows
+                        // altRows answers null when the medicines pack is not open: that is a read
+                        // that could not be made, not an answer of "no alternatives", and the sheet
+                        // now says which of the two it is.
+                        altsFailed = rows == null
+                        alts = rows ?: emptyList()
                         altsSame = emptyList()
                         pharm = prices
                     }
