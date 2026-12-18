@@ -396,4 +396,35 @@ class DeviceDbTest {
         )
         handle?.close()
     }
+
+    /**
+     * A migration that cannot run must not be started.
+     *
+     * Two ways it cannot: it copies 96 MB synchronously, so on the main thread it is a frozen screen,
+     * and with no room for the copy it leaves a half-written file. Both are refused before any work
+     * starts, and the reason is recorded so the card can say why the database is still plaintext.
+     */
+    @Test
+    fun `the migration is refused on the main thread and without room`() {
+        val file = File(ctx.filesDir, "probe.db")
+        file.writeBytes(ByteArray(1024))
+        try {
+            assertEquals(
+                "a migration on the main thread would freeze the screen",
+                "main_thread",
+                DeviceDb.migrationRefusalReason(file, onMainThread = true, freeBytes = 1L shl 40),
+            )
+            assertEquals(
+                "a migration without room for the copy must not start",
+                "no_space",
+                DeviceDb.migrationRefusalReason(file, onMainThread = false, freeBytes = 2048L),
+            )
+            assertNull(
+                "with room and off the main thread the migration runs",
+                DeviceDb.migrationRefusalReason(file, onMainThread = false, freeBytes = 1L shl 40),
+            )
+        } finally {
+            file.delete()
+        }
+    }
 }
