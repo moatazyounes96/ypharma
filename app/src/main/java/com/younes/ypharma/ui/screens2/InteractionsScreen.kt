@@ -571,6 +571,10 @@ private fun StepOne(
     }
 
     if (results.isEmpty() && query.trim().length < 2) {
+        // The two cards were siblings in a Column with no arrangement, so the search card and this
+        // one sat flush against each other while every other pair on the screen has the same gap
+        // (IMG_2661, 18 Dec 2026). One value, IX_CARD_GAP, the same one the grid uses.
+        Spacer(Modifier.height(IX_CARD_GAP))
         DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
             Text(
                 if (arabic) "ابدأ باسم الدواء" else "Start with a medicine name",
@@ -872,40 +876,6 @@ private fun HeroCard(
                 }
             }
         }
-        if (total > 0) {
-            // One bar, edge to edge, divided into the grades' own shares of the total in their order,
-            // each band touching the next. It replaces the short per-tile segments, which drew a
-            // fraction of each tile's own width and so read as cut (owner, 18 Dec 2026). No
-            // thresholds are involved: the shares are the counts the file already carries, so no
-            // clinical scale is invented here. Only the two outer ends are rounded; the joins are
-            // square, which is what makes them read as one bar.
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-            ) {
-                val bands = listOf(
-                    InteractionLevel.CONTRAINDICATED to contraCount,
-                    InteractionLevel.MAJOR to majorCount,
-                    InteractionLevel.MODERATE to modCount,
-                    InteractionLevel.MINOR to (counts[InteractionLevel.MINOR] ?: 0),
-                    InteractionLevel.UNKNOWN to (counts[InteractionLevel.UNKNOWN] ?: 0),
-                )
-                bands.forEach { (level, n) ->
-                    if (n > 0) {
-                        Box(
-                            Modifier
-                                .weight(n.toFloat())
-                                .fillMaxHeight()
-                                .background(level.tint()),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(2.dp))
-        }
         if (worst != null && worstLevel != null &&
             (worstLevel == InteractionLevel.CONTRAINDICATED || worstLevel == InteractionLevel.MAJOR)
         ) {
@@ -948,35 +918,47 @@ private fun DonutRing(counts: Map<InteractionLevel, Int>, total: Int, tokens: Dd
     val ringSize = 88.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Box(Modifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 8.5.dp.toPx()
+            val stroke = 9.dp.toPx()
             val inset = stroke / 2
             val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
             val topLeft = Offset(inset, inset)
+            val radius = arcSize.width / 2f
+
+            // Track (full circle, so the cap type is irrelevant here).
             drawArc(
                 color = tokens.recessed,
                 startAngle = 0f, sweepAngle = 360f, useCenter = false,
                 topLeft = topLeft, size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
+                style = Stroke(width = stroke),
             )
+
             if (total > 0) {
-                val activeCount = order.count { (counts[it] ?: 0) > 0 }
-                val gap = if (activeCount > 1) 8f else 0f
+                val active = order.filter { (counts[it] ?: 0) > 0 }
+
+                // Slices touch each other with no gap. Minimum slice is defined in dp
+                // (arc length on the ring centre-line) so tiny slices stay visible.
+                fun dpToDeg(dp: Float) = Math.toDegrees((dp.dp.toPx() / radius).toDouble()).toFloat()
+                val minSweep = dpToDeg(1.5f)
+                val overlap = 0.4f // hides the anti-aliasing hairline between neighbours
+
                 var start = -90f
-                for (level in order) {
+                for (level in active) {
                     val n = counts[level] ?: 0
-                    if (n <= 0) continue
-                    val rawSweep = 360f * n.toFloat() / total.toFloat()
-                    val drawSweep = if (activeCount == 1) 359.5f else (rawSweep - gap).coerceAtLeast(3f)
+                    val slot = 360f * n.toFloat() / total.toFloat()        // the slice's true share
+                    val sweep = if (active.size == 1) 360f
+                                else slot.coerceAtLeast(minSweep) + overlap
                     drawArc(
                         color = level.tint(),
-                        startAngle = start + gap / 2f,
-                        sweepAngle = drawSweep,
+                        startAngle = start,
+                        sweepAngle = sweep,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round),
+                        // Butt caps: round caps extend every arc by stroke/2 on both ends
+                        // (~6 degrees here), which is what made neighbouring colours collide.
+                        style = Stroke(width = stroke, cap = StrokeCap.Butt),
                     )
-                    start += rawSweep
+                    start += slot
                 }
             }
         }
