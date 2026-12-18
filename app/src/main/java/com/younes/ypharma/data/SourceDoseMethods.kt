@@ -34,3 +34,38 @@ internal fun sourceDoseFigure(rule: GenericDoseRule): String? {
     val quote = rule.doseText?.trim()?.let(::latinDigits)
     return figure.takeIf { quote.equals(it, ignoreCase = true) }
 }
+
+/** Use the curated Arabic label when available; older packs contain only the English source label. */
+internal fun sourceDoseIndication(rule: GenericDoseRule, arabic: Boolean): String? =
+    rule.indicationAr?.takeIf { arabic && it.isNotBlank() } ?: rule.indication?.takeIf { it.isNotBlank() }
+
+private fun recordedAmount(raw: String?): String? = raw?.let(::latinDigits)?.trim()?.toBigDecimalOrNull()
+    ?.takeIf { it.signum() > 0 }?.stripTrailingZeros()?.toPlainString()
+
+/** These are recorded fields, not calculated or borrowed from a clinical maximum. */
+internal fun sourceDoseDailyTotal(rule: GenericDoseRule, unitLabel: (String) -> String): String? {
+    val unit = rule.totalDailyUnit?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val low = recordedAmount(rule.totalDailyLow)
+    val high = recordedAmount(rule.totalDailyHigh)
+    val amount = when {
+        low != null && high != null -> when {
+            low.toBigDecimal() > high.toBigDecimal() -> return null
+            low == high -> low
+            else -> "$low–$high"
+        }
+        low != null -> low
+        high != null -> "≤ $high"
+        else -> return null
+    }
+    return "$amount ${unitLabel(unit)}"
+}
+
+internal fun sourceDoseElementalLine(rule: GenericDoseRule, arabic: Boolean, unitLabel: (String) -> String): String? {
+    val value = recordedAmount(rule.elementalAmount) ?: return null
+    val unit = rule.elementalUnit?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val amount = "$value ${unitLabel(unit)}"
+    val iron = rule.doseText?.contains(Regex("\\belemental iron\\b", RegexOption.IGNORE_CASE)) == true
+    return if (iron) {
+        if (arabic) "يعادل $amount حديد عنصري" else "Equals $amount elemental iron"
+    } else if (arabic) "الكمية العنصرية: $amount" else "Elemental amount: $amount"
+}
