@@ -2,6 +2,7 @@ package com.younes.ypharma
 
 import com.younes.ypharma.ui.screens2.sourceDoseMetadata
 import com.younes.ypharma.ui.screens2.sourceDoseRtlLabel
+import com.younes.ypharma.ui.screens2.sourceDoseUnbrokenUnits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -22,5 +23,11 @@ class SourceDoseBidiTest {
         val once = sourceDoseRtlLabel("حسب الحالة: IV/IM، ثم راقب", true)
         assertEquals(once, sourceDoseRtlLabel(once, true))
         assertEquals("كل 4 إلى 6 ساعات", sourceDoseRtlLabel("كل 4 إلى 6 ساعات", true))
+    }
+    @Test fun doseUnitSlashesDoNotOfferLineBreaksButFrequencyIsUnaffected() {
+        assertEquals("5 mg\u2060/\u2060kg\u2060/\u2060day", sourceDoseUnbrokenUnits("5 mg/kg/day"))
+        assertEquals("mcg\u2060/\u2060kg\u2060/\u2060min", sourceDoseUnbrokenUnits("mcg/kg/min"))
+        assertEquals("كل 4 إلى 6 ساعات", sourceDoseUnbrokenUnits("كل 4 إلى 6 ساعات"))
+        assertEquals("(RDA/AI)", sourceDoseUnbrokenUnits("(RDA/AI)"))
     }
 }
