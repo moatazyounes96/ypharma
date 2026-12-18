@@ -22,7 +22,7 @@ on:
         default: '1'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   frames:
@@ -293,6 +293,20 @@ jobs:
             cnt "$base packages arabic null"  "$U" "$K" "trade_name_ar=is.null"
             cnt "$base packages arabic empty" "$U" "$K" "trade_name_ar=eq."
           done
+
+      - name: Commit the frames to the branch
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p ci/frames/cosmetics-hero
+          find app -name '*.png' -print0 | xargs -0 -r cp -t ci/frames/cosmetics-hero/ || true
+          ls -l ci/frames/cosmetics-hero | head -20 || true
+          git config user.name frames-bot
+          git config user.email frames-bot@users.noreply.github.com
+          git add -f ci/frames/cosmetics-hero
+          if git diff --cached --quiet; then echo no-new-frames; exit 0; fi
+          git commit -m 'cosmetics hero frames [skip ci]'
+          git push origin HEAD:review/1305-cosmetics-hero
 
   saved-read-check:
     # Read-only: runs the exact select the saved list sends, so the column list is proven against the
