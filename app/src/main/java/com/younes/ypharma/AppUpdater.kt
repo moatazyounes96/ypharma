@@ -64,7 +64,7 @@ object AppUpdater {
                 val u = AppUpdate(
                     versionCode = o.getLong("version_code"),
                     versionName = o.optString("version_name"),
-                    apkUrl = o.getString("apk_url"),
+                    apkUrl = resolveApkUrl(o.getString("apk_url")),
                     sha256 = o.getString("sha256").lowercase(),
                     sizeBytes = o.optLong("size_bytes", 0L),
                     notesEn = o.optString("notes_en").takeIf { it.isNotBlank() && it != "null" },
@@ -112,6 +112,25 @@ object AppUpdater {
         object Failed : Download()
     }
 
+    /**
+     * The row's apk_url, with a bare path resolved against the host that actually serves the file.
+     *
+     * 1.0.1313's row carried "releases/ypharma-1.0.1313.apk" rather than a URL. Everything below
+     * refuses a value that is not an absolute https link to an allowlisted host, so the app read a
+     * published build as "no update" and the updates page showed nothing to download: the tap opened
+     * the page, the check failed, and no card and no button ever appeared (owner, 18 Dec 2026).
+     *
+     * The base is the one the database packs are fetched from - the same R2 bucket behind the Worker
+     * - so a relative path resolves to the file the publisher meant. An absolute URL is returned
+     * untouched, whatever its host, so the allowlist below still has the only say about it.
+     */
+    internal fun resolveApkUrl(raw: String): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return t
+        if (t.startsWith("https://", true) || t.startsWith("http://", true)) return t
+        return DeviceDb.WORKER_BASE.trimEnd('/') + "/" + t.trimStart('/')
+    }
+
     /** Blocking. [onProgress] gets (downloaded, total) bytes; total can be 0 when unknown. */
     internal fun isAllowedApkUrl(url: String): Boolean {
         if (!url.startsWith("https://")) return false
@@ -128,12 +147,15 @@ object AppUpdater {
     }
 
     fun download(ctx: Context, u: AppUpdate, onProgress: (Long, Long) -> Unit): Download {
-        if (!isAllowedApkUrl(u.apkUrl)) return Download.Failed
+        // Same resolution as the check: an AppUpdate built before this existed can still carry the
+        // bare path, and a download that refuses it would show "failed" with nothing to fix.
+        val url = resolveApkUrl(u.apkUrl)
+        if (!isAllowedApkUrl(url)) return Download.Failed
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "ypharma-update.apk")
         return try {
-            val conn = (URL(u.apkUrl).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000; readTimeout = 20000
             }
             val md = MessageDigest.getInstance("SHA-256")
