@@ -791,6 +791,10 @@ private fun StepTwo(
             } else {
                 hero()
                 grid()
+                // The grid's own rows are IX_CARD_GAP apart, and the card under it was flush
+                // against the last row, so the space below "Not graded" was not the space above
+                // it. One gap, used everywhere the cards stack (owner, IMG_2650, 18 Dec 2026).
+                Spacer(Modifier.height(IX_CARD_GAP))
                 list()
             }
 
@@ -799,6 +803,9 @@ private fun StepTwo(
         }
     }
 }
+
+/** The one vertical gap between the cards on this screen, so the rhythm is a single value. */
+private val IX_CARD_GAP = 12.dp
 
 /** The summary card: the ring, the count, the verdict in one line, and the worst one at a tap. */
 @Composable
@@ -864,6 +871,40 @@ private fun HeroCard(
                     )
                 }
             }
+        }
+        if (total > 0) {
+            // One bar, edge to edge, divided into the grades' own shares of the total in their order,
+            // each band touching the next. It replaces the short per-tile segments, which drew a
+            // fraction of each tile's own width and so read as cut (owner, 18 Dec 2026). No
+            // thresholds are involved: the shares are the counts the file already carries, so no
+            // clinical scale is invented here. Only the two outer ends are rounded; the joins are
+            // square, which is what makes them read as one bar.
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+            ) {
+                val bands = listOf(
+                    InteractionLevel.CONTRAINDICATED to contraCount,
+                    InteractionLevel.MAJOR to majorCount,
+                    InteractionLevel.MODERATE to modCount,
+                    InteractionLevel.MINOR to (counts[InteractionLevel.MINOR] ?: 0),
+                    InteractionLevel.UNKNOWN to (counts[InteractionLevel.UNKNOWN] ?: 0),
+                )
+                bands.forEach { (level, n) ->
+                    if (n > 0) {
+                        Box(
+                            Modifier
+                                .weight(n.toFloat())
+                                .fillMaxHeight()
+                                .background(level.tint()),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
         }
         if (worst != null && worstLevel != null &&
             (worstLevel == InteractionLevel.CONTRAINDICATED || worstLevel == InteractionLevel.MAJOR)
@@ -964,10 +1005,10 @@ private fun LevelGrid(
     selected: InteractionLevel?,
     onFilter: (InteractionLevel?) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(IX_CARD_GAP)) {
         val main = InteractionLevel.main
         for (pair in main.chunked(2)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(IX_CARD_GAP), modifier = Modifier.fillMaxWidth()) {
                 for (level in pair) {
                     LevelCard(
                         tokens = tokens,
@@ -1125,15 +1166,9 @@ private fun LevelCard(
         Spacer(Modifier.height(8.dp))
         Text(level.title(arabic), style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
         Text(level.hint(arabic), style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary), maxLines = 1)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(tokens.recessed)) {
-            if (pct > 0) {
-                Box(
-                    Modifier.fillMaxHeight().fillMaxWidth(pct / 100f).clip(CircleShape)
-                        .background(Brush.horizontalGradient(level.gradient())),
-                )
-            }
-        }
+        // The tile used to draw its own short segment here: a fraction of the tile's width, so it
+        // read as a bar that had been cut off. The share is now drawn once, edge to edge, in the
+        // summary card above; the tile keeps the number and the grade, not a second scale.
     }
 }
 
@@ -1427,7 +1462,25 @@ internal fun InteractionDetailSheetBody(
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The grade's colour, in the sheet's header: a strip across the top and a tinted band
+            // behind the icon, the grade pill and the name. It used to be white on white, so the one
+            // thing a person needs first - how serious this is - was carried by a small pill alone.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Brush.horizontalGradient(level.gradient())),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(level.tint().copy(alpha = 0.12f))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     Modifier.size(52.dp).clip(RoundedCornerShape(17.dp))
                         .background(Brush.linearGradient(level.gradient())),
@@ -1472,7 +1525,10 @@ internal fun InteractionDetailSheetBody(
             Spacer(Modifier.height(10.dp))
             DdLtr {
                 Text(
-                    listOfNotNull(partner.ownIngredientName, partner.nameEn).joinToString("  ↔  "),
+                    listOfNotNull(
+                        partner.ownIngredientName?.takeIf { it.isNotBlank() },
+                        partner.nameEn.takeIf { it.isNotBlank() } ?: partner.nameAr?.takeIf { it.isNotBlank() },
+                    ).joinToString("  ↔  "),
                     style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
                     maxLines = 2,
                 )
@@ -1642,8 +1698,21 @@ internal fun InteractionDetailSheetBody(
         }
 }
 
-private fun partnerName(p: InteractionPartner, arabic: Boolean): String =
-    if (arabic) (p.nameAr?.takeIf { it.isNotBlank() } ?: p.nameEn) else p.nameEn
+/**
+ * The interacting substance's name, and never an empty line.
+ *
+ * The row carries a name in each language and either can be missing. The sheet used to print the
+ * English name on an English screen with no fallback, so a row with no English name drew a blank
+ * where the drug's name belongs - the sheet he opened showed the grade and the mechanism and no
+ * name at all (IMG_2649, 18 Dec 2026). The chain ends at the file's own code, and if even that is
+ * absent the line says the file does not name it rather than looking empty.
+ */
+internal fun partnerName(p: InteractionPartner, arabic: Boolean): String {
+    val preferred = if (arabic) p.nameAr?.takeIf { it.isNotBlank() } else p.nameEn.takeIf { it.isNotBlank() }
+    val other = if (arabic) p.nameEn.takeIf { it.isNotBlank() } else p.nameAr?.takeIf { it.isNotBlank() }
+    return preferred ?: other ?: p.code?.takeIf { it.isNotBlank() }
+        ?: (if (arabic) "الملف لا يذكر اسم هذه المادة" else "The file does not name this substance")
+}
 
 private fun partnerNameOf(s: com.younes.ypharma.data.InteractionSubstance, arabic: Boolean): String =
     if (arabic) (s.nameAr?.takeIf { it.isNotBlank() } ?: s.nameEn) else s.nameEn
