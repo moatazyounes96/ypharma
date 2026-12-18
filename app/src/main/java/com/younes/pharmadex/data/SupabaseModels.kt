@@ -156,17 +156,13 @@ data class PackageDetail(
     // company (Butacid: "Solution for injection (IM / slow IV), ampoules / CID", Moa 6 Dec 2026).
     @SerialName("manufacturer_en") val manufacturerEn: String? = null,
     @SerialName("manufacturer_ar") val manufacturerAr: String? = null,
-    /** The company's own hosted logo URL (api.company.logo_url). The details card draws this first and
-     *  only falls back to the hosted name lookup and the bundled set when it is missing or will not
-     *  load. Never serialized. */
-    @Transient val manufacturerLogoUrl: String? = null,
     /** The applicant / license-holder name from product_company_fallback. Filled by withManufacturer
      *  only when the clean manufacturer column is empty, and shown under a neutral "Company" label,
      *  never as the manufacturer: the applicant is not always the factory. Never serialized. */
     @Transient val companyEn: String? = null,
     @Transient val companyAr: String? = null,
-    /** True only when the fallback company name already matches a hosted logo key, so a logo may
-     *  follow it. The bundled logos match by substring and are not trusted for these names. */
+    /** True only when the catalogue has a company row for the fallback name, so a pack logo may
+     *  follow it. A pack key match alone is not trusted for an applicant name. */
     @Transient val companyLogoOk: Boolean = false,
     @SerialName("dosage_form_short_en") val dosageFormShortEn: String? = null,
     @SerialName("dosage_form_short_ar") val dosageFormShortAr: String? = null,

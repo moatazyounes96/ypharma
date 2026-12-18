@@ -123,15 +123,14 @@ class ApprovedBehaviourGuardTest {
         )
         val screen = source("app/src/main/java/com/younes/pharmadex/ui/screens2/DetailScreen.kt")
         assertTrue(
-            // The stored logo_url precedence stays parked exactly as he asked for Kahira. What is on
-            // is the hosted name lookup, because switching it off on 10 Dec took the logo off every
-            // company the app does not bundle, Amoun among them.
-            "the maker logo call site must keep the stored logo_url precedence parked",
-            screen.contains("hostedUrl = null"),
+            // His rule, 19 Dec 2026: a logo comes from the logos pack's `logo` table and nowhere else.
+            "the maker logo must come from the pack",
+            screen.contains("CompanyLogoStore.forManufacturer"),
         )
-        assertTrue(
-            "the hosted name lookup must stay on, or every unbundled company loses its logo again",
-            screen.contains("allowNameLookup = true"),
+        assertFalse(
+            "the stored logo_url and the hosted name lookup must not come back",
+            screen.contains("manufacturerLogoUrl") || screen.contains("hostedUrl") ||
+                screen.contains("allowNameLookup"),
         )
     }
 

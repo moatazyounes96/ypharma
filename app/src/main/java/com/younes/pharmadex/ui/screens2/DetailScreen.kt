@@ -175,27 +175,16 @@ internal fun arabicTradeName(nameStrengthAr: String?): String? {
 }
 
 /**
- * Which logo the manufacturer card draws, in order: the company's own hosted URL, the hosted name
- * lookup, then the bundled set. A stored URL always belongs to the company on the card, so it is
- * drawn even when the name lookup is blocked for an applicant name; the name lookups are skipped
- * then, because those names are not trusted to identify a logo.
+ * The manufacturer's logo, from the logos pack and nothing else.
+ *
+ * His rule, 19 Dec 2026: every logo in the app is a row in the logo table of the logos pack. The
+ * stored URL, the hosted name lookup and the bundled artwork that used to sit in this chain are
+ * gone, so there is one source and one failure: no row means no logo, and the card draws its text.
  */
 internal fun resolveMakerLogo(
-    hostedUrl: String?,
     names: List<String>,
-    allowNameLookup: Boolean,
-    hosted: (String) -> android.graphics.Bitmap?,
     byName: (String) -> android.graphics.Bitmap?,
-    bundled: (String) -> android.graphics.Bitmap?,
-): android.graphics.Bitmap? {
-    if (!hostedUrl.isNullOrBlank()) hosted(hostedUrl)?.let { return it }
-    // A bundled mark is the app's own asset and the one he approved for those companies (Kahira), so
-    // it is drawn before the hosted name lookup: nothing that draws today may start drawing a
-    // different logo because a hosted file appeared. It is also the fallback when the lookup is off.
-    names.firstNotNullOfOrNull(bundled)?.let { return it }
-    if (!allowNameLookup) return null
-    return names.firstNotNullOfOrNull(byName)
-}
+): android.graphics.Bitmap? = names.firstNotNullOfOrNull(byName)
 
 internal fun extractFacts(p: PackageDetail, ar: Boolean): DrugFacts {
     val fm = bulletLines(if (ar) (p.formManufacturerAr ?: p.formManufacturerEn) else p.formManufacturerEn)
@@ -949,26 +938,11 @@ fun DetailScreen(
                         val logoNames = listOfNotNull(f.manufacturer,
                             if (f.manuIsCompany) p.companyEn else p.manufacturerEn ?: p.companyEn?.takeIf { p.companyLogoOk })
                             .distinct()
-                        val makerLogo by produceState<android.graphics.Bitmap?>(null, p.manufacturerLogoUrl, logoNames, f.manuLogoAllowed) {
+                        val makerLogo by produceState<android.graphics.Bitmap?>(null, logoNames, f.manuLogoAllowed) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 resolveMakerLogo(
-                                    // The bundled mark still wins where the app has one: he asked for
-                                    // the Kahira mark back exactly as it was, and no company may start
-                                    // drawing a different logo because a hosted file exists. What
-                                    // changed on 10 Dec is that every company WITHOUT a bundled mark
-                                    // stopped drawing at all: the hosted table holds 1,174 companies
-                                    // and the card never looked at it. It looks again, second.
-                                    hostedUrl = null,
                                     names = logoNames,
-                                    // Stayed on. Turning it off on 10 Dec took the logo off every company the app does not
-                                    // bundle, Amoun among them, and ApprovedBehaviourGuardTest holds it on.
-                                    allowNameLookup = true,
-                                    hosted = { u -> com.younes.pharmadex.data.CompanyLogoStore.forUrl(logoCtx, u) },
                                     byName = { n -> com.younes.pharmadex.data.CompanyLogoStore.forManufacturer(logoCtx, n) },
-                                    // Nothing is bundled any more (owner, 16 Dec: no images in the APK).
-                                    // A company's mark comes from the logo pack, or from our hosting
-                                    // through the name lookup, or the card draws none.
-                                    bundled = { null },
                                 )
                             }
                         }

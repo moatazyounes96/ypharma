@@ -354,19 +354,18 @@ object PdCatalog {
         return Leaflets(null, PdLeaflet.load(productId, "en", bundleFor(page, "en")))
     }
 
-    private data class Company(val nameEn: String?, val nameAr: String?, val logoUrl: String?)
+    private data class Company(val nameEn: String?, val nameAr: String?)
 
     /** product.company_id -> api.company, best effort. A miss leaves the company card hidden. */
     private suspend fun companyOf(prod: JSONObject): Company? {
         val id = if (prod.isNull("company_id")) return null else prod.optInt("company_id", -1)
         if (id <= 0) return null
         return try {
-            val arr = PdApi.get("company?company_id=eq.$id&select=name_en,name_ar,logo_url&limit=1")
+            val arr = PdApi.get("company?company_id=eq.$id&select=name_en,name_ar&limit=1")
             val o = arr.optJSONObject(0) ?: return null
             Company(
                 o.text("name_en"),
                 o.text("name_ar"),
-                o.text("logo_url")
             )
         } catch (e: Exception) { null }
     }
@@ -451,9 +450,8 @@ object PdCatalog {
             ?.takeIf { it > 0 }
 
         // The logo gate: companyLogoOk is @Transient and defaults to false, and only the legacy
-        // repository ever set it, so on this path DetailScreen returned before looking at either logo
-        // source. A company row here is enough to let the hosted lookup answer, with the bundled set
-        // as the offline fallback.
+        // repository ever set it. A company row here is enough to let the pack lookup answer for an
+        // applicant name; the logo itself still has to be a row in the logos pack.
         return PackageDetail(
             companyLogoOk = company != null,
             category = category,
@@ -490,7 +488,6 @@ object PdCatalog {
             },
             manufacturerEn = company?.nameEn,
             manufacturerAr = company?.nameAr,
-            manufacturerLogoUrl = company?.logoUrl,
             productDescriptionEn = prod.text("description_en"),
             productDescriptionAr = prod.text("description_ar"),
             atcEn = atcEn,

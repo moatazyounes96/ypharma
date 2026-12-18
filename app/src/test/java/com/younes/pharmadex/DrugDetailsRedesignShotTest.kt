@@ -63,8 +63,8 @@ class DrugDetailsRedesignShotTest {
     @After fun reset() {
         DetailPreviewOverride = null
         DetailReviewsPreviewOverride = null
-        CompanyLogoStore.lookupOverride = null
-        CompanyLogoStore.urlBitmapOverride = null
+        CompanyLogoStore.testPackKeys = null
+        CompanyLogoStore.testPackLogo = null
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
     }
@@ -149,6 +149,9 @@ class DrugDetailsRedesignShotTest {
             nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
             activeIngredientEn = null, activeIngredientAr = null,
         ) else if (noArabicMaker) tenotens.copy(manufacturerAr = null) else tenotens
+        CompanyLogoStore.testPackKeys = setOf("kahira")
+        CompanyLogoStore.testPackLogo = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png")
+            .use { android.graphics.BitmapFactory.decodeStream(it) }
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -182,29 +185,24 @@ class DrugDetailsRedesignShotTest {
     }
 
     /**
-     * Draws the Tenotens card with the hosted logo sources replaced by a fixed image and captures it.
-     * [hosted] is the real hosted Kahira lockup (351x99, the file the collection serves), so the frame
-     * shows what the card will draw on the device: the wide wordmark where the bundled square used to
-     * be. If neither the stored URL nor the tolerant name lookup were consulted, the bundled Kahira
-     * square would appear instead, and the frame would show it.
+     * Draws the Tenotens card with the logos pack's Kahira row in place and captures it: the pack's
+     * own lockup (351x99, the file the collection serves), so the frame shows what the card draws on
+     * the device. The card has no other source now, so a missing pack row would show no mark at all
+     * rather than a bundled square.
      */
     private fun shotMakerLogo(
         name: String,
         ar: Boolean,
         dark: Boolean,
-        hostedUrl: String?,
-        lookup: Map<String, String>,
         longName: Boolean = false,
     ) {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val mark = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png").use { android.graphics.BitmapFactory.decodeStream(it) }
-        CompanyLogoStore.lookupOverride = lookup
-        CompanyLogoStore.urlBitmapOverride = { mark }
+        CompanyLogoStore.testPackKeys = setOf("kahira")
+        CompanyLogoStore.testPackLogo = javaClass.classLoader!!.getResourceAsStream("hosted-kahira.png")
+            .use { android.graphics.BitmapFactory.decodeStream(it) }
         val pkg = if (longName) tenotens.copy(
             tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
             nameStrengthEn = "1000 mg + 625 mg + 457 mg/5ml + 250 mg + 125 mg + 75 mg",
-            manufacturerLogoUrl = hostedUrl,
-        ) else tenotens.copy(manufacturerLogoUrl = hostedUrl)
+        ) else tenotens
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
@@ -247,22 +245,20 @@ class DrugDetailsRedesignShotTest {
     @Test fun englishPriceBadgeReadsNumberThenCurrency() = priceBadgeOrder(false)
 
     /**
-     * The mark the card draws now: the bundled Kahira square, as it was before this branch. He asked
-     * for exactly that back ("خلي لوجو شركة القاهرة يظهر زى ماكان كده"), so these two frames are the
-     * light and dark cases of the bundled mark.
+     * The mark the card draws: the pack's Kahira row, in the light and dark cases. The bundled square
+     * and the hosted URL are both gone, so these frames are the pack row and nothing else.
      */
-    @Test fun bundledMarkLight() =
-        shotMakerLogo("bundled-ar-light", ar = true, dark = false, hostedUrl = null, lookup = emptyMap())
+    @Test fun packMarkLight() = shotMakerLogo("pack-ar-light", ar = true, dark = false)
 
-    @Test fun bundledMarkDark() =
-        shotMakerLogo("bundled-ar-dark", ar = true, dark = true, hostedUrl = null, lookup = emptyMap())
+    @Test fun packMarkDark() = shotMakerLogo("pack-ar-dark", ar = true, dark = true)
 
-    /** A square mark keeps the 96dp box; the box comes from the mark's own aspect, not a fixed size. */
-    /** The maker mark's box, measured from the laid-out card: no overrides, the bundled mark only. */
+    /** A square pack mark keeps the 96dp box; the box comes from the mark's own aspect, not a fixed size. */
     private fun logoBoxShape(): Pair<Float, Float> {
-        CompanyLogoStore.lookupOverride = emptyMap()
-        CompanyLogoStore.urlBitmapOverride = null
-        val pkg = tenotens.copy(manufacturerLogoUrl = null)
+        CompanyLogoStore.testPackKeys = setOf("kahira")
+        CompanyLogoStore.testPackLogo = android.graphics.Bitmap
+            .createBitmap(200, 200, android.graphics.Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(android.graphics.Color.DKGRAY) }
+        val pkg = tenotens
         DetailPreviewOverride = pkg
         AppThemeState.style = ThemeStyle.STANDARD
         AppThemeState.mode = AppThemeMode.LIGHT
@@ -279,7 +275,7 @@ class DrugDetailsRedesignShotTest {
         return b.width to b.height
     }
 
-    @Test fun bundledSquareKeepsTheSquareBox() {
+    @Test fun packSquareKeepsTheSquareBox() {
         val (w, h) = logoBoxShape()
         assertTrue("square mark keeps the 96dp box: ${w}x$h", kotlin.math.abs(w - h) < 1f)
         assertTrue("square box is 96dp: $w", kotlin.math.abs(w - 96f) < 1f)
