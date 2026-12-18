@@ -8,15 +8,16 @@ internal val GenericDoseRule.canShowSourceAnswer: Boolean
     get() = !doseText.isNullOrBlank() && (usable || isAnsweredWithoutDose)
 
 /** Group source records for navigation only. Classification never parses dose prose or calculates a dose. */
-internal val sourceDoseMethodOrder = listOf("weight", "age", "fixed")
+internal val sourceDoseMethodOrder = listOf("weight", "age", "bsa", "renal", "fixed")
 
 internal fun sourceDoseMethod(rule: GenericDoseRule): String? {
     if (!rule.canShowSourceAnswer || rule.isAnsweredWithoutDose) return null
     return when (rule.calcMethod?.trim()?.lowercase()) {
         "weight", "per_kg", "per kg", "mg/kg" -> "weight"
         "age", "age_based", "by age" -> "age"
+        "bsa", "per_m2", "per m2", "mg/m2" -> "bsa"
+        "renal", "crcl" -> "renal"
         "fixed", "fixed_dose", "fixed dose" -> "fixed"
-        // An explicit unsupported method (e.g. renal, BSA) must not be relabelled as fixed.
         null, "", "unspecified", "—" -> when {
             rule.doseValue is DoseValue.Weight || rule.weightMinKg != null || rule.weightMaxKg != null ||
                 rule.dosePerKg?.any(Char::isDigit) == true -> "weight"

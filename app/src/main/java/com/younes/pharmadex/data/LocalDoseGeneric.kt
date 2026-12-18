@@ -387,6 +387,7 @@ internal object LocalDoseGeneric {
      */
     internal fun methodKeysByRow(ctx: Context, legacyRows: List<Long>): Map<Long, List<String>> {
         if (legacyRows.isEmpty()) return emptyMap()
+        DoseEngine.methodKeysByRow(ctx, legacyRows)?.takeIf { it.isNotEmpty() }?.let { return it }
         val medicines = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: DeviceDb.open(ctx, DeviceDb.Part.Static)
             ?: return emptyMap()
         val doses = DeviceDb.dosesDb(ctx) ?: return emptyMap()

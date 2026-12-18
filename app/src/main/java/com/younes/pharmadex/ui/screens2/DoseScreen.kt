@@ -36,6 +36,10 @@ import androidx.compose.ui.unit.sp
 import com.younes.pharmadex.data.ClinicalReference
 import com.younes.pharmadex.data.CloudCatalogRepository
 import com.younes.pharmadex.data.DoseLookup
+import com.younes.pharmadex.data.DoseCoverageProfile
+import com.younes.pharmadex.data.DoseEngine
+import com.younes.pharmadex.data.PatientCalcInput
+import com.younes.pharmadex.data.SingleDoseResult
 import com.younes.pharmadex.data.LocalDoseGeneric
 import com.younes.pharmadex.data.GenericDoseRule
 import com.younes.pharmadex.data.isAnsweredWithoutDose
@@ -330,6 +334,19 @@ fun DoseScreen(
     var weightConfirmed by remember { mutableStateOf(false) }
     // The liver-risk variant is opt-in: off means the plain rule set, which is the safe default.
     var liverRisk by remember { mutableStateOf(false) }
+    // Deterministic single-rule DoseEngine v3 state (weight / age / bsa / renal / fixed)
+    var engineCoverage by remember { mutableStateOf<DoseCoverageProfile?>(null) }
+    var engineMethodCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var engineIndications by remember { mutableStateOf<List<String>>(emptyList()) }
+    var heightCmText by remember { mutableStateOf("") }
+    var scrText by remember { mutableStateOf("") }
+    var patientFemale by remember { mutableStateOf(false) }
+    var engineIndication by remember { mutableStateOf<String?>(null) }
+    var engineSeverity by remember { mutableStateOf("standard") }
+    var renalStatus by remember { mutableStateOf<Boolean?>(null) }
+    var hepaticStatus by remember { mutableStateOf<Boolean?>(null) }
+    var engineResult by remember { mutableStateOf<SingleDoseResult?>(null) }
+    var engineEdge by remember { mutableStateOf<String?>(null) }
     // The package's own record, used only for the leaflet-directions block: the dosage section text
     // and the source it came from. It is not used for any calculation.
     var leaflet by remember { mutableStateOf<PackageDetail?>(null) }
@@ -418,8 +435,29 @@ fun DoseScreen(
         if (frame != null) { lookup = frame.lookup; return@LaunchedEffect }
         chosenMethod = null
         chosenSourceDose = null
+        engineCoverage = null
+        engineMethodCounts = emptyMap()
+        engineIndications = emptyList()
+        engineIndication = null
+        engineSeverity = "standard"
+        renalStatus = null
+        hepaticStatus = null
+        engineResult = null
+        engineEdge = null
         if (id != null) {
             lookup = ClinicalReference.doseRulesForProduct(id, ctx)
+            val cov = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                DoseEngine.loadCoverageByLegacyRow(ctx, id)
+            }
+            engineCoverage = cov
+            if (cov != null) {
+                engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.ruleCountsByMethod(ctx, cov)
+                }
+                if (chosenMethod == null && cov.availableMethods.size == 1) {
+                    chosenMethod = cov.availableMethods.first()
+                }
+            }
             val detail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val localPid = com.younes.pharmadex.data.LocalDetail.productIdForLegacyRow(ctx, id)
                 localPid?.let {
@@ -458,6 +496,18 @@ fun DoseScreen(
                 }
             }
             lookup = ClinicalReference.doseRulesForProductId(pid, ctx)
+            val cov = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                DoseEngine.loadCoverage(ctx, pid)
+            }
+            engineCoverage = cov
+            if (cov != null) {
+                engineMethodCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoseEngine.ruleCountsByMethod(ctx, cov)
+                }
+                if (chosenMethod == null && cov.availableMethods.size == 1) {
+                    chosenMethod = cov.availableMethods.first()
+                }
+            }
         }
     }
 
@@ -538,16 +588,19 @@ fun DoseScreen(
         if (rulePool.any { it.indicationKey.contains("renal") }) add(if (arabic) "كلوي" else "Renal")
         if (rulePool.any { it.indicationKey.contains("liver") || it.indicationKey.contains("hepatic") }) add(if (arabic) "كبدي" else "Hepatic")
     }
+    val engineActive = engineCoverage != null && engineCoverage!!.availableMethods.isNotEmpty() && lookup !is DoseLookup.Rules
     val sourceProduct = (lookup as? DoseLookup.Generic)?.product
     val sourceMethods = remember(sourceProduct) { sourceProduct?.let(::sourceDosesByMethod).orEmpty() }
-    val sourceOnly = sourceProduct != null
+    val sourceOnly = !engineActive && sourceProduct != null
     val sourceTextAnswers = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { it.isAnsweredWithoutDose }
     }
     val sourceUnclassified = remember(sourceProduct) {
         sourceProduct?.shownRules.orEmpty().filter { !it.isAnsweredWithoutDose && sourceDoseMethod(it) == null }
     }
-    val methodCounts = if (sourceOnly) {
+    val methodCounts = if (engineActive) {
+        engineCoverage!!.availableMethods.associateWith { m -> engineMethodCounts[m] ?: 1 }
+    } else if (sourceOnly) {
         sourceMethods.mapValues { (_, rows) -> rows.size }
     } else buildMap {
         rulePool.count { it.mgPerKgLow != null || it.mgPerKgHigh != null }.takeIf { it > 0 }?.let { put("weight", it) }
@@ -556,6 +609,22 @@ fun DoseScreen(
     }
     val methodChoices = methodCounts.keys.toList()
     val selectedMethod = chosenMethod?.takeIf { it in methodCounts }
+    LaunchedEffect(engineCoverage, selectedMethod, ageMonths) {
+        val cov = engineCoverage ?: return@LaunchedEffect
+        val m = selectedMethod ?: return@LaunchedEffect
+        if (m == "fixed" || cov.needsIndicationPick) {
+            val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                DoseEngine.availableIndications(ctx, cov, m, ageMonths)
+            }
+            engineIndications = list
+            if (engineIndication == null || engineIndication !in list) {
+                engineIndication = list.firstOrNull()
+            }
+        } else {
+            engineIndications = emptyList()
+            engineIndication = null
+        }
+    }
     val selectedSourceRows = sourceMethods[selectedMethod].orEmpty()
     val selectedSourceRule = chosenSourceDose?.takeIf { it in selectedSourceRows }
         ?: DosePreviewOverride?.sourceDoseId?.let { id -> selectedSourceRows.firstOrNull { it.doseId == id } }
@@ -594,8 +663,8 @@ fun DoseScreen(
                     // A generic answer is not a calculated dose: nothing was worked out, the file's
                     // own rows are shown, so the header must not claim a calculation.
                     else -> when {
-                        lookup is DoseLookup.Generic && arabic -> "الجرعة كما وردت في المصدر"
-                        lookup is DoseLookup.Generic -> "The dose as the source states it"
+                        !engineActive && lookup is DoseLookup.Generic && arabic -> "الجرعة كما وردت في المصدر"
+                        !engineActive && lookup is DoseLookup.Generic -> "The dose as the source states it"
                         arabic -> "نتيجة الجرعة المحسوبة"
                         else -> "The calculated dose"
                     }
@@ -603,7 +672,7 @@ fun DoseScreen(
                 subtitle = when (stage) {
                     1 -> if (arabic) "اختار الدواء بالتركيز والشكل لعرض طرق الحساب المتاحة فقط"
                     else "Pick the medicine by strength and form to see the methods it has"
-                    2 -> if (lookup is DoseLookup.Generic) {
+                    2 -> if (!engineActive && lookup is DoseLookup.Generic) {
                         formLine ?: if (arabic) "الجرعة كما وردت في المصدر" else "The dose as the source states it"
                     } else {
                         listOfNotNull(formLine, methodCountLine).joinToString(" · ")
@@ -614,7 +683,7 @@ fun DoseScreen(
                     else "Check the data, the method and the clinical cautions"
                     // The generic answer counts no methods: nothing is chosen and nothing is
                     // calculated, so the line says what the card holds instead.
-                    else -> if (lookup is DoseLookup.Generic) {
+                    else -> if (!engineActive && lookup is DoseLookup.Generic) {
                         if (arabic) "بلا حساب · نصوص المصدر كما هي" else "No calculation · the source's own wording"
                     } else {
                         listOfNotNull(formLine, methodCountLine).joinToString(" · ")
@@ -934,7 +1003,147 @@ fun DoseScreen(
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            if (stage == 2 && !sourceOnly && selectedMethod != null) DdCard(tokens = tokens, radius = 24.dp) {
+            if (stage == 2 && engineActive && selectedMethod != null) {
+                val cov = engineCoverage!!
+                when (engineEdge) {
+                    "no_rule" -> EngineNoRuleCard(
+                        coverage = cov,
+                        medicineName = selectedName,
+                        ageYearsText = ageYearsText.ifBlank { ageMonthsText },
+                        arabic = arabic,
+                        tokens = tokens,
+                        onEditAge = { engineEdge = null },
+                        onChangeMedicine = { engineEdge = null; stage = 1 },
+                    )
+                    "missing_weight" -> EngineMissingWeightCard(
+                        coverage = cov,
+                        medicineName = selectedName,
+                        arabic = arabic,
+                        tokens = tokens,
+                        onSaveWeight = { newW ->
+                            weightText = newW
+                            engineEdge = null
+                            val parsedW = normalizeDigits(newW.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                            val res = DoseEngine.matchAndCalculate(
+                                ctx, cov,
+                                PatientCalcInput(
+                                    method = selectedMethod,
+                                    ageMonths = ageMonths,
+                                    weightKg = parsedW,
+                                    heightCm = normalizeDigits(heightCmText.trim()).replace('٫', '.').replace(',', '.').toDoubleOrNull(),
+                                    serumCreatinine = normalizeDigits(scrText.trim()).replace('٫', '.').replace(',', '.').toDoubleOrNull(),
+                                    isFemale = patientFemale,
+                                    indicationGroup = engineIndication,
+                                    severityTier = engineSeverity,
+                                    hasRenalImpairment = renalStatus,
+                                    hasHepaticImpairment = hepaticStatus,
+                                ),
+                            )
+                            if (res is SingleDoseResult.OutOfCoverage) {
+                                engineEdge = "no_rule"
+                            } else {
+                                engineResult = res
+                                stage = 3
+                            }
+                        },
+                        onSwitchToAge = {
+                            chosenMethod = "age"
+                            engineEdge = null
+                        },
+                    )
+                    else -> {
+                        EnginePatientSection(
+                            coverage = cov,
+                            method = selectedMethod,
+                            arabic = arabic,
+                            tokens = tokens,
+                            accent = brand,
+                            weightText = weightText,
+                            onWeightChange = { weightText = it; engineEdge = null },
+                            ageYearsText = ageYearsText,
+                            ageMonthsText = ageMonthsText,
+                            onAgeYearsChange = { t ->
+                                ageYearsText = t
+                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                ageMonthsText = parsed?.let { fmt(it * 12.0) } ?: ""
+                                engineEdge = null
+                            },
+                            onAgeMonthsChange = { t ->
+                                ageMonthsText = t
+                                val parsed = normalizeDigits(t.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                ageYearsText = parsed?.let { fmt(it / 12.0) } ?: ""
+                                engineEdge = null
+                            },
+                            heightCmText = heightCmText,
+                            onHeightChange = { heightCmText = it; engineEdge = null },
+                            scrText = scrText,
+                            onScrChange = { scrText = it; engineEdge = null },
+                            isFemale = patientFemale,
+                            onSexChange = { patientFemale = it },
+                            indications = engineIndications,
+                            selectedIndication = engineIndication,
+                            onIndicationChange = { engineIndication = it },
+                            severity = engineSeverity,
+                            onSeverityChange = { engineSeverity = it },
+                            renalStatus = renalStatus,
+                            onRenalStatusChange = { renalStatus = it },
+                            hepaticStatus = hepaticStatus,
+                            onHepaticStatusChange = { hepaticStatus = it },
+                        )
+                        if (engineEdge == "missing_height" || engineEdge == "missing_scr") {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (engineEdge == "missing_height") {
+                                    if (arabic) "يرجى إدخال الطول بالسنتيمتر لحساب مسطح الجسم (BSA)."
+                                    else "Please enter height in cm to calculate BSA."
+                                } else {
+                                    if (arabic) "يرجى إدخال قيمة كرياتينين الدم (SCr) لحساب تصفية الكرياتينين."
+                                    else "Please enter serum creatinine (SCr) to compute CrCl."
+                                },
+                                style = ddSt(11f, FontWeight.Bold, tokens.accentDanger),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        DdPrimaryButton(
+                            label = if (arabic) "مراجعة قبل الحساب" else "Review before calculating",
+                            tokens = tokens,
+                            onClick = {
+                                val parsedW = normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                val parsedH = normalizeDigits(heightCmText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                val parsedScr = normalizeDigits(scrText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+                                val res = DoseEngine.matchAndCalculate(
+                                    ctx, cov,
+                                    PatientCalcInput(
+                                        method = selectedMethod,
+                                        ageMonths = ageMonths,
+                                        weightKg = parsedW,
+                                        heightCm = parsedH,
+                                        serumCreatinine = parsedScr,
+                                        isFemale = patientFemale,
+                                        indicationGroup = engineIndication,
+                                        severityTier = engineSeverity,
+                                        hasRenalImpairment = renalStatus,
+                                        hasHepaticImpairment = hepaticStatus,
+                                    ),
+                                )
+                                when (res) {
+                                    is SingleDoseResult.MissingWeight -> engineEdge = "missing_weight"
+                                    is SingleDoseResult.MissingHeight -> engineEdge = "missing_height"
+                                    is SingleDoseResult.MissingCreatinine -> engineEdge = "missing_scr"
+                                    is SingleDoseResult.OutOfCoverage -> engineEdge = "no_rule"
+                                    else -> {
+                                        engineEdge = null
+                                        engineResult = res
+                                        stage = 3
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            if (stage == 2 && !engineActive && !sourceOnly && selectedMethod != null) DdCard(tokens = tokens, radius = 24.dp) {
                 DdCardTitle(if (arabic) "بيانات المريض" else "Patient details", tokens)
                 Spacer(Modifier.height(10.dp))
                 // No either-or switch (his words, 20:18): weight in kg and age are on screen at the
@@ -1114,7 +1323,7 @@ fun DoseScreen(
 
             // Nothing to review until a method is chosen: the fields belong to the method, and a
             // review of a patient nobody described is a screen that guesses.
-            if (stage == 2 && !sourceOnly && selectedMethod != null) {
+            if (stage == 2 && !engineActive && !sourceOnly && selectedMethod != null) {
                 Spacer(Modifier.height(12.dp))
                 DdPrimaryButton(
                     label = if (arabic) "مراجعة الجرعة" else "Review the dose",
@@ -1124,7 +1333,55 @@ fun DoseScreen(
                 )
             }
 
-            if (stage == 3 && !sourceOnly) {
+            if (stage == 3 && engineActive) {
+                val resComp = engineResult as? SingleDoseResult.Computed
+                val srcLabel = resComp?.rule?.ruleId ?: engineCoverage?.keyCode
+                DoseReviewSection(
+                    tokens = tokens,
+                    arabic = arabic,
+                    accent = brand,
+                    medicine = selectedName,
+                    form = leaflet?.let { d ->
+                        if (arabic) d.dosageFormShortAr ?: d.dosageFormShortEn
+                        else d.dosageFormShortEn ?: d.dosageFormShortAr
+                    },
+                    ingredient = resComp?.rule?.let { if (arabic) it.nameAr ?: it.nameEn else it.nameEn ?: it.nameAr },
+                    weight = normalizeDigits(weightText.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull(),
+                    ageMonths = ageMonths,
+                    methods = listOfNotNull(methodLabel(selectedMethod, arabic)),
+                    sourceTitle = srcLabel,
+                    onCalculate = { stage = 4 },
+                    onChangeMedicine = { stage = 1 },
+                )
+                val caution = if (arabic) resComp?.clinicalWarningAr else resComp?.clinicalWarningEn
+                if (!caution.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    DdNoticeCard(
+                        icon = PdIcons.Info,
+                        tint = amber,
+                        title = if (arabic) "تنبيه سريري" else "Clinical caution",
+                        body = caution,
+                        tokens = tokens,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (stage == 4 && engineActive && engineResult != null) {
+                EngineDoseResultSection(
+                    result = engineResult!!,
+                    medicineName = selectedName,
+                    arabic = arabic,
+                    tokens = tokens,
+                    onNewCalc = {
+                        stage = 1
+                        engineResult = null
+                        engineEdge = null
+                        chosenMethod = null
+                    },
+                    onOpenReminders = onOpenReminders,
+                )
+            }
+            if (stage == 3 && !engineActive && !sourceOnly) {
                 // The mockup's review stage: the medicine, the patient as entered, the method the
                 // values are driving, and the one button that moves to the answer. It states the
                 // rule's own source, so the review is against the label and not against us.
@@ -1300,7 +1557,7 @@ fun DoseScreen(
                         )
                     }
 
-                    is DoseLookup.Generic -> when {
+                    is DoseLookup.Generic -> if (engineActive) Unit else when {
                         stage == 2 && state.product.shownRules.isEmpty() -> DdCard(tokens) {
                             Text(
                                 if (arabic) "لا توجد قاعدة جرعة مسجلة لهذا المستحضر" else "No dosing rule recorded for this product",
@@ -2233,11 +2490,15 @@ private fun DoseMethodSection(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            methods.forEach { key ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            methods.chunked(2).forEach { rowMethods ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowMethods.forEach { key ->
                 val ink = when (key) {
                     "weight" -> tokens.emerald
-                    "age" -> accent
+                    "age" -> Color(0xFF2563EB)
+                    "bsa" -> Color(0xFF7C3AED)
+                    "renal" -> accent
                     "fixed" -> tokens.accentLookalike
                     else -> tokens.textSecondary
                 }
@@ -2246,13 +2507,15 @@ private fun DoseMethodSection(
                     "age" -> if (arabic) (if (sourceOnly) "حسب العمر" else "بالسن") else "By age"
                     "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
                     "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
+                    "renal" -> if (arabic) "الوزن + الكلى" else "Weight + Renal"
                     else -> key
                 }
                 val badge = when (key) {
                     "weight" -> if (arabic) "الأدق (mg/kg)" else "Most exact (mg/kg)"
                     "age" -> if (arabic) "فئات عمرية" else "Age bands"
                     "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
-                    "bsa" -> "BSA (mg/m2)"
+                    "bsa" -> "BSA (mg/m²)"
+                    "renal" -> "CrCl (Cockcroft)"
                     else -> ""
                 }
                 val desc = when (key) {
@@ -2266,8 +2529,11 @@ private fun DoseMethodSection(
                         if (arabic) "جرعة محددة لا تتغير بالوزن"
                         else "A stated amount that does not change with weight"
                     "bsa" ->
-                        if (arabic) "يحتاج طول المريض، والتطبيق لا يجمعه بعد"
-                        else "Needs the patient's height, which the app does not collect yet"
+                        if (arabic) "حساب بمعادلة Mosteller باستخدام الطول والوزن بدقة"
+                        else "Calculated via Mosteller formula using height and weight"
+                    "renal" ->
+                        if (arabic) "ضبط الفاصل الزمني تلقائياً حسب تصفية الكرياتينين"
+                        else "Adjusts interval automatically by creatinine clearance"
                     else -> ""
                 }
                 val isChosen = chosen == key
@@ -2328,6 +2594,11 @@ private fun DoseMethodSection(
                             style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary, lh = 13f),
                             maxLines = 3,
                         )
+                    }
+                }
+            }
+                    if (rowMethods.size == 1 && methods.size > 1) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -3209,6 +3480,7 @@ private fun methodLabel(key: String?, arabic: Boolean): String? = when (key) {
     "age" -> if (arabic) "بالسن" else "By age"
     "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
     "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
+    "renal" -> if (arabic) "الوزن + وظائف الكلى" else "Weight + Renal (CrCl)"
     null, "" -> null
     else -> key
 }

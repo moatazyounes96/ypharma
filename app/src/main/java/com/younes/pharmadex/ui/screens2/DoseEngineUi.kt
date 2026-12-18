@@ -1,0 +1,922 @@
+package com.younes.pharmadex.ui.screens2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.younes.pharmadex.data.DoseCoverageProfile
+import com.younes.pharmadex.data.DoseEngine
+import com.younes.pharmadex.data.SingleDoseResult
+import com.younes.pharmadex.reminders.data.DosageForm
+import com.younes.pharmadex.ui.components.PdIcon
+import com.younes.pharmadex.ui.components.PdIcons
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private fun engFmt(v: Double?): String {
+    if (v == null) return "—"
+    val r = (v * 100.0).roundToInt() / 100.0
+    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
+}
+
+private fun engNum(raw: String): Double? =
+    normalizeDigits(raw.trim()).replace('٫', '.').replace('،', '.').replace(',', '.').toDoubleOrNull()
+
+private fun engAgeGroupLabel(ageMonths: Double?, arabic: Boolean): Pair<String, Color> {
+    val y = (ageMonths ?: return (if (arabic) "أدخل العمر" else "Enter age") to Color(0xFF8492A6)) / 12.0
+    return when {
+        y < 2.0 -> (if (arabic) "رضيع (أقل من سنتين)" else "Infant (< 2 yrs)") to Color(0xFF7C3AED)
+        y < 12.0 -> (if (arabic) "طفل (٢ – ١٢ سنة)" else "Child (2 – 12 yrs)") to Color(0xFF0E8A5F)
+        y < 18.0 -> (if (arabic) "مراهق (١٢ – ١٧ سنة)" else "Adolescent (12 – 17 yrs)") to Color(0xFF2563EB)
+        else -> (if (arabic) "بالغ (١٨ سنة فأكثر)" else "Adult (18+ yrs)") to Color(0xFF141926)
+    }
+}
+
+@Composable
+private fun EngInputField(
+    label: String,
+    value: String,
+    onValue: (String) -> Unit,
+    unitSuffix: String,
+    tokens: DdTokens,
+    modifier: Modifier = Modifier,
+    tag: String = "",
+) {
+    Column(modifier) {
+        Text(label, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.recessed)
+                .border(1.dp, tokens.recessedBorder, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValue,
+                singleLine = true,
+                textStyle = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                cursorBrush = SolidColor(tokens.brand),
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (tag.isNotBlank()) Modifier.testTag("engine-input-$tag") else Modifier),
+            )
+            if (unitSuffix.isNotBlank()) {
+                Spacer(Modifier.width(6.dp))
+                Text(unitSuffix, style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EnginePatientSection(
+    coverage: DoseCoverageProfile,
+    method: String,
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+    weightText: String,
+    onWeightChange: (String) -> Unit,
+    ageYearsText: String,
+    ageMonthsText: String,
+    onAgeYearsChange: (String) -> Unit,
+    onAgeMonthsChange: (String) -> Unit,
+    heightCmText: String,
+    onHeightChange: (String) -> Unit,
+    scrText: String,
+    onScrChange: (String) -> Unit,
+    isFemale: Boolean,
+    onSexChange: (Boolean) -> Unit,
+    indications: List<String>,
+    selectedIndication: String?,
+    onIndicationChange: (String) -> Unit,
+    severity: String,
+    onSeverityChange: (String) -> Unit,
+    renalStatus: Boolean?,
+    onRenalStatusChange: (Boolean?) -> Unit,
+    hepaticStatus: Boolean?,
+    onHepaticStatusChange: (Boolean?) -> Unit,
+) {
+    val ageM = engNum(ageMonthsText) ?: engNum(ageYearsText)?.times(12.0)
+    val wKg = engNum(weightText)
+    val hCm = engNum(heightCmText)
+    val scr = engNum(scrText)
+
+    DdCard(tokens = tokens, radius = 24.dp) {
+        val sectionTitle = when (method) {
+            "weight" -> if (arabic) "بيانات المريض (الحساب بالوزن)" else "Patient details (by weight)"
+            "age" -> if (arabic) "بيانات المريض (الحساب بالسن)" else "Patient details (by age)"
+            "bsa" -> if (arabic) "حساب مسطح الجسم (BSA — Mosteller)" else "Body Surface Area (BSA — Mosteller)"
+            "renal" -> if (arabic) "بيانات الوزن وتصفية الكرياتينين (CrCl)" else "Weight & Creatinine Clearance (CrCl)"
+            else -> if (arabic) "اختر دواعي الاستعمال (التشخيص)" else "Select indication"
+        }
+        DdCardTitle(sectionTitle, tokens)
+        Spacer(Modifier.height(10.dp))
+
+        when (method) {
+            "weight" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EngInputField(
+                        label = if (arabic) "الوزن *" else "Weight *",
+                        value = weightText,
+                        onValue = onWeightChange,
+                        unitSuffix = if (arabic) "كجم" else "kg",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "weight",
+                    )
+                    EngInputField(
+                        label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
+                        value = ageYearsText,
+                        onValue = onAgeYearsChange,
+                        unitSuffix = if (arabic) "سنة" else "yr",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-years",
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                EngInputField(
+                    label = if (arabic) "أو العمر بالشهور (للرضع)" else "Or age in months (infants)",
+                    value = ageMonthsText,
+                    onValue = onAgeMonthsChange,
+                    unitSuffix = if (arabic) "شهر" else "mo",
+                    tokens = tokens,
+                    modifier = Modifier.fillMaxWidth(),
+                    tag = "age-months",
+                )
+                val (groupLbl, groupClr) = engAgeGroupLabel(ageM, arabic)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(groupClr.copy(alpha = 0.12f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (arabic) "تصنيف الفئة العمرية:" else "Age group:",
+                        style = ddSt(10.5f, FontWeight.Bold, groupClr),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(groupLbl, style = ddSt(11f, FontWeight.ExtraBold, groupClr))
+                }
+                if (coverage.needsSeverityPick) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (arabic) "شدة العدوى / الحالة" else "Severity",
+                        style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "mild_moderate" to (if (arabic) "خفيفة / متوسطة" else "Mild / Moderate"),
+                            "severe" to (if (arabic) "شديدة" else "Severe"),
+                        ).forEach { (key, lbl) ->
+                            val sel = severity == key
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (sel) accent.copy(alpha = 0.14f) else tokens.recessed)
+                                    .border(
+                                        if (sel) 1.5.dp else 1.dp,
+                                        if (sel) accent else tokens.recessedBorder,
+                                        RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable { onSeverityChange(key) }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(lbl, style = ddSt(11.5f, FontWeight.ExtraBold, if (sel) accent else tokens.textSecondary))
+                            }
+                        }
+                    }
+                }
+            }
+
+            "age" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EngInputField(
+                        label = if (arabic) "بالسنين" else "Years",
+                        value = ageYearsText,
+                        onValue = onAgeYearsChange,
+                        unitSuffix = if (arabic) "سنة" else "yr",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-years",
+                    )
+                    EngInputField(
+                        label = if (arabic) "بالشهور" else "Months",
+                        value = ageMonthsText,
+                        onValue = onAgeMonthsChange,
+                        unitSuffix = if (arabic) "شهر" else "mo",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-months",
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                val presets = listOf(
+                    (if (arabic) "٦ – ١٢ شهر" else "6 – 12 mo") to 9.0,
+                    (if (arabic) "٢ – ٥ سنوات" else "2 – 5 yrs") to 48.0,
+                    (if (arabic) "٦ – ١١ سنة" else "6 – 11 yrs") to 96.0,
+                    (if (arabic) "١٢+ سنة / بالغ" else "12+ / Adult") to 300.0,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    presets.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { (lbl, monthsVal) ->
+                                val active = ageM != null && abs(ageM - monthsVal) < 2.0
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) Color(0xFF2563EB).copy(alpha = 0.14f) else tokens.recessed)
+                                        .border(
+                                            1.dp,
+                                            if (active) Color(0xFF2563EB) else tokens.recessedBorder,
+                                            RoundedCornerShape(12.dp),
+                                        )
+                                        .clickable { onAgeMonthsChange(engFmt(monthsVal)) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        lbl,
+                                        style = ddSt(11f, FontWeight.Bold, if (active) Color(0xFF2563EB) else tokens.textSecondary),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "bsa" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EngInputField(
+                        label = if (arabic) "الطول *" else "Height *",
+                        value = heightCmText,
+                        onValue = onHeightChange,
+                        unitSuffix = if (arabic) "سم" else "cm",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "height",
+                    )
+                    EngInputField(
+                        label = if (arabic) "الوزن *" else "Weight *",
+                        value = weightText,
+                        onValue = onWeightChange,
+                        unitSuffix = if (arabic) "كجم" else "kg",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "weight",
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                EngInputField(
+                    label = if (arabic) "العمر (سنوات)" else "Age (yrs)",
+                    value = ageYearsText,
+                    onValue = onAgeYearsChange,
+                    unitSuffix = if (arabic) "سنة" else "yr",
+                    tokens = tokens,
+                    modifier = Modifier.fillMaxWidth(),
+                    tag = "age-years",
+                )
+                val bsa = if (hCm != null && wKg != null) DoseEngine.mostellerBsa(hCm, wKg) else null
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF7C3AED).copy(alpha = 0.12f))
+                        .border(1.dp, Color(0xFF7C3AED).copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (arabic) "مسطح الجسم المحسوب لحظياً" else "Live Body Surface Area",
+                            style = ddSt(10.5f, FontWeight.Bold, Color(0xFF7C3AED)),
+                        )
+                        Text(
+                            if (bsa != null) "${"%.2f".format(bsa)} m²" else "— m²",
+                            style = ddSt(18f, FontWeight.Black, tokens.textPrimary),
+                        )
+                    }
+                    Text("√(H×W / 3600)", style = ddSt(10f, FontWeight.ExtraBold, Color(0xFF7C3AED)))
+                }
+            }
+
+            "renal" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EngInputField(
+                        label = if (arabic) "الوزن *" else "Weight *",
+                        value = weightText,
+                        onValue = onWeightChange,
+                        unitSuffix = if (arabic) "كجم" else "kg",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "weight",
+                    )
+                    EngInputField(
+                        label = if (arabic) "العمر *" else "Age *",
+                        value = ageYearsText,
+                        onValue = onAgeYearsChange,
+                        unitSuffix = if (arabic) "سنة" else "yr",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1f),
+                        tag = "age-years",
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                    EngInputField(
+                        label = if (arabic) "كرياتينين الدم (SCr) *" else "Serum Creatinine *",
+                        value = scrText,
+                        onValue = onScrChange,
+                        unitSuffix = "mg/dL",
+                        tokens = tokens,
+                        modifier = Modifier.weight(1.2f),
+                        tag = "scr",
+                    )
+                    Column(Modifier.weight(0.8f)) {
+                        Text(if (arabic) "النوع" else "Sex", style = ddSt(10.5f, FontWeight.Bold, tokens.textSecondary))
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(tokens.recessed)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(false to (if (arabic) "ذكر" else "M"), true to (if (arabic) "أنثى" else "F")).forEach { (fem, lbl) ->
+                                val act = isFemale == fem
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (act) accent else Color.Transparent)
+                                        .clickable { onSexChange(fem) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(lbl, style = ddSt(11f, FontWeight.ExtraBold, if (act) Color.White else tokens.textSecondary))
+                                }
+                            }
+                        }
+                    }
+                }
+                val crcl = if (ageM != null && wKg != null && scr != null) {
+                    DoseEngine.cockcroftGaultCrCl(ageM / 12.0, wKg, scr, isFemale)
+                } else null
+                val crclColor = when {
+                    crcl == null -> tokens.textSecondary
+                    crcl >= 50.0 -> tokens.emerald
+                    crcl >= 30.0 -> tokens.accentLookalike
+                    else -> tokens.accentDanger
+                }
+                val crclLabel = when {
+                    crcl == null -> if (arabic) "أدخل القيم لحساب التصفية" else "Enter values to compute CrCl"
+                    crcl >= 50.0 -> if (arabic) "تصفية كلوية جيدة (≥ 50)" else "Good clearance (≥ 50)"
+                    crcl >= 30.0 -> if (arabic) "قصور كلوي متوسط (30 – 49)" else "Moderate impairment (30–49)"
+                    else -> if (arabic) "قصور كلوي شديد (< 30)" else "Severe impairment (< 30)"
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(crclColor.copy(alpha = 0.12f))
+                        .border(1.dp, crclColor.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(crclLabel, style = ddSt(11f, FontWeight.ExtraBold, crclColor))
+                        Text(
+                            if (arabic) "معادلة Cockcroft-Gault التلقائية" else "Cockcroft-Gault equation",
+                            style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                        )
+                    }
+                    Text(
+                        if (crcl != null) "${crcl.roundToInt()} mL/min" else "—",
+                        style = ddSt(15f, FontWeight.Black, crclColor),
+                    )
+                }
+            }
+
+            else -> {
+                // fixed method: show indication cards when available + age confirmation
+                if (indications.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        indications.forEach { ind ->
+                            val act = selectedIndication == ind
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (act) accent.copy(alpha = 0.12f) else tokens.recessed)
+                                    .border(
+                                        if (act) 1.5.dp else 1.dp,
+                                        if (act) accent else tokens.recessedBorder,
+                                        RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable { onIndicationChange(ind) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    ind,
+                                    style = ddSt(12f, FontWeight.ExtraBold, if (act) accent else tokens.textPrimary),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                EngInputField(
+                    label = if (arabic) "تأكيد عمر المريض (للتحقق من التغطية)" else "Confirm patient age (coverage check)",
+                    value = ageYearsText,
+                    onValue = onAgeYearsChange,
+                    unitSuffix = if (arabic) "سنة" else "yr",
+                    tokens = tokens,
+                    modifier = Modifier.fillMaxWidth(),
+                    tag = "age-years",
+                )
+            }
+        }
+    }
+
+    // Clinical modifiers card (renal / hepatic tri-state) matching the mockup
+    if ((coverage.hasRenalRule || coverage.hasHepaticRule) && method != "renal") {
+        Spacer(Modifier.height(10.dp))
+        DdCard(tokens = tokens, radius = 24.dp) {
+            Text(
+                if (arabic) "حالات سريرية بتغيّر الجرعة" else "Clinical conditions that affect dosing",
+                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+            )
+            if (coverage.hasRenalRule) {
+                Spacer(Modifier.height(8.dp))
+                TriStateRow(
+                    label = if (arabic) "قصور كلوي" else "Renal impairment",
+                    value = renalStatus,
+                    onChange = onRenalStatusChange,
+                    arabic = arabic,
+                    tokens = tokens,
+                    accent = accent,
+                )
+            }
+            if (coverage.hasHepaticRule) {
+                Spacer(Modifier.height(8.dp))
+                TriStateRow(
+                    label = if (arabic) "قصور كبدي" else "Hepatic impairment",
+                    value = hepaticStatus,
+                    onChange = onHepaticStatusChange,
+                    arabic = arabic,
+                    tokens = tokens,
+                    accent = accent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriStateRow(
+    label: String,
+    value: Boolean?,
+    onChange: (Boolean?) -> Unit,
+    arabic: Boolean,
+    tokens: DdTokens,
+    accent: Color,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = ddSt(11f, FontWeight.Bold, tokens.textSecondary), modifier = Modifier.weight(1f))
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(tokens.recessed)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            listOf(
+                false to (if (arabic) "لا" else "No"),
+                true to (if (arabic) "نعم" else "Yes"),
+                null to (if (arabic) "غير معروف" else "Unknown"),
+            ).forEach { (v, lbl) ->
+                val act = value == v
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (act) accent else Color.Transparent)
+                        .clickable { onChange(v) }
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                ) {
+                    Text(lbl, style = ddSt(10.5f, FontWeight.Bold, if (act) Color.White else tokens.textSecondary))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun EngineNoRuleCard(
+    coverage: DoseCoverageProfile,
+    medicineName: String?,
+    ageYearsText: String,
+    arabic: Boolean,
+    tokens: DdTokens,
+    onEditAge: () -> Unit,
+    onChangeMedicine: () -> Unit,
+) {
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Text(
+            if (arabic) "مفيش جرعة موثّقة لهذه الفئة العمرية" else "No verified dose for this age group",
+            style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (arabic) {
+                "المصادر الموثّقة لمستحضر ${medicineName ?: ""} لا تغطي العمر المدخل (${ageYearsText.ifBlank { "—" }}). PharmaDex لا يخمّن الجرعة بدون قاعدة مرجعية."
+            } else {
+                "Verified sources for ${medicineName ?: "this medicine"} do not cover the entered age. PharmaDex never guesses an unverified dose."
+            },
+            style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary, lh = 17f),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (arabic) "الفئات العمرية المغطاة لهذا المستحضر" else "Covered age groups",
+            style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textSecondary),
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple(if (arabic) "رضيع" else "Infant", coverage.coversInfant, tokens.emerald),
+                Triple(if (arabic) "طفل" else "Child", coverage.coversChild, tokens.emerald),
+                Triple(if (arabic) "بالغ" else "Adult", coverage.coversAdult, tokens.emerald),
+            ).forEach { (lbl, ok, green) ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (ok) green.copy(alpha = 0.12f) else tokens.recessed)
+                        .border(1.dp, if (ok) green.copy(alpha = 0.35f) else tokens.recessedBorder, RoundedCornerShape(14.dp))
+                        .padding(vertical = 10.dp, horizontal = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(lbl, style = ddSt(11.5f, FontWeight.ExtraBold, if (ok) green else tokens.textSecondary))
+                    Text(
+                        if (ok) (if (arabic) "قاعدة موثّقة" else "Covered") else (if (arabic) "لا بيانات" else "No data"),
+                        style = ddSt(9.5f, FontWeight.Bold, if (ok) green else tokens.textSecondary),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DdQuietButton(
+                label = if (arabic) "تعديل العمر" else "Edit age",
+                tokens = tokens,
+                onClick = onEditAge,
+                modifier = Modifier.weight(1f),
+            )
+            DdPrimaryButton(
+                label = if (arabic) "اختيار بديل مناسب" else "Choose alternative",
+                tokens = tokens,
+                onClick = onChangeMedicine,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun EngineMissingWeightCard(
+    coverage: DoseCoverageProfile,
+    medicineName: String?,
+    arabic: Boolean,
+    tokens: DdTokens,
+    onSaveWeight: (String) -> Unit,
+    onSwitchToAge: () -> Unit,
+) {
+    var quickW by remember { mutableStateOf("") }
+    DdCard(tokens = tokens, radius = 24.dp) {
+        Text(
+            if (arabic) "محتاجين وزن المريض للمتابعة" else "Patient weight is required",
+            style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (arabic) {
+                "جرعة ${medicineName ?: "هذا المستحضر"} بالطريقة المختارة تُحسب بالكيلوجرام، ولا نُقدّر الوزن من العمر حرصاً على الأمان."
+            } else {
+                "This method calculates per kilogram. Weight is never estimated from age for safety."
+            },
+            style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary, lh = 17f),
+        )
+        Spacer(Modifier.height(10.dp))
+        EngInputField(
+            label = if (arabic) "الوزن — مطلوب *" else "Weight — required *",
+            value = quickW,
+            onValue = { quickW = it },
+            unitSuffix = if (arabic) "كجم" else "kg",
+            tokens = tokens,
+            tag = "quick-weight",
+        )
+        Spacer(Modifier.height(10.dp))
+        DdPrimaryButton(
+            label = if (arabic) "حفظ الوزن والمتابعة للمراجعة" else "Save weight & review",
+            tokens = tokens,
+            onClick = { if ((engNum(quickW) ?: 0.0) > 0.0) onSaveWeight(quickW) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if ("age" in coverage.availableMethods) {
+            Spacer(Modifier.height(8.dp))
+            DdQuietButton(
+                label = if (arabic) "أو بدّل للحساب بالسن (متاح لهذا المستحضر)" else "Or switch to age-based dosing",
+                tokens = tokens,
+                onClick = onSwitchToAge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun EngineDoseResultSection(
+    result: SingleDoseResult,
+    medicineName: String?,
+    arabic: Boolean,
+    tokens: DdTokens,
+    onNewCalc: () -> Unit,
+    onOpenReminders: () -> Unit,
+) {
+    val clipboard = LocalClipboardManager.current
+    var reminderDraft by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
+    var reminderSaved by remember { mutableStateOf(false) }
+
+    when (result) {
+        is SingleDoseResult.TextOnly -> {
+            val r = result.rule
+            DoseHeroCard(
+                arabic = arabic,
+                label = if (arabic) "الجرعة الموثّقة (عرض نصي فقط)" else "Verified dose (text reference)",
+                figure = null,
+                figureText = (if (arabic) r.rewrittenAr?.takeIf { it.isNotBlank() } else r.rewrittenEn?.takeIf { it.isNotBlank() })
+                    ?: r.sourceDoseText,
+                chip = if (arabic) "نص مرجعي" else "Reference text",
+                chipInk = Color(0xFFFCD34D),
+                cells = emptyList(),
+            )
+        }
+
+        is SingleDoseResult.Computed -> {
+            val r = result.rule
+            val range = abs(result.singleDoseHigh - result.singleDoseLow) >= 0.01
+            val figureStr = if (range) {
+                "${engFmt(result.singleDoseLow)} - ${engFmt(result.singleDoseHigh)} ${result.unit}"
+            } else {
+                "${engFmt(result.singleDoseLow)} ${result.unit}"
+            }
+            val freqCell = when {
+                r.dosePeriod == "per_week" -> if (arabic) "مرة أسبوعياً" else "Once weekly"
+                result.intervalHours != null -> if (arabic) "كل ${engFmt(result.intervalHours)} ساعات" else "Every ${engFmt(result.intervalHours)}h"
+                else -> if (arabic) "${engFmt(result.dosesPerDay)}× يومياً" else "${engFmt(result.dosesPerDay)}x/day"
+            }
+            val maxCell = result.maxDailyCap?.let { "${engFmt(it)} ${result.unit}" }
+            val dailyCell = if (range) {
+                "${engFmt(result.dailyTotalLow)} - ${engFmt(result.dailyTotalHigh)} ${result.unit}"
+            } else {
+                "${engFmt(result.dailyTotalLow)} ${result.unit}"
+            }
+
+            DoseHeroCard(
+                arabic = arabic,
+                label = if (arabic) "الجرعة الواحدة الموصى بها" else "Recommended single dose",
+                figure = figureStr,
+                unitLine = if (arabic) r.indicationGroup.takeIf { it.isNotBlank() } else r.ruleId,
+                alert = if (arabic) result.clinicalWarningAr else result.clinicalWarningEn,
+                chip = if (result.capped) (if (arabic) "مقيّدة بالسقف الآمن" else "Capped")
+                    else (if (arabic) "قاعدة مطابقة" else "Matched rule"),
+                chipInk = if (result.capped) Color(0xFFFCD34D) else Color(0xFF6EE7B7),
+                cells = listOf(
+                    (if (arabic) "التكرار" else "Frequency") to freqCell,
+                    (if (arabic) "الأقصى يومياً" else "Max daily") to maxCell,
+                    (if (arabic) "الإجمالي" else "Daily total") to dailyCell,
+                ),
+                modifier = Modifier.testTag("engine-dose-hero"),
+            )
+
+            // Add to Reminders card
+            Spacer(Modifier.height(10.dp))
+            DdCard(tokens = tokens, radius = 20.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (reminderSaved) {
+                                if (arabic) "تمت جدولة الجرعة في التنبيهات ✓" else "Scheduled in Reminders ✓"
+                            } else {
+                                if (arabic) "إضافة الجرعة إلى التنبيهات" else "Add dose to Reminders"
+                            },
+                            style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                        )
+                        Text(
+                            if (arabic) "ضبط منبّه تلقائي بمواعيد الجرعة المحسوبة" else "Set automatic dose schedule reminders",
+                            style = ddSt(10.5f, FontWeight.Normal, tokens.textSecondary),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (reminderSaved) tokens.emerald else tokens.brand)
+                            .clickable {
+                                if (reminderSaved) {
+                                    onOpenReminders()
+                                } else {
+                                    reminderDraft = Triple(
+                                        engFmt(result.singleDoseLow),
+                                        result.unit,
+                                        result.dosesPerDay.roundToInt().coerceIn(1, 6),
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (reminderSaved) (if (arabic) "عرض التنبيهات" else "View")
+                            else (if (arabic) "ضبط المنبّه" else "Set alarm"),
+                            style = ddSt(11f, FontWeight.ExtraBold, Color.White),
+                        )
+                    }
+                }
+            }
+
+            // Daily Safety Gauge card
+            result.safetyPct?.let { pct ->
+                Spacer(Modifier.height(10.dp))
+                val barColor = when {
+                    pct >= 90 -> tokens.accentDanger
+                    pct >= 72 -> tokens.accentLookalike
+                    else -> tokens.emerald
+                }
+                val statusLbl = when {
+                    pct >= 90 -> if (arabic) "قريب جداً من الحد الأقصى الآمن" else "Near daily safety cap"
+                    pct >= 72 -> if (arabic) "مرتفع — التزم بالفاصل الزمني" else "High — respect dosing interval"
+                    else -> if (arabic) "ضمن النطاق اليومي الآمن" else "Within safe daily range"
+                }
+                DdCard(tokens = tokens, radius = 20.dp) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (arabic) "مؤشر الأمان اليومي" else "Daily safety gauge",
+                            style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("$pct%", style = ddSt(14f, FontWeight.Black, barColor))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(tokens.recessed),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((pct / 100f).coerceIn(0.05f, 1f))
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(barColor),
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(statusLbl, style = ddSt(10.5f, FontWeight.Bold, barColor))
+                }
+            }
+
+            // Transparent breakdown ("إزاي اتحسبت؟")
+            Spacer(Modifier.height(10.dp))
+            DdCard(tokens = tokens, radius = 20.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (arabic) "إزاي اتحسبت؟" else "How it was calculated",
+                        style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(r.ruleId, style = ddSt(10f, FontWeight.Bold, tokens.textSecondary))
+                }
+                Spacer(Modifier.height(8.dp))
+                val steps = if (arabic) result.formulaStepsAr else result.formulaStepsEn
+                steps.forEach { line ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tokens.recessed)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                    ) {
+                        Text(line, style = ddSt(11f, FontWeight.SemiBold, tokens.textSecondary))
+                    }
+                    Spacer(Modifier.height(5.dp))
+                }
+                val rewritten = if (arabic) r.rewrittenAr else r.rewrittenEn
+                if (!rewritten.isNullOrBlank()) {
+                    Text(rewritten, style = ddSt(11f, FontWeight.Bold, tokens.textPrimary))
+                    Spacer(Modifier.height(4.dp))
+                }
+                if (!r.sourceDoseText.isNullOrBlank()) {
+                    Text(
+                        (if (arabic) "نص المصدر: " else "Source: ") + r.sourceDoseText,
+                        style = ddSt(10f, FontWeight.Normal, tokens.textSecondary),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Bottom Copy & New Calculation buttons
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DdQuietButton(
+                    label = if (arabic) "نسخ ملخص الجرعة" else "Copy summary",
+                    tokens = tokens,
+                    onClick = {
+                        val txt = listOfNotNull(
+                            medicineName?.takeIf { it.isNotBlank() },
+                            figureStr,
+                            freqCell,
+                            maxCell?.let { (if (arabic) "الأقصى يومياً: " else "Max daily: ") + it },
+                        ).joinToString(" · ")
+                        clipboard.setText(AnnotatedString(txt))
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                DdPrimaryButton(
+                    label = if (arabic) "حساب جديد" else "New calculation",
+                    tokens = tokens,
+                    onClick = onNewCalc,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            reminderDraft?.let { (amt, u, dpd) ->
+                val form = when (r.formNorm) {
+                    "syrup" -> DosageForm.SYRUP
+                    "drops" -> DosageForm.DROPS
+                    "capsule" -> DosageForm.CAPSULE
+                    "vial" -> DosageForm.INJECTION
+                    else -> DosageForm.TABLET
+                }
+                DoseReminderSheet(
+                    arabic = arabic,
+                    initialName = medicineName.orEmpty(),
+                    initialAmount = amt,
+                    initialUnit = u,
+                    form = form,
+                    dosesPerDay = dpd,
+                    rangeNote = if (!range) null else if (arabic) {
+                        "المصدر يعطي مدى للجرعة، والتذكير يبدأ بالحد الأدنى — تقدر تعدّله."
+                    } else {
+                        "Range dose; reminder starts at the low end — editable."
+                    },
+                    onDismiss = { reminderDraft = null },
+                    onSaved = {
+                        reminderSaved = true
+                        reminderDraft = null
+                    },
+                )
+            }
+        }
+
+        else -> Unit
+    }
+}
