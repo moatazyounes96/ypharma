@@ -346,20 +346,30 @@ fun AppRoot() {
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.younes.ypharma.ui.theme.YpFont.defaultFor(lang))
     ) {
         com.younes.ypharma.ui.theme.YpharmaTheme {
-            AppNav(lang)
+            // Pass readers, not the initial values: the splash's one-shot effect must see
+            // the current AppRoot state while it waits, without restarting its timer.
+            AppNav(
+                lang = lang,
+                bundleReady = { startupBundleReady },
+                coreReady = { startupCoreReady },
+            )
         }
     }
 }
 
 @Composable
-fun AppNav(lang: AppLanguage) {
+fun AppNav(
+    lang: AppLanguage,
+    bundleReady: () -> Boolean?,
+    coreReady: () -> Boolean?,
+) {
     // A recovery deep link used to return before rememberNavController(), so the whole NavHost was
     // disposed and the app lost its back stack and every screen's transient state (review H-08).
     // The reset screen is drawn over the app instead: its root is an opaque fillMaxSize Box with a
     // solid navy background, so nothing shows through, and closing it returns the user exactly
     // where they were.
     Box(Modifier.fillMaxSize().then(semanticsForTests)) {
-        AppNavHost(lang)
+        AppNavHost(lang, bundleReady, coreReady)
         if (RecoveryPending.value) {
             ResetPasswordScreen(
                 arabic = lang == AppLanguage.ARABIC,
@@ -371,7 +381,11 @@ fun AppNav(lang: AppLanguage) {
 }
 
 @Composable
-private fun AppNavHost(lang: AppLanguage) {
+private fun AppNavHost(
+    lang: AppLanguage,
+    bundleReady: () -> Boolean?,
+    coreReady: () -> Boolean?,
+) {
     val nav: NavHostController = rememberNavController()
     // One holder for the search destination, owned here because the screen itself leaves composition
     // while a drug page is open. Without it, coming back from a detail re-ran the query and repainted
@@ -497,14 +511,14 @@ private fun AppNavHost(lang: AppLanguage) {
                     LaunchedEffect(Unit) {
                         val startedAt = System.nanoTime()
                         val waited = com.younes.ypharma.ui.screens2.SplashExit.waitForApp(
-                            ready = { startupBundleReady == true },
-                            loadFinished = { startupBundleReady != null },
+                            ready = { bundleReady() == true },
+                            loadFinished = { bundleReady() != null },
                             elapsed = { (System.nanoTime() - startedAt) / 1_000_000 },
                             delayMs = { delay(it) },
                             onAppReady = { ms -> Perf.mark("splash-app-ready-${ms}ms") },
                             onMinimumShown = { Perf.mark("splash-brand-done") },
                         )
-                        if (startupBundleReady == null) Perf.mark("splash-bundle-timeout")
+                        if (bundleReady() == null) Perf.mark("splash-bundle-timeout")
                         Perf.mark("splash-displayed-${waited}ms")
                         Perf.dump("launch")
                         val loggedOrGuest = com.younes.ypharma.data.AuthStore.signedInId != null || ctxGuest.getBoolean("guest", false)
@@ -514,7 +528,7 @@ private fun AppNavHost(lang: AppLanguage) {
                             // Do not block again on SQLite's open lock after the deadline. If validation
                             // has not returned, use the same on-disk presence check as Home. A search
                             // still checks readability and can show the existing missing-pack state.
-                            val hasCoreDb = startupCoreReady ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val hasCoreDb = coreReady() ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 com.younes.ypharma.data.DeviceDb.Part.values().all { part ->
                                     part.optional || com.younes.ypharma.data.DeviceDb.hasDatabase(appCtx, part)
                                 }
