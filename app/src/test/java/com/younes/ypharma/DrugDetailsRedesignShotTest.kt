@@ -299,4 +299,26 @@ class DrugDetailsRedesignShotTest {
     @Test fun glassLightArabicSignedIn() = shot("glasslight-ar-signedin", ar = true, glass = true, dark = false, signedIn = true)
     @Test fun lightArabicGuest() = shot("light-ar-guest", ar = true, glass = false, dark = false, signedIn = false)
     @Test fun lightEnglishSignedIn() = shot("light-en-signedin", ar = false, glass = false, dark = false, signedIn = true)
+
+    /**
+     * A strength row carrying a per-kilogram unit, on the Arabic page: the case where the number and
+     * the unit can be reordered by bidi isolation. Expected text is «20 مجم/كجم».
+     */
+    @Test fun arabicStrengthWithKg() {
+        val pkg = tenotens.copy(nameStrengthEn = "20 mg/kg", nameStrengthAr = "٢٠ مجم/كجم")
+        DetailPreviewOverride = pkg
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
+                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dd-strength-kg-ar.png")
+    }
+
 }
