@@ -13,6 +13,12 @@ import com.younes.ypharma.data.DoseRule
  *
  * A fixture that contradicts its own citation is worse than no fixture: it renders a plausible screen
  * that proves the opposite of the rule it claims to test.
+ *
+ * The same guard covers the reviewed basis. The doses pack's `dose_rule_norm` row wins over the rule's
+ * own `dose_basis` at read time, so a fixture whose two disagree is testing a basis the screen will
+ * never use. That is the shape of the 1,109 reviewed rows that stated a daily total while the older
+ * column called it a per-dose amount: read as per-dose, each of them computed the daily figure as one
+ * administration, which is double the dose on the screen.
  */
 object DoseFixtureCheck {
 
@@ -23,6 +29,14 @@ object DoseFixtureCheck {
     }
 
     fun check(rule: DoseRule, name: String) {
+        val reviewed = rule.normPrimary
+        if (reviewed?.dosePeriod != null && !reviewed.dosePeriod.equals(rule.doseBasis, ignoreCase = true)) {
+            throw AssertionError(
+                "$name declares doseBasis=\"${rule.doseBasis}\" while its reviewed row states " +
+                    "dose_period=\"${reviewed.dosePeriod}\". The reviewed row wins at read time, so this " +
+                    "fixture renders a basis the screen will never use.",
+            )
+        }
         if (quoteStatesPerDay(rule.sourceQuote) && !rule.isPerDay) {
             throw AssertionError(
                 "$name declares doseBasis=\"${rule.doseBasis}\" but its source quote states a per-day " +
