@@ -139,12 +139,14 @@ jobs:
             attempt=$((attempt+1))
             sleep $((attempt * 10))
           done
-          # A network miss on the warm-up must not kill the evidence on its own: the test run below
-          # fetches the jars itself, and when it cannot, its own failure names the reason. Warning
-          # here, failure only from the test task, so a flaky Maven fetch stops costing whole runs.
-          echo "::warning::Robolectric jars were not warm after 3 attempts; the test run will try to fetch them itself."
-          grep -E "^e: |error: " warm.log | head -20 || true
+          # Fail here, as a network problem. Continuing without the jars made the test run fetch them
+          # itself and report whatever came back as test failures - a Maven outage read as 279 broken
+          # tests, which is the one thing this warm-up exists to prevent. A missing jar is a network
+          # fault and says so, in this step, with the fetch's own error line.
+          echo "::error::Robolectric could not fetch its android-all jars from Maven after 3 attempts. This is a network failure, not a test failure."
+          grep -E "^e: |error: |MavenArtifactFetcher|Could not (resolve|GET)|Connection|timed out" warm.log | head -20 || true
           tail -40 warm.log
+          exit 1
 
       - name: Fetch the shipped name index (public, 3.2 MB) for the ranking proof
         run: |
@@ -243,7 +245,20 @@ jobs:
           shopt -s nullglob
           files=(app/build/test-results/testDebugUnitTest/*.xml)
           if [ "${#files[@]}" = "0" ]; then
-            echo "::error::no test result XML was written: the filter matched nothing, or the run never executed a test"
+            # The bookkeeping line on its own sends the reader to the wrong place: the cause is the
+            # compiler's or the runner's own first error, already written to frames.log above. Name
+            # it in the annotation so the run says what broke instead of reporting its own paperwork.
+            cause=""
+            for log in frames.log warm.log; do
+              [ -f "$log" ] || continue
+              cause=$(grep -m1 -E '^e: |^error: |Unresolved reference|Could not (resolve|GET)|MavenArtifactFetcher|No tests found' "$log" || true)
+              if [ -n "$cause" ]; then break; fi
+            done
+            if [ -n "$cause" ]; then
+              echo "::error::no test result XML was written; the run's own first error was: $cause"
+            else
+              echo "::error::no test result XML was written: the filter matched nothing, or the run never executed a test"
+            fi
             exit 1
           fi
           total=$(grep -ho 'tests="[0-9]*"' "${files[@]}" | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
