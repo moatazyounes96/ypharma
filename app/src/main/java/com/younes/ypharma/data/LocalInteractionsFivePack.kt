@@ -293,9 +293,7 @@ internal object LocalInteractionsFivePack {
                 sourceName = p.source ?: dataset,
                 sourceUrl = null,
                 evidenceLevel = null,
-                provenance = null,
                 lowEvidence = false,
-                classWarnings = emptyList(),
                 withinProduct = own.any { it.code == p.code },
             )
         }
