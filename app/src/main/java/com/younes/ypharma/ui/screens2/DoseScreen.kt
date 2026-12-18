@@ -848,8 +848,10 @@ fun DoseScreen(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
+                            // The mockup draws the way back to the picker in the accent colour, not
+                            // in body ink: it is the one control on the card that leaves the screen.
                             if (arabic) "تغيير" else "Change",
-                            style = ddSt(10.5f, FontWeight.ExtraBold, tokens.textPrimary),
+                            style = ddSt(10.5f, FontWeight.ExtraBold, brand),
                             maxLines = 1,
                         )
                     }
@@ -1082,9 +1084,26 @@ fun DoseScreen(
                     ingredient = (lookup as? DoseLookup.Rules)?.ingredientLabel,
                     weight = weight,
                     ageMonths = ageMonths,
-                    methods = methodLabels,
+                    // The method that produced the number, not every method the medicine offers: a
+                    // review screen listing both tells a clinician both drove the calculation
+                    // (main, 18 Dec 2026).
+                    methods = listOfNotNull(
+                        methodLabel(
+                            chosenMethod ?: when {
+                                // The method the rule itself is written on, when the screen has not
+                                // recorded a choice: the review must never answer "—" to "which
+                                // method produced this number".
+                                rulePool.any { it.mgPerKgLow != null || it.mgPerKgHigh != null } -> "weight"
+                                rulePool.any { it.ageMinMonths != null || it.ageMaxMonths != null } -> "age"
+                                rulePool.any { it.fixedMgLow != null || it.fixedMgHigh != null } -> "fixed"
+                                else -> null
+                            },
+                            arabic,
+                        ),
+                    ),
                     sourceTitle = (lookup as? DoseLookup.Rules)?.rules?.firstOrNull()?.sourceTitle,
                     onCalculate = { stage = 4 },
+                    onChangeMedicine = { stage = 1 },
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -1860,8 +1879,37 @@ private fun DoseReviewSection(
     methods: List<String>,
     sourceTitle: String?,
     onCalculate: () -> Unit,
+    onChangeMedicine: (() -> Unit)? = null,
 ) {
     DdCard(tokens = tokens, radius = 24.dp) {
+        // The mockup's review opens with the chosen medicine under a muted label, with the way back
+        // to the picker beside it in the accent colour. Without it the review card started at the
+        // patient and never said what was being reviewed (main, 18 Dec 2026).
+        if (!medicine.isNullOrBlank()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (arabic) "المستحضر المختار" else "The chosen medicine",
+                        style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                    Text(medicine, style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 1)
+                    form?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary), maxLines = 1)
+                    }
+                }
+                if (onChangeMedicine != null) {
+                    Text(
+                        if (arabic) "تغيير" else "Change",
+                        style = ddSt(11.5f, FontWeight.ExtraBold, accent),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onChangeMedicine)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
         // The medicine is already named by the product card above this one, so the review does not
         // say it twice: it states the patient, the method and the source.
         val patient = buildList {
@@ -2767,4 +2815,14 @@ private fun genericUnit(unit: String, arabic: Boolean): String {
         "iu" -> "وحدة دولية"
         else -> unit
     }
+}
+
+/** The screen's own name for one calculation method key, or null when none is chosen. */
+private fun methodLabel(key: String?, arabic: Boolean): String? = when (key) {
+    "weight" -> if (arabic) "بالوزن" else "By weight"
+    "age" -> if (arabic) "بالسن" else "By age"
+    "fixed" -> if (arabic) "جرعة ثابتة" else "Fixed dose"
+    "bsa" -> if (arabic) "مسطح الجسم" else "Body surface"
+    null, "" -> null
+    else -> key
 }
