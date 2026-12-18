@@ -55,6 +55,16 @@ enum class FormKind(val en: String, val ar: String, val icon: ImageVector) {
     MASK("Peel-off masks", "ماسك", YpFormIcons.FormMask),
     DRINK("Nutritional drinks", "مشروب / تغذية أنبوبية", YpFormIcons.FormNutritionalDrink),
     LINIMENT("Liniments", "مرهم سائل", YpFormIcons.FormLiniment),
+    PESTICIDE("Pesticide", "مبيد", YpFormIcons.FormPesticide),
+    KIT("Kit/set", "طقم / مجموعة", YpFormIcons.FormKit),
+    ACCESSORY("Device accessory", "جهاز / مستلزم", YpFormIcons.FormDeviceAccessory),
+    DRESSING("Dressing", "ضمادة / شاش طبي", YpFormIcons.FormDressing),
+    WAX("Wax", "شمع", YpFormIcons.FormWax),
+    MILK_POWDER("Milk powder", "مسحوق لبن", YpFormIcons.FormMilkPowder),
+    SCRUB("Surgical scrub", "غسول جراحي", YpFormIcons.FormSurgicalScrub),
+    BATH_FIZZY("Bath fizzy", "فوّارة حمام", YpFormIcons.FormBathFizzy),
+    FILTER_BAG("Filter bag", "كيس شاي / فلتر", YpFormIcons.FormFilterBag),
+    PERSONAL_CARE("Personal care", "مستحضر عناية", YpFormIcons.FormPersonalCare),
 }
 
 object DosageForms {
@@ -176,6 +186,16 @@ object DosageForms {
         "mask" to FormKind.MASK,
         "nutritional drink" to FormKind.DRINK,
         "liniment" to FormKind.LINIMENT,
+        "pesticide" to FormKind.PESTICIDE,
+        "kit" to FormKind.KIT,
+        "device accessory" to FormKind.ACCESSORY,
+        "dressing" to FormKind.DRESSING,
+        "wax" to FormKind.WAX,
+        "milk powder" to FormKind.MILK_POWDER,
+        "surgical scrub" to FormKind.SCRUB,
+        "bath fizzy" to FormKind.BATH_FIZZY,
+        "filter bag" to FormKind.FILTER_BAG,
+        "personal care" to FormKind.PERSONAL_CARE,
     )
 
     /** The glyph for a canonical code, or null when the row carries no code or an unknown one. */
@@ -330,6 +350,15 @@ object FormStyles {
         FormKind.LACQUER, FormKind.PAINT, FormKind.DOUCHE, FormKind.MASK, FormKind.LINIMENT ->
             style(k.icon, 0xE5532D)
         FormKind.DRINK -> style(k.icon, 0xB87400)
+        FormKind.PESTICIDE -> style(k.icon, 0x7C6A1E)
+        FormKind.KIT, FormKind.DRESSING -> style(k.icon, 0x475569)
+        FormKind.ACCESSORY -> style(k.icon, 0x2F6FEB)
+        FormKind.WAX -> style(k.icon, 0xB45309)
+        FormKind.MILK_POWDER -> style(k.icon, 0xA16207)
+        FormKind.SCRUB -> style(k.icon, 0x00796B)
+        FormKind.BATH_FIZZY -> style(k.icon, 0xBE185D)
+        FormKind.FILTER_BAG -> style(k.icon, 0x5F8A00)
+        FormKind.PERSONAL_CARE -> style(k.icon, 0xC71F78)
     } }
     /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the neutral style. */
     fun forText(text: String?): FormStyle = of(DosageForms.kindOf(text))
