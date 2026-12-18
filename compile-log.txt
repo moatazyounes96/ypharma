@@ -42,10 +42,11 @@ gate 83940ac 2026-12-17T23:51:16Z
 gate 07869e2 2026-12-17T23:53:28Z
 gate 59fa7b8 2026-12-17T23:55:35Z
 gate 1ff686a 2026-12-18T06:23:30Z
-commit: 31f9dbc
+gate b792de2 2026-12-18T06:36:37Z
+commit: fc51743
 gradle exit: 0
 ---- errors ----
-BUILD SUCCESSFUL in 2m 8s
+BUILD SUCCESSFUL in 1m 46s
 ---- tail ----
 Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -58,10 +59,10 @@ Starting a Gradle Daemon (subsequent builds will be faster)
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
@@ -73,7 +74,7 @@ w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DbUpdateBar.kt:142:55 Java type mismatch: inferred type is 'com.younes.ypharma.data.DeviceDb.Part?', but 'com.younes.ypharma.data.DeviceDb.Part' was expected.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/DoseScreen.kt:2281:25 Condition is always 'true'.
 w: file:///home/runner/work/ypharma/ypharma/app/src/main/java/com/younes/ypharma/ui/screens2/SettingsScreen.kt:166:55 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797575047231.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797575835540.json
 
-BUILD SUCCESSFUL in 2m 8s
+BUILD SUCCESSFUL in 1m 46s
 17 actionable tasks: 17 executed
