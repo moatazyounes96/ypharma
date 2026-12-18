@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import org.junit.After
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -263,6 +265,9 @@ class InteractionsRedesignShotTest {
         InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
         InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile())
         shoot(name, glass, dark) { InteractionsScreen(arabic = true) }
+        // The unit is worded for the screen, not left in Latin (owner, 18 Dec 2026). Asserted as well
+        // as captured, because a frame showing "5 mg" would still look like a frame.
+        assertTrue(rule.onAllNodesWithText("مجم", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun stepTwoLight() = stepTwo("int-step2-light", glass = false, dark = false)
@@ -285,6 +290,9 @@ class InteractionsRedesignShotTest {
         InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
         InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile().copy(partners = manyPartners()))
         shoot("int-step2-many-partners", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+        // Several nodes carry the unit and the total, so these are presence checks, not one-node ones.
+        assertTrue(rule.onAllNodesWithText("مجم", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("526", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     /** A product the file does not cover: the honest "غير مشمول" state, not a zero. */
