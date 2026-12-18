@@ -1,4 +1,4 @@
-# Y Pharma 0.1.49.1 — Source repair notes
+# pharmadex — source repair notes for 0.1.49.1
 
 This patch is based on the supplied `pharmadex-0.1.49-src-fixed.zip`. It preserves the existing app architecture and does not invent a medical data service or change the Supabase schema.
 

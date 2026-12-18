@@ -101,9 +101,13 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          PD_API_URL: ${{ secrets.PD_API_URL }}
-          PD_API_KEY: ${{ secrets.PD_API_KEY }}
-          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
+          # TODO(pharmadex): the app reads PD_API_URL / PD_API_KEY / PD_LEAFLET_KEY from
+          # local.properties, but the repository only holds the ypharma values today, under
+          # YP_API_URL / YP_API_KEY / YP_LEAFLET_KEY. Substitute the secret names back to PD_*
+          # as soon as the pharmadex Supabase project exists and its secrets are set.
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           missing=""
@@ -164,6 +168,7 @@ jobs:
         env:
           VC: ${{ inputs.version_code }}
           VN: ${{ inputs.version_name }}
+          FIRST_RELEASE: ${{ vars.PHARMADEX_FIRST_RELEASE }}
           USERS_URL: ${{ secrets.AUTH_URL }}
           USERS_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           PRIMARY_URL: ${{ secrets.SUPABASE_PRIMARY_URL }}
@@ -172,6 +177,14 @@ jobs:
           SECONDARY_KEY: ${{ secrets.SUPABASE_SECONDARY_ANON_KEY }}
         run: |
           set -euo pipefail
+          # One-shot opt-out for the first pharmadex release. It starts again at versionCode 1, and
+          # the table this guard reads still holds the ypharma numbering (1318), so the comparison
+          # is against the wrong series exactly once. The variable is unset after that build, which
+          # puts every later build back under the guard; it is never disabled in the file itself.
+          if [ "${FIRST_RELEASE:-}" = "true" ]; then
+            echo "::warning::PHARMADEX_FIRST_RELEASE=true: the published-version guard is skipped for this build only. Unset vars.PHARMADEX_FIRST_RELEASE now."
+            exit 0
+          fi
           case "$VC" in
             ''|*[!0-9]*) echo "::error::version_code must be a whole number, got '$VC'"; exit 1 ;;
           esac
@@ -581,7 +594,7 @@ jobs:
       - name: Every form_filter in dose_rule_public is mapped by the app
         env:
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
-          PD_API_KEY: ${{ secrets.PD_API_KEY }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
         run: python3 ci/form_guard.py
 
@@ -621,9 +634,9 @@ jobs:
           AUTH_PUBLISHABLE_KEY: ${{ secrets.AUTH_PUBLISHABLE_KEY }}
           CLINICAL_URL: ${{ vars.CLINICAL_URL }}
           CLINICAL_ANON_KEY: ${{ secrets.CLINICAL_ANON_KEY }}
-          PD_API_URL: ${{ secrets.PD_API_URL }}
-          PD_API_KEY: ${{ secrets.PD_API_KEY }}
-          PD_LEAFLET_KEY: ${{ secrets.PD_LEAFLET_KEY }}
+          PD_API_URL: ${{ secrets.YP_API_URL }}
+          PD_API_KEY: ${{ secrets.YP_API_KEY }}
+          PD_LEAFLET_KEY: ${{ secrets.YP_LEAFLET_KEY }}
         run: |
           set -euo pipefail
           {
