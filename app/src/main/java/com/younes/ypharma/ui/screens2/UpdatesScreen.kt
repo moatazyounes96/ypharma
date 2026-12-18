@@ -1,5 +1,6 @@
 package com.younes.ypharma.ui.screens2
 
+import com.younes.ypharma.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -365,10 +366,32 @@ fun UpdatesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val shown = if (remoteReleases.isNotEmpty()) remoteReleases
+        // The hand-written list is notes from older releases, kept in the app so the card works with
+        // no connection. It is not this build's changelog, so it may not carry a Current pill: the
+        // pill claimed "Current" beside "Version 1.0.86" on a 1.0.1294 build for a hundred-odd
+        // releases (main, 18 Dec 2026). The build's own version is stated above the list, from the
+        // same value the header uses, so it cannot drift again.
+        val handWritten = remoteReleases.isEmpty()
+        val shown = if (!handWritten) remoteReleases
                     else RELEASES.map { it.version to (if (arabic) it.ar else it.en) }
+        if (handWritten) {
+            Text(
+                (if (arabic) "إصدار هذا التطبيق: " else "This build: ") + BuildConfig.VERSION_NAME,
+                style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (arabic) "الملاحظات التالية محفوظة في التطبيق من إصدارات سابقة، وليست وصفًا لهذا الإصدار."
+                else "The notes below are kept in the app from earlier releases and do not describe this build.",
+                style = ddSt(10f, FontWeight.Medium, tokens.textSecondary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+        }
         shown.forEachIndexed { index, rel ->
-            val isCurrent = rel.first == current || (index == 0 && shown.none { it.first == current })
+            val isCurrent = !handWritten &&
+                (rel.first == current || (index == 0 && shown.none { it.first == current }))
             DdCard(tokens = tokens, radius = 24.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -376,13 +399,17 @@ fun UpdatesScreen(
                         style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    DdPill(
-                        text = if (isCurrent) (if (arabic) "الحالي" else "Current") else (if (arabic) "السابق" else "Previous"),
-                        background = if (isCurrent) tokens.emeraldSurface else tokens.recessed,
-                        foreground = if (isCurrent) tokens.emerald else tokens.textSecondary,
-                        border = if (isCurrent) tokens.emeraldBorder else tokens.recessedBorder,
-                    )
+                    // No pill on a hand-written note: neither "Current" nor "Previous" is true of a
+                    // list that is not a release history.
+                    if (!handWritten) {
+                        Spacer(Modifier.width(8.dp))
+                        DdPill(
+                            text = if (isCurrent) (if (arabic) "الحالي" else "Current") else (if (arabic) "السابق" else "Previous"),
+                            background = if (isCurrent) tokens.emeraldSurface else tokens.recessed,
+                            foreground = if (isCurrent) tokens.emerald else tokens.textSecondary,
+                            border = if (isCurrent) tokens.emeraldBorder else tokens.recessedBorder,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 rel.second.forEach { line ->
