@@ -159,24 +159,61 @@ def clickable_ancestor_center(xml, needles):
     return None
 
 
-def tap_and_verify(needles, label):
-    """Tap, then say whether the tap changed anything.
+def find_node(xml, needles):
+    """The node find() would press, with its own text and whether the match was exact."""
+    if isinstance(needles, str):
+        needles = [needles]
+    loose = None
+    for m in re.finditer(r"<node[^>]*>", xml):
+        tag = m.group(0)
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if not (x2 > x1 and y2 > y1):
+            continue
+        centre = ((x1 + x2) // 2, (y1 + y2) // 2)
+        t = re.search(r'text="([^"]*)"', tag)
+        text = t.group(1) if t else ""
+        if text.strip() in [n.strip() for n in needles]:
+            return centre, text, True
+        if loose is None and any(n in tag for n in needles):
+            loose = (centre, text, False)
+    return loose
 
-    Run 50229312682 could not tell "the button does nothing" from "the tap never landed": the app
-    logged nothing and the screen did not move, and both stories fit. So every important tap now
-    records where it went and whether the screen moved, and if the first tap changes nothing it
-    taps the clickable ancestor's centre instead. The record goes into pack-sweep.json.
+
+def tap_and_verify(needles, label):
+    """Tap the node a person would press, and refuse to go on if it is the wrong one.
+
+    Two failures this records, both from tonight. Run 50229312682 could not tell "the button does
+    nothing" from "the tap never landed", so the point, the screen change and the app's own log
+    are recorded. Run 50233338740 then showed the tap had gone to the subtitle: the needle list
+    held "Download the database" as a fallback label and the subtitle contains it, so the sweep
+    pressed the wrong node for five runs and every one of them read as an app defect. So a tap whose
+    node text is not exactly one of the needles now fails the leg with the text it did hit.
     """
     before = ui()
-    xy = find(before, needles)
-    if not xy:
+    hit = find_node(before, needles)
+    if not hit:
         WARN.append("no control matching %r for %s" % (needles, label))
         return None
+    xy, text, exact = hit
+    if not exact:
+        raise SystemExit(
+            "%s: the tap would land on the wrong node - %r at %s, which no needle matches exactly "
+            "(needles: %r). A tap on the wrong node is a harness fault, not an app finding, so the "
+            "leg stops here." % (label, text[:120], xy, needles))
     adb("shell", "input", "tap", str(xy[0]), str(xy[1]))
     time.sleep(3)
     after = ui()
-    rec = {"label": label, "text_node": xy,
+    rec = {"label": label, "node_text": text, "exact": True, "point": xy,
            "changed": _texts(after) != _texts(before)}
+    # What the app said and what the screen says right after the press: the two things that tell a
+    # download that started from a button that did nothing.
+    own = app_log(app_pid())
+    rec["app_lines"] = [l for l in own.splitlines()
+                        if re.search(r"YpPackRead|YpDbRun|DbRun", l)][-8:]
+    rec["screen_after"] = re.findall(r'text="([^"]+)"', after)[:8]
     if not rec["changed"]:
         alt = clickable_ancestor_center(before, needles)
         rec["clickable_ancestor"] = alt
@@ -190,11 +227,10 @@ def tap_and_verify(needles, label):
             time.sleep(3)
             rec["changed_after_ancestor_tap"] = _texts(ui()) != _texts(before)
     REPORT.setdefault("taps", []).append(rec)
-    print("  tap %s at %s changed=%s%s" % (
-        label, xy, rec["changed"],
-        "" if "changed_after_ancestor_tap" not in rec
-        else " ancestor=%s changed2=%s" % (rec.get("clickable_ancestor"),
-                                            rec["changed_after_ancestor_tap"])))
+    print("  tap %s -> %r at %s changed=%s app_lines=%d" % (
+        label, text[:40], xy, rec["changed"], len(rec["app_lines"])))
+    for line in rec["app_lines"]:
+        print("    " + line[:200])
     return rec
 
 
@@ -271,7 +307,7 @@ def _capture_stall(tag):
     if not own.strip():
         # Either the app really said nothing, or --pid cannot see it on this image. The tag lines
         # from the whole buffer settle which, and the classifier is told where they came from.
-        tagged = [l for l in full.splitlines() if re.search(r"YpPackRead|DbRun", l)]
+        tagged = [l for l in full.splitlines() if re.search(r"YpPackRead|YpDbRun|DbRun", l)]
         if tagged:
             own = ("# the pid filter read empty; these are the app's own tag lines from the full "
                    "buffer\n" + "\n".join(tagged[-400:]))
@@ -301,7 +337,8 @@ def _classify_stall(tag):
         return "unknown", []
     app = [l for l in lines if l.strip() and not l.startswith("(") and not l.startswith("#")]
     read_more = REPORT.get("stall", {}).get("app_read_bytes_during_stall")
-    started = [l for l in app if re.search(r"(?i)DbRun|DeviceDb.*(start|download|part)|served", l)]
+    started = [l for l in app
+               if re.search(r"(?i)YpPackRead|YpDbRun|DbRun|DeviceDb.*(start|download|part)|served", l)]
     failed = [l for l in app
               if re.search(r"(?i)IOException|SSL|UnknownHost|SocketTimeout|timed out|HTTP [45]\d\d|"
                            r"failed|refused|BadSignature|Rollback|Malformed|UnknownKey", l)]
@@ -441,11 +478,18 @@ def fresh_install_download():
         WARN.append("the app's log read empty right after a launch that wrote YpPerf spans; the "
                     "stall classifier will fall back to tag lines from the full buffer")
     adb("logcat", "-c")
-    if not tap_and_verify(["Start the download", "بدء التنزيل", "Download all", "تحميل الكل",
-                           "Download the database", "تحميل قاعدة البيانات"], "the download button"):
+    pressed = tap_and_verify(["Start the download", "بدء التنزيل", "Download all", "تحميل الكل",
+                               "Download the database", "تحميل قاعدة البيانات"],
+                              "the download button")
+    if not pressed:
         WARN.append("fresh install: no download control was found on the first-run screen")
         REPORT["first_run"] = {"found": False}
         return
+    # The card right after the press: on 1296 this is where the NotStarted or an error card shows,
+    # and it is the frame that says whether the button did anything at all.
+    shot("after-press")
+    REPORT["press"] = {k: pressed.get(k) for k in
+                       ("node_text", "point", "changed", "app_lines", "screen_after")}
     seconds, sizes = wait_for(FIRST_RUN, "download")
     print("  first run finished in %s s" % seconds)
     REPORT["first_run"] = {"seconds": seconds, "sizes": {n: sizes.get(n, 0) for n in FIRST_RUN}}
