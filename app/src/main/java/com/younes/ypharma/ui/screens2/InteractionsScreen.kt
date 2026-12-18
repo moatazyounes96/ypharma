@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -26,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -315,12 +319,13 @@ private fun InteractionsHeader(
     HeaderStatusBarColor(tokens.header, tokens.headerTop)
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(tokens.header)) {
-        // Tilted (-12°) interlocking nodes watermark at 11% white: never a medical cross (+).
+        // The mockup puts the interlocking mark at left:-14px top:14px, 108px, -12 degrees, 11%
+        // white. It hangs 14dp past the start edge, which is the left edge on the Arabic page.
         Canvas(
             Modifier
                 .size(108.dp)
                 .align(Alignment.TopEnd)
-                .offset(x = (-10).dp, y = 10.dp)
+                .offset(x = 14.dp, y = 14.dp)
                 .rotate(-12f),
         ) {
             val s = size.width / 120f
@@ -340,23 +345,22 @@ private fun InteractionsHeader(
         }
         Column(
             Modifier.padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                // Step 2's summary card is pulled up 28dp over this header on purpose, so the
-                // header keeps that much empty room at its foot: the dashes and the strength line
-                // stay above the card instead of being covered by it.
-                bottom = if (step >= 2) 56.dp else 12.dp,
+                start = 20.dp,
+                end = 20.dp,
+                top = 16.dp,
+                // The mockup's header is px-5 pt-4 pb-12 on steps 2 and 3 and pb-6 on step 1: the
+                // summary card is pulled 28dp up over the header, so the header keeps that room.
+                bottom = if (step >= 2) 48.dp else 24.dp,
             ),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     Box(
                         Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.10f))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                             .clickable(onClick = onBack),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -364,10 +368,10 @@ private fun InteractionsHeader(
                             if (arabic) YpIcons.ArrowRight else YpIcons.ArrowLeft,
                             if (arabic) "رجوع" else "Back",
                             Color.White,
-                            size = 18.dp,
+                            size = 16.dp,
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                 }
                 FlowRow(
                     verticalArrangement = Arrangement.Center,
@@ -375,66 +379,66 @@ private fun InteractionsHeader(
                     modifier = Modifier.weight(1f),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "ypharma",
-                        style = ddSt(15f, FontWeight.ExtraBold, Color.White),
-                        maxLines = 1,
-                    )
-                    Box(
-                        Modifier.padding(start = 3.dp, top = 6.dp).size(5.dp).clip(CircleShape)
-                            .background(Color(0xFFC81E42)),
-                    )
+                        Text(
+                            "ypharma",
+                            style = ddSt(20f, FontWeight.Black, Color.White),
+                            maxLines = 1,
+                        )
+                        Box(
+                            Modifier.padding(start = 4.dp, top = 8.dp).size(6.dp).clip(CircleShape)
+                                .background(Color(0xFFC81E42)),
+                        )
                     }
                     Box(
                         Modifier
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             if (arabic) "فاحص التداخلات" else "Interactions",
-                            style = ddSt(10f, FontWeight.ExtraBold, Color.White.copy(alpha = 0.92f)),
+                            style = ddSt(11f, FontWeight.Bold, Color.White.copy(alpha = 0.95f)),
                             maxLines = 1,
                         )
                     }
                 }
                 Box(
                     Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color.White.copy(alpha = 0.10f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(11.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                         .clickable(onClick = onReset),
                     contentAlignment = Alignment.Center,
                 ) {
                     YpIcon(YpIcons.Refresh, if (arabic) "فحص جديد" else "New check", Color.White, size = 16.dp)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             if (step == 1 || chosen == null) {
                 Text(
                     if (arabic) "اختيار الدواء الأول" else "Choose the first medicine",
-                    style = ddSt(17f, FontWeight.ExtraBold, Color.White),
+                    style = ddSt(22f, FontWeight.Black, Color.White),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    if (arabic) "ابحث بالاسم التجاري أو المادة الفعالة، ثم اقرأ ما يسجّله الملف عن تداخلاته."
-                    else "Search by trade name or active substance, then read what the file records for it.",
-                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.74f)),
+                    if (arabic) "ابدأ باختيار الدواء لمعرفة تداخلاته ودرجات خطورتها"
+                    else "Start by choosing the medicine, to see its interactions and their grades",
+                    style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.Bottom) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             chosen.name,
-                            style = ddSt(16f, FontWeight.ExtraBold, Color.White),
+                            style = ddSt(22f, FontWeight.Black, Color.White),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth(),
@@ -445,54 +449,64 @@ private fun InteractionsHeader(
                             DdLtr {
                                 Text(
                                     line.joinToString(" · "),
-                                    style = ddSt(11f, FontWeight.Medium, Color.White.copy(alpha = 0.72f)),
+                                    style = ddSt(12f, FontWeight.Medium, Color.White.copy(alpha = 0.70f)),
                                     maxLines = 1,
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color.White.copy(alpha = 0.12f))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
                             .clickable { onBack?.invoke() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Text(
                             if (arabic) "تغيير الدواء" else "Change medicine",
-                            style = ddSt(10.5f, FontWeight.ExtraBold, Color.White),
+                            style = ddSt(11f, FontWeight.ExtraBold, Color.White),
                             maxLines = 1,
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 for (i in 1..3) {
                     val active = i == step
                     val done = i < step
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    active -> Color(0xFFC81E42)
-                                    done -> tokens.emerald
-                                    else -> Color.White.copy(alpha = 0.20f)
-                                },
-                            ),
-                    )
+                    // The mockup's active dash carries a 10px crimson glow; Compose has no box-shadow,
+                    // so the dash draws a 6dp crimson elevation shadow instead.
+                    val dash = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .then(
+                            if (active) Modifier.shadow(
+                                elevation = 6.dp,
+                                shape = CircleShape,
+                                clip = false,
+                                ambientColor = Color(0xFFC81E42),
+                                spotColor = Color(0xFFC81E42),
+                            ) else Modifier,
+                        )
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                active -> Color(0xFFC81E42)
+                                done -> Color(0xFF34D399).copy(alpha = 0.90f)
+                                else -> Color.White.copy(alpha = 0.20f)
+                            },
+                        )
+                    Box(dash)
                 }
             }
         }
     }
 }
 
-/** Step 1: one clean search field and one card of rows, each carrying its own real count. */
+/** Step 1: one search card, one card of rows, each carrying its own real count. */
 @Composable
 private fun StepOne(
     tokens: DdTokens,
