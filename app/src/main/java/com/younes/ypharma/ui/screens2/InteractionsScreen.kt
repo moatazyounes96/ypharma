@@ -1633,12 +1633,12 @@ internal fun InteractionDetailSheetBody(
                 // at 200% font it cut the primary action off the first screen; it grows with the text.
                 .heightIn(max = if (LocalDensity.current.fontScale > 1.3f) 980.dp else 620.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(52.dp).clip(RoundedCornerShape(17.dp))
+                    Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
                         .background(Brush.linearGradient(level.gradient())),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1657,15 +1657,23 @@ internal fun InteractionDetailSheetBody(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    DdPill(
-                        level.title(arabic),
-                        background = level.tint().copy(alpha = 0.14f),
-                        foreground = level.tint(),
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    // The mockup's chip is 10px ink on the grade's gradient, 10/2 padding.
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(level.gradient()))
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            level.title(arabic),
+                            style = ddSt(10f, FontWeight.ExtraBold, Color.White),
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         partnerName(partner, arabic),
-                        style = ddSt(16f, FontWeight.ExtraBold, tokens.textPrimary),
+                        style = ddSt(14f, FontWeight.Black, tokens.textPrimary),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1678,20 +1686,26 @@ internal fun InteractionDetailSheetBody(
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            DdLtr {
+            Spacer(Modifier.height(6.dp))
+            // The pair, in the mockup's shape: the product's own substance, a crimson arrow, the
+            // partner. Both names come through partnerName, so neither side can draw blank.
+            val pair = listOfNotNull(
+                partner.ownIngredientName?.takeIf { it.isNotBlank() },
+                partnerName(partner, arabic),
+            ).joinToString("  ↔  ")
+            if (pair.isNotBlank()) {
                 Text(
-                    listOfNotNull(partner.ownIngredientName, partner.nameEn).joinToString("  ↔  "),
-                    style = ddSt(11.5f, FontWeight.Bold, tokens.textSecondary),
+                    pair,
+                    style = ddSt(11f, FontWeight.Bold, tokens.textSecondary),
                     maxLines = 2,
                 )
             }
 
             Spacer(Modifier.height(14.dp))
-            DdCard(tokens = tokens, radius = 18.dp, padding = 14.dp) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
                 Text(
                     if (arabic) "الآلية والأثر السريري" else "Mechanism and clinical effect",
-                    style = ddSt(10.5f, FontWeight.ExtraBold, level.tint()),
+                    style = ddSt(11f, FontWeight.ExtraBold, tokens.textSecondary),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1702,8 +1716,8 @@ internal fun InteractionDetailSheetBody(
                 DdDivider(tokens)
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (arabic) "التصرّف الموصى به" else "Recommended handling",
-                    style = ddSt(10.5f, FontWeight.ExtraBold, tokens.emerald),
+                    if (arabic) "التصرّف السريري الموصى به" else "Recommended clinical handling",
+                    style = ddSt(11f, FontWeight.ExtraBold, level.tint()),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1757,14 +1771,14 @@ internal fun InteractionDetailSheetBody(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(tokens.brand)
                     .clickable {
                         clipboard.setText(AnnotatedString(detailSummaryText(drug, partner, arabic, spacing)))
                         copied = true
                         if (spacing != null) onOpenReminders()
                     }
-                    .padding(vertical = 13.dp, horizontal = 12.dp),
+                    .padding(vertical = 12.dp, horizontal = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1844,18 +1858,34 @@ internal fun InteractionDetailSheetBody(
                 DdLtr {
                     Text(
                         "(" + codes.joinToString(" × ") + ")",
-                        style = ddSt(9f, FontWeight.Medium, tokens.textSecondary),
+                        style = ddSt(10f, FontWeight.Bold, tokens.textSecondary),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
         }
 }
 
-private fun partnerName(p: InteractionPartner, arabic: Boolean): String =
-    if (arabic) (p.nameAr?.takeIf { it.isNotBlank() } ?: p.nameEn) else p.nameEn
+/**
+ * The partner's name in the page's language, falling back to the other one when it is empty.
+ *
+ * The pack is not bilingual: 370,348 of its rows carry Arabic and only ~22,167 carry English, and
+ * the English column is empty - not null, empty - on the Arabic-only rows. Returning it directly
+ * drew a blank line where the substance should be on an English sheet, which is the defect the
+ * owner photographed. A name in the other language is always better than no name.
+ */
+private fun partnerName(p: InteractionPartner, arabic: Boolean): String {
+    val ar = p.nameAr?.takeIf { it.isNotBlank() }
+    val en = p.nameEn.takeIf { it.isNotBlank() }
+    return if (arabic) (ar ?: en ?: "") else (en ?: ar ?: "")
+}
 
-private fun partnerNameOf(s: com.younes.ypharma.data.InteractionSubstance, arabic: Boolean): String =
-    if (arabic) (s.nameAr?.takeIf { it.isNotBlank() } ?: s.nameEn) else s.nameEn
+private fun partnerNameOf(s: com.younes.ypharma.data.InteractionSubstance, arabic: Boolean): String {
+    val ar = s.nameAr?.takeIf { it.isNotBlank() }
+    val en = s.nameEn.takeIf { it.isNotBlank() }
+    return if (arabic) (ar ?: en ?: "") else (en ?: ar ?: "")
+}
 
 /** One row per partner substance, keeping the most serious grade the file records for it. */
 private fun partnerRows(
