@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.LayoutDirection
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import org.junit.After
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -145,6 +147,43 @@ private fun sampleProfile(covered: Boolean = true) = InteractionProfile(
     checkedNoneReason = null,
 )
 
+/**
+ * 526 partners: the median among the products that gained an interaction check today, so this is the
+ * ordinary screen and not a stress case. The rows are generated, and each one says so in its own
+ * mechanism line rather than only in this comment: a frame of a plausible-looking list must never be
+ * readable as the pack's real pairs.
+ *
+ * The grade shape is the pack's own: most partners are recorded without a grade, a long tail is
+ * moderate, fewer are minor, a handful major, and one contraindicated sits at the top.
+ */
+private fun manyPartners(total: Int = 526): List<InteractionPartner> {
+    val grades = ArrayList<String>(total)
+    repeat(1) { grades.add("contraindicated") }
+    repeat(18) { grades.add("major") }
+    repeat(210) { grades.add("moderate") }
+    repeat(60) { grades.add("minor") }
+    repeat(total - 289) { grades.add("unknown") }
+    return grades.mapIndexed { i, grade ->
+        InteractionPartner(
+            ingredientId = "fixture-$i",
+            nameEn = "Test substance ${i + 1}",
+            nameAr = null,
+            code = "YP-ING-9" + (i + 1).toString().padStart(4, '0'),
+            ownIngredientName = "Warfarin",
+            ownCode = "YP-ING-3124",
+            severity = grade,
+            mechanism = "Sample fixture row - generated for this frame, not from the interactions pack.",
+            management = null,
+            citation = null,
+            sourceName = "sample",
+            sourceUrl = null,
+            evidenceLevel = null,
+            lowEvidence = false,
+            withinProduct = false,
+        )
+    }
+}
+
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ar-rEG-w390dp-h1600dp-port-mdpi-keyshidden-nonav")
@@ -223,9 +262,12 @@ class InteractionsRedesignShotTest {
 
     /** Step 2 with a profile that carries all five grades. */
     private fun stepTwo(name: String, glass: Boolean, dark: Boolean) {
-        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
         InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile())
         shoot(name, glass, dark) { InteractionsScreen(arabic = true) }
+        // The unit is worded for the screen, not left in Latin (owner, 18 Dec 2026). Asserted as well
+        // as captured, because a frame showing "5 mg" would still look like a frame.
+        assertTrue(rule.onAllNodesWithText("مجم", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun stepTwoLight() = stepTwo("int-step2-light", glass = false, dark = false)
@@ -236,6 +278,23 @@ class InteractionsRedesignShotTest {
 
     @Test fun stepTwoGlassLight() = stepTwo("int-step2-glass-light", glass = true, dark = false)
 
+    /**
+     * The ordinary product: 526 partners, the median in the pack today.
+     *
+     * What this frame is for is the list at real scale - the card caps at 460dp and scrolls inside
+     * itself, the pill prints the total, and the grade line still adds up to it. The real-data path
+     * is not tested here: the app opens the pack on the phone every day, and a pack-reading test
+     * would prove that path rather than the scale (owner, 18 Dec 2026).
+     */
+    @Test fun stepTwoManyPartners() {
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile().copy(partners = manyPartners()))
+        shoot("int-step2-many-partners", glass = false, dark = false) { InteractionsScreen(arabic = true) }
+        // Several nodes carry the unit and the total, so these are presence checks, not one-node ones.
+        assertTrue(rule.onAllNodesWithText("مجم", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("526", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
     /** A product the file does not cover: the honest "غير مشمول" state, not a zero. */
     @Test fun stepTwoNoCoverage() {
         InteractionsFrameChosen = ChosenDrug(2L, "مستحضر غير مربوط", null, null)
@@ -245,7 +304,7 @@ class InteractionsRedesignShotTest {
 
     /** The same two screens at 200% font, which is where a fixed-height row or a pill gives way. */
     @Test fun stepTwoLargeFont() {
-        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
         InteractionsProfileOverride = ProfileLookup.Loaded(sampleProfile())
         shoot("int-step2-large-font", glass = false, dark = false, fontScale = 2f) { InteractionsScreen(arabic = true) }
     }
@@ -284,7 +343,7 @@ class InteractionsRedesignShotTest {
                             com.younes.ypharma.ui.screens2.InteractionDetailSheetBody(
                                 tokens = tokens,
                                 arabic = true,
-                                drug = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص"),
+                                drug = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص"),
                                 partner = partner,
                                 onOpenReminders = {},
                             )
@@ -302,7 +361,7 @@ class InteractionsRedesignShotTest {
     /** Step 3: one interaction in the sheet, with the interval the sentence states. */
     @Test fun stepThreeLight() {
         val profile = sampleProfile()
-        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان", "5 mg", "أقراص")
         InteractionsProfileOverride = ProfileLookup.Loaded(profile)
         InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
         shoot("int-step3-sheet-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
