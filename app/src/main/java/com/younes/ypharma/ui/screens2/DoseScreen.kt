@@ -41,6 +41,9 @@ import com.younes.ypharma.data.GenericDoseRule
 import com.younes.ypharma.data.sourceDosesByMethod
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDoseFigure
+import com.younes.ypharma.data.sourceDoseIndication
+import com.younes.ypharma.data.sourceDoseDailyTotal
+import com.younes.ypharma.data.sourceDoseElementalLine
 import com.younes.ypharma.data.PackageDetail
 import com.younes.ypharma.data.DoseRule
 import com.younes.ypharma.data.Resource
@@ -1278,7 +1281,7 @@ fun DoseScreen(
                                         style = ddSt(10.5f, FontWeight.Bold, tokens.brandInk),
                                     )
                                     Text(
-                                        row.indication ?: (if (arabic) "الغرض غير مسجل" else "No indication recorded"),
+                                        sourceDoseIndication(row, arabic) ?: (if (arabic) "الغرض غير مسجل" else "No indication recorded"),
                                         style = ddSt(14f, FontWeight.ExtraBold, tokens.textPrimary),
                                     )
                                     listOfNotNull(
@@ -2956,7 +2959,7 @@ private fun GenericDoseAnswer(
             // a range, so never promote it to a separate dose figure or calculate from it.
             val who = listOfNotNull(
                 if (arabic) r.populationAr ?: r.population else r.population,
-                r.indication,
+                sourceDoseIndication(r, arabic),
             ).joinToString(" · ")
             if (who.isNotBlank()) {
                 Text(who, style = ddSt(10.5f, FontWeight.Bold, tokens.emerald), maxLines = 2)
@@ -3031,21 +3034,26 @@ private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdT
     val figure = sourceDoseFigure(rule)
     DoseHeroCard(
         arabic = arabic,
-        label = rule.indication ?: (if (arabic) "الجرعة كما وردت في المصدر" else "Dose from the source"),
+        label = sourceDoseIndication(rule, arabic) ?: (if (arabic) "الجرعة كما وردت في المصدر" else "Dose from the source"),
         figure = figure,
         figureText = if (figure == null) rule.doseText else null,
+        sourceCells = true,
         chip = if (arabic) "من المصدر" else "From the source",
         chipInk = Color(0xFFFCD34D),
         cells = listOf(
             (if (arabic) "التكرار" else "Frequency") to rule.frequencyText,
             (if (arabic) "الأقصى يوميًا" else "Maximum daily") to rule.maxDailyText,
-            // Generic rows have no separate total. A maximum, or a figure in the text, is not a total.
-            (if (arabic) "الإجمالي" else "Daily total") to null,
+            (if (arabic) "الإجمالي" else "Daily total") to sourceDoseDailyTotal(rule) { ArNum.unit(it, arabic) },
         ),
         modifier = Modifier.testTag("source-dose-hero"),
     )
     Spacer(Modifier.height(8.dp))
     DdCard(tokens) {
+        sourceDoseElementalLine(rule, arabic) { ArNum.unit(it, arabic) }?.let { elemental ->
+            Text(elemental, style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                modifier = Modifier.testTag("source-dose-elemental"))
+            Spacer(Modifier.height(5.dp))
+        }
         Text(
             if (arabic) "هذه الجرعة كما وردت في المصدر، وليست جرعة محسوبة لمريض أو لتركيز معين."
             else "This dose is quoted from the source. It is not calculated for a patient or a specific strength.",
