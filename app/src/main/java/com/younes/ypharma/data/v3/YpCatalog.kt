@@ -430,13 +430,16 @@ object YpCatalog {
         // the manufacturer is never a fallback at all (Moa, 10 Dec 2026: Yasmin showed "باير").
         val formStdEn = prod.text("dosage_form_std_en") ?: prod.text("dosage_form_std")
         val formStdAr = prod.text("dosage_form_std_ar")
+        // Each part is cleaned before the join: cleanAtc strips bullets only at the start of a line,
+        // so cleaning the joined string leaves a stray bullet in the middle of the ATC line. A row
+        // with a code and no group word prints the code alone, never a dangling separator.
         val atcEn = listOfNotNull(
-            prod.text("atc_code"),
-            prod.text("atc_group_en")
+            com.younes.ypharma.data.LeafletText.cleanAtc(prod.text("atc_code")),
+            com.younes.ypharma.data.LeafletText.cleanAtc(prod.text("atc_group_en"))
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
         val atcAr = listOfNotNull(
-            prod.text("atc_code"),
-            prod.text("atc_group_ar")
+            com.younes.ypharma.data.LeafletText.cleanAtc(prod.text("atc_code")),
+            com.younes.ypharma.data.LeafletText.cleanAtc(prod.text("atc_group_ar"))
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
 
         // The column is price_egp. "price_from_egp" was asked for by this reader and by the search card
