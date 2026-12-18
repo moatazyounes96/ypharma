@@ -530,77 +530,164 @@ private fun StepOne(
     val missingInteractionsDb = InteractionsProfileOverride == null &&
         com.younes.ypharma.data.DeviceDb.interactionsDb(ctx) == null
 
-    DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
-        DdSearchField(
-            value = query,
-            onValueChange = onQuery,
-            placeholder = if (arabic) "اسم الدواء التجاري أو المادة الفعالة" else "Trade name or active substance",
-            tokens = tokens,
-            accent = tokens.brand,
-        )
-        if (indexMissing || missingInteractionsDb) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (arabic) "ملفات قاعدة البيانات غير مكتملة على هذا الهاتف. نزّلها من صفحة التحديثات ليعمل الفحص بدون إنترنت."
-                else "The database files are not complete on this phone. Download them from Updates so the check works offline.",
-                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
-            )
-            Spacer(Modifier.height(6.dp))
-            DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The mockup's search field is its own floating card with no inner box: 16dp corners, 14/12.
+        DdCard(tokens = tokens, radius = 16.dp, padding = 0.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BareSearchField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = if (arabic) "ابحث باسم الدواء أو المادة الفعالة..."
+                    else "Search by trade name or active substance...",
+                    ink = tokens.brand,
+                    textColor = tokens.textPrimary,
+                    placeholderColor = tokens.textSecondary,
+                    textSize = 13f,
+                    modifier = Modifier.weight(1f),
+                )
+                if (query.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.recessed)
+                            .clickable { onQuery("") }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text("✕", style = ddSt(11f, FontWeight.Bold, tokens.textSecondary))
+                    }
+                }
+            }
         }
-        if (searchError != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (arabic) "تعذر تحميل نتائج البحث. هذا ليس «لا توجد نتائج»، بل لم يصل الرد."
-                else "The search could not be loaded. That is not \"no matches\": the answer never arrived.",
-                style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
-            )
-            Spacer(Modifier.height(6.dp))
-            DdQuietButton(if (arabic) "إعادة المحاولة" else "Retry", tokens, onClick = onRetry, ink = tokens.brand)
-        } else if (!searching && query.trim().length >= 2 && results.isEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (arabic) "لا توجد نتائج مطابقة لِـ \"" + query.trim() + "\"." else "No matches for \"" + query.trim() + "\".",
-                style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
-            )
-        }
-    }
 
-    if (results.isNotEmpty()) {
-        DdCard(tokens = tokens, radius = 24.dp, padding = 4.dp) {
-            results.forEachIndexed { index, shown ->
-                if (index > 0) DdDivider(tokens)
-                val summary = summaries[shown.row.rowNo]
-                DrugPickRow(
-                    tokens = tokens,
-                    arabic = arabic,
-                    shown = shown,
-                    summary = summary,
-                    query = query.trim(),
-                    onPick = { onPick(shown) },
-                    onPickProductId = { pid -> onPickProductId(pid, shown.name) },
+        if (results.isNotEmpty()) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 0.dp) {
+                results.forEachIndexed { index, shown ->
+                    if (index > 0) DdDivider(tokens)
+                    DrugPickRow(
+                        tokens = tokens,
+                        arabic = arabic,
+                        shown = shown,
+                        summary = summaries[shown.row.rowNo],
+                        query = query.trim(),
+                        onPick = { onPick(shown) },
+                        onPickProductId = { pid -> onPickProductId(pid, shown.name) },
+                    )
+                }
+            }
+        }
+
+        if (indexMissing || missingInteractionsDb) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
+                Text(
+                    if (arabic) "ملفات قاعدة البيانات غير مكتملة على هذا الهاتف. نزّلها من صفحة التحديثات ليعمل الفحص بدون إنترنت."
+                    else "The database files are not complete on this phone. Download them from Updates so the check works offline.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+                Spacer(Modifier.height(6.dp))
+                DdQuietButton(if (arabic) "فتح صفحة التحديثات" else "Open Updates", tokens, onClick = onOpenUpdates, ink = tokens.brand)
+            }
+        }
+
+        if (searchError != null) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
+                Text(
+                    if (arabic) "تعذر تحميل نتائج البحث. هذا ليس «لا توجد نتائج»، بل لم يصل الرد."
+                    else "The search could not be loaded. That is not \"no matches\": the answer never arrived.",
+                    style = ddSt(11.5f, FontWeight.SemiBold, tokens.textPrimary, lh = 17f),
+                )
+                Spacer(Modifier.height(6.dp))
+                DdQuietButton(if (arabic) "إعادة المحاولة" else "Retry", tokens, onClick = onRetry, ink = tokens.brand)
+            }
+        } else if (!searching && query.trim().length >= 2 && results.isEmpty()) {
+            // The mockup's empty row: one centred line, 12px bold, muted, inside the list card.
+            DdCard(tokens = tokens, radius = 24.dp, padding = 0.dp) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (arabic) "لا توجد نتائج مطابقة لِـ \"" + query.trim() + "\"."
+                        else "No matches for \"" + query.trim() + "\".",
+                        style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+                    )
+                }
+            }
+        }
+
+        if (results.isEmpty() && query.trim().length < 2 && !indexMissing && !missingInteractionsDb && searchError == null) {
+            DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
+                Text(
+                    if (arabic) "ابدأ باسم الدواء" else "Start with a medicine name",
+                    style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (arabic) "يعرض الفاحص ما يسجّله ملف التداخلات عن المواد الفعالة لهذا الدواء، وكل مادة يتداخل معها."
+                    else "The checker shows what the interaction file records for this medicine's active substances, and every substance it interacts with.",
+                    style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
                 )
             }
         }
     }
+}
 
-    if (results.isEmpty() && query.trim().length < 2) {
-        DdCard(tokens = tokens, radius = 24.dp, padding = 16.dp) {
-            Text(
-                if (arabic) "ابدأ باسم الدواء" else "Start with a medicine name",
-                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (arabic) "يعرض الفاحص ما يسجّله ملف التداخلات عن المواد الفعالة لهذا الدواء، وكل مادة يتداخل معها."
-                else "The checker shows what the interaction file records for this medicine's active substances, and every substance it interacts with.",
-                style = ddSt(11.5f, FontWeight.Medium, tokens.textSecondary, lh = 17f),
+/**
+ * The mockup's bare search row: no box of its own, because the card it sits in is the box.
+ * Shared by step 1 and by the combobox header so the two read as the same control.
+ */
+@Composable
+private fun BareSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    ink: Color,
+    textColor: Color,
+    placeholderColor: Color,
+    textSize: Float,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        YpIcon(YpIcons.Search, null, ink, size = 16.dp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(
+                    placeholder,
+                    style = ddSt(textSize, FontWeight.SemiBold, placeholderColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = ddSt(textSize, FontWeight.SemiBold, textColor),
+                cursorBrush = SolidColor(ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
-/** One row in step 1: the medicine, its strength and substance, and a real count or the badge. */
+/** The strength capsule the mockup puts beside a medicine's name: 6dp corners, 9% of its own ink. */
+@Composable
+private fun StrengthChip(text: String, ink: Color) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(ink.copy(alpha = 0.09f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        DdLtr {
+            Text(text, style = ddSt(10f, FontWeight.ExtraBold, ink), maxLines = 1)
+        }
+    }
+}
+
+/** One row in step 1: the medicine, its strength and form, and a real count or the badge. */
 @Composable
 private fun DrugPickRow(
     tokens: DdTokens,
@@ -614,6 +701,7 @@ private fun DrugPickRow(
     val level = summary?.severityCounts?.keys?.let { worstLevel(it) }
     val linked = summary?.linked ?: true
     val covered = summary?.covered ?: false
+    val ink = level?.tint() ?: tokens.textSecondary
     Row(
         Modifier
             .fillMaxWidth()
@@ -621,13 +709,13 @@ private fun DrugPickRow(
                 val pid = shown.row.productId?.takeIf { it.isNotBlank() }
                 if (shown.row.rowNo > 0L) onPick() else if (pid != null) onPickProductId(pid)
             }
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(44.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(
                     Brush.linearGradient(
                         if (level != null) level.gradient()
@@ -645,62 +733,100 @@ private fun DrugPickRow(
                 },
                 null,
                 if (level != null) Color.White else tokens.textSecondary,
-                size = 22.dp,
+                size = 20.dp,
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                highlightMatch(shown.name, query),
-                style = ddSt(12.5f, FontWeight.Bold, tokens.textPrimary),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    highlightMatch(shown.name, query),
+                    style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                shown.strength?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.width(6.dp))
+                    // The mockup tints this capsule with the medicine's own colour, which this
+                    // screen does not carry; it takes the row's grade ink instead.
+                    StrengthChip(it, ink)
+                }
+            }
             val beside = listOfNotNull(
-                shown.strength?.takeIf { it.isNotBlank() },
                 shown.form?.takeIf { it.isNotBlank() },
                 shown.company?.takeIf { it.isNotBlank() },
             )
             if (beside.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DdLtr {
-                        Text(
-                            beside.joinToString(" · "),
-                            style = ddSt(10.5f, FontWeight.Medium, tokens.textSecondary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Text(
+                    beside.joinToString(" · "),
+                    style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
         Spacer(Modifier.width(8.dp))
         when {
-            !linked -> DdPill(
-                if (arabic) "غير مشمول" else "not covered",
-                background = tokens.recessed,
-                foreground = tokens.textSecondary,
-                border = tokens.recessedBorder,
-            )
-            covered && (summary?.partners ?: 0) > 0 -> DdPill(
-                (summary?.partners ?: 0).toString(),
-                background = (level ?: InteractionLevel.UNKNOWN).tint().copy(alpha = 0.14f),
-                foreground = (level ?: InteractionLevel.UNKNOWN).tint(),
-            )
-            summary?.checkedNone == true -> DdPill(
-                if (arabic) "لا سجل" else "no entry",
-                background = tokens.emeraldSurface,
-                foreground = tokens.emerald,
-                border = tokens.emeraldBorder,
-            )
-            else -> DdPill(
-                if (arabic) "غير مشمول" else "not covered",
-                background = tokens.recessed,
-                foreground = tokens.textSecondary,
-                border = tokens.recessedBorder,
-            )
+            !linked -> Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFF64748B).copy(alpha = 0.10f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (arabic) "غير مشمول" else "not covered",
+                    style = ddSt(10f, FontWeight.Bold, Color(0xFF64748B)),
+                    maxLines = 1,
+                )
+            }
+            covered && (summary?.partners ?: 0) > 0 -> Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(ink.copy(alpha = 0.10f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                DdLtr {
+                    Text(
+                        (summary?.partners ?: 0).toString(),
+                        style = ddSt(11f, FontWeight.ExtraBold, ink),
+                        maxLines = 1,
+                    )
+                }
+            }
+            summary?.checkedNone == true -> Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(tokens.emeraldSurface)
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (arabic) "لا سجل" else "no entry",
+                    style = ddSt(10f, FontWeight.ExtraBold, tokens.emerald),
+                    maxLines = 1,
+                )
+            }
+            else -> Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(Color(0xFF64748B).copy(alpha = 0.10f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (arabic) "غير مشمول" else "not covered",
+                    style = ddSt(10f, FontWeight.Bold, Color(0xFF64748B)),
+                    maxLines = 1,
+                )
+            }
         }
+        Spacer(Modifier.width(8.dp))
+        YpIcon(
+            if (arabic) YpIcons.ChevronLeft else YpIcons.ChevronRight,
+            null,
+            tokens.textSecondary.copy(alpha = 0.40f),
+            size = 16.dp,
+        )
     }
 }
 
