@@ -1171,7 +1171,7 @@ fun DetailScreen(
                     // under a guessed one. The community is being rebuilt fresh on Vercel with accounts,
                     // and when that lands posts and ratings key on product_id and this DR scheme dies with
                     // the old host. Do not build anything new on it.
-                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar, onSignIn)
+                    if (category == "drugs" && rowNo > 0) DrugCommunitySection(rowNo, ar)
                     Spacer(Modifier.height(40.dp))
                 }
             }
@@ -1251,67 +1251,29 @@ private fun relTime(ms: Long?, ar: Boolean): String {
 }
 
 @Composable
-private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit = {}) {
-    val scope = rememberCoroutineScope()
+private fun DrugCommunitySection(rowNo: Long, ar: Boolean) {
     val drugId = "DR" + (1000000L + rowNo)
     val revision = remember(rowNo) {
         java.security.MessageDigest.getInstance("SHA-256").digest("ypharma-app-drug:$rowNo".toByteArray()).joinToString("") { "%02x".format(it) }
     }
     var count by remember(drugId) { mutableStateOf(0) }
-    var ratingsFailed by remember(drugId) { mutableStateOf(false) }
     var avg by remember(drugId) { mutableStateOf<Double?>(null) }
-    var myRating by remember(drugId) { mutableStateOf(0) }
-    var comments by remember(drugId) { mutableStateOf<List<RatingComment>>(emptyList()) }
-    var dist by remember(drugId) { mutableStateOf(listOf(0, 0, 0, 0, 0)) }
-    var pick by remember(drugId) { mutableStateOf(0) }
-    var busy by remember(drugId) { mutableStateOf(false) }
-    var msg by remember(drugId) { mutableStateOf<String?>(null) }
-    var text by remember(drugId) { mutableStateOf("") }
-    var reload by remember(drugId) { mutableStateOf(0) }
-    fun errText(code: String?) = when (code) {
-        "AUTH_REQUIRED", "UNAUTHORIZED", "INVALID_TOKEN" -> if (ar) "سجّل الدخول لتقييم المعلومات وإضافة تعليق" else "Sign in to rate the information and add a comment"
-        "AUTH_UNAVAILABLE", "SERVICE_UNAVAILABLE" -> if (ar) "خدمة التقييم والتعليقات غير متاحة مؤقتًا. حاول لاحقًا." else "Ratings and comments are temporarily unavailable. Try again later."
-        "REVISION_CLOSED", "INVALID_DRUG_REF" -> if (ar) "غير متاح لهذا الدواء بعد" else "Not available for this drug yet"
-        null -> null
-        else -> (if (ar) "تعذر التنفيذ: " else "Failed: ") + code
-    }
     val preview = DetailReviewsPreviewOverride
     val signedIn = preview != null || !com.younes.ypharma.data.AuthStore.accessToken.isNullOrBlank()
-    LaunchedEffect(drugId, reload, signedIn) {
+    // Display only (owner decision, 18 Dec 2026): the card reads the summary and draws it. A guest
+    // is not asked to sign in and nothing here navigates; with no ratings it says so in one line.
+    LaunchedEffect(drugId, signedIn) {
         if (preview != null) {
             count = preview.count
             avg = preview.average
-            comments = preview.comments
-            dist = (1..5).map { n -> preview.comments.count { it.rating == n } }
-            msg = null
             return@LaunchedEffect
         }
-        if (!signedIn) {
-            msg = errText("AUTH_REQUIRED")
-            return@LaunchedEffect
-        }
+        if (!signedIn) return@LaunchedEffect
         val r = com.younes.ypharma.data.CommunityApi.ratingSummary(drugId, revision)
-        // A failed read is not a zero: with the request unanswered the header used to say "No ratings
-        // yet", which reads as a fact about the product rather than about the connection.
-        ratingsFailed = !r.ok
         if (r.ok) {
             count = r.data?.optInt("rating_count") ?: 0
             avg = if (r.data?.isNull("average_rating") == false) r.data?.optDouble("average_rating") else null
         }
-        if (r.ok) {
-            myRating = r.data?.optInt("my_rating", 0) ?: 0
-            if (pick == 0) pick = myRating
-            val dj = r.data?.optJSONObject("distribution")
-            dist = (1..5).map { dj?.optInt(it.toString(), 0) ?: 0 }
-            val arr = r.data?.optJSONArray("comments")
-            comments = if (arr == null) emptyList() else (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                RatingComment(o.optInt("rating"), o.optString("body"), o.optString("status"), o.optBoolean("mine", false),
-                    o.optString("first_name"),
-                    runCatching { java.time.OffsetDateTime.parse(o.optString("created_at")).toInstant().toEpochMilli() }.getOrNull())
-            }
-            msg = null
-        } else msg = errText(r.error)
     }
     val dd = ddTokens()
     Column(
@@ -1320,49 +1282,12 @@ private fun DrugCommunitySection(rowNo: Long, ar: Boolean, onSignIn: () -> Unit 
     ) {
         DdReviewsHeader(
             ar = ar,
-            countLabel = if (ratingsFailed) (if (ar) "مقدرناش نحمّل التقييمات" else "Couldn't load ratings")
-                         else if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
+            countLabel = if (count == 0) (if (ar) "لا توجد تقييمات بعد" else "No ratings yet")
                          else (if (ar) "$count تقييم" else "$count ratings"),
             tokens = dd,
         )
-        if (!signedIn) {
-            DdReviewsGuest(ar, dd, onSignIn)
-        } else {
-            DdCard(dd, padding = 16.dp) {
-                DdReviewsSignedIn(
-                    ar = ar,
-                    count = count,
-                    average = avg,
-                    pick = pick,
-                    onPick = { pick = it },
-                    text = text,
-                    onText = { text = it },
-                    onSend = {
-                        scope.launch {
-                            busy = true
-                            val r = com.younes.ypharma.data.CommunityApi.rate(drugId, revision, pick, text.trim().ifEmpty { null })
-                            busy = false
-                            if (r.ok) { myRating = pick; text = ""; msg = null; reload++ } else msg = errText(r.error)
-                        }
-                    },
-                    sendEnabled = pick > 0 && !busy,
-                    comments = comments.map {
-                        DdReviewItem(
-                            name = it.name.ifBlank { if (ar) "مستخدم" else "User" },
-                            rating = it.rating,
-                            body = it.body,
-                            whenText = relTime(it.whenMs, ar),
-                            pending = it.status == "pending",
-                        )
-                    },
-                    tokens = dd,
-                )
-            }
-        }
+        DdReviewsDisplayOnly(ar = ar, count = count, average = avg, tokens = dd)
     }
-    // The guest card carries the sign-in prompt itself, so the red line would be the same
-    // sentence twice. It stays for failures that happen while signed in.
-    if (signedIn) msg?.let { Text(it, color = ddTokens().accentDanger, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
 }
 
 /**

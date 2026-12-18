@@ -919,6 +919,45 @@ internal fun DdReviewsHeader(ar: Boolean, countLabel: String, tokens: DdTokens) 
     }
 }
 
+/**
+ * Display-only ratings (owner decision, 18 Dec 2026): the field shows the stars the medicine has
+ * and nothing else - no star input, no comment field, no send button, no route out of the page.
+ * When the medicine has no ratings it says so in one plain line instead of inviting an action.
+ */
+@Composable
+internal fun DdReviewsDisplayOnly(ar: Boolean, count: Int, average: Double?, tokens: DdTokens) {
+    DdCard(tokens, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (count > 0 && average != null) {
+                DdLtr {
+                    Text(
+                        String.format(java.util.Locale.US, "%.1f", average),
+                        style = ddSt(30f, FontWeight.ExtraBold, tokens.textPrimary, 32f),
+                        maxLines = 1,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val filled = Math.round(average).toInt()
+                        for (n in 1..5) DdStar(13.dp, if (n <= filled) Color(0xFFF2A21B) else tokens.textSecondary.copy(alpha = 0.35f))
+                    }
+                    Text(
+                        if (ar) "$count تقييم" else if (count == 1) "1 rating" else "$count ratings",
+                        style = ddSt(11.5f, FontWeight.Normal, tokens.textSecondary),
+                    )
+                }
+            } else {
+                Text(
+                    if (ar) "لا توجد تقييمات بعد" else "No ratings yet",
+                    style = ddSt(13f, FontWeight.SemiBold, tokens.textSecondary),
+                    modifier = Modifier.weight(1f),
+                    softWrap = true,
+                )
+            }
+        }
+    }
+}
+
 /** Guest state: one compressed bar, no stars and no field to fill in. */
 @Composable
 internal fun DdReviewsGuest(ar: Boolean, tokens: DdTokens, onSignIn: () -> Unit) {
