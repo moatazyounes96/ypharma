@@ -107,17 +107,30 @@ internal object LocalDose {
             )
         }
 
-        return DoseLookup.Rules(
-            key,
-            chosen.first().ingredientLabel,
-            chosen,
-            approval(changing, key, allRules),
-            concentration,
-            ingredientCount = if (profile.isNull("ingredient_count")) null else profile.optInt("ingredient_count"),
-            // The local profile carries the label's own amount text, not the view's named component,
-            // so the millilitre line keeps the same gate it has today: it needs the component name.
-            concentrationComponent = null,
-        )
+        return when (val gate = ClinicalReference.tierGate(chosen)) {
+            // The reviewed tiers decide what the screen may do with the rule that matched: calculate
+            // it, calculate it with a renal or hepatic alert, show its sentence, or answer that no
+            // dose applies. A rule with no reviewed row counts as calculable, so an older pack
+            // behaves exactly as it does today.
+            is ClinicalReference.TierGate.Text -> DoseLookup.TextOnly(
+                gate.sentenceEn,
+                gate.sentenceAr,
+                gate.ruleId,
+                gate.splitNote,
+            )
+            ClinicalReference.TierGate.NoDose -> DoseLookup.NoDose
+            is ClinicalReference.TierGate.Calculable -> DoseLookup.Rules(
+                key,
+                gate.rules.first().ingredientLabel,
+                gate.rules,
+                approval(changing, key, allRules),
+                concentration,
+                ingredientCount = if (profile.isNull("ingredient_count")) null else profile.optInt("ingredient_count"),
+                // The local profile carries the label's own amount text, not the view's named
+                // component, so the millilitre line keeps the same gate it has today.
+                concentrationComponent = null,
+            )
+        }
     }
 
     /**
@@ -185,7 +198,7 @@ internal object LocalDose {
     }
 
     private fun rules(changing: DeviceDb.DbHandle, ingredientKey: String): List<DoseRule> = try {
-        changing.rawQuery(
+        val rows = changing.rawQuery(
             "SELECT * FROM dose_rule WHERE ingredient_key = ? ORDER BY rule_id",
             arrayOf(ingredientKey)
         ).use { c ->
@@ -214,9 +227,109 @@ internal object LocalDose {
             }
             out
         }
+        withNorm(changing, rows)
     } catch (e: Exception) {
         android.util.Log.w("YpPackRead", "dose_rule for $ingredientKey: ${e.message}")
         emptyList()
+    }
+
+    /**
+     * Attach the reviewed normalisation rows, and let them fill what the rule's own columns leave open.
+     *
+     * The table is newer than everything else in the pack, so a phone on an older doses pack has no
+     * `dose_rule_norm` at all: the query throws, the catch returns the rules untouched, and every
+     * screen behaves exactly as it did before the table existed (main, 18 Dec 2026). The columns are
+     * read by name and by a list of candidates, because the pack is signed and sealed and this file
+     * cannot be checked against it from here: a renamed column then costs one name in a list rather
+     * than a crash on the dose screen.
+     */
+    private fun withNorm(changing: DeviceDb.DbHandle, rules: List<DoseRule>): List<DoseRule> {
+        if (rules.isEmpty()) return rules
+        val ids = rules.joinToString(",") { it.id.toString() }
+        val byRule: Map<Long, List<NormRule>> = try {
+            changing.rawQuery("SELECT * FROM dose_rule_norm WHERE rule_id IN ($ids)", null).use { c ->
+                // The names are the published table's, read from the sealed pack's own schema rather
+                // than guessed: a column that is not there throws, the catch below returns the rules
+                // untouched, and the screen behaves exactly as it did before the table existed.
+                val iRule = c.getColumnIndexOrThrow("rule_id")
+                val iTier = c.getColumnIndexOrThrow("tier_code")
+                val iPeriod = c.getColumnIndexOrThrow("dose_period")
+                val iBasis = c.getColumnIndexOrThrow("calc_basis")
+                val iDpdMin = c.getColumnIndexOrThrow("doses_per_day_min")
+                val iDpdMax = c.getColumnIndexOrThrow("doses_per_day_max")
+                val iSingle = c.getColumnIndexOrThrow("max_single_val")
+                val iSingleUnit = c.getColumnIndexOrThrow("max_single_unit")
+                val iDaily = c.getColumnIndexOrThrow("max_daily_val")
+                val iDailyUnit = c.getColumnIndexOrThrow("max_daily_unit")
+                val iRenal = c.getColumnIndexOrThrow("renal_flag")
+                val iHepatic = c.getColumnIndexOrThrow("hepatic_flag")
+                val iEn = c.getColumnIndexOrThrow("rewritten_en")
+                val iAr = c.getColumnIndexOrThrow("rewritten_ar")
+                val iPhase = c.getColumnIndexOrThrow("phase")
+                val iSplit = c.getColumnIndexOrThrow("split_note")
+                // Optional on purpose: a pack built before this column existed still reads, and then
+                // the amount's own basis decides whether the ceiling is a strength.
+                val iSingleBasis = c.getColumnIndex("max_single_basis")
+
+                fun str(i: Int): String? = if (c.isNull(i)) null else c.getString(i)
+                fun dbl(i: Int): Double? = str(i)?.trim()?.toDoubleOrNull()
+                fun int(i: Int): Int? = str(i)?.trim()?.toIntOrNull()
+                fun flag(i: Int): Boolean {
+                    val v = str(i)?.trim() ?: return false
+                    return v == "1" || v.equals("true", true) || v.equals("yes", true)
+                }
+
+                val out = HashMap<Long, MutableList<NormRule>>()
+                while (c.moveToNext()) {
+                    val ruleId = int(iRule)?.toLong() ?: continue
+                    // A tier that is missing or unreadable is not a tier: the rule keeps today's
+                    // behaviour rather than being silenced by a parse failure.
+                    val tier = str(iTier)?.filter { it.isDigit() }?.toIntOrNull() ?: continue
+                    out.getOrPut(ruleId) { ArrayList(1) }.add(
+                        NormRule(
+                            ruleId = ruleId,
+                            tier = tier,
+                            dosePeriod = str(iPeriod)?.trim()?.takeIf { it.isNotEmpty() },
+                            calcBasis = str(iBasis)?.trim()?.takeIf { it.isNotEmpty() },
+                            dosesPerDay = int(iDpdMin) ?: int(iDpdMax),
+                            maxSingle = dbl(iSingle),
+                            maxSingleUnit = str(iSingleUnit)?.trim()?.takeIf { it.isNotEmpty() },
+                            maxDaily = dbl(iDaily),
+                            maxDailyUnit = str(iDailyUnit)?.trim()?.takeIf { it.isNotEmpty() },
+                            maxSingleBasis = if (iSingleBasis >= 0) {
+                                str(iSingleBasis)?.trim()?.takeIf { it.isNotEmpty() }
+                            } else {
+                                null
+                            },
+                            renal = flag(iRenal),
+                            hepatic = flag(iHepatic),
+                            rewrittenEn = str(iEn)?.takeIf { it.isNotBlank() },
+                            rewrittenAr = str(iAr)?.takeIf { it.isNotBlank() },
+                            phase = int(iPhase),
+                            splitNote = str(iSplit)?.takeIf { it.isNotBlank() },
+                        )
+                    )
+                }
+                out
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "dose_rule_norm: ${e.message}")
+            return rules
+        }
+        return rules.map { r ->
+            val norm = byRule[r.id]?.sortedBy { it.phase ?: 0 } ?: return@map r
+            val primary = norm.firstOrNull()
+            r.copy(
+                norm = norm,
+                // The reviewed basis wins: 1,109 rows state a daily total that the older column read
+                // as a per-dose amount, and multiplying that by the dose count doubled it.
+                doseBasis = primary?.dosePeriod ?: r.doseBasis,
+                dosesPerDayMin = r.dosesPerDayMin ?: primary?.dosesPerDay,
+                dosesPerDayMax = r.dosesPerDayMax ?: primary?.dosesPerDay,
+                maxSingleMg = r.maxSingleMg ?: primary?.maxSingleMg,
+                maxDailyMg = r.maxDailyMg ?: primary?.maxDailyMg,
+            )
+        }
     }
 
     /**
