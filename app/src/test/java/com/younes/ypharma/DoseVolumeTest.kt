@@ -99,6 +99,7 @@ class DoseVolumeTest {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
+            stage = 4,
             lookup = DoseLookup.Rules(
                 ingredientKey = doseRule.ingredientKey,
                 ingredientLabel = doseRule.ingredientLabel,
