@@ -1,9 +1,9 @@
 test log
-run: 50263949868
-commit: 07667ad
-branch: release/1301
-when: 2026-12-18T09:16:25Z
+run: 50270556004
+commit: 602414e
+branch: release/1302
+when: 2026-12-18T09:58:13Z
 
-classes: 91  tests: 528  failures: 0  errors: 0  skipped: 0
+classes: 93  tests: 532  failures: 0  errors: 0  skipped: 0
 
 no failing test case
