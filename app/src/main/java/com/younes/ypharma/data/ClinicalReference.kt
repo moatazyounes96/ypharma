@@ -269,6 +269,15 @@ sealed class DoseLookup {
         val detail: String? = null
     ) : DoseLookup()
 
+    /**
+     * The dose rows the shipped pack actually carries, read through `product_dose_link` and
+     * `dose_rule_generic` or `combination_dose_rule`.
+     *
+     * This is the fall-through, not the first answer: a reviewed profile outranks a quoted row
+     * every time (main, 18 Dec 2026).
+     */
+    data class Generic(val product: ProductDose) : DoseLookup()
+
     /** The catalogue packs the dose read needs are not on this phone yet. */
     data object NotInstalled : DoseLookup()
     data class Failed(val message: String) : DoseLookup()
@@ -479,23 +488,59 @@ object ClinicalReference {
             // The rules are in the changing catalogue on the phone, and there is no host path left
             // to fall back to: a read that cannot be answered says which file is missing.
             if (ctx == null) return@withContext DoseLookup.NotInstalled
-            try {
-                LocalDose.lookup(ctx, productId)?.let { return@withContext it }
+            // 1. The reviewed profile answers first, and any answer it gives other than "no row"
+            //    stands: a reviewed rule outranks a quoted one every time (main, 18 Dec 2026).
+            val reviewed = try {
+                LocalDose.lookup(ctx, productId)
             } catch (_: Exception) {
-                // A local read that cannot run is a missing answer, not a reason to build a URL.
+                null
             }
-            DoseLookup.NotInstalled
+            if (reviewed != null && reviewed !is DoseLookup.NotCovered) return@withContext reviewed
+            // 2. No reviewed row: the rows the pack carries, through the link table, reading both
+            //    the dose_key (dose_rule_generic) and the set_key (combination_dose_rule) paths.
+            val generic = try {
+                LocalDoseGeneric.lookup(ctx, productId)
+            } catch (_: Exception) {
+                GenericDoseLookup.NotInstalled
+            }
+            if (generic is GenericDoseLookup.Loaded && generic.product.shownRules.isNotEmpty()) {
+                return@withContext DoseLookup.Generic(generic.product)
+            }
+            // 3. Nothing anywhere: the honest empty answer, and a pack that does not fit the build
+            //    stays a defect rather than becoming an absence of data.
+            when {
+                reviewed != null -> reviewed
+                generic is GenericDoseLookup.NotInstalled -> DoseLookup.NotInstalled
+                generic is GenericDoseLookup.Failed -> DoseLookup.Failed(generic.message)
+                else -> DoseLookup.NotCovered
+            }
         }
 
     /** Offline dose rules lookup directly by catalogue product_id UUID. */
     suspend fun doseRulesForProductId(productId: String, ctx: Context? = null): DoseLookup =
         withContext(Dispatchers.IO) {
             if (ctx == null) return@withContext DoseLookup.NotInstalled
-            try {
-                LocalDose.lookupByProductId(ctx, productId)?.let { return@withContext it }
+            // Same order as the row lookup: the reviewed profile first, the pack's own rows second.
+            val reviewed = try {
+                LocalDose.lookupByProductId(ctx, productId)
             } catch (_: Exception) {
+                null
             }
-            DoseLookup.NotInstalled
+            if (reviewed != null && reviewed !is DoseLookup.NotCovered) return@withContext reviewed
+            val generic = try {
+                LocalDoseGeneric.lookupByProductUuid(ctx, productId)
+            } catch (_: Exception) {
+                GenericDoseLookup.NotInstalled
+            }
+            if (generic is GenericDoseLookup.Loaded && generic.product.shownRules.isNotEmpty()) {
+                return@withContext DoseLookup.Generic(generic.product)
+            }
+            when {
+                reviewed != null -> reviewed
+                generic is GenericDoseLookup.NotInstalled -> DoseLookup.NotInstalled
+                generic is GenericDoseLookup.Failed -> DoseLookup.Failed(generic.message)
+                else -> DoseLookup.NotCovered
+            }
         }
 
     /** Form filters met in the data that this build does not recognise. Fails closed, keeps a trace. */
@@ -638,11 +683,11 @@ object ClinicalReference {
         ctx: android.content.Context? = null,
     ): ProfileLookup = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext ProfileLookup.NotInstalled
-        // The five-pack build keys the pairs by the file's own codes; the old changing file does not
-        // have those columns. Ask the pack reader first and fall back to the old one, so one build
-        // works on a phone with either data set.
-        LocalInteractionsFivePack.profileForRow(ctx, productId)?.let { return@withContext it }
-        LocalInteractions.profileForRow(ctx, productId) ?: return@withContext ProfileLookup.NotInstalled
+        // The pair file is keyed by its own codes, and the pack reader is the only thing that reads
+        // it. The old fallback that asked interaction_pair for ingredient_a_id / ingredient_b_id is
+        // gone: no shipped pack has those columns, so it could only answer "nothing found" and hid
+        // the fact that there was no second reader at all.
+        return@withContext LocalInteractionsFivePack.profileForRow(ctx, productId) ?: ProfileLookup.NotInstalled
     }
 
     /** The one number a search row shows: how many substances the file records against a product. */
@@ -651,7 +696,7 @@ object ClinicalReference {
         ctx: android.content.Context? = null,
     ): RowInteractionSummary? = withContext(Dispatchers.IO) {
         if (ctx == null) return@withContext null
-        LocalInteractionsFivePack.summaryForRow(ctx, productId) ?: LocalInteractions.summaryForRow(ctx, productId)
+        LocalInteractionsFivePack.summaryForRow(ctx, productId)
     }
 
     suspend fun labelInteractions(
