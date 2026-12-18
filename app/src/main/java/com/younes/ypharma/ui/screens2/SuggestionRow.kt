@@ -43,7 +43,10 @@ internal fun shownSuggestions(
     val fileRow = row.productId?.let { StaticCatalog.rowFor(ctx, it) }
     val ident = row.productId?.let { StaticCatalog.identityFor(ctx, it) }
     val name = cleanTradeName(if (arabic) (row.tradeNameAr ?: row.tradeNameEn) else row.tradeNameEn)
+    // «غير محدد» is not a strength: it is dropped here, which is upstream of the suggestion list,
+    // the interaction picker and the dose cards that all read this value.
     val strength = totalStrength(fileRow?.strength ?: row.sEn ?: row.sAr)
+        ?.takeIf { !isPlaceholderStrength(it) }
     // The product's own form first, then the canonical form the file keeps for it: some products
     // carry no form row of their own, which is why that line was blank for Augmentin.
     val form = DosageForms.display(
