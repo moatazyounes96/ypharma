@@ -98,6 +98,13 @@ internal fun DoseHeroCard(
     mgPill: String? = null,
     /** The unit-type line under the figure, e.g. "مل بالسرنجة". */
     unitLine: String? = null,
+    /**
+     * A warning that belongs to the answer itself, drawn inside the card under the figure.
+     *
+     * It is not a chip and it is not collapsible: a renal or hepatic caution a reader can tap past is
+     * a caution that was not given, and the chip slot already means provenance (main, 18 Dec 2026).
+     */
+    alert: String? = null,
     /** The trust chip in the card's corner: sourced rule, capped, undocumented, no rule. */
     chip: String? = null,
     chipInk: Color = Color(0xFF6EE7B7),
@@ -168,6 +175,22 @@ internal fun DoseHeroCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (!alert.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFFFC24B).copy(alpha = 0.16f))
+                            .border(1.dp, Color(0xFFFFC24B).copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            alert,
+                            style = ddSt(11f, FontWeight.ExtraBold, Color(0xFFFFD27A)),
+                            maxLines = 3,
+                        )
+                    }
                 }
             }
             if (!chip.isNullOrBlank()) {
