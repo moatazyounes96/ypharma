@@ -1,0 +1,8 @@
+{
+  "stall_outcome": {
+    "outcome": "A? the app logged, but nothing about the download",
+    "evidence": [
+      "12-18 04:12:05.367 I/AppsFilter(  493): interaction: PackageSetting{ced24fd com.ypharma.app/10167} -> PackageSetting{b7a7443 com.google.android.googlequicksearchbox/10123} BLOCKED"
+    ]
+  }
+}

@@ -1,0 +1,800 @@
+12-18 04:11:27.157 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/uP5K0bDKVmQAAAAk/night-night-goodnight.gif)
+12-18 04:11:27.170 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057498
+12-18 04:11:27.171 D/abkp    ( 3199): Starting download: https://c.tenor.com/TNJpGq2142QAAAAk/snow-globe-travel.gif
+12-18 04:11:27.171 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/TNJpGq2142QAAAAk/snow-globe-travel.gif)
+12-18 04:11:27.182 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057499
+12-18 04:11:27.184 D/abkp    ( 3199): Starting download: https://c.tenor.com/_rP7fvDOV2AAAAAk/the-sims-the-sims4.gif
+12-18 04:11:27.184 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/_rP7fvDOV2AAAAAk/the-sims-the-sims4.gif)
+12-18 04:11:27.195 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057500
+12-18 04:11:27.197 D/abkp    ( 3199): Starting download: https://c.tenor.com/OLs6cg5675cAAAAk/im-thankful-for-happy-thanksgiving.gif
+12-18 04:11:27.197 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/OLs6cg5675cAAAAk/im-thankful-for-happy-thanksgiving.gif)
+12-18 04:11:27.208 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057501
+12-18 04:11:27.218 D/abkp    ( 3199): Starting download: https://c.tenor.com/QPjF0-82sgQAAAAk/happy-hanukkah-menorah.gif
+12-18 04:11:27.218 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/QPjF0-82sgQAAAAk/happy-hanukkah-menorah.gif)
+12-18 04:11:27.221 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057502
+12-18 04:11:27.225 D/abkp    ( 3199): Starting download: https://c.tenor.com/o8Fg8s-74XUAAAAk/cheers-merry-christmas-eve.gif
+12-18 04:11:27.225 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/o8Fg8s-74XUAAAAk/cheers-merry-christmas-eve.gif)
+12-18 04:11:27.232 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057503
+12-18 04:11:27.234 D/abkp    ( 3199): Starting download: https://c.tenor.com/pLKpB7goR7wAAAAk/merry-christmas-dancing.gif
+12-18 04:11:27.234 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/pLKpB7goR7wAAAAk/merry-christmas-dancing.gif)
+12-18 04:11:27.247 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057504
+12-18 04:11:27.254 D/abkp    ( 3199): Starting download: https://c.tenor.com/Z_ddd7u8q0cAAAAk/merry-christmas-dancing.gif
+12-18 04:11:27.254 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/Z_ddd7u8q0cAAAAk/merry-christmas-dancing.gif)
+12-18 04:11:27.259 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057505
+12-18 04:11:27.262 D/abkp    ( 3199): Starting download: https://c.tenor.com/t784Fy203h4AAAAk/merry-christmas-snow.gif
+12-18 04:11:27.262 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/t784Fy203h4AAAAk/merry-christmas-snow.gif)
+12-18 04:11:27.268 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057506
+12-18 04:11:27.273 D/abkp    ( 3199): Starting download: https://c.tenor.com/BqjGdBESSY0AAAAk/happy-thanksgiving-thanksgiving.gif
+12-18 04:11:27.273 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/BqjGdBESSY0AAAAk/happy-thanksgiving-thanksgiving.gif)
+12-18 04:11:27.277 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057507
+12-18 04:11:27.282 D/abkp    ( 3199): Starting download: https://c.tenor.com/1Kqhr0EyU2cAAAAk/thanksgiving-happy-thanksgiving.gif
+12-18 04:11:27.282 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/1Kqhr0EyU2cAAAAk/thanksgiving-happy-thanksgiving.gif)
+12-18 04:11:27.288 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057508
+12-18 04:11:27.295 D/abkp    ( 3199): Starting download: https://c.tenor.com/2cqZUvCW_HIAAAAk/happy-thankgiving-thanksgiving-dinner.gif
+12-18 04:11:27.295 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/2cqZUvCW_HIAAAAk/happy-thankgiving-thanksgiving-dinner.gif)
+12-18 04:11:27.296 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057509
+12-18 04:11:27.314 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057510
+12-18 04:11:27.315 D/abkp    ( 3199): Starting download: https://c.tenor.com/dX8a-NhL_48AAAAk/food-coma-youtube.gif
+12-18 04:11:27.315 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/dX8a-NhL_48AAAAk/food-coma-youtube.gif)
+12-18 04:11:27.317 D/abkp    ( 3199): Starting download: https://c.tenor.com/-cyCXLhWsLMAAAAk/dance-dancing.gif
+12-18 04:11:27.318 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/-cyCXLhWsLMAAAAk/dance-dancing.gif)
+12-18 04:11:27.537 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057511
+12-18 04:11:27.539 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057512
+12-18 04:11:27.542 D/abkp    ( 3199): Starting download: https://c.tenor.com/uO7brRaIL1sAAAAk/happy-holidays-ho-ho-ho.gif
+12-18 04:11:27.542 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/uO7brRaIL1sAAAAk/happy-holidays-ho-ho-ho.gif)
+12-18 04:11:27.544 D/abkp    ( 3199): Starting download: https://c.tenor.com/-bogOnQa-HgAAAAk/hanukkah-happy-hanukkah.gif
+12-18 04:11:27.544 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/-bogOnQa-HgAAAAk/hanukkah-happy-hanukkah.gif)
+12-18 04:11:27.741 V/installd(  421): DexInv: --- END '/data/app/~~8BhniNYhC-SPKXQUjG1f-A==/com.ypharma.app-FA4Trnd67fd68IGDjn1q8g==/base.apk' (success) ---
+12-18 04:11:27.761 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057513
+12-18 04:11:27.761 I/dex2oat32( 5928): setting boot class path to /apex/com.android.art/javalib/core-oj.jar:/apex/com.android.art/javalib/core-libart.jar:/apex/com.android.art/javalib/core-icu4j.jar:/apex/com.android.art/javalib/okhttp.jar:/apex/com.android.art/javalib/bouncycastle.jar:/apex/com.android.art/javalib/apache-xml.jar:/system/framework/framework.jar:/system/framework/ext.jar:/system/framework/telephony-common.jar:/system/framework/voip-common.jar:/system/framework/ims-common.jar:/system/framework/framework-atb-backward-compatibility.jar
+12-18 04:11:27.762 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057514
+12-18 04:11:27.764 D/abkp    ( 3199): Starting download: https://c.tenor.com/onl8zh2_RVQAAAAk/hanukkah-happy-hanukkah.gif
+12-18 04:11:27.764 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/onl8zh2_RVQAAAAk/hanukkah-happy-hanukkah.gif)
+12-18 04:11:27.765 D/abkp    ( 3199): Starting download: https://c.tenor.com/LlGR2YC8B58AAAAk/happy-holidays-ho-ho-ho.gif
+12-18 04:11:27.765 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/LlGR2YC8B58AAAAk/happy-holidays-ho-ho-ho.gif)
+12-18 04:11:27.777 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057515
+12-18 04:11:27.778 D/abkp    ( 3199): Starting download: https://c.tenor.com/qBBLYAzWTEoAAAAk/hanukkah-chanukah.gif
+12-18 04:11:27.778 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/qBBLYAzWTEoAAAAk/hanukkah-chanukah.gif)
+12-18 04:11:27.790 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057516
+12-18 04:11:27.791 D/abkp    ( 3199): Starting download: https://c.tenor.com/pw9VD9_S748AAAAk/hanukkah-chanukah.gif
+12-18 04:11:27.791 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/pw9VD9_S748AAAAk/hanukkah-chanukah.gif)
+12-18 04:11:27.803 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057517
+12-18 04:11:27.805 D/abkp    ( 3199): Starting download: https://c.tenor.com/LFQAwoWiLJ8AAAAk/merry-xmas-xmas.gif
+12-18 04:11:27.805 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/LFQAwoWiLJ8AAAAk/merry-xmas-xmas.gif)
+12-18 04:11:27.817 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057518
+12-18 04:11:27.819 D/abkp    ( 3199): Starting download: https://c.tenor.com/T1c0HuuixLYAAAAk/hohoho-santa.gif
+12-18 04:11:27.819 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/T1c0HuuixLYAAAAk/hohoho-santa.gif)
+12-18 04:11:27.829 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057519
+12-18 04:11:27.830 D/abkp    ( 3199): Starting download: https://c.tenor.com/p_Fc6sCPEn4AAAAk/waving-molang.gif
+12-18 04:11:27.830 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/p_Fc6sCPEn4AAAAk/waving-molang.gif)
+12-18 04:11:27.843 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057520
+12-18 04:11:27.852 D/abkp    ( 3199): Starting download: https://c.tenor.com/TvBQajdvdtoAAAAk/animals-decorating-molang.gif
+12-18 04:11:27.852 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/TvBQajdvdtoAAAAk/animals-decorating-molang.gif)
+12-18 04:11:27.856 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057521
+12-18 04:11:27.866 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057522
+12-18 04:11:27.875 D/abkp    ( 3199): Starting download: https://c.tenor.com/8-GZs9c2eNoAAAAk/merry-christmas-molang.gif
+12-18 04:11:27.875 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/8-GZs9c2eNoAAAAk/merry-christmas-molang.gif)
+12-18 04:11:27.876 D/abkp    ( 3199): Starting download: https://c.tenor.com/fwRmoC3PbKgAAAAk/angkukuehgirl-angkukuehgirlandfriends.gif
+12-18 04:11:27.876 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/fwRmoC3PbKgAAAAk/angkukuehgirl-angkukuehgirlandfriends.gif)
+12-18 04:11:27.890 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057523
+12-18 04:11:27.893 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057524
+12-18 04:11:27.895 D/abkp    ( 3199): Starting download: https://c.tenor.com/bhXlfP1FsGcAAAAk/new-years-eve-happy-new-year.gif
+12-18 04:11:27.895 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/bhXlfP1FsGcAAAAk/new-years-eve-happy-new-year.gif)
+12-18 04:11:27.906 D/abkp    ( 3199): Starting download: https://c.tenor.com/X2Gu15rbDjQAAAAk/minidino-hotchocolate.gif
+12-18 04:11:27.906 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/X2Gu15rbDjQAAAAk/minidino-hotchocolate.gif)
+12-18 04:11:27.911 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057525
+12-18 04:11:27.914 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:11:27.915 I/Vision  ( 1372): Checking for download completion for 91309 -- ocr
+12-18 04:11:27.920 D/abkp    ( 3199): Starting download: https://c.tenor.com/fRjOETVKCfEAAAAk/bento-box-savoring-food.gif
+12-18 04:11:27.920 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/fRjOETVKCfEAAAAk/bento-box-savoring-food.gif)
+12-18 04:11:27.928 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057526
+12-18 04:11:27.930 D/abkp    ( 3199): Starting download: https://c.tenor.com/kRtFzkoU9R4AAAAk/snowboarder-snowboard-lovers.gif
+12-18 04:11:27.930 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/kRtFzkoU9R4AAAAk/snowboarder-snowboard-lovers.gif)
+12-18 04:11:27.942 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057527
+12-18 04:11:27.944 D/abkp    ( 3199): Starting download: https://c.tenor.com/JhTc0KeSZ5QAAAAk/snowboards-snowboard-lovers.gif
+12-18 04:11:27.944 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/JhTc0KeSZ5QAAAAk/snowboards-snowboard-lovers.gif)
+12-18 04:11:27.955 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057528
+12-18 04:11:27.958 D/abkp    ( 3199): Starting download: https://c.tenor.com/PUFHgVq1fjcAAAAk/im-cold-yellow-shivering-line-effects-around-im-cold-in-blue-letters.gif
+12-18 04:11:27.958 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/PUFHgVq1fjcAAAAk/im-cold-yellow-shivering-line-effects-around-im-cold-in-blue-letters.gif)
+12-18 04:11:27.968 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057529
+12-18 04:11:27.969 D/abkp    ( 3199): Starting download: https://c.tenor.com/21JuXCU7lacAAAAk/christmas-stockings-christmas.gif
+12-18 04:11:27.969 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/21JuXCU7lacAAAAk/christmas-stockings-christmas.gif)
+12-18 04:11:27.980 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057530
+12-18 04:11:27.982 D/abkp    ( 3199): Starting download: https://c.tenor.com/ukjNMGQXpZQAAAAk/full-ate-too-much.gif
+12-18 04:11:27.982 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/ukjNMGQXpZQAAAAk/full-ate-too-much.gif)
+12-18 04:11:27.983 I/BackgroundDexOptService(  493): Pinning optimized code {com.ypharma.app, android}
+12-18 04:11:27.983 D/IorapForwardingService(  493): onPackagesUpdated: com.ypharma.app
+12-18 04:11:27.996 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057531
+12-18 04:11:28.002 D/abkp    ( 3199): Starting download: https://c.tenor.com/wnwBAWc3AeEAAAAk/rolling-snow-snoopy.gif
+12-18 04:11:28.002 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/wnwBAWc3AeEAAAAk/rolling-snow-snoopy.gif)
+12-18 04:11:28.006 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057532
+12-18 04:11:28.007 D/abkp    ( 3199): Starting download: https://c.tenor.com/eU6_2iB4wpIAAAAk/thanksgiving-canada.gif
+12-18 04:11:28.007 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/eU6_2iB4wpIAAAAk/thanksgiving-canada.gif)
+12-18 04:11:28.016 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057533
+12-18 04:11:28.020 D/abkp    ( 3199): Starting download: https://c.tenor.com/j9Nm0LhcZwEAAAAk/thanksgiving-canada.gif
+12-18 04:11:28.020 V/abkp    ( 3199): Is http uri, downloading (uri: https://c.tenor.com/j9Nm0LhcZwEAAAAk/thanksgiving-canada.gif)
+12-18 04:11:28.021 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057534
+12-18 04:11:28.028 D/abkp    ( 3199): Starting download: https://media.tenor.com/8yuNf9wYjdwAAAAk/brunch-cartoon.gif
+12-18 04:11:28.028 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/8yuNf9wYjdwAAAAk/brunch-cartoon.gif)
+12-18 04:11:28.033 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057535
+12-18 04:11:28.042 D/abkp    ( 3199): Starting download: https://media.tenor.com/eKF_xIa1bUcAAAAk/dessert-eat.gif
+12-18 04:11:28.042 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/eKF_xIa1bUcAAAAk/dessert-eat.gif)
+12-18 04:11:28.126 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057536
+12-18 04:11:28.132 D/abkp    ( 3199): Starting download: https://media.tenor.com/H1dJQhNZtI8AAAAk/feed-me-om-nom.gif
+12-18 04:11:28.132 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/H1dJQhNZtI8AAAAk/feed-me-om-nom.gif)
+12-18 04:11:28.132 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057537
+12-18 04:11:28.135 D/abkp    ( 3199): Starting download: https://media.tenor.com/wqOj61NglK4AAAAk/%E3%81%8A%E8%85%B9%E7%A9%BA%E3%81%84%E3%81%9F-%E6%97%A9%E3%81%8F.gif
+12-18 04:11:28.135 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/wqOj61NglK4AAAAk/%E3%81%8A%E8%85%B9%E7%A9%BA%E3%81%84%E3%81%9F-%E6%97%A9%E3%81%8F.gif)
+12-18 04:11:28.139 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057538
+12-18 04:11:28.150 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057539
+12-18 04:11:28.151 D/abkp    ( 3199): Starting download: https://media.tenor.com/F75I2eQRtsgAAAAk/hungry-mmm.gif
+12-18 04:11:28.151 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/F75I2eQRtsgAAAAk/hungry-mmm.gif)
+12-18 04:11:28.153 D/abkp    ( 3199): Starting download: https://media.tenor.com/NyS3bV41OIsAAAAk/danger-hangry-peach-life.gif
+12-18 04:11:28.153 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/NyS3bV41OIsAAAAk/danger-hangry-peach-life.gif)
+12-18 04:11:28.363 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057540
+12-18 04:11:28.365 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057541
+12-18 04:11:28.366 D/abkp    ( 3199): Starting download: https://media.tenor.com/vXPFFhsy-D4AAAAk/kstr-kochstrasse.gif
+12-18 04:11:28.366 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/vXPFFhsy-D4AAAAk/kstr-kochstrasse.gif)
+12-18 04:11:28.367 D/abkp    ( 3199): Starting download: https://media.tenor.com/6h-mSv5CbPEAAAAk/tonton-tonton-friends.gif
+12-18 04:11:28.367 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/6h-mSv5CbPEAAAAk/tonton-tonton-friends.gif)
+12-18 04:11:28.374 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057542
+12-18 04:11:28.376 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057543
+12-18 04:11:28.376 D/abkp    ( 3199): Starting download: https://media.tenor.com/fMBMEN6dHt0AAAAk/yum-yummers.gif
+12-18 04:11:28.376 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/fMBMEN6dHt0AAAAk/yum-yummers.gif)
+12-18 04:11:28.382 D/abkp    ( 3199): Starting download: https://media.tenor.com/g6Qs3CZC7gkAAAAk/eat-the-pet-collective.gif
+12-18 04:11:28.382 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/g6Qs3CZC7gkAAAAk/eat-the-pet-collective.gif)
+12-18 04:11:28.386 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057544
+12-18 04:11:28.388 D/abkp    ( 3199): Starting download: https://media.tenor.com/EQ2_Y8LKgKEAAAAk/pancake-joypixels.gif
+12-18 04:11:28.388 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/EQ2_Y8LKgKEAAAAk/pancake-joypixels.gif)
+12-18 04:11:28.390 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057545
+12-18 04:11:28.400 D/abkp    ( 3199): Starting download: https://media.tenor.com/YZXxTDUIH9AAAAAk/decorating-cake-kimjoy.gif
+12-18 04:11:28.400 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/YZXxTDUIH9AAAAAk/decorating-cake-kimjoy.gif)
+12-18 04:11:28.401 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057546
+12-18 04:11:28.405 D/abkp    ( 3199): Starting download: https://media.tenor.com/WoXYIyTOceYAAAAk/piffle-cat.gif
+12-18 04:11:28.405 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/WoXYIyTOceYAAAAk/piffle-cat.gif)
+12-18 04:11:28.409 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057547
+12-18 04:11:28.416 D/abkp    ( 3199): Starting download: https://media.tenor.com/di1fAyCBPeMAAAAk/pizza-pizza-time.gif
+12-18 04:11:28.416 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/di1fAyCBPeMAAAAk/pizza-pizza-time.gif)
+12-18 04:11:28.417 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057548
+12-18 04:11:28.421 D/abkp    ( 3199): Starting download: https://media.tenor.com/k11wXOCj6HkAAAAk/%E3%82%AA%E3%83%A0%E3%83%A9%E3%82%A4%E3%82%B9-%E3%81%84%E3%81%9F%E3%81%A0%E3%81%8D%E3%81%BE%E3%81%99.gif
+12-18 04:11:28.421 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/k11wXOCj6HkAAAAk/%E3%82%AA%E3%83%A0%E3%83%A9%E3%82%A4%E3%82%B9-%E3%81%84%E3%81%9F%E3%81%A0%E3%81%8D%E3%81%BE%E3%81%99.gif)
+12-18 04:11:28.423 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057549
+12-18 04:11:28.424 D/abkp    ( 3199): Starting download: https://media.tenor.com/HALGiFUMzT8AAAAk/dinner-is-served-om-nom.gif
+12-18 04:11:28.424 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/HALGiFUMzT8AAAAk/dinner-is-served-om-nom.gif)
+12-18 04:11:28.430 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057550
+12-18 04:11:28.433 D/abkp    ( 3199): Starting download: https://media.tenor.com/sqBO7Yvu4SkAAAAk/siamese-cat.gif
+12-18 04:11:28.433 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/sqBO7Yvu4SkAAAAk/siamese-cat.gif)
+12-18 04:11:28.434 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057551
+12-18 04:11:28.436 D/abkp    ( 3199): Starting download: https://media.tenor.com/6a_4Q6DHoWcAAAAk/chef-cooking.gif
+12-18 04:11:28.436 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/6a_4Q6DHoWcAAAAk/chef-cooking.gif)
+12-18 04:11:28.442 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057552
+12-18 04:11:28.443 D/abkp    ( 3199): Starting download: https://media.tenor.com/-0nrZ8IubicAAAAk/raf-rafs.gif
+12-18 04:11:28.443 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/-0nrZ8IubicAAAAk/raf-rafs.gif)
+12-18 04:11:28.444 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057553
+12-18 04:11:28.446 D/abkp    ( 3199): Starting download: https://media.tenor.com/ViBJL3aU4uoAAAAk/cooking-molang.gif
+12-18 04:11:28.446 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/ViBJL3aU4uoAAAAk/cooking-molang.gif)
+12-18 04:11:28.660 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057554
+12-18 04:11:28.660 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057555
+12-18 04:11:28.663 D/abkp    ( 3199): Starting download: https://media.tenor.com/G32yCkHMUSQAAAAk/%E3%83%91%E3%83%B3-%E3%81%8A%E3%82%84%E3%81%99%E3%81%BF.gif
+12-18 04:11:28.663 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/G32yCkHMUSQAAAAk/%E3%83%91%E3%83%B3-%E3%81%8A%E3%82%84%E3%81%99%E3%81%BF.gif)
+12-18 04:11:28.663 D/abkp    ( 3199): Starting download: https://media.tenor.com/uxnyAewyRoQAAAAk/shourimajo-bubble-kittea.gif
+12-18 04:11:28.663 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/uxnyAewyRoQAAAAk/shourimajo-bubble-kittea.gif)
+12-18 04:11:28.672 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057557
+12-18 04:11:28.673 D/abkp    ( 3199): Starting download: https://media.tenor.com/b0hb7xUg4aMAAAAk/pumpkin-pumpkin-spice.gif
+12-18 04:11:28.673 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/b0hb7xUg4aMAAAAk/pumpkin-pumpkin-spice.gif)
+12-18 04:11:28.677 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057556
+12-18 04:11:28.678 D/abkp    ( 3199): Starting download: https://media.tenor.com/gkh0rTd7dGMAAAAk/smile-kopi.gif
+12-18 04:11:28.678 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/gkh0rTd7dGMAAAAk/smile-kopi.gif)
+12-18 04:11:28.680 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057558
+12-18 04:11:28.684 D/abkp    ( 3199): Starting download: https://media.tenor.com/rLsTS3eQiyoAAAAk/tonton-friends-tobi.gif
+12-18 04:11:28.684 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/rLsTS3eQiyoAAAAk/tonton-friends-tobi.gif)
+12-18 04:11:28.699 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057559
+12-18 04:11:28.701 D/abkp    ( 3199): Starting download: https://media.tenor.com/fw1tSaC3MvUAAAAk/danser-encourager.gif
+12-18 04:11:28.701 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/fw1tSaC3MvUAAAAk/danser-encourager.gif)
+12-18 04:11:28.705 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057560
+12-18 04:11:28.706 D/abkp    ( 3199): Starting download: https://media.tenor.com/PeVTYLl4H0UAAAAk/cheering-encouraging.gif
+12-18 04:11:28.706 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/PeVTYLl4H0UAAAAk/cheering-encouraging.gif)
+12-18 04:11:28.713 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057561
+12-18 04:11:28.714 D/abkp    ( 3199): Starting download: https://media.tenor.com/yz6NdVlFMnwAAAAk/graduation-grad.gif
+12-18 04:11:28.714 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/yz6NdVlFMnwAAAAk/graduation-grad.gif)
+12-18 04:11:28.723 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057562
+12-18 04:11:28.729 D/abkp    ( 3199): Starting download: https://media.tenor.com/WHKPJhsQ69AAAAAk/heytvm-tvm.gif
+12-18 04:11:28.729 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/WHKPJhsQ69AAAAAk/heytvm-tvm.gif)
+12-18 04:11:28.735 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057563
+12-18 04:11:28.738 D/abkp    ( 3199): Starting download: https://media.tenor.com/Oy_rYG15YzgAAAAk/raf-rafs.gif
+12-18 04:11:28.738 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/Oy_rYG15YzgAAAAk/raf-rafs.gif)
+12-18 04:11:28.745 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057564
+12-18 04:11:28.747 D/abkp    ( 3199): Starting download: https://media.tenor.com/I_YaFQsuN84AAAAk/going-to-school-nibble-nom.gif
+12-18 04:11:28.747 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/I_YaFQsuN84AAAAk/going-to-school-nibble-nom.gif)
+12-18 04:11:28.752 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057565
+12-18 04:11:28.754 D/abkp    ( 3199): Starting download: https://media.tenor.com/XUC7T_bcbcYAAAAk/raf-rafs.gif
+12-18 04:11:28.754 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/XUC7T_bcbcYAAAAk/raf-rafs.gif)
+12-18 04:11:28.765 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057566
+12-18 04:11:28.771 D/abkp    ( 3199): Starting download: https://media.tenor.com/qidX4V9FxCcAAAAk/reading-nibble-nom.gif
+12-18 04:11:28.771 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/qidX4V9FxCcAAAAk/reading-nibble-nom.gif)
+12-18 04:11:28.776 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057567
+12-18 04:11:28.778 D/abkp    ( 3199): Starting download: https://media.tenor.com/hBr38cG4IzcAAAAk/homework-research.gif
+12-18 04:11:28.778 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/hBr38cG4IzcAAAAk/homework-research.gif)
+12-18 04:11:28.782 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057568
+12-18 04:11:28.787 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057569
+12-18 04:11:28.789 D/abkp    ( 3199): Starting download: https://media.tenor.com/tXffFYxygbQAAAAk/raf-rafs.gif
+12-18 04:11:28.789 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/tXffFYxygbQAAAAk/raf-rafs.gif)
+12-18 04:11:28.797 D/abkp    ( 3199): Starting download: https://media.tenor.com/8FzDBsdoLcwAAAAk/animated-cute.gif
+12-18 04:11:28.797 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/8FzDBsdoLcwAAAAk/animated-cute.gif)
+12-18 04:11:29.017 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057571
+12-18 04:11:29.017 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057570
+12-18 04:11:29.018 D/abkp    ( 3199): Starting download: https://media.tenor.com/5muD2FopQK0AAAAk/reading-om-nelle.gif
+12-18 04:11:29.018 V/abkp    ( 3199): Is http uri, downloading (uri: https://media.tenor.com/5muD2FopQK0AAAAk/reading-om-nelle.gif)
+12-18 04:11:29.019 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smarts_expressive_content_scoped_v1/smart_tenor_stickers_pack_scoped_v2.pb_1734978962204
+12-18 04:11:29.019 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smarts_expressive_content_scoped_v1/smart_tenor_stickers_pack_scoped_v2.pb_1734978962204)
+12-18 04:11:29.030 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057572
+12-18 04:11:29.034 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9head_20200301_model.tflite_1584573658696
+12-18 04:11:29.034 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/multi_lite_9head_20200301_model.tflite_1584573658696)
+12-18 04:11:29.037 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057573
+12-18 04:11:29.040 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/spam_only_20200301.pb_1585607224620
+12-18 04:11:29.040 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/spam_only_20200301.pb_1585607224620)
+12-18 04:11:29.053 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057579_5a00e86007f0c17a7a3e16b982a418c227cae52b
+12-18 04:11:29.208 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057580_2eb9c750d1f97751399a823a3d41d495c78b1f97
+12-18 04:11:29.210 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_1.pb_1588191073767
+12-18 04:11:29.210 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_1.pb_1588191073767)
+12-18 04:11:29.214 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th025.pb_1588191073767
+12-18 04:11:29.214 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th025.pb_1588191073767)
+12-18 04:11:29.437 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057582_cad4009cfe45c5e9bd3e1e5ec23edd443ef5bace
+12-18 04:11:29.439 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_1.pb_1588191073767
+12-18 04:11:29.439 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_1.pb_1588191073767)
+12-18 04:11:29.439 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057581_8a0d4372925ec52600c9c13e3a97fe0553a86496
+12-18 04:11:29.440 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_neg035.pb_1588191073767
+12-18 04:11:29.440 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_neg035.pb_1588191073767)
+12-18 04:11:29.457 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057584_046bc1dcb482a9cd42bb8191aa0d99be8664ae71
+12-18 04:11:29.457 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0_div0_emp_0.pb_1588191073767
+12-18 04:11:29.457 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0_div0_emp_0.pb_1588191073767)
+12-18 04:11:29.473 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057583_d15f359f7e630bd6f88f83b7b3f7333bd8a91a0f
+12-18 04:11:29.473 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_1.pb_1588191073767
+12-18 04:11:29.473 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_1.pb_1588191073767)
+12-18 04:11:29.489 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057585_05a73cb9f7e4e7e0fb2c6263faf8f5639b4908d8
+12-18 04:11:29.490 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_neg035.pb_1588191073767
+12-18 04:11:29.490 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_neg035.pb_1588191073767)
+12-18 04:11:29.506 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057586_82991ad8f8b7e8832ca2cdc4edf031028a1f561e
+12-18 04:11:29.506 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_1.pb_1588191073767
+12-18 04:11:29.506 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_1.pb_1588191073767)
+12-18 04:11:29.521 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057587_0c4837c7e3702b3be40087512b9154a377ea1e7f
+12-18 04:11:29.522 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th040.pb_1588191073767
+12-18 04:11:29.522 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th040.pb_1588191073767)
+12-18 04:11:29.536 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057588_6ef0f889c8ebf983cc32016e626cac4deb1232fc
+12-18 04:11:29.537 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_03.pb_1588191073767
+12-18 04:11:29.537 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_03.pb_1588191073767)
+12-18 04:11:29.550 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057589_ccb373cfaa7fd72bad2dca2799e000630b52ae5c
+12-18 04:11:29.551 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th050.pb_1588191073767
+12-18 04:11:29.551 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th050.pb_1588191073767)
+12-18 04:11:29.567 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057590_367b10ceb83ffc6f08eff1cbeb96714e5e86f40a
+12-18 04:11:29.568 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_03.pb_1588191073767
+12-18 04:11:29.568 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div01_emp_03.pb_1588191073767)
+12-18 04:11:29.584 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057591_d27bad1e073d474179676753c5d0cc217eb447dd
+12-18 04:11:29.584 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0_div0_emp_8.pb_1588191073767
+12-18 04:11:29.584 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0_div0_emp_8.pb_1588191073767)
+12-18 04:11:29.599 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057592_8b5f3896ee3c01c90c3e99d7c089ff8674e3b910
+12-18 04:11:29.599 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_neg035.pb_1588191073767
+12-18 04:11:29.599 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_neg035.pb_1588191073767)
+12-18 04:11:29.613 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057593_cc318a12ee456b77cea409782e5fac3e04da95bd
+12-18 04:11:29.614 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_03.pb_1588191073767
+12-18 04:11:29.614 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_03.pb_1588191073767)
+12-18 04:11:29.629 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057594_f0dc3a732a76b6ad1f661e8e1abffb3bdedfeac8
+12-18 04:11:29.630 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_neg035.pb_1588191073767
+12-18 04:11:29.630 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_neg035.pb_1588191073767)
+12-18 04:11:29.644 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057595_288519db278744fddd8c1c733f779e22c06ea6e4
+12-18 04:11:29.645 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_1.pb_1588191073767
+12-18 04:11:29.645 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_1.pb_1588191073767)
+12-18 04:11:29.660 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057596_7cdcf2616c227623b221e73e135bae4fdbe39f71
+12-18 04:11:29.660 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_neg035.pb_1588191073767
+12-18 04:11:29.660 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_neg035.pb_1588191073767)
+12-18 04:11:29.676 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057597_e5ba3125776e6a6af6d2b1ad22e7d7977c40d277
+12-18 04:11:29.676 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th045.pb_1588191073767
+12-18 04:11:29.676 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th045.pb_1588191073767)
+12-18 04:11:29.691 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057598_bb662ad0dce8c86076c9d3df3aca4c3da84b35cb
+12-18 04:11:29.691 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_03.pb_1588191073767
+12-18 04:11:29.691 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_03.pb_1588191073767)
+12-18 04:11:29.707 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057599_69ad0d050bd6f2f47a962fa01e91f55629bd2725
+12-18 04:11:29.707 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th030.pb_1588191073767
+12-18 04:11:29.707 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th030.pb_1588191073767)
+12-18 04:11:29.722 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057600_ea70e749e9cfbeade59a663968c2c5db2f33db66
+12-18 04:11:29.723 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_neg035.pb_1588191073767
+12-18 04:11:29.723 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_neg035.pb_1588191073767)
+12-18 04:11:29.739 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057601_e5786b7d2863b0dd83363868b61ce48579f8732f
+12-18 04:11:29.740 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th015.pb_1588191073767
+12-18 04:11:29.740 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th015.pb_1588191073767)
+12-18 04:11:29.755 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057602_298f004d6340c6e41da4564e22b24cb78e1ae493
+12-18 04:11:29.755 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th060.pb_1588191073767
+12-18 04:11:29.755 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th060.pb_1588191073767)
+12-18 04:11:29.769 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057603_3b7b52e5bc5cb77a3c5326d01e34586e57b30fbb
+12-18 04:11:29.770 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th06.pb_1588191073767
+12-18 04:11:29.770 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th06.pb_1588191073767)
+12-18 04:11:29.785 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057604_26e012db9b38f3cb61762c9a9e3d18ad342abeb0
+12-18 04:11:29.786 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_03.pb_1588191073767
+12-18 04:11:29.786 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_03.pb_1588191073767)
+12-18 04:11:29.799 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057605_3d9aa05cba7c77da78dbb3a3b4d719c12a51f181
+12-18 04:11:29.801 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_03.pb_1588191073767
+12-18 04:11:29.801 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div025_emp_03.pb_1588191073767)
+12-18 04:11:29.815 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057606_01282d3af6c070c1d46749f8731b32643f22e904
+12-18 04:11:29.815 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_03.pb_1588191073767
+12-18 04:11:29.815 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_03.pb_1588191073767)
+12-18 04:11:29.832 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057607_bdfc0755da5cac2dfce89b34a9513d2b96b9f568
+12-18 04:11:29.833 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_1.pb_1588191073767
+12-18 04:11:29.833 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_1.pb_1588191073767)
+12-18 04:11:29.846 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057608_fdb07d20092b21e1eb50c41587a1a947ddb14d69
+12-18 04:11:29.846 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th020.pb_1588191073767
+12-18 04:11:29.846 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th020.pb_1588191073767)
+12-18 04:11:29.859 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057609_66ff443d245b6d21ca203cc570e294d12cc12201
+12-18 04:11:29.860 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th055.pb_1588191073767
+12-18 04:11:29.860 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th055.pb_1588191073767)
+12-18 04:11:29.875 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057610_843ee5c36ca58d7a7bc3754e50509d5cf885cb15
+12-18 04:11:29.876 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_neg035.pb_1588191073767
+12-18 04:11:29.876 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div001_emp_neg035.pb_1588191073767)
+12-18 04:11:29.891 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057611_78b3cd89e843bd9a2299346bc88a5dfc2d33f274
+12-18 04:11:29.891 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_03.pb_1588191073767
+12-18 04:11:29.891 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_03.pb_1588191073767)
+12-18 04:11:29.907 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057612_5bf68bc9b4caba4cb8ffdfd9da176bdc2baa649a
+12-18 04:11:29.907 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th035.pb_1588191073767
+12-18 04:11:29.907 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th035.pb_1588191073767)
+12-18 04:11:29.921 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057613_6ec7b1e04de799a0e2cfbd4c817c1d15f721d588
+12-18 04:11:29.921 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_1.pb_1588191073767
+12-18 04:11:29.921 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div001_emp_1.pb_1588191073767)
+12-18 04:11:29.936 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057614_55c75c32b0d937382e1a0dd594bd8453add4193f
+12-18 04:11:29.938 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_neg035.pb_1588191073767
+12-18 04:11:29.938 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div01_emp_neg035.pb_1588191073767)
+12-18 04:11:29.952 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057615_f422af198a5a6bbae3f93bc3b991c2757a8a8291
+12-18 04:11:29.952 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_neg035.pb_1588191073767
+12-18 04:11:29.952 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con001_div025_emp_neg035.pb_1588191073767)
+12-18 04:11:29.967 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057616_d8958139df4890bd3330cf97701fb4c322a49012
+12-18 04:11:29.968 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th045.pb_1588191073767
+12-18 04:11:29.968 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th045.pb_1588191073767)
+12-18 04:11:29.989 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057617_3924dceee9e1c3ad00cd709dd7aaf6c4b7bf3a1d
+12-18 04:11:29.990 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th035.pb_1588191073767
+12-18 04:11:29.990 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/reminder_only_20200301_th035.pb_1588191073767)
+12-18 04:11:30.005 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057618_08d3be1be0e77ac571da3ca1a751400d397c4752
+12-18 04:11:30.006 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/sr_loc_reminder_20200301_th035_th04_con001_div001_emp03.pb_1588191073767
+12-18 04:11:30.006 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/sr_loc_reminder_20200301_th035_th04_con001_div001_emp03.pb_1588191073767)
+12-18 04:11:30.025 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057619_13ebb2ff4ecf2be200dab704565b349a593146e7
+12-18 04:11:30.026 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_1.pb_1588191073767
+12-18 04:11:30.026 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div01_emp_1.pb_1588191073767)
+12-18 04:11:30.040 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057620_6dba22332541372fb23519f1408548009eae4000
+12-18 04:11:30.041 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_1.pb_1588191073767
+12-18 04:11:30.041 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con005_div025_emp_1.pb_1588191073767)
+12-18 04:11:30.055 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057621_d6cbf4d6637d30ca64c5677b367a5e06aa1bc88c
+12-18 04:11:30.056 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th065.pb_1588191073767
+12-18 04:11:30.056 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/location_only_20200301_th065.pb_1588191073767)
+12-18 04:11:30.070 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057622_637f80b02bd5d83b51cac49d22c5e9b25a018605
+12-18 04:11:30.071 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_03.pb_1588191073767
+12-18 04:11:30.071 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con003_div001_emp_03.pb_1588191073767)
+12-18 04:11:30.087 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057623_dd7411e7f7da275e81a07bf4aceee4941136e411
+12-18 04:11:30.087 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/smart_actions_ml_models/multi_sr_phn_loc_wea_res_mov_spam_20190324_1554245216.pb
+12-18 04:11:30.087 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/smart_actions_ml_models/multi_sr_phn_loc_wea_res_mov_spam_20190324_1554245216.pb)
+12-18 04:11:30.105 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057624_ed642693d0251de8d709fc5bf90351d9b92384ac
+12-18 04:11:30.105 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg05.pb_1591622697782
+12-18 04:11:30.105 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg05.pb_1591622697782)
+12-18 04:11:30.115 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057179
+12-18 04:11:30.349 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057625_2d92703cd036256661e3ff54f468491fec4cf2b3
+12-18 04:11:30.353 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0038_div0015_emp_neg035.pb_1591622697782
+12-18 04:11:30.353 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0038_div0015_emp_neg035.pb_1591622697782)
+12-18 04:11:30.375 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057626_5014f209e1fe421569646c8f762654553579b2e0
+12-18 04:11:30.376 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con007_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.376 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con007_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.401 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.401 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.617 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057628_7b0be9b58c9bace6e57b8e653bd4d346bbf51900
+12-18 04:11:30.618 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_control_tfmobile.pb_1591622697782
+12-18 04:11:30.618 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_control_tfmobile.pb_1591622697782)
+12-18 04:11:30.621 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057627_7bcaa966a6df7cf10afb77acb68d972ee17a26d3
+12-18 04:11:30.621 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg04.pb_1591622697782
+12-18 04:11:30.621 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div025_emp_neg04.pb_1591622697782)
+12-18 04:11:30.638 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057629_bbb626669e3a164d27de7b986e506921386635e0
+12-18 04:11:30.638 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con006_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.638 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con006_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.653 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057630_184320416a299bb8c20215068ffa5b34d6a6822e
+12-18 04:11:30.654 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0042_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.654 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0042_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.669 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057631_0c8c25505f400766db105ccca3ad746ed29cae13
+12-18 04:11:30.669 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div03_emp_neg035.pb_1591622697782
+12-18 04:11:30.669 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0046_div03_emp_neg035.pb_1591622697782)
+12-18 04:11:30.686 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057632_5073e94699f97bd335418bf3c345bc22ee80b0af
+12-18 04:11:30.686 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0038_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.686 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0038_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.702 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057633_ce00c8544e108c5f862b5159caacb39604a4717e
+12-18 04:11:30.702 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0055_div025_emp_neg035.pb_1591622697782
+12-18 04:11:30.702 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/multitask_experiment/smartreply_only_20200301_con0055_div025_emp_neg035.pb_1591622697782)
+12-18 04:11:30.716 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057634_bb9bee380c8d4cc4725e60df7b630a83e4e4af87
+12-18 04:11:30.717 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_0_percent_1554768285.pb
+12-18 04:11:30.717 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_0_percent_1554768285.pb)
+12-18 04:11:30.732 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057635_7354c64d9c01297c7203a38a09927fcfac0e48b6
+12-18 04:11:30.732 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_10_percent_1554768285.pb
+12-18 04:11:30.732 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_10_percent_1554768285.pb)
+12-18 04:11:30.739 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057117
+12-18 04:11:30.740 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_15_percent_1554768285.pb
+12-18 04:11:30.740 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_15_percent_1554768285.pb)
+12-18 04:11:30.747 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057118
+12-18 04:11:30.747 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_20_percent_1554768285.pb
+12-18 04:11:30.747 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_20_percent_1554768285.pb)
+12-18 04:11:30.753 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057119
+12-18 04:11:30.753 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_35_percent_1554768285.pb
+12-18 04:11:30.753 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_35_percent_1554768285.pb)
+12-18 04:11:30.760 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057120
+12-18 04:11:30.761 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_50_percent_1554768285.pb
+12-18 04:11:30.761 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_50_percent_1554768285.pb)
+12-18 04:11:30.769 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057121
+12-18 04:11:30.769 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_65_percent_1554768285.pb
+12-18 04:11:30.769 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_65_percent_1554768285.pb)
+12-18 04:11:30.776 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057122
+12-18 04:11:30.776 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_80_percent_1554768285.pb
+12-18 04:11:30.776 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_80_percent_1554768285.pb)
+12-18 04:11:30.783 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057123
+12-18 04:11:30.784 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_100_percent_1554768285.pb
+12-18 04:11:30.784 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/rewrite_config_100_percent_1554768285.pb)
+12-18 04:11:30.791 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057124
+12-18 04:11:30.791 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_0_percent_1556155539.pb
+12-18 04:11:30.791 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_0_percent_1556155539.pb)
+12-18 04:11:30.798 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057125
+12-18 04:11:30.799 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_10_percent_1556155539.pb
+12-18 04:11:30.799 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_10_percent_1556155539.pb)
+12-18 04:11:30.806 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057126
+12-18 04:11:30.806 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_15_percent_1556155539.pb
+12-18 04:11:30.806 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_15_percent_1556155539.pb)
+12-18 04:11:30.818 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057127
+12-18 04:11:30.819 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_20_percent_1556155539.pb
+12-18 04:11:30.819 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_20_percent_1556155539.pb)
+12-18 04:11:30.826 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057128
+12-18 04:11:30.827 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_35_percent_1556155539.pb
+12-18 04:11:30.827 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_35_percent_1556155539.pb)
+12-18 04:11:30.833 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057129
+12-18 04:11:30.834 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_50_percent_1556155539.pb
+12-18 04:11:30.834 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_50_percent_1556155539.pb)
+12-18 04:11:30.842 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057130
+12-18 04:11:30.843 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_65_percent_1556155539.pb
+12-18 04:11:30.843 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_65_percent_1556155539.pb)
+12-18 04:11:30.851 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057131
+12-18 04:11:30.851 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_80_percent_1556155539.pb
+12-18 04:11:30.851 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_80_percent_1556155539.pb)
+12-18 04:11:30.858 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057132
+12-18 04:11:30.858 D/abkp    ( 3199): Starting download: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_100_percent_1556155539.pb
+12-18 04:11:30.858 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/icing/idd/rewriter_rules/gif_rewrite_config_100_percent_1556155539.pb)
+12-18 04:11:30.865 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057133
+12-18 04:11:30.865 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_065.pb_1568226528414
+12-18 04:11:30.865 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_065.pb_1568226528414)
+12-18 04:11:30.872 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057134
+12-18 04:11:30.873 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_and_assistant_04162019.pb_1568226528414
+12-18 04:11:30.873 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_and_assistant_04162019.pb_1568226528414)
+12-18 04:11:30.887 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057165_37cd062bf1aa62b44f60207f053c6e6599dcdbe3
+12-18 04:11:30.888 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/multi_task_model_based_providers_config.pb_1568226528414
+12-18 04:11:30.888 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/multi_task_model_based_providers_config.pb_1568226528414)
+12-18 04:11:30.904 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057166_4f39c3014cba6e6046af596744453aeb5700c2e5
+12-18 04:11:30.904 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_055.pb_1568226528414
+12-18 04:11:30.904 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_055.pb_1568226528414)
+12-18 04:11:30.918 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057167_8506a26cc08fb71a3c15905e2b85e8d80d140fca
+12-18 04:11:30.919 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_085.pb_1568226528414
+12-18 04:11:30.919 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_085.pb_1568226528414)
+12-18 04:11:30.934 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057168_3fbcea1a6838dc9dc8c3d72dee0761133c6047a0
+12-18 04:11:30.937 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_075.pb_1568226528414
+12-18 04:11:30.937 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_075.pb_1568226528414)
+12-18 04:11:30.942 I/WM-WorkerWrapper( 3199): Worker result SUCCESS for Work [ id=dac60f54-8738-43ac-a35c-f659e4d59fd4, tags={ MDD.CELLULAR.CHARGING.PERIODIC.TASK, com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker } ]
+12-18 04:11:30.954 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057169_e53374c841b45c1f086170c4ed65a50733530d2c
+12-18 04:11:30.956 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_030.pb_1568226528414
+12-18 04:11:30.956 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_030.pb_1568226528414)
+12-18 04:11:30.967 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057170_2bc5fa3d3ff184fc294e4c5b64d3ab7e031d37a3
+12-18 04:11:30.969 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_020.pb_1568226528414
+12-18 04:11:30.969 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_020.pb_1568226528414)
+12-18 04:11:30.984 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057171_424adaefc76e4d31f3dd8baf45e30d8d39141bd1
+12-18 04:11:30.985 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_035.pb_1568226528414
+12-18 04:11:30.985 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_035.pb_1568226528414)
+12-18 04:11:30.997 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057172_21f9a300c2499b5ce56c9de73b2b8a6f55f5323b
+12-18 04:11:30.999 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_040.pb_1568226528414
+12-18 04:11:30.999 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_040.pb_1568226528414)
+12-18 04:11:31.015 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057173_7ca0e6ec6260790858496a6f6fcb76e1fb5f40c7
+12-18 04:11:31.016 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414
+12-18 04:11:31.016 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_050.pb_1568226528414)
+12-18 04:11:31.029 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057174_502de87de8c49c3f9770ad8672e068836a89734a
+12-18 04:11:31.030 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414
+12-18 04:11:31.030 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_095.pb_1568226528414)
+12-18 04:11:31.048 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057175_a11c4b87038997e3d8e1ed51ecaa7fd29f2a720b
+12-18 04:11:31.048 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414
+12-18 04:11:31.048 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/sr_loc_spam_and_no_assistant_04162019.pb_1568226528414)
+12-18 04:11:31.064 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057176_83b734fff8de8314e9cb42aaafc0e86cbd9311fb
+12-18 04:11:31.064 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414
+12-18 04:11:31.064 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_ml_models/loc_spam_no_assistant_04162019_lt_025.pb_1568226528414)
+12-18 04:11:31.082 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057177_32270e7178ebdcd23a26a8e6bd0002c4bb49fb9e
+12-18 04:11:31.082 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/FindRestaurants_android.far_1565913559556
+12-18 04:11:31.082 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/FindRestaurants_android.far_1565913559556)
+12-18 04:11:31.097 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057178_764202f4da92607d1c787a26ff73f85183e91de5
+12-18 04:11:31.097 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_no_about_movie_grammar_2019060600.pb_1565913559556
+12-18 04:11:31.097 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_no_about_movie_grammar_2019060600.pb_1565913559556)
+12-18 04:11:31.111 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057135
+12-18 04:11:31.112 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_no_about_movie_or_location_share_grammar_2019060600.pb_1565913559556
+12-18 04:11:31.112 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_no_about_movie_or_location_share_grammar_2019060600.pb_1565913559556)
+12-18 04:11:31.127 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057136
+12-18 04:11:31.128 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutEntity_android.far_1565913559556
+12-18 04:11:31.128 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutEntity_android.far_1565913559556)
+12-18 04:11:31.143 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057137
+12-18 04:11:31.144 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/Weather_android.far_1565913559556
+12-18 04:11:31.144 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/Weather_android.far_1565913559556)
+12-18 04:11:31.160 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057138
+12-18 04:11:31.160 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_with_scripted_reply_2019071500.pb_1565913559556
+12-18 04:11:31.161 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_with_scripted_reply_2019071500.pb_1565913559556)
+12-18 04:11:31.178 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057139
+12-18 04:11:31.185 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SpamClassification_android.far_1565913559556
+12-18 04:11:31.185 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SpamClassification_android.far_1565913559556)
+12-18 04:11:31.203 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057140
+12-18 04:11:31.204 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/MovieName_android.far_1565913559556
+12-18 04:11:31.204 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/MovieName_android.far_1565913559556)
+12-18 04:11:31.226 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057141
+12-18 04:11:31.226 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_no_about_movie_or_location_share_grammar_2019060600.pb_1565913559556
+12-18 04:11:31.226 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_no_about_movie_or_location_share_grammar_2019060600.pb_1565913559556)
+12-18 04:11:31.242 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057142
+12-18 04:11:31.246 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_with_scripted_reply_2019071500.pb_1565913559556
+12-18 04:11:31.246 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_with_scripted_reply_2019071500.pb_1565913559556)
+12-18 04:11:31.257 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057143
+12-18 04:11:31.257 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SharePhoneNumber_android.far_1565913559556
+12-18 04:11:31.257 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SharePhoneNumber_android.far_1565913559556)
+12-18 04:11:31.272 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057144
+12-18 04:11:31.272 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SendPaymentRequest_android.far_1565913559556
+12-18 04:11:31.273 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/SendPaymentRequest_android.far_1565913559556)
+12-18 04:11:31.293 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057145
+12-18 04:11:31.293 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/DuoCall_android.far_1565913559556
+12-18 04:11:31.293 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/DuoCall_android.far_1565913559556)
+12-18 04:11:31.309 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057146
+12-18 04:11:31.310 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ReminderClassification_android.far_1565913559556
+12-18 04:11:31.310 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ReminderClassification_android.far_1565913559556)
+12-18 04:11:31.327 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057147
+12-18 04:11:31.327 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin.pb_1565913559556
+12-18 04:11:31.327 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin.pb_1565913559556)
+12-18 04:11:31.343 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057148
+12-18 04:11:31.344 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/FindMovies_android.far_1565913559556
+12-18 04:11:31.344 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/FindMovies_android.far_1565913559556)
+12-18 04:11:31.359 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057149
+12-18 04:11:31.360 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ScriptedReply_android.far_1565913559556
+12-18 04:11:31.360 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ScriptedReply_android.far_1565913559556)
+12-18 04:11:31.374 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057150
+12-18 04:11:31.374 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/assistant_templates.pb_1565913559556
+12-18 04:11:31.374 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/assistant_templates.pb_1565913559556)
+12-18 04:11:31.390 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057151
+12-18 04:11:31.391 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutRestaurant_android.far_1565913559556
+12-18 04:11:31.391 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutRestaurant_android.far_1565913559556)
+12-18 04:11:31.407 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057152
+12-18 04:11:31.408 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_no_about_movie_grammar_2019060600.pb_1565913559556
+12-18 04:11:31.408 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/model_based_provider_configs_pumpkin_model_config_no_about_movie_grammar_2019060600.pb_1565913559556)
+12-18 04:11:31.422 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057153
+12-18 04:11:31.422 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/Gif_android.far_1660064605222
+12-18 04:11:31.422 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/Gif_android.far_1660064605222)
+12-18 04:11:31.438 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057154
+12-18 04:11:31.438 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutMovie_android.far_1565913559556
+12-18 04:11:31.438 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/AboutMovie_android.far_1565913559556)
+12-18 04:11:31.454 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057155
+12-18 04:11:31.456 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/UpdateContact_android.far_1565913559556
+12-18 04:11:31.456 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/UpdateContact_android.far_1565913559556)
+12-18 04:11:31.468 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057156
+12-18 04:11:31.468 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_delivery_dining_no_movies_20200317.pb_1584744512700
+12-18 04:11:31.468 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_delivery_dining_no_movies_20200317.pb_1584744512700)
+12-18 04:11:31.481 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057157
+12-18 04:11:31.481 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_wolfgang_20220601.pb_1654197847332
+12-18 04:11:31.482 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_wolfgang_20220601.pb_1654197847332)
+12-18 04:11:31.496 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057158
+12-18 04:11:31.496 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates.pb_1629397752516
+12-18 04:11:31.496 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates.pb_1629397752516)
+12-18 04:11:31.510 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057159
+12-18 04:11:31.510 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_no_dining_movies_20200317.pb_1629482891038
+12-18 04:11:31.510 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/suggestion_templates_no_dining_movies_20200317.pb_1629482891038)
+12-18 04:11:31.525 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057160
+12-18 04:11:31.525 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ShareLocationContinuation_android.far_1635555498975
+12-18 04:11:31.525 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ShareLocationContinuation_android.far_1635555498975)
+12-18 04:11:31.541 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057161
+12-18 04:11:31.541 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_location_sharing_20210810_experiment.pb_1629397752516
+12-18 04:11:31.541 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/pumpkin_model_config_location_sharing_20210810_experiment.pb_1629397752516)
+12-18 04:11:31.555 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057162
+12-18 04:11:31.556 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ShareLocationReply_android.far_1635555498975
+12-18 04:11:31.556 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/smart_actions_grammars/ShareLocationReply_android.far_1635555498975)
+12-18 04:11:31.571 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057163
+12-18 04:11:31.571 D/abkp    ( 3199): Starting download: https://www.gstatic.com/android/text_classifier/s/v903/en.fb
+12-18 04:11:31.571 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/android/text_classifier/s/v903/en.fb)
+12-18 04:11:31.585 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057164
+12-18 04:11:31.585 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/combined_pumpkin_config_appointment.pb_1599605151296
+12-18 04:11:31.585 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/combined_pumpkin_config_appointment.pb_1599605151296)
+12-18 04:11:31.604 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057180
+12-18 04:11:31.825 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057637
+12-18 04:11:31.826 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/calendar_appointment_templates.pb_1599605151296
+12-18 04:11:31.826 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/calendar_appointment_templates.pb_1599605151296)
+12-18 04:11:31.830 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/Appointment_android.far_1599605151296
+12-18 04:11:31.830 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/calendar_appointment_grammar/Appointment_android.far_1599605151296)
+12-18 04:11:32.060 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057639
+12-18 04:11:32.060 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057638
+12-18 04:11:32.061 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/model_based_provider_configs_pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820
+12-18 04:11:32.061 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/model_based_provider_configs_pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820)
+12-18 04:11:32.062 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/regex_patterns.pb_1623954250394
+12-18 04:11:32.062 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/regex_patterns.pb_1623954250394)
+12-18 04:11:32.289 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057574
+12-18 04:11:32.291 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/ScriptedReply_android.far_1674236595521
+12-18 04:11:32.291 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/ScriptedReply_android.far_1674236595521)
+12-18 04:11:32.295 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057575
+12-18 04:11:32.296 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820
+12-18 04:11:32.296 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/pumpkin_model_config_scripted_reply_2020021300.pb_1581713444820)
+12-18 04:11:32.311 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057576
+12-18 04:11:32.313 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/scripted_reply/scripted_reply_templates.pb_1594412191210
+12-18 04:11:32.313 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/scripted_reply/scripted_reply_templates.pb_1594412191210)
+12-18 04:11:32.319 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057577
+12-18 04:11:32.320 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/birthday_grammars/SaveBirthday_android.far_1651275803119
+12-18 04:11:32.320 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_grammars/SaveBirthday_android.far_1651275803119)
+12-18 04:11:32.338 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057578
+12-18 04:11:32.338 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/birthday_grammars/save_birthday_template.pb_1651275803119
+12-18 04:11:32.338 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_grammars/save_birthday_template.pb_1651275803119)
+12-18 04:11:32.354 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057640
+12-18 04:11:32.355 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/birthday_grammars/pumpkin_model_config_save_birthday.pb_1644528477274
+12-18 04:11:32.355 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_grammars/pumpkin_model_config_save_birthday.pb_1644528477274)
+12-18 04:11:32.377 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057641
+12-18 04:11:32.378 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/smarts/birthday_grammars/save_birthday_model_config.pb_1644528477274
+12-18 04:11:32.378 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/smarts/birthday_grammars/save_birthday_model_config.pb_1644528477274)
+12-18 04:11:32.393 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057642
+12-18 04:11:32.394 D/abkp    ( 3199): Starting download: https://www.gstatic.com/messages/spam/spam_verdict_enforcement_policy_config/spam_verdict_enforcement_policy_config_2026100600.pb
+12-18 04:11:32.394 V/abkp    ( 3199): Is http uri, downloading (uri: https://www.gstatic.com/messages/spam/spam_verdict_enforcement_policy_config/spam_verdict_enforcement_policy_config_2026100600.pb)
+12-18 04:11:32.410 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057643
+12-18 04:11:32.427 E/MDD     ( 3199): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.apps.messaging/files/datadownload/shared/public/datadownloadfile_1797567057636
+12-18 04:11:32.443 I/WM-WorkerWrapper( 3199): Worker result SUCCESS for Work [ id=8ff56245-e41f-4c03-91a9-4c0509174b60, tags={ MDD.WIFI.CHARGING.PERIODIC.TASK, com.google.android.libraries.mdi.download.workmanager.workers.PeriodicWorker } ]
+12-18 04:11:32.448 I/ActivityManager(  493): Killing 2398:com.google.android.partnersetup/u0a117 (adj 975): empty #17
+12-18 04:11:35.034 I/AppsFilter(  493): interaction: PackageSetting{ced24fd com.ypharma.app/10167} -> PackageSetting{b6c13f9 com.google.android.gm/10135} BLOCKED
+12-18 04:11:37.931 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:11:37.931 I/Vision  ( 1372): Checking for download completion for 101325 -- ocr
+12-18 04:11:54.240 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:11:54.240 I/Vision  ( 1372): Checking for download completion for 117634 -- ocr
+12-18 04:12:04.273 E/MDD     ( 1974): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/growthtracking/shared/GrowthTrackingData.pb.tmp
+12-18 04:12:04.363 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:12:04.364 I/Vision  ( 1372): Checking for download completion for 127758 -- ocr
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@904660e} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@63a4110} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@6e897c5} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.580 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@938d84b} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@3bfeb41} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.582 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@23aae27} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.584 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@b70ed72} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.586 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@a280e40} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@b5c6ebe} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.588 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@79fce6c} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.589 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:92)
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@eecb8ca} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:120)
+12-18 04:12:04.590 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:91)
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@df16558} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.593 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.b(SourceFile:93)
+12-18 04:12:04.662 D/t       ( 1974): Starting download: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data
+12-18 04:12:04.662 V/t       ( 1974): Is http uri, downloading (uri: https://www.gstatic.com/android-search/hotword/x_google/7db96c566dbd33b2218d5799ec330d22/hotword.data)
+12-18 04:12:04.758 E/MDD     ( 1974): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797567124616
+12-18 04:12:04.759 E/MDD     ( 1974): DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1797567124616
+12-18 04:12:04.781 D/DownloadManager( 1941): [5] Starting
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@41d2c81} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@c3af167} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@e6f0fbd} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@e7b3d03} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.811 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@901eab9} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.812 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@7eaa65f} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@14d7975} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): RuntimeException while executing runnable bq{com.google.android.libraries.mdi.download.i.ax@dbd497b} with executor MoreExecutors.directExecutor()
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): java.lang.NullPointerException: Attempt to read from field 'java.lang.String com.google.android.libraries.mdi.download.s.b' on a null object reference
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.ax.a(SourceFile:3)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.i.az.a(SourceFile:29)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.dy.a(SourceFile:128)
+12-18 04:12:04.813 E/com.google.common.v.a.d( 1974): 	at com.google.android.libraries.mdi.download.cu.a(Unknown Source:1)
+12-18 04:12:05.367 I/AppsFilter(  493): interaction: PackageSetting{ced24fd com.ypharma.app/10167} -> PackageSetting{b7a7443 com.google.android.googlequicksearchbox/10123} BLOCKED
+12-18 04:12:05.483 I/ActivityManager(  493): Start proc 6314:com.google.android.partnersetup/u0a117 for content provider {com.google.android.partnersetup/com.google.android.partnersetup.RlzAppProvider}
+12-18 04:12:05.493 W/id.partnersetu( 6314): Unexpected CPU variant for X86 using defaults: x86_64
+12-18 04:12:05.509 I/id.partnersetu( 6314): The ClassLoaderContext is a special shared library.
+12-18 04:12:05.510 I/id.partnersetu( 6314): The ClassLoaderContext is a special shared library.
+12-18 04:12:05.569 I/PairHttpConnection( 1974): [Download] starting read
+12-18 04:12:08.063 D/DownloadManager( 1941): [5] Finished with status SUCCESS
+12-18 04:12:08.070 W/BlobLobber( 1974): Not processing download id 5, not a BlobLobber blob
+12-18 04:12:08.071 W/BlobLobber( 1974): Notification for download id 5 which we didn't know or failed
+12-18 04:12:08.075 I/BgTaskExecutorImpl( 1974): Starting NONEXCLUSIVE background task ZIP_DOWNLOAD_PROCESSOR.
+12-18 04:12:08.079 I/ModelDnldProcssHelpr( 1974): #handleDownloadComplete, downloadId=5
+12-18 04:12:08.079 E/ModelDnldProcssHelpr( 1974): pending download info for pending_hotword_model_download_info is null
+12-18 04:12:08.079 E/ModelDnldProcssHelpr( 1974): pending download info for pending_xgoogle_hotword_model_download_info is null
+12-18 04:12:08.087 I/ZipDownloadProcessorTsk( 1974): cacheDestination: /data/user/0/com.google.android.googlequicksearchbox/app_g3_models/en-US.zip
+12-18 04:12:08.643 V/DownloadManager( 1941): Deleting /storage/emulated/0/Android/data/com.google.android.googlequicksearchbox/files/download_cache/en-US-v310-f32.zip via provider delete
+12-18 04:12:14.368 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:12:14.368 I/Vision  ( 1372): Checking for download completion for 137762 -- ocr
+12-18 04:12:24.388 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:12:24.389 I/Vision  ( 1372): Checking for download completion for 147783 -- ocr
+12-18 04:12:35.086 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:12:35.087 I/Vision  ( 1372): Checking for download completion for 158481 -- ocr
+12-18 04:12:47.280 I/Vision  ( 1372): Requesting optional module download of ocr.
+12-18 04:12:47.280 I/Vision  ( 1372): Checking for download completion for 170674 -- ocr
