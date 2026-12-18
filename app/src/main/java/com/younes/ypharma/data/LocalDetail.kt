@@ -444,18 +444,27 @@ internal object LocalDetail {
                     "WHERE yp_med IN (?, (SELECT yp_med FROM product WHERE product_id = ?))",
                 arrayOf(productId, productId),
             ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "product_ingredient keys for $productId: ${e.message}")
             emptyList()
         }
         if (ids.isEmpty()) return 0
         val marks = ids.joinToString(",") { "?" }
+        // The pair table is (yp_ing_a, yp_ing_b, text_id, severity_rank, low_evidence, is_external).
+        // It carries no pair_id, no status and no ingredient_a_id / ingredient_b_id, so the query
+        // this replaces threw on its first column and the catch turned that into null, which the
+        // tile reads as "not downloaded" even with the pack on the phone. One pair is one
+        // (yp_ing_a, yp_ing_b) row; the two ids are matched against the product's own ingredient
+        // keys, the same column pair the interactions screen reads.
         return try {
             changing.rawQuery(
                 "SELECT count(DISTINCT yp_ing_a || '|' || yp_ing_b) FROM interaction_pair " +
                     "WHERE yp_ing_a IN ($marks) OR yp_ing_b IN ($marks)",
                 (ids + ids).toTypedArray(),
             ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // A shape mismatch must not look like "no interactions": say so where a sweep can see it.
+            android.util.Log.w("YpPackRead", "interaction_pair count for $productId: ${e.message}")
             null
         }
     }
