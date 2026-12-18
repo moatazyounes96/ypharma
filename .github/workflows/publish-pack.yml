@@ -65,7 +65,7 @@ jobs:
           mkdir -p /tmp/pub
           obj="/tmp/pub/yp_${PACK}.db.xz.ypenc"
 
-          mapfile -t parts < <(find /tmp/drive -type f -name "yp_${PACK}.db.xz.ypenc.part*" | sort)
+          mapfile -t parts < <(find /tmp/drive -type f \( -name "yp_${PACK}.db.xz.ypenc.part*" -o -name "yp_${PACK}-part-*" \) | sort)
           if [ "${#parts[@]}" -gt 0 ]; then
             echo "assembling ${#parts[@]} parts"
             for p in "${parts[@]}"; do echo "  $(stat -c%s "$p")  $p"; done
