@@ -21,6 +21,112 @@ import java.util.concurrent.TimeUnit
  * from and the label's set id. Nothing is computed when no reviewed rule exists: the caller gets a
  * plain "not covered" state and renders it as such, never as "no dose needed".
  */
+
+/**
+ * The reviewed normalisation of one dose rule, read from the doses pack's `dose_rule_norm`.
+ *
+ * The tier decides what the screen may do with the rule: 1 calculate, 2 calculate and show a renal or
+ * hepatic alert with the answer, 3 show the reviewed sentence and never a number, 4 answer that no
+ * dose applies. A rule with no row here keeps exactly the behaviour it had before the table existed,
+ * which is why the tier a rule reports defaults to 1 rather than to something that silences it.
+ *
+ * One rule can arrive as several rows: 31 rules were split into 65 by phase. [phase] orders them and
+ * [splitNote] is the reviewer's own sentence about the split.
+ */
+data class NormRule(
+    val ruleId: Long,
+    val tier: Int,
+    /** "per_dose" or "per_day": what the rule's amount columns mean. Null keeps the rule's own basis. */
+    val dosePeriod: String? = null,
+    /** "fixed", "per_kg" or "per_m2": what the rule's amount is multiplied by. */
+    val calcBasis: String? = null,
+    val dosesPerDay: Int? = null,
+    val maxSingle: Double? = null,
+    val maxSingleUnit: String? = null,
+    val maxDaily: Double? = null,
+    val maxDailyUnit: String? = null,
+    /**
+     * "fixed" or "absolute": whether the per-dose ceiling is one administration or an absolute cap.
+     *
+     * 2,901 rows state it. The 903 absolute rows are the per-kilogram and per-square-metre ones, whose
+     * ceiling is a cap on the computed dose and never a strength, and 37 of them are in a different
+     * unit from the dose. Null on the 38,550 rows with no per-dose ceiling at all.
+     */
+    val maxSingleBasis: String? = null,
+    val renal: Boolean = false,
+    val hepatic: Boolean = false,
+    val rewrittenEn: String? = null,
+    val rewrittenAr: String? = null,
+    val phase: Int? = null,
+    val splitNote: String? = null,
+) {
+    /** True when the rule states its amount as a total for the day rather than for one administration. */
+    val isPerDayTotal: Boolean get() = dosePeriod.equals("per_day", ignoreCase = true)
+
+    /** True when the amount is a fixed figure rather than a per-kilogram or per-square-metre one. */
+    val isFixedAmount: Boolean get() = calcBasis == null ||
+        (!calcBasis.equals("per_kg", ignoreCase = true) && !calcBasis.equals("per_m2", ignoreCase = true))
+
+    /**
+     * True when the per-dose ceiling may be read as the strength one administration needs.
+     *
+     * The pack states this itself in max_single_basis, and that answer wins. The fallback below is for
+     * a pack built before the column existed, where the amount's own basis is the next best evidence:
+     * a per-kilogram ceiling is an absolute cap, a fixed one is an administration.
+     */
+    val ceilingIsStrength: Boolean
+        get() = when {
+            maxSingleBasis.equals("fixed", ignoreCase = true) -> true
+            maxSingleBasis.equals("absolute", ignoreCase = true) -> false
+            else -> isFixedAmount
+        }
+
+    /** The per-administration ceiling in milligrams, when the row states it in milligrams. */
+    val maxSingleMg: Double?
+        get() = maxSingle?.takeIf { maxSingleUnit == null || maxSingleUnit.equals("mg", ignoreCase = true) }
+
+    /** The daily ceiling in milligrams, when the row states it in milligrams. */
+    val maxDailyMg: Double?
+        get() = maxDaily?.takeIf { maxDailyUnit == null || maxDailyUnit.equals("mg", ignoreCase = true) }
+
+    /**
+     * True when the row's own ceilings contradict each other: a single dose above the whole day.
+     *
+     * The published table carries a family of Ibuprofen/Caldolor rows in this state (400 mg against a
+     * 40 mg/day figure). A row like that cannot be calculated from, so it is treated as text until the
+     * data side corrects it (main, 18 Dec 2026).
+     */
+    val capsContradict: Boolean
+        get() {
+            val single = maxSingle ?: return false
+            val daily = maxDaily ?: return false
+            if (maxSingleUnit != null && maxDailyUnit != null &&
+                !maxSingleUnit.equals(maxDailyUnit, ignoreCase = true)
+            ) return false
+            return single > daily + 1e-9
+        }
+
+    /** The tier the screen acts on: a row whose ceilings contradict each other is text, not a number. */
+    val effectiveTier: Int get() = if (capsContradict) 3 else tier
+}
+
+/** The renal or hepatic warning a Tier 2 rule carries with its answer. */
+data class DoseAlert(val renal: Boolean, val hepatic: Boolean)
+
+/**
+ * The reviewed sentence in one language, with the other language as its fallback.
+ *
+ * The Arabic screen shows the English sentence rather than an empty card when the row carries no
+ * Arabic: a blank answer reads as a refusal, and an English one with its marker is honest (main, 18
+ * Dec 2026). The boolean says which language the caller ended up with.
+ */
+internal fun reviewedSentence(en: String?, ar: String?, arabic: Boolean): Pair<String, Boolean>? {
+    val own = if (arabic) ar else en
+    if (!own.isNullOrBlank()) return own to false
+    val other = if (arabic) en else ar
+    return if (!other.isNullOrBlank()) other to true else null
+}
+
 data class DoseRule(
     val id: Long,
     val ingredientKey: String,
@@ -73,9 +179,38 @@ data class DoseRule(
     /** The excerpt in Arabic, when the dose side has cut one. Null means the rule has none yet. */
     val sourceQuoteAr: String?,
     val reviewStatus: String,
-    val rawReviewStatus: String = reviewStatus
+    val rawReviewStatus: String = reviewStatus,
+    /** The reviewed normalisation rows for this rule, from the doses pack's dose_rule_norm. */
+    val norm: List<NormRule> = emptyList()
 ) {
     val isApproved: Boolean get() = reviewStatus.equals("approved", ignoreCase = true)
+
+    /** The row the screen speaks from: the first phase when a rule was split, else the only one. */
+    val normPrimary: NormRule? get() = norm.minByOrNull { it.phase ?: 0 }
+
+    /** 1 calculable, 2 calculable with an alert, 3 text only, 4 no dose. 1 when nothing reviewed it. */
+    val tier: Int get() = normPrimary?.effectiveTier ?: 1
+
+    /** "fixed", "per_kg" or "per_m2", as the review states it. Null when nothing reviewed the rule. */
+    val calcBasis: String? get() = normPrimary?.calcBasis
+
+    /**
+     * True when this rule's per-dose ceiling may be read as the strength one administration needs.
+     *
+     * On a per-kilogram rule the ceiling is an absolute cap (12.5 mg/kg against a 1,000 mg per-dose
+     * cap), so comparing it to a pack's strength would pick a product by a number that has nothing to
+     * do with its strength. A rule with no reviewed row keeps today's behaviour, which compares them.
+     */
+    val ceilingIsStrength: Boolean get() = normPrimary?.ceilingIsStrength ?: true
+
+    /** True when the reviewed rows split this rule into more than one phase. */
+    val isMultiPhase: Boolean get() = norm.mapNotNull { it.phase }.distinct().size > 1
+
+    /** The warning this rule's answer carries, when its reviewed row states one. */
+    val alert: DoseAlert?
+        get() = normPrimary?.let { n ->
+            if (n.renal || n.hepatic) DoseAlert(n.renal, n.hepatic) else null
+        }
     val isPerDay: Boolean get() = doseBasis.equals("per_day", ignoreCase = true)
 
     /** Rules that need a body weight to produce a number. */
@@ -129,7 +264,12 @@ data class DoseRule(
         // administration, which is max_single_mg. Rule 286 rivaroxaban is 5 mg a day as 2.5 mg twice,
         // so 5 is the daily ceiling and 2.5 is the strength that fits; reading the daily figure as the
         // single dose puts every 2.5 mg pack outside its own rule.
-        if (isPerDay) {
+        //
+        // Only for a fixed amount. On the 866 reviewed rows whose dose is per kilogram or per square
+        // metre the ceiling is an absolute cap, not one administration: 12.5 mg/kg with a 1,000 mg
+        // per-dose cap says nothing about which tablet strength fits, and comparing the two is how a
+        // product gets picked by a number that is not its strength (main, 18 Dec 2026).
+        if (isPerDay && ceilingIsStrength) {
             maxSingleMg?.let {
                 val tol = minOf(1.0, it * 0.01)
                 return unitStrength >= it - tol && unitStrength <= it + tol
@@ -208,7 +348,7 @@ data class DoseRule(
     /** The label's daily total, before any per-dose split. */
     fun dailyAmount(weightKg: Double?, dosesPerDay: Int): Pair<Double, Double>? {
         val per = amountPerDose(weightKg, dosesPerDay) ?: return null
-        val n = if (isPerDay) dosesPerDay.coerceAtLeast(1) else dosesPerDay.coerceAtLeast(1)
+        val n = dosesPerDay.coerceAtLeast(1)
         var lo = per.first * n
         var hi = per.second * n
         // Same reason as the per-dose ceiling: when the cap sits below the low end, the cap is the
@@ -281,6 +421,32 @@ sealed class DoseLookup {
     /** The catalogue packs the dose read needs are not on this phone yet. */
     data object NotInstalled : DoseLookup()
     data class Failed(val message: String) : DoseLookup()
+
+    /**
+     * The reviewed answer is a sentence, not a number: Tier 3.
+     *
+     * The screen shows it as the answer and never falls back to the rule's own columns, because the
+     * review looked at those columns and decided no number may be computed from them.
+     */
+    data class TextOnly(
+        val sentenceEn: String?,
+        val sentenceAr: String?,
+        val ruleId: Long? = null,
+        /** The reviewer's own note about a split or a phase, shown under the sentence when present. */
+        val splitNote: String? = null,
+    ) : DoseLookup() {
+        fun sentence(arabic: Boolean): Pair<String, Boolean>? =
+            reviewedSentence(sentenceEn, sentenceAr, arabic)
+    }
+
+    /**
+     * The reviewed answer is that no dose applies to this product: Tier 4.
+     *
+     * This is an answer, not a refusal. [NotApplicable] means the app could not apply a rule to this
+     * product; this means the rule was applied and says there is no dose. The screen draws them
+     * differently on purpose (main, 18 Dec 2026).
+     */
+    data object NoDose : DoseLookup()
 }
 
 data class IngredientApproval(
@@ -591,6 +757,63 @@ object ClinicalReference {
                 if (formClass == "solid" && unitStrength != null && it.unitStrengthMg != null) 0 else 1
             }.thenBy { it.id }
         )
+
+    /**
+     * What the reviewed tiers say about a set of rules that already passed the patient, form and
+     * strength gates.
+     *
+     * The gate sits here rather than in the screen so a screen cannot forget it: the caller receives
+     * either calculable rules, or the reviewed sentence, or the answer that no dose applies, and the
+     * sealed [DoseLookup] it builds from that is what every screen switches on. The order is 1, then
+     * 2, then 3, then 4: a rule the review marked calculable outranks a text-only rule that also
+     * matches, and a text-only rule never lets a number through.
+     *
+     * A rule with no reviewed row counts as Tier 1, which is today's behaviour. That is what makes a
+     * pack without the table, or a rule added after it, behave exactly as it did before.
+     */
+    sealed class TierGate {
+        data class Calculable(val rules: List<DoseRule>) : TierGate()
+        data class Text(
+            val sentenceEn: String?,
+            val sentenceAr: String?,
+            val ruleId: Long? = null,
+            val splitNote: String? = null,
+        ) : TierGate()
+        data object NoDose : TierGate()
+    }
+
+    internal fun tierGate(rules: List<DoseRule>): TierGate {
+        if (rules.isEmpty()) return TierGate.Calculable(emptyList())
+        // A rule the review split into phases is never computed from one of them: the numbers belong
+        // to different parts of the course, so the answer is the reviewer's own text for each phase.
+        // This is a first step, not the destination: 31 rules stay text-only until the screen can ask
+        // which phase the reader is in, with maintenance as the default (main, 18 Dec 2026).
+        rules.firstOrNull { it.isMultiPhase }?.let { split ->
+            val phases = split.norm.filter { it.phase != null }.sortedBy { it.phase }
+            val en = phases.mapNotNull { it.rewrittenEn?.takeIf { s -> s.isNotBlank() } }.joinToString("\n")
+            val ar = phases.mapNotNull { it.rewrittenAr?.takeIf { s -> s.isNotBlank() } }.joinToString("\n")
+            return TierGate.Text(
+                en.ifBlank { null },
+                ar.ifBlank { null },
+                split.id,
+                split.normPrimary?.splitNote,
+            )
+        }
+        val best = rules.minOf { it.tier }
+        if (best >= 4) return TierGate.NoDose
+        if (best == 3) return textGate(rules.filter { it.tier == 3 })
+        return TierGate.Calculable(rules.filter { it.tier == best })
+    }
+
+    /** The reviewed sentence for a text-only rule, falling back to the rule's own label quote. */
+    private fun textGate(rules: List<DoseRule>): TierGate {
+        val rule = rules.first()
+        val en = rule.normPrimary?.rewrittenEn?.takeIf { it.isNotBlank() }
+            ?: rule.sourceQuote?.takeIf { it.isNotBlank() }
+        val ar = rule.normPrimary?.rewrittenAr?.takeIf { it.isNotBlank() }
+            ?: rule.sourceQuoteAr?.takeIf { it.isNotBlank() }
+        return TierGate.Text(en, ar, rule.id, rule.normPrimary?.splitNote)
+    }
 
     internal fun formAllowed(formFilter: String, formClass: String): Boolean = when (formFilter) {
         "oral_any" -> formClass == "solid" || formClass == "liquid"
