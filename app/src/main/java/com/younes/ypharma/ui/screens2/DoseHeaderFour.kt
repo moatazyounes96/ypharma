@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -89,7 +90,9 @@ internal fun DoseHeaderFour(
             drawLine(ink, Offset(32f * s, 54f * s), Offset(68f * s, 54f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
             drawLine(ink, Offset(32f * s, 69f * s), Offset(54f * s, 69f * s), strokeWidth = 4.5f * s, cap = StrokeCap.Round)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        // 6dp, not 12: the stepper below carries 48dp targets, and taking the header's own
+        // vertical padding down is how that costs as few dp as possible on screen.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -159,6 +162,9 @@ internal fun DoseHeaderFour(
  * Stages: 1 medicine, 2 patient, 3 method, 4 result. [step] is 1-based and is clamped, so a state
  * the screen cannot name yet simply leaves the last dashes empty.
  */
+/** The platform minimum touch target, in dp: the bar is 4dp inside it, centred. */
+private const val STEP_TARGET_DP = 48
+
 @Composable
 internal fun DoseStepper(
     step: Int,
@@ -170,21 +176,23 @@ internal fun DoseStepper(
 ) {
     val reached = step.coerceIn(0, steps)
     Row(
-        modifier.fillMaxWidth().padding(top = 10.dp),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (i in 0 until steps) {
             val on = i < reached
-            // A completed segment goes back to the stage it stands for. The bar stays 4dp tall
-            // but sits in a 16dp row so the tap target is reachable; unfinished segments are inert.
+            // A completed segment goes back to the stage it stands for. The bar itself stays 4dp
+            // tall and in the same place; the row it sits in is 48dp so the target meets the
+            // platform minimum. Unfinished segments are inert.
             val target = i + 1
             val tappable = on && onStepClick != null && target < reached
             Box(
                 Modifier
                     .weight(1f)
-                    .height(16.dp)
-                    .then(if (tappable) Modifier.clickable { onStepClick!!(target) } else Modifier),
+                    .height(STEP_TARGET_DP.dp)
+                    .then(if (tappable) Modifier.clickable { onStepClick!!(target) } else Modifier)
+                    .testTag("dose-step-$target"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
