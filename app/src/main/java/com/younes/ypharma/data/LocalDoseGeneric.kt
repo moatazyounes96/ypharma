@@ -58,6 +58,7 @@ data class GenericDoseRule(
     val elementalUnit: String? = null,
     val frequencyAr: String? = null,
     val routeAr: String? = null,
+    val doseShape: String? = null,
 )
 
 /**
@@ -116,8 +117,8 @@ data class ProductDose(
     val fixedRuleCount: Int,
     val rules: List<GenericDoseRule>,
 ) {
-    /** The rows a screen may show as a dose: usable text, in the file's order. */
-    val shownRules: List<GenericDoseRule> get() = rules.filter { it.usable && !it.doseText.isNullOrBlank() }
+    /** Usable doses and explicit text-only answers; no other unusable rows are exposed. */
+    val shownRules: List<GenericDoseRule> get() = rules.filter { it.canShowSourceAnswer }
     /** Rows the file keeps but cannot show as a dose, counted so the screen can say so honestly. */
     val withheldCount: Int get() = rules.size - shownRules.size
 }
@@ -333,6 +334,7 @@ internal object LocalDoseGeneric {
         elementalUnit = str(c, 38),
         frequencyAr = str(c, 39),
         routeAr = str(c, 40),
+        doseShape = str(c, 41),
     )
 
     private fun combinationRow(c: android.database.Cursor): GenericDoseRule = GenericDoseRule(
@@ -371,6 +373,7 @@ internal object LocalDoseGeneric {
         elementalUnit = str(c, 38),
         frequencyAr = str(c, 39),
         routeAr = str(c, 40),
+        doseShape = str(c, 41),
     )
 
     /**
@@ -426,7 +429,7 @@ internal object LocalDoseGeneric {
         }
         val sourceFields = listOf(
             "indication_ar", "total_daily_low", "total_daily_high", "total_daily_unit", "elemental_amount", "elemental_unit",
-            "frequency_ar", "route_ar",
+            "frequency_ar", "route_ar", "dose_shape",
         ).map { pick(it) }
         val parts = listOf(kind) + fields + sourceFields
         return parts.joinToString("") { if (it == null) ", NULL" else ", $it" }
