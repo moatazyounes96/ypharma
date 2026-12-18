@@ -52,6 +52,8 @@ internal fun DoseHeaderFour(
     /** The calculation methods this product's own rules offer, in the order they should read. */
     methods: List<String> = emptyList(),
     onBack: (() -> Unit)? = null,
+    /** Called with the 1-based stage a tap on an already-completed segment asks for. */
+    onStepClick: ((Int) -> Unit)? = null,
 ) {
     HeaderStatusBarColor(tokens.header, tokens.headerTop)
     Box(
@@ -128,7 +130,7 @@ internal fun DoseHeaderFour(
                     }
                 }
             }
-            DoseStepper(step = step, steps = steps, tokens = tokens, ar = ar)
+            DoseStepper(step = step, steps = steps, tokens = tokens, ar = ar, onStepClick = onStepClick)
             if (methods.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -164,6 +166,7 @@ internal fun DoseStepper(
     tokens: FourTokens,
     ar: Boolean,
     modifier: Modifier = Modifier,
+    onStepClick: ((Int) -> Unit)? = null,
 ) {
     val reached = step.coerceIn(0, steps)
     Row(
@@ -173,16 +176,28 @@ internal fun DoseStepper(
     ) {
         for (i in 0 until steps) {
             val on = i < reached
+            // A completed segment goes back to the stage it stands for. The bar stays 4dp tall
+            // but sits in a 16dp row so the tap target is reachable; unfinished segments are inert.
+            val target = i + 1
+            val tappable = on && onStepClick != null && target < reached
             Box(
                 Modifier
                     .weight(1f)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (on) tokens.accent(Color(0xFFC81E42), Color(0xFFFB7185))
-                        else Color.White.copy(alpha = if (tokens.isDark || tokens.isGlass) 0.18f else 0.28f)
-                    ),
-            )
+                    .height(16.dp)
+                    .then(if (tappable) Modifier.clickable { onStepClick!!(target) } else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (on) tokens.accent(Color(0xFFC81E42), Color(0xFFFB7185))
+                            else Color.White.copy(alpha = if (tokens.isDark || tokens.isGlass) 0.18f else 0.28f)
+                        ),
+                )
+            }
         }
     }
 }
