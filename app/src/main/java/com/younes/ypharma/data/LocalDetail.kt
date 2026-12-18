@@ -280,21 +280,27 @@ internal object LocalDetail {
     fun productIdForLegacyRow(ctx: Context, rowNo: Long): String? {
         if (rowNo <= 0L) return null
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
+        // product_identifier has no product_id column (it keys by yp_med) and product is WITHOUT
+        // ROWID, so both reads this replaces threw and this answered null for every row. Resolve
+        // through the columns the pack has and still hand the caller the product_id it expects.
         val viaLegacy = try {
             db.rawQuery(
-                "SELECT product_id FROM product_identifier WHERE scheme = 'legacy_row_id' AND value = ? LIMIT 1",
+                "SELECT p.product_id FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
+                    "WHERE pi.scheme = 'legacy_row_id' AND pi.value = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "product id for legacy row $rowNo: ${e.message}")
             null
         }
         if (!viaLegacy.isNullOrBlank()) return viaLegacy
         return try {
             db.rawQuery(
-                "SELECT product_id FROM product WHERE rowid = ? LIMIT 1",
+                "SELECT product_id FROM product WHERE CAST(legacy_row_id AS TEXT) = ? LIMIT 1",
                 arrayOf(rowNo.toString()),
             ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "product row for legacy row $rowNo: ${e.message}")
             null
         }
     }
@@ -304,18 +310,20 @@ internal object LocalDetail {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return null
         val viaLegacy = try {
             db.rawQuery(
-                "SELECT value FROM product_identifier WHERE scheme = 'legacy_row_id' AND product_id = ? LIMIT 1",
+                "SELECT pi.value FROM product_identifier pi JOIN product p ON p.yp_med = pi.yp_med " +
+                    "WHERE pi.scheme = 'legacy_row_id' AND p.product_id = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c -> if (c.moveToFirst()) c.getString(0)?.toLongOrNull() else null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("YpPackRead", "legacy row for $productId: ${e.message}")
             null
         }
         if (viaLegacy != null && viaLegacy > 0L) return viaLegacy
         return try {
             db.rawQuery(
-                "SELECT rowid FROM product WHERE product_id = ? LIMIT 1",
+                "SELECT legacy_row_id FROM product WHERE product_id = ? LIMIT 1",
                 arrayOf(productId),
-            ).use { c -> if (c.moveToFirst()) c.getLong(0).takeIf { it > 0L } else null }
+            ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0)?.toLongOrNull()?.takeIf { it > 0L } else null }
         } catch (_: Exception) {
             null
         }
