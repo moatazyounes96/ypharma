@@ -170,6 +170,7 @@ class DoseAdministeredShotTest {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
+            stage = 4,
             lookup = DoseLookup.Rules(
                 ingredientKey = r.ingredientKey,
                 ingredientLabel = r.ingredientLabel,
