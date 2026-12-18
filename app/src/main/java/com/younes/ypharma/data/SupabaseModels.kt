@@ -131,6 +131,9 @@ data class PackageDetail(
     @Transient val sectionSources: Map<String, Pair<String, String>> = emptyMap(),
     /** From price_final (daily market check). Null when the product was never checked. Never serialized. */
     @Transient val finalPrice: Double? = null,
+    /** The current pack shown on the detail card. When priced, it is the same row as priceEgp. */
+    @Transient val displayPackDescriptionEn: String? = null,
+    @Transient val displayPackDescriptionAr: String? = null,
     @Transient val availOk: Int? = null,
     @Transient val availChecked: Int? = null,
     @Transient val availAt: String? = null,
