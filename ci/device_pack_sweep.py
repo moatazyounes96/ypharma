@@ -145,7 +145,7 @@ def clickable_ancestor_center(xml, needles):
         needles = [needles]
     for attrs, ancestors in _nodes_with_ancestors(xml):
         hay = attrs.get("text", "") + " " + attrs.get("content-desc", "")
-        if not any(n in hay for n in needles):
+        if not (attrs.get("text") in needles or any(n in hay for n in needles)):
             continue
         for up in reversed(ancestors):
             if up.get("clickable") != "true":
@@ -182,8 +182,9 @@ def tap_and_verify(needles, label):
         rec["clickable_ancestor"] = alt
         # Which window had focus when the tap did nothing: an overlay would explain it without the
         # app being at fault, and this is the one line that shows it.
-        focus = adb("shell", "dumpsys", "window", "windows") or ""
-        rec["focus"] = "; ".join(l.strip() for l in focus.splitlines() if "mCurrentFocus" in l)[:200]
+        focus = adb("shell", "dumpsys", "window") or ""
+        rec["focus"] = "; ".join(l.strip() for l in focus.splitlines()
+                                 if "mCurrentFocus" in l or "mFocusedApp" in l)[:200]
         if alt and alt != xy:
             adb("shell", "input", "tap", str(alt[0]), str(alt[1]))
             time.sleep(3)
