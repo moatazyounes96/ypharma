@@ -273,6 +273,8 @@ internal data class DdHeroModel(
     val route: String?,
     val formLabel: String,
     val form: String?,
+    val packLabel: String? = null,
+    val missingIngredients: String? = null,
 )
 
 @Composable
@@ -281,6 +283,7 @@ internal fun DdHeroCard(
     formIcon: ImageVector,
     tokens: DdTokens,
     onSelectConcentration: (Int) -> Unit,
+    leadingVisual: (@Composable () -> Unit)? = null,
 ) {
     DdCard(tokens, radius = 24.dp, padding = 16.dp) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -289,7 +292,7 @@ internal fun DdHeroCard(
                 // ---- identity row: the name takes the free space, the price badge never shrinks ----
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
+                        if (leadingVisual != null) leadingVisual() else Box(
                             Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
                                 .background(Color(0xFF0EA5E9).copy(alpha = 0.13f)),
                             contentAlignment = Alignment.Center,
@@ -339,7 +342,19 @@ internal fun DdHeroCard(
                 }
 
                 // ---- concentrations ----
-                if (model.concentrations.isNotEmpty()) {
+                if (model.packLabel != null) {
+                    Text(
+                        model.packLabel,
+                        style = ddSt(12f, FontWeight.ExtraBold, tokens.brandInk),
+                        modifier = Modifier.padding(start = 52.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tokens.brandInk.copy(alpha = 0.10f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .testTag("detail-pack-chip"),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (model.concentrations.isNotEmpty()) {
                     FlowRow(
                         modifier = Modifier.padding(start = 52.dp).testTag("detail-strength-row"),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -405,7 +420,7 @@ internal fun DdHeroCard(
             }
 
             // ---- active ingredient panel ----
-            if (model.ingredients.isNotEmpty()) {
+            if (model.ingredients.isNotEmpty() || model.missingIngredients != null) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -423,6 +438,9 @@ internal fun DdHeroCard(
                             YpIcon(YpIcons.Molecule, null, Color.White, size = 15.dp)
                         }
                         Text(model.ingredientLabel, style = ddSt(11f, FontWeight.ExtraBold, tokens.emerald))
+                    }
+                    model.missingIngredients?.let {
+                        Text(it, style = ddSt(13f, FontWeight.Medium, tokens.textSecondary))
                     }
                     model.ingredients.forEachIndexed { index, row ->
                         if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.emeraldDivider))
