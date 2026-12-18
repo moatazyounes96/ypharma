@@ -29,7 +29,7 @@ import com.younes.ypharma.ui.screens2.DoseFrameOverride
 import com.younes.ypharma.ui.screens2.DosePreviewOverride
 import com.younes.ypharma.ui.screens2.DoseScreen
 import com.younes.ypharma.ui.screens2.DoseHeroCard
-import com.younes.ypharma.ui.screens2.sourceDoseUnbrokenUnits
+import com.younes.ypharma.ui.screens2.sourceDoseCellDisplay
 import com.younes.ypharma.ui.screens2.sourceDoseRtlLabel
 import com.younes.ypharma.ui.theme.AppThemeState
 import com.younes.ypharma.ui.theme.ThemeMode
@@ -136,12 +136,16 @@ class SourceDoseBidiShotTest {
             }
         }
         rule.settleForShot()
-        val token = sourceDoseUnbrokenUnits(value)
+        val token = sourceDoseCellDisplay(value, arabic = true)
         val layouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText(token).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
-        val first = token.indexOf("mg")
-        org.junit.Assert.assertEquals(layout.getLineForOffset(first), layout.getLineForOffset(token.lastIndex))
+        val number = token.indexOf('5')
+        val firstUnit = token.indexOf("mg")
+        val lastUnit = token.lastIndexOf('y')
+        org.junit.Assert.assertEquals(layout.getLineForOffset(number), layout.getLineForOffset(lastUnit))
+        org.junit.Assert.assertTrue("the amount must be left of its Latin unit",
+            layout.getBoundingBox(number).left < layout.getBoundingBox(firstUnit).left)
         rule.onRoot().captureRoboImage("source-dose-ar-bidi-narrow-unit.png")
     }
 
