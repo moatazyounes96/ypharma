@@ -1,9 +1,17 @@
 test log
-run: 50396207138
-commit: 287200b
+run: 50399986006
+commit: 2c8eaf0
 branch: pharmadex
-when: 2026-12-18T21:57:43Z
+when: 2026-12-18T22:20:37Z
 
-classes: 0  tests: 0  failures: 0  errors: 0  skipped: 0
+classes: 102  tests: 583  failures: 8  errors: 0  skipped: 0
 
-no failing test case
+8 failing test case(s):
+  com.younes.pharmadex.CatalogueManifestTest.a first install with nothing on the phone is accepted  [failure]  java.lang.AssertionError: expected:<com.younes.pharmadex.data.CatalogueManifest$Verdict$Trusted@5265d67f> but was:<com.younes.pharmadex.data.CatalogueManifest$Verdict$BadSignature@3a4ff24>
+  com.younes.pharmadex.CatalogueManifestTest.an older signed version is a rollback, not an update  [failure]  java.lang.AssertionError
+  com.younes.pharmadex.CatalogueManifestTest.the published manifest is accepted  [failure]  java.lang.AssertionError: expected:<com.younes.pharmadex.data.CatalogueManifest$Verdict$Trusted@5265d67f> but was:<com.younes.pharmadex.data.CatalogueManifest$Verdict$BadSignature@3a4ff24>
+  com.younes.pharmadex.SourceDoseMethodsTest.structuredDailyTotalAndElementalAmountDoNotInventAMaximum  [failure]  java.util.NoSuchElementException: Collection contains no element matching the predicate.
+  com.younes.pharmadex.SourceDoseMethodsTest.usesDistinctLoadedRowsNotStaleLinkCounts  [failure]  java.lang.AssertionError: expected:<[PD-DOSE-02442, PD-DOSE-02443, PD-DOSE-02444]> but was:<[YP-DOSE-02443, YP-DOSE-02442, YP-DOSE-02444]>
+  com.younes.pharmadex.SourceDoseMethodsTest.arabicIndicationUsesCuratedColumnWithEnglishFallbackOnOlderPack  [failure]  java.util.NoSuchElementException: Collection contains no element matching the predicate.
+  com.younes.pharmadex.SourceDoseMethodsTest.aPartialTypedDoseDoesNotOverrideTheSource  [failure]  java.util.NoSuchElementException: Collection contains no element matching the predicate.
+  com.younes.pharmadex.SourceDoseMethodsTest.arabicFrequencyAndRouteAreOptionalAndNeverChangeTheSourceQuote  [failure]  java.util.NoSuchElementException: Collection contains no element matching the predicate.
