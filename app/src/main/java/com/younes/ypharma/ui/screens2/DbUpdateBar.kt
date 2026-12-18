@@ -35,6 +35,7 @@ import com.younes.ypharma.ui.theme.YpRadius
 import com.younes.ypharma.ui.theme.YpSpace
 import com.younes.ypharma.ui.theme.YpType
 import com.younes.ypharma.ui.theme.ar
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,7 +73,15 @@ internal data class PartProgress(
  * others running untouched.
  */
 internal object DbRun {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Anything that escapes a download job is logged with its class and message before it is lost.
+    // The first-run download failed with no line anywhere, which is the one place in this app that
+    // said nothing at all (main, 18 Dec 2026). Same tag family as the pack readers, so a logcat
+    // filter on YpPackRead finds it without knowing the code.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            android.util.Log.e("YpPackRead", "DbRun job failed: ${t.javaClass.name}: ${t.message}", t)
+        },
+    )
     private val stateLock = Any()
 
     var stage by mutableStateOf(DbStage.Idle)
@@ -144,7 +153,19 @@ internal object DbRun {
         val todo = synchronized(stateLock) {
             parts.distinct().filter { activeParts.add(it) }
         }
-        if (todo.isEmpty()) return
+        if (todo.isEmpty()) {
+            android.util.Log.w(
+                "YpPackRead",
+                "DbRun.start: nothing to start - asked for " + parts.joinToString(",") { it.partName } +
+                    "; already transferring " + activeParts.joinToString(",") { it.partName },
+            )
+            return
+        }
+        android.util.Log.i(
+            "YpPackRead",
+            "DbRun.start: asked for " + parts.joinToString(",") { it.partName } +
+                "; starting " + todo.joinToString(",") { it.partName },
+        )
         val app = ctx.applicationContext
         todo.forEach { p ->
             stopRequested.remove(p)
@@ -304,6 +325,13 @@ internal object DbRun {
                             one?.check is DeviceDb.Check.Newer && one.download == null -> DbStage.Available
                             else -> DbStage.Ready
                         }
+                        android.util.Log.i(
+                            "YpPackRead",
+                            "DbRun settled: stage=" + stage.name + " parts=" +
+                                this@DbRun.parts.entries.joinToString(",") { (k, v) ->
+                                    k.partName + ":" + v.stage.name + (v.error?.let { e -> "/" + e.name } ?: "")
+                                },
+                        )
                         runningDoneLocked()
                     }
                 }
