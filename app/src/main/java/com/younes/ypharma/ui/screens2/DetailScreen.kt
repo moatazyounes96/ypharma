@@ -67,6 +67,46 @@ internal var DetailReviewsPreviewOverride: DetailReviewsPreview? = null
 /** Test hook for the availability tile: when set, the screen reads this instead of calling the price
  *  script, so the four states (in stock / not found / checking / could not check) can be rendered.
  *  Nothing in a normal run sets it. */
+/**
+ * The share of the searched pharmacies a product has to be found in for the tile to say "متوفر".
+ *
+ * This number is main's call, not the owner's (18 Dec 2026): he asked for the tile to stop claiming
+ * a check it never does, and the boundary between "available" and "scarce" is one line to change
+ * when he gives a different one. The data behind it is the pack's own availability_pct.
+ */
+internal const val AVAILABILITY_IN_STOCK_PCT = 20.0
+
+/**
+ * What the availability tile says, from the prices pack alone.
+ *
+ * Four states, and the fourth is not a failure: nothing recorded is "no data", which is a different
+ * statement from "not available". A status the pack sets explicitly ("available", on 135 rows of
+ * 37,035) is an override and wins over the percentage. Every state that has a count puts it in the
+ * line, so the number behind the word is visible.
+ */
+internal fun availabilityLabel(
+    avail: com.younes.ypharma.data.StaticCatalog.Availability?,
+    arabic: Boolean,
+): String {
+    if (avail == null || avail.unrecorded) return if (arabic) "مفيش بيانات" else "No data recorded"
+    if (avail.status.equals("available", true)) return if (arabic) "متوفر" else "Available"
+    val found = avail.found ?: 0
+    val searched = avail.searched ?: 0
+    val pct = avail.pct ?: 0.0
+    fun countLine(word: String): String = if (arabic) {
+        word + " · في " + ArNum.digits("$found", true) + " من " + ArNum.digits("$searched", true) + " صيدلية"
+    } else {
+        "$word at $found of $searched pharmacies"
+    }
+    return when {
+        found == 0 && searched > 0 -> if (arabic) "غير موجود · في 0 من " + ArNum.digits("$searched", true) + " صيدلية"
+            else "Not found in 0 of $searched pharmacies"
+        pct >= AVAILABILITY_IN_STOCK_PCT -> countLine(if (arabic) "متوفر" else "Available")
+        pct > 0.0 -> countLine(if (arabic) "شحيح" else "Scarce")
+        else -> if (arabic) "مفيش بيانات" else "No data recorded"
+    }
+}
+
 internal var LivePricesPreviewOverride: CloudCatalogRepository.LivePrices? = null
 /** Test hook: hold the tile in its "checking" state without a network round trip. */
 internal var AvailabilityCheckingPreviewOverride: Boolean = false
@@ -911,6 +951,22 @@ fun DetailScreen(
                         altsSame = emptyList()
                         pharm = prices
                     }
+                    // The availability tile reads the prices pack itself. availability_ok and
+                    // availability_checked were columns of the retired server path and exist in none
+                    // of the shipped packs (checked by the DB agent, 18 Dec 2026), so the tile was
+                    // answering from a number that was always absent and fell through to a
+                    // "Checking pharmacies..." that could never finish. The pack's own columns are
+                    // availability_status, availability_pct, places_found and places_searched.
+                    var availLocal by remember(stateKey) {
+                        mutableStateOf<com.younes.ypharma.data.StaticCatalog.Availability?>(null)
+                    }
+                    LaunchedEffect(stateKey, localId, p.productId) {
+                        val pid = localId ?: p.productId?.takeIf { it.isNotBlank() }
+                        availLocal = if (pid == null) null else
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.younes.ypharma.data.StaticCatalog.availabilityFor(localCtx, pid)
+                            }
+                    }
                     val availState = when {
                         p.availChecked == null || p.availChecked <= 0 -> 0
                         (p.availOk ?: 0) > 0 -> 1
@@ -950,10 +1006,10 @@ fun DetailScreen(
                         liveAnswered -> if (ar) "ملقاهوش في الصيدليات المفحوصة" else "Not at these pharmacies"
                         availState == 1 -> if (ar) "متوفر في " + ArNum.digits("$availOkN", true) + " صيدلية" else "In stock at $availOkN pharmacies"
                         availState == 2 -> if (ar) "غير متوفر في الصيدليات المفحوصة" else "Not in stock at checked pharmacies"
-                        availChecking -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
-                        liveFailed -> if (ar) "تعذر الفحص دلوقتي" else "Couldn't check now"
-                        rowNo <= 0L -> if (ar) "غير متاح للفحص" else "No lookup for this item"
-                        else -> if (ar) "بيفحص الصيدليات…" else "Checking pharmacies…"
+                        // The pack's own answer, in four states. A rare availability_status
+                        // override wins when it is set; otherwise the percentage decides, and all
+                        // four columns null is "no data recorded", never "not available".
+                        else -> availabilityLabel(availLocal, ar)
                     }
                     val priceShown = ArNum.digitsOrNull(p.finalPrice?.let { priceDisplay(it.toString()) ?: it.toString() } ?: f.priceNum?.let { priceDisplay(it) ?: it }, ar)
                     val priceSub = if (p.finalPrice != null) (if (ar) "ج.م" else "EGP") else if (priceShown != null) (if (ar) "من الكتالوج" else "catalog") else ""
