@@ -632,7 +632,7 @@ internal fun CatalogResultCard(
         listOfNotNull(item.sEn)
     })
         .map { it.trim() }
-        .firstOrNull { it.isNotEmpty() && isRealStrength(it) }
+        .firstOrNull { it.isNotEmpty() && !isPlaceholderStrength(it) && isRealStrength(it) }
     val strength = rawStrength
         ?.let { totalStrength(it) ?: it }
         ?.let { if (isArabicView) localizeDose(it) else it }
