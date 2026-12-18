@@ -168,7 +168,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-stage2-ar-light.png")
     }
@@ -208,7 +207,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage(name)
     }
@@ -240,7 +238,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-stage4-tablet.png")
     }
@@ -280,7 +277,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage(name)
     }
@@ -370,7 +366,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-generic-answer.png")
     }
@@ -410,7 +405,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage(name)
     }
@@ -440,7 +434,6 @@ private fun aug193Rule(formFilter: String = "oral_liquid", unitStrengthMg: Doubl
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-stage1-ar-light.png")
     }
