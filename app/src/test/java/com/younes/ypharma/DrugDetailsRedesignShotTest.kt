@@ -143,6 +143,56 @@ class DrugDetailsRedesignShotTest {
         rule.onRoot().captureRoboImage("dd-$name.png")
     }
 
+    /**
+     * A strength written per kilogram, on the Arabic page.
+     *
+     * `localizeDose` words the units for the screen, and "kg" joined its list so a pack size or a
+     * per-kilo strength reads «كجم» beside «مجم» instead of staying Latin (owner, 18 Dec 2026).
+     * The order matters more than the word: «20 مجم/كجم» has to read number first, which is what the
+     * frame is for. The assertions fail if the unit stays Latin or disappears, because a frame of the
+     * wrong wording still looks like a frame.
+     */
+    private val kgStrength = PackageDetail(
+        category = "drugs",
+        rowNo = 5150L,
+        productId = "PRD-5150",
+        tradeNameEn = "Vancomycin",
+        tradeNameAr = "فانكومايسين",
+        nameStrengthEn = "20 mg/kg",
+        activeIngredientEn = "Vancomycin",
+        activeIngredientAr = "فانكومايسين",
+        dosageFormStd = "Injection",
+        dosageFormStdAr = "حقن",
+        routeStd = "Intravenous",
+        routeStdAr = "وريدي",
+    )
+
+    @Test fun arabicStrengthInKg() {
+        DetailPreviewOverride = kgStrength
+        AppThemeState.style = ThemeStyle.STANDARD
+        AppThemeState.mode = AppThemeMode.LIGHT
+        rule.setContent {
+            YpharmaTheme {
+                CompositionLocalProvider(
+                    YpTestStatusBarInset provides 0.dp,
+                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                ) {
+                    DetailScreen(category = "drugs", rowNo = 5150L, productId = "PRD-5150", arabic = true)
+                }
+            }
+        }
+        rule.settleForShot()
+        rule.onRoot().captureRoboImage("dd-strength-kg.png")
+        assertTrue(
+            "the unit should be worded as كجم on the Arabic page",
+            rule.onAllNodesWithText("كجم", substring = true).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertTrue(
+            "no Latin mg/kg should be left on the Arabic page",
+            rule.onAllNodesWithText("mg/kg", substring = true).fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
     private fun verifyHeaderAndMaker(ar: Boolean, dark: Boolean, long: Boolean = false, noArabicMaker: Boolean = false) {
         val pkg = if (long) tenotens.copy(
             tradeNameEn = stress.tradeNameEn, tradeNameAr = stress.tradeNameAr,
@@ -299,26 +349,4 @@ class DrugDetailsRedesignShotTest {
     @Test fun glassLightArabicSignedIn() = shot("glasslight-ar-signedin", ar = true, glass = true, dark = false, signedIn = true)
     @Test fun lightArabicGuest() = shot("light-ar-guest", ar = true, glass = false, dark = false, signedIn = false)
     @Test fun lightEnglishSignedIn() = shot("light-en-signedin", ar = false, glass = false, dark = false, signedIn = true)
-
-    /**
-     * A strength row carrying a per-kilogram unit, on the Arabic page: the case where the number and
-     * the unit can be reordered by bidi isolation. Expected text is «20 مجم/كجم».
-     */
-    @Test fun arabicStrengthWithKg() {
-        val pkg = tenotens.copy(nameStrengthEn = "20 mg/kg", nameStrengthAr = "٢٠ مجم/كجم")
-        DetailPreviewOverride = pkg
-        AppThemeState.style = ThemeStyle.STANDARD
-        AppThemeState.mode = AppThemeMode.LIGHT
-        rule.setContent {
-            YpharmaTheme {
-                CompositionLocalProvider(YpTestStatusBarInset provides 0.dp) {
-                    DetailScreen(category = "drugs", rowNo = pkg.rowNo, productId = pkg.productId, arabic = true)
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.settleForShot()
-        rule.onRoot().captureRoboImage("dd-strength-kg-ar.png")
-    }
-
 }
