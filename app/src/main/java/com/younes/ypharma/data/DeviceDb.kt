@@ -85,6 +85,15 @@ object DeviceDb {
      */
     const val FILE = "catalogue-static.v1.db"
 
+    /**
+     * The plaintext copy an interrupted encryption migration leaves beside the real name.
+     *
+     * migratePlaintextInPlace moves the plaintext file aside, puts the encrypted one in place, and
+     * deletes the copy only after the encrypted file has been proved. When the last rename fails the
+     * copy is all that is left, and this is the name it is under, so open() can still read it.
+     */
+    const val PLAIN_BACKUP_SUFFIX = ".plain.bak"
+
     /** The three files, in the order a first run takes them. */
     enum class Part(
         val key: String,
@@ -348,7 +357,11 @@ object DeviceDb {
 
     fun hasDatabase(ctx: Context, part: Part): Boolean {
         val f = File(ctx.filesDir, part.dbName)
-        return f.isFile && f.length() > 0L
+        if (f.isFile && f.length() > 0L) return true
+        // The copy a failed migration leaves behind counts: open() reads it, so the startup gate
+        // must not send the user to a download he does not need.
+        val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+        return backup.isFile && backup.length() > 0L
     }
 
     /**
@@ -879,7 +892,7 @@ object DeviceDb {
 
     private fun migratePlaintextInPlace(ctx: Context, f: File, part: Part, pass: String): Boolean {
         val migrated = File(ctx.filesDir, part.dbName + ".migrating")
-        val backup = File(ctx.filesDir, part.dbName + ".plain.bak")
+        val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
         migrated.delete()
         backup.delete()
         if (!encryptPlainSqlite(f, migrated, pass) || !proveCipherIsOurDatabase(migrated, part, pass)) {
@@ -891,7 +904,15 @@ object DeviceDb {
             return false
         }
         if (!migrated.renameTo(f)) {
-            backup.renameTo(f)
+            // Put the plaintext file back where the app looks for it. If even that fails, the data
+            // stays in the backup and open() reads it there: a phone that keeps an unencrypted
+            // database is a problem, a phone that loses the database the user already has is worse.
+            if (!backup.renameTo(f)) {
+                android.util.Log.w(
+                    "YpDbMigrate",
+                    "${part.key}: the plaintext file could not be restored to ${f.name}; it stays at ${backup.name}",
+                )
+            }
             migrated.delete()
             return false
         }
@@ -906,7 +927,26 @@ object DeviceDb {
     fun open(ctx: Context, part: Part): DbHandle? = synchronized(dbLock) {
         openDbs[part]?.let { if (it.isOpen) return it }
         val f = File(ctx.filesDir, part.dbName)
-        if (!f.exists() || f.length() == 0L) return null
+        if (!f.exists() || f.length() == 0L) {
+            // An interrupted migration can leave the old plaintext database under the backup name
+            // while the real name holds nothing. The pack can be downloaded again, but on a metered
+            // connection at the user's expense, so the copy is read where it lies and reported as
+            // unencrypted rather than declared missing (main, 18 Dec 2026).
+            val backup = File(ctx.filesDir, part.dbName + PLAIN_BACKUP_SUFFIX)
+                .takeIf { it.isFile && it.length() > 0L } ?: return null
+            notePlainAtRest(ctx, part, "migration_interrupted")
+            val plain = try {
+                DbHandle.wrap(SQLiteDatabase.openDatabase(backup.path, null, SQLiteDatabase.OPEN_READONLY))
+            } catch (_: Exception) {
+                null
+            } ?: return null
+            if (!isOurDatabase(plain, part)) {
+                plain.close()
+                return null
+            }
+            openDbs[part] = plain
+            return plain
+        }
         val opened: DbHandle? = if (isSqlCipherAvailable()) {
             val pass = getOrCreateDbPassphrase(ctx)
             if (pass != null) {
