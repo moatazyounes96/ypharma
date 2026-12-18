@@ -1322,79 +1322,117 @@ private fun PartnerList(
     onToggleList: () -> Unit,
     onOpen: (InteractionPartner) -> Unit,
 ) {
-    DdCard(tokens = tokens, radius = 24.dp, padding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        // The mockup keeps the heading and its count outside the card, over the list.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                if (arabic) "المواد المتداخلة" else "Interacting substances",
-                style = ddSt(13f, FontWeight.ExtraBold, tokens.textPrimary),
+                if (filter == null) {
+                    if (arabic) "الأدوية المتداخلة" else "Interacting medicines"
+                } else {
+                    (if (arabic) "المتداخلة (" else "Interacting (") + filter.title(arabic) + ")"
+                },
+                style = ddSt(12f, FontWeight.ExtraBold, tokens.textPrimary),
                 modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            DdPill(
-                if (arabic) "${rows.size} دواء" else "${rows.size}",
-                background = tokens.brand.copy(alpha = 0.10f),
-                foreground = tokens.brand,
-            )
-            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tokens.recessed)
-                    .border(1.dp, tokens.recessedBorder, RoundedCornerShape(10.dp))
-                    .clickable(onClick = onToggleList),
-                contentAlignment = Alignment.Center,
+                    .clip(CircleShape)
+                    .background(tokens.brand.copy(alpha = 0.09f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
-                YpIcon(
-                    if (listOpen) YpIcons.ChevronDown else YpIcons.ChevronLeft,
-                    if (arabic) "طي القائمة" else "Collapse",
-                    tokens.textSecondary,
-                    size = 14.dp,
-                )
-            }
-        }
-        if (filter != null) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DdPill(
-                    filter.title(arabic),
-                    background = filter.tint().copy(alpha = 0.14f),
-                    foreground = filter.tint(),
-                )
-                Spacer(Modifier.width(8.dp))
                 Text(
-                    if (arabic) "درجة واحدة معروضة" else "One grade shown",
-                    style = ddSt(9.5f, FontWeight.Medium, tokens.textSecondary),
+                    if (arabic) rows.size.toString() + " دواء" else rows.size.toString(),
+                    style = ddSt(10f, FontWeight.ExtraBold, tokens.brand),
+                    maxLines = 1,
                 )
-                Spacer(Modifier.weight(1f))
-                DdQuietButton(if (arabic) "إلغاء" else "Clear", tokens, onClick = { onFilter(null) }, ink = tokens.brand)
             }
         }
-        if (!listOpen) return@DdCard
-        Spacer(Modifier.height(10.dp))
-        DdSearchField(
-            value = listQuery,
-            onValueChange = onListQuery,
-            placeholder = if (arabic) "اكتب أول أحرف الدواء المتداخل…" else "Type the start of the interacting drug…",
-            tokens = tokens,
-            accent = tokens.brand,
-        )
-        if (rows.isEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (arabic) "لا شيء يطابق هذه التصفية في القائمة." else "Nothing in the list matches this filter.",
-                style = ddSt(11f, FontWeight.Medium, tokens.textSecondary, lh = 16f),
-            )
-            return@DdCard
-        }
-        rows.forEachIndexed { index, partner ->
-            if (index > 0) DdDivider(tokens)
-            PartnerRow(
-                tokens = tokens,
-                arabic = arabic,
-                partner = partner,
-                query = listQuery.trim(),
-                onOpen = { onOpen(partner) },
-            )
+        Spacer(Modifier.height(8.dp))
+        DdCard(tokens = tokens, radius = 24.dp, padding = 0.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BareSearchField(
+                    value = listQuery,
+                    onValueChange = {
+                        onListQuery(it)
+                        if (!listOpen) onToggleList()
+                    },
+                    placeholder = if (arabic) "اكتب أول أحرف الدواء المتداخل..." else "Type the start of the interacting drug...",
+                    ink = tokens.brand,
+                    textColor = tokens.textPrimary,
+                    placeholderColor = tokens.textSecondary,
+                    textSize = 12.5f,
+                    modifier = Modifier.weight(1f),
+                )
+                if (listQuery.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(tokens.recessed)
+                            .clickable { onListQuery("") }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text("✕", style = ddSt(11f, FontWeight.Bold, tokens.textSecondary))
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggleList),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    YpIcon(
+                        YpIcons.ChevronDown,
+                        if (arabic) "طي القائمة" else "Collapse",
+                        tokens.textSecondary,
+                        Modifier.rotate(if (listOpen) 180f else 0f),
+                        size = 16.dp,
+                    )
+                }
+            }
+            DdDivider(tokens)
+            if (listOpen) {
+                if (rows.isEmpty()) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            if (arabic) "لا توجد أدوية مطابقة لبحثك" else "No medicine matches your search",
+                            style = ddSt(12f, FontWeight.Bold, tokens.textSecondary),
+                        )
+                    }
+                } else {
+                    rows.forEachIndexed { index, partner ->
+                        if (index > 0) DdDivider(tokens)
+                        PartnerRow(
+                            tokens = tokens,
+                            arabic = arabic,
+                            partner = partner,
+                            query = listQuery.trim(),
+                            onOpen = { onOpen(partner) },
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().clickable(onClick = onToggleList).padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        (if (arabic) "عرض القائمة المنسدلة (" else "Show the list (") +
+                            rows.size.toString() + (if (arabic) " دواء)" else ")"),
+                        style = ddSt(11f, FontWeight.ExtraBold, tokens.brand),
+                    )
+                }
+            }
         }
     }
 }
@@ -1410,11 +1448,11 @@ private fun PartnerRow(
     val level = InteractionLevel.of(partner.severity)
     val spacing = statedSpacingHours(partner.management)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
                 .background(Brush.linearGradient(level.gradient())),
             contentAlignment = Alignment.Center,
         ) {
@@ -1431,39 +1469,37 @@ private fun PartnerRow(
                 size = 20.dp,
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // At 200% font the pill and the name compete for one line and the name loses: it came
             // out as "Amioda...". A large font puts the pill on its own line under the name instead.
             val bigFont = LocalDensity.current.fontScale > 1.3f
+            val name = highlightMatch(partnerName(partner, arabic), query)
+            val pill: @Composable () -> Unit = {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(level.tint().copy(alpha = 0.10f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(level.title(arabic), style = ddSt(10f, FontWeight.ExtraBold, level.tint()), maxLines = 1)
+                }
+            }
             if (bigFont) {
-                Text(
-                    highlightMatch(partnerName(partner, arabic), query),
-                    style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(name, style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(3.dp))
-                DdPill(
-                    level.title(arabic),
-                    background = level.tint().copy(alpha = 0.14f),
-                    foreground = level.tint(),
-                )
+                pill()
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        highlightMatch(partnerName(partner, arabic), query),
-                        style = ddSt(12f, FontWeight.Bold, tokens.textPrimary),
+                        name,
+                        style = ddSt(12.5f, FontWeight.ExtraBold, tokens.textPrimary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(6.dp))
-                    DdPill(
-                        level.title(arabic),
-                        background = level.tint().copy(alpha = 0.14f),
-                        foreground = level.tint(),
-                    )
+                    pill()
                 }
             }
             val reason = partner.mechanism?.trim()?.takeIf { it.isNotEmpty() }
@@ -1475,10 +1511,13 @@ private fun PartnerRow(
                 else -> if (arabic) "مسجّل في الملف بدون سبب مذكور" else "Recorded, with no reason stated"
             }
             Spacer(Modifier.height(2.dp))
-            Text(line, style = ddSt(10f, FontWeight.Medium, tokens.textSecondary, lh = 15f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                line,
+                style = ddSt(11f, FontWeight.Normal, tokens.textSecondary, lh = 16f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Spacer(Modifier.width(6.dp))
-        YpIcon(if (arabic) YpIcons.ChevronLeft else YpIcons.ChevronRight, null, tokens.textSecondary, size = 14.dp)
     }
 }
 
