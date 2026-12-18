@@ -503,7 +503,7 @@ object ClinicalReference {
             } catch (_: Exception) {
                 GenericDoseLookup.NotInstalled
             }
-            if (generic is GenericDoseLookup.Loaded && generic.product.shownRules.isNotEmpty()) {
+            if (generic is GenericDoseLookup.Loaded && generic.product.rules.isNotEmpty()) {
                 return@withContext DoseLookup.Generic(generic.product)
             }
             // 3. Nothing anywhere: the honest empty answer, and a pack that does not fit the build
@@ -532,7 +532,7 @@ object ClinicalReference {
             } catch (_: Exception) {
                 GenericDoseLookup.NotInstalled
             }
-            if (generic is GenericDoseLookup.Loaded && generic.product.shownRules.isNotEmpty()) {
+            if (generic is GenericDoseLookup.Loaded && generic.product.rules.isNotEmpty()) {
                 return@withContext DoseLookup.Generic(generic.product)
             }
             when {
