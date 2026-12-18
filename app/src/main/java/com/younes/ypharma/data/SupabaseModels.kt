@@ -39,7 +39,12 @@ data class SearchIdxRow(
     /** Canonical form code from the medicines pack; null when only the static file is installed. */
     val formCode: String? = null,
     // Tracks which physical database cluster holds this particular item's full package record
-    val sourceDb: String = "primary"
+    val sourceDb: String = "primary",
+    // Standardised route of administration. The search payload does not carry it, so the card reads
+    // it from the pack's product row by product id (StaticCatalog.routeFor); these stay null there
+    // and are used only when a payload does send them.
+    @SerialName("route_std") val routeStd: String? = null,
+    @SerialName("route_std_ar") val routeStdAr: String? = null
 ) {
     val id: String get() = "$sourceDb-$category-${if (rowNo > 0L) rowNo.toString() else productId?.takeIf { it.isNotBlank() } ?: tradeNameEn}"
 
