@@ -59,7 +59,6 @@ class DoseHeroShotTest {
                 }
             }
         }
-        rule.waitForIdle()
         rule.settleForShot()
         rule.onRoot().captureRoboImage("dose-hero-ar-light.png")
     }
