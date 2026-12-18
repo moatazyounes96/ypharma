@@ -106,8 +106,9 @@ internal object LocalDetail {
     ): List<String> {
         val ingIds = try {
             db.rawQuery(
-                "SELECT DISTINCT yp_ing FROM product_ingredient WHERE yp_med = ?",
-                arrayOf(productId),
+                "SELECT DISTINCT yp_ing FROM product_ingredient " +
+                    "WHERE yp_med IN (?, (SELECT yp_med FROM product WHERE product_id = ?))",
+                arrayOf(productId, productId),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
@@ -118,14 +119,14 @@ internal object LocalDetail {
         val marks = ingIds.joinToString(",") { "?" }
         return try {
             db.rawQuery(
-                "SELECT pi.yp_med FROM product_ingredient pi " +
+                "SELECT p.product_id FROM product_ingredient pi " +
                     "JOIN product p ON p.yp_med = pi.yp_med " +
-                    "WHERE pi.yp_med <> ? " +
-                    "GROUP BY pi.yp_med " +
+                    "WHERE pi.yp_med NOT IN (?, (SELECT yp_med FROM product WHERE product_id = ?)) " +
+                    "GROUP BY p.product_id " +
                     "HAVING COUNT(DISTINCT pi.yp_ing) = ? " +
                     "AND COUNT(DISTINCT CASE WHEN pi.yp_ing IN ($marks) THEN pi.yp_ing END) = ? " +
                     "ORDER BY (p.strength_display IS ?) DESC, p.trade_name_en LIMIT ?",
-                (listOf(productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
+                (listOf(productId, productId, ingIds.size.toString()) + ingIds + listOf(ingIds.size.toString(), strength ?: "", limit.toString())).toTypedArray(),
             ).use { c ->
                 buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } }
             }
@@ -439,8 +440,9 @@ internal object LocalDetail {
         val changing = DeviceDb.interactionsDb(ctx) ?: return null
         val ids = try {
             static.rawQuery(
-                "SELECT DISTINCT yp_ing FROM product_ingredient WHERE yp_med = ?",
-                arrayOf(productId),
+                "SELECT DISTINCT yp_ing FROM product_ingredient " +
+                    "WHERE yp_med IN (?, (SELECT yp_med FROM product WHERE product_id = ?))",
+                arrayOf(productId, productId),
             ).use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
         } catch (_: Exception) {
             emptyList()
