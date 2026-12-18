@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS yp_information_rating_comments (
+CREATE TABLE IF NOT EXISTS pd_information_rating_comments (
 user_id char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 drug_id varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 information_revision char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

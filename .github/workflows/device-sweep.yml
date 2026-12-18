@@ -190,7 +190,7 @@ jobs:
             python3 ci/device_sweep.py screens
             # The same walk in Arabic, with the app's language set before it starts. Separate output
             # directory so both sets of frames publish.
-            YP_LOCALE=ar-EG python3 ci/device_sweep.py screens-ar
+            PD_LOCALE=ar-EG python3 ci/device_sweep.py screens-ar
       - name: Keep the APK and every screenshot
         if: always()
         uses: actions/upload-artifact@v4

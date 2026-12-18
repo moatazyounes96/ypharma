@@ -1,1 +1,1 @@
-seal the published leaflet into /db/v2/leaflet.v1.db.gz.ypenc - 2026-12-15
+seal the published leaflet into /db/v2/leaflet.v1.db.gz.pdenc - 2026-12-15

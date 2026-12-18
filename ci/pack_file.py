@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compress-as-today, then encrypt the compressed stream at the file level.
 
-Header (fixed 28 bytes): magic "YPENC1" | version 0x01 | algorithm 0x01 (AES-256-GCM) | 12-byte base nonce | 8-byte plaintext length.
+Header (fixed 28 bytes): magic "PDENC1" | version 0x01 | algorithm 0x01 (AES-256-GCM) | 12-byte base nonce | 8-byte plaintext length.
 Body: 64 KiB plaintext chunks, each sealed with AES-256-GCM under nonce = base nonce XOR counter, tag appended.
 The key is shipped inside the app; this stops bulk scraping of the published files, not someone who unpacks the build.
 """
@@ -9,7 +9,7 @@ import os, struct, sys
 from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-MAGIC=b"YPENC1"; VER=1; ALG=1; CHUNK=65536; HDR=28
+MAGIC=b"PDENC1"; VER=1; ALG=1; CHUNK=65536; HDR=28
 
 def encrypt(src: Path, out: Path, key: bytes) -> int:
     data_len=src.stat().st_size

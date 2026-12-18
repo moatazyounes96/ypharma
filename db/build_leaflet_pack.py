@@ -91,7 +91,7 @@ def main(argv):
         db.executemany("INSERT INTO leaflet VALUES (?,?)", batch)
 
     db.executemany("INSERT INTO build_info VALUES (?,?)", [
-        ("format", "yp-leaflet"),
+        ("format", "pd-leaflet"),
         ("format_version", "1"),
         ("version", version),
         ("products", str(products)),

@@ -29,7 +29,7 @@ explicitly are the icon fills, where both are in the artwork's own viewport.
 
 Twenty call sites in eight files at the time of writing. Each kind has a reason of its own.
 
-### 1. Icon artwork (8 sites, `ui/components/YpIcons.kt`)
+### 1. Icon artwork (8 sites, `ui/components/PdIcons.kt`)
 
 The gradient is a fill inside vector path data: the Talk mark's three paths, the wordmark's chevron,
 and the other logo mark. Its direction is baked into the artwork's viewport, and one path is a

@@ -1,5 +1,5 @@
 -- Missing base DDL for server/ratings/Ratings.php
-CREATE TABLE IF NOT EXISTS yp_rating_revisions (
+CREATE TABLE IF NOT EXISTS pd_rating_revisions (
   drug_id VARCHAR(64) NOT NULL,
   information_revision CHAR(64) NOT NULL,
   accepting_ratings TINYINT(1) NOT NULL DEFAULT 1,
@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS yp_rating_revisions (
   PRIMARY KEY (drug_id, information_revision)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS yp_information_ratings (
+CREATE TABLE IF NOT EXISTS pd_information_ratings (
   user_id VARCHAR(64) NOT NULL,
   drug_id VARCHAR(64) NOT NULL,
   information_revision CHAR(64) NOT NULL,
