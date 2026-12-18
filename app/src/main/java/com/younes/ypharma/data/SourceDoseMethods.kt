@@ -35,9 +35,18 @@ internal fun sourceDoseFigure(rule: GenericDoseRule): String? {
     return figure.takeIf { quote.equals(it, ignoreCase = true) }
 }
 
-/** Use the curated Arabic label when available; older packs contain only the English source label. */
+/** Use the curated Arabic labels when available. The English labels are the older-pack fallback. */
+private fun sourceDoseLabel(english: String?, arabicText: String?, arabic: Boolean): String? =
+    arabicText?.takeIf { arabic && it.isNotBlank() } ?: english?.takeIf { it.isNotBlank() }
+
 internal fun sourceDoseIndication(rule: GenericDoseRule, arabic: Boolean): String? =
-    rule.indicationAr?.takeIf { arabic && it.isNotBlank() } ?: rule.indication?.takeIf { it.isNotBlank() }
+    sourceDoseLabel(rule.indication, rule.indicationAr, arabic)
+
+internal fun sourceDoseFrequency(rule: GenericDoseRule, arabic: Boolean): String? =
+    sourceDoseLabel(rule.frequencyText, rule.frequencyAr, arabic)
+
+internal fun sourceDoseRoute(rule: GenericDoseRule, arabic: Boolean): String? =
+    sourceDoseLabel(rule.routeForm, rule.routeAr, arabic)
 
 private fun recordedAmount(raw: String?): String? = raw?.let(::latinDigits)?.trim()?.toBigDecimalOrNull()
     ?.takeIf { it.signum() > 0 }?.stripTrailingZeros()?.toPlainString()
