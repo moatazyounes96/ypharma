@@ -276,7 +276,12 @@ jobs:
           # truth: it says so loudly and the tests still run. Two release builds in a row were
           # lost to this line (11 Dec 2026) while the runner's network was flaky, and both were
           # infrastructure, not the app.
-          echo "::warning::Robolectric warm-up could not fetch the SDK jars after 3 attempts; the unit-test step will fetch them itself."
+          # Still not fatal here: this job's product is an APK, and a Maven outage must not stop it
+          # being built. But it is an ::error annotation, not a warning, because when the jars are
+          # missing the unit-test step reports 279 test failures that are all this one network miss,
+          # and a warning hides that (main, 18 Dec 2026).
+          echo "::error::Robolectric could not fetch its android-all jars from Maven after 3 attempts. The unit-test step will report failures caused by this network fault, not by the code."
+          grep -E "MavenArtifactFetcher|Could not (resolve|GET)|Connection|timed out" warm.log | head -20 || true
           tail -40 warm.log
 
       - name: Unit tests
@@ -319,7 +324,17 @@ jobs:
           shopt -s nullglob
           files=(app/build/test-results/testDebugUnitTest/*.xml)
           if [ ${#files[@]} -eq 0 ]; then
-            echo "::error::no test result XML was produced - the unit-test task did not run"
+            # Name the cause, not the bookkeeping. gradle-build.log is the run's own output and its
+            # first compiler or fetch error is what the reader needs in the annotation.
+            cause=""
+            if [ -f gradle-build.log ]; then
+              cause=$(grep -m1 -E '^e: |^error: |Unresolved reference|Could not (resolve|GET)|MavenArtifactFetcher|No tests found' gradle-build.log || true)
+            fi
+            if [ -n "$cause" ]; then
+              echo "::error::no test result XML was produced; the run's own first error was: $cause"
+            else
+              echo "::error::no test result XML was produced - the unit-test task did not run"
+            fi
             exit 1
           fi
           n=$(grep -ho '<testcase ' "${files[@]}" | wc -l)
@@ -389,7 +404,12 @@ jobs:
           # [skip ci]: this commit is a report about a run, never a reason to start another one.
           git commit -m "Test log for $(git rev-parse --short HEAD) [skip ci]" || true
           git pull --rebase --autostash || true
-          git push || echo "push failed"
+          # A swallowed push is how the test log lagged a whole build behind: the run looked green and
+          # the file still named the previous commit. Failing here makes that visible instead.
+          if ! git push; then
+            echo "::error::the test log was committed but could not be pushed; ci/test-log.txt on the branch is stale"
+            exit 1
+          fi
 
       - name: Real published file (network)
         timeout-minutes: 8
