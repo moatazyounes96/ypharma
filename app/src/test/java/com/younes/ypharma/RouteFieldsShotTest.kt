@@ -136,7 +136,11 @@ class RouteFieldsShotTest {
                 routeStd = "Oral", routeStdAr = "فموي",
                 manufacturerEn = "Example Pharma", manufacturerAr = "مثال فارما",
                 priceEgp = 45.0,
-                displayPackDescriptionEn = "30 tablets", displayPackDescriptionAr = "30 قرص",
+                // The row's own size wins; the prices-pack description below is prose and must not
+                // reach the chip.
+                packSizeEn = "30 tablets", packSizeAr = "30 قرص",
+                displayPackDescriptionEn = "carton of 3 strips of 10 tablets",
+                displayPackDescriptionAr = "علبة 3 شرائط × 10 أقراص",
             ),
             arabic = true,
         )
@@ -155,7 +159,11 @@ class RouteFieldsShotTest {
                 routeStd = "Oral", routeStdAr = "فموي",
                 manufacturerEn = "Example Pharma", manufacturerAr = "مثال فارما",
                 priceEgp = 45.0,
-                displayPackDescriptionEn = "30 tablets", displayPackDescriptionAr = "30 قرص",
+                // The row's own size wins; the prices-pack description below is prose and must not
+                // reach the chip.
+                packSizeEn = "30 tablets", packSizeAr = "30 قرص",
+                displayPackDescriptionEn = "carton of 3 strips of 10 tablets",
+                displayPackDescriptionAr = "علبة 3 شرائط × 10 أقراص",
             ),
             arabic = false,
         )
