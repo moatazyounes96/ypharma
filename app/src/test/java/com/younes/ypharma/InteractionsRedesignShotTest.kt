@@ -172,9 +172,10 @@ class InteractionsRedesignShotTest {
         glass: Boolean,
         dark: Boolean,
         fontScale: Float = 1f,
+        arabic: Boolean = true,
         content: @androidx.compose.runtime.Composable () -> Unit,
     ) {
-        AppSettings.language = AppLanguage.ARABIC
+        AppSettings.language = if (arabic) AppLanguage.ARABIC else AppLanguage.ENGLISH
         AppThemeState.style = if (glass) ThemeStyle.GLASS else ThemeStyle.STANDARD
         AppThemeState.mode = if (dark) AppThemeMode.DARK else AppThemeMode.LIGHT
         AppThemeState.setBg(BgStyle.MESH.ordinal)
@@ -182,7 +183,7 @@ class InteractionsRedesignShotTest {
             YpharmaTheme {
                 val base = androidx.compose.ui.platform.LocalDensity.current
                 CompositionLocalProvider(
-                    LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
                     // The owner's review rule: every screen is read at 200% font as well as 100%.
                     androidx.compose.ui.platform.LocalDensity provides
                         androidx.compose.ui.unit.Density(base.density, fontScale),
@@ -312,4 +313,20 @@ class InteractionsRedesignShotTest {
         InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
         shoot("int-step3-sheet-light", glass = false, dark = false) { InteractionsScreen(arabic = true) }
     }
+
+    /** Step 3 in the dark themes: the same sheet, and the name has to read on the dark panel. */
+    private fun stepThree(name: String, glass: Boolean, dark: Boolean, arabic: Boolean = true) {
+        val profile = sampleProfile()
+        InteractionsFrameChosen = ChosenDrug(1L, "ماريفان 5 مجم", "5 mg", "أقراص")
+        InteractionsProfileOverride = ProfileLookup.Loaded(profile)
+        InteractionsFrameOpenPartner = profile.partners.first { it.ingredientId == "i-iron" }
+        shoot(name, glass, dark, arabic = arabic) { InteractionsScreen(arabic = arabic) }
+    }
+
+    @Test fun stepThreeSheetDark() = stepThree("int-step3-sheet-dark", glass = false, dark = true)
+
+    @Test fun stepThreeSheetGlassDark() = stepThree("int-step3-sheet-glass-dark", glass = true, dark = true)
+
+    /** The same sheet with the interface in English: both labels and both fallbacks follow it. */
+    @Test fun stepThreeSheetEnglish() = stepThree("int-step3-sheet-en-light", glass = false, dark = false, arabic = false)
 }
