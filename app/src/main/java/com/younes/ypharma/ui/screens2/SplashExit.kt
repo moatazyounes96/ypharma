@@ -1,39 +1,48 @@
 package com.younes.ypharma.ui.screens2
 
 /**
- * When the splash leaves.
+ * How long the splash is displayed.
  *
- * Measured on the device sweep (eight cold launches, 18 Dec): the app is composed and ready at
- * ~0.9 s, while the splash stayed up to ~3.9 s because it ran a fixed 2.4 s brand time and then
- * held 600 ms on top of an app that was already ready. The rule here is the opposite: the splash
- * leaves when the app is ready.
+ * Four seconds, deliberately, because the screen carries information: the owner's own instruction of
+ * 13 December 2026, 21:28 - «احنا عاملينها متعمدين عشان بيبقى فيها معلومة وكده فاحنا عاملينها اربع
+ * ثواني متعمدين». The time is the feature, so readiness never cuts it short: an app that is ready in
+ * 0.9 s still shows the splash for the full four seconds.
  *
- * [BRAND_FLOOR_MS] is the only floor. It exists because the logo and the plant photo are the
- * brand the owner asked to keep, and a splash that flashes past in a couple of frames reads as a
- * glitch rather than a launch. The brand animation is given exactly this long to finish, so it
- * can never add time after readiness.
+ * The other half of that same agreement is the load running behind it, and the splash never running
+ * longer than four seconds even when the load is slow. So readiness never extends it either: at four
+ * seconds the app is entered whatever the bundle is doing, which is the lesser wait.
  *
- * [CAP_MS] is an escape hatch, not a target: a catalogue load that never finishes must not leave
- * the user staring at the splash. Nothing reaches it unless the bundle really is not ready.
+ * 18 Dec: an earlier change here exited on readiness with a 700 ms floor. That shortened a deliberate
+ * four-second brand screen the owner had set, so it is reverted.
  */
 internal object SplashExit {
-    const val BRAND_FLOOR_MS = 700L
-    const val CAP_MS = 3_000L
+    const val DISPLAY_MS = 4_000L
     const val TICK_MS = 16L
 
     /**
-     * Waits out the brand floor, then waits for [ready], and never past [CAP_MS].
-     * Returns the elapsed time in ms as [elapsed] reports it.
+     * Holds the splash for exactly [DISPLAY_MS] of the caller's clock.
+     *
+     * [onAppReady] fires once, with the elapsed time at which [ready] first became true while the
+     * splash was up, so the launch log can show the load fitting inside the four seconds. A load that
+     * is not ready inside the window reports nothing: it did not fit, and the splash ends anyway.
+     *
+     * Returns the elapsed time at the end, as [elapsed] reports it.
      */
     suspend fun waitForApp(
         ready: () -> Boolean,
         elapsed: () -> Long,
         delayMs: suspend (Long) -> Unit,
-        onFloorReached: () -> Unit = {},
+        onAppReady: (Long) -> Unit = {},
     ): Long {
-        while (elapsed() < BRAND_FLOOR_MS) delayMs(TICK_MS)
-        onFloorReached()
-        while (!ready() && elapsed() < CAP_MS) delayMs(TICK_MS)
+        var readyReported = false
+        while (elapsed() < DISPLAY_MS) {
+            if (!readyReported && ready()) {
+                readyReported = true
+                onAppReady(elapsed())
+            }
+            delayMs(TICK_MS)
+        }
+        if (!readyReported && ready()) onAppReady(elapsed())
         return elapsed()
     }
 }
