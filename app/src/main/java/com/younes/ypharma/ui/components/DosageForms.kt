@@ -41,7 +41,20 @@ enum class FormKind(val en: String, val ar: String, val icon: ImageVector) {
     TEA("Tea bags", "أكياس شاي", YpIcons.Sachet),
     PEST("Bait / coil / concentrate", "طعوم / ملفات / مركزات", YpIcons.Pesticides),
     DEVICE("Device / kit", "جهاز / عدة", YpIcons.Package),
-    BIOLOGICAL("Biological", "مستحضر حيوي", YpIcons.Biological)
+    BIOLOGICAL("Biological", "مستحضر حيوي", YpIcons.Biological),
+    PIECE("Pieces / balls", "كرة / قطعة", YpFormIcons.FormBall),
+    CANDY("Gummies / candies", "جيلي / حلوى", YpFormIcons.FormGummy),
+    FILM("Oral films", "فيلم فموي", YpFormIcons.FormOralFilm),
+    RING("Vaginal rings", "حلقة مهبلية", YpFormIcons.FormVaginalRing),
+    IUD("Intrauterine devices", "جهاز داخل الرحم", YpFormIcons.FormIntrauterineDevice),
+    LACQUER("Medicated nail lacquer", "طلاء أظافر طبي", YpFormIcons.FormNailLacquer),
+    IMPLANT("Implants", "غرسة", YpFormIcons.FormImplant),
+    ENEMA("Enemas", "حقنة شرجية", YpFormIcons.FormEnema),
+    PAINT("Paints", "دهان", YpFormIcons.FormPaint),
+    DOUCHE("Vaginal douches", "غسول مهبلي", YpFormIcons.FormDouche),
+    MASK("Peel-off masks", "ماسك", YpFormIcons.FormMask),
+    DRINK("Nutritional drinks", "مشروب / تغذية أنبوبية", YpFormIcons.FormNutritionalDrink),
+    LINIMENT("Liniments", "مرهم سائل", YpFormIcons.FormLiniment),
 }
 
 object DosageForms {
@@ -148,7 +161,21 @@ object DosageForms {
         "suppository" to FormKind.SUPPOSITORY,
         "vaginal tablet pessary" to FormKind.SUPPOSITORY,
         "syrup" to FormKind.SYRUP,
-        "wipes" to FormKind.WIPES
+        "wipes" to FormKind.WIPES,
+        "ball" to FormKind.PIECE,
+        "gummy" to FormKind.CANDY,
+        "oral film" to FormKind.FILM,
+        "elixir" to FormKind.SYRUP,
+        "vaginal ring" to FormKind.RING,
+        "intrauterine device" to FormKind.IUD,
+        "nail lacquer" to FormKind.LACQUER,
+        "implant" to FormKind.IMPLANT,
+        "enema" to FormKind.ENEMA,
+        "paint" to FormKind.PAINT,
+        "douche" to FormKind.DOUCHE,
+        "mask" to FormKind.MASK,
+        "nutritional drink" to FormKind.DRINK,
+        "liniment" to FormKind.LINIMENT,
     )
 
     /** The glyph for a canonical code, or null when the row carries no code or an unknown one. */
@@ -297,6 +324,12 @@ object FormStyles {
         FormKind.SUPPOSITORY -> style(k.icon, 0xDB2777)
         FormKind.POWDER, FormKind.SACHET, FormKind.TEA -> style(k.icon, 0x5F8A00)
         FormKind.PATCH, FormKind.WIPES, FormKind.PEST -> style(k.icon, 0x475569)
+        FormKind.PIECE, FormKind.CANDY, FormKind.FILM -> style(k.icon, 0x0C915B)
+        FormKind.RING, FormKind.ENEMA -> style(k.icon, 0xDB2777)
+        FormKind.IUD, FormKind.IMPLANT -> style(k.icon, 0x475569)
+        FormKind.LACQUER, FormKind.PAINT, FormKind.DOUCHE, FormKind.MASK, FormKind.LINIMENT ->
+            style(k.icon, 0xE5532D)
+        FormKind.DRINK -> style(k.icon, 0xB87400)
     } }
     /** Style for any free text (form name, subtitle, trade name); unknown text falls back to the neutral style. */
     fun forText(text: String?): FormStyle = of(DosageForms.kindOf(text))
