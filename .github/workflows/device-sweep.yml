@@ -187,10 +187,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            python3 ci/device_sweep.py screens
-            # The same walk in Arabic, with the app's language set before it starts. Separate output
-            # directory so both sets of frames publish.
-            YP_LOCALE=ar-EG python3 ci/device_sweep.py screens-ar
+            # One command, because the runner gives each line its own shell: exit codes and a
+            # multi-line if do not survive between lines (run 50217550128).
+            bash ci/run_device_sweep.sh
       - name: Keep the APK and every screenshot
         if: always()
         uses: actions/upload-artifact@v4
