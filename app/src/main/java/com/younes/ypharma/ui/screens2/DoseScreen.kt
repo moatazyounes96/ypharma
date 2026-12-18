@@ -42,6 +42,8 @@ import com.younes.ypharma.data.sourceDosesByMethod
 import com.younes.ypharma.data.sourceDoseMethod
 import com.younes.ypharma.data.sourceDoseFigure
 import com.younes.ypharma.data.sourceDoseIndication
+import com.younes.ypharma.data.sourceDoseFrequency
+import com.younes.ypharma.data.sourceDoseRoute
 import com.younes.ypharma.data.sourceDoseDailyTotal
 import com.younes.ypharma.data.sourceDoseElementalLine
 import com.younes.ypharma.data.PackageDetail
@@ -1287,7 +1289,7 @@ fun DoseScreen(
                                     listOfNotNull(
                                         if (arabic) row.populationAr ?: row.population else row.population,
                                         sourceRuleBounds(row, arabic),
-                                        row.routeForm,
+                                        sourceDoseRoute(row, arabic),
                                         row.sourceName,
                                     ).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                                         Text(it, style = ddSt(11f, FontWeight.Medium, tokens.textSecondary))
@@ -2989,7 +2991,7 @@ private fun GenericDoseAnswer(
                 Spacer(Modifier.height(2.dp))
             }
             listOfNotNull(
-                r.frequencyText?.takeIf { it.isNotBlank() },
+                sourceDoseFrequency(r, arabic),
                 r.maxSingleText?.takeIf { it.isNotBlank() },
                 r.maxDailyText?.takeIf { it.isNotBlank() },
             ).forEach { line ->
@@ -3041,7 +3043,7 @@ private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdT
         chip = if (arabic) "من المصدر" else "From the source",
         chipInk = Color(0xFFFCD34D),
         cells = listOf(
-            (if (arabic) "التكرار" else "Frequency") to rule.frequencyText,
+            (if (arabic) "التكرار" else "Frequency") to sourceDoseFrequency(rule, arabic),
             (if (arabic) "الأقصى يوميًا" else "Maximum daily") to rule.maxDailyText,
             (if (arabic) "الإجمالي" else "Daily total") to sourceDoseDailyTotal(rule) { ArNum.unit(it, arabic) },
         ),
@@ -3060,7 +3062,7 @@ private fun SourceDoseResult(rule: GenericDoseRule, arabic: Boolean, tokens: DdT
             style = ddSt(11f, FontWeight.Normal, tokens.textSecondary),
         )
         listOfNotNull(if (arabic) rule.populationAr ?: rule.population else rule.population,
-            sourceRuleBounds(rule, arabic), rule.routeForm, rule.sourceName)
+            sourceRuleBounds(rule, arabic), sourceDoseRoute(rule, arabic), rule.sourceName)
             .joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                 Text(it, style = ddSt(11f, FontWeight.Bold, tokens.textPrimary))
             }
