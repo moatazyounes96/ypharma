@@ -215,6 +215,7 @@ class SweepMatrixShotTest {
         DosePreviewOverride = DoseFrameOverride(
             pending = false,
             releaseUnknown = false,
+            stage = 4,
             lookup = DoseLookup.Rules(
                 ingredientKey = "amoxicillin",
                 ingredientLabel = "Amoxicillin",
