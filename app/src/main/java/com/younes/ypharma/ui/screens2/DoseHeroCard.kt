@@ -103,6 +103,8 @@ internal fun DoseHeroCard(
     syringeFill: Float? = null,
     syringeCaption: String? = null,
     modifier: Modifier = Modifier,
+    /** A source passage used instead of a standalone figure, shown without clipping. */
+    figureText: String? = null,
 ) {
     val shape = RoundedCornerShape(24.dp)
     val cardBrush = Brush.linearGradient(
@@ -133,7 +135,7 @@ internal fun DoseHeroCard(
                     maxLines = 2,
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (figureText == null) Row(verticalAlignment = Alignment.CenterVertically) {
                     HeroRun(
                         figure ?: "—",
                         style = ddSt(30f, FontWeight.Black, Color.White),
@@ -173,6 +175,14 @@ internal fun DoseHeroCard(
                     Text(chip, style = ddSt(10f, FontWeight.ExtraBold, chipInk), maxLines = 1)
                 }
             }
+        }
+
+        if (figureText != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                figureText,
+                style = ddSt(18f, FontWeight.Bold, Color.White).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+            )
         }
 
         if (syringeFill != null) {
@@ -270,7 +280,10 @@ internal fun DoseHeroCard(
                             maxLines = 2,
                         )
                         Spacer(Modifier.height(2.dp))
-                        HeroRun(
+                        if (figureText != null || figure == null && chip != null) {
+                            Text(cellValue ?: "—", style = ddSt(12f, FontWeight.ExtraBold, Color.White)
+                                .copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content))
+                        } else HeroRun(
                             cellValue ?: "",
                             style = ddSt(12f, FontWeight.ExtraBold, Color.White),
                         )
