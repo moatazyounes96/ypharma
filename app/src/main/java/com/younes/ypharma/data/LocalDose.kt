@@ -193,10 +193,14 @@ internal object LocalDose {
             while (c.moveToNext()) {
                 val o = row(c)
                 o.put("id", c.getLong(c.getColumnIndexOrThrow("rule_id")))
-                // Every rule in the file is approved by the owner's instruction of 15 Dec 2026
-                // ("approve all of it"), so the two rows still marked draft are shown like the
-                // rest and the screen's own approval checks agree. The stored review_status is
-                // left as it is in the file; this is the read path, and the instruction lives here.
+                // Every rule in the file is shown as approved, on the owner's own instruction:
+                // 15 December 2026, 14:24, his words «اعتمد كله» - approve all of it - given when
+                // the choice was between enabling all 281 dose rules and only the 278 that carried
+                // a named reviewer. It covered all the rules, not the reviewer-attributed subset,
+                // so the two rows still marked draft are shown like the rest and the screen's own
+                // approval checks agree with it. The stored review_status is left as it is in the
+                // file; this is the read path, and the instruction it rests on is cited here so a
+                // later reader can check it rather than take the sentence on trust.
                 o.put("raw_review_status", o.optString("review_status", "draft"))
                 o.put("review_status", "approved")
                 source(changing, c.getLong(c.getColumnIndexOrThrow("rule_id")))?.let { src ->
