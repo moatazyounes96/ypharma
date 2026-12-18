@@ -235,6 +235,8 @@ internal object LocalDetail {
             return s.blocks.joinToString("\n") { it.text }.trim().takeIf { it.isNotEmpty() }
         }
 
+        // packs() puts the cheapest priced pack first, then unpriced packs by id.
+        val displayPack = packs(ctx, productId).firstOrNull()
         return PackageDetail(
             category = category,
             rowNo = rowNo,
@@ -272,7 +274,9 @@ internal object LocalDetail {
             formCode = formCode,
             manufacturerEn = companyEn,
             manufacturerAr = companyAr,
-            priceEgp = lowestPrice(ctx, productId)?.priceEgp,
+            priceEgp = displayPack?.priceEgp,
+            displayPackDescriptionEn = displayPack?.descriptionEn,
+            displayPackDescriptionAr = displayPack?.descriptionAr,
         )
     }
 
