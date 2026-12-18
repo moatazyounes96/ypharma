@@ -271,7 +271,7 @@ internal fun DoseHeroCard(
         if (cells.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             if (sourceCells || figureText != null) {
-                SourceHeroCells(cells)
+                SourceHeroCells(cells, arabic)
             } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 cells.forEach { (cellLabel, cellValue) ->
                     HeroCell(cellLabel, cellValue, Modifier.weight(1f), source = false)
@@ -282,11 +282,11 @@ internal fun DoseHeroCard(
 }
 
 @Composable
-private fun SourceHeroCells(cells: List<Pair<String, String?>>) {
+private fun SourceHeroCells(cells: List<Pair<String, String?>>, arabic: Boolean) {
     val valueStyle = ddSt(12f, FontWeight.ExtraBold, Color.White)
     val measure = rememberTextMeasurer()
     val density = LocalDensity.current
-    val protected = cells.map { (label, value) -> label to value?.let(::sourceDoseUnbrokenUnits) }
+    val protected = cells.map { (label, value) -> label to value?.let { sourceDoseCellDisplay(it, arabic) } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val available = (maxWidth - 8.dp * (cells.size - 1)) / cells.size.toFloat() - 16.dp
         val widthPx = with(density) { available.roundToPx() }
