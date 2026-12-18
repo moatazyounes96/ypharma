@@ -1,8 +1,8 @@
 test log
-run: 50276863698
-commit: acbdfcb
-branch: release/1304
-when: 2026-12-18T10:36:57Z
+run: 50282084906
+commit: b8d349f
+branch: release/1305
+when: 2026-12-18T11:08:30Z
 
 classes: 93  tests: 535  failures: 0  errors: 0  skipped: 0
 
