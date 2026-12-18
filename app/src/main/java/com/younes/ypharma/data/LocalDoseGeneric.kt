@@ -56,6 +56,8 @@ data class GenericDoseRule(
     val totalDailyUnit: String? = null,
     val elementalAmount: String? = null,
     val elementalUnit: String? = null,
+    val frequencyAr: String? = null,
+    val routeAr: String? = null,
 )
 
 /**
@@ -329,6 +331,8 @@ internal object LocalDoseGeneric {
         totalDailyUnit = str(c, 36),
         elementalAmount = str(c, 37),
         elementalUnit = str(c, 38),
+        frequencyAr = str(c, 39),
+        routeAr = str(c, 40),
     )
 
     private fun combinationRow(c: android.database.Cursor): GenericDoseRule = GenericDoseRule(
@@ -365,6 +369,8 @@ internal object LocalDoseGeneric {
         totalDailyUnit = str(c, 36),
         elementalAmount = str(c, 37),
         elementalUnit = str(c, 38),
+        frequencyAr = str(c, 39),
+        routeAr = str(c, 40),
     )
 
     /**
@@ -420,6 +426,7 @@ internal object LocalDoseGeneric {
         }
         val sourceFields = listOf(
             "indication_ar", "total_daily_low", "total_daily_high", "total_daily_unit", "elemental_amount", "elemental_unit",
+            "frequency_ar", "route_ar",
         ).map { pick(it) }
         val parts = listOf(kind) + fields + sourceFields
         return parts.joinToString("") { if (it == null) ", NULL" else ", $it" }
