@@ -1,0 +1,35 @@
+{
+  "app_log_probe": {
+    "pid": "3502",
+    "lines": 73,
+    "sample": "12-18 05:40:38.671 I/OpenGLRenderer( 3502): Davey! duration=878ms; Flags=0, IntendedVsync=73167642436, Vsync=73867642408, OldestInputEvent=9223372036854775807, NewestInputEvent=0, HandleInputStart=738"
+  },
+  "taps": [
+    {
+      "label": "the download button",
+      "text_node": [
+        531,
+        295
+      ],
+      "changed": false,
+      "clickable_ancestor": null,
+      "focus": ""
+    }
+  ],
+  "stall": {
+    "app_pid": "3502"
+  },
+  "stall_outcome": {
+    "outcome": "C: the app logged nothing at all after the tap; its read counter was not readable, so whether it made a request is unknown",
+    "evidence": []
+  },
+  "failed_legs": [
+    {
+      "leg": "fresh install and the packs",
+      "reason": "download never resumed: 195s with no change on screen or on disk after the tap. See download-logcat-app.txt (the app's own log), download-logcat-download.txt, download-files.txt and download-samples.txt"
+    }
+  ],
+  "relaunch_seconds": 11.4,
+  "search_cold": null,
+  "search_warm": {}
+}
