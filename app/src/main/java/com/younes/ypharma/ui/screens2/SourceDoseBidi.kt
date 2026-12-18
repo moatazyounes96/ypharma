@@ -35,3 +35,10 @@ internal fun sourceDoseRtlLabel(text: String, arabic: Boolean): String {
 /** Keep each field independent so two Latin labels cannot reorder as one run across the separator. */
 internal fun sourceDoseMetadata(fields: List<String>, arabic: Boolean): String =
     fields.filter { it.isNotBlank() }.joinToString(" · ") { sourceDoseRtlLabel(it, arabic) }
+
+// Keep a unit like mg/kg/day together; do not bind whole sentences or unrelated slash punctuation.
+private val slashDoseUnit = Regex("(?i)(?<![A-Za-z])(?:mcg|µg|μg|mg|kg|g|ml|l|mmol|meq|iu|units?)(?:/\u2060?[A-Za-zµμ0-9²]+)+(?![A-Za-z])")
+internal fun sourceDoseUnbrokenUnits(text: String): String = slashDoseUnit.replace(text) { match ->
+    // WORD JOINER prohibits a soft break on either side of the slash. Only display text is changed.
+    match.value.replace("/", "\u2060/\u2060")
+}
