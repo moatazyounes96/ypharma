@@ -67,34 +67,95 @@ internal object LocalDetail {
         val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return emptyList()
         val atc: String
         val strength: String?
+        val form: String?
         try {
             db.rawQuery(
-                "SELECT atc_code, strength_display FROM product WHERE yp_med = ? LIMIT 1",
+                "SELECT atc_code, strength_display, COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') " +
+                    "FROM product WHERE yp_med = ? LIMIT 1",
                 arrayOf(productId),
             ).use { c ->
                 if (!c.moveToFirst()) return emptyList()
                 atc = if (c.isNull(0)) "" else (c.getString(0) ?: "")
                 strength = if (c.isNull(1)) null else c.getString(1)
+                form = if (c.isNull(2)) null else c.getString(2)
             }
         } catch (_: Exception) {
             return emptyList()
         }
+        // The order is the review's: the exact code first, then the level-3 group that code belongs
+        // to, then the same active ingredient. Each stage fills only what the one before it left
+        // empty, and the list stops at `limit`, so a product with many exact peers never pushes the
+        // group or the ingredient match out of the list. Within a stage the same form comes first:
+        // a tablet is a better alternative to a tablet than a syrup is.
+        val out = LinkedHashSet<String>(limit)
         if (atc.isNotBlank()) {
-            val byAtc = try {
-                db.rawQuery(
-                    "SELECT yp_med FROM product WHERE atc_code = ? AND yp_med <> ? " +
-                        "ORDER BY (strength_display IS ?) DESC, trade_name_en LIMIT ?",
-                    arrayOf(atc, productId, strength ?: "", limit.toString()),
-                ).use { c ->
-                    buildList { while (c.moveToNext()) add(c.getString(0)) }
-                }
-            } catch (_: Exception) {
-                emptyList()
+            collectInto(
+                out, db,
+                "SELECT yp_med FROM product WHERE atc_code = ? AND yp_med <> ? " +
+                    "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, " +
+                    "(strength_display IS ?) DESC, trade_name_en LIMIT ?",
+                arrayOf(atc, productId, form ?: "", strength ?: "", limit.toString()),
+                limit,
+            )
+            val prefix = atc.take(4)
+            val upper = prefixUpperBound(prefix)
+            if (out.size < limit && upper != null) {
+                collectInto(
+                    out, db,
+                    "SELECT yp_med FROM product WHERE atc_code >= ? AND atc_code < ? AND yp_med <> ? " +
+                        "ORDER BY (COALESCE(NULLIF(trim(dosage_form_std_en), ''), '') = ?) DESC, trade_name_en LIMIT ?",
+                    arrayOf(prefix, upper, productId, form ?: "", limit.toString()),
+                    limit,
+                )
             }
-            if (byAtc.isNotEmpty()) return byAtc
         }
-        // Fallback when ATC code is missing or yields no peers: match products with the exact same active ingredients.
-        return sameIngredientIds(db, productId, strength, limit)
+        if (out.size < limit) {
+            sameIngredientIds(db, productId, strength, limit).forEach { id ->
+                if (out.size < limit) out.add(id)
+            }
+        }
+        return out.toList()
+    }
+
+    /**
+     * The first code after [prefix], for a half-open range.
+     *
+     * `LIKE 'C07A%'` does not use the pack's index on atc_code unless case_sensitive_like is on, so
+     * the same match written as `>= prefix AND < bound` is what makes it a lookup instead of a scan
+     * of the whole catalogue (main, 18 Dec 2026). Null only when every character is already at the
+     * top of the range, which no ATC code is.
+     */
+    private fun prefixUpperBound(prefix: String): String? {
+        if (prefix.isEmpty()) return null
+        val chars = prefix.toCharArray()
+        var i = chars.size - 1
+        while (i >= 0) {
+            if (chars[i] < 'Z') {
+                chars[i] = chars[i] + 1
+                return String(chars, 0, i + 1)
+            }
+            i--
+        }
+        return null
+    }
+
+    /** Runs one id query and adds what it returns, stopping at [limit] ids in total. */
+    private fun collectInto(
+        out: MutableSet<String>,
+        db: DeviceDb.DbHandle,
+        sql: String,
+        args: Array<String>,
+        limit: Int,
+    ) {
+        if (out.size >= limit) return
+        try {
+            db.rawQuery(sql, args).use { c ->
+                while (c.moveToNext() && out.size < limit) c.getString(0)?.let { out.add(it) }
+            }
+        } catch (_: Exception) {
+            // A pack without atc_code or dosage_form_std_en leaves this stage empty; the next one
+            // still runs, which is why the stages are separate statements.
+        }
     }
 
     /** Products sharing the exact same set of active ingredient IDs (offline fallback when ATC is absent). */
@@ -247,6 +308,45 @@ internal object LocalDetail {
         } catch (_: Exception) {
         }
 
+        // The ATC line. The pack carries the code and the plain-language group, and the detail page
+        // read neither, so the section never appeared on a phone row. Each part is cleaned before the
+        // join: cleanAtc strips bullets only at the start of a line, so cleaning the joined string
+        // would leave a stray bullet in the middle of it. A row with a code and no group word prints
+        // the code alone, never a dangling separator (main, 18 Dec 2026).
+        var atcCode: String? = null
+        var atcGroupEn: String? = null
+        var atcGroupAr: String? = null
+        try {
+            db.rawQuery(
+                "SELECT atc_code, atc_group_en, atc_group_ar FROM product WHERE yp_med = ? LIMIT 1",
+                arrayOf(productId),
+            ).use { c ->
+                if (c.moveToFirst()) {
+                    atcCode = if (c.isNull(0)) null else c.getString(0)
+                    atcGroupEn = if (c.isNull(1)) null else c.getString(1)
+                    atcGroupAr = if (c.isNull(2)) null else c.getString(2)
+                }
+            }
+        } catch (_: Exception) {
+            // A pack built before the group columns existed answers null and the line is the code
+            // alone; the code column is older and its own try/catch keeps it readable.
+            try {
+                db.rawQuery(
+                    "SELECT atc_code FROM product WHERE yp_med = ? LIMIT 1",
+                    arrayOf(productId),
+                ).use { c -> if (c.moveToFirst() && !c.isNull(0)) atcCode = c.getString(0) }
+            } catch (_: Exception) {
+            }
+        }
+        val atcLineEn = listOfNotNull(
+            LeafletText.cleanAtc(atcCode),
+            LeafletText.cleanAtc(atcGroupEn),
+        ).joinToString(" - ").ifBlank { null }
+        val atcLineAr = listOfNotNull(
+            LeafletText.cleanAtc(atcCode),
+            LeafletText.cleanAtc(atcGroupAr),
+        ).joinToString(" - ").ifBlank { null }
+
         val ingredients = ArrayList<Pair<String?, String?>>()
         try {
             db.rawQuery(
@@ -325,6 +425,10 @@ internal object LocalDetail {
             displayPackDescriptionAr = displayPack?.descriptionAr,
             packSizeEn = packSizeEn,
             packSizeAr = packSizeAr,
+            // The ATC section is built inside PackageDetail, so the detail screen needs no change to
+            // draw it: setting the two fields is the whole of it.
+            atcEn = atcLineEn,
+            atcAr = atcLineAr,
         )
     }
 
@@ -386,7 +490,12 @@ internal object LocalDetail {
      * own cheapest local price. Empty when the product carries no code - the sheet says so rather
      * than implying there are no peers.
      */
-    fun altRows(ctx: Context, productId: String, category: String, limit: Int = 24): List<CloudCatalogRepository.AltRow> {
+    fun altRows(ctx: Context, productId: String, category: String, limit: Int = 24): List<CloudCatalogRepository.AltRow>? {
+        // Null means the medicines pack is not open on this phone, which is a read that could not be
+        // made. An empty list means the pack was read and has nothing to show. The screen says
+        // different things for the two, and before this it could not tell them apart: every failure
+        // arrived as "no alternatives" (main, 18 Dec 2026).
+        if (DeviceDb.open(ctx, DeviceDb.Part.Medicines) == null) return null
         val reference = StaticCatalog.rowFor(ctx, productId) ?: return emptyList()
         return alternativeIds(ctx, productId, limit).mapNotNull { id ->
             val row = StaticCatalog.rowFor(ctx, id) ?: return@mapNotNull null
@@ -405,6 +514,31 @@ internal object LocalDetail {
                 badge = false,
                 productId = id,
             )
+        }
+    }
+
+    /**
+     * True when this product has anything to compare on: an ATC code or at least one ingredient.
+     *
+     * The screen needs this to keep three answers apart: nothing to compare with, a read that failed,
+     * and a real answer of none. Without it the third sentence claims a comparison that never
+     * happened (main, 18 Dec 2026).
+     */
+    fun hasAlternativeBasis(ctx: Context, productId: String): Boolean {
+        val db = DeviceDb.open(ctx, DeviceDb.Part.Medicines) ?: return false
+        return try {
+            db.rawQuery(
+                "SELECT (SELECT atc_code FROM product WHERE yp_med = ? LIMIT 1), " +
+                    "(SELECT COUNT(*) FROM product_ingredient WHERE yp_med = ?)",
+                arrayOf(productId, productId),
+            ).use { c ->
+                if (!c.moveToFirst()) return false
+                val atc = if (c.isNull(0)) null else c.getString(0)
+                val ingredients = if (c.isNull(1)) 0 else c.getInt(1)
+                !atc.isNullOrBlank() || ingredients > 0
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -430,14 +564,22 @@ internal object LocalDetail {
         val code = raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", true) }
         if (code == null) return CloudCatalogRepository.AtcAlternatives(null, null, emptyList())
         val prefix = code.take(prefixLen.coerceAtLeast(1))
+        // The product itself is excluded by its own id, not by its code: two products that share a
+        // code are exactly the peers this list exists to show, and excluding the code excluded all
+        // of them (main, 18 Dec 2026). The range replaces LIKE for the same reason it does above.
+        val upper = prefixUpperBound(prefix)
         val ids = try {
-            db.rawQuery(
-                "SELECT yp_med FROM product WHERE atc_code LIKE ? AND atc_code <> ? AND yp_med <> ? LIMIT ?",
-                arrayOf("$prefix%", code, productId, limit.toString()),
-            ).use { c ->
-                val out = ArrayList<String>()
-                while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
-                out
+            if (upper == null) {
+                emptyList()
+            } else {
+                db.rawQuery(
+                    "SELECT yp_med FROM product WHERE atc_code >= ? AND atc_code < ? AND yp_med <> ? LIMIT ?",
+                    arrayOf(prefix, upper, productId, limit.toString()),
+                ).use { c ->
+                    val out = ArrayList<String>()
+                    while (c.moveToNext()) c.getString(0)?.let { out.add(it) }
+                    out
+                }
             }
         } catch (_: Exception) {
             emptyList<String>()
