@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/runner/work/ypharma/ypharma/ci/pack_schema_audit.py", line 145, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ~~~~^^^^^^^^^^^^^^
+  File "/home/runner/work/ypharma/ypharma/ci/pack_schema_audit.py", line 103, in main
+    tables, every = load_schema(paths)
+                    ~~~~~~~~~~~^^^^^^^
+  File "/home/runner/work/ypharma/ypharma/ci/pack_schema_audit.py", line 45, in load_schema
+    _read_one(path, tables)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/runner/work/ypharma/ypharma/ci/pack_schema_audit.py", line 58, in _read_one
+    for (name,) in con.execute("select name from sqlite_master where type='table'"):
+                   ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+sqlite3.DatabaseError: file is not a database

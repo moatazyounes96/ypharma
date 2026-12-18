@@ -1,0 +1,23 @@
+{
+  "stall": {
+    "app_pid": "3595"
+  },
+  "stall_outcome": {
+    "outcome": "C: the app logged nothing at all after the tap, and read nothing",
+    "evidence": []
+  },
+  "failed_legs": [
+    {
+      "leg": "fresh install and the packs",
+      "reason": "download never resumed: 185s with no change on screen or on disk after the tap. See download-logcat-app.txt (the app's own log), download-logcat-download.txt, download-files.txt and download-samples.txt"
+    },
+    {
+      "leg": "schema audit",
+      "reason": "the schema audit found a query the shipped packs cannot answer; see schema-audit.txt"
+    }
+  ],
+  "relaunch_seconds": 11.7,
+  "search_cold": null,
+  "search_warm": {},
+  "schema_audit_exit": 1
+}
