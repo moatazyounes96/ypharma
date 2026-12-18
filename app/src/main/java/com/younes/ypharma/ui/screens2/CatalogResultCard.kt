@@ -643,7 +643,6 @@ internal fun CatalogResultCard(
     // used to leave an empty string in the list, so the line read "· 110 ml · Gilbert" with a gap
     // where the form should be, or a lone "—" where nothing was known at all (IMG_2651, 18 Dec
     // 2026). Blank, and the placeholder dashes some rows carry, are dropped rather than printed.
-    val metaLine = resultMetaLine(form, pack, company)
 
     val rawIng = (if (isArabicView) item.ingredientAr?.takeIf { hasArabicLetters(it) } ?: item.ingredientEn else item.ingredientEn)
         ?.trim()
@@ -674,6 +673,30 @@ internal fun CatalogResultCard(
             }
         }
     }
+    // The route is not in the search payload either, so it comes from the pack's product row by id,
+    // the same way the company does, and only for rows that did not already carry one.
+    val routeNames by produceState<Pair<String?, String?>>(
+        initialValue = item.routeStd to item.routeStdAr,
+        item.productId, item.routeStd, item.routeStdAr,
+    ) {
+        value = if (!item.routeStd.isNullOrBlank() || item.productId.isNullOrBlank()) {
+            item.routeStd to item.routeStdAr
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { StaticCatalog.routeFor(ctx.applicationContext, item.productId!!) }
+                    .getOrNull() ?: (null to null)
+            }
+        }
+    }
+    // Arabic takes the Arabic route when the catalogue has one and falls back to the English one, the
+    // same rule the detail hero's route tile follows. No route means no field on the line.
+    val route = (if (isArabicView) routeNames.second?.takeIf { it.isNotBlank() } ?: routeNames.first else routeNames.first)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let { if (isArabicView && !hasArabicLetters(it)) ltrRun(it) else it }
+    // form · route · pack · company: the line is drawn on one line and truncates its end, so the
+    // company goes first and the pack next while the form and the route always survive.
+    val metaLine = resultMetaLine(form, route, pack, company)
     val logoName = companyNames.first?.takeIf { it.isNotBlank() }
         ?: companyNames.second?.takeIf { it.isNotBlank() }
     val companyLogo by produceState<android.graphics.Bitmap?>(initialValue = null, logoName) {
@@ -946,7 +969,8 @@ private fun formIcon(form: String?): ImageVector =
  * standing in for something nobody knows. All three missing means no line at all, which the caller
  * gets back as an empty string and does not draw.
  */
-internal fun resultMetaLine(form: String?, pack: String?, company: String?): String {
+internal fun resultMetaLine(form: String?, route: String?, pack: String?, company: String?): String {
     fun clean(v: String?): String? = v?.trim()?.takeIf { it.isNotEmpty() && it != "—" && it != "-" && it != "null" }
-    return listOfNotNull(clean(form), clean(pack), clean(company)).joinToString(" · ")
+    // The order is the line's priority, because the card draws one line and truncates its end.
+    return listOfNotNull(clean(form), clean(route), clean(pack), clean(company)).joinToString(" · ")
 }
