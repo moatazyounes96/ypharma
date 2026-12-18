@@ -467,6 +467,11 @@ object YpCatalog {
             dosageFormShortAr = form?.shortFormAr,
             dosageFormStd = formStdEn,
             dosageFormStdAr = formStdAr,
+            // The standardised route, which the catalogue keeps on the product row. The served view
+            // names it route_std / route_std_ar and the pack names it route_std_en / route_std_ar,
+            // so both spellings are accepted. Null leaves the route tile hidden rather than invented.
+            routeStd = prod.text("route_std") ?: prod.text("route_std_en"),
+            routeStdAr = prod.text("route_std_ar"),
             // "form | manufacturer" is one row, so it only exists when there is a form to put first.
             // Built from the manufacturer alone it printed the company as the dosage form on every
             // product opened without a remembered search row.
