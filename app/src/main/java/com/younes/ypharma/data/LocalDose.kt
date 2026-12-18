@@ -140,7 +140,7 @@ internal object LocalDose {
     /** The catalogue's YP code for a product_id, when the caller handed the UUID instead. */
     private fun catalogueCode(ctx: Context, productId: String): String? = try {
         DeviceDb.catalogueDb(ctx)?.rawQuery(
-            "SELECT yp_med FROM product WHERE product_id = ? LIMIT 1",
+            "SELECT yp_med FROM product WHERE yp_med = ? LIMIT 1",
             arrayOf(productId),
         )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     } catch (e: Exception) {
