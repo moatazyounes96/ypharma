@@ -1643,28 +1643,10 @@ internal fun InteractionDetailSheetBody(
                 )
             }
 
-            if (partner.classWarnings.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (arabic) "تحذير على مستوى الفئة" else "Class-level warning",
-                    style = ddSt(10.5f, FontWeight.ExtraBold, tokens.accentLookalike),
-                )
-                partner.classWarnings.forEach { w ->
-                    Spacer(Modifier.height(3.dp))
-                    Text(w, style = ddSt(11f, FontWeight.Medium, tokens.textPrimary, lh = 17f))
-                }
-            }
-
+            // Class-level warnings need a class model in the pack - a class is not a substance - not a
+            // UI branch: nothing here draws one until the pack carries it (owner, 18 Dec 2026).
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (partner.isClassTemplate) {
-                    DdPill(
-                        if (arabic) "قالب فئة" else "class template",
-                        background = level.tint().copy(alpha = 0.14f),
-                        foreground = level.tint(),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                }
                 if (partner.lowEvidence) {
                     DdPill(
                         if (arabic) "دليل محدود" else "low evidence",
