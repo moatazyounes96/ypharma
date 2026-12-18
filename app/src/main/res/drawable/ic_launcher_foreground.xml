@@ -1,40 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The official pharmadex launcher mark, drawn full-bleed on the 108dp adaptive canvas.
+
+  It is the artwork he sent on 19 Dec 2026 (a squircle with a ring, two stems and a mint dot),
+  separated from its background so the launcher's own mask does the cropping: the ring sits at
+  54,54 with an outer radius of 29.7, the stems run off the top and bottom edges exactly as they do
+  in the artwork, and the dot is the mint accent at 87.48,87.48. Nothing here is inset into the
+  72dp safe zone on purpose - the design bleeds, so a mask that crops it is the design.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- pharmadex mark: a mirrored p + d in white inside the 66dp adaptive safe zone (21..87 of
-         108), with the mint-emerald dot at the lower right. Strokes, not filled outlines: the two
-         letters are the same shape mirrored about x=54, so the pair reads as one mark. -->
-    <!-- p: stem down the left with the descender, bowl on the right of it -->
+
+    <!-- the ring, as an annulus: outer r 29.7, inner r 14.58, one even-odd path -->
     <path
-        android:pathData="M33,36 L33,82"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,24.3 a29.7,29.7 0 1,0 0.01,0 z M54,39.42 a14.58,14.58 0 1,0 0.01,0 z" />
+
+    <!-- the two stems: the p's stem running off the bottom, the d's ascender running off the top -->
     <path
-        android:pathData="M33,47 a9,9 0 1,1 18,0 a9,9 0 1,1 -18,0"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
-    <!-- d: mirrored - bowl on the left, ascender on the right -->
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24.3,54 h15.12 v58.32 h-15.12 z" />
     <path
-        android:pathData="M75,26 L75,56"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M68.58,-4.32 h15.12 v58.32 h-15.12 z" />
+
+    <!-- the mint dot -->
     <path
-        android:pathData="M57,47 a9,9 0 1,1 18,0 a9,9 0 1,1 -18,0"
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round" />
-    <!-- Mint Emerald #00C897: the brand dot -->
-    <path
-        android:pathData="M78,80 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0"
-        android:fillColor="#FF00C897" />
+        android:fillColor="#FF00C897"
+        android:pathData="M87.48,78.3 a9.18,9.18 0 1,0 0.01,0 z" />
 </vector>
